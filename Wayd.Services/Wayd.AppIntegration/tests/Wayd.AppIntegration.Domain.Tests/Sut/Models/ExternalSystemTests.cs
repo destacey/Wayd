@@ -3,7 +3,9 @@ using Wayd.AppIntegration.Domain.Models;
 using Wayd.Common.Domain.Enums.AppIntegrations;
 using Wayd.Common.Domain.Events;
 using Wayd.Common.Domain.Events.AppIntegration;
+using Wayd.Common.Domain.Models;
 using Wayd.Tests.Shared;
+using Wayd.Tests.Shared.Extensions;
 
 namespace Wayd.AppIntegration.Domain.Tests.Sut.Models;
 
@@ -49,7 +51,70 @@ public sealed class ExternalSystemTests
         var updated = system.DomainEvents.OfType<ExternalSystemDetailsUpdatedEvent>().Should().ContainSingle().Subject;
         updated.Name.Should().Be("Fabrikam");
         updated.BaseUrl.Should().Be("https://dev.azure.com/fabrikam");
-        updated.Previous.Should().Be(new ExternalSystemDetails("Contoso", "https://dev.azure.com/contoso"));
+        updated.Previous.Name.Should().Be("Contoso");
+        updated.Previous.BaseUrl.Should().Be("https://dev.azure.com/contoso");
+    }
+
+    [Fact]
+    public void Create_GivesAnAzureDevOpsSystemTemplatesUnderItsOrganizationUrl()
+    {
+        // Arrange & Act
+        var system = ExternalSystem.Create(Connector.AzureDevOps, "org-id", "Contoso", "https://dev.azure.com/contoso/", Actor, _dateTimeProvider.Now);
+
+        // Assert
+        system.LinkTemplates.Should().Be(new ExternalLinkTemplates(
+            WorkItem: "https://dev.azure.com/contoso/_workitems/edit/{externalId}",
+            Workspace: "https://dev.azure.com/contoso/{externalId}",
+            Sprint: "https://dev.azure.com/contoso/{projectId}/_sprints/taskboard/{team}/{path}"));
+        system.DomainEvents.OfType<ExternalSystemCreatedEvent>().Single().LinkTemplates.Should().Be(system.LinkTemplates);
+    }
+
+    [Theory]
+    [InlineData(Connector.Entra, null)]
+    [InlineData(Connector.Workday, "https://wd5-services1.myworkday.com")]
+    [InlineData(Connector.AzureDevOps, null)]
+    public void Create_GivesNoTemplates_WhenTheSystemHasNoPagesOrNoAddress(Connector connector, string? baseUrl)
+    {
+        // Arrange & Act
+        var system = ExternalSystem.Create(connector, "system-1", "System", baseUrl, Actor, _dateTimeProvider.Now);
+
+        // Assert
+        system.LinkTemplates.Should().Be(ExternalLinkTemplates.None);
+    }
+
+    [Fact]
+    public void UpdateDetails_MovesTheTemplatesWithTheBaseUrl()
+    {
+        // Arrange
+        var system = ExternalSystem.Create(Connector.AzureDevOps, "org-id", "Contoso", "https://dev.azure.com/contoso", Actor, _dateTimeProvider.Now);
+        var previousTemplates = system.LinkTemplates;
+
+        // Act
+        system.UpdateDetails("Fabrikam", "https://dev.azure.com/fabrikam", Actor, _dateTimeProvider.Now);
+
+        // Assert
+        system.LinkTemplates.WorkItem.Should().Be("https://dev.azure.com/fabrikam/_workitems/edit/{externalId}");
+
+        var updated = system.DomainEvents.OfType<ExternalSystemDetailsUpdatedEvent>().Should().ContainSingle().Subject;
+        updated.LinkTemplates.Should().Be(system.LinkTemplates);
+        updated.Previous.LinkTemplates.Should().Be(previousTemplates);
+    }
+
+    [Fact]
+    public void UpdateDetails_RaisesDetailsUpdated_WhenOnlyTheStoredTemplatesAreOutOfDate()
+    {
+        // Arrange
+        var system = ExternalSystem.Create(Connector.AzureDevOps, "org-id", "Contoso", "https://dev.azure.com/contoso", Actor, _dateTimeProvider.Now);
+        system.SetPrivate(s => s.LinkTemplates, ExternalLinkTemplates.None);
+        system.ClearDomainEvents();
+
+        // Act
+        system.UpdateDetails(system.Name, system.BaseUrl, Actor, _dateTimeProvider.Now);
+
+        // Assert
+        var updated = system.DomainEvents.OfType<ExternalSystemDetailsUpdatedEvent>().Should().ContainSingle().Subject;
+        updated.Previous.LinkTemplates.Should().Be(ExternalLinkTemplates.None);
+        updated.LinkTemplates!.WorkItem.Should().Be("https://dev.azure.com/contoso/_workitems/edit/{externalId}");
     }
 
     [Fact]

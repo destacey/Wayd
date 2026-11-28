@@ -203,6 +203,26 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
                         .HasMaxLength(450)
                         .HasColumnType("nvarchar(450)");
 
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "LinkTemplates", "Wayd.AppIntegration.Domain.Models.ExternalSystem.LinkTemplates#ExternalLinkTemplates", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<string>("Sprint")
+                                .HasMaxLength(1024)
+                                .HasColumnType("nvarchar(1024)")
+                                .HasColumnName("SprintUrlTemplate");
+
+                            b1.Property<string>("WorkItem")
+                                .HasMaxLength(1024)
+                                .HasColumnType("nvarchar(1024)")
+                                .HasColumnName("WorkItemUrlTemplate");
+
+                            b1.Property<string>("Workspace")
+                                .HasMaxLength(1024)
+                                .HasColumnType("nvarchar(1024)")
+                                .HasColumnName("WorkspaceUrlTemplate");
+                        });
+
                     b.HasKey("Id");
 
                     b.HasIndex("Connector", "SystemId")

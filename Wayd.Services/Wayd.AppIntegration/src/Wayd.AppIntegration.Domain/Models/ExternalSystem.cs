@@ -1,5 +1,6 @@
 using Wayd.Common.Domain.Enums.AppIntegrations;
 using Wayd.Common.Domain.Events.AppIntegration;
+using Wayd.Common.Domain.Models;
 using Wayd.Common.Extensions;
 
 namespace Wayd.AppIntegration.Domain.Models;
@@ -32,6 +33,7 @@ public sealed class ExternalSystem : BaseAuditableEntity
         SystemId = systemId;
         Name = name;
         BaseUrl = baseUrl;
+        LinkTemplates = ExternalLinkTemplateCatalog.For(connector, BaseUrl);
     }
 
     /// <summary>The kind of system, which is the connector that reaches it.</summary>
@@ -65,6 +67,12 @@ public sealed class ExternalSystem : BaseAuditableEntity
     }
 
     /// <summary>
+    /// Where the system shows each kind of record, which Wayd links back to. Worked out from <see cref="Connector"/>
+    /// and <see cref="BaseUrl"/>, so it follows the system's address.
+    /// </summary>
+    public ExternalLinkTemplates LinkTemplates { get; private set; } = ExternalLinkTemplates.None;
+
+    /// <summary>
     /// Whether this is the system <paramref name="connector"/> and <paramref name="systemId"/> name. System ids
     /// compare case-insensitively, as the database's unique index does.
     /// </summary>
@@ -74,19 +82,21 @@ public sealed class ExternalSystem : BaseAuditableEntity
 
     /// <summary>
     /// Refreshes the name and base URL from a connection that reaches the system, as when the Azure DevOps
-    /// organization is renamed. Raises nothing when neither changed.
+    /// organization is renamed, and the link templates with them. Raises nothing when none changed, so a system whose
+    /// templates are out of date is brought up to date by refreshing it with its own name and base URL.
     /// </summary>
     public void UpdateDetails(string name, string? baseUrl, EventActor actor, Instant timestamp)
     {
-        var previous = new ExternalSystemDetails(Name, BaseUrl);
+        var previous = new ExternalSystemDetails(Name, BaseUrl, LinkTemplates);
 
         Name = name;
         BaseUrl = baseUrl;
+        LinkTemplates = ExternalLinkTemplateCatalog.For(Connector, BaseUrl);
 
-        var details = new ExternalSystemDetails(Name, BaseUrl);
+        var details = new ExternalSystemDetails(Name, BaseUrl, LinkTemplates);
         if (details != previous)
         {
-            AddDomainEvent(new ExternalSystemDetailsUpdatedEvent(Id, details.Name, details.BaseUrl, previous, actor, timestamp));
+            AddDomainEvent(new ExternalSystemDetailsUpdatedEvent(Id, details.Name, details.BaseUrl, details.LinkTemplates, previous, actor, timestamp));
         }
     }
 
@@ -113,7 +123,7 @@ public sealed class ExternalSystem : BaseAuditableEntity
     {
         var system = new ExternalSystem(connector, systemId, name, baseUrl);
 
-        system.AddDomainEvent(new ExternalSystemCreatedEvent(system.Id, system.Connector, system.SystemId, system.Name, system.BaseUrl, actor, timestamp));
+        system.AddDomainEvent(new ExternalSystemCreatedEvent(system.Id, system.Connector, system.SystemId, system.Name, system.BaseUrl, system.LinkTemplates, actor, timestamp));
 
         return system;
     }

@@ -8,14 +8,12 @@ import {
   workspacesGetWorkItemProjectInfo,
   workspacesGetWorkItems,
   workspacesSearchWorkItems,
-  workspacesSetExternalUrlTemplates,
   workspacesUpdateWorkItemProject,
 } from '@/src/services/api/workspaces'
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
 import {
   ScopedDependencyDto,
-  SetExternalUrlTemplatesRequest,
   UpdateWorkItemProjectRequest,
   WorkItemDetailsDto,
   WorkItemListDto,
@@ -59,11 +57,6 @@ export interface GetMetricsRequest {
   workItemKey: string
 }
 
-export interface SetWorkspaceExternalUrlTemplatesRequest {
-  workspaceId: string
-  externalUrlTemplatesRequest: SetExternalUrlTemplatesRequest
-}
-
 export const workspaceApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getWorkspaces: builder.query<WorkspaceListDto[], boolean>({
@@ -96,26 +89,6 @@ export const workspaceApi = apiSlice.injectEndpoints({
       },
       providesTags: (result, error, arg) => [
         { type: QueryTags.Workspace, id: arg }, // typically arg is the key
-      ],
-    }),
-    setWorkspaceExternalUrlTemplates: builder.mutation<
-      void,
-      SetWorkspaceExternalUrlTemplatesRequest
-    >({
-      queryFn: async (request) => {
-        try {
-          const data = await workspacesSetExternalUrlTemplates(
-            request.workspaceId,
-            request.externalUrlTemplatesRequest,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
-        { type: QueryTags.Workspace, id: arg.workspaceId },
       ],
     }),
     getWorkItems: builder.query<WorkItemListDto[], string>({
@@ -310,5 +283,4 @@ export const {
   useGetWorkItemDependenciesQuery,
   useGetWorkItemMetricsQuery,
   useSearchWorkItemsQuery,
-  useSetWorkspaceExternalUrlTemplatesMutation,
 } = workspaceApi

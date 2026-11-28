@@ -32,7 +32,8 @@ public sealed record WorkItemDetailsDto : IMapFrom<WorkItem>
     public Instant? DoneTimestamp { get; set; }
     public WorkProjectNavigationDto? Project { get; set; }
     public required string ProjectSource { get; set; }
-    public string? ExternalViewWorkItemUrl { get; set; }
+    /// <summary>The link to the work item in the outside system it came from, when its workspace has one.</summary>
+    public SourceLinkDto? SourceLink { get; set; }
     public double? StoryPoints { get; set; }
 
     /// <summary>The level-of-effort estimate, often set on features and epics for longer-term planning; null when unestimated.</summary>
@@ -64,7 +65,7 @@ public sealed record WorkItemDetailsDto : IMapFrom<WorkItem>
                 : src.ParentProjectId.HasValue
                     ? WorkItemProjectSource.Parent
                     : WorkItemProjectSource.None)
-            .Map(dest => dest.ExternalViewWorkItemUrl, src => src.Workspace.ExternalViewWorkItemUrlTemplate == null ? null : $"{src.Workspace.ExternalViewWorkItemUrlTemplate}{src.ExternalId}")
+            .Map(dest => dest.SourceLink, src => src.Workspace.SourceSystem == null ? null : SourceLinkDto.Create(src.Workspace.SourceSystem.WorkItemUrlTemplate, src.Workspace.SourceSystem.SystemName, src.ExternalId))
             .Map(dest => dest.Tags, src => src.Tags.Select(t => t.Value).ToList());
     }
 }

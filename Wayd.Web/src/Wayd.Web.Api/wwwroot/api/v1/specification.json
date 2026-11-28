@@ -6143,7 +6143,7 @@
           "Workspaces"
         ],
         "summary": "Get workspace details.",
-        "description": "`idOrKey` takes the workspace's UUID `id` or its `key` (such as `CORE`). Returns its ownership, its work process, and the `externalViewWorkItemUrlTemplate` that links its work items to the source system.",
+        "description": "`idOrKey` takes the workspace's UUID `id` or its `key` (such as `CORE`). Returns its ownership and its work process.",
         "operationId": "Workspaces_Get",
         "parameters": [
           {
@@ -6175,57 +6175,6 @@
                 }
               }
             }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "ApiKey": [ ]
-          }
-        ]
-      }
-    },
-    "/api/work/workspaces/{id}/external-url-templates": {
-      "put": {
-        "tags": [
-          "Workspaces"
-        ],
-        "summary": "Set the external view work item URL template for a workspace.",
-        "description": "Takes the workspace's UUID `id` only. The template is the URL prefix a work item's external id is appended to, giving each work item's `externalViewWorkItemUrl` (for Azure DevOps, something like `https://dev.azure.com/org/project/_workitems/edit/`), at most 256 characters, trimmed. Null, empty or whitespace clears it. Only a Managed workspace, one synced from an external system, takes a template.",
-        "operationId": "Workspaces_SetExternalUrlTemplates",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetExternalUrlTemplatesRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "No Content"
           },
           "400": {
             "description": "Bad Request",
@@ -58574,11 +58523,16 @@
             ],
             "format": "date-time"
           },
-          "externalViewWorkItemUrl": {
-            "type": [
-              "null",
-              "string"
-            ]
+          "sourceLink": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SourceLinkDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The link to the work item in the outside system it came from, when its workspace has one."
           },
           "rank": {
             "type": "integer",
@@ -70415,14 +70369,6 @@
             "minLength": 1,
             "type": "string",
             "description": "The name for the workspace."
-          },
-          "externalViewWorkItemUrlTemplate": {
-            "maxLength": 256,
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "A url template for external work items.  This template plus the work item external id will create a url to view the work item in the external system."
           }
         },
         "additionalProperties": false
@@ -85242,21 +85188,6 @@
         "additionalProperties": false,
         "description": "Whether an estimation scale is available to new poker sessions."
       },
-      "SetExternalUrlTemplatesRequest": {
-        "type": "object",
-        "properties": {
-          "externalViewWorkItemUrlTemplate": {
-            "maxLength": 256,
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The URL prefix a work item's external id is appended to, an absolute http or https address; null, empty or whitespace clears it."
-          }
-        },
-        "additionalProperties": false,
-        "description": "Sets or clears a Managed workspace's external view work item URL template."
-      },
       "SetGoalPersonasRequest": {
         "required": [
           "personaIds"
@@ -86002,6 +85933,25 @@
         "type": "string",
         "description": "Which way a list runs along its sort key."
       },
+      "SourceLinkDto": {
+        "required": [
+          "url",
+          "systemName"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The address of the record's page in the outside system."
+          },
+          "systemName": {
+            "type": "string",
+            "description": "The outside system's name, such as the Azure DevOps organization."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A link to a record's page in the outside system it came from, labelled with that system's name. Built when the\nrecord is read from the system's link template and the record's external id; never stored."
+      },
       "SprintActualDatesRequest": {
         "required": [
           "sprintId"
@@ -86143,11 +86093,16 @@
               }
             ]
           },
-          "externalViewWorkItemUrl": {
-            "type": [
-              "null",
-              "string"
-            ]
+          "sourceLink": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SourceLinkDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The link to the work item in the outside system it came from, when its workspace has one."
           },
           "stackRank": {
             "type": "number",
@@ -97604,11 +97559,16 @@
               }
             ]
           },
-          "externalViewWorkItemUrl": {
-            "type": [
-              "null",
-              "string"
-            ]
+          "sourceLink": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SourceLinkDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The link to the work item in the outside system it came from, when its workspace has one."
           },
           "stackRank": {
             "type": "number",
@@ -97793,11 +97753,16 @@
           "projectSource": {
             "type": "string"
           },
-          "externalViewWorkItemUrl": {
-            "type": [
-              "null",
-              "string"
-            ]
+          "sourceLink": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SourceLinkDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The link to the work item in the outside system it came from, when its workspace has one."
           },
           "storyPoints": {
             "type": [
@@ -97899,11 +97864,16 @@
             ],
             "format": "date-time"
           },
-          "externalViewWorkItemUrl": {
-            "type": [
-              "null",
-              "string"
-            ]
+          "sourceLink": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SourceLinkDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The link to the work item in the outside system it came from, when its workspace has one."
           }
         },
         "additionalProperties": false
@@ -98188,11 +98158,16 @@
               }
             ]
           },
-          "externalViewWorkItemUrl": {
-            "type": [
-              "null",
-              "string"
-            ]
+          "sourceLink": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SourceLinkDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The link to the work item in the outside system it came from, when its workspace has one."
           },
           "created": {
             "type": "string",
@@ -98250,11 +98225,16 @@
           "workspaceKey": {
             "type": "string"
           },
-          "externalViewWorkItemUrl": {
-            "type": [
-              "null",
-              "string"
-            ]
+          "sourceLink": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SourceLinkDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The link to the work item in the outside system it came from, when its workspace has one."
           }
         },
         "additionalProperties": false
@@ -98633,11 +98613,16 @@
             ],
             "format": "uuid"
           },
-          "externalViewWorkItemUrlTemplate": {
-            "type": [
-              "null",
-              "string"
-            ]
+          "sourceLink": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SourceLinkDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The link to the workspace in the outside system it came from, when it has one."
           },
           "isActive": {
             "type": "boolean"

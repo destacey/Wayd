@@ -77,7 +77,7 @@ const baseColumns: ColumnDef<BacklogHealthWorkItemDto, any>[] = [
       renderWorkItemLink({
         key: row.original.key,
         workspaceKey: row.original.workspace.key,
-        externalViewWorkItemUrl: row.original.externalViewWorkItemUrl,
+        sourceLink: row.original.sourceLink,
       }),
   },
   { id: 'title', accessorKey: 'title', header: 'Title', size: 400 },
@@ -130,8 +130,7 @@ const baseColumns: ColumnDef<BacklogHealthWorkItemDto, any>[] = [
           ? {
               key: row.original.parent.key,
               workspaceKey: row.original.parent.workspaceKey,
-              externalViewWorkItemUrl:
-                row.original.parent.externalViewWorkItemUrl,
+              sourceLink: row.original.parent.sourceLink,
             }
           : null,
       ),

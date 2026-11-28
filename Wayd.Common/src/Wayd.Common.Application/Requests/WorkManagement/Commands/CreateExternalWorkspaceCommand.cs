@@ -5,4 +5,4 @@ using Wayd.Common.Models;
 
 namespace Wayd.Common.Application.Requests.WorkManagement.Commands;
 
-public sealed record CreateExternalWorkspaceCommand(Connector Connector, string SystemId, IExternalWorkspaceConfiguration ExternalWorkspace, WorkspaceKey WorkspaceKey, string WorkspaceName, string? ExternalViewWorkItemUrlTemplate) : ICommand<IntegrationState<Guid>>;
+public sealed record CreateExternalWorkspaceCommand(Connector Connector, string SystemId, IExternalWorkspaceConfiguration ExternalWorkspace, WorkspaceKey WorkspaceKey, string WorkspaceName) : ICommand<IntegrationState<Guid>>;

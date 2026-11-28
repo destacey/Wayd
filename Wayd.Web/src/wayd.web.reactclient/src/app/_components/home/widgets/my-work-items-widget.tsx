@@ -100,8 +100,8 @@ const WorkItemRow: FC<{ workItem: WorkItemListDto }> = ({ workItem }) => (
               {workItem.key} · {workItem.title}
             </EntityLink>
           }
-          url={workItem.externalViewWorkItemUrl}
-          tooltip="Open in external system"
+          url={workItem.sourceLink?.url}
+          tooltip={`Open in ${workItem.sourceLink?.systemName ?? 'external system'}`}
         />
       </span>
       <span className={styles.listItemMeta}>

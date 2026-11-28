@@ -179,7 +179,7 @@ public sealed class AzureDevOpsInitManager(ILogger<AzureDevOpsInitManager> logge
         }
     }
 
-    public async Task<Result<Guid>> InitWorkspaceIntegration(Guid connectionId, Guid workspaceExternalId, string workspaceKey, string workspaceName, string? externalViewWorkItemUrlTemplate, CancellationToken cancellationToken)
+    public async Task<Result<Guid>> InitWorkspaceIntegration(Guid connectionId, Guid workspaceExternalId, string workspaceKey, string workspaceName, CancellationToken cancellationToken)
     {
         using (_logger.BeginScope(new Dictionary<string, object> { ["ConnectionId"] = connectionId, ["WorkspaceExternalId"] = workspaceExternalId }))
         {
@@ -234,7 +234,7 @@ public sealed class AzureDevOpsInitManager(ILogger<AzureDevOpsInitManager> logge
             if (workspaceResult.IsFailure)
                 return workspaceResult.ConvertFailure<Guid>();
 
-            var createWorkspaceResult = await _dispatcher.Send(new CreateExternalWorkspaceCommand(Connector.AzureDevOps, systemId, workspaceResult.Value, new WorkspaceKey(workspaceKey), workspaceName, externalViewWorkItemUrlTemplate), cancellationToken);
+            var createWorkspaceResult = await _dispatcher.Send(new CreateExternalWorkspaceCommand(Connector.AzureDevOps, systemId, workspaceResult.Value, new WorkspaceKey(workspaceKey), workspaceName), cancellationToken);
             if (createWorkspaceResult.IsFailure)
                 return createWorkspaceResult.ConvertFailure<Guid>();
 

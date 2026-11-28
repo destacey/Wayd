@@ -22,27 +22,14 @@ public sealed class Workspace : BaseSoftDeletableEntity, IActivatable<WorkspaceA
 
     private Workspace() { }
 
-    private Workspace(WorkspaceKey key, string name, string? description, OwnershipInfo ownershipInfo, Guid workProcessId, string? externalViewWorkItemUrlTemplate)
+    private Workspace(WorkspaceKey key, string name, string? description, OwnershipInfo ownershipInfo, Guid workProcessId)
     {
         Key = key;
         Name = name;
         Description = description;
         OwnershipInfo = Guard.Against.Null(ownershipInfo);
         WorkProcessId = workProcessId;
-
-        if (OwnershipInfo.Ownership is Ownership.Managed)
-        {
-            if (!string.IsNullOrWhiteSpace(externalViewWorkItemUrlTemplate) && !WebAddress.IsHttp(externalViewWorkItemUrlTemplate))
-                throw new ArgumentException(InvalidUrlTemplate, nameof(externalViewWorkItemUrlTemplate));
-
-            ExternalViewWorkItemUrlTemplate = externalViewWorkItemUrlTemplate;
-        }
     }
-
-    /// <summary>
-    /// The template is served joined to a work item's external id as a link, so it must itself be a web address.
-    /// </summary>
-    private const string InvalidUrlTemplate = "The external view work item URL template must be a full web address starting with http:// or https://.";
 
     /// <summary>A unique key to identify the workspace.</summary>
     /// <value>The key.</value>
@@ -86,13 +73,10 @@ public sealed class Workspace : BaseSoftDeletableEntity, IActivatable<WorkspaceA
     public WorkProcess? WorkProcess { get; private set; }
 
     /// <summary>
-    /// A url template for external work items.  This template plus the work item external id will create a url to view the work item in the external system.
+    /// The outside system the workspace corresponds to, joined when read; null when it has no external reference or
+    /// Work holds no copy of its system. Links back to the system are built from it.
     /// </summary>
-    public string? ExternalViewWorkItemUrlTemplate
-    {
-        get;
-        private set => field = value.NullIfWhiteSpacePlusTrim();
-    }
+    public WorkspaceSourceSystem? SourceSystem { get; private set; }
 
     /// <summary>
     /// Indicates whether the workspace is active or not.  Inactive workspaces will be locked.  This means that
@@ -231,31 +215,6 @@ public sealed class Workspace : BaseSoftDeletableEntity, IActivatable<WorkspaceA
     }
 
     /// <summary>
-    /// Sets the URL prefix a work item's external id is appended to, to view it in the external system.
-    /// Only a Managed workspace takes one.
-    /// </summary>
-    /// <param name="externalWorkItemUrlTemplate">The template; null, empty or whitespace clears it.</param>
-    /// <param name="timestamp">When the change is made.</param>
-    public Result SetExternalViewWorkItemUrlTemplate(string? externalWorkItemUrlTemplate, Instant timestamp)
-    {
-        if (OwnershipInfo.Ownership is not Ownership.Managed)
-            return Result.Failure($"Unable to set the external view work item url template for an {OwnershipInfo.Ownership.GetDisplayName()} workspace.");
-
-        var newExternalWorkItemUrlTemplate = externalWorkItemUrlTemplate.NullIfWhiteSpacePlusTrim();
-
-        // return success if no changes
-        if (string.Equals(ExternalViewWorkItemUrlTemplate, newExternalWorkItemUrlTemplate, StringComparison.Ordinal))
-            return Result.Success();
-
-        if (newExternalWorkItemUrlTemplate is not null && !WebAddress.IsHttp(newExternalWorkItemUrlTemplate))
-            return Result.Failure(InvalidUrlTemplate);
-
-        ExternalViewWorkItemUrlTemplate = newExternalWorkItemUrlTemplate;
-
-        return Result.Success();
-    }
-
-    /// <summary>
     /// Changes the work process assigned to this externally-managed workspace.
     /// This is used when the external system (e.g., Azure DevOps) reassigns
     /// a project to a different process.
@@ -320,7 +279,7 @@ public sealed class Workspace : BaseSoftDeletableEntity, IActivatable<WorkspaceA
     /// <returns></returns>
     public static Workspace Create(WorkspaceKey key, string name, string? description, Guid workProcessId, Instant timestamp)
     {
-        var workspace = new Workspace(key, name, description, OwnershipInfo.CreateWaydOwned(), workProcessId, null);
+        var workspace = new Workspace(key, name, description, OwnershipInfo.CreateWaydOwned(), workProcessId);
 
         return workspace;
     }
@@ -331,12 +290,11 @@ public sealed class Workspace : BaseSoftDeletableEntity, IActivatable<WorkspaceA
     /// <param name="description">The description.</param>
     /// <param name="externalId">The external identifier.</param>
     /// <param name="workProcess">The work process.</param>
-    /// <param name="externalViewWorkItemUrlTemplate">The external view work item URL template.</param>
     /// <param name="timestamp">The timestamp.</param>
     /// <returns></returns>
-    public static Workspace CreateExternal(WorkspaceKey key, string name, string? description, OwnershipInfo ownershipInfo, Guid workProcessId, string? externalViewWorkItemUrlTemplate, Instant timestamp)
+    public static Workspace CreateExternal(WorkspaceKey key, string name, string? description, OwnershipInfo ownershipInfo, Guid workProcessId, Instant timestamp)
     {
-        var workspace = new Workspace(key, name, description, ownershipInfo, workProcessId, externalViewWorkItemUrlTemplate);
+        var workspace = new Workspace(key, name, description, ownershipInfo, workProcessId);
 
         return workspace;
     }

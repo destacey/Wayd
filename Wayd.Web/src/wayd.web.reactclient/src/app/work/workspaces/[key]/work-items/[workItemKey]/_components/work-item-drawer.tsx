@@ -49,8 +49,8 @@ const WorkItemDrawer = ({
       title={
         <ExternalIconLink
           content={workItemKey}
-          url={workItem?.externalViewWorkItemUrl}
-          tooltip="Open in external system"
+          url={workItem?.sourceLink?.url}
+          tooltip={`Open in ${workItem?.sourceLink?.systemName ?? 'external system'}`}
         />
       }
       extra={

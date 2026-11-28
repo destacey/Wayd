@@ -21,7 +21,7 @@ public interface IAzureDevOpsInitManager : ISaga
     /// project's work process first when needed.
     /// </summary>
     /// <returns>The Wayd workspace id.</returns>
-    Task<Result<Guid>> InitWorkspaceIntegration(Guid connectionId, Guid workspaceExternalId, string workspaceKey, string workspaceName, string? externalViewWorkItemUrlTemplate, CancellationToken cancellationToken);
+    Task<Result<Guid>> InitWorkspaceIntegration(Guid connectionId, Guid workspaceExternalId, string workspaceKey, string workspaceName, CancellationToken cancellationToken);
 }
 
 /// <summary>A work process set up for a connection.</summary>

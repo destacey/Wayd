@@ -68,8 +68,7 @@ const SprintScopeGrid = ({
         renderWorkItemLink({
           key: row.original.workItem.key,
           workspaceKey: row.original.workItem.workspace.key,
-          externalViewWorkItemUrl:
-            row.original.workItem.externalViewWorkItemUrl,
+          sourceLink: row.original.workItem.sourceLink,
         }),
     },
     {

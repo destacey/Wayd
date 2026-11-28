@@ -47,8 +47,7 @@ public class AzureDevOpsConnectionsController(IDispatcher dispatcher) : Controll
             return BadRequest(ProblemDetailsExtensions.ForRouteParamMismatch(HttpContext));
 
         var result = await azureDevOpsInitManager.InitWorkspaceIntegration(
-            request.Id, request.ExternalId, request.WorkspaceKey, request.WorkspaceName,
-            request.ExternalViewWorkItemUrlTemplate, cancellationToken);
+            request.Id, request.ExternalId, request.WorkspaceKey, request.WorkspaceName, cancellationToken);
 
         return result.IsSuccess ? NoContent() : BadRequest(result.ToBadRequestObject(HttpContext));
     }

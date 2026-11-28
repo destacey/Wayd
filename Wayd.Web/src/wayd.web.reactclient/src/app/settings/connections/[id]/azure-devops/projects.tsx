@@ -273,7 +273,6 @@ const AzdoProjects = ({
           connectionId={azdoConnection.connectionId}
           externalId={setUpProject.project.externalId}
           workspaceName={setUpProject.project.name}
-          organizationUrl={azdoConnection.organizationUrl}
           newProcessName={
             setUpProject.process && !setUpProject.process.integrationState
               ? setUpProject.process.name

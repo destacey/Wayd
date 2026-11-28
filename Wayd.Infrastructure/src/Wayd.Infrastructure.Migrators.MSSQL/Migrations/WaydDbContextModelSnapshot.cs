@@ -9734,10 +9734,6 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
                         .HasMaxLength(1024)
                         .HasColumnType("nvarchar(1024)");
 
-                    b.Property<string>("ExternalViewWorkItemUrlTemplate")
-                        .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
-
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
@@ -9832,6 +9828,28 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
                     SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("Key", "IsDeleted"), new[] { "Id", "Name", "IsActive" });
 
                     b.ToTable("Workspaces", "Work");
+                });
+
+            modelBuilder.Entity("Wayd.Work.Domain.Models.WorkspaceSourceSystem", b =>
+                {
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SystemName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("WorkItemUrlTemplate")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("WorkspaceUrlTemplate")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("WorkspaceId");
+
+                    b.ToTable((string)null);
+
+                    b.ToSqlQuery("SELECT w.[Id] AS [WorkspaceId], s.[Name] AS [SystemName], s.[WorkItemUrlTemplate], s.[WorkspaceUrlTemplate]\r\nFROM [Work].[Workspaces] AS w\r\nINNER JOIN [Work].[WorkExternalSystems] AS s\r\n    ON s.[Connector] = w.[Connector]\r\n    AND s.[SystemId] = w.[SystemId]");
                 });
 
             modelBuilder.Entity("Wolverine.EntityFrameworkCore.Internals.IncomingMessage", b =>
@@ -12910,6 +12928,15 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
                     b.Navigation("WorkProcess");
                 });
 
+            modelBuilder.Entity("Wayd.Work.Domain.Models.WorkspaceSourceSystem", b =>
+                {
+                    b.HasOne("Wayd.Work.Domain.Models.Workspace", null)
+                        .WithOne("SourceSystem")
+                        .HasForeignKey("Wayd.Work.Domain.Models.WorkspaceSourceSystem", "WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Wayd.AppIntegration.Domain.Models.AzureDevOpsBoardsConnection", b =>
                 {
                     b.OwnsOne("Wayd.AppIntegration.Domain.Models.AzureDevOpsBoardsTeamConfiguration", "TeamConfiguration", b1 =>
@@ -13377,6 +13404,8 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
 
             modelBuilder.Entity("Wayd.Work.Domain.Models.Workspace", b =>
                 {
+                    b.Navigation("SourceSystem");
+
                     b.Navigation("WorkItems");
                 });
 

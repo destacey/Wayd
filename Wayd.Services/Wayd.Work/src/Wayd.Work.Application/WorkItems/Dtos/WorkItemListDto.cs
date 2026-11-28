@@ -37,7 +37,8 @@ public sealed record WorkItemListDto : IMapFrom<WorkItem>
     public double? Size { get; set; }
 
     public WorkProjectNavigationDto? Project { get; set; }
-    public string? ExternalViewWorkItemUrl { get; set; }
+    /// <summary>The link to the work item in the outside system it came from, when its workspace has one.</summary>
+    public SourceLinkDto? SourceLink { get; set; }
     public Instant Created { get; set; }
     public Instant? Activated { get; set; }
     public Instant? Done { get; set; }
@@ -60,7 +61,7 @@ public sealed record WorkItemListDto : IMapFrom<WorkItem>
                 : src.ParentProject != null
                     ? src.ParentProject
                     : null)
-            .Map(dest => dest.ExternalViewWorkItemUrl, src => src.Workspace.ExternalViewWorkItemUrlTemplate == null ? null : $"{src.Workspace.ExternalViewWorkItemUrlTemplate}{src.ExternalId}")
+            .Map(dest => dest.SourceLink, src => src.Workspace.SourceSystem == null ? null : SourceLinkDto.Create(src.Workspace.SourceSystem.WorkItemUrlTemplate, src.Workspace.SourceSystem.SystemName, src.ExternalId))
             .Map(dest => dest.Activated, src => src.ActivatedTimestamp)
             .Map(dest => dest.Done, src => src.DoneTimestamp)
             .Map(dest => dest.Tags, src => src.Tags.Select(t => t.Value).ToList());

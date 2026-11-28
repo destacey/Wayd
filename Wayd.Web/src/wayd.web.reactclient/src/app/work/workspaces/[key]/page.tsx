@@ -1,6 +1,7 @@
 'use client'
 
 import { InactiveTag } from '@/src/components/common'
+import ExternalIconLink from '@/src/components/common/external-icon-link'
 import { RecordLayout, RecordSection } from '@/src/components/common/record'
 import { authorizePage } from '@/src/components/hoc'
 import { useDocumentTitle } from '@/src/hooks'
@@ -8,12 +9,10 @@ import {
   useGetWorkItemsQuery,
   useGetWorkspaceQuery,
 } from '@/src/store/features/work-management/workspace-api'
-import { Button, Spin } from 'antd'
+import { Spin } from 'antd'
 import { notFound } from 'next/navigation'
-import { Suspense, use, useEffect, useState } from 'react'
+import { Suspense, use, useEffect } from 'react'
 import WorkspaceDetailsLoading from './loading'
-import useAuth from '@/src/components/contexts/auth'
-import SetWorkspaceExternalUrlTemplatesForm from './set-workspace-external-url-templates-form'
 import WorkspaceFacts from './_components/workspace-facts'
 import dynamic from 'next/dynamic'
 
@@ -33,19 +32,10 @@ const WorkspaceDetailsPage = (props: { params: Promise<{ key: string }> }) => {
 
   useDocumentTitle('Workspace Details')
 
-  const [
-    openSetWorkspaceExternalUrlTemplatesForm,
-    setOpenSetWorkspaceExternalUrlTemplatesForm,
-  ] = useState<boolean>(false)
-
-  const { hasPermissionClaim } = useAuth()
-  const canUpdateWorkspace = hasPermissionClaim('Permissions.Workspaces.Update')
-
   const {
     data: workspaceData,
     isLoading,
     error,
-    refetch,
   } = useGetWorkspaceQuery(workspaceKey)
 
   const workItemsQuery = useGetWorkItemsQuery(workspaceKey)
@@ -66,13 +56,6 @@ const WorkspaceDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     return notFound()
   }
 
-  const onSetWorkspaceExternalUrlTemplatesFormClosed = (wasSaved: boolean) => {
-    setOpenSetWorkspaceExternalUrlTemplatesForm(false)
-    if (wasSaved) {
-      refetch()
-    }
-  }
-
   // The workspace's own attributes moved into the facts panel, leaving work
   // items as the only section — so the rail is suppressed rather than holding
   // a single entry.
@@ -90,18 +73,17 @@ const WorkspaceDetailsPage = (props: { params: Promise<{ key: string }> }) => {
         sections={sections}
         defaultSection={WorkspaceSections.WorkItems}
         record={{
-          name: workspaceData.name,
+          name: (
+            <ExternalIconLink
+              content={workspaceData.name}
+              url={workspaceData.sourceLink?.url}
+              tooltip={`Open in ${workspaceData.sourceLink?.systemName ?? 'external system'}`}
+            />
+          ),
           recordKey: workspaceData.key,
           parent: { label: 'Workspaces', href: '/work/workspaces' },
           subtitle: 'Workspace Details',
           tags: <InactiveTag isActive={workspaceData.isActive} />,
-          actions: canUpdateWorkspace ? (
-            <Button
-              onClick={() => setOpenSetWorkspaceExternalUrlTemplatesForm(true)}
-            >
-              Set External URLs
-            </Button>
-          ) : undefined,
         }}
         facts={<WorkspaceFacts workspace={workspaceData} />}
       >
@@ -114,16 +96,6 @@ const WorkspaceDetailsPage = (props: { params: Promise<{ key: string }> }) => {
           />
         )}
       </RecordLayout>
-
-      {openSetWorkspaceExternalUrlTemplatesForm && (
-        <SetWorkspaceExternalUrlTemplatesForm
-          workspaceId={workspaceData.id}
-          onFormUpdate={() => onSetWorkspaceExternalUrlTemplatesFormClosed(true)}
-          onFormCancel={() =>
-            onSetWorkspaceExternalUrlTemplatesFormClosed(false)
-          }
-        />
-      )}
     </>
   )
 }

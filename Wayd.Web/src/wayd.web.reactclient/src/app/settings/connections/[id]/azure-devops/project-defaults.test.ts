@@ -1,4 +1,4 @@
-import { suggestWorkspaceKey, workItemUrlTemplate } from './project-defaults'
+import { suggestWorkspaceKey } from './project-defaults'
 
 describe('project-defaults', () => {
   describe('suggestWorkspaceKey', () => {
@@ -33,20 +33,5 @@ describe('project-defaults', () => {
         expect(key).toBe('')
       },
     )
-  })
-
-  describe('workItemUrlTemplate', () => {
-    it('builds the work item link, encoding the project name', () => {
-      // Arrange
-      const organizationUrl = 'https://dev.azure.com/acme/'
-
-      // Act
-      const template = workItemUrlTemplate(organizationUrl, 'Mobile App')
-
-      // Assert
-      expect(template).toBe(
-        'https://dev.azure.com/acme/Mobile%20App/_workitems/edit/',
-      )
-    })
   })
 })

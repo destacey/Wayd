@@ -35,12 +35,7 @@ public sealed class CreateExternalWorkspaceCommandHandlerValidator : CustomValid
         RuleFor(c => c.WorkspaceName)
             .NotEmpty()
             .MaximumLength(128)
-            .MustAsync(BeUniqueWorkspaceName).WithMessage("The workspace name already exists.");
-
-        RuleFor(c => c.ExternalViewWorkItemUrlTemplate)
-            .MaximumLength(256)
-            .IsWebAddress();
-    }
+            .MustAsync(BeUniqueWorkspaceName).WithMessage("The workspace name already exists.");    }
 
     public async Task<bool> BeUniqueWorkspaceKey(WorkspaceKey workspaceKey, CancellationToken cancellationToken)
     {
@@ -75,7 +70,7 @@ public sealed class CreateExternalWorkspaceCommandHandler(IWorkDbContext workDbC
 
         var timestamp = _dateTimeProvider.Now;
 
-        var workspace = Workspace.CreateExternal(request.WorkspaceKey, request.WorkspaceName, request.ExternalWorkspace.Description, ownershipInfo, workProcess.Id, request.ExternalViewWorkItemUrlTemplate, timestamp);
+        var workspace = Workspace.CreateExternal(request.WorkspaceKey, request.WorkspaceName, request.ExternalWorkspace.Description, ownershipInfo, workProcess.Id, timestamp);
 
         _workDbContext.Workspaces.Add(workspace);
         await _workDbContext.SaveChangesAsync(cancellationToken);

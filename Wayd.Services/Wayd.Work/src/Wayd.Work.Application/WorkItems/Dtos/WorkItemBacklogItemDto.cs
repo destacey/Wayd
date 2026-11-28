@@ -25,7 +25,8 @@ public sealed record WorkItemBacklogItemDto : IMapFrom<WorkItem>
     public int Rank { get; set; }
     public int? ParentRank { get; set; }
     public WorkProjectNavigationDto? Project { get; set; }
-    public string? ExternalViewWorkItemUrl { get; set; }
+    /// <summary>The link to the work item in the outside system it came from, when its workspace has one.</summary>
+    public SourceLinkDto? SourceLink { get; set; }
 
     // This is used to set the rank of the work items in the backlog
     public double StackRank { get; set; }
@@ -53,7 +54,7 @@ public sealed record WorkItemBacklogItemDto : IMapFrom<WorkItem>
                 : src.ParentProject != null
                     ? src.ParentProject
                     : null)
-            .Map(dest => dest.ExternalViewWorkItemUrl, src => src.Workspace.ExternalViewWorkItemUrlTemplate == null ? null : $"{src.Workspace.ExternalViewWorkItemUrlTemplate}{src.ExternalId}")
+            .Map(dest => dest.SourceLink, src => src.Workspace.SourceSystem == null ? null : SourceLinkDto.Create(src.Workspace.SourceSystem.WorkItemUrlTemplate, src.Workspace.SourceSystem.SystemName, src.ExternalId))
             .Map(dest => dest.Tags, src => src.Tags.Select(t => t.Value).ToList());
     }
 }

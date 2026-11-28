@@ -13,12 +13,3 @@ export const suggestWorkspaceKey = (projectName: string): string => {
 
   return key.length >= 2 ? key : ''
 }
-
-/**
- * The link to a project's work items; Wayd appends each work item's id to it.
- */
-export const workItemUrlTemplate = (
-  organizationUrl: string,
-  projectName: string,
-): string =>
-  `${organizationUrl.replace(/\/+$/, '')}/${encodeURIComponent(projectName)}/_workitems/edit/`

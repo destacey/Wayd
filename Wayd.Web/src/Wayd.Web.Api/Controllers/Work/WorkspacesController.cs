@@ -39,7 +39,7 @@ public class WorkspacesController(IDispatcher dispatcher) : ControllerBase
     [HttpGet("{idOrKey}")]
     [MustHavePermission(ApplicationAction.View, ApplicationResource.Workspaces)]
     [EndpointSummary("Get workspace details.")]
-    [EndpointDescription("`idOrKey` takes the workspace's UUID `id` or its `key` (such as `CORE`). Returns its ownership, its work process, and the `externalViewWorkItemUrlTemplate` that links its work items to the source system.")]
+    [EndpointDescription("`idOrKey` takes the workspace's UUID `id` or its `key` (such as `CORE`). Returns its ownership and its work process.")]
     [McpTool("Workspaces_GetWorkspace", "Get workspace")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -67,22 +67,6 @@ public class WorkspacesController(IDispatcher dispatcher) : ControllerBase
             : result.Value is not null
                 ? result.Value
                 : NotFound();
-    }
-
-    [HttpPut("{id}/external-url-templates")]
-    [MustHavePermission(ApplicationAction.Update, ApplicationResource.Workspaces)]
-    [EndpointSummary("Set the external view work item URL template for a workspace.")]
-    [EndpointDescription("Takes the workspace's UUID `id` only. The template is the URL prefix a work item's external id is appended to, giving each work item's `externalViewWorkItemUrl` (for Azure DevOps, something like `https://dev.azure.com/org/project/_workitems/edit/`), at most 256 characters, trimmed. Null, empty or whitespace clears it. Only a Managed workspace, one synced from an external system, takes a template.")]
-    [McpTool("Workspaces_SetExternalUrlTemplates", "Set external work item URL")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    public async Task<ActionResult> SetExternalUrlTemplates(Guid id, [FromBody] SetExternalUrlTemplatesRequest dto, CancellationToken cancellationToken)
-    {
-        var result = await _dispatcher.Send(new SetExternalViewWorkItemUrlTemplateCommand(id, dto.ExternalViewWorkItemUrlTemplate), cancellationToken);
-
-        return result.IsSuccess
-            ? NoContent()
-            : BadRequest(result.ToBadRequestObject(HttpContext));
     }
 
     #region Work Items

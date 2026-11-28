@@ -743,6 +743,28 @@ public class WorkExternalSystemConfig : IEntityTypeConfiguration<WorkExternalSys
     }
 }
 
+public class WorkspaceSourceSystemConfig : IEntityTypeConfiguration<WorkspaceSourceSystem>
+{
+    public void Configure(EntityTypeBuilder<WorkspaceSourceSystem> builder)
+    {
+        // A join, not a table: migrations leave it alone. A workspace's reference is in complex-property columns,
+        // which EF cannot use as a foreign key, so the match on connector and system id is written here instead.
+        builder.ToSqlQuery($"""
+            SELECT w.[Id] AS [WorkspaceId], s.[Name] AS [SystemName], s.[WorkItemUrlTemplate], s.[WorkspaceUrlTemplate]
+            FROM [{SchemaNames.Work}].[Workspaces] AS w
+            INNER JOIN [{SchemaNames.Work}].[WorkExternalSystems] AS s
+                ON s.[Connector] = w.[{OwnershipEntityBuilderExtensions.ConnectorColumn}]
+                AND s.[SystemId] = w.[{OwnershipEntityBuilderExtensions.SystemIdColumn}]
+            """);
+
+        builder.HasKey(s => s.WorkspaceId);
+
+        builder.HasOne<Workspace>()
+            .WithOne(w => w.SourceSystem)
+            .HasForeignKey<WorkspaceSourceSystem>(s => s.WorkspaceId);
+    }
+}
+
 public class WorkProjectConfig : IEntityTypeConfiguration<WorkProject>
 {
     public void Configure(EntityTypeBuilder<WorkProject> builder)
@@ -797,7 +819,6 @@ public class WorkspaceConfig : IEntityTypeConfiguration<Workspace>
             .HasMaxLength(20);
         builder.Property(w => w.Name).IsRequired().HasMaxLength(128);
         builder.Property(w => w.Description).HasMaxLength(1024);
-        builder.Property(w => w.ExternalViewWorkItemUrlTemplate).HasMaxLength(256);
         builder.Property(w => w.IsActive);
         builder.Property(w => w.WorkItemHistoryWatermark).HasMaxLength(1024);
         builder.Property(w => w.NeedsFullSync).IsRequired();

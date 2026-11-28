@@ -6,10 +6,8 @@ import { teamUrl, type TeamUrlTarget } from '@/src/utils'
 import { safeLinkHref } from '@/src/components/common/markdown/wysiwyg/safe-urls'
 import DependencyHealthTag from '@/src/components/common/work/dependency-health-tag'
 import WorkStatusTag from '@/src/components/common/work/work-status-tag'
-import type {
-  DependencyHealth,
-  StatusCategoryId,
-} from '@/src/components/types'
+import type { SourceLinkDto } from '@/src/services/api/wayd.schemas'
+import type { DependencyHealth, StatusCategoryId } from '@/src/components/types'
 
 /**
  * Cell renderers for WaydGrid columns — plain functions of the domain object,
@@ -114,7 +112,8 @@ export const renderReleaseLink = (
  */
 export const renderPackageLink = (
   releasePackage: NavLinkTarget | null | undefined,
-): ReactNode => renderNavLink(releasePackage, '/product-management/release-packages')
+): ReactNode =>
+  renderNavLink(releasePackage, '/product-management/release-packages')
 
 /** Renders a deployment as a link to its page. */
 export const renderDeploymentLink = (
@@ -164,29 +163,29 @@ export const renderUserLink = (
 }
 
 /**
- * A work item reference: keyed within its workspace, optionally carrying an
- * external-system URL. Both the primary and parent work-item renderers share
+ * A work item reference: keyed within its workspace, optionally carrying a
+ * link to the outside system it came from. Both the primary and parent work-item renderers share
  * this shape (the parent nav DTO uses `workspaceKey` directly rather than a
  * nested `workspace`).
  */
 export interface WorkItemLinkTarget {
   key: string
   workspaceKey: string
-  externalViewWorkItemUrl?: string | null
+  sourceLink?: SourceLinkDto | null
   /** Optional label; defaults to the key. */
   label?: string | null
 }
 
 /**
  * Renders a work item as a link to its detail page, with an optional
- * external-system link icon when `externalViewWorkItemUrl` is set. Returns
+ * link icon to the outside system when `sourceLink` is set. Returns
  * `null` when absent. The label defaults to the work item's key.
  */
 export const renderWorkItemLink = (
   workItem: WorkItemLinkTarget | null | undefined,
 ): ReactNode => {
   if (!workItem) return null
-  const externalHref = safeLinkHref(workItem.externalViewWorkItemUrl)
+  const externalHref = safeLinkHref(workItem.sourceLink?.url)
   return (
     <>
       <Link
@@ -200,7 +199,7 @@ export const renderWorkItemLink = (
           href={externalHref}
           target="_blank"
           rel="noopener noreferrer"
-          title="Open in external system"
+          title={`Open in ${workItem.sourceLink?.systemName}`}
           style={{ marginLeft: '5px' }}
         >
           <ExportOutlined style={{ width: '10px' }} />
@@ -257,7 +256,9 @@ export const renderWorkStatusTag = (
   item: WorkStatusTagTarget | null | undefined,
 ): ReactNode => {
   if (!item?.status) return null
-  return <WorkStatusTag status={item.status} category={item.statusCategory.id} />
+  return (
+    <WorkStatusTag status={item.status} category={item.statusCategory.id} />
+  )
 }
 
 /** A dependency health reference (the id drives the tag color + tooltip). */

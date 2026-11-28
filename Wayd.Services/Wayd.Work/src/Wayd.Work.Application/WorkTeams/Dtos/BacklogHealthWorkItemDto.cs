@@ -33,7 +33,8 @@ public sealed record BacklogHealthWorkItemDto : IMapFrom<WorkItem>
     public Instant Created { get; set; }
     public Instant LastModified { get; set; }
     public Instant? Activated { get; set; }
-    public string? ExternalViewWorkItemUrl { get; set; }
+    /// <summary>The link to the work item in the outside system it came from, when its workspace has one.</summary>
+    public SourceLinkDto? SourceLink { get; set; }
 
     /// <summary>
     /// The item's position in the team's backlog, 1 being the next to be worked.
@@ -60,7 +61,7 @@ public sealed record BacklogHealthWorkItemDto : IMapFrom<WorkItem>
                     ? src.ParentProject
                     : null)
             .Map(dest => dest.Activated, src => src.ActivatedTimestamp)
-            .Map(dest => dest.ExternalViewWorkItemUrl, src => src.Workspace.ExternalViewWorkItemUrlTemplate == null ? null : $"{src.Workspace.ExternalViewWorkItemUrlTemplate}{src.ExternalId}")
+            .Map(dest => dest.SourceLink, src => src.Workspace.SourceSystem == null ? null : SourceLinkDto.Create(src.Workspace.SourceSystem.WorkItemUrlTemplate, src.Workspace.SourceSystem.SystemName, src.ExternalId))
             .Ignore(dest => dest.Estimate)
             .Ignore(dest => dest.Rank)
             .Ignore(dest => dest.Flags);

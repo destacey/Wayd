@@ -6,7 +6,6 @@
  */
 import type {
   ScopedDependencyDto,
-  SetExternalUrlTemplatesRequest,
   UpdateWorkItemProjectRequest,
   WorkItemDetailsDto,
   WorkItemForecastDto,
@@ -83,7 +82,7 @@ export const getWorkspacesGetUrl = (idOrKey: string,) => {
 }
 
 /**
- * `idOrKey` takes the workspace's UUID `id` or its `key` (such as `CORE`). Returns its ownership, its work process, and the `externalViewWorkItemUrlTemplate` that links its work items to the source system.
+ * `idOrKey` takes the workspace's UUID `id` or its `key` (such as `CORE`). Returns its ownership and its work process.
  * @summary Get workspace details.
  */
 export const workspacesGet = async (idOrKey: string, options?: Parameters<typeof apiFetch>[1]): Promise<WorkspaceDto> => {
@@ -94,31 +93,6 @@ export const workspacesGet = async (idOrKey: string, options?: Parameters<typeof
     method: 'GET'
 
 
-  }
-);}
-
-
-export const getWorkspacesSetExternalUrlTemplatesUrl = (id: string,) => {
-
-
-
-
-  return `/api/work/workspaces/${encodeURIComponent(String(id))}/external-url-templates`
-}
-
-/**
- * Takes the workspace's UUID `id` only. The template is the URL prefix a work item's external id is appended to, giving each work item's `externalViewWorkItemUrl` (for Azure DevOps, something like `https://dev.azure.com/org/project/_workitems/edit/`), at most 256 characters, trimmed. Null, empty or whitespace clears it. Only a Managed workspace, one synced from an external system, takes a template.
- * @summary Set the external view work item URL template for a workspace.
- */
-export const workspacesSetExternalUrlTemplates = async (id: string,
-    setExternalUrlTemplatesRequest: SetExternalUrlTemplatesRequest, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
-
-  return apiFetch<void>(getWorkspacesSetExternalUrlTemplatesUrl(id),
-  {
-    ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setExternalUrlTemplatesRequest)
   }
 );}
 

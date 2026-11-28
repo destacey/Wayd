@@ -18,7 +18,8 @@ public sealed record WorkItemDetailsNavigationDto : IMapFrom<WorkItem>
     public WorkIterationNavigationDto? Sprint { get; set; }
     public Instant? ActivatedTimestamp { get; set; }
     public Instant? DoneTimestamp { get; set; }
-    public string? ExternalViewWorkItemUrl { get; set; }
+    /// <summary>The link to the work item in the outside system it came from, when its workspace has one.</summary>
+    public SourceLinkDto? SourceLink { get; set; }
 
     public void ConfigureMapping(TypeAdapterConfig config)
     {
@@ -28,6 +29,6 @@ public sealed record WorkItemDetailsNavigationDto : IMapFrom<WorkItem>
             .Map(dest => dest.Status, src => src.StatusName)
             .Map(dest => dest.StatusCategory, src => SimpleNavigationDto.FromEnum(src.StatusCategory))
             .Map(dest => dest.Sprint, src => src.Iteration != null && src.Iteration.Type == IterationType.Sprint ? src.Iteration : null)
-            .Map(dest => dest.ExternalViewWorkItemUrl, src => src.Workspace.ExternalViewWorkItemUrlTemplate == null ? null : $"{src.Workspace.ExternalViewWorkItemUrlTemplate}{src.ExternalId}");
+            .Map(dest => dest.SourceLink, src => src.Workspace.SourceSystem == null ? null : SourceLinkDto.Create(src.Workspace.SourceSystem.WorkItemUrlTemplate, src.Workspace.SourceSystem.SystemName, src.ExternalId));
     }
 }

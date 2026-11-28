@@ -655,7 +655,7 @@ public class AzureDevOpsInitManagerTests
         SetupConnectionQuery(connectionId, null);
 
         // Act
-        var result = await _sut.InitWorkspaceIntegration(connectionId, wsExternalId, "TESTWS", "Test Workspace", null, CancellationToken.None);
+        var result = await _sut.InitWorkspaceIntegration(connectionId, wsExternalId, "TESTWS", "Test Workspace", CancellationToken.None);
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -677,7 +677,7 @@ public class AzureDevOpsInitManagerTests
         SetupConnectionQuery(connectionId, details);
 
         // Act
-        var result = await _sut.InitWorkspaceIntegration(connectionId, wsExternalId, "TESTWS", "Test Workspace", null, CancellationToken.None);
+        var result = await _sut.InitWorkspaceIntegration(connectionId, wsExternalId, "TESTWS", "Test Workspace", CancellationToken.None);
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -699,7 +699,7 @@ public class AzureDevOpsInitManagerTests
             .ReturnsAsync(true);
 
         // Act
-        var result = await _sut.InitWorkspaceIntegration(connectionId, wsExternalId, "TESTWS", "Test Workspace", null, CancellationToken.None);
+        var result = await _sut.InitWorkspaceIntegration(connectionId, wsExternalId, "TESTWS", "Test Workspace", CancellationToken.None);
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -725,7 +725,7 @@ public class AzureDevOpsInitManagerTests
             .ReturnsAsync(true);
 
         // Act
-        var result = await _sut.InitWorkspaceIntegration(connectionId, wsExternalId, "TESTWS", "Test Workspace", null, CancellationToken.None);
+        var result = await _sut.InitWorkspaceIntegration(connectionId, wsExternalId, "TESTWS", "Test Workspace", CancellationToken.None);
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -767,7 +767,7 @@ public class AzureDevOpsInitManagerTests
             .ReturnsAsync(Result.Success());
 
         // Act
-        var result = await _sut.InitWorkspaceIntegration(connectionId, wsExternalId, "TESTWS", "Test Workspace", null, CancellationToken.None);
+        var result = await _sut.InitWorkspaceIntegration(connectionId, wsExternalId, "TESTWS", "Test Workspace", CancellationToken.None);
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -795,7 +795,7 @@ public class AzureDevOpsInitManagerTests
         SetupWorkspaceCreation(wsExternalId, wsInternalId);
 
         // Act
-        var result = await _sut.InitWorkspaceIntegration(connectionId, wsExternalId, "TESTWS", "Test Workspace", null, CancellationToken.None);
+        var result = await _sut.InitWorkspaceIntegration(connectionId, wsExternalId, "TESTWS", "Test Workspace", CancellationToken.None);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -831,7 +831,7 @@ public class AzureDevOpsInitManagerTests
             .ReturnsAsync(Result.Failure("Workspace not found."));
 
         // Act
-        var result = await _sut.InitWorkspaceIntegration(connectionId, wsExternalId, "TESTWS", "Test Workspace", null, TestContext.Current.CancellationToken);
+        var result = await _sut.InitWorkspaceIntegration(connectionId, wsExternalId, "TESTWS", "Test Workspace", TestContext.Current.CancellationToken);
 
         // Assert
         result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
@@ -880,7 +880,7 @@ public class AzureDevOpsInitManagerTests
             .ReturnsAsync(Result.Success(IntegrationState<Guid>.Create(wsInternalId, true)));
 
         // Act
-        var result = await _sut.InitWorkspaceIntegration(connectionId, wsExternalId, "TESTWS", "Test Workspace", null, CancellationToken.None);
+        var result = await _sut.InitWorkspaceIntegration(connectionId, wsExternalId, "TESTWS", "Test Workspace", CancellationToken.None);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -908,7 +908,7 @@ public class AzureDevOpsInitManagerTests
         SetupWorkspaceCreation(wsExternalId, Guid.CreateVersion7());
 
         // Act
-        var result = await _sut.InitWorkspaceIntegration(connectionId, wsExternalId, "TESTWS", "Test Workspace", null, CancellationToken.None);
+        var result = await _sut.InitWorkspaceIntegration(connectionId, wsExternalId, "TESTWS", "Test Workspace", CancellationToken.None);
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -930,7 +930,7 @@ public class AzureDevOpsInitManagerTests
         SetupWorkspaceCreation(wsExternalId, Guid.CreateVersion7());
 
         // Act
-        var result = await _sut.InitWorkspaceIntegration(connectionId, wsExternalId, "TESTWS", "Test Workspace", null, CancellationToken.None);
+        var result = await _sut.InitWorkspaceIntegration(connectionId, wsExternalId, "TESTWS", "Test Workspace", CancellationToken.None);
 
         // Assert
         result.IsFailure.Should().BeTrue();

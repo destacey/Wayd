@@ -273,6 +273,7 @@ another domain, kept aligned two ways:
 | Organization | `Team` / `TeamOfTeams` | `TeamCreated/DetailsUpdated/Activated/Deactivated` | PPM `PpmTeam`, Planning `PlanningTeam`, Work `WorkTeam` |
 | PPM | `Project` | `ProjectCreated/DetailsUpdated/KeyChangedV2/Deleted` | Work `WorkProject`, Demand Management `DemandProject` |
 | StrategicManagement | `StrategicTheme` (**the source**) | `StrategicThemeCreated/DetailsUpdated/Activated/Archived/Deleted` | PPM `PpmStrategicThemes` |
+| AppIntegration | `ExternalSystem` | `ExternalSystemCreated/DetailsUpdated` | Work `WorkExternalSystem` (source link templates) |
 | Work | `Iteration` (sprints) | `IterationCreatedV3/DetailsUpdated/DateRangeChangedV2/TeamChanged/Deleted` | Planning `PlanningSprint` |
 | Common | `Employee` | — (shared table) | referenced by Guid everywhere |
 

@@ -228,6 +228,7 @@ public partial class EventCoverageTests
         [typeof(PpmStrategicTheme)] = "A copy of Strategic Management's StrategicTheme.",
         [typeof(PpmTeam)] = "A copy of Organization's team.",
         [typeof(ProductTeam)] = "A copy of Organization's team.",
+        [typeof(WorkExternalSystem)] = "A copy of AppIntegration's ExternalSystem.",
         [typeof(WorkProject)] = "A copy of PPM's Project.",
         [typeof(WorkTeam)] = "A copy of Organization's team.",
         [typeof(User)] = "A read-only view over the Identity user, whose ApplicationUser raises the events.",

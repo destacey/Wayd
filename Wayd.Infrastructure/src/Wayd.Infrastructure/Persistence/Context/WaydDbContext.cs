@@ -335,6 +335,7 @@ public class WaydDbContext : BaseDbContext, IAppIntegrationDbContext, IDemandMan
     public DbSet<WorkItemRevisionFill> WorkItemRevisionFills => Set<WorkItemRevisionFill>();
     public DbSet<Iteration> Iterations => Set<Iteration>();
     public DbSet<LegacyWorkStatusDescription> LegacyWorkStatusDescriptions => Set<LegacyWorkStatusDescription>();
+    public DbSet<WorkExternalSystem> WorkExternalSystems => Set<WorkExternalSystem>();
     public DbSet<WorkProcess> WorkProcesses => Set<WorkProcess>();
     public DbSet<WorkProject> WorkProjects => Set<WorkProject>();
     public DbSet<Workspace> Workspaces => Set<Workspace>();

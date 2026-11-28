@@ -8803,6 +8803,64 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
                     b.ToTable("LegacyWorkStatusDescriptions", "Work");
                 });
 
+            modelBuilder.Entity("Wayd.Work.Domain.Models.WorkExternalSystem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Connector")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("SystemId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Watermarks")
+                        .IsRequired()
+                        .HasColumnType("varchar(1024)")
+                        .HasColumnName("Watermarks");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "LinkTemplates", "Wayd.Work.Domain.Models.WorkExternalSystem.LinkTemplates#ExternalLinkTemplates", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<string>("Sprint")
+                                .HasMaxLength(1024)
+                                .HasColumnType("nvarchar(1024)")
+                                .HasColumnName("SprintUrlTemplate");
+
+                            b1.Property<string>("WorkItem")
+                                .HasMaxLength(1024)
+                                .HasColumnType("nvarchar(1024)")
+                                .HasColumnName("WorkItemUrlTemplate");
+
+                            b1.Property<string>("Workspace")
+                                .HasMaxLength(1024)
+                                .HasColumnType("nvarchar(1024)")
+                                .HasColumnName("WorkspaceUrlTemplate");
+                        });
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Connector", "SystemId")
+                        .IsUnique();
+
+                    b.ToTable("WorkExternalSystems", "Work");
+                });
+
             modelBuilder.Entity("Wayd.Work.Domain.Models.WorkItem", b =>
                 {
                     b.Property<Guid>("Id")

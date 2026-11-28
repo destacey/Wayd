@@ -710,6 +710,39 @@ public class WorkProcessConfig : IEntityTypeConfiguration<WorkProcess>
     }
 }
 
+public class WorkExternalSystemConfig : IEntityTypeConfiguration<WorkExternalSystem>
+{
+    public void Configure(EntityTypeBuilder<WorkExternalSystem> builder)
+    {
+        builder.ToTable("WorkExternalSystems", SchemaNames.Work);
+
+        builder.HasKey(s => s.Id);
+        builder.Property(s => s.Id).ValueGeneratedNever();
+
+        // Work records look their system up by the connector and system id in their external reference.
+        builder.HasIndex(s => new { s.Connector, s.SystemId })
+            .IsUnique();
+
+        builder.Property(s => s.Connector).IsRequired()
+            .HasConversion<EnumConverter<Connector>>()
+            .HasColumnType("varchar")
+            .HasMaxLength(32);
+        builder.Property(s => s.SystemId).IsRequired()
+            .HasColumnType("varchar")
+            .HasMaxLength(64);
+        builder.Property(s => s.Name).IsRequired().HasMaxLength(128);
+
+        builder.ComplexProperty(s => s.LinkTemplates, options =>
+        {
+            options.Property(t => t.WorkItem).HasColumnName("WorkItemUrlTemplate").HasMaxLength(ExternalLinkTemplates.TemplateMaxLength);
+            options.Property(t => t.Workspace).HasColumnName("WorkspaceUrlTemplate").HasMaxLength(ExternalLinkTemplates.TemplateMaxLength);
+            options.Property(t => t.Sprint).HasColumnName("SprintUrlTemplate").HasMaxLength(ExternalLinkTemplates.TemplateMaxLength);
+        });
+
+        builder.ConfigureReplicaTracking(s => s.Watermarks);
+    }
+}
+
 public class WorkProjectConfig : IEntityTypeConfiguration<WorkProject>
 {
     public void Configure(EntityTypeBuilder<WorkProject> builder)

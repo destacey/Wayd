@@ -1,5 +1,6 @@
 using Wayd.Common.Domain.Enums.AppIntegrations;
 using Wayd.Common.Domain.Events.AppIntegration;
+using Wayd.Common.Domain.Interfaces.AppIntegrations;
 using Wayd.Common.Domain.Models;
 using Wayd.Common.Extensions;
 
@@ -14,7 +15,7 @@ namespace Wayd.AppIntegration.Domain.Models;
 /// Identified by <see cref="Connector"/> and <see cref="SystemId"/>, which are unique together and never change.
 /// Records in other modules name a system by those values, never by this row's id.
 /// </remarks>
-public sealed class ExternalSystem : BaseAuditableEntity
+public sealed class ExternalSystem : BaseAuditableEntity, ISimpleExternalSystem
 {
     /// <summary>The longest <see cref="SystemId"/> the database holds.</summary>
     public const int SystemIdMaxLength = 64;

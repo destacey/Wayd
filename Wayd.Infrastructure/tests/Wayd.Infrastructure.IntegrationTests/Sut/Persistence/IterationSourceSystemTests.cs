@@ -25,12 +25,12 @@ public sealed class IterationSourceSystemTests(SqlServerDbContextFixture fixture
     [Fact]
     public async Task SourceLink_IsBuiltFromTheSystemAndTheSprintsMetadata()
     {
-        // Arrange
+        // Arrange — Azure DevOps stores the path with a leading separator
         var ct = TestContext.Current.CancellationToken;
         var systemId = $"org-{Guid.NewGuid():N}";
         var projectId = Guid.NewGuid().ToString();
         await SeedSystem(systemId, ct);
-        var sprint = await SeedSprint(systemId, [("ProjectId", projectId), ("Team", "Team A"), ("Path", @"Atlas\Release 1\Sprint 3")], ct);
+        var sprint = await SeedSprint(systemId, [("ProjectId", projectId), ("Team", "Team A"), ("Path", @"\Atlas\Release 1\Sprint 3")], ct);
 
         // Act
         var link = await ReadLink(sprint.Id, ct);

@@ -31,10 +31,11 @@ public sealed class IterationSourceSystem
     public string? Path { get; private set; }
 
     /// <summary>The values a sprint template's placeholders besides <c>{externalId}</c> are filled from.</summary>
+    /// <remarks>Azure DevOps stores a path with a leading separator, which in a link would leave an empty segment.</remarks>
     public IReadOnlyDictionary<string, string?> LinkValues() => new Dictionary<string, string?>
     {
         ["projectId"] = ProjectId,
         ["team"] = Team,
-        ["path"] = Path,
+        ["path"] = Path?.Trim('/'),
     };
 }

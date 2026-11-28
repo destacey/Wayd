@@ -710,6 +710,86 @@ public class WorkProcessConfig : IEntityTypeConfiguration<WorkProcess>
     }
 }
 
+public class WorkExternalSystemConfig : IEntityTypeConfiguration<WorkExternalSystem>
+{
+    public void Configure(EntityTypeBuilder<WorkExternalSystem> builder)
+    {
+        builder.ToTable("WorkExternalSystems", SchemaNames.Work);
+
+        builder.HasKey(s => s.Id);
+        builder.Property(s => s.Id).ValueGeneratedNever();
+
+        // Work records look their system up by the connector and system id in their external reference.
+        builder.HasIndex(s => new { s.Connector, s.SystemId })
+            .IsUnique();
+
+        builder.Property(s => s.Connector).IsRequired()
+            .HasConversion<EnumConverter<Connector>>()
+            .HasColumnType("varchar")
+            .HasMaxLength(32);
+        builder.Property(s => s.SystemId).IsRequired()
+            .HasColumnType("varchar")
+            .HasMaxLength(64);
+        builder.Property(s => s.Name).IsRequired().HasMaxLength(128);
+
+        builder.ComplexProperty(s => s.LinkTemplates, options =>
+        {
+            options.Property(t => t.WorkItem).HasColumnName("WorkItemUrlTemplate").HasMaxLength(ExternalLinkTemplates.TemplateMaxLength);
+            options.Property(t => t.Workspace).HasColumnName("WorkspaceUrlTemplate").HasMaxLength(ExternalLinkTemplates.TemplateMaxLength);
+            options.Property(t => t.Sprint).HasColumnName("SprintUrlTemplate").HasMaxLength(ExternalLinkTemplates.TemplateMaxLength);
+        });
+
+        builder.ConfigureReplicaTracking(s => s.Watermarks);
+    }
+}
+
+public class WorkspaceSourceSystemConfig : IEntityTypeConfiguration<WorkspaceSourceSystem>
+{
+    public void Configure(EntityTypeBuilder<WorkspaceSourceSystem> builder)
+    {
+        // A join, not a table: migrations leave it alone. A workspace's reference is in complex-property columns,
+        // which EF cannot use as a foreign key, so the match on connector and system id is written here instead.
+        builder.ToSqlQuery($"""
+            SELECT w.[Id] AS [WorkspaceId], s.[Name] AS [SystemName], s.[WorkItemUrlTemplate], s.[WorkspaceUrlTemplate]
+            FROM [{SchemaNames.Work}].[Workspaces] AS w
+            INNER JOIN [{SchemaNames.Work}].[WorkExternalSystems] AS s
+                ON s.[Connector] = w.[{OwnershipEntityBuilderExtensions.ConnectorColumn}]
+                AND s.[SystemId] = w.[{OwnershipEntityBuilderExtensions.SystemIdColumn}]
+            """);
+
+        builder.HasKey(s => s.WorkspaceId);
+
+        builder.HasOne<Workspace>()
+            .WithOne(w => w.SourceSystem)
+            .HasForeignKey<WorkspaceSourceSystem>(s => s.WorkspaceId);
+    }
+}
+
+public class IterationSourceSystemConfig : IEntityTypeConfiguration<IterationSourceSystem>
+{
+    public void Configure(EntityTypeBuilder<IterationSourceSystem> builder)
+    {
+        // A join, not a table: migrations leave it alone. See WorkspaceSourceSystemConfig for why the match is written
+        // here. Azure DevOps paths separate their levels with a backslash; a web address takes a slash.
+        builder.ToSqlQuery($"""
+            SELECT i.[Id] AS [IterationId], s.[Name] AS [SystemName], s.[SprintUrlTemplate],
+                (SELECT m.[Value] FROM [{SchemaNames.Work}].[IterationExternalMetadata] AS m WHERE m.[ObjectId] = i.[Id] AND m.[Name] = 'ProjectId') AS [ProjectId],
+                (SELECT m.[Value] FROM [{SchemaNames.Work}].[IterationExternalMetadata] AS m WHERE m.[ObjectId] = i.[Id] AND m.[Name] = 'Team') AS [Team],
+                REPLACE((SELECT m.[Value] FROM [{SchemaNames.Work}].[IterationExternalMetadata] AS m WHERE m.[ObjectId] = i.[Id] AND m.[Name] = 'Path'), '\', '/') AS [Path]
+            FROM [{SchemaNames.Work}].[Iterations] AS i
+            INNER JOIN [{SchemaNames.Work}].[WorkExternalSystems] AS s
+                ON s.[Connector] = i.[{OwnershipEntityBuilderExtensions.ConnectorColumn}]
+                AND s.[SystemId] = i.[{OwnershipEntityBuilderExtensions.SystemIdColumn}]
+            """);
+
+        builder.HasKey(s => s.IterationId);
+
+        builder.HasOne<Iteration>()
+            .WithOne(i => i.SourceSystem)
+            .HasForeignKey<IterationSourceSystem>(s => s.IterationId);
+    }
+}
+
 public class WorkProjectConfig : IEntityTypeConfiguration<WorkProject>
 {
     public void Configure(EntityTypeBuilder<WorkProject> builder)
@@ -764,7 +844,6 @@ public class WorkspaceConfig : IEntityTypeConfiguration<Workspace>
             .HasMaxLength(20);
         builder.Property(w => w.Name).IsRequired().HasMaxLength(128);
         builder.Property(w => w.Description).HasMaxLength(1024);
-        builder.Property(w => w.ExternalViewWorkItemUrlTemplate).HasMaxLength(256);
         builder.Property(w => w.IsActive);
         builder.Property(w => w.WorkItemHistoryWatermark).HasMaxLength(1024);
         builder.Property(w => w.NeedsFullSync).IsRequired();

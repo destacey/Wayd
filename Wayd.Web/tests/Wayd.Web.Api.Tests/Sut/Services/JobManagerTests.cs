@@ -15,9 +15,11 @@ using Wayd.Common.Application.Exceptions;
 using Wayd.Common.Application.Imports.Commands;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Application.Notifications.Commands;
+using Wayd.Common.Application.Requests.AppIntegration;
 using Wayd.Common.Application.Requests.Planning.Queries;
 using Wayd.Common.Application.Requests.ProjectPortfolioManagement;
 using Wayd.Common.Application.Requests.WorkManagement.Commands;
+using Wayd.Common.Domain.Interfaces.AppIntegrations;
 using Wayd.Common.Domain.Interfaces.Organization;
 using Wayd.Common.Domain.Interfaces.Planning.Iterations;
 using Wayd.Common.Domain.Interfaces.ProjectPortfolioManagement;
@@ -39,6 +41,7 @@ using Wayd.StrategicManagement.Application.StrategicThemes.Queries;
 using Wayd.Web.Api.Interfaces;
 using Wayd.Web.Api.Services;
 using Wayd.Work.Application.Iterations.Queries;
+using Wayd.Work.Application.WorkExternalSystems.Commands;
 using Wayd.Work.Application.WorkProjects.Commands;
 using Wayd.Work.Application.WorkTeams.Commands;
 using PpmSyncStrategicThemesCommand = Wayd.ProjectPortfolioManagement.Application.StrategicThemes.Commands.SyncStrategicThemesCommand;
@@ -62,6 +65,8 @@ public sealed class JobManagerTests
             .ReturnsAsync(new List<IStrategicThemeData>());
         _dispatcher.Setup(d => d.Send(It.IsAny<GetEstimationScaleSnapshotsQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<EstimationScaleSnapshot>());
+        _dispatcher.Setup(d => d.Send(It.IsAny<GetSimpleExternalSystemsQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<ISimpleExternalSystem>());
         _dispatcher.Setup(d => d.Send(It.IsAny<GetSimpleProjectsQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<ISimpleProjectWithLifecycle>());
         _dispatcher.Setup(d => d.Send(It.IsAny<GetSimpleProjectDeliverablesQuery>(), It.IsAny<CancellationToken>()))
@@ -152,6 +157,7 @@ public sealed class JobManagerTests
     [InlineData(nameof(JobManager.RunSyncStrategicThemes))]
     [InlineData(nameof(JobManager.RunSyncProjects))]
     [InlineData(nameof(JobManager.RunSyncEstimationScales))]
+    [InlineData(nameof(JobManager.RunSyncExternalSystems))]
     [InlineData(nameof(JobManager.RunSyncTeams))]
     [InlineData(nameof(JobManager.RunPortfolioRankRebalance))]
     [InlineData(nameof(JobManager.RunImportStallRecovery))]
@@ -178,6 +184,7 @@ public sealed class JobManagerTests
     [InlineData(nameof(JobManager.RunSyncStrategicThemes), null, 0)]
     [InlineData(nameof(JobManager.RunSyncProjects), null, 0)]
     [InlineData(nameof(JobManager.RunSyncEstimationScales), null, 0)]
+    [InlineData(nameof(JobManager.RunSyncExternalSystems), null, 0)]
     [InlineData(nameof(JobManager.RunSyncTeams), null, 0)]
     [InlineData(nameof(JobManager.RunPortfolioRankRebalance), null, 0)]
     [InlineData(nameof(JobManager.RunImportStallRecovery), null, 0)]
@@ -219,6 +226,7 @@ public sealed class JobManagerTests
     [InlineData(nameof(JobManager.RunSyncStrategicThemes))]
     [InlineData(nameof(JobManager.RunSyncProjects))]
     [InlineData(nameof(JobManager.RunSyncEstimationScales))]
+    [InlineData(nameof(JobManager.RunSyncExternalSystems))]
     [InlineData(nameof(JobManager.RunSyncTeams))]
     [InlineData(nameof(JobManager.RunImportStallRecovery))]
     [InlineData(nameof(JobManager.RunImportRetentionSweep))]
@@ -260,6 +268,7 @@ public sealed class JobManagerTests
     [InlineData(nameof(JobManager.RunSyncIterations))]
     [InlineData(nameof(JobManager.RunSyncStrategicThemes))]
     [InlineData(nameof(JobManager.RunSyncEstimationScales))]
+    [InlineData(nameof(JobManager.RunSyncExternalSystems))]
     [InlineData(nameof(JobManager.RunRepointWorkItemAttribution))]
     [InlineData(nameof(JobManager.RunImportStallRecovery))]
     [InlineData(nameof(JobManager.RunImportRetentionSweep))]
@@ -283,6 +292,7 @@ public sealed class JobManagerTests
     [InlineData(nameof(JobManager.RunSyncIterations))]
     [InlineData(nameof(JobManager.RunSyncStrategicThemes))]
     [InlineData(nameof(JobManager.RunSyncEstimationScales))]
+    [InlineData(nameof(JobManager.RunSyncExternalSystems))]
     [InlineData(nameof(JobManager.RunRepointWorkItemAttribution))]
     [InlineData(nameof(JobManager.RunImportStallRecovery))]
     [InlineData(nameof(JobManager.RunImportRetentionSweep))]
@@ -536,6 +546,9 @@ public sealed class JobManagerTests
             case nameof(JobManager.RunSyncEstimationScales):
                 _dispatcher.Setup(d => d.Send(It.IsAny<SyncDemandEstimationScalesCommand>(), It.IsAny<CancellationToken>())).ReturnsAsync(result).Verifiable(Times.Once);
                 break;
+            case nameof(JobManager.RunSyncExternalSystems):
+                _dispatcher.Setup(d => d.Send(It.IsAny<SyncWorkExternalSystemsCommand>(), It.IsAny<CancellationToken>())).ReturnsAsync(result).Verifiable(Times.Once);
+                break;
             case nameof(JobManager.RunRepointWorkItemAttribution):
                 _dispatcher.Setup(d => d.Send(It.IsAny<RepointWorkItemAttributionCommand>(), It.IsAny<CancellationToken>())).ReturnsAsync(result).Verifiable(Times.Once);
                 break;
@@ -566,6 +579,7 @@ public sealed class JobManagerTests
         nameof(JobManager.RunSyncIterations) => sut.RunSyncIterations(TestContext.Current.CancellationToken),
         nameof(JobManager.RunSyncStrategicThemes) => sut.RunSyncStrategicThemes(TestContext.Current.CancellationToken),
         nameof(JobManager.RunSyncEstimationScales) => sut.RunSyncEstimationScales(TestContext.Current.CancellationToken),
+        nameof(JobManager.RunSyncExternalSystems) => sut.RunSyncExternalSystems(TestContext.Current.CancellationToken),
         nameof(JobManager.RunRepointWorkItemAttribution) => sut.RunRepointWorkItemAttribution("ext-1", Guid.NewGuid(), TestContext.Current.CancellationToken),
         nameof(JobManager.RunImportStallRecovery) => sut.RunImportStallRecovery(TestContext.Current.CancellationToken),
         nameof(JobManager.RunImportRetentionSweep) => sut.RunImportRetentionSweep(TestContext.Current.CancellationToken),

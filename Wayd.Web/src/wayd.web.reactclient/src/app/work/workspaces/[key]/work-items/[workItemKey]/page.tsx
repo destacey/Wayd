@@ -190,8 +190,8 @@ const WorkItemDetailsPage = (props: {
           name: (
             <ExternalIconLink
               content={workItemData.title}
-              url={workItemData.externalViewWorkItemUrl}
-              tooltip="Open in external system"
+              url={workItemData.sourceLink?.url}
+              tooltip={`Open in ${workItemData.sourceLink?.systemName ?? 'external system'}`}
             />
           ),
           recordKey: workItemData.key,

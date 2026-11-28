@@ -28,6 +28,7 @@ public class FakeWorkDbContext : IWorkDbContext, IDisposable
     private readonly List<WorkTypeHierarchy> _workTypeHierarchies = [];
     private readonly List<WorkTeam> _workTeams = [];
     private readonly List<WorkProject> _workProjects = [];
+    private readonly List<WorkExternalSystem> _workExternalSystems = [];
     private readonly List<Iteration> _iterations = [];
     private readonly List<WorkItemReference> _workItemReferences = [];
     private readonly List<WorkItemHierarchy> _workItemHierarchies = [];
@@ -54,6 +55,7 @@ public class FakeWorkDbContext : IWorkDbContext, IDisposable
     public DbSet<WorkTypeHierarchy> WorkTypeHierarchies => _workTypeHierarchies.AsDbSet();
     public DbSet<WorkTeam> WorkTeams => _workTeams.AsDbSet();
     public DbSet<WorkProject> WorkProjects => _workProjects.AsDbSet();
+    public DbSet<WorkExternalSystem> WorkExternalSystems => _workExternalSystems.AsDbSet();
     public DbSet<Iteration> Iterations => _iterations.AsDbSet();
     public DbSet<WorkItemReference> WorkItemReferences => _workItemReferences.AsDbSet();
     public DbSet<WorkItemHierarchy> WorkItemHierarchies => _workItemHierarchies.AsDbSet();
@@ -186,6 +188,9 @@ public class FakeWorkDbContext : IWorkDbContext, IDisposable
     // WorkTeam
     public void AddWorkTeam(WorkTeam team) => _workTeams.Add(team);
     public void AddWorkTeams(IEnumerable<WorkTeam> teams) => _workTeams.AddRange(teams);
+
+    // WorkExternalSystem
+    public void AddWorkExternalSystem(WorkExternalSystem system) => _workExternalSystems.Add(system);
 
     // WorkProject
     public void AddWorkProject(WorkProject project) => _workProjects.Add(project);

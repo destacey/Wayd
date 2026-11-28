@@ -58,7 +58,7 @@ const getColumns = (
       renderWorkItemLink({
         key: row.original.key,
         workspaceKey: row.original.workspace.key,
-        externalViewWorkItemUrl: row.original.externalViewWorkItemUrl,
+        sourceLink: row.original.sourceLink,
       }),
   },
   {

@@ -29,8 +29,8 @@ const WorkItemListItem = ({ workItem }: WorkItemListItemProps) => {
         title={
           <ExternalIconLink
             content={workItemTitle}
-            url={workItem.externalViewWorkItemUrl}
-            tooltip="Open in external system"
+            url={workItem.sourceLink?.url}
+            tooltip={`Open in ${workItem.sourceLink?.systemName ?? 'external system'}`}
           />
         }
         description={<WorkItemListItemDescription workItem={workItem} />}

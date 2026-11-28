@@ -8,8 +8,9 @@ namespace Wayd.Infrastructure.Persistence.Initialization;
 
 /// <summary>
 /// Ties every syncable connection that knows its system id, deleted ones included, to its
-/// <see cref="ExternalSystem"/>, creating the systems it needs. Runs on every boot and finds nothing once every
-/// connection is linked.
+/// <see cref="ExternalSystem"/>, creating the systems it needs, and brings every system's link templates up to date
+/// with the shapes Wayd knows. Runs on every boot and finds nothing once every connection is linked and every system
+/// is current.
 /// </summary>
 /// <remarks>
 /// Done in code rather than in a migration because Entra and Workday system ids live in the encrypted
@@ -43,6 +44,7 @@ internal sealed class ExternalSystemBackfill
         try
         {
             await LinkUnlinked(cancellationToken);
+            await RefreshLinkTemplates(cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -90,5 +92,28 @@ internal sealed class ExternalSystemBackfill
         }
 
         _logger.LogInformation("ExternalSystemBackfill: linked {Count} connection(s) to their outside systems.", linked);
+    }
+
+    /// <summary>
+    /// Refreshes each system with its own name and base URL, which recomputes its link templates; only a system whose
+    /// templates changed raises an event and is written.
+    /// </summary>
+    private async Task RefreshLinkTemplates(CancellationToken cancellationToken)
+    {
+        var systems = await _dbContext.ExternalSystems.ToListAsync(cancellationToken);
+
+        var timestamp = _dateTimeProvider.Now;
+        foreach (var system in systems)
+        {
+            system.UpdateDetails(system.Name, system.BaseUrl, EventActor.System, timestamp);
+        }
+
+        var refreshed = systems.Count(s => s.DomainEvents.Count > 0);
+        if (refreshed == 0)
+            return;
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation("ExternalSystemBackfill: refreshed the link templates of {Count} outside system(s).", refreshed);
     }
 }

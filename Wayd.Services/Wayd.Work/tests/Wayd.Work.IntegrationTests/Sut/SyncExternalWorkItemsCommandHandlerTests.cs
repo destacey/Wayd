@@ -225,7 +225,7 @@ public sealed class SyncExternalWorkItemsCommandHandlerTests(SqlServerDbContextF
     private static Workspace ExternalWorkspace(string key, Guid workProcessId) =>
         Workspace.CreateExternal(new WorkspaceKey(key), $"{key} Workspace", null,
             OwnershipInfo.CreateExternalOwned(Connector.AzureDevOps, SystemId, Guid.NewGuid().ToString()),
-            workProcessId, null, SqlServerDbContextFixture.FixedNow);
+            workProcessId, SqlServerDbContextFixture.FixedNow);
 
     private static ExternalWorkItem Item(string status, Instant lastModified, int id = ExternalWorkItemId, string title = "Movable item") =>
         new(id, title, WorkTypeName, status, Created, lastModified);

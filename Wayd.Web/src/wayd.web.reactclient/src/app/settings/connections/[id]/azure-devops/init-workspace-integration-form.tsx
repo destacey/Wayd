@@ -6,16 +6,14 @@ import { useInitAzdoConnectionWorkspaceMutation } from '@/src/store/features/app
 import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Alert, Form, Input, Modal } from 'antd'
 import { useModalForm } from '@/src/hooks'
-import { suggestWorkspaceKey, workItemUrlTemplate } from './project-defaults'
+import { suggestWorkspaceKey } from './project-defaults'
 
 const { Item } = Form
-const { TextArea } = Input
 
 export interface InitWorkspaceIntegrationFormProps {
   connectionId: string
   externalId: string
   workspaceName: string
-  organizationUrl?: string
   /** The project's process name when Wayd has not set that process up yet. */
   newProcessName?: string
   onFormSave: () => void
@@ -25,14 +23,12 @@ export interface InitWorkspaceIntegrationFormProps {
 interface InitWorkspaceIntegrationFormValues {
   workspaceKey: string
   workspaceName: string
-  viewWorkItemUrlTemplate?: string
 }
 
 const mapToRequestValues = (values: InitWorkspaceIntegrationFormValues) => {
   return {
     workspaceKey: values.workspaceKey,
     workspaceName: values.workspaceName,
-    externalViewWorkItemUrlTemplate: values.viewWorkItemUrlTemplate,
   } as InitWorkspaceIntegrationRequest
 }
 
@@ -40,7 +36,6 @@ const InitWorkspaceIntegrationForm = ({
   connectionId,
   externalId,
   workspaceName,
-  organizationUrl,
   newProcessName,
   onFormSave,
   onFormCancel,
@@ -114,9 +109,6 @@ const InitWorkspaceIntegrationForm = ({
         initialValues={{
           workspaceName,
           workspaceKey: suggestWorkspaceKey(workspaceName),
-          viewWorkItemUrlTemplate: organizationUrl
-            ? workItemUrlTemplate(organizationUrl, workspaceName)
-            : undefined,
         }}
       >
         <Item
@@ -157,17 +149,6 @@ const InitWorkspaceIntegrationForm = ({
           rules={[{ required: true }]}
         >
           <Input showCount maxLength={64} />
-        </Item>
-        <Item
-          label="Work Item Link"
-          name="viewWorkItemUrlTemplate"
-          extra="Wayd adds each work item's Azure DevOps id to this link to open the item in Azure DevOps."
-        >
-          <TextArea
-            autoSize={{ minRows: 1, maxRows: 4 }}
-            showCount
-            maxLength={256}
-          />
         </Item>
       </Form>
     </Modal>

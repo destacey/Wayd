@@ -12,6 +12,7 @@ using Wayd.Common.Application.Notifications.Commands;
 using Wayd.Common.Application.Requests.WorkManagement.Commands;
 using Wayd.Common.Application.Requests.Planning.Queries;
 using Wayd.Common.Application.Requests.ProjectPortfolioManagement;
+using Wayd.Common.Application.Requests.AppIntegration;
 using Wayd.DemandManagement.Application.DemandEstimationScales.Commands;
 using Wayd.DemandManagement.Application.DemandProjectDeliverables.Commands;
 using Wayd.DemandManagement.Application.DemandProjects.Commands;
@@ -27,6 +28,7 @@ using Wayd.ProjectPortfolioManagement.Application.PpmTeams.Commands;
 using Wayd.ProjectPortfolioManagement.Application.Projects.Queries;
 using Wayd.StrategicManagement.Application.StrategicThemes.Queries;
 using Wayd.Web.Api.Interfaces;
+using Wayd.Work.Application.WorkExternalSystems.Commands;
 using Wayd.Work.Application.WorkProjects.Commands;
 using Wayd.Work.Application.WorkTeams.Commands;
 using PpmSyncStrategicThemesCommand = Wayd.ProjectPortfolioManagement.Application.StrategicThemes.Commands.SyncStrategicThemesCommand;
@@ -167,6 +169,21 @@ public class JobManager(
         ThrowIfFailed(result, "sync Demand Management estimation scales");
 
         _logger.LogInformation("Completed {BackgroundJob} job", nameof(RunSyncEstimationScales));
+    }
+
+    [SkipConcurrentExecution]
+    [AutomaticRetry(Attempts = 0)]
+    public async Task RunSyncExternalSystems(CancellationToken cancellationToken)
+    {
+        _logger.LogInformation("Running {BackgroundJob} job", nameof(RunSyncExternalSystems));
+
+        var asOf = _dateTimeProvider.Now;
+        var systems = await _dispatcher.Send(new GetSimpleExternalSystemsQuery(), cancellationToken);
+
+        var result = await _dispatcher.Send(new SyncWorkExternalSystemsCommand(systems, asOf), cancellationToken);
+        ThrowIfFailed(result, "sync Work outside systems");
+
+        _logger.LogInformation("Completed {BackgroundJob} job", nameof(RunSyncExternalSystems));
     }
 
     [SkipConcurrentExecution]

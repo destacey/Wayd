@@ -22,13 +22,7 @@ public sealed record InitWorkspaceIntegrationRequest
     /// <summary>
     /// The name for the workspace.
     /// </summary>
-    public string WorkspaceName { get; set; } = default!;
-
-    /// <summary>
-    /// A url template for external work items.  This template plus the work item external id will create a url to view the work item in the external system.
-    /// </summary>
-    public string? ExternalViewWorkItemUrlTemplate { get; set; }
-}
+    public string WorkspaceName { get; set; } = default!;}
 
 public sealed class InitWorkspaceIntegrationRequestValidator : CustomValidator<InitWorkspaceIntegrationRequest>
 {
@@ -51,10 +45,5 @@ public sealed class InitWorkspaceIntegrationRequestValidator : CustomValidator<I
 
         RuleFor(c => c.WorkspaceName)
             .NotEmpty()
-            .MaximumLength(64);
-
-        RuleFor(c => c.ExternalViewWorkItemUrlTemplate)
-            .MaximumLength(256)
-            .IsWebAddress();
-    }
+            .MaximumLength(64);    }
 }

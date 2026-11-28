@@ -83,6 +83,9 @@ public class BackgroundJobsController(ILogger<BackgroundJobsController> logger, 
             case BackgroundJobType.EstimationScalesSync:
                 _jobService.Enqueue(() => jobManager.RunSyncEstimationScales(cancellationToken));
                 break;
+            case BackgroundJobType.ExternalSystemsSync:
+                _jobService.Enqueue(() => jobManager.RunSyncExternalSystems(cancellationToken));
+                break;
             case BackgroundJobType.PortfolioRankRebalance:
                 _jobService.EnqueueSystem(() => jobManager.RunPortfolioRankRebalance(cancellationToken));
                 break;

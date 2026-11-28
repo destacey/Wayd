@@ -72,6 +72,7 @@ internal static class ConfigureServices
             .AddTransient<ApplicationDbSeeder>()
             .AddTransient<ConnectionSecretBackfill>()
             .AddTransient<ExternalSystemBackfill>()
+            .AddHostedService<ExternalSystemBackfillService>()
             .AddServices(typeof(ICustomSeeder), ServiceLifetime.Transient)
             .AddTransient<CustomSeederRunner>()
 

@@ -28,8 +28,7 @@ public static class WorkspaceFakerExtensions
         this WorkspaceFaker faker,
         Connector connector = Connector.AzureDevOps,
         string? systemId = null,
-        string? externalId = null,
-        string? externalViewWorkItemUrlTemplate = null)
+        string? externalId = null)
     {
         faker.RuleFor(x => x.Key, f => new WorkspaceKey($"EXT{f.Random.Int(1, 999)}"));
         faker.RuleFor(x => x.OwnershipInfo, f =>
@@ -38,11 +37,6 @@ public static class WorkspaceFakerExtensions
             var actualExternalId = externalId ?? f.Random.Guid().ToString();
             return OwnershipInfo.CreateExternalOwned(connector, actualSystemId, actualExternalId);
         });
-
-        if (externalViewWorkItemUrlTemplate != null)
-        {
-            faker.RuleFor(x => x.ExternalViewWorkItemUrlTemplate, externalViewWorkItemUrlTemplate);
-        }
 
         return faker;
     }

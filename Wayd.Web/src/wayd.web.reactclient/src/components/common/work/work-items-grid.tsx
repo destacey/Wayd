@@ -57,7 +57,7 @@ const WorkItemsGrid: FC<WorkItemsGridProps> = (props) => {
           renderWorkItemLink({
             key: row.original.key,
             workspaceKey: row.original.workspace.key,
-            externalViewWorkItemUrl: row.original.externalViewWorkItemUrl,
+            sourceLink: row.original.sourceLink,
           }),
       },
       { id: 'title', accessorKey: 'title', header: 'Title', size: 400 },
@@ -117,8 +117,7 @@ const WorkItemsGrid: FC<WorkItemsGridProps> = (props) => {
                     ? {
                         key: row.original.parent.key,
                         workspaceKey: row.original.parent.workspaceKey,
-                        externalViewWorkItemUrl:
-                          row.original.parent.externalViewWorkItemUrl,
+                        sourceLink: row.original.parent.sourceLink,
                       }
                     : null,
                 ),

@@ -61,7 +61,7 @@ const SprintBacklogGrid = (props: SprintBacklogGridProps) => {
         renderWorkItemLink({
           key: row.original.key,
           workspaceKey: row.original.workspace.key,
-          externalViewWorkItemUrl: row.original.externalViewWorkItemUrl,
+          sourceLink: row.original.sourceLink,
         }),
     },
     {
@@ -127,8 +127,7 @@ const SprintBacklogGrid = (props: SprintBacklogGridProps) => {
             ? {
                 key: row.original.parent.key,
                 workspaceKey: row.original.parent.workspaceKey,
-                externalViewWorkItemUrl:
-                  row.original.parent.externalViewWorkItemUrl,
+                sourceLink: row.original.parent.sourceLink,
               }
             : null,
         ),

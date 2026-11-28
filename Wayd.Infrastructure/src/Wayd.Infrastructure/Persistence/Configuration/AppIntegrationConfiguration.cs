@@ -8,6 +8,7 @@ using Wayd.Common.Application.Enums;
 using Wayd.Common.Domain.AppIntegrations;
 using Wayd.Common.Domain.Employees;
 using Wayd.Common.Domain.Enums.AppIntegrations;
+using Wayd.Common.Domain.Models;
 using Wayd.Infrastructure.Persistence.Converters;
 using Wayd.Infrastructure.Persistence.Extensions;
 
@@ -86,6 +87,13 @@ public class ExternalSystemConfig : IEntityTypeConfiguration<ExternalSystem>
             .HasMaxLength(ExternalSystem.SystemIdMaxLength);
         builder.Property(s => s.Name).IsRequired().HasMaxLength(ExternalSystem.NameMaxLength);
         builder.Property(s => s.BaseUrl).HasMaxLength(ExternalSystem.BaseUrlMaxLength);
+
+        builder.ComplexProperty(s => s.LinkTemplates, options =>
+        {
+            options.Property(t => t.WorkItem).HasColumnName("WorkItemUrlTemplate").HasMaxLength(ExternalLinkTemplates.TemplateMaxLength);
+            options.Property(t => t.Workspace).HasColumnName("WorkspaceUrlTemplate").HasMaxLength(ExternalLinkTemplates.TemplateMaxLength);
+            options.Property(t => t.Sprint).HasColumnName("SprintUrlTemplate").HasMaxLength(ExternalLinkTemplates.TemplateMaxLength);
+        });
     }
 }
 

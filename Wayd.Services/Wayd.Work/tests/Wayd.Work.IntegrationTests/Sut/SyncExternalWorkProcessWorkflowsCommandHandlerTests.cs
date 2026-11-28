@@ -211,7 +211,7 @@ public sealed class SyncExternalWorkProcessWorkflowsCommandHandlerTests(SqlServe
 
         var workspace = Workspace.CreateExternal(new WorkspaceKey("SYNC"), "Sync Workspace", null,
             OwnershipInfo.CreateExternalOwned(Connector.AzureDevOps, SystemId, Guid.NewGuid().ToString()),
-            workProcess.Id, null, SqlServerDbContextFixture.FixedNow);
+            workProcess.Id, SqlServerDbContextFixture.FixedNow);
         context.Workspaces.Add(workspace);
         await context.SaveChangesAsync(ct);
 

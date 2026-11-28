@@ -1021,13 +1021,24 @@ export interface NavigationDtoOfGuidAndString {
 
 export type WorkspaceNavigationDto = NavigationDtoOfGuidAndString;
 
+/**
+ * A link to a record's page in the outside system it came from, labelled with that system's name. Built when the
+ * record is read from the system's link template and the record's external id; never stored.
+ */
+export interface SourceLinkDto {
+  /** The address of the record's page in the outside system. */
+  url: string;
+  /** The outside system's name, such as the Azure DevOps organization. */
+  systemName: string;
+}
+
 export interface WorkItemNavigationDto {
   id: string;
   key: string;
   title: string;
   workspaceKey: string;
-  /** @nullable */
-  externalViewWorkItemUrl?: string | null;
+  /** The link to the work item in the outside system it came from, when its workspace has one. */
+  sourceLink?: SourceLinkDto | null;
 }
 
 export type WorkTeamNavigationDto = NavigationDto & {
@@ -1071,8 +1082,8 @@ export interface BacklogHealthWorkItemDto {
   lastModified: string & { readonly __brand: 'Instant' };
   /** @nullable */
   activated?: string & { readonly __brand: 'Instant' } | null;
-  /** @nullable */
-  externalViewWorkItemUrl?: string | null;
+  /** The link to the work item in the outside system it came from, when its workspace has one. */
+  sourceLink?: SourceLinkDto | null;
   /** The item's position in the team's backlog, 1 being the next to be worked. */
   rank: number;
   /** The checks that flagged the item, as `BacklogHealthCheck` values. */
@@ -4340,8 +4351,8 @@ export interface WorkItemDetailsNavigationDto {
   activatedTimestamp?: string & { readonly __brand: 'Instant' } | null;
   /** @nullable */
   doneTimestamp?: string & { readonly __brand: 'Instant' } | null;
-  /** @nullable */
-  externalViewWorkItemUrl?: string | null;
+  /** The link to the work item in the outside system it came from, when its workspace has one. */
+  sourceLink?: SourceLinkDto | null;
 }
 
 export interface DependencyDto {
@@ -8113,12 +8124,6 @@ export interface InitWorkspaceIntegrationRequest {
      * @maxLength 64
      */
   workspaceName: string;
-  /**
-     * A url template for external work items.  This template plus the work item external id will create a url to view the work item in the external system.
-     * @maxLength 256
-     * @nullable
-     */
-  externalViewWorkItemUrlTemplate?: string | null;
 }
 
 /**
@@ -10989,8 +10994,8 @@ export interface WorkItemListDto {
      */
   size?: number | null;
   project?: WorkProjectNavigationDto | null;
-  /** @nullable */
-  externalViewWorkItemUrl?: string | null;
+  /** The link to the work item in the outside system it came from, when its workspace has one. */
+  sourceLink?: SourceLinkDto | null;
   created: string & { readonly __brand: 'Instant' };
   /** @nullable */
   activated?: string & { readonly __brand: 'Instant' } | null;
@@ -14486,18 +14491,6 @@ export interface SetEstimationScaleActiveStatusRequest {
   isActive: boolean;
 }
 
-/**
- * Sets or clears a Managed workspace's external view work item URL template.
- */
-export interface SetExternalUrlTemplatesRequest {
-  /**
-     * The URL prefix a work item's external id is appended to, an absolute http or https address; null, empty or whitespace clears it.
-     * @maxLength 256
-     * @nullable
-     */
-  externalViewWorkItemUrlTemplate?: string | null;
-}
-
 export interface SetGoalPersonasRequest {
   /** Every persona tagged on the goal. A list rather than a read-only one so a JSON Patch can append to it. */
   personaIds: string[];
@@ -14927,8 +14920,8 @@ export interface SprintBacklogItemDto {
   /** @nullable */
   parentRank?: number | null;
   project?: WorkProjectNavigationDto | null;
-  /** @nullable */
-  externalViewWorkItemUrl?: string | null;
+  /** The link to the work item in the outside system it came from, when its workspace has one. */
+  sourceLink?: SourceLinkDto | null;
   stackRank: number;
   /** @nullable */
   storyPoints?: number | null;
@@ -15107,6 +15100,8 @@ export interface SprintDetailsDto {
      * capacity plan is read-only.
      */
   teamIsActive: boolean;
+  /** The link to the sprint in the outside system it came from, when it has one. */
+  sourceLink?: SourceLinkDto | null;
   /**
      * When the team started the sprint, if it did.
      * @nullable
@@ -20222,8 +20217,8 @@ export interface WorkItemBacklogItemDto {
   /** @nullable */
   parentRank?: number | null;
   project?: WorkProjectNavigationDto | null;
-  /** @nullable */
-  externalViewWorkItemUrl?: string | null;
+  /** The link to the work item in the outside system it came from, when its workspace has one. */
+  sourceLink?: SourceLinkDto | null;
   stackRank: number;
   /** @nullable */
   storyPoints?: number | null;
@@ -20266,8 +20261,8 @@ export interface WorkItemDetailsDto {
   doneTimestamp?: string & { readonly __brand: 'Instant' } | null;
   project?: WorkProjectNavigationDto | null;
   projectSource: string;
-  /** @nullable */
-  externalViewWorkItemUrl?: string | null;
+  /** The link to the work item in the outside system it came from, when its workspace has one. */
+  sourceLink?: SourceLinkDto | null;
   /** @nullable */
   storyPoints?: number | null;
   /**
@@ -20401,8 +20396,8 @@ export interface WorkspaceDto {
   workProcess: SimpleNavigationDto;
   /** @nullable */
   externalId?: string | null;
-  /** @nullable */
-  externalViewWorkItemUrlTemplate?: string | null;
+  /** The link to the workspace in the outside system it came from, when it has one. */
+  sourceLink?: SourceLinkDto | null;
   isActive: boolean;
 }
 

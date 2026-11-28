@@ -1,4 +1,5 @@
 ﻿using Wayd.Common.Domain.Events;
+using Wayd.Common.Domain.Events.AppIntegration;
 using Wayd.Common.Domain.Events.DemandManagement;
 using Wayd.Common.Domain.Events.Discussions;
 using Wayd.Common.Domain.Events.Organization;
@@ -56,6 +57,11 @@ public static class DurableEventRoutes
         typeof(ProjectDetailsUpdatedEvent),
         typeof(ProjectKeyChangedEventV2),
         typeof(ProjectDeletedEvent),
+
+        // AppIntegration ExternalSystem → Work WorkExternalSystem. Nothing in the request that creates or renames a
+        // system reads the copy; a record read before its copy arrives only lacks its source link for a moment.
+        typeof(ExternalSystemCreatedEvent),
+        typeof(ExternalSystemDetailsUpdatedEvent),
 
         // PPM ProjectDeliverable → Demand Management DemandProjectDeliverable. A workflow migration moves a
         // deliverable's status through the engine's shared switch event alone, so that is routed too; every

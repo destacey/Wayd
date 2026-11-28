@@ -137,11 +137,13 @@ public sealed class AzureDevOpsWorkItemSource(
 
             var workspaceTeams = workspaceTeamsLookup.TryGetValue(workspace.ExternalId, out var wt) ? wt : [];
             BuildTeamSettingsAndMappings(workspaceTeams, out var teamSettings, out var teamMappings);
+            var teamNames = workspaceTeams.ToDictionary(t => t.TeamId.ToString(), t => t.TeamName);
 
             var filterPayload = new Dictionary<string, string>
             {
                 [TeamSettingsFilterKey] = SerializeGuidNullableGuidMap(teamSettings),
                 [TeamMappingsFilterKey] = SerializeGuidNullableGuidMap(teamMappings),
+                [TeamNamesFilterKey] = JsonSerializer.Serialize(teamNames),
                 [WorkProcessExternalIdFilterKey] = workspace.WorkProcessId.ToString(),
             };
 
@@ -215,6 +217,12 @@ public sealed class AzureDevOpsWorkItemSource(
             () => _azureDevOpsService.GetIterations(ctx.Connection, target.WorkspaceName, teamSettings, cancellationToken), syncId);
         if (iterationsResult.IsFailure)
             return iterationsResult.ConvertFailure();
+
+        var teamNames = DeserializeTeamNames(target);
+        foreach (var iteration in iterationsResult.Value)
+        {
+            iteration.Metadata.TeamName = iteration.TeamId is { } teamId && teamNames.TryGetValue(teamId, out var name) ? name : null;
+        }
 
         return await _dispatcher.Send(new SyncAzureDevOpsIterationsCommand(systemId, iterationsResult.Value, teamMappings), cancellationToken);
     }
@@ -509,6 +517,9 @@ public sealed class AzureDevOpsWorkItemSource(
     private const string TeamMappingsFilterKey = "azdo.teamMappings";
     private const string WorkProcessExternalIdFilterKey = "azdo.workProcessExternalId";
 
+    /// <summary>Each Azure DevOps team's name by its id, which sprint links are built from.</summary>
+    private const string TeamNamesFilterKey = "azdo.teamNames";
+
     private SyncContext RequireBound()
     {
         if (_descriptor is null || _cfg is null)
@@ -677,6 +688,22 @@ public sealed class AzureDevOpsWorkItemSource(
         return (
             DeserializeGuidNullableGuidMap(settingsJson),
             DeserializeGuidNullableGuidMap(mappingsJson));
+    }
+
+    private static Dictionary<Guid, string> DeserializeTeamNames(WorkspaceSyncTarget target)
+    {
+        if (!target.Filters.TryGet(TeamNamesFilterKey, out var json) || string.IsNullOrWhiteSpace(json))
+            return [];
+
+        var names = JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? [];
+        var result = new Dictionary<Guid, string>(names.Count);
+        foreach (var (id, name) in names)
+        {
+            if (Guid.TryParse(id, out var teamId) && !string.IsNullOrWhiteSpace(name))
+                result[teamId] = name;
+        }
+
+        return result;
     }
 
     private static string SerializeGuidNullableGuidMap(Dictionary<Guid, Guid?> map)

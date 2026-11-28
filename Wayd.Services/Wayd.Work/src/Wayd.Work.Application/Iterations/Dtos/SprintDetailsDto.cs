@@ -42,6 +42,9 @@ public sealed record SprintDetailsDto : IMapFrom<Iteration>
     /// </summary>
     public bool TeamIsActive { get; set; }
 
+    /// <summary>The link to the sprint in the outside system it came from, when it has one.</summary>
+    public SourceLinkDto? SourceLink { get; set; }
+
     /// <summary>
     /// When the team started the sprint, if it did.
     /// </summary>
@@ -156,6 +159,7 @@ public sealed record SprintDetailsDto : IMapFrom<Iteration>
             .Map(dest => dest.End, src => src.DateRange.End)
             .Map(dest => dest.Team, src => src.Team)
             .Map(dest => dest.TeamIsActive, src => src.Team != null && src.Team.IsActive)
+            .Map(dest => dest.SourceLink, src => src.SourceSystem == null ? null : SourceLinkDto.Create(src.SourceSystem.SprintUrlTemplate, src.SourceSystem.SystemName, src.OwnershipInfo.ExternalId, src.SourceSystem.LinkValues()))
             .Map(dest => dest.TeamDaysOff, src => src.TeamDaysOff.Select(TeamDayOffDto.From).ToList())
             .Ignore(dest => dest.ActiveFrom)
             .Ignore(dest => dest.ActiveUntil)

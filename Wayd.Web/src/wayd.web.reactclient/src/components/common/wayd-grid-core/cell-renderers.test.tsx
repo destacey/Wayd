@@ -214,35 +214,38 @@ describe('renderWorkItemLink', () => {
         {renderWorkItemLink({
           key: 'WEB-42',
           workspaceKey: 'WEB',
-          externalViewWorkItemUrl: 'https://example.com/WEB-42',
+          sourceLink: {
+            url: 'https://example.com/WEB-42',
+            systemName: 'Contoso',
+          },
         })}
       </>,
     )
 
     // Assert — the primary link plus the external one
     expect(screen.getByRole('link', { name: 'WEB-42' })).toBeInTheDocument()
-    const external = screen.getByTitle('Open in external system')
+    const external = screen.getByTitle('Open in Contoso')
     expect(external).toHaveAttribute('href', 'https://example.com/WEB-42')
     expect(external).toHaveAttribute('target', '_blank')
   })
 
   it.each(['javascript:alert(1)//WEB-42', '//evil.example/WEB-42'])(
     'leaves out the external-system link to %p',
-    (externalViewWorkItemUrl) => {
+    (url) => {
       // Arrange / Act
       render(
         <>
           {renderWorkItemLink({
             key: 'WEB-42',
             workspaceKey: 'WEB',
-            externalViewWorkItemUrl,
+            sourceLink: { url, systemName: 'Contoso' },
           })}
         </>,
       )
 
       // Assert
       expect(screen.getByRole('link', { name: 'WEB-42' })).toBeInTheDocument()
-      expect(screen.queryByTitle('Open in external system')).toBeNull()
+      expect(screen.queryByTitle('Open in Contoso')).toBeNull()
     },
   )
 

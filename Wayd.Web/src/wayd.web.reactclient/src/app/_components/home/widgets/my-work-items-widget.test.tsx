@@ -193,8 +193,10 @@ describe('MyWorkItemsWidget', () => {
     respond(
       loaded([
         workItem('CORE-1', StatusCategoryId.Active, {
-          externalViewWorkItemUrl:
-            'https://dev.azure.com/org/proj/_workitems/edit/1',
+          sourceLink: {
+            url: 'https://dev.azure.com/org/_workitems/edit/1',
+            systemName: 'Contoso',
+          },
         }),
         workItem('CORE-2', StatusCategoryId.Active),
       ]),
@@ -205,15 +207,13 @@ describe('MyWorkItemsWidget', () => {
 
     // Assert
     const items = screen.getAllByRole('listitem')
-    const external = within(items[0]).getByTitle('Open in external system')
+    const external = within(items[0]).getByTitle('Open in Contoso')
     expect(external).toHaveAttribute(
       'href',
-      'https://dev.azure.com/org/proj/_workitems/edit/1',
+      'https://dev.azure.com/org/_workitems/edit/1',
     )
     expect(external).toHaveAttribute('target', '_blank')
-    expect(
-      within(items[1]).queryByTitle('Open in external system'),
-    ).not.toBeInTheDocument()
+    expect(within(items[1]).queryByTitle(/^Open in /)).not.toBeInTheDocument()
   })
 
   it('shows the team of a work item outside a sprint', () => {

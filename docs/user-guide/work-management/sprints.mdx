@@ -20,7 +20,9 @@ Every sprint has:
 - **Team** — The owning [team](../organizations/index.mdx#teams) (optional)
 - **Ownership** — Owned (by Wayd) or Managed (from external system like Azure DevOps)
 
-Managed sprints may have **External Metadata** such as the Azure DevOps iteration path.
+Managed sprints may have **External Metadata** such as the Azure DevOps iteration path and team.
+
+A sprint from Azure DevOps links to its taskboard there: the icon beside its name on the sprint page opens it. The link is addressed by the Azure DevOps team the sprint belongs to, so a sprint whose team isn't mapped to a Wayd team has no link.
 
 A sprint's state follows its dates, and Wayd works it out whenever the sprint is shown, so it is never out of date between syncs:
 - **Future** — before the sprint starts.

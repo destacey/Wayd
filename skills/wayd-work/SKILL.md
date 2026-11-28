@@ -15,11 +15,11 @@ When the user approves, do exactly what they approved. An option you offered tha
 
 ## What syncs, and what Wayd records
 
-Most of this area is a copy of the systems teams already track work in (Azure DevOps), kept current by background sync. A record with `ownership` Managed comes from there and is read-only in Wayd: a change to it belongs in the source system, and no tool here creates or edits a workspace, a work item, a sprint's name or planned dates, or a workflow.
+Most of this area is a copy of the systems teams already track work in (Azure DevOps), kept current by background sync. A record with `ownership` Managed comes from there and is read-only in Wayd: a change to it belongs in the source system, and no tool here creates or edits a workspace, a work item, a sprint's name or planned dates, or a workflow. A workspace, work item or sprint that came from the source system carries `sourceLink` (`url` and the system's `systemName`): give that link when someone wants to open or change the record there.
 
 | Synced from the source system | Recorded in Wayd, through these tools |
 | --- | --- |
-| Workspaces (one per Azure DevOps project) and their work items: title, type, status, parent, team, sprint, assignee, estimates and dependency links | A Portfolio-tier work item's project (`Workspaces_UpdateWorkItemProject`) and a workspace's link back to the source (`Workspaces_SetExternalUrlTemplates`) |
+| Workspaces (one per Azure DevOps project) and their work items: title, type, status, parent, team, sprint, assignee, estimates and dependency links | A Portfolio-tier work item's project (`Workspaces_UpdateWorkItemProject`) |
 | Sprints: name, planned start and end, and team | When the team actually started and completed a sprint, its team days off and its sprint type |
 | Work processes, the work types in them, and each type's workflow and its statuses | A work type's level and description, the work type levels and their order, whether a work process is active, and each status's description (in Status Workflows settings, not through these tools) |
 
@@ -29,7 +29,7 @@ Each tool takes a specific identifier; its parameter description says which. The
 
 | Record | Identifiers | Watch for |
 | --- | --- | --- |
-| Workspace | UUID `id`, or `key` (2–20 uppercase letters and digits, starting with a letter: `CORE`) | `idOrKey` takes either. `Workspaces_SetExternalUrlTemplates` and `Workspaces_UpdateWorkItemProject` take the UUID `id` only. |
+| Workspace | UUID `id`, or `key` (2–20 uppercase letters and digits, starting with a letter: `CORE`) | `idOrKey` takes either. `Workspaces_UpdateWorkItemProject` takes the UUID `id` only. |
 | Work item | `key` (`CORE-123`: the workspace key, then the item's id in the source system), and a UUID `id` | Work item tools take the workspace as `idOrKey` — the key's prefix works — plus `workItemKey`. Only `Workspaces_UpdateWorkItemProject` takes the UUID (`workItemId`); read it from `Workspaces_GetWorkItem`. |
 | Sprint | UUID `id`, or integer `key` | Read tools' `idOrKey` takes either. `Sprints_Start`, `Sprints_Complete`, `Sprints_Reopen`, `Sprints_SetTeamDaysOff`, `Sprints_SetSprintType` and `Sprints_CorrectActualDates` take the UUID. `Sprints_GetPlanningIntervals` takes the integer `key` only. |
 | Team | UUID `id` | `Sprints_GetSprints` filters by `teamId`. Resolve a team name with `Teams_GetTeams` (see the `wayd-teams` skill). |

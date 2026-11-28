@@ -184,6 +184,44 @@ public sealed class SyncAzureDevOpsIterationsCommandHandlerTests(SqlServerDbCont
             .ToListAsync(ct)).Should().BeEquivalentTo("LinkAddedEvent", "LinkRemovedEvent");
     }
 
+    [Fact]
+    public async Task Handle_KeepsTheAzureDevOpsTeamNameInStepWithTheSource()
+    {
+        // Arrange — a sprint's link is built from its team's name, so a renamed or unmapped team must reach it.
+        var ct = TestContext.Current.CancellationToken;
+        await _fixture.ResetWorkData(ct);
+        await Sync([WithTeam(External(1, "Sprint 1"), "Team A")], ct);
+        var created = await TeamMetadata(ct);
+
+        // Act
+        await Sync([WithTeam(External(1, "Sprint 1"), "Team B")], ct);
+        var renamed = await TeamMetadata(ct);
+        await Sync([WithTeam(External(1, "Sprint 1"), null)], ct);
+        var unmapped = await TeamMetadata(ct);
+
+        // Assert
+        created.Should().Be("Team A");
+        renamed.Should().Be("Team B");
+        unmapped.Should().BeNull();
+    }
+
+    private static ExternalIteration WithTeam(ExternalIteration iteration, string? teamName)
+    {
+        iteration.Metadata.TeamName = teamName;
+        return iteration;
+    }
+
+    private async Task<string?> TeamMetadata(CancellationToken ct)
+    {
+        await using var accessor = new WaydDbContextAccessor(_fixture);
+        var iteration = await accessor.Context.Iterations
+            .Include(i => i.ExternalMetadata)
+            .AsNoTracking()
+            .SingleAsync(i => i.OwnershipInfo.SystemId == SystemId && i.OwnershipInfo.ExternalId == "1", ct);
+
+        return iteration.ExternalMetadata.SingleOrDefault(m => m.Name == "Team")?.Value;
+    }
+
     private async Task Sync(List<IExternalIteration<AzdoIterationMetadata>> iterations, CancellationToken ct, Dictionary<Guid, Guid?>? teamMappings = null)
     {
         await using var accessor = new WaydDbContextAccessor(_fixture);

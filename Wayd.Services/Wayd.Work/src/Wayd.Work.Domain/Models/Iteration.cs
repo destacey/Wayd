@@ -74,6 +74,12 @@ public sealed class Iteration : BaseAuditableEntity, IHasIdAndKey, ISimpleIterat
     public WorkTeam? Team { get; private set; }
 
     /// <summary>
+    /// The outside system the iteration corresponds to, joined when read; null when it has no external reference or
+    /// Work holds no copy of its system. A sprint's link back to the system is built from it.
+    /// </summary>
+    public IterationSourceSystem? SourceSystem { get; private set; }
+
+    /// <summary>
     /// When the team started the sprint, if it did. Recorded in Wayd and never synced, so the source
     /// system's updates leave it alone.
     /// </summary>

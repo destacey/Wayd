@@ -36,6 +36,9 @@ public enum BackgroundJobType
     [Display(Name = "Estimation Scales Sync", Description = "Synchronize the latest estimation scales data.", Order = 1006, GroupName = "Data Replication Jobs")]
     EstimationScalesSync = 1005,
 
+    [Display(Name = "External Systems Sync", Description = "Synchronize the latest outside systems data, which source links are built from.", Order = 1007, GroupName = "Data Replication Jobs")]
+    ExternalSystemsSync = 1006,
+
 
     // Maintenance Jobs
 

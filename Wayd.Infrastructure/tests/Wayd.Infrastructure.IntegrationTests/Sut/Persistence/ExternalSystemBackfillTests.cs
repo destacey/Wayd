@@ -145,6 +145,33 @@ public sealed class ExternalSystemBackfillTests(SqlServerDbContextFixture fixtur
         (await verify.ExternalSystems.AnyAsync(s => s.Connector == Connector.Workday && s.SystemId.StartsWith(tooLong.Substring(0, 33)), ct)).Should().BeFalse("a system the connection could not be tied to must not be saved");
     }
 
+    [Fact]
+    public async Task Run_FillsTheLinkTemplatesOfASystemSavedWithoutThem()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        var system = ExternalSystem.Create(Connector.AzureDevOps, $"org-{Guid.NewGuid():N}", "Contoso", "https://dev.azure.com/contoso", EventActor.System, Now);
+        await using (var context = _fixture.CreateContext())
+        {
+            context.ExternalSystems.Add(system);
+            await context.SaveChangesAsync(ct);
+
+            // A row saved before systems held templates.
+            await context.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE AppIntegrations.ExternalSystems SET WorkItemUrlTemplate = NULL, WorkspaceUrlTemplate = NULL, SprintUrlTemplate = NULL WHERE Id = {system.Id}", ct);
+        }
+
+        // Act
+        await RunBackfill(ct);
+
+        // Assert
+        await using var verify = _fixture.CreateContext();
+        var saved = await verify.ExternalSystems.SingleAsync(s => s.Id == system.Id, ct);
+        saved.LinkTemplates.WorkItem.Should().Be("https://dev.azure.com/contoso/_workitems/edit/{externalId}");
+        saved.LinkTemplates.Workspace.Should().Be("https://dev.azure.com/contoso/{externalId}");
+        saved.LinkTemplates.Sprint.Should().Be("https://dev.azure.com/contoso/{projectId}/_sprints/taskboard/{team}/{path}");
+    }
+
     private async Task<EntraConnection> SeedEntra(string tenantId, CancellationToken ct)
     {
         var connection = EntraConnection.Create("People", null, new EntraConnectionConfiguration(tenantId, "client-1", "secret"), true, EventActor.System, Now);

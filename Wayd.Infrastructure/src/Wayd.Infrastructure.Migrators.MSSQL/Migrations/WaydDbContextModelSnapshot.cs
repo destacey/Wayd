@@ -203,6 +203,26 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
                         .HasMaxLength(450)
                         .HasColumnType("nvarchar(450)");
 
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "LinkTemplates", "Wayd.AppIntegration.Domain.Models.ExternalSystem.LinkTemplates#ExternalLinkTemplates", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<string>("Sprint")
+                                .HasMaxLength(1024)
+                                .HasColumnType("nvarchar(1024)")
+                                .HasColumnName("SprintUrlTemplate");
+
+                            b1.Property<string>("WorkItem")
+                                .HasMaxLength(1024)
+                                .HasColumnType("nvarchar(1024)")
+                                .HasColumnName("WorkItemUrlTemplate");
+
+                            b1.Property<string>("Workspace")
+                                .HasMaxLength(1024)
+                                .HasColumnType("nvarchar(1024)")
+                                .HasColumnName("WorkspaceUrlTemplate");
+                        });
+
                     b.HasKey("Id");
 
                     b.HasIndex("Connector", "SystemId")
@@ -8767,6 +8787,34 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
                     b.ToTable("Iterations", "Work");
                 });
 
+            modelBuilder.Entity("Wayd.Work.Domain.Models.IterationSourceSystem", b =>
+                {
+                    b.Property<Guid>("IterationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Path")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ProjectId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SprintUrlTemplate")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SystemName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Team")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("IterationId");
+
+                    b.ToTable((string)null);
+
+                    b.ToSqlQuery("SELECT i.[Id] AS [IterationId], s.[Name] AS [SystemName], s.[SprintUrlTemplate],\r\n    (SELECT m.[Value] FROM [Work].[IterationExternalMetadata] AS m WHERE m.[ObjectId] = i.[Id] AND m.[Name] = 'ProjectId') AS [ProjectId],\r\n    (SELECT m.[Value] FROM [Work].[IterationExternalMetadata] AS m WHERE m.[ObjectId] = i.[Id] AND m.[Name] = 'Team') AS [Team],\r\n    REPLACE((SELECT m.[Value] FROM [Work].[IterationExternalMetadata] AS m WHERE m.[ObjectId] = i.[Id] AND m.[Name] = 'Path'), '\\', '/') AS [Path]\r\nFROM [Work].[Iterations] AS i\r\nINNER JOIN [Work].[WorkExternalSystems] AS s\r\n    ON s.[Connector] = i.[Connector]\r\n    AND s.[SystemId] = i.[SystemId]");
+                });
+
             modelBuilder.Entity("Wayd.Work.Domain.Models.LegacyWorkStatusDescription", b =>
                 {
                     b.Property<string>("Name")
@@ -8781,6 +8829,64 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
                     b.HasKey("Name");
 
                     b.ToTable("LegacyWorkStatusDescriptions", "Work");
+                });
+
+            modelBuilder.Entity("Wayd.Work.Domain.Models.WorkExternalSystem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Connector")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("SystemId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Watermarks")
+                        .IsRequired()
+                        .HasColumnType("varchar(1024)")
+                        .HasColumnName("Watermarks");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "LinkTemplates", "Wayd.Work.Domain.Models.WorkExternalSystem.LinkTemplates#ExternalLinkTemplates", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<string>("Sprint")
+                                .HasMaxLength(1024)
+                                .HasColumnType("nvarchar(1024)")
+                                .HasColumnName("SprintUrlTemplate");
+
+                            b1.Property<string>("WorkItem")
+                                .HasMaxLength(1024)
+                                .HasColumnType("nvarchar(1024)")
+                                .HasColumnName("WorkItemUrlTemplate");
+
+                            b1.Property<string>("Workspace")
+                                .HasMaxLength(1024)
+                                .HasColumnType("nvarchar(1024)")
+                                .HasColumnName("WorkspaceUrlTemplate");
+                        });
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Connector", "SystemId")
+                        .IsUnique();
+
+                    b.ToTable("WorkExternalSystems", "Work");
                 });
 
             modelBuilder.Entity("Wayd.Work.Domain.Models.WorkItem", b =>
@@ -9656,10 +9762,6 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
                         .HasMaxLength(1024)
                         .HasColumnType("nvarchar(1024)");
 
-                    b.Property<string>("ExternalViewWorkItemUrlTemplate")
-                        .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
-
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
@@ -9754,6 +9856,28 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
                     SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("Key", "IsDeleted"), new[] { "Id", "Name", "IsActive" });
 
                     b.ToTable("Workspaces", "Work");
+                });
+
+            modelBuilder.Entity("Wayd.Work.Domain.Models.WorkspaceSourceSystem", b =>
+                {
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SystemName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("WorkItemUrlTemplate")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("WorkspaceUrlTemplate")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("WorkspaceId");
+
+                    b.ToTable((string)null);
+
+                    b.ToSqlQuery("SELECT w.[Id] AS [WorkspaceId], s.[Name] AS [SystemName], s.[WorkItemUrlTemplate], s.[WorkspaceUrlTemplate]\r\nFROM [Work].[Workspaces] AS w\r\nINNER JOIN [Work].[WorkExternalSystems] AS s\r\n    ON s.[Connector] = w.[Connector]\r\n    AND s.[SystemId] = w.[SystemId]");
                 });
 
             modelBuilder.Entity("Wolverine.EntityFrameworkCore.Internals.IncomingMessage", b =>
@@ -12621,6 +12745,15 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
                     b.Navigation("Team");
                 });
 
+            modelBuilder.Entity("Wayd.Work.Domain.Models.IterationSourceSystem", b =>
+                {
+                    b.HasOne("Wayd.Work.Domain.Models.Iteration", null)
+                        .WithOne("SourceSystem")
+                        .HasForeignKey("Wayd.Work.Domain.Models.IterationSourceSystem", "IterationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Wayd.Work.Domain.Models.WorkItem", b =>
                 {
                     b.HasOne("Wayd.Common.Domain.Employees.Employee", "AssignedTo")
@@ -12830,6 +12963,15 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
                         .IsRequired();
 
                     b.Navigation("WorkProcess");
+                });
+
+            modelBuilder.Entity("Wayd.Work.Domain.Models.WorkspaceSourceSystem", b =>
+                {
+                    b.HasOne("Wayd.Work.Domain.Models.Workspace", null)
+                        .WithOne("SourceSystem")
+                        .HasForeignKey("Wayd.Work.Domain.Models.WorkspaceSourceSystem", "WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Wayd.AppIntegration.Domain.Models.AzureDevOpsBoardsConnection", b =>
@@ -13268,6 +13410,8 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
             modelBuilder.Entity("Wayd.Work.Domain.Models.Iteration", b =>
                 {
                     b.Navigation("ExternalMetadata");
+
+                    b.Navigation("SourceSystem");
                 });
 
             modelBuilder.Entity("Wayd.Work.Domain.Models.WorkItem", b =>
@@ -13299,6 +13443,8 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
 
             modelBuilder.Entity("Wayd.Work.Domain.Models.Workspace", b =>
                 {
+                    b.Navigation("SourceSystem");
+
                     b.Navigation("WorkItems");
                 });
 

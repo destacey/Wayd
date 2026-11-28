@@ -42,6 +42,7 @@ public sealed class SchedulableBackgroundJobTypesTests
     [InlineData(BackgroundJobType.ProjectsSync)]
     [InlineData(BackgroundJobType.TeamsSync)]
     [InlineData(BackgroundJobType.EstimationScalesSync)]
+    [InlineData(BackgroundJobType.ExternalSystemsSync)]
     public void Contains_ForRunOnDemandOnlyTypes_IsFalse(BackgroundJobType jobType)
     {
         // Arrange & Act

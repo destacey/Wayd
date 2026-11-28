@@ -6,11 +6,40 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
 {
     /// <inheritdoc />
-    public partial class AddWorkExternalSystems : Migration
+    public partial class AddExternalSourceLinks : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropColumn(
+                name: "ExternalViewWorkItemUrlTemplate",
+                schema: "Work",
+                table: "Workspaces");
+
+            migrationBuilder.AddColumn<string>(
+                name: "SprintUrlTemplate",
+                schema: "AppIntegrations",
+                table: "ExternalSystems",
+                type: "nvarchar(1024)",
+                maxLength: 1024,
+                nullable: true);
+
+            migrationBuilder.AddColumn<string>(
+                name: "WorkItemUrlTemplate",
+                schema: "AppIntegrations",
+                table: "ExternalSystems",
+                type: "nvarchar(1024)",
+                maxLength: 1024,
+                nullable: true);
+
+            migrationBuilder.AddColumn<string>(
+                name: "WorkspaceUrlTemplate",
+                schema: "AppIntegrations",
+                table: "ExternalSystems",
+                type: "nvarchar(1024)",
+                maxLength: 1024,
+                nullable: true);
+
             migrationBuilder.CreateTable(
                 name: "WorkExternalSystems",
                 schema: "Work",
@@ -45,6 +74,29 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
             migrationBuilder.DropTable(
                 name: "WorkExternalSystems",
                 schema: "Work");
+
+            migrationBuilder.DropColumn(
+                name: "SprintUrlTemplate",
+                schema: "AppIntegrations",
+                table: "ExternalSystems");
+
+            migrationBuilder.DropColumn(
+                name: "WorkItemUrlTemplate",
+                schema: "AppIntegrations",
+                table: "ExternalSystems");
+
+            migrationBuilder.DropColumn(
+                name: "WorkspaceUrlTemplate",
+                schema: "AppIntegrations",
+                table: "ExternalSystems");
+
+            migrationBuilder.AddColumn<string>(
+                name: "ExternalViewWorkItemUrlTemplate",
+                schema: "Work",
+                table: "Workspaces",
+                type: "nvarchar(256)",
+                maxLength: 256,
+                nullable: true);
         }
     }
 }

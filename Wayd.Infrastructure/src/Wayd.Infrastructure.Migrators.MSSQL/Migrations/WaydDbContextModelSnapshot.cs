@@ -8787,6 +8787,34 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
                     b.ToTable("Iterations", "Work");
                 });
 
+            modelBuilder.Entity("Wayd.Work.Domain.Models.IterationSourceSystem", b =>
+                {
+                    b.Property<Guid>("IterationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Path")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ProjectId")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SprintUrlTemplate")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SystemName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Team")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("IterationId");
+
+                    b.ToTable((string)null);
+
+                    b.ToSqlQuery("SELECT i.[Id] AS [IterationId], s.[Name] AS [SystemName], s.[SprintUrlTemplate],\r\n    (SELECT m.[Value] FROM [Work].[IterationExternalMetadata] AS m WHERE m.[ObjectId] = i.[Id] AND m.[Name] = 'ProjectId') AS [ProjectId],\r\n    (SELECT m.[Value] FROM [Work].[IterationExternalMetadata] AS m WHERE m.[ObjectId] = i.[Id] AND m.[Name] = 'Team') AS [Team],\r\n    REPLACE((SELECT m.[Value] FROM [Work].[IterationExternalMetadata] AS m WHERE m.[ObjectId] = i.[Id] AND m.[Name] = 'Path'), '\\', '/') AS [Path]\r\nFROM [Work].[Iterations] AS i\r\nINNER JOIN [Work].[WorkExternalSystems] AS s\r\n    ON s.[Connector] = i.[Connector]\r\n    AND s.[SystemId] = i.[SystemId]");
+                });
+
             modelBuilder.Entity("Wayd.Work.Domain.Models.LegacyWorkStatusDescription", b =>
                 {
                     b.Property<string>("Name")
@@ -12717,6 +12745,15 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
                     b.Navigation("Team");
                 });
 
+            modelBuilder.Entity("Wayd.Work.Domain.Models.IterationSourceSystem", b =>
+                {
+                    b.HasOne("Wayd.Work.Domain.Models.Iteration", null)
+                        .WithOne("SourceSystem")
+                        .HasForeignKey("Wayd.Work.Domain.Models.IterationSourceSystem", "IterationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Wayd.Work.Domain.Models.WorkItem", b =>
                 {
                     b.HasOne("Wayd.Common.Domain.Employees.Employee", "AssignedTo")
@@ -13373,6 +13410,8 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
             modelBuilder.Entity("Wayd.Work.Domain.Models.Iteration", b =>
                 {
                     b.Navigation("ExternalMetadata");
+
+                    b.Navigation("SourceSystem");
                 });
 
             modelBuilder.Entity("Wayd.Work.Domain.Models.WorkItem", b =>

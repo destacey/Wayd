@@ -15100,6 +15100,8 @@ export interface SprintDetailsDto {
      * capacity plan is read-only.
      */
   teamIsActive: boolean;
+  /** The link to the sprint in the outside system it came from, when it has one. */
+  sourceLink?: SourceLinkDto | null;
   /**
      * When the team started the sprint, if it did.
      * @nullable

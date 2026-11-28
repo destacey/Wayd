@@ -193,6 +193,10 @@ public sealed class SyncAzureDevOpsIterationsCommandHandler(IWorkDbContext workD
 
                 // Update editable external metadata
                 existingIteration.ExternalMetadataManager.Upsert("Path", externalIteration.Metadata.Path);
+                if (externalIteration.Metadata.TeamName is { } teamName)
+                    existingIteration.ExternalMetadataManager.Upsert("Team", teamName);
+                else
+                    existingIteration.ExternalMetadataManager.Remove("Team");
 
                 syncLog.IterationUpdated();
             }
@@ -206,6 +210,8 @@ public sealed class SyncAzureDevOpsIterationsCommandHandler(IWorkDbContext workD
                     new(Guid.Empty, "Identifier", externalIteration.Metadata.Identifier.ToString()),
                     new(Guid.Empty, "Path", externalIteration.Metadata.Path)
                 ];
+                if (externalIteration.Metadata.TeamName is { } teamName)
+                    externalMetadata.Add(new(Guid.Empty, "Team", teamName));
 
                 var newIteration = Iteration.Create(
                     externalIteration.Name,

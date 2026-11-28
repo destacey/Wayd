@@ -86437,6 +86437,17 @@
             "type": "boolean",
             "description": "Whether the sprint's team is active. An inactive team's allocations can no longer be added to, so its\ncapacity plan is read-only."
           },
+          "sourceLink": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SourceLinkDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The link to the sprint in the outside system it came from, when it has one."
+          },
           "started": {
             "type": [
               "null",

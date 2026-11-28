@@ -44,6 +44,7 @@ import { SprintType } from '@/src/services/api/wayd.schemas'
 import { Alert, Segmented, Space, Tag } from 'antd'
 import type { ItemType } from 'antd/es/menu/interface'
 import { RecordLayout } from '@/src/components/common/record'
+import ExternalIconLink from '@/src/components/common/external-icon-link'
 import SprintFacts from './_components/sprint-facts'
 import { SprintSections, sprintSections } from './_components/sprint-sections'
 import SprintCapacitySection from '../_components/sprint-capacity-section'
@@ -315,7 +316,13 @@ const SprintDetailsPage = (props: { params: Promise<{ key: string }> }) => {
         sections={sections}
         defaultSection={SprintSections.Overview}
         record={{
-          name: sprint.name,
+          name: (
+            <ExternalIconLink
+              content={sprint.name}
+              url={sprint.sourceLink?.url}
+              tooltip={`Open in ${sprint.sourceLink?.systemName ?? 'external system'}`}
+            />
+          ),
           recordKey: String(sprint.key),
           subtitle: 'Sprint Details',
           parent: {

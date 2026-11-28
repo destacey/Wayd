@@ -15,7 +15,7 @@ When the user approves, do exactly what they approved. An option you offered tha
 
 ## What syncs, and what Wayd records
 
-Most of this area is a copy of the systems teams already track work in (Azure DevOps), kept current by background sync. A record with `ownership` Managed comes from there and is read-only in Wayd: a change to it belongs in the source system, and no tool here creates or edits a workspace, a work item, a sprint's name or planned dates, or a workflow.
+Most of this area is a copy of the systems teams already track work in (Azure DevOps), kept current by background sync. A record with `ownership` Managed comes from there and is read-only in Wayd: a change to it belongs in the source system, and no tool here creates or edits a workspace, a work item, a sprint's name or planned dates, or a workflow. A workspace, work item or sprint that came from the source system carries `sourceLink` (`url` and the system's `systemName`): give that link when someone wants to open or change the record there.
 
 | Synced from the source system | Recorded in Wayd, through these tools |
 | --- | --- |

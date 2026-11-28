@@ -368,6 +368,64 @@ public class AzureDevOpsWorkItemSourceTests
     }
 
     [Fact]
+    public async Task SyncIterations_GivesEachIterationItsAzureDevOpsTeamName()
+    {
+        // Arrange — a sprint's link in Azure DevOps is addressed by its team's name.
+        var descriptor = BuildDescriptor();
+        _sut.Bind(descriptor);
+
+        var processId = Guid.CreateVersion7();
+        var workspaceId = Guid.CreateVersion7();
+        var teamId = Guid.CreateVersion7();
+
+        var details = BuildConnectionDetails(
+            descriptor.ConnectionId,
+            processes: [Process(externalId: processId)],
+            workspaces: [Workspace(processId, externalId: workspaceId)],
+            teams: [new AzureDevOpsWorkspaceTeamDto
+            {
+                WorkspaceId = workspaceId,
+                TeamId = teamId,
+                TeamName = "Alpha",
+                BoardId = Guid.CreateVersion7(),
+                InternalTeamId = Guid.CreateVersion7()
+            }]);
+
+        _mocker.GetMock<IDispatcher>()
+            .Setup(s => s.Send(It.IsAny<GetAzureDevOpsConnectionQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(details);
+
+        var teamSprint = Iteration(teamId);
+        var unmapped = Iteration(Guid.CreateVersion7());
+        _mocker.GetMock<IAzureDevOpsService>()
+            .Setup(s => s.GetIterations(It.IsAny<AzureDevOpsConnectionContext>(), It.IsAny<string>(), It.IsAny<Dictionary<Guid, Guid?>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(new List<IExternalIteration<AzdoIterationMetadata>> { teamSprint, unmapped }));
+
+        SyncAzureDevOpsIterationsCommand? sent = null;
+        _mocker.GetMock<IDispatcher>()
+            .Setup(s => s.Send(It.IsAny<SyncAzureDevOpsIterationsCommand>(), It.IsAny<CancellationToken>()))
+            .Callback<ICommand, CancellationToken>((command, _) => sent = (SyncAzureDevOpsIterationsCommand)command)
+            .ReturnsAsync(Result.Success());
+
+        var target = (await _sut.GetSyncPlan(TestContext.Current.CancellationToken)).Value.Single();
+
+        // Act
+        var result = await _sut.SyncIterations(target, "system-1", Guid.CreateVersion7(), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        sent.Should().NotBeNull();
+        teamSprint.Metadata.TeamName.Should().Be("Alpha");
+        unmapped.Metadata.TeamName.Should().BeNull();
+    }
+
+    private static IExternalIteration<AzdoIterationMetadata> Iteration(Guid? teamId)
+    {
+        var metadata = new AzdoIterationMetadata { ProjectId = Guid.CreateVersion7(), Identifier = Guid.CreateVersion7(), Path = @"Project\Sprint 1" };
+        return Mock.Of<IExternalIteration<AzdoIterationMetadata>>(i => i.TeamId == teamId && i.Metadata == metadata);
+    }
+
+    [Fact]
     public async Task GetSyncPlan_ReturnsFailureWhenConnectionNotFound()
     {
         var descriptor = BuildDescriptor();

@@ -45,6 +45,7 @@ public sealed class GetSprintQueryHandler(
             .Where(request.IdOrKeyFilter)
             .Where(i => i.Type == IterationType.Sprint)
             .Include(i => i.Team)
+            .Include(i => i.SourceSystem)
             .AsNoTracking()
             .FirstOrDefaultAsync(cancellationToken);
 

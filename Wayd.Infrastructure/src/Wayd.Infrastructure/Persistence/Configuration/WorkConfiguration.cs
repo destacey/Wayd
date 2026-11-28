@@ -765,6 +765,31 @@ public class WorkspaceSourceSystemConfig : IEntityTypeConfiguration<WorkspaceSou
     }
 }
 
+public class IterationSourceSystemConfig : IEntityTypeConfiguration<IterationSourceSystem>
+{
+    public void Configure(EntityTypeBuilder<IterationSourceSystem> builder)
+    {
+        // A join, not a table: migrations leave it alone. See WorkspaceSourceSystemConfig for why the match is written
+        // here. Azure DevOps paths separate their levels with a backslash; a web address takes a slash.
+        builder.ToSqlQuery($"""
+            SELECT i.[Id] AS [IterationId], s.[Name] AS [SystemName], s.[SprintUrlTemplate],
+                (SELECT m.[Value] FROM [{SchemaNames.Work}].[IterationExternalMetadata] AS m WHERE m.[ObjectId] = i.[Id] AND m.[Name] = 'ProjectId') AS [ProjectId],
+                (SELECT m.[Value] FROM [{SchemaNames.Work}].[IterationExternalMetadata] AS m WHERE m.[ObjectId] = i.[Id] AND m.[Name] = 'Team') AS [Team],
+                REPLACE((SELECT m.[Value] FROM [{SchemaNames.Work}].[IterationExternalMetadata] AS m WHERE m.[ObjectId] = i.[Id] AND m.[Name] = 'Path'), '\', '/') AS [Path]
+            FROM [{SchemaNames.Work}].[Iterations] AS i
+            INNER JOIN [{SchemaNames.Work}].[WorkExternalSystems] AS s
+                ON s.[Connector] = i.[{OwnershipEntityBuilderExtensions.ConnectorColumn}]
+                AND s.[SystemId] = i.[{OwnershipEntityBuilderExtensions.SystemIdColumn}]
+            """);
+
+        builder.HasKey(s => s.IterationId);
+
+        builder.HasOne<Iteration>()
+            .WithOne(i => i.SourceSystem)
+            .HasForeignKey<IterationSourceSystem>(s => s.IterationId);
+    }
+}
+
 public class WorkProjectConfig : IEntityTypeConfiguration<WorkProject>
 {
     public void Configure(EntityTypeBuilder<WorkProject> builder)

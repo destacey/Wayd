@@ -39030,6 +39030,84 @@
         ]
       }
     },
+    "/api/organization/employees/{id}/cycle-time": {
+      "get": {
+        "tags": [
+          "Employees"
+        ],
+        "summary": "Get the work items an employee completed over a date range, for their cycle time report.",
+        "description": "Takes the employee's UUID `id`. Returns the Requirement-tier work items assigned to them that were done between `from` and `to` (yyyy-MM-dd, inclusive; whole days in the system time zone, returned as `timeZone`), ordered by stack rank. Give both dates or neither: with neither, the range is the 90 days before today in that zone through today, and the response's `from` and `to` say which days it used. `to` must not be before `from` or after today in that zone. Each item's `cycleTime` is days from activated to done; an item never activated, or activated and done at the same moment, has none, and the Cycle Time report leaves it out. Needs the Work Items view permission.",
+        "operationId": "Employees_GetEmployeeCycleTimeWorkItems",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ]
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CycleTimeWorkItemsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
     "/api/organization/holiday-calendars": {
       "get": {
         "tags": [
@@ -41714,6 +41792,93 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/organization/teams/{idOrCode}/cycle-time": {
+      "get": {
+        "tags": [
+          "Teams"
+        ],
+        "summary": "Get the work items a team completed over a date range, for its cycle time report.",
+        "description": "Takes the team's UUID or `code`. Returns the team's Requirement-tier work items done between `from` and `to` (yyyy-MM-dd, inclusive; whole days in the time zone of the team's operating model, or the system time zone for a team with none, returned as `timeZone`), ordered by stack rank. Give both dates or neither: with neither, the range is the 90 days before today in that zone through today, and the response's `from` and `to` say which days it used. `to` must not be before `from` or after today in that zone. Each item's `cycleTime` is days from activated to done; an item never activated, or activated and done at the same moment, has none, and the Cycle Time report leaves it out. Returns 404 for an unknown team.",
+        "operationId": "Teams_GetTeamCycleTimeWorkItems",
+        "parameters": [
+          {
+            "name": "idOrCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ]
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CycleTimeWorkItemsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -62895,6 +63060,40 @@
         },
         "additionalProperties": false,
         "description": "Cycle-time rollup over a set of completed work items.\nCarries the underlying count and total so consumers can aggregate across\nscopes without average-of-averages bias: sum `workItemsCount` and\n`totalCycleTimeDays` across summaries, then divide the total by the count."
+      },
+      "CycleTimeWorkItemsDto": {
+        "required": [
+          "from",
+          "to",
+          "timeZone",
+          "workItems"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "The first day of the range.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "description": "The last day of the range, included.",
+            "format": "date"
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "The IANA id of the time zone the days are counted in: the team's operating model in effect on `to`\nfor a team, and the system time zone for an employee or a team that has no operating model."
+          },
+          "workItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkItemListDto"
+            },
+            "description": "The work items done in the range, ordered by stack rank."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The Requirement-tier work items done from `from` to `to`, both whole days in `timeZone`, that a\ncycle time report is drawn from."
       },
       "DailyReleaseCountDto": {
         "required": [

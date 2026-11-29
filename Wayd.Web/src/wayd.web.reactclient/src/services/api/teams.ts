@@ -9,6 +9,7 @@ import type {
   AddTeamMembershipRequest,
   CreateRiskRequest,
   CreateTeamRequest,
+  CycleTimeWorkItemsDto,
   DeactivateTeamRequest,
   DependencyDto,
   FunctionalOrganizationChartDto,
@@ -51,6 +52,7 @@ import type {
   TeamsGetRisksParams,
   TeamsGetSprintMetricsParams,
   TeamsGetTeamBacklogHealthParams,
+  TeamsGetTeamCycleTimeWorkItemsParams,
   TeamsGetTeamThroughputForecastParams,
   TeamsGetTeamWorkDistributionParams,
   TeamsGetTeamWorkItemsParams,
@@ -788,6 +790,39 @@ export const teamsGetTeamWorkItems = async (idOrCode: string,
     params?: TeamsGetTeamWorkItemsParams, options?: Parameters<typeof apiFetch>[1]): Promise<WorkItemListDto[]> => {
 
   return apiFetch<WorkItemListDto[]>(getTeamsGetTeamWorkItemsUrl(idOrCode,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+export const getTeamsGetTeamCycleTimeWorkItemsUrl = (idOrCode: string,
+    params?: TeamsGetTeamCycleTimeWorkItemsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/organization/teams/${encodeURIComponent(String(idOrCode))}/cycle-time?${stringifiedParams}` : `/api/organization/teams/${encodeURIComponent(String(idOrCode))}/cycle-time`
+}
+
+/**
+ * Takes the team's UUID or `code`. Returns the team's Requirement-tier work items done between `from` and `to` (yyyy-MM-dd, inclusive; whole days in the time zone of the team's operating model, or the system time zone for a team with none, returned as `timeZone`), ordered by stack rank. Give both dates or neither: with neither, the range is the 90 days before today in that zone through today, and the response's `from` and `to` say which days it used. `to` must not be before `from` or after today in that zone. Each item's `cycleTime` is days from activated to done; an item never activated, or activated and done at the same moment, has none, and the Cycle Time report leaves it out. Returns 404 for an unknown team.
+ * @summary Get the work items a team completed over a date range, for its cycle time report.
+ */
+export const teamsGetTeamCycleTimeWorkItems = async (idOrCode: string,
+    params?: TeamsGetTeamCycleTimeWorkItemsParams, options?: Parameters<typeof apiFetch>[1]): Promise<CycleTimeWorkItemsDto> => {
+
+  return apiFetch<CycleTimeWorkItemsDto>(getTeamsGetTeamCycleTimeWorkItemsUrl(idOrCode,params),
   {
     ...options,
     method: 'GET'

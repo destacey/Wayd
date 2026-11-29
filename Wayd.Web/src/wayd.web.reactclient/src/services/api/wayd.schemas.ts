@@ -3989,6 +3989,72 @@ export interface CycleTimeSummary {
   averageCycleTimeDays?: number | null;
 }
 
+export interface WorkTypeNavigationDto {
+  id: number;
+  /** The name of the work type. */
+  name: string;
+  /** The work type level name. */
+  level: SimpleNavigationDto;
+  /** The work type tier. */
+  tier: SimpleNavigationDto;
+}
+
+export interface WorkItemListDto {
+  id: string;
+  key: string;
+  title: string;
+  workspace: WorkspaceNavigationDto;
+  type: WorkTypeNavigationDto;
+  status: string;
+  statusCategory: SimpleNavigationDto;
+  parent?: WorkItemNavigationDto | null;
+  team?: WorkTeamNavigationDto | null;
+  sprint?: WorkIterationNavigationDto | null;
+  assignedTo?: EmployeeNavigationDto | null;
+  stackRank: number;
+  /** @nullable */
+  storyPoints?: number | null;
+  /**
+     * The level-of-effort estimate, Scrum's backlog item estimate; null when unestimated.
+     * @nullable
+     */
+  effort?: number | null;
+  /**
+     * The size estimate, the CMMI process's requirement estimate; null when unestimated.
+     * @nullable
+     */
+  size?: number | null;
+  project?: WorkProjectNavigationDto | null;
+  /** The link to the work item in the outside system it came from, when its workspace has one. */
+  sourceLink?: SourceLinkDto | null;
+  created: string & { readonly __brand: 'Instant' };
+  /** @nullable */
+  activated?: string & { readonly __brand: 'Instant' } | null;
+  /** @nullable */
+  done?: string & { readonly __brand: 'Instant' } | null;
+  tags: string[];
+  /** @nullable */
+  cycleTime?: number | null;
+}
+
+/**
+ * The Requirement-tier work items done from `from` to `to`, both whole days in `timeZone`, that a
+ * cycle time report is drawn from.
+ */
+export interface CycleTimeWorkItemsDto {
+  /** The first day of the range. */
+  from: string & { readonly __brand: 'CalendarDate' };
+  /** The last day of the range, included. */
+  to: string & { readonly __brand: 'CalendarDate' };
+  /**
+     * The IANA id of the time zone the days are counted in: the team's operating model in effect on `to`
+     * for a team, and the system time zone for an employee or a team that has no operating model.
+     */
+  timeZone: string;
+  /** The work items done in the range, ordered by stack rank. */
+  workItems: WorkItemListDto[];
+}
+
 /**
  * Releases on one day.
  */
@@ -10956,54 +11022,6 @@ export interface WorkItemProgressRollupDto {
   active: number;
   done: number;
   total: number;
-}
-
-export interface WorkTypeNavigationDto {
-  id: number;
-  /** The name of the work type. */
-  name: string;
-  /** The work type level name. */
-  level: SimpleNavigationDto;
-  /** The work type tier. */
-  tier: SimpleNavigationDto;
-}
-
-export interface WorkItemListDto {
-  id: string;
-  key: string;
-  title: string;
-  workspace: WorkspaceNavigationDto;
-  type: WorkTypeNavigationDto;
-  status: string;
-  statusCategory: SimpleNavigationDto;
-  parent?: WorkItemNavigationDto | null;
-  team?: WorkTeamNavigationDto | null;
-  sprint?: WorkIterationNavigationDto | null;
-  assignedTo?: EmployeeNavigationDto | null;
-  stackRank: number;
-  /** @nullable */
-  storyPoints?: number | null;
-  /**
-     * The level-of-effort estimate, Scrum's backlog item estimate; null when unestimated.
-     * @nullable
-     */
-  effort?: number | null;
-  /**
-     * The size estimate, the CMMI process's requirement estimate; null when unestimated.
-     * @nullable
-     */
-  size?: number | null;
-  project?: WorkProjectNavigationDto | null;
-  /** The link to the work item in the outside system it came from, when its workspace has one. */
-  sourceLink?: SourceLinkDto | null;
-  created: string & { readonly __brand: 'Instant' };
-  /** @nullable */
-  activated?: string & { readonly __brand: 'Instant' } | null;
-  /** @nullable */
-  done?: string & { readonly __brand: 'Instant' } | null;
-  tags: string[];
-  /** @nullable */
-  cycleTime?: number | null;
 }
 
 export interface WorkItemsSummaryDto {
@@ -21148,6 +21166,11 @@ export type EmployeesGetEmployeeWorkItemsParams = {
   doneTo?: string & { readonly __brand: 'Instant' };
 };
 
+export type EmployeesGetEmployeeCycleTimeWorkItemsParams = {
+  from?: string;
+  to?: string;
+};
+
 export type HolidayCalendarsGetActivitiesParams = {
   page?: number;
   pageSize?: number;
@@ -21281,6 +21304,11 @@ export type TeamsGetTeamWorkItemsParams = {
   statusCategories?: StatusCategory[];
   doneFrom?: string & { readonly __brand: 'Instant' };
   doneTo?: string & { readonly __brand: 'Instant' };
+};
+
+export type TeamsGetTeamCycleTimeWorkItemsParams = {
+  from?: string;
+  to?: string;
 };
 
 export type TeamsGetRisksParams = {

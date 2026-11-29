@@ -438,4 +438,29 @@ public class EmployeesController(
     {
         return Ok(await _dispatcher.Send(new GetEmployeeWorkItemsQuery(id, statusCategories, UtcQueryTime.ToInstant(doneFrom), UtcQueryTime.ToInstant(doneTo)), cancellationToken));
     }
+
+    [HttpGet("{id}/cycle-time")]
+    [MustHavePermission(ApplicationAction.View, ApplicationResource.WorkItems)]
+    [EndpointSummary("Get the work items an employee completed over a date range, for their cycle time report.")]
+    [EndpointDescription(
+        "Takes the employee's UUID `id`. Returns the Requirement-tier work items assigned to them that were done between `from` and `to` (yyyy-MM-dd, inclusive; whole days in the system time zone, returned as `timeZone`), ordered by stack rank. Give both dates or neither: with neither, the range is the 90 days before today in that zone through today, and the response's `from` and `to` say which days it used. `to` must not be before `from` or after today in that zone. Each item's `cycleTime` is days from activated to done; an item never activated, or activated and done at the same moment, has none, and the Cycle Time report leaves it out. Needs the Work Items view permission.")]
+    [McpTool("Employees_GetCycleTimeWorkItems", "Get employee cycle time work items")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<CycleTimeWorkItemsDto>> GetEmployeeCycleTimeWorkItems(
+        Guid id,
+        [FromQuery] string? from,
+        [FromQuery] string? to,
+        CancellationToken cancellationToken)
+    {
+        if (!IsoDateQuery.TryParse(from, out var firstDay) || !IsoDateQuery.TryParse(to, out var lastDay))
+            return BadRequest(ProblemDetailsExtensions.ForBadRequest(IsoDateQuery.FormatError, HttpContext));
+
+        var result = await _dispatcher.Send(new GetEmployeeCycleTimeWorkItemsQuery(id, firstDay, lastDay), cancellationToken);
+
+        return result.IsFailure
+            ? BadRequest(result.ToBadRequestObject(HttpContext))
+            : Ok(result.Value);
+    }
 }

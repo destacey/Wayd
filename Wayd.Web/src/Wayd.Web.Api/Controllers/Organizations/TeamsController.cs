@@ -647,6 +647,34 @@ public class TeamsController(
             : Ok(workItems);
     }
 
+    [HttpGet("{idOrCode}/cycle-time")]
+    [MustHavePermission(ApplicationAction.View, ApplicationResource.WorkItems)]
+    [EndpointSummary("Get the work items a team completed over a date range, for its cycle time report.")]
+    [EndpointDescription(
+        "Takes the team's UUID or `code`. Returns the team's Requirement-tier work items done between `from` and `to` (yyyy-MM-dd, inclusive; whole days in the time zone of the team's operating model, or the system time zone for a team with none, returned as `timeZone`), ordered by stack rank. Give both dates or neither: with neither, the range is the 90 days before today in that zone through today, and the response's `from` and `to` say which days it used. `to` must not be before `from` or after today in that zone. Each item's `cycleTime` is days from activated to done; an item never activated, or activated and done at the same moment, has none, and the Cycle Time report leaves it out. Returns 404 for an unknown team.")]
+    [McpTool("Teams_GetCycleTimeWorkItems", "Get team cycle time work items")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<CycleTimeWorkItemsDto>> GetTeamCycleTimeWorkItems(
+        string idOrCode,
+        [FromQuery] string? from,
+        [FromQuery] string? to,
+        CancellationToken cancellationToken)
+    {
+        if (!IsoDateQuery.TryParse(from, out var firstDay) || !IsoDateQuery.TryParse(to, out var lastDay))
+            return BadRequest(ProblemDetailsExtensions.ForBadRequest(IsoDateQuery.FormatError, HttpContext));
+
+        var result = await _dispatcher.Send(new GetTeamCycleTimeWorkItemsQuery(idOrCode, firstDay, lastDay), cancellationToken);
+
+        return result.IsFailure
+            ? BadRequest(result.ToBadRequestObject(HttpContext))
+            : result.Value is not null
+                ? Ok(result.Value)
+                : NotFound();
+    }
+
     [HttpGet("{id}/dependencies")]
     [MustHavePermission(ApplicationAction.View, ApplicationResource.WorkItems)]
     [EndpointSummary("Get the open dependencies for a team.")]

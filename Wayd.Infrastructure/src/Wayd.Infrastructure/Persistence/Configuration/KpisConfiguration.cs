@@ -75,12 +75,25 @@ public class KpiConfiguration : IEntityTypeConfiguration<Kpi>
 
         builder.Property(k => k.RollingAverageOf);
 
+        builder.Property<string?>("_metricCode").HasColumnName("MetricCode")
+            .HasColumnType("varchar")
+            .HasMaxLength(KpiMetricDescriptor.CodeMaxLength);
+        builder.Property<KpiSnapshotFrequency?>("_snapshotFrequency").HasColumnName("SnapshotFrequency")
+            .HasConversion<EnumConverter<KpiSnapshotFrequency>>()
+            .HasColumnType("varchar")
+            .HasMaxLength(32);
+        builder.Property<IsoDayOfWeek?>("_snapshotWeekday").HasColumnName("SnapshotWeekday")
+            .HasConversion<EnumConverter<IsoDayOfWeek>>()
+            .HasColumnType("varchar")
+            .HasMaxLength(32);
+
         builder.Ignore(k => k.Baseline);
         builder.Ignore(k => k.Target);
         builder.Ignore(k => k.AtRisk);
         builder.Ignore(k => k.Goal);
         builder.Ignore(k => k.Details);
         builder.Ignore(k => k.Window);
+        builder.Ignore(k => k.Metric);
         builder.Ignore(k => k.CheckpointPlan);
 
         builder.Property(k => k.Source).IsRequired()
@@ -176,6 +189,14 @@ public class KpiMeasurementConfiguration : IEntityTypeConfiguration<KpiMeasureme
 
         builder.Property(m => m.SampleSize);
         builder.Property(m => m.Note).HasMaxLength(KpiMeasurement.NoteMaxLength);
+
+        builder.Property(m => m.State)
+            .HasConversion<EnumConverter<KpiMeasurementState>>()
+            .HasColumnType("varchar")
+            .HasMaxLength(32);
+        builder.Property(m => m.ComputedValue);
+        builder.Property(m => m.ComputedAt);
+        builder.Ignore(m => m.IsComputed);
 
         // No action: employees are only ever soft-deleted, so the constraint never has a row to act on.
         builder.HasOne<Employee>()

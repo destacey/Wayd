@@ -133,6 +133,10 @@ Every operation that changes a project, program, or portfolio:
 - **Scoring** — assigning or clearing a portfolio's scoring model
 - **[Ranking](../ppm/portfolios-programs.mdx#portfolio-project-ranking)** — reordering a portfolio's projects
 - **[KPIs](../organizations/scorecards.mdx)** — adding, changing and removing a record's KPIs, their measurements and checkpoint plans
+- **Deleting** — a Proposed record, with the `Delete` permission in place of `Update`
+- **[Stages](../ppm/projects.mdx#project-stages)** — editing a stage's description, status, dates, progress and assignees
+- **[Deliverables](../ppm/projects.mdx#project-deliverables)** — adding, editing, reordering and removing them, and linking them to plan tasks
+- **[Tasks](../ppm/projects.mdx#editing-the-plan)** — creating them (which needs the `Update` permission on projects, not `Create`), deleting, moving and reordering them, adding and removing dependencies, and changing a name, description, priority, planned dates, estimated effort, assignees or deliverable links. **The exception:** an **assignee of a task** may change that task's status and progress with the `Update` permission alone. The rule judges the change, not the call: an edit that changes only status or progress passes for an assignee, one that changes anything else needs leadership, and one that changes nothing is never refused
 
 Role assignment is included for a reason: it is the path by which leadership itself is granted. If it were not gated, anyone holding the `Update` permission could make themselves an Owner and then do everything else.
 
@@ -140,7 +144,6 @@ Role assignment is included for a reason: it is the path by which leadership its
 
 - **Viewing** anything — the `View` permission alone is sufficient.
 - **Creating** portfolios, programs, and projects — governed by the `Create` permission. A newly created record has no leadership yet.
-- **Deleting** — governed by the `Delete` permission.
 - **[Bulk imports](../ppm/bulk-import.mdx)** — governed by the relevant `Import` permission. Import is an administrative bulk operation, and the records it creates have no leadership at the moment it runs.
 
 ## PPM Administrator
@@ -277,6 +280,10 @@ Recording, changing and removing a person's [time away](../organizations/index.m
 The first two come from who you are, so your user account must be linked to an employee. The `Administer` permission covers everyone else: people with no manager in Wayd, and time away recorded on someone's behalf. The seeded **Admin** role includes it.
 
 The same people are the only ones shown the **reason** for a stretch of time away. Everyone who can view the employee (`Permissions.Employees.View`) sees the days and how much of each, and so does everyone who can see a team's capacity.
+
+:::warning[Setting a manager grants this access]
+Whoever can set an employee's manager can place themselves, or anyone else, above that employee, and with it gain their time away and its reasons. `Permissions.Employees.Create`, `Permissions.Employees.Update` and `Permissions.Employees.Import` can all set a manager, so grant them only to administrators. Every manager change is recorded in the activity log.
+:::
 
 Setting the holiday calendar a person takes, or their [working day](../organizations/index.mdx#working-day), is not time away: each needs `Permissions.Employees.Update`. The person and their managers cannot set either without it.
 

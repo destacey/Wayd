@@ -1,12 +1,11 @@
 ﻿using Wayd.Common.Application.Kpis;
 using Wayd.Common.Application.Links;
-using Wayd.Common.Domain.Events;
 using Wayd.ProjectPortfolioManagement.Application.Projects;
 using Wayd.ProjectPortfolioManagement.Domain;
 
 namespace Wayd.ProjectPortfolioManagement.Application.Programs.Commands;
 
-public sealed record DeleteProgramCommand(Guid Id) : ICommand;
+public sealed record DeleteProgramCommand(Guid Id) : ICommand, IRequireLinkedEmployee;
 
 public sealed class DeleteProgramCommandValidator : AbstractValidator<DeleteProgramCommand>
 {
@@ -19,6 +18,7 @@ public sealed class DeleteProgramCommandValidator : AbstractValidator<DeleteProg
 
 public sealed class DeleteProgramCommandHandler(
     IProjectPortfolioManagementDbContext ppmDbContext,
+    ICurrentPrincipal currentPrincipal,
     ICurrentUser currentUser,
     ILogger<DeleteProgramCommandHandler> logger,
     IDateTimeProvider dateTimeProvider,
@@ -32,6 +32,7 @@ public sealed class DeleteProgramCommandHandler(
     private readonly IKpiWriter _kpiWriter = kpiWriter;
 
     private readonly IProjectPortfolioManagementDbContext _ppmDbContext = ppmDbContext;
+    private readonly ICurrentPrincipal _currentPrincipal = currentPrincipal;
     private readonly ICurrentUser _currentUser = currentUser;
     private readonly ILogger<DeleteProgramCommandHandler> _logger = logger;
     private readonly IDateTimeProvider _dateTimeProvider = dateTimeProvider;
@@ -40,6 +41,8 @@ public sealed class DeleteProgramCommandHandler(
     {
         try
         {
+            var ppmActor = await _currentPrincipal.ResolvePpmActor(_currentUser, cancellationToken);
+
             var program = await _ppmDbContext.Programs
                 .Include(p => p.Roles)
                 .Include(p => p.StrategicThemeTags)
@@ -52,6 +55,7 @@ public sealed class DeleteProgramCommandHandler(
             }
 
             var portfolio = await _ppmDbContext.Portfolios
+                    .Include(p => p.Roles)
                     .Include(p => p.Programs.Where(p => p.Id == request.Id))
                     .FirstOrDefaultAsync(p => p.Id == program.PortfolioId, cancellationToken);
             if (portfolio == null)
@@ -60,13 +64,14 @@ public sealed class DeleteProgramCommandHandler(
                 return Result.Failure("Portfolio not found.");
             }
 
-            var actor = EventActor.User(_currentUser.GetUserId());
-            var deleteResult = portfolio.DeleteProgram(program.Id, actor, _dateTimeProvider.Now);
+            var deleteResult = portfolio.DeleteProgram(program.Id, ppmActor, _dateTimeProvider.Now);
             if (deleteResult.IsFailure)
             {
                 _logger.LogError("Error deleting program {ProgramId}. Error message: {Error}", request.Id, deleteResult.Error);
                 return Result.Failure(deleteResult.Error);
             }
+
+            var actor = ppmActor.ToEventActor();
 
             // A link has no foreign key to its record, so it would outlive the program.
             await _linkWriter.RemoveAll(PpmLinkOwners.Program.Key, program.Id, actor, cancellationToken);

@@ -133,18 +133,24 @@ public sealed class ProjectPortfolio : BaseAuditableEntity, IHasIdAndKey
     public bool CanBeDeleted() => Status is ProjectPortfolioStatus.Proposed;
 
     /// <summary>
-    /// Raises the deletion event. The caller removes the portfolio in the same save, which is what drains it.
+    /// Raises the deletion event on behalf of an actor who must be authorized to manage the portfolio. The caller
+    /// removes the portfolio in the same save, which is what drains it.
     /// </summary>
-    /// <param name="actor">Who is making the change, for the domain event this raises.</param>
-    /// <param name="timestamp"></param>
-    public Result Delete(EventActor actor, Instant timestamp)
+    /// <param name="actor">The acting employee and their administrator standing.</param>
+    /// <param name="timestamp">When the portfolio was deleted.</param>
+    public Result Delete(PpmActor actor, Instant timestamp)
     {
+        if (!CanManagePortfolio(actor))
+        {
+            return Result.Failure(UnauthorizedManageActorError);
+        }
+
         if (!CanBeDeleted())
         {
             return Result.Failure("Only proposed portfolios can be deleted.");
         }
 
-        AddDomainEvent(new ProjectPortfolioDeletedEvent(Id, Key, Name, actor, timestamp));
+        AddDomainEvent(new ProjectPortfolioDeletedEvent(Id, Key, Name, actor.ToEventActor(), timestamp));
 
         return Result.Success();
     }
@@ -894,19 +900,24 @@ public sealed class ProjectPortfolio : BaseAuditableEntity, IHasIdAndKey
     }
 
     /// <summary>
-    /// Deletes the specified program from the portfolio.
+    /// Deletes the specified program from the portfolio on behalf of an actor who must be authorized to manage
+    /// the program. Needs this portfolio's <see cref="Roles"/> and the program's roles loaded: unloaded, they read
+    /// as no leadership and refuse an authorized actor.
     /// </summary>
-    /// <param name="programId"></param>
-    /// 
-    /// <param name="actor">Who is making the change, for the domain event this raises.</param>
-    /// <param name="timestamp"></param>
-    /// <returns></returns>
-    public Result DeleteProgram(Guid programId, EventActor actor, Instant timestamp)
+    /// <param name="programId">The program to delete.</param>
+    /// <param name="actor">The acting employee and their administrator standing.</param>
+    /// <param name="timestamp">When the program was deleted.</param>
+    public Result DeleteProgram(Guid programId, PpmActor actor, Instant timestamp)
     {
         var program = _programs.SingleOrDefault(p => p.Id == programId);
         if (program is null)
         {
             return Result.Failure("The specified program does not belong to this portfolio.");
+        }
+
+        if (!program.CanManageProgram(actor, new ProgramAncestryRoles(_roles)))
+        {
+            return Result.Failure("You are not authorized to delete this program. Program or portfolio Owners and Managers may.");
         }
 
         if (IsReadOnly)
@@ -926,25 +937,40 @@ public sealed class ProjectPortfolio : BaseAuditableEntity, IHasIdAndKey
 
         _programs.Remove(program);
 
-        AddDomainEvent(new ProgramDeletedEvent(programId, actor, timestamp));
+        AddDomainEvent(new ProgramDeletedEvent(programId, actor.ToEventActor(), timestamp));
 
         return Result.Success();
     }
 
     /// <summary>
-    /// Deletes the specified project from the portfolio.
+    /// Deletes the specified project from the portfolio on behalf of an actor who must be authorized to manage
+    /// the project. Needs this portfolio's <see cref="Roles"/>, the project's roles and, when it is in a program,
+    /// that program's roles loaded: unloaded, they read as no leadership and refuse an authorized actor.
     /// </summary>
-    /// <param name="projectId"></param>
-    /// 
-    /// <param name="actor">Who is making the change, for the domain event this raises.</param>
-    /// <param name="timestamp"></param>
-    /// <returns></returns>
-    public Result DeleteProject(Guid projectId, EventActor actor, Instant timestamp)
+    /// <param name="projectId">The project to delete.</param>
+    /// <param name="actor">The acting employee and their administrator standing.</param>
+    /// <param name="timestamp">When the project was deleted.</param>
+    public Result DeleteProject(Guid projectId, PpmActor actor, Instant timestamp)
     {
         var project = _projects.SingleOrDefault(p => p.Id == projectId);
         if (project is null)
         {
             return Result.Failure("The specified project does not belong to this portfolio.");
+        }
+
+        Program? program = null;
+        if (project.ProgramId.HasValue)
+        {
+            program = _programs.SingleOrDefault(p => p.Id == project.ProgramId.Value);
+            if (program is null)
+            {
+                return Result.Failure("The project is associated with an invalid program.");
+            }
+        }
+
+        if (!project.CanManageProject(actor, new ProjectAncestryRoles(_roles, program?.Roles)))
+        {
+            return Result.Failure("You are not authorized to delete this project. Project, program, or portfolio Owners and Managers may.");
         }
 
         if (IsReadOnly)
@@ -957,14 +983,8 @@ public sealed class ProjectPortfolio : BaseAuditableEntity, IHasIdAndKey
             return Result.Failure("The project cannot be deleted.");
         }
 
-        if (project.ProgramId.HasValue)
+        if (program is not null)
         {
-            var program = _programs.SingleOrDefault(p => p.Id == project.ProgramId.Value);
-            if (program is null)
-            {
-                return Result.Failure("The project is associated with an invalid program.");
-            }
-
             var removeProjectResult = program.DetachProjectForDeletion(project);
             if (removeProjectResult.IsFailure)
             {
@@ -974,7 +994,7 @@ public sealed class ProjectPortfolio : BaseAuditableEntity, IHasIdAndKey
 
         _projects.Remove(project);
 
-        AddDomainEvent(new ProjectDeletedEvent(projectId, actor, timestamp));
+        AddDomainEvent(new ProjectDeletedEvent(projectId, actor.ToEventActor(), timestamp));
 
         return Result.Success();
     }

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Wayd.Common.Models;
 using Wayd.Infrastructure.Persistence.Context;
+using Wayd.ProjectPortfolioManagement.Domain.Models.Authorization;
 using Wayd.ProjectPortfolioManagement.Domain.Models;
 using Wayd.ProjectPortfolioManagement.IntegrationTests.Infrastructure;
 using static Wayd.ProjectPortfolioManagement.IntegrationTests.Infrastructure.ProposedProjectWithStage;
@@ -105,7 +106,7 @@ public sealed class ProjectTaskHierarchyTests(SqlServerDbContextFixture fixture)
         await using (var context = _fixture.CreateContext())
         {
             var project = await Load(context, seed.ProjectId, ct);
-            var result = project.ChangeTaskPlacement(movedId, newParentId, order: null);
+            var result = project.ChangeTaskPlacement(PpmActor.System, ProjectAncestryRoles.None, movedId, newParentId, order: null);
             result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
 
             // Assert — before the save, where the navigations would still name the old parent
@@ -148,7 +149,7 @@ public sealed class ProjectTaskHierarchyTests(SqlServerDbContextFixture fixture)
         await using (var context = _fixture.CreateContext())
         {
             var project = await Load(context, seed.ProjectId, ct);
-            var result = project.UpdateTaskDates(leafId, Range(200, 240), plannedDate: null, parentChanging: false);
+            var result = project.UpdateTaskDates(PpmActor.System, ProjectAncestryRoles.None, leafId, Range(200, 240), plannedDate: null, parentChanging: false);
             result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
 
             // Assert — before the save

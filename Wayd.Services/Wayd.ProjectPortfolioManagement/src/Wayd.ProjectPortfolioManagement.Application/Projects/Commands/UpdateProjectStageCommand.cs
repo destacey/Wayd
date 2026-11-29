@@ -12,7 +12,7 @@ public sealed record UpdateProjectStageCommand(
     LocalDate? PlannedStart,
     LocalDate? PlannedEnd,
     decimal Progress,
-    List<Guid>? AssigneeIds) : ICommand;
+    List<Guid>? AssigneeIds) : ICommand, IRequireLinkedEmployee;
 
 public sealed class UpdateProjectStageCommandValidator : CustomValidator<UpdateProjectStageCommand>
 {
@@ -29,19 +29,28 @@ public sealed class UpdateProjectStageCommandValidator : CustomValidator<UpdateP
 
 public sealed class UpdateProjectStageCommandHandler(
     IProjectPortfolioManagementDbContext ppmDbContext,
+    ICurrentPrincipal currentPrincipal,
+    ICurrentUser currentUser,
     ILogger<UpdateProjectStageCommandHandler> logger)
     : ICommandHandler<UpdateProjectStageCommand>
 {
     private readonly IProjectPortfolioManagementDbContext _ppmDbContext = ppmDbContext;
+    private readonly ICurrentPrincipal _currentPrincipal = currentPrincipal;
+    private readonly ICurrentUser _currentUser = currentUser;
     private readonly ILogger<UpdateProjectStageCommandHandler> _logger = logger;
 
     public async Task<Result> Handle(UpdateProjectStageCommand request, CancellationToken cancellationToken)
     {
+        var actor = await _currentPrincipal.ResolvePpmActor(_currentUser, cancellationToken);
+
         var project = await _ppmDbContext.Projects
             .AsSplitQuery()
             .Include(p => p.Stages)
             .ThenInclude(p => p.Roles)
             .Include(p => p.Tasks)
+            .Include(p => p.Roles)
+            .Include(p => p.Portfolio).ThenInclude(p => p!.Roles)
+            .Include(p => p.Program).ThenInclude(p => p!.Roles)
             .FirstOrDefaultAsync(p => p.Id == request.ProjectId, cancellationToken);
 
         if (project is null)
@@ -57,41 +66,34 @@ public sealed class UpdateProjectStageCommandHandler(
             return Result.Failure($"Project Stage {request.StageId} not found.");
         }
 
-        var descriptionResult = stage.UpdateDescription(request.Description);
-        if (descriptionResult.IsFailure)
-            return HandleDomainFailure(project, descriptionResult);
-
-        var statusResult = stage.UpdateStatus((TaskStatus)request.Status);
-        if (statusResult.IsFailure)
-            return HandleDomainFailure(project, statusResult);
-
-        FlexibleDateRange? dateRange = request.PlannedStart.HasValue && request.PlannedEnd.HasValue
-            ? new FlexibleDateRange(request.PlannedStart.Value, request.PlannedEnd.Value)
-            : null;
-
-        var datesResult = project.UpdateStageDates(stage.Id, dateRange);
-        if (datesResult.IsFailure)
-            return HandleDomainFailure(project, datesResult);
-
-        var progressResult = stage.UpdateProgress(new Progress(request.Progress));
-        if (progressResult.IsFailure)
-            return HandleDomainFailure(project, progressResult);
-
+        Dictionary<ProjectStageRole, HashSet<Guid>>? updatedRoles = null;
         if (request.AssigneeIds is not null)
         {
             var assigneesExist = await _ppmDbContext.EnsureEmployeesExist(request.AssigneeIds, cancellationToken);
             if (assigneesExist.IsFailure)
                 return Result.Failure(assigneesExist.Error);
 
-            var updatedRoles = new Dictionary<ProjectStageRole, HashSet<Guid>>
+            updatedRoles = new Dictionary<ProjectStageRole, HashSet<Guid>>
             {
                 { ProjectStageRole.Assignee, [.. request.AssigneeIds] }
             };
-
-            var rolesResult = stage.UpdateRoles(updatedRoles);
-            if (rolesResult.IsFailure)
-                return HandleDomainFailure(project, rolesResult);
         }
+
+        FlexibleDateRange? dateRange = request.PlannedStart.HasValue && request.PlannedEnd.HasValue
+            ? new FlexibleDateRange(request.PlannedStart.Value, request.PlannedEnd.Value)
+            : null;
+
+        var updateResult = project.UpdateStage(
+            actor,
+            project.AncestryRoles(),
+            stage.Id,
+            request.Description,
+            (TaskStatus)request.Status,
+            dateRange,
+            new Progress(request.Progress),
+            updatedRoles);
+        if (updateResult.IsFailure)
+            return HandleDomainFailure(updateResult);
 
         await _ppmDbContext.SaveChangesAsync(cancellationToken);
 
@@ -100,7 +102,7 @@ public sealed class UpdateProjectStageCommandHandler(
         return Result.Success();
     }
 
-    private Result HandleDomainFailure(Project project, Result errorResult)
+    private Result HandleDomainFailure(Result errorResult)
     {
         _logger.LogError("Unable to update project stage. Error message: {Error}", errorResult.Error);
         return Result.Failure(errorResult.Error);

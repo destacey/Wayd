@@ -48,11 +48,11 @@ public sealed class MyProjectWorkQueryHandlerTests
         var today = SqlServerDbContextFixture.FixedNow.InUtc().Date;
         var assigned = new Dictionary<TaskRole, HashSet<Guid>> { [TaskRole.Assignee] = [seed.EmployeeId] };
 
-        var task = project.CreateTask(1, "Design", null, ProjectTaskType.Task, TaskStatus.InProgress, TaskPriority.High, null, stageId,
+        var task = project.CreateTask(PpmActor.System, ProjectAncestryRoles.None, 1, "Design", null, ProjectTaskType.Task, TaskStatus.InProgress, TaskPriority.High, null, stageId,
             new FlexibleDateRange(today.PlusDays(-5), today.PlusDays(-1)), null, null, assigned).Value;
-        var milestone = project.CreateTask(2, "Launch", null, ProjectTaskType.Milestone, TaskStatus.NotStarted, TaskPriority.Medium, null, stageId,
+        var milestone = project.CreateTask(PpmActor.System, ProjectAncestryRoles.None, 2, "Launch", null, ProjectTaskType.Milestone, TaskStatus.NotStarted, TaskPriority.Medium, null, stageId,
             null, today.PlusDays(10), null, assigned).Value;
-        project.CreateTask(3, "Unassigned", null, ProjectTaskType.Task, TaskStatus.NotStarted, TaskPriority.Low, null, stageId,
+        project.CreateTask(PpmActor.System, ProjectAncestryRoles.None, 3, "Unassigned", null, ProjectTaskType.Task, TaskStatus.NotStarted, TaskPriority.Low, null, stageId,
             new FlexibleDateRange(today, today.PlusDays(2)), null, null, null).Value.Should().NotBeNull();
 
         project.UpdateDeliverable(PpmActor.System, ProjectAncestryRoles.None, seed.DeliverableId, "Customer portal", null, null,

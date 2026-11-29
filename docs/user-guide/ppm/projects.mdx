@@ -154,7 +154,7 @@ Warning alerts appear on Overview when requirements are missing:
 
 #### Editing the Plan
 
-People who can manage the project — the **Update Projects** permission and [delivery leadership](../settings/permissions.mdx#delivery-leadership-in-ppm) on it — edit the plan like a spreadsheet: one cell at a time, saved as soon as you leave it. There is no Save button and no confirmation message.
+People who can manage the project — the **Update Projects** permission and [delivery leadership](../settings/permissions.mdx#delivery-leadership-in-ppm) on it — edit the plan (creating a task needs **Update Projects**, not Create Projects) like a spreadsheet: one cell at a time, saved as soon as you leave it. There is no Save button and no confirmation message.
 
 - **Open a cell** with Enter, F2, a double-click, or a click on the cell that is already selected. Typing a character in Name, Progress or Est Effort starts over with that character.
 - **Save** with Enter (and move down), Tab (and move to the next cell), or by clicking anywhere else, the Gantt chart included. Escape closes an open list or calendar, then undoes the edit. Assignees takes several people; it saves when you leave the cell.
@@ -162,6 +162,7 @@ People who can manage the project — the **Update Projects** permission and [de
 - **Planned Start and End are saved together.** Tab from Start to End holds Start until you leave the pair, then both are checked: both dates or neither, End not before Start, and a stage or parent task can't be shortened behind one of its children or cleared while they have dates. Moving both dates by the same number of days is a shift, which moves the children along (see [Task Hierarchy](#task-hierarchy)).
 - **A cell that is waiting or failed is marked.** An underline means not yet saved, a bar on the left means saving, and a tinted cell with a bar means it failed. Select a failed cell to see why. Its value stays until you fix it (Enter) or discard it (Escape).
 - **Completing.** Setting a task or stage to Completed also sets its Progress to 100%.
+- **Assignees change their own tasks' status and progress.** With only the **Update Projects** permission, you can still edit the **Status** and **Progress** cells of a task you are an assignee of. Every other cell, row action, new task, move, delete and dependency stays with the people who manage the project, and a change to anything else is refused. Setting a task to Completed still sets its Progress to 100%.
 - **New tasks.** **Add Task** on a stage, **Add Child Task** on a task (or the **+** beside its name), or **Insert** on any task row adds a row with its Name open. The task is created once it has a Name — a milestone also needs its date, and until then the cell is marked and Enter on the Name opens it. A new task starts as a Task, Not Started, Medium priority and 0% done unless you change those cells first. A task added with Insert is created directly below the row. Escape on an empty new row removes it.
 
 The Plan grid works without a mouse. Tab into it, then:
@@ -236,7 +237,7 @@ Typical actions include:
 
 Every action above except **Delete** and **Status History** — and the **Create Health Check** button — requires **both** the `Permissions.Projects.Update` permission **and** delivery leadership on the project — you must be an Owner or Manager of the project, its program, or its portfolio. Sponsors and Members are not sufficient.
 
-**Delete** requires `Permissions.Projects.Delete`. **Status History** and the **Health Report** require only view access.
+**Delete** requires `Permissions.Projects.Delete` in place of `Update`, and the same delivery leadership. **Status History** and the **Health Report** require only view access.
 
 If an action is missing from the menu, see [why an action might be unavailable](../settings/permissions.mdx#why-an-action-might-be-unavailable).
 
@@ -341,7 +342,7 @@ With permission to change the project, you can:
 
 Descoped deliverables are hidden until you turn on **Show descoped**.
 
-With the **Update Projects** permission alone, you can also **Link Tasks** — see [Linking plan tasks](#linking-plan-tasks).
+The same people can **Link Tasks**, even after the project closes — see [Linking plan tasks](#linking-plan-tasks).
 
 ### Linking plan tasks
 
@@ -407,9 +408,9 @@ Changing deliverables needs the **Update Projects** permission and the role of *
 project, its program, or its portfolio — the same as the project's other details. Sponsors and Members can read
 deliverables but not change them. Deliverables can also be [imported in bulk](./bulk-import.mdx#project-deliverables-import).
 
-Linking plan tasks to deliverables is plan work, like editing tasks: it needs only the **Update Projects** permission,
-and works on a project in any status. [Imported tasks](./bulk-import.mdx#project-tasks-import) can name the
-deliverables they serve.
+Linking plan tasks to deliverables takes the same permission and role, from either side, and works on a project in
+any status. Saving a task whose deliverables you have not changed needs no role for them.
+[Imported tasks](./bulk-import.mdx#project-tasks-import) can name the deliverables they serve.
 
 ## Project Lifecycles
 

@@ -849,7 +849,7 @@ public sealed class ProjectDeliverableTests
 
     private static ProjectTask AddTask(Project project, string name, Guid? parentId = null)
     {
-        var result = project.CreateTask(project.Tasks.Count + 1, name, null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted,
+        var result = project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), project.Tasks.Count + 1, name, null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted,
             TaskPriority.Medium, null, parentId ?? project.Stages.First().Id, null, null, null, null);
         result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
         return result.Value;
@@ -864,10 +864,10 @@ public sealed class ProjectDeliverableTests
         var design = AddTask(project, "Design");
         var build = AddTask(project, "Build");
         var test = AddTask(project, "Test");
-        project.SetDeliverableTasks(deliverable.Id, [design.Id, build.Id]).IsSuccess.Should().BeTrue();
+        project.SetDeliverableTasks(AnAuthorizedActor(), NoProjectAncestry(), deliverable.Id, [design.Id, build.Id]).IsSuccess.Should().BeTrue();
 
         // Act
-        var result = project.SetDeliverableTasks(deliverable.Id, [build.Id, test.Id]);
+        var result = project.SetDeliverableTasks(AnAuthorizedActor(), NoProjectAncestry(), deliverable.Id, [build.Id, test.Id]);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -878,17 +878,87 @@ public sealed class ProjectDeliverableTests
     }
 
     [Fact]
+    public void SetDeliverableTasks_ByAnActorWithNoLeadership_IsDeniedAndLinksNothing()
+    {
+        // Arrange
+        var project = ProposedProjectWithPlan();
+        var deliverable = Add(project);
+        var build = AddTask(project, "Build");
+
+        // Act
+        var result = project.SetDeliverableTasks(AnUnauthorizedActor(), NoProjectAncestry(), deliverable.Id, [build.Id]);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        deliverable.TaskLinks.Should().BeEmpty();
+        build.DeliverableLinks.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void SetDeliverableTasks_ByTheProgramOwner_Links()
+    {
+        // Arrange
+        var project = ProposedProjectWithPlan();
+        var deliverable = Add(project);
+        var build = AddTask(project, "Build");
+        var programOwnerId = Guid.NewGuid();
+
+        // Act
+        var result = project.SetDeliverableTasks(
+            programOwnerId.AsActor(), WithProgramRole(Guid.NewGuid(), programOwnerId, ProgramRole.Owner), deliverable.Id, [build.Id]);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        deliverable.TaskLinks.Should().ContainSingle().Which.ProjectTaskId.Should().Be(build.Id);
+    }
+
+    [Fact]
+    public void SetDeliverableTasks_WithTheLinksItAlreadyHas_SucceedsWithoutLeadership()
+    {
+        // Arrange
+        var project = ProposedProjectWithPlan();
+        var deliverable = Add(project);
+        var build = AddTask(project, "Build");
+        project.SetDeliverableTasks(AnAuthorizedActor(), NoProjectAncestry(), deliverable.Id, [build.Id]);
+        var existing = deliverable.TaskLinks.Single();
+
+        // Act
+        var result = project.SetDeliverableTasks(AnUnauthorizedActor(), NoProjectAncestry(), deliverable.Id, [build.Id]);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue("naming the links it already has changes nothing");
+        deliverable.TaskLinks.Should().ContainSingle().Which.Should().BeSameAs(existing);
+    }
+
+    [Fact]
+    public void SetTaskDeliverables_ByAnActorWithNoLeadership_IsDeniedAndLinksNothing()
+    {
+        // Arrange
+        var project = ProposedProjectWithPlan();
+        var deliverable = Add(project);
+        var build = AddTask(project, "Build");
+
+        // Act
+        var result = project.SetTaskDeliverables(AnUnauthorizedActor(), NoProjectAncestry(), build.Id, [deliverable.Id]);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        build.DeliverableLinks.Should().BeEmpty();
+        deliverable.TaskLinks.Should().BeEmpty();
+    }
+
+    [Fact]
     public void SetDeliverableTasks_KeepsTheExistingLinkForATaskNamedAgain()
     {
         // Arrange
         var project = ProposedProjectWithPlan();
         var deliverable = Add(project);
         var build = AddTask(project, "Build");
-        project.SetDeliverableTasks(deliverable.Id, [build.Id]);
+        project.SetDeliverableTasks(AnAuthorizedActor(), NoProjectAncestry(), deliverable.Id, [build.Id]);
         var existing = deliverable.TaskLinks.Single();
 
         // Act
-        var result = project.SetDeliverableTasks(deliverable.Id, [build.Id, build.Id]);
+        var result = project.SetDeliverableTasks(AnAuthorizedActor(), NoProjectAncestry(), deliverable.Id, [build.Id, build.Id]);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -896,7 +966,7 @@ public sealed class ProjectDeliverableTests
     }
 
     [Fact]
-    public void SetDeliverableTasks_IsPlanWork_RaisingNoEventAndLeavingTheRevision()
+    public void SetDeliverableTasks_RaisesNoEventAndLeavesTheRevision()
     {
         // Arrange
         var project = ProposedProjectWithPlan();
@@ -905,7 +975,7 @@ public sealed class ProjectDeliverableTests
         var revision = project.Revision;
 
         // Act
-        var result = project.SetDeliverableTasks(deliverable.Id, [build.Id]);
+        var result = project.SetDeliverableTasks(AnAuthorizedActor(), NoProjectAncestry(), deliverable.Id, [build.Id]);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -923,7 +993,7 @@ public sealed class ProjectDeliverableTests
         var foreignTaskId = Guid.NewGuid();
 
         // Act
-        var result = project.SetDeliverableTasks(deliverable.Id, [build.Id, foreignTaskId]);
+        var result = project.SetDeliverableTasks(AnAuthorizedActor(), NoProjectAncestry(), deliverable.Id, [build.Id, foreignTaskId]);
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -941,7 +1011,7 @@ public sealed class ProjectDeliverableTests
         var deliverableId = Guid.NewGuid();
 
         // Act
-        var result = project.SetDeliverableTasks(deliverableId, [build.Id]);
+        var result = project.SetDeliverableTasks(AnAuthorizedActor(), NoProjectAncestry(), deliverableId, [build.Id]);
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -958,10 +1028,10 @@ public sealed class ProjectDeliverableTests
         var reports = Add(project, "Reports");
         var training = Add(project, "Training");
         var build = AddTask(project, "Build");
-        project.SetTaskDeliverables(build.Id, [portal.Id]).IsSuccess.Should().BeTrue();
+        project.SetTaskDeliverables(AnAuthorizedActor(), NoProjectAncestry(), build.Id, [portal.Id]).IsSuccess.Should().BeTrue();
 
         // Act
-        var result = project.SetTaskDeliverables(build.Id, [reports.Id, training.Id]);
+        var result = project.SetTaskDeliverables(AnAuthorizedActor(), NoProjectAncestry(), build.Id, [reports.Id, training.Id]);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -982,7 +1052,7 @@ public sealed class ProjectDeliverableTests
         var foreignDeliverableId = Guid.NewGuid();
 
         // Act
-        var result = project.SetTaskDeliverables(build.Id, [portal.Id, foreignDeliverableId]);
+        var result = project.SetTaskDeliverables(AnAuthorizedActor(), NoProjectAncestry(), build.Id, [portal.Id, foreignDeliverableId]);
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -1000,7 +1070,7 @@ public sealed class ProjectDeliverableTests
         var taskId = Guid.NewGuid();
 
         // Act
-        var result = project.SetTaskDeliverables(taskId, [portal.Id]);
+        var result = project.SetTaskDeliverables(AnAuthorizedActor(), NoProjectAncestry(), taskId, [portal.Id]);
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -1015,7 +1085,7 @@ public sealed class ProjectDeliverableTests
         var project = ProposedProjectWithPlan();
         var deliverable = Add(project);
         var build = AddTask(project, "Build");
-        project.SetDeliverableTasks(deliverable.Id, [build.Id]);
+        project.SetDeliverableTasks(AnAuthorizedActor(), NoProjectAncestry(), deliverable.Id, [build.Id]);
 
         // Act
         var result = project.RemoveDeliverable(Owner, NoProjectAncestry(), deliverable.Id, Now);
@@ -1034,10 +1104,10 @@ public sealed class ProjectDeliverableTests
         var deliverable = Add(project);
         var build = AddTask(project, "Build");
         var test = AddTask(project, "Test");
-        project.SetDeliverableTasks(deliverable.Id, [build.Id, test.Id]);
+        project.SetDeliverableTasks(AnAuthorizedActor(), NoProjectAncestry(), deliverable.Id, [build.Id, test.Id]);
 
         // Act
-        var result = project.DeleteTask(build.Id);
+        var result = project.DeleteTask(AnAuthorizedActor(), NoProjectAncestry(), build.Id);
 
         // Assert
         result.IsSuccess.Should().BeTrue();

@@ -145,7 +145,7 @@ const CreateProjectTaskForm = ({
       onCancel: onFormCancel,
       errorMessage:
         'An error occurred while creating the task. Please try again.',
-      permission: 'Permissions.Projects.Create',
+      permission: 'Permissions.Projects.Update',
     })
 
   const selectedType = Form.useWatch('type', form)

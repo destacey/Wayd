@@ -200,7 +200,7 @@ public sealed class ProjectTask : BaseAuditableEntity, IHasIdAndKey<ProjectTaskK
     /// <summary>
     /// Updates the basic details of the task.
     /// </summary>
-    public Result UpdateDetails(string name, string? description, TaskPriority priority)
+    internal Result UpdateDetails(string name, string? description, TaskPriority priority)
     {
         Name = name;
         Description = description;
@@ -211,7 +211,7 @@ public sealed class ProjectTask : BaseAuditableEntity, IHasIdAndKey<ProjectTaskK
     /// <summary>
     /// Updates the status of the task.
     /// </summary>
-    public Result UpdateStatus(TaskStatus status, Instant timestamp)
+    internal Result UpdateStatus(TaskStatus status, Instant timestamp)
     {
         if (Type == ProjectTaskType.Milestone && status == TaskStatus.InProgress)
         {
@@ -235,7 +235,10 @@ public sealed class ProjectTask : BaseAuditableEntity, IHasIdAndKey<ProjectTaskK
         return Result.Success();
     }
 
-    public Result UpdateProgress(Progress progress)
+    /// <summary>
+    /// Updates the progress of the task; a milestone's progress follows its status instead.
+    /// </summary>
+    internal Result UpdateProgress(Progress progress)
     {
         if (Type == ProjectTaskType.Milestone)
         {
@@ -250,7 +253,7 @@ public sealed class ProjectTask : BaseAuditableEntity, IHasIdAndKey<ProjectTaskK
     /// <summary>
     /// Updates the planned dates for the task.
     /// </summary>
-    public Result UpdatePlannedDates(FlexibleDateRange? plannedDateRange, LocalDate? plannedDate)
+    internal Result UpdatePlannedDates(FlexibleDateRange? plannedDateRange, LocalDate? plannedDate)
     {
         if (Type == ProjectTaskType.Milestone)
         {
@@ -273,7 +276,7 @@ public sealed class ProjectTask : BaseAuditableEntity, IHasIdAndKey<ProjectTaskK
     /// <summary>
     /// Updates the effort estimates and actuals.
     /// </summary>
-    public Result UpdateEffort(decimal? estimatedEffortHours)
+    internal Result UpdateEffort(decimal? estimatedEffortHours)
     {
         if (estimatedEffortHours.HasValue && estimatedEffortHours < 0)
         {
@@ -288,9 +291,25 @@ public sealed class ProjectTask : BaseAuditableEntity, IHasIdAndKey<ProjectTaskK
     /// <summary>
     /// Updates all role assignments for this task.
     /// </summary>
-    public Result UpdateRoles(Dictionary<TaskRole, HashSet<Guid>> updatedRoles)
+    internal Result UpdateRoles(Dictionary<TaskRole, HashSet<Guid>> updatedRoles)
     {
         return RoleManager.UpdateRoles(_roles, Id, updatedRoles);
+    }
+
+    /// <summary>
+    /// Whether the employee is one of the task's assignees. Reads <see cref="Roles"/>, which must be loaded.
+    /// </summary>
+    public bool IsAssignedTo(Guid employeeId) =>
+        _roles.Any(r => r.Role == TaskRole.Assignee && r.EmployeeId == employeeId);
+
+    /// <summary>
+    /// Whether the task's role assignments are exactly the given ones.
+    /// </summary>
+    internal bool HasRoles(Dictionary<TaskRole, HashSet<Guid>> roles)
+    {
+        var current = _roles.Select(r => (r.Role, r.EmployeeId)).ToHashSet();
+        var requested = roles.SelectMany(kv => kv.Value.Select(id => (kv.Key, id))).ToHashSet();
+        return current.SetEquals(requested);
     }
 
     /// <summary>
@@ -330,7 +349,7 @@ public sealed class ProjectTask : BaseAuditableEntity, IHasIdAndKey<ProjectTaskK
     /// <summary>
     /// Adds a dependency where this task is the predecessor.
     /// </summary>
-    public Result AddDependency(ProjectTask successor)
+    internal Result AddDependency(ProjectTask successor)
     {
         Guard.Against.Null(successor, nameof(successor));
 
@@ -361,7 +380,7 @@ public sealed class ProjectTask : BaseAuditableEntity, IHasIdAndKey<ProjectTaskK
     /// <summary>
     /// Removes (soft deletes) a dependency where this task is the predecessor.
     /// </summary>
-    public Result RemoveDependency(Guid successorId, Instant timestamp)
+    internal Result RemoveDependency(Guid successorId, Instant timestamp)
     {
         var dependency = _successors.FirstOrDefault(d => d.SuccessorId == successorId && d.IsActive);
         if (dependency is null)

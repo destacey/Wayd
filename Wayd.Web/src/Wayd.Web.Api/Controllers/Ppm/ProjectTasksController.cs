@@ -57,7 +57,7 @@ public class ProjectTasksController(ILogger<ProjectTasksController> logger, IDis
     }
 
     [HttpPost]
-    [MustHavePermission(ApplicationAction.Create, ApplicationResource.Projects)]
+    [MustHavePermission(ApplicationAction.Update, ApplicationResource.Projects)]
     [EndpointSummary("Create a project task.")]
     [McpTool("Tasks_CreateProjectTask", "Create a project task", Destructive = false)]
     [ProducesResponseType(typeof(ProjectTaskIdAndKey), StatusCodes.Status201Created)]

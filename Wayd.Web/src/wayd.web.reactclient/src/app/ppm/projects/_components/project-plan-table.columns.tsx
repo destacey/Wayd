@@ -103,6 +103,11 @@ export interface ProjectPlanOptionEditors {
 interface ProjectPlanTableColumnsParams {
   /** The user may change the plan: row menus, drag handles, add buttons. */
   canManageTasks: boolean
+  /** The user may change the status and progress of a task they are
+   *  assigned to, without leading the project (the Update permission). */
+  canUpdateAssignedTasks?: boolean
+  /** The signed-in user's employee id, matched against a task's assignees. */
+  currentEmployeeId?: string | null
   handleEditTask: (task: ProjectPlanNodeDto) => void
   handleDeleteTask: (task: ProjectPlanNodeDto) => void
   handleEditStage?: (stage: ProjectPlanNodeDto) => void
@@ -137,6 +142,8 @@ const deliverableNamesOf = (
  */
 export const getProjectPlanTableColumns = ({
   canManageTasks,
+  canUpdateAssignedTasks = false,
+  currentEmployeeId = null,
   handleEditTask,
   handleDeleteTask,
   handleEditStage,
@@ -151,6 +158,25 @@ export const getProjectPlanTableColumns = ({
   optionEditors,
   deliverableNames = new Map(),
 }: ProjectPlanTableColumnsParams): ColumnDef<ProjectPlanNodeDto>[] => {
+  const isOwnTask = (row: ProjectPlanNodeDto) =>
+    !!currentEmployeeId &&
+    !isStageRow(row) &&
+    (row.assignees ?? []).some((assignee) => assignee.id === currentEmployeeId)
+
+  // Leaders edit every cell. Anyone else edits only the status and progress of
+  // a task they are assigned to, which the server admits for no other field.
+  const leadersOnly = (editor: CellEditor<ProjectPlanNodeDto> | undefined) =>
+    canManageTasks ? editor : undefined
+  const assigneesToo = (editor: CellEditor<ProjectPlanNodeDto> | undefined) => {
+    if (canManageTasks || !editor) return editor
+    if (!canUpdateAssignedTasks) return undefined
+    return {
+      ...editor,
+      editable: (row: ProjectPlanNodeDto, context: { isDraft: boolean }) =>
+        (editor.editable?.(row, context) ?? true) && isOwnTask(row),
+    }
+  }
+
   return [
     ...(canManageTasks
       ? [
@@ -303,7 +329,7 @@ export const getProjectPlanTableColumns = ({
       sortFn: 'alphanumeric',
       meta: {
         treeColumn: true,
-        editor: planNameEditor,
+        editor: leadersOnly(planNameEditor),
       } satisfies WaydGridColumnMeta,
       cell: ({ row }: { row: any }) => {
         const depth = row.depth
@@ -387,7 +413,7 @@ export const getProjectPlanTableColumns = ({
       meta: {
         filterType: 'select',
         filterOptions: taskTypeFilterOptions,
-        editor: optionEditors?.type,
+        editor: leadersOnly(optionEditors?.type),
       } satisfies WaydGridColumnMeta,
       cell: ({ row }: { row: any }) => {
         const task = row.original as ProjectPlanNodeDto
@@ -405,7 +431,7 @@ export const getProjectPlanTableColumns = ({
       meta: {
         filterType: 'select',
         filterOptions: taskStatusFilterOptions,
-        editor: optionEditors?.status,
+        editor: assigneesToo(optionEditors?.status),
       } satisfies WaydGridColumnMeta,
       cell: (info) => {
         const status = (info.getValue() as string) ?? ''
@@ -427,7 +453,7 @@ export const getProjectPlanTableColumns = ({
       meta: {
         filterType: 'select',
         filterOptions: taskPriorityFilterOptions,
-        editor: optionEditors?.priority,
+        editor: leadersOnly(optionEditors?.priority),
       } satisfies WaydGridColumnMeta,
       cell: (info) => {
         const task = info.row.original as ProjectPlanNodeDto
@@ -472,7 +498,7 @@ export const getProjectPlanTableColumns = ({
       enableColumnFilter: true,
       meta: {
         filterType: 'date',
-        editor: planStartEditor,
+        editor: leadersOnly(planStartEditor),
         exportFormatter: (_value, row) =>
           formatDate(isMilestoneRow(row) ? row.plannedDate : row.start),
       } satisfies WaydGridColumnMeta,
@@ -502,7 +528,7 @@ export const getProjectPlanTableColumns = ({
       enableColumnFilter: true,
       meta: {
         filterType: 'date',
-        editor: planEndEditor,
+        editor: leadersOnly(planEndEditor),
         exportFormatter: (_value, row) => formatDate(row.end),
       } satisfies WaydGridColumnMeta,
       sortFn: dateSortBy((row: any) => row.original.end),
@@ -524,7 +550,9 @@ export const getProjectPlanTableColumns = ({
       enableGlobalFilter: true,
       enableColumnFilter: true,
       sortFn: 'text',
-      meta: { editor: optionEditors?.assignees } satisfies WaydGridColumnMeta,
+      meta: {
+        editor: leadersOnly(optionEditors?.assignees),
+      } satisfies WaydGridColumnMeta,
       cell: (info) => {
         const assignees = info.row.original.assignees ?? []
         if (assignees.length === 0) return ''
@@ -555,7 +583,7 @@ export const getProjectPlanTableColumns = ({
       meta: {
         filterType: 'numericRange',
         filterPlaceholder: 'e.g. >=10 or 2-6',
-        editor: planProgressEditor,
+        editor: assigneesToo(planProgressEditor),
       } satisfies WaydGridColumnMeta,
       cell: (info) => {
         const task = info.row.original as ProjectPlanNodeDto
@@ -574,7 +602,7 @@ export const getProjectPlanTableColumns = ({
       meta: {
         filterType: 'numericRange',
         filterPlaceholder: 'e.g. >=10 or 2-6',
-        editor: planEffortEditor,
+        editor: leadersOnly(planEffortEditor),
       } satisfies WaydGridColumnMeta,
       cell: (info) => info.row.original.estimatedEffortHours,
       sortFn: 'basic',

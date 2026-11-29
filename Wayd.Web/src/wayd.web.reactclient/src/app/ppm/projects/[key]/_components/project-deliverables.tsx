@@ -57,7 +57,10 @@ export interface ProjectDeliverablesProps {
   project: ProjectDetailsDto
   /** The caller holds Update and leads the project, and the project is still open. */
   canManage: boolean
-  /** The caller holds Update. Linking plan tasks is plan work, which needs no project role. */
+  /**
+   * The caller holds Update and leads the project. Unlike `canManage`, it stays
+   * true once the project is completed or canceled.
+   */
   canLinkTasks: boolean
   /**
    * The project is being refetched. Every change sends the project's revision

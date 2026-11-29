@@ -2,6 +2,8 @@
 
 A project needs an assigned lifecycle before it can hold tasks.
 
+**Permissions.** Creating, deleting, moving and linking tasks, adding or removing dependencies, and changing any field but status and progress need the permission to update projects and delivery leadership on the project (see SKILL.md). A task's assignees need only the permission to change that task's `statusId` and `progress`, and the call is refused if it changes anything else, so patch just those two.
+
 ## Creating a task
 
 1. Resolve `typeId`, `statusId`, and `priorityId` with `Tasks_GetTaskTypes`, `Tasks_GetTaskStatuses`, and `Tasks_GetTaskPriorities` (in parallel).
@@ -17,7 +19,7 @@ A project needs an assigned lifecycle before it can hold tasks.
 
 **Use `Tasks_PatchProjectTask`**: send only the change as a JSON Patch, and every field it does not name keeps its value — e.g. `[{ "op": "add", "path": "/assigneeIds/-", "value": "<employeeId>" }]` to add an assignee, `[{ "op": "replace", "path": "/statusId", "value": <id from Tasks_GetTaskStatuses> }]` to change status. To remove an assignee, `replace` `/assigneeIds` with everyone who stays (read the task first). `Projects_PatchStage` patches a stage the same way; for stages see [lifecycles.md](lifecycles.md).
 
-To replace the whole task, use `Tasks_UpdateProjectTask`, which overwrites every field: an omitted description, effort, date, or assignee list is cleared. An omitted or empty `assigneeIds` removes every assignee.
+To replace the whole task, use `Tasks_UpdateProjectTask`, which overwrites every field: an omitted description, effort or date is cleared. An omitted `assigneeIds` leaves the assignees as they are; an empty list removes every assignee.
 
 1. Read the task with `Tasks_GetProjectTask`.
 2. Build the body from what you read, changing only what the user asked for:

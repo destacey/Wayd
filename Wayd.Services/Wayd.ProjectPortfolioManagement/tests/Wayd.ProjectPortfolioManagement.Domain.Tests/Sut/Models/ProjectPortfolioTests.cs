@@ -436,7 +436,7 @@ public class ProjectPortfolioTests
         portfolio.ClearDomainEvents();
 
         // Act
-        var result = portfolio.Delete(EventActor.System, _dateTimeProvider.Now);
+        var result = portfolio.Delete(AnAuthorizedActor(), _dateTimeProvider.Now);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -448,6 +448,21 @@ public class ProjectPortfolioTests
     }
 
     [Fact]
+    public void Delete_ByAnActorWithNoLeadership_IsDeniedAndRaisesNothing()
+    {
+        // Arrange
+        var portfolio = _portfolioFaker.AsProposed();
+        portfolio.ClearDomainEvents();
+
+        // Act
+        var result = portfolio.Delete(AnUnauthorizedActor(), _dateTimeProvider.Now);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        portfolio.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
     public void Delete_WhenNotProposed_FailsAndRaisesNothing()
     {
         // Arrange
@@ -455,7 +470,7 @@ public class ProjectPortfolioTests
         portfolio.ClearDomainEvents();
 
         // Act
-        var result = portfolio.Delete(EventActor.System, _dateTimeProvider.Now);
+        var result = portfolio.Delete(AnAuthorizedActor(), _dateTimeProvider.Now);
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -1094,7 +1109,7 @@ public class ProjectPortfolioTests
         var program = createProgramResult.Value;
 
         // Act
-        var result = portfolio.DeleteProgram(program.Id, EventActor.System, _dateTimeProvider.Now);
+        var result = portfolio.DeleteProgram(program.Id, AnAuthorizedActor(), _dateTimeProvider.Now);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -1109,7 +1124,7 @@ public class ProjectPortfolioTests
         var portfolio = _portfolioFaker.Generate();
 
         // Act
-        var result = portfolio.DeleteProgram(Guid.NewGuid(), EventActor.System, _dateTimeProvider.Now);
+        var result = portfolio.DeleteProgram(Guid.NewGuid(), AnAuthorizedActor(), _dateTimeProvider.Now);
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -1124,7 +1139,7 @@ public class ProjectPortfolioTests
         var program = portfolio.Programs.First();
 
         // Act
-        var result = portfolio.DeleteProgram(program.Id, EventActor.System, _dateTimeProvider.Now);
+        var result = portfolio.DeleteProgram(program.Id, AnAuthorizedActor(), _dateTimeProvider.Now);
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -1142,7 +1157,7 @@ public class ProjectPortfolioTests
         projectCreate.IsSuccess.Should().BeTrue();
 
         // Act
-        var result = portfolio.DeleteProgram(program.Id, EventActor.System, _dateTimeProvider.Now);
+        var result = portfolio.DeleteProgram(program.Id, AnAuthorizedActor(), _dateTimeProvider.Now);
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -1157,11 +1172,48 @@ public class ProjectPortfolioTests
         var program = portfolio.Programs.First();
 
         // Act
-        var result = portfolio.DeleteProgram(program.Id, EventActor.System, _dateTimeProvider.Now);
+        var result = portfolio.DeleteProgram(program.Id, AnAuthorizedActor(), _dateTimeProvider.Now);
 
         // Assert
         result.IsFailure.Should().BeTrue();
         result.Error.Should().Be("The program cannot be deleted.");
+    }
+
+    [Fact]
+    public void DeleteProgram_ShouldSucceed_WhenActorIsPortfolioManager()
+    {
+        // Arrange
+        var employeeId = Guid.NewGuid();
+        var portfolio = _portfolioFaker
+            .WithStatus(ProjectPortfolioStatus.Active)
+            .WithRoles(new Dictionary<ProjectPortfolioRole, HashSet<Guid>> { [ProjectPortfolioRole.Manager] = [employeeId] })
+            .Generate();
+        var program = portfolio.CreateProgram("Test Program", "Description", null, null, null, EventActor.System, _dateTimeProvider.Now).Value;
+
+        // Act
+        var result = portfolio.DeleteProgram(program.Id, employeeId.AsActor(), _dateTimeProvider.Now);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        portfolio.Programs.Should().NotContain(p => p.Id == program.Id);
+    }
+
+    [Fact]
+    public void DeleteProgram_ByAnActorWithNoLeadership_IsDeniedAndRaisesNothing()
+    {
+        // Arrange
+        var portfolio = _portfolioFaker.AsActive(_dateTimeProvider);
+        var program = portfolio.CreateProgram("Test Program", "Description", null, null, null, EventActor.System, _dateTimeProvider.Now).Value;
+        portfolio.ClearDomainEvents();
+
+        // Act
+        var result = portfolio.DeleteProgram(program.Id, AnUnauthorizedActor(), _dateTimeProvider.Now);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().StartWith("You are not authorized to delete this program.");
+        portfolio.Programs.Should().Contain(p => p.Id == program.Id);
+        portfolio.DomainEvents.Should().BeEmpty();
     }
 
     #endregion Program Management
@@ -1351,7 +1403,7 @@ public class ProjectPortfolioTests
         var project = portfolio.Projects.First(i => i.Status == ProjectStatus.Proposed);
 
         // Act
-        var result = portfolio.DeleteProject(project.Id, EventActor.System, _dateTimeProvider.Now);
+        var result = portfolio.DeleteProject(project.Id, AnAuthorizedActor(), _dateTimeProvider.Now);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -1366,7 +1418,7 @@ public class ProjectPortfolioTests
         var portfolio = _portfolioFaker.Generate();
 
         // Act
-        var result = portfolio.DeleteProject(Guid.NewGuid(), EventActor.System, _dateTimeProvider.Now);
+        var result = portfolio.DeleteProject(Guid.NewGuid(), AnAuthorizedActor(), _dateTimeProvider.Now);
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -1381,13 +1433,65 @@ public class ProjectPortfolioTests
         var initiative = portfolio.Projects.First();
 
         // Act
-        var result = portfolio.DeleteProject(initiative.Id, EventActor.System, _dateTimeProvider.Now);
+        var result = portfolio.DeleteProject(initiative.Id, AnAuthorizedActor(), _dateTimeProvider.Now);
 
         // Assert
         result.IsFailure.Should().BeTrue();
         result.Error.Should().Be("Project Portfolio is readonly and cannot be updated.");
     }
 
+    [Fact]
+    public void DeleteProject_ShouldSucceed_WhenActorIsPortfolioOwner()
+    {
+        // Arrange
+        var employeeId = Guid.NewGuid();
+        var portfolio = _portfolioFaker.WithStatus(ProjectPortfolioStatus.Active).WithOwner(employeeId).Generate();
+        var project = portfolio.CreateProject("Test Project", "Description", new ProjectKey("TEST"), 1, null, null, null, null, null, null, _dateTimeProvider.Now, AnAuthorizedActor()).Value;
+
+        // Act
+        var result = portfolio.DeleteProject(project.Id, employeeId.AsActor(), _dateTimeProvider.Now);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        portfolio.Projects.Should().NotContain(p => p.Id == project.Id);
+    }
+
+    [Fact]
+    public void DeleteProject_ShouldSucceed_WhenActorIsProgramOwner()
+    {
+        // Arrange
+        var employeeId = Guid.NewGuid();
+        var portfolio = _portfolioFaker.AsActive(_dateTimeProvider);
+        var program = portfolio.CreateProgram("Test Program", "Description", new LocalDateRange(new NodaTime.LocalDate(2026, 1, 1), new NodaTime.LocalDate(2026, 12, 31)), new Dictionary<ProgramRole, HashSet<Guid>> { [ProgramRole.Owner] = [employeeId] }, null, EventActor.System, _dateTimeProvider.Now).Value;
+        program.Activate(AnAuthorizedActor(), NoProgramAncestry(), _dateTimeProvider.Now);
+        var project = portfolio.CreateProject("Test Project", "Description", new ProjectKey("TEST"), 1, null, program.Id, null, null, null, null, _dateTimeProvider.Now, AnAuthorizedActor()).Value;
+
+        // Act
+        var result = portfolio.DeleteProject(project.Id, employeeId.AsActor(), _dateTimeProvider.Now);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        portfolio.Projects.Should().NotContain(p => p.Id == project.Id);
+        program.Projects.Should().NotContain(p => p.Id == project.Id);
+    }
+
+    [Fact]
+    public void DeleteProject_ByAnActorWithNoLeadership_IsDeniedAndRaisesNothing()
+    {
+        // Arrange
+        var portfolio = _portfolioFaker.AsActive(_dateTimeProvider).AddProjects(3, _dateTimeProvider);
+        var project = portfolio.Projects.First(p => p.Status == ProjectStatus.Proposed);
+        portfolio.ClearDomainEvents();
+
+        // Act
+        var result = portfolio.DeleteProject(project.Id, AnUnauthorizedActor(), _dateTimeProvider.Now);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().StartWith("You are not authorized to delete this project.");
+        portfolio.Projects.Should().Contain(p => p.Id == project.Id);
+        portfolio.DomainEvents.Should().BeEmpty();
+    }
 
     #endregion Project Management
 

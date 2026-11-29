@@ -504,7 +504,7 @@ const ProjectDetailsPage = (props: { params: Promise<{ key: string }> }) => {
           <ProjectDeliverables
             project={projectData}
             canManage={canManageDeliverables}
-            canLinkTasks={canUpdateProject}
+            canLinkTasks={canManageProject}
             projectRefreshing={isFetchingProject}
             addRequested={openAddDeliverableForm}
             onAddClosed={() => setOpenAddDeliverableForm(false)}
@@ -527,6 +527,7 @@ const ProjectDetailsPage = (props: { params: Promise<{ key: string }> }) => {
           <ProjectPlan
             project={projectData}
             canManageTasks={canManageProject}
+            canUpdateAssignedTasks={canUpdateProject}
           />
         )
       case ProjectSections.WorkItems:

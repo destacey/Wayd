@@ -5,6 +5,7 @@ using Wayd.Common.Domain.Authorization;
 using Wayd.Common.Domain.Enums.Imports;
 using Wayd.ProjectPortfolioManagement.Application.ProjectTasks.Dtos;
 using Wayd.ProjectPortfolioManagement.Domain.Models;
+using Wayd.ProjectPortfolioManagement.Domain.Models.Authorization;
 
 namespace Wayd.ProjectPortfolioManagement.Application.ProjectTasks.Imports;
 
@@ -103,7 +104,8 @@ public sealed class ProjectStageImportDefinition(
 
             var stage = matches[0];
 
-            var updated = stage.UpdateStatus(data.Status);
+            // An import is an administrative bulk operation governed by its own permission, not by leadership.
+            var updated = project.UpdateStageStatus(PpmActor.System, ProjectAncestryRoles.None, stage.Id, data.Status);
             if (updated.IsFailure)
             {
                 row.Failed($"Could not set stage '{data.StageName}' in project '{key}' to {data.Status}: {updated.Error}");

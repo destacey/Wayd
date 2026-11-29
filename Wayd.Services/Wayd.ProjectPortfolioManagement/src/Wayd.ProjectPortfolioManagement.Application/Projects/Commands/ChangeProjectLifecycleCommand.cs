@@ -5,7 +5,7 @@ namespace Wayd.ProjectPortfolioManagement.Application.Projects.Commands;
 public sealed record ChangeProjectLifecycleCommand(
     Guid ProjectId,
     Guid NewLifecycleId,
-    Dictionary<Guid, Guid> StageMapping) : ICommand;
+    Dictionary<Guid, Guid> StageMapping) : ICommand, IRequireLinkedEmployee;
 
 public sealed class ChangeProjectLifecycleCommandValidator : CustomValidator<ChangeProjectLifecycleCommand>
 {

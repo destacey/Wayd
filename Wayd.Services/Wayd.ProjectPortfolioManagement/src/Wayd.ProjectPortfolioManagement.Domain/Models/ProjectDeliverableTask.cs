@@ -5,7 +5,7 @@ namespace Wayd.ProjectPortfolioManagement.Domain.Models;
 /// aggregate: a task may serve several deliverables and a deliverable may be served by several tasks.
 /// </summary>
 /// <remarks>
-/// Links are plan work, so they raise no events and do not advance <see cref="Project.Revision"/>. Created and
+/// Links belong to the plan rather than the project record, so they raise no events and do not advance <see cref="Project.Revision"/>. Created and
 /// removed only through <see cref="Project.SetDeliverableTasks"/> and <see cref="Project.SetTaskDeliverables"/>.
 /// </remarks>
 public sealed class ProjectDeliverableTask : ISystemAuditable

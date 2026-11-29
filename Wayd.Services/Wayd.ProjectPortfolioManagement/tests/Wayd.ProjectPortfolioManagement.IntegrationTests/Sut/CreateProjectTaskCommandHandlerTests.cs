@@ -36,6 +36,48 @@ public sealed class CreateProjectTaskCommandHandlerTests
             TaskPriority.Medium, new Progress(0m), stageId, null, null, null, null, deliverableIds, order);
 
     [Fact]
+    public async Task Handle_CreatesTheTask_WhenTheCallerLeadsOnlyThroughThePortfolio()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        var plan = await ProposedProjectWithLinkedPlan.Seed(_fixture, ct, employeeOwnsThePortfolio: true);
+        var stageId = await StageId(plan.ProjectId, ct);
+
+        // Act
+        CSharpFunctionalExtensions.Result<Application.ProjectTasks.Models.ProjectTaskIdAndKey> result;
+        await using (var context = _fixture.CreateContext())
+        {
+            result = await new CreateProjectTaskCommandHandler(context, PpmLeader.Principal(plan.EmployeeId), PpmAdministrator.User(), NullLogger<CreateProjectTaskCommandHandler>.Instance)
+                .Handle(Command(plan.ProjectId, stageId, []), ct);
+        }
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+    }
+
+    [Fact]
+    public async Task Handle_RefusesToCreateTheTask_WhenTheCallerLeadsNothing()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        var plan = await ProposedProjectWithLinkedPlan.Seed(_fixture, ct);
+        var stageId = await StageId(plan.ProjectId, ct);
+
+        // Act
+        CSharpFunctionalExtensions.Result<Application.ProjectTasks.Models.ProjectTaskIdAndKey> result;
+        await using (var context = _fixture.CreateContext())
+        {
+            result = await new CreateProjectTaskCommandHandler(context, PpmLeader.Principal(plan.EmployeeId), PpmAdministrator.User(), NullLogger<CreateProjectTaskCommandHandler>.Instance)
+                .Handle(Command(plan.ProjectId, stageId, []), ct);
+        }
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        await using var verify = _fixture.CreateContext();
+        (await verify.ProjectTasks.CountAsync(t => t.ProjectId == plan.ProjectId, ct)).Should().Be(3);
+    }
+
+    [Fact]
     public async Task Handle_WithAnOrder_CreatesTheTaskAtThatPlace()
     {
         // Arrange
@@ -47,7 +89,7 @@ public sealed class CreateProjectTaskCommandHandlerTests
         CSharpFunctionalExtensions.Result<Application.ProjectTasks.Models.ProjectTaskIdAndKey> result;
         await using (var context = _fixture.CreateContext())
         {
-            result = await new CreateProjectTaskCommandHandler(context, NullLogger<CreateProjectTaskCommandHandler>.Instance)
+            result = await new CreateProjectTaskCommandHandler(context, PpmAdministrator.Principal(Guid.NewGuid()), PpmAdministrator.User(), NullLogger<CreateProjectTaskCommandHandler>.Instance)
                 .Handle(Command(plan.ProjectId, stageId, [], order: 2), ct);
         }
 
@@ -75,7 +117,7 @@ public sealed class CreateProjectTaskCommandHandlerTests
         CSharpFunctionalExtensions.Result<Application.ProjectTasks.Models.ProjectTaskIdAndKey> result;
         await using (var context = _fixture.CreateContext())
         {
-            result = await new CreateProjectTaskCommandHandler(context, NullLogger<CreateProjectTaskCommandHandler>.Instance)
+            result = await new CreateProjectTaskCommandHandler(context, PpmAdministrator.Principal(Guid.NewGuid()), PpmAdministrator.User(), NullLogger<CreateProjectTaskCommandHandler>.Instance)
                 .Handle(Command(plan.ProjectId, stageId, []), ct);
         }
 
@@ -131,7 +173,7 @@ public sealed class CreateProjectTaskCommandHandlerTests
         var results = await Task.WhenAll(Enumerable.Range(0, creates).Select(async _ =>
         {
             await using var context = _fixture.CreateContext();
-            return await new CreateProjectTaskCommandHandler(context, NullLogger<CreateProjectTaskCommandHandler>.Instance)
+            return await new CreateProjectTaskCommandHandler(context, PpmAdministrator.Principal(Guid.NewGuid()), PpmAdministrator.User(), NullLogger<CreateProjectTaskCommandHandler>.Instance)
                 .Handle(Command(projectId, stageId, []), ct);
         }));
 
@@ -157,7 +199,7 @@ public sealed class CreateProjectTaskCommandHandlerTests
         CSharpFunctionalExtensions.Result<Application.ProjectTasks.Models.ProjectTaskIdAndKey> result;
         await using (var context = _fixture.CreateContext())
         {
-            result = await new CreateProjectTaskCommandHandler(context, NullLogger<CreateProjectTaskCommandHandler>.Instance)
+            result = await new CreateProjectTaskCommandHandler(context, PpmAdministrator.Principal(Guid.NewGuid()), PpmAdministrator.User(), NullLogger<CreateProjectTaskCommandHandler>.Instance)
                 .Handle(Command(plan.ProjectId, stageId, [plan.PortalId, plan.ReportsId]), ct);
         }
 
@@ -184,7 +226,7 @@ public sealed class CreateProjectTaskCommandHandlerTests
         CSharpFunctionalExtensions.Result<Application.ProjectTasks.Models.ProjectTaskIdAndKey> result;
         await using (var context = _fixture.CreateContext())
         {
-            result = await new CreateProjectTaskCommandHandler(context, NullLogger<CreateProjectTaskCommandHandler>.Instance)
+            result = await new CreateProjectTaskCommandHandler(context, PpmAdministrator.Principal(Guid.NewGuid()), PpmAdministrator.User(), NullLogger<CreateProjectTaskCommandHandler>.Instance)
                 .Handle(Command(plan.ProjectId, stageId, [unknownDeliverableId]), ct);
         }
 

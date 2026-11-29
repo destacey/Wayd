@@ -1,11 +1,10 @@
 ﻿using Wayd.Common.Application.Kpis;
 using Wayd.Common.Application.Links;
-using Wayd.Common.Domain.Events;
 using Wayd.ProjectPortfolioManagement.Domain;
 
 namespace Wayd.ProjectPortfolioManagement.Application.Portfolios.Command;
 
-public sealed record DeleteProjectPortfolioCommand(Guid Id) : ICommand;
+public sealed record DeleteProjectPortfolioCommand(Guid Id) : ICommand, IRequireLinkedEmployee;
 
 public sealed class DeleteProjectPortfolioCommandValidator : AbstractValidator<DeleteProjectPortfolioCommand>
 {
@@ -16,19 +15,23 @@ public sealed class DeleteProjectPortfolioCommandValidator : AbstractValidator<D
     }
 }
 
-public sealed class DeleteProjectPortfolioCommandHandler(IProjectPortfolioManagementDbContext projectPortfolioManagementDbContext, ICurrentUser currentUser, ILogger<DeleteProjectPortfolioCommandHandler> logger, IDateTimeProvider dateTimeProvider, ILinkWriter linkWriter, IKpiWriter kpiWriter) : ICommandHandler<DeleteProjectPortfolioCommand>
+public sealed class DeleteProjectPortfolioCommandHandler(IProjectPortfolioManagementDbContext projectPortfolioManagementDbContext, ICurrentPrincipal currentPrincipal, ICurrentUser currentUser, ILogger<DeleteProjectPortfolioCommandHandler> logger, IDateTimeProvider dateTimeProvider, ILinkWriter linkWriter, IKpiWriter kpiWriter) : ICommandHandler<DeleteProjectPortfolioCommand>
 {
     private readonly ILinkWriter _linkWriter = linkWriter;
     private readonly IKpiWriter _kpiWriter = kpiWriter;
 
     private readonly IProjectPortfolioManagementDbContext _projectPortfolioManagementDbContext = projectPortfolioManagementDbContext;
+    private readonly ICurrentPrincipal _currentPrincipal = currentPrincipal;
     private readonly ICurrentUser _currentUser = currentUser;
     private readonly ILogger<DeleteProjectPortfolioCommandHandler> _logger = logger;
     private readonly IDateTimeProvider _dateTimeProvider = dateTimeProvider;
 
     public async Task<Result> Handle(DeleteProjectPortfolioCommand request, CancellationToken cancellationToken)
     {
+        var ppmActor = await _currentPrincipal.ResolvePpmActor(_currentUser, cancellationToken);
+
         var portfolio = await _projectPortfolioManagementDbContext.Portfolios
+            .Include(p => p.Roles)
             .FirstOrDefaultAsync(r => r.Id == request.Id, cancellationToken);
 
         if (portfolio is null)
@@ -37,8 +40,7 @@ public sealed class DeleteProjectPortfolioCommandHandler(IProjectPortfolioManage
             return Result.Failure("Project Portfolio not found.");
         }
 
-        var actor = EventActor.User(_currentUser.GetUserId());
-        var deleteResult = portfolio.Delete(actor, _dateTimeProvider.Now);
+        var deleteResult = portfolio.Delete(ppmActor, _dateTimeProvider.Now);
         if (deleteResult.IsFailure)
         {
             _logger.LogInformation("Project Portfolio {ProjectPortfolioId} cannot be deleted. Error message: {Error}", request.Id, deleteResult.Error);
@@ -46,6 +48,7 @@ public sealed class DeleteProjectPortfolioCommandHandler(IProjectPortfolioManage
         }
 
         _projectPortfolioManagementDbContext.Portfolios.Remove(portfolio);
+        var actor = ppmActor.ToEventActor();
 
         // A link has no foreign key to its record, so it would outlive the portfolio.
         await _linkWriter.RemoveAll(PpmLinkOwners.Portfolio.Key, portfolio.Id, actor, cancellationToken);

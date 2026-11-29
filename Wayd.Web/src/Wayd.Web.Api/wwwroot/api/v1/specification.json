@@ -94347,7 +94347,7 @@
               "type": "string",
               "format": "uuid"
             },
-            "description": "The assignees of the project task."
+            "description": "The assignees of the project task, by employee id, replacing its assignees. Null leaves them as they are; an\nempty list removes every assignee."
           },
           "progress": {
             "type": [

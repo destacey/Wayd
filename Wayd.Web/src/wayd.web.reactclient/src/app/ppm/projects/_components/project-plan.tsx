@@ -11,6 +11,9 @@ import ProjectPlanByDeliverable from './project-plan-by-deliverable'
 export interface ProjectPlanProps {
   project: ProjectDetailsDto
   canManageTasks: boolean
+  /** The Update permission without leadership: assignees may change the
+   *  status and progress of their own tasks. */
+  canUpdateAssignedTasks?: boolean
 }
 
 type PlanGrouping = 'stage' | 'deliverable'
@@ -27,6 +30,7 @@ const GROUPING_OPTIONS: { label: string; value: PlanGrouping }[] = [
 const ProjectPlan: FC<ProjectPlanProps> = ({
   project,
   canManageTasks,
+  canUpdateAssignedTasks = false,
 }: ProjectPlanProps) => {
   const [grouping, setGrouping] = useState<PlanGrouping>('stage')
 
@@ -80,6 +84,7 @@ const ProjectPlan: FC<ProjectPlanProps> = ({
       tasks={planData ?? []}
       isLoading={isLoading}
       canManageTasks={canManageTasks}
+      canUpdateAssignedTasks={canUpdateAssignedTasks}
       refetch={refetch}
       leftSlot={groupingSelector}
     />

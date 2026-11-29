@@ -7,6 +7,7 @@ using NodaTime.Testing;
 using Wayd.Common.Application.Attachments;
 using Wayd.Common.Application.Discussions;
 using Wayd.Common.Application.Interfaces;
+using Wayd.ProjectPortfolioManagement.Application.Common;
 using Wayd.Common.Application.Kpis;
 using Wayd.Common.Application.Links;
 using Wayd.Common.Domain.Events;
@@ -25,6 +26,7 @@ public sealed class DeleteProjectCommandHandlerTests : IDisposable
 {
     private readonly TestingDateTimeProvider _dateTimeProvider = new(new FakeClock(Instant.FromUtc(2026, 10, 30, 9, 0)));
     private readonly FakeProjectPortfolioManagementDbContext _dbContext = new();
+    private readonly Mock<ICurrentPrincipal> _currentPrincipal = new();
     private readonly Mock<ICurrentUser> _currentUser = new();
     private readonly Mock<IDiscussionWriter> _discussionWriter = new();
     private readonly Mock<ILinkWriter> _linkWriter = new();
@@ -34,10 +36,23 @@ public sealed class DeleteProjectCommandHandlerTests : IDisposable
     public DeleteProjectCommandHandlerTests()
     {
         _currentUser.Setup(u => u.GetUserId()).Returns("user-1");
+        _currentPrincipal
+            .Setup(p => p.GetEmployeeId(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Guid.NewGuid());
+        // Authorized through the administrator grant unless a test takes it away.
+        _currentPrincipal
+            .Setup(p => p.HasPermission(PpmAuthorizationExtensions.PpmAdministratorPermission, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
     }
 
     private DeleteProjectCommandHandler CreateHandler() => new(
-        _dbContext, _currentUser.Object, Mock.Of<ILogger<DeleteProjectCommandHandler>>(), _dateTimeProvider, _discussionWriter.Object, _linkWriter.Object, _markdownAttachments.Object, _kpiWriter.Object);
+        _dbContext, _currentPrincipal.Object, _currentUser.Object, Mock.Of<ILogger<DeleteProjectCommandHandler>>(), _dateTimeProvider, _discussionWriter.Object, _linkWriter.Object, _markdownAttachments.Object, _kpiWriter.Object);
+
+    /// <summary>The caller has a linked employee but no role on the record and no administrator grant.</summary>
+    private void CallerLeadsNothing() =>
+        _currentPrincipal
+            .Setup(p => p.HasPermission(PpmAuthorizationExtensions.PpmAdministratorPermission, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
 
     private Project SeedProposedProject()
     {
@@ -104,6 +119,25 @@ public sealed class DeleteProjectCommandHandlerTests : IDisposable
         _linkWriter.Verify(w => w.RemoveAll(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<EventActor>(), It.IsAny<CancellationToken>()), Times.Never);
         _kpiWriter.Verify(w => w.RemoveAll(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<EventActor>(), It.IsAny<CancellationToken>()), Times.Never);
         _markdownAttachments.Verify(a => a.RemoveAll(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRefuseAndDeleteNothing_WhenTheCallerDoesNotLeadTheProject()
+    {
+        // Arrange
+        var project = SeedProposedProject();
+        CallerLeadsNothing();
+
+        // Act
+        var result = await CreateHandler().Handle(new DeleteProjectCommand(project.Id), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().StartWith("You are not authorized to delete this project.");
+        _dbContext.Projects.Should().Contain(p => p.Id == project.Id);
+        _discussionWriter.Verify(w => w.DeleteChannel(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<EventActor>(), It.IsAny<CancellationToken>()), Times.Never);
+        _linkWriter.Verify(w => w.RemoveAll(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<EventActor>(), It.IsAny<CancellationToken>()), Times.Never);
+        _dbContext.SaveChangesCallCount.Should().Be(0);
     }
 
     [Fact]

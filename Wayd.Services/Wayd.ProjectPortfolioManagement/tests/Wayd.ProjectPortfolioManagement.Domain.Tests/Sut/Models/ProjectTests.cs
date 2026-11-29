@@ -2124,7 +2124,7 @@ public class ProjectTests
         var (project, stages) = CreateProjectWithLifecycle(("Plan", "Planning"));
         var stageId = stages[0].Id;
 
-        var task1 = project.CreateTask(
+        var task1 = project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 
             nextNumber: 1,
             name: "Task 1",
             description: null,
@@ -2138,7 +2138,7 @@ public class ProjectTests
             estimatedEffortHours: null,
             roles: null).Value;
 
-        var task2 = project.CreateTask(
+        var task2 = project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 
             nextNumber: 2,
             name: "Task 2",
             description: null,
@@ -2177,7 +2177,7 @@ public class ProjectTests
         var nonExistentTaskId = Guid.NewGuid();
 
         // Act
-        var result = project.ChangeTaskPlacement(nonExistentTaskId, stages[0].Id, null);
+        var result = project.ChangeTaskPlacement(AnAuthorizedActor(), NoProjectAncestry(), nonExistentTaskId, stages[0].Id, null);
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -2190,10 +2190,10 @@ public class ProjectTests
         // Arrange
         var (project, stages) = CreateProjectWithLifecycle(("Plan", "Planning"));
         var stageId = stages[0].Id;
-        var task = project.CreateTask(1, "Task 1", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, stageId, null, null, null, null).Value;
+        var task = project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 1, "Task 1", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, stageId, null, null, null, null).Value;
 
         // Act
-        var result = project.ChangeTaskPlacement(task.Id, stageId, 0);
+        var result = project.ChangeTaskPlacement(AnAuthorizedActor(), NoProjectAncestry(), task.Id, stageId, 0);
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -2206,10 +2206,10 @@ public class ProjectTests
         // Arrange
         var (project, stages) = CreateProjectWithLifecycle(("Plan", "Planning"));
         var stageId = stages[0].Id;
-        var task = project.CreateTask(1, "Task 1", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, stageId, null, null, null, null).Value;
+        var task = project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 1, "Task 1", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, stageId, null, null, null, null).Value;
 
         // Act
-        var result = project.ChangeTaskPlacement(task.Id, stageId, -1);
+        var result = project.ChangeTaskPlacement(AnAuthorizedActor(), NoProjectAncestry(), task.Id, stageId, -1);
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -2222,11 +2222,11 @@ public class ProjectTests
         // Arrange
         var (project, stages) = CreateProjectWithLifecycle(("Plan", "Planning"));
         var stageId = stages[0].Id;
-        var task = project.CreateTask(1, "Task 1", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, stageId, null, null, null, null).Value;
+        var task = project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 1, "Task 1", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, stageId, null, null, null, null).Value;
         var nonExistentParentId = Guid.NewGuid();
 
         // Act
-        var result = project.ChangeTaskPlacement(task.Id, nonExistentParentId, null);
+        var result = project.ChangeTaskPlacement(AnAuthorizedActor(), NoProjectAncestry(), task.Id, nonExistentParentId, null);
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -2240,11 +2240,11 @@ public class ProjectTests
         var (project, stages) = CreateProjectWithLifecycle(("Plan", "Planning"));
         var stageId = stages[0].Id;
 
-        var milestoneTask = project.CreateTask(1, "Milestone", null, ProjectTaskType.Milestone, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, stageId, null, _dateTimeProvider.Now.InUtc().Date.PlusDays(30), null, null).Value;
-        var regularTask = project.CreateTask(2, "Regular Task", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, stageId, null, null, null, null).Value;
+        var milestoneTask = project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 1, "Milestone", null, ProjectTaskType.Milestone, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, stageId, null, _dateTimeProvider.Now.InUtc().Date.PlusDays(30), null, null).Value;
+        var regularTask = project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 2, "Regular Task", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, stageId, null, null, null, null).Value;
 
         // Act
-        var result = project.ChangeTaskPlacement(regularTask.Id, milestoneTask.Id, null);
+        var result = project.ChangeTaskPlacement(AnAuthorizedActor(), NoProjectAncestry(), regularTask.Id, milestoneTask.Id, null);
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -2262,7 +2262,7 @@ public class ProjectTests
         var taskToMove = tasks[1];
 
         // Act
-        var result = project.ChangeTaskPlacement(taskToMove.Id, parentTask.Id, null);
+        var result = project.ChangeTaskPlacement(AnAuthorizedActor(), NoProjectAncestry(), taskToMove.Id, parentTask.Id, null);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -2289,7 +2289,7 @@ public class ProjectTests
         parentTask.AddChild(childTask);
 
         // Act - Move child to root of stage
-        var result = project.ChangeTaskPlacement(childTask.Id, stageId, null);
+        var result = project.ChangeTaskPlacement(AnAuthorizedActor(), NoProjectAncestry(), childTask.Id, stageId, null);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -2308,7 +2308,7 @@ public class ProjectTests
         var task3 = tasks[2]; // Order 3
 
         // Act - Move task3 to position 1
-        var result = project.ChangeTaskPlacement(task3.Id, stageId, 1);
+        var result = project.ChangeTaskPlacement(AnAuthorizedActor(), NoProjectAncestry(), task3.Id, stageId, 1);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -2329,7 +2329,7 @@ public class ProjectTests
         var task3 = tasks[2]; // Order 3
 
         // Act - Move task1 to position 3
-        var result = project.ChangeTaskPlacement(task1.Id, stageId, 3);
+        var result = project.ChangeTaskPlacement(AnAuthorizedActor(), NoProjectAncestry(), task1.Id, stageId, 3);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -2362,7 +2362,7 @@ public class ProjectTests
         project.AddToPrivateList("_tasks", taskToMove);
 
         // Act - Move task to parent without specifying order
-        var result = project.ChangeTaskPlacement(taskToMove.Id, parentTask.Id, null);
+        var result = project.ChangeTaskPlacement(AnAuthorizedActor(), NoProjectAncestry(), taskToMove.Id, parentTask.Id, null);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -2380,7 +2380,7 @@ public class ProjectTests
         var task1 = tasks[0];
 
         // Act - Try to move task1 to position 10 (only 2 tasks exist)
-        var result = project.ChangeTaskPlacement(task1.Id, stageId, 10);
+        var result = project.ChangeTaskPlacement(AnAuthorizedActor(), NoProjectAncestry(), task1.Id, stageId, 10);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -2397,7 +2397,7 @@ public class ProjectTests
         var task2 = tasks[1]; // Order 2
 
         // Act - Request same order
-        var result = project.ChangeTaskPlacement(task2.Id, stageId, 2);
+        var result = project.ChangeTaskPlacement(AnAuthorizedActor(), NoProjectAncestry(), task2.Id, stageId, 2);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -2440,7 +2440,7 @@ public class ProjectTests
         project.AddToPrivateList("_tasks", newParent);
 
         // Act - Move child2 from oldParent to newParent
-        var result = project.ChangeTaskPlacement(child2.Id, newParent.Id, null);
+        var result = project.ChangeTaskPlacement(AnAuthorizedActor(), NoProjectAncestry(), child2.Id, newParent.Id, null);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -2479,7 +2479,7 @@ public class ProjectTests
         project.AddToPrivateList("_tasks", taskToMove);
 
         // Act - Move task to position 1 under newParent
-        var result = project.ChangeTaskPlacement(taskToMove.Id, newParent.Id, 1);
+        var result = project.ChangeTaskPlacement(AnAuthorizedActor(), NoProjectAncestry(), taskToMove.Id, newParent.Id, 1);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -2498,7 +2498,7 @@ public class ProjectTests
         var task = tasks[0];
 
         // Act
-        var result = project.ChangeTaskPlacement(task.Id, task.Id, null);
+        var result = project.ChangeTaskPlacement(AnAuthorizedActor(), NoProjectAncestry(), task.Id, task.Id, null);
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -2530,7 +2530,7 @@ public class ProjectTests
         childTask.AddChild(grandchildTask);
 
         // Act - Try to move parent under its grandchild (circular reference)
-        var result = project.ChangeTaskPlacement(parentTask.Id, grandchildTask.Id, null);
+        var result = project.ChangeTaskPlacement(AnAuthorizedActor(), NoProjectAncestry(), parentTask.Id, grandchildTask.Id, null);
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -2547,7 +2547,7 @@ public class ProjectTests
         var task = tasks[0];
 
         // Act - Try to change order of only task
-        var result = project.ChangeTaskPlacement(task.Id, stageId, 1);
+        var result = project.ChangeTaskPlacement(AnAuthorizedActor(), NoProjectAncestry(), task.Id, stageId, 1);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -2568,7 +2568,7 @@ public class ProjectTests
         var task5 = tasks[4]; // Order 5
 
         // Act - Move task5 to position 2
-        var result = project.ChangeTaskPlacement(task5.Id, stageId, 2);
+        var result = project.ChangeTaskPlacement(AnAuthorizedActor(), NoProjectAncestry(), task5.Id, stageId, 2);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -2593,7 +2593,7 @@ public class ProjectTests
         var task5 = tasks[4]; // Order 5
 
         // Act - Move task1 to position 4
-        var result = project.ChangeTaskPlacement(task1.Id, stageId, 4);
+        var result = project.ChangeTaskPlacement(AnAuthorizedActor(), NoProjectAncestry(), task1.Id, stageId, 4);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -2697,7 +2697,7 @@ public class ProjectTests
         var executeStage = stages.First(p => p.Name == "Execute");
 
         // Act
-        var result = project.CreateTask(
+        var result = project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 
             nextNumber: 1,
             name: "Task 1",
             description: null,
@@ -2723,7 +2723,7 @@ public class ProjectTests
         var project = _projectFaker.Generate();
 
         // Act
-        var result = project.CreateTask(
+        var result = project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 
             nextNumber: 1,
             name: "Task 1",
             description: null,
@@ -2749,7 +2749,7 @@ public class ProjectTests
         var (project, _) = CreateProjectWithLifecycle(("Stage 1", "Description"));
 
         // Act
-        var result = project.CreateTask(
+        var result = project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 
             nextNumber: 1,
             name: "Task 1",
             description: null,
@@ -2775,7 +2775,7 @@ public class ProjectTests
         var (project, stages) = CreateProjectWithLifecycle(("Execute", "Execution stage"));
         var executeStage = stages.First();
 
-        var parentResult = project.CreateTask(
+        var parentResult = project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 
             nextNumber: 1,
             name: "Parent Task",
             description: null,
@@ -2790,7 +2790,7 @@ public class ProjectTests
             roles: null);
 
         // Act
-        var childResult = project.CreateTask(
+        var childResult = project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 
             nextNumber: 2,
             name: "Child Task",
             description: null,
@@ -2820,11 +2820,11 @@ public class ProjectTests
         var executeStage = stages.First(p => p.Name == "Execute");
 
         // Create tasks in Plan stage
-        project.CreateTask(1, "Plan Task 1", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, planStage.Id, null, null, null, null);
-        project.CreateTask(2, "Plan Task 2", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, planStage.Id, null, null, null, null);
+        project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 1, "Plan Task 1", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, planStage.Id, null, null, null, null);
+        project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 2, "Plan Task 2", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, planStage.Id, null, null, null, null);
 
         // Act — Create first task in Execute stage
-        var result = project.CreateTask(3, "Execute Task 1", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, executeStage.Id, null, null, null, null);
+        var result = project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 3, "Execute Task 1", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, executeStage.Id, null, null, null, null);
 
         // Assert — Order should be 1 (scoped to Execute stage), not 3
         result.IsSuccess.Should().BeTrue();
@@ -2846,7 +2846,7 @@ public class ProjectTests
         var task = tasks[0];
 
         // Act - Move root task to Execute stage
-        var result = project.ChangeTaskPlacement(task.Id, executeStage.Id, null);
+        var result = project.ChangeTaskPlacement(AnAuthorizedActor(), NoProjectAncestry(), task.Id, executeStage.Id, null);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -2875,7 +2875,7 @@ public class ProjectTests
         parent.AddChild(child);
 
         // Act - Move parent (and its descendants) to Execute stage
-        var result = project.ChangeTaskPlacement(parent.Id, executeStage.Id, null);
+        var result = project.ChangeTaskPlacement(AnAuthorizedActor(), NoProjectAncestry(), parent.Id, executeStage.Id, null);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -2896,7 +2896,7 @@ public class ProjectTests
         var task3 = tasks[2];
 
         // Act — Move task2 to Execute stage
-        var result = project.ChangeTaskPlacement(task2.Id, executeStage.Id, null);
+        var result = project.ChangeTaskPlacement(AnAuthorizedActor(), NoProjectAncestry(), task2.Id, executeStage.Id, null);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -2915,7 +2915,7 @@ public class ProjectTests
         var tasks = project.WithTasks(1, stageId);
 
         // Act - Move to same stage with same order
-        var result = project.ChangeTaskPlacement(tasks[0].Id, stageId, 1);
+        var result = project.ChangeTaskPlacement(AnAuthorizedActor(), NoProjectAncestry(), tasks[0].Id, stageId, 1);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -2939,8 +2939,8 @@ public class ProjectTests
         var oldStage2 = oldStages[1];
 
         // Create tasks in the first two stages
-        project.CreateTask(1, "Task 1", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, oldStage1.Id, null, null, null, null);
-        project.CreateTask(2, "Task 2", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, oldStage2.Id, null, null, null, null);
+        project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 1, "Task 1", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, oldStage1.Id, null, null, null, null);
+        project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 2, "Task 2", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, oldStage2.Id, null, null, null, null);
 
         var newLifecycle = new ProjectLifecycleFaker().AsActiveWithStages(
             ("Discovery", "Discovery stage"),
@@ -3088,7 +3088,7 @@ public class ProjectTests
             ("Execute", "Execution stage"));
 
         // Create a task in the Execute stage
-        project.CreateTask(1, "Task 1", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, oldStages[1].Id, null, null, null, null);
+        project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 1, "Task 1", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, oldStages[1].Id, null, null, null, null);
 
         var newLifecycle = new ProjectLifecycleFaker().AsActiveWithStages(("Stage 1", "First stage"));
         var newStages = newLifecycle.Stages.ToList();
@@ -3112,7 +3112,7 @@ public class ProjectTests
     {
         // Arrange
         var (project, oldStages) = CreateProjectWithLifecycle(("Plan", "Planning stage"));
-        project.CreateTask(1, "Task 1", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, oldStages[0].Id, null, null, null, null);
+        project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 1, "Task 1", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, oldStages[0].Id, null, null, null, null);
 
         var newLifecycle = new ProjectLifecycleFaker().AsActiveWithStages(("Stage 1", "First stage"));
 
@@ -3161,9 +3161,9 @@ public class ProjectTests
             ("Execute", "Execution stage"),
             ("Deliver", "Delivery stage"));
 
-        project.CreateTask(1, "Task A", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, oldStages[0].Id, null, null, null, null);
-        project.CreateTask(2, "Task B", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, oldStages[1].Id, null, null, null, null);
-        project.CreateTask(3, "Task C", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, oldStages[2].Id, null, null, null, null);
+        project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 1, "Task A", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, oldStages[0].Id, null, null, null, null);
+        project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 2, "Task B", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, oldStages[1].Id, null, null, null, null);
+        project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 3, "Task C", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, oldStages[2].Id, null, null, null, null);
 
         var newLifecycle = new ProjectLifecycleFaker().AsActiveWithStages(("Single Stage", "The only stage"));
         var newStages = newLifecycle.Stages.ToList();
@@ -3435,7 +3435,7 @@ public class ProjectTests
         var plannedRange = new FlexibleDateRange(new LocalDate(2026, 6, 1), new LocalDate(2026, 6, 10));
 
         // Act
-        var result = project.CreateTask(
+        var result = project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 
             nextNumber: 1,
             name: "Dated Root Task",
             description: null,
@@ -3464,7 +3464,7 @@ public class ProjectTests
         var stage = stages[0];
 
         // Create undated parent task
-        var parentResult = project.CreateTask(
+        var parentResult = project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 
             nextNumber: 1,
             name: "Parent Task",
             description: null,
@@ -3486,7 +3486,7 @@ public class ProjectTests
         var childRange = new FlexibleDateRange(new LocalDate(2026, 6, 5), new LocalDate(2026, 6, 15));
 
         // Act - Create dated child task under parent task
-        var childResult = project.CreateTask(
+        var childResult = project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 
             nextNumber: 2,
             name: "Child Task",
             description: null,
@@ -3519,7 +3519,7 @@ public class ProjectTests
         var stage = stages[0];
 
         var parentRange = new FlexibleDateRange(new LocalDate(2026, 6, 5), new LocalDate(2026, 6, 15));
-        var parentResult = project.CreateTask(
+        var parentResult = project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 
             nextNumber: 1,
             name: "Parent Task",
             description: null,
@@ -3536,7 +3536,7 @@ public class ProjectTests
         var parentTask = parentResult.Value;
 
         // Act - Create milestone on 2026-06-20 (outside parent range)
-        var milestoneResult = project.CreateTask(
+        var milestoneResult = project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 
             nextNumber: 2,
             name: "Milestone",
             description: null,
@@ -3569,19 +3569,19 @@ public class ProjectTests
         var stage = stages[0];
 
         var parentRange = new FlexibleDateRange(new LocalDate(2026, 6, 5), new LocalDate(2026, 6, 15));
-        var parentTask = project.CreateTask(1, "Parent", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, stage.Id, parentRange, null, null, null).Value;
+        var parentTask = project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 1, "Parent", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, stage.Id, parentRange, null, null, null).Value;
         
         var childRange = new FlexibleDateRange(new LocalDate(2026, 6, 8), new LocalDate(2026, 6, 12));
-        var childTask = project.CreateTask(2, "Child", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, parentTask.Id, childRange, null, null, null).Value;
+        var childTask = project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 2, "Child", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, parentTask.Id, childRange, null, null, null).Value;
 
-        var milestone = project.CreateTask(3, "Milestone", null, ProjectTaskType.Milestone, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, parentTask.Id, null, new LocalDate(2026, 6, 10), null, null).Value;
+        var milestone = project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 3, "Milestone", null, ProjectTaskType.Milestone, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, parentTask.Id, null, new LocalDate(2026, 6, 10), null, null).Value;
 
-        var undatedTask = project.CreateTask(4, "Undated Child", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, parentTask.Id, null, null, null, null).Value;
+        var undatedTask = project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 4, "Undated Child", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, parentTask.Id, null, null, null, null).Value;
 
         var shiftedRange = new FlexibleDateRange(new LocalDate(2026, 6, 10), new LocalDate(2026, 6, 20)); // Shift by +5 days
 
         // Act
-        var result = project.UpdateTaskDates(parentTask.Id, shiftedRange, null, parentChanging: false);
+        var result = project.UpdateTaskDates(AnAuthorizedActor(), NoProjectAncestry(), parentTask.Id, shiftedRange, null, parentChanging: false);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -3604,15 +3604,15 @@ public class ProjectTests
         var stage = stages[0];
 
         var parentRange = new FlexibleDateRange(new LocalDate(2026, 6, 5), new LocalDate(2026, 6, 15));
-        var parentTask = project.CreateTask(1, "Parent", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, stage.Id, parentRange, null, null, null).Value;
+        var parentTask = project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 1, "Parent", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, stage.Id, parentRange, null, null, null).Value;
         
         var childRange = new FlexibleDateRange(new LocalDate(2026, 6, 8), new LocalDate(2026, 6, 12));
-        project.CreateTask(2, "Child", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, parentTask.Id, childRange, null, null, null);
+        project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 2, "Child", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, parentTask.Id, childRange, null, null, null);
 
         var resizedRange = new FlexibleDateRange(new LocalDate(2026, 6, 9), new LocalDate(2026, 6, 15)); // Start is 9, excludes child start on 8
 
         // Act
-        var result = project.UpdateTaskDates(parentTask.Id, resizedRange, null, parentChanging: false);
+        var result = project.UpdateTaskDates(AnAuthorizedActor(), NoProjectAncestry(), parentTask.Id, resizedRange, null, parentChanging: false);
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -3627,17 +3627,74 @@ public class ProjectTests
         var stage = stages[0];
 
         var parentRange = new FlexibleDateRange(new LocalDate(2026, 6, 5), new LocalDate(2026, 6, 15));
-        var parentTask = project.CreateTask(1, "Parent", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, stage.Id, parentRange, null, null, null).Value;
+        var parentTask = project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 1, "Parent", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, stage.Id, parentRange, null, null, null).Value;
         
         var childRange = new FlexibleDateRange(new LocalDate(2026, 6, 8), new LocalDate(2026, 6, 12));
-        project.CreateTask(2, "Child", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, parentTask.Id, childRange, null, null, null);
+        project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 2, "Child", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, parentTask.Id, childRange, null, null, null);
 
         // Act
-        var result = project.UpdateTaskDates(parentTask.Id, null, null, parentChanging: false);
+        var result = project.UpdateTaskDates(AnAuthorizedActor(), NoProjectAncestry(), parentTask.Id, null, null, parentChanging: false);
 
         // Assert
         result.IsFailure.Should().BeTrue();
         result.Error.Should().Contain("cannot be updated to null");
+    }
+
+    [Fact]
+    public void UpdateStage_ShouldUpdateTheStage_WhenActorOwnsThePortfolio()
+    {
+        // Arrange
+        var (project, stages) = CreateProjectWithLifecycle(("Plan", "Planning stage"));
+        var stage = stages[0];
+        var dates = new FlexibleDateRange(new LocalDate(2026, 6, 1), new LocalDate(2026, 6, 30));
+        var assigneeId = Guid.NewGuid();
+        var ownerId = Guid.NewGuid();
+
+        // Act
+        var result = project.UpdateStage(
+            ownerId.AsActor(), WithPortfolioRole(Guid.NewGuid(), ownerId, ProjectPortfolioRole.Owner), stage.Id, "Planning, revised", Enums.TaskStatus.InProgress, dates, new Progress(40m),
+            new Dictionary<ProjectStageRole, HashSet<Guid>> { [ProjectStageRole.Assignee] = [assigneeId] });
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        stage.Description.Should().Be("Planning, revised");
+        stage.Status.Should().Be(Enums.TaskStatus.InProgress);
+        stage.DateRange.Should().Be(dates);
+        stage.Progress.Value.Should().Be(40m);
+        stage.Roles.Should().ContainSingle().Which.EmployeeId.Should().Be(assigneeId);
+    }
+
+    [Fact]
+    public void UpdateStage_ByAnActorWithNoLeadership_IsDeniedAndChangesNothing()
+    {
+        // Arrange
+        var (project, stages) = CreateProjectWithLifecycle(("Plan", "Planning stage"));
+        var stage = stages[0];
+        var description = stage.Description;
+
+        // Act
+        var result = project.UpdateStage(
+            AnUnauthorizedActor(), NoProjectAncestry(), stage.Id, "Planning, revised", Enums.TaskStatus.InProgress, null, new Progress(40m), null);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        stage.Description.Should().Be(description);
+        stage.Status.Should().Be(Enums.TaskStatus.NotStarted);
+    }
+
+    [Fact]
+    public void UpdateStageStatus_ByAnActorWithNoLeadership_IsDenied()
+    {
+        // Arrange
+        var (project, stages) = CreateProjectWithLifecycle(("Plan", "Planning stage"));
+        var stage = stages[0];
+
+        // Act
+        var result = project.UpdateStageStatus(AnUnauthorizedActor(), NoProjectAncestry(), stage.Id, Enums.TaskStatus.Completed);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        stage.Status.Should().Be(Enums.TaskStatus.NotStarted);
     }
 
     [Fact]
@@ -3648,7 +3705,7 @@ public class ProjectTests
         var stage = stages[0];
 
         var childRange = new FlexibleDateRange(new LocalDate(2026, 6, 8), new LocalDate(2026, 6, 12));
-        project.CreateTask(1, "Child", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, stage.Id, childRange, null, null, null);
+        project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 1, "Child", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, stage.Id, childRange, null, null, null);
 
         // Act
         var result = project.UpdateStageDates(stage.Id, null);
@@ -3666,16 +3723,16 @@ public class ProjectTests
         var stage = stages[0];
 
         var parent1Range = new FlexibleDateRange(new LocalDate(2026, 6, 5), new LocalDate(2026, 6, 15));
-        var parent1 = project.CreateTask(1, "Parent 1", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, stage.Id, parent1Range, null, null, null).Value;
+        var parent1 = project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 1, "Parent 1", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, stage.Id, parent1Range, null, null, null).Value;
 
         var parent2Range = new FlexibleDateRange(new LocalDate(2026, 6, 10), new LocalDate(2026, 6, 12));
-        var parent2 = project.CreateTask(2, "Parent 2", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, stage.Id, parent2Range, null, null, null).Value;
+        var parent2 = project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 2, "Parent 2", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, stage.Id, parent2Range, null, null, null).Value;
 
         var childRange = new FlexibleDateRange(new LocalDate(2026, 6, 5), new LocalDate(2026, 6, 15));
-        var child = project.CreateTask(3, "Child", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, parent1.Id, childRange, null, null, null).Value;
+        var child = project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), 3, "Child", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, parent1.Id, childRange, null, null, null).Value;
 
         // Act - Move child to parent2 (which expands parent2 to cover 2026-06-05 to 2026-06-15)
-        var result = project.ChangeTaskPlacement(child.Id, parent2.Id, null);
+        var result = project.ChangeTaskPlacement(AnAuthorizedActor(), NoProjectAncestry(), child.Id, parent2.Id, null);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -3688,7 +3745,7 @@ public class ProjectTests
     #region DeleteTask Tests
 
     private static ProjectTask CreateTask(Project project, int number, Guid parentId) =>
-        project.CreateTask(number, $"Task {number}", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, parentId, null, null, null, null).Value;
+        project.CreateTask(AnAuthorizedActor(), NoProjectAncestry(), number, $"Task {number}", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, null, parentId, null, null, null, null).Value;
 
     [Fact]
     public void DeleteTask_ShouldFail_WhenTaskNotFound()
@@ -3697,7 +3754,7 @@ public class ProjectTests
         var (project, _) = CreateProjectWithLifecycle(("Plan", "Planning"));
 
         // Act
-        var result = project.DeleteTask(Guid.NewGuid());
+        var result = project.DeleteTask(AnAuthorizedActor(), NoProjectAncestry(), Guid.NewGuid());
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -3713,7 +3770,7 @@ public class ProjectTests
         CreateTask(project, 2, parent.Id);
 
         // Act
-        var result = project.DeleteTask(parent.Id);
+        var result = project.DeleteTask(AnAuthorizedActor(), NoProjectAncestry(), parent.Id);
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -3731,7 +3788,7 @@ public class ProjectTests
         predecessor.AddDependency(successor);
 
         // Act
-        var result = project.DeleteTask(predecessor.Id);
+        var result = project.DeleteTask(AnAuthorizedActor(), NoProjectAncestry(), predecessor.Id);
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -3750,7 +3807,7 @@ public class ProjectTests
         predecessor.RemoveDependency(successor.Id, _dateTimeProvider.Now);
 
         // Act
-        var result = project.DeleteTask(predecessor.Id);
+        var result = project.DeleteTask(AnAuthorizedActor(), NoProjectAncestry(), predecessor.Id);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -3758,4 +3815,343 @@ public class ProjectTests
     }
 
     #endregion DeleteTask Tests
+
+    #region Task Authorization Tests
+
+    private (Project Project, ProjectTask Task, Guid StageId) ProjectWithAssignedTask(Guid assigneeId)
+    {
+        var (project, stages) = CreateProjectWithLifecycle(("Plan", "Planning"));
+        var task = project.CreateTask(
+            AnAuthorizedActor(), NoProjectAncestry(), 1, "Design", "Sketch it", ProjectTaskType.Task,
+            Enums.TaskStatus.NotStarted, TaskPriority.Medium, new Progress(0), stages[0].Id,
+            null, null, 8m, new Dictionary<TaskRole, HashSet<Guid>> { [TaskRole.Assignee] = [assigneeId] }).Value;
+        return (project, task, stages[0].Id);
+    }
+
+    private CSharpFunctionalExtensions.Result UpdateTask(
+        Project project,
+        ProjectTask task,
+        Guid stageId,
+        PpmActor actor,
+        ProjectAncestryRoles? ancestry = null,
+        string? name = null,
+        Enums.TaskStatus? status = null,
+        decimal? progress = null,
+        FlexibleDateRange? dates = null,
+        Guid? assignee = null,
+        TaskPriority? priority = null,
+        decimal? effort = null,
+        Guid? parentId = null,
+        bool omitAssignees = false,
+        bool clearAssignees = false) =>
+        project.UpdateTask(
+            actor,
+            ancestry ?? NoProjectAncestry(),
+            task.Id,
+            name ?? task.Name,
+            task.Description,
+            status ?? task.Status,
+            priority ?? task.Priority,
+            progress.HasValue ? new Progress(progress.Value) : task.Progress,
+            parentId ?? stageId,
+            dates ?? task.PlannedDateRange,
+            task.PlannedDate,
+            effort ?? task.EstimatedEffortHours,
+            omitAssignees
+                ? null
+                : clearAssignees
+                    ? []
+                    : assignee.HasValue
+                        ? new Dictionary<TaskRole, HashSet<Guid>> { [TaskRole.Assignee] = [assignee.Value] }
+                        : task.Roles.GroupBy(r => r.Role).ToDictionary(g => g.Key, g => g.Select(r => r.EmployeeId).ToHashSet()),
+            _dateTimeProvider.Now);
+
+    [Fact]
+    public void UpdateTask_ShouldKeepAssignees_WhenAnAssigneeUpdatesStatusAndOmitsTheAssignees()
+    {
+        // Arrange
+        var assigneeId = Guid.NewGuid();
+        var (project, task, stageId) = ProjectWithAssignedTask(assigneeId);
+
+        // Act
+        var result = UpdateTask(project, task, stageId, assigneeId.AsActor(), status: Enums.TaskStatus.InProgress, omitAssignees: true);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        task.Status.Should().Be(Enums.TaskStatus.InProgress);
+        task.IsAssignedTo(assigneeId).Should().BeTrue();
+    }
+
+    [Fact]
+    public void UpdateTask_ShouldKeepAssignees_WhenALeaderOmitsTheAssignees()
+    {
+        // Arrange
+        var assigneeId = Guid.NewGuid();
+        var (project, task, stageId) = ProjectWithAssignedTask(assigneeId);
+
+        // Act
+        var result = UpdateTask(project, task, stageId, AnAuthorizedActor(), name: "Renamed", omitAssignees: true);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        task.Name.Should().Be("Renamed");
+        task.IsAssignedTo(assigneeId).Should().BeTrue();
+    }
+
+    [Fact]
+    public void UpdateTask_ShouldClearAssignees_WhenALeaderSendsAnEmptyList()
+    {
+        // Arrange
+        var assigneeId = Guid.NewGuid();
+        var (project, task, stageId) = ProjectWithAssignedTask(assigneeId);
+
+        // Act
+        var result = UpdateTask(project, task, stageId, AnAuthorizedActor(), clearAssignees: true);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        task.IsAssignedTo(assigneeId).Should().BeFalse();
+    }
+
+    [Fact]
+    public void UpdateTask_ShouldRefuseAndChangeNothing_WhenAnAssigneeChangesThePriority()
+    {
+        // Arrange
+        var assigneeId = Guid.NewGuid();
+        var (project, task, stageId) = ProjectWithAssignedTask(assigneeId);
+
+        // Act
+        var result = UpdateTask(project, task, stageId, assigneeId.AsActor(), status: Enums.TaskStatus.InProgress, priority: TaskPriority.High);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        task.Priority.Should().Be(TaskPriority.Medium);
+        task.Status.Should().Be(Enums.TaskStatus.NotStarted);
+    }
+
+    [Fact]
+    public void UpdateTask_ShouldRefuseAndChangeNothing_WhenAnAssigneeChangesTheEffort()
+    {
+        // Arrange
+        var assigneeId = Guid.NewGuid();
+        var (project, task, stageId) = ProjectWithAssignedTask(assigneeId);
+
+        // Act
+        var result = UpdateTask(project, task, stageId, assigneeId.AsActor(), status: Enums.TaskStatus.InProgress, effort: 20m);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        task.EstimatedEffortHours.Should().Be(8m);
+        task.Status.Should().Be(Enums.TaskStatus.NotStarted);
+    }
+
+    [Fact]
+    public void UpdateTask_ShouldRefuseAndChangeNothing_WhenAnAssigneeChangesTheParent()
+    {
+        // Arrange
+        var assigneeId = Guid.NewGuid();
+        var (project, task, stageId) = ProjectWithAssignedTask(assigneeId);
+        var otherTask = CreateTask(project, 2, stageId);
+
+        // Act
+        var result = UpdateTask(project, task, stageId, assigneeId.AsActor(), status: Enums.TaskStatus.InProgress, parentId: otherTask.Id);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        task.ParentId.Should().BeNull();
+        task.Status.Should().Be(Enums.TaskStatus.NotStarted);
+    }
+
+    [Fact]
+    public void UpdateTask_ShouldChangeEveryField_WhenActorLeadsTheProject()
+    {
+        // Arrange
+        var (project, task, stageId) = ProjectWithAssignedTask(Guid.NewGuid());
+        var newAssignee = Guid.NewGuid();
+        var dates = new FlexibleDateRange(new LocalDate(2026, 3, 1), new LocalDate(2026, 3, 10));
+
+        // Act
+        var result = UpdateTask(project, task, stageId, AnAuthorizedActor(), name: "Build", status: Enums.TaskStatus.InProgress, progress: 40, dates: dates, assignee: newAssignee);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        task.Name.Should().Be("Build");
+        task.Status.Should().Be(Enums.TaskStatus.InProgress);
+        task.Progress.Value.Should().Be(40);
+        task.PlannedDateRange.Should().Be(dates);
+        task.IsAssignedTo(newAssignee).Should().BeTrue();
+    }
+
+    [Fact]
+    public void UpdateTask_ShouldChangeStatusAndProgress_WhenActorIsAnAssigneeOfTheTask()
+    {
+        // Arrange
+        var assigneeId = Guid.NewGuid();
+        var (project, task, stageId) = ProjectWithAssignedTask(assigneeId);
+
+        // Act
+        var result = UpdateTask(project, task, stageId, assigneeId.AsActor(), status: Enums.TaskStatus.InProgress, progress: 50);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        task.Status.Should().Be(Enums.TaskStatus.InProgress);
+        task.Progress.Value.Should().Be(50);
+    }
+
+    [Fact]
+    public void UpdateTask_ShouldRefuseAndChangeNothing_WhenAnAssigneeChangesTheName()
+    {
+        // Arrange
+        var assigneeId = Guid.NewGuid();
+        var (project, task, stageId) = ProjectWithAssignedTask(assigneeId);
+
+        // Act
+        var result = UpdateTask(project, task, stageId, assigneeId.AsActor(), name: "Renamed", status: Enums.TaskStatus.InProgress);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        task.Name.Should().Be("Design");
+        task.Status.Should().Be(Enums.TaskStatus.NotStarted);
+    }
+
+    [Fact]
+    public void UpdateTask_ShouldRefuseAndChangeNothing_WhenAnAssigneeChangesThePlannedDates()
+    {
+        // Arrange
+        var assigneeId = Guid.NewGuid();
+        var (project, task, stageId) = ProjectWithAssignedTask(assigneeId);
+        var dates = new FlexibleDateRange(new LocalDate(2026, 3, 1), new LocalDate(2026, 3, 10));
+
+        // Act
+        var result = UpdateTask(project, task, stageId, assigneeId.AsActor(), dates: dates);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        task.PlannedDateRange.Should().BeNull();
+    }
+
+    [Fact]
+    public void UpdateTask_ShouldRefuse_WhenAnAssigneeChangesTheAssignees()
+    {
+        // Arrange
+        var assigneeId = Guid.NewGuid();
+        var (project, task, stageId) = ProjectWithAssignedTask(assigneeId);
+
+        // Act
+        var result = UpdateTask(project, task, stageId, assigneeId.AsActor(), assignee: Guid.NewGuid());
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        task.IsAssignedTo(assigneeId).Should().BeTrue();
+    }
+
+    [Fact]
+    public void UpdateTask_ShouldRefuseStatusChange_WhenActorIsNotAnAssigneeAndDoesNotLead()
+    {
+        // Arrange
+        var (project, task, stageId) = ProjectWithAssignedTask(Guid.NewGuid());
+
+        // Act
+        var result = UpdateTask(project, task, stageId, Guid.NewGuid().AsActor(), status: Enums.TaskStatus.InProgress);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Contain("assignees");
+        task.Status.Should().Be(Enums.TaskStatus.NotStarted);
+    }
+
+    [Fact]
+    public void UpdateTask_ShouldSucceed_WhenNothingChangesAndActorIsNeitherAssigneeNorLeader()
+    {
+        // Arrange
+        var (project, task, stageId) = ProjectWithAssignedTask(Guid.NewGuid());
+
+        // Act
+        var result = UpdateTask(project, task, stageId, AnUnauthorizedActor());
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public void UpdateTask_ShouldChangeLeaderOnlyFields_WhenActorLeadsThroughThePortfolio()
+    {
+        // Arrange
+        var leaderId = Guid.NewGuid();
+        var (project, task, stageId) = ProjectWithAssignedTask(Guid.NewGuid());
+        var ancestry = WithPortfolioRole(project.PortfolioId, leaderId, ProjectPortfolioRole.Owner);
+
+        // Act
+        var result = UpdateTask(project, task, stageId, leaderId.AsActor(), ancestry, name: "Renamed");
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        task.Name.Should().Be("Renamed");
+    }
+
+    [Fact]
+    public void CreateTask_ShouldFail_WhenActorDoesNotLeadTheProject()
+    {
+        // Arrange
+        var (project, stages) = CreateProjectWithLifecycle(("Plan", "Planning"));
+
+        // Act
+        var result = project.CreateTask(AnUnauthorizedActor(), NoProjectAncestry(), 1, "Design", null, ProjectTaskType.Task, Enums.TaskStatus.NotStarted, TaskPriority.Medium, new Progress(0), stages[0].Id, null, null, null, null);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        project.Tasks.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void DeleteTask_ShouldFail_WhenActorOnlyAssignedToTheTask()
+    {
+        // Arrange
+        var assigneeId = Guid.NewGuid();
+        var (project, task, _) = ProjectWithAssignedTask(assigneeId);
+
+        // Act
+        var result = project.DeleteTask(assigneeId.AsActor(), NoProjectAncestry(), task.Id);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        project.Tasks.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void ChangeTaskPlacement_ShouldFail_WhenActorOnlyAssignedToTheTask()
+    {
+        // Arrange
+        var assigneeId = Guid.NewGuid();
+        var (project, task, stageId) = ProjectWithAssignedTask(assigneeId);
+
+        // Act
+        var result = project.ChangeTaskPlacement(assigneeId.AsActor(), NoProjectAncestry(), task.Id, stageId, 1);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+    }
+
+    [Fact]
+    public void AddTaskDependency_ShouldFailForAnAssigneeAndSucceedForALeader()
+    {
+        // Arrange
+        var assigneeId = Guid.NewGuid();
+        var (project, task, stageId) = ProjectWithAssignedTask(assigneeId);
+        var other = CreateTask(project, 2, stageId);
+
+        // Act
+        var denied = project.AddTaskDependency(assigneeId.AsActor(), NoProjectAncestry(), task.Id, other.Id);
+        var allowed = project.AddTaskDependency(AnAuthorizedActor(), NoProjectAncestry(), task.Id, other.Id);
+        var removeDenied = project.RemoveTaskDependency(assigneeId.AsActor(), NoProjectAncestry(), task.Id, other.Id, _dateTimeProvider.Now);
+        var removed = project.RemoveTaskDependency(AnAuthorizedActor(), NoProjectAncestry(), task.Id, other.Id, _dateTimeProvider.Now);
+
+        // Assert
+        denied.IsFailure.Should().BeTrue();
+        allowed.IsSuccess.Should().BeTrue();
+        removeDenied.IsFailure.Should().BeTrue();
+        removed.IsSuccess.Should().BeTrue();
+    }
+
+    #endregion Task Authorization Tests
 }

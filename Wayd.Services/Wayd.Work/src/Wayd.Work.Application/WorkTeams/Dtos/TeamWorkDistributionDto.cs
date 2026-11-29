@@ -22,7 +22,7 @@ public sealed record TeamWorkDistributionDto
 
     /// <summary>
     /// The IANA id of the time zone the range and periods are counted in: that of the team's, or the team of
-    /// teams', operating model in effect on <c>to</c>.
+    /// teams', operating model in effect on <c>to</c>, or the system time zone for one that has none.
     /// </summary>
     public required string TimeZone { get; init; }
 

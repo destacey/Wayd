@@ -13,18 +13,21 @@ public sealed class TeamReportCalendarTests
 
     private static readonly LocalDate ChangeDay = new(2026, 8, 1);
 
+    /// <summary>The system time zone the calendar falls back to: UTC−10:00, so its days differ from UTC's.</summary>
+    private static readonly DateTimeZone SystemZone = DateTimeZoneProviders.Tzdb["Pacific/Honolulu"];
+
     /// <summary>New York until July 31, Tokyo from August 1.</summary>
     private static TeamReportCalendar NewYorkThenTokyo() => TeamReportCalendar.From(
     [
         new TeamTimeZonePeriod(new LocalDate(2026, 1, 1), ChangeDay.PlusDays(-1), NewYork),
         new TeamTimeZonePeriod(ChangeDay, null, Tokyo),
-    ]);
+    ], SystemZone);
 
     [Fact]
     public void StartOf_SingleZone_IsMidnightInThatZone()
     {
         // Arrange
-        var calendar = TeamReportCalendar.From([new TeamTimeZonePeriod(new LocalDate(2026, 1, 1), null, NewYork)]);
+        var calendar = TeamReportCalendar.From([new TeamTimeZonePeriod(new LocalDate(2026, 1, 1), null, NewYork)], SystemZone);
 
         // Act
         var start = calendar.StartOf(new LocalDate(2026, 7, 31));
@@ -37,7 +40,7 @@ public sealed class TeamReportCalendarTests
     public void DateOf_EveningInNewYork_IsThatDayNotTheNextUtcDay()
     {
         // Arrange
-        var calendar = TeamReportCalendar.From([new TeamTimeZonePeriod(new LocalDate(2026, 1, 1), null, NewYork)]);
+        var calendar = TeamReportCalendar.From([new TeamTimeZonePeriod(new LocalDate(2026, 1, 1), null, NewYork)], SystemZone);
 
         // Act
         var date = calendar.DateOf(Instant.FromUtc(2026, 8, 1, 1, 0));
@@ -98,29 +101,29 @@ public sealed class TeamReportCalendarTests
     }
 
     [Fact]
-    public void From_NoPeriods_CountsUtcDays()
+    public void From_NoPeriods_CountsDaysInTheSystemTimeZone()
     {
         // Arrange
         IEnumerable<TeamTimeZonePeriod>? periods = null;
 
         // Act
-        var calendar = TeamReportCalendar.From(periods);
+        var calendar = TeamReportCalendar.From(periods, SystemZone);
 
         // Assert
-        calendar.ZoneOn(new LocalDate(2026, 7, 31)).Should().Be(DateTimeZone.Utc);
-        calendar.StartOf(new LocalDate(2026, 7, 31)).Should().Be(Instant.FromUtc(2026, 7, 31, 0, 0));
+        calendar.ZoneOn(new LocalDate(2026, 7, 31)).Should().Be(SystemZone);
+        calendar.StartOf(new LocalDate(2026, 7, 31)).Should().Be(Instant.FromUtc(2026, 7, 31, 10, 0));
     }
 
     [Fact]
-    public void From_UnknownZone_CountsUtcDays()
+    public void From_UnknownZone_CountsDaysInTheSystemTimeZone()
     {
         // Arrange
         TeamTimeZonePeriod[] periods = [new(new LocalDate(2026, 1, 1), null, "Not/AZone")];
 
         // Act
-        var calendar = TeamReportCalendar.From(periods);
+        var calendar = TeamReportCalendar.From(periods, SystemZone);
 
         // Assert
-        calendar.ZoneOn(new LocalDate(2026, 7, 31)).Should().Be(DateTimeZone.Utc);
+        calendar.ZoneOn(new LocalDate(2026, 7, 31)).Should().Be(SystemZone);
     }
 }

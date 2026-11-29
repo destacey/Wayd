@@ -27,6 +27,9 @@ public sealed class GetTeamBacklogHealthQueryTests : IDisposable
     private readonly FakeWorkDbContext _context = new();
     private readonly Mock<IDispatcher> _dispatcher = new();
     private readonly TestingDateTimeProvider _dateTimeProvider = new(new FakeClock(_now));
+
+    // UTC unless a test changes it, so a team with no operating model keeps to UTC days.
+    private readonly TestingSystemCalendar _systemCalendar;
     private readonly Workspace _workspace = new WorkspaceFaker().AsExternal().WithKey(new WorkspaceKey("TEST")).Generate();
     private readonly WorkType _story = new WorkTypeFaker().AsStory().Generate();
     private readonly WorkType _feature = new WorkTypeFaker().AsFeature().Generate();
@@ -36,6 +39,7 @@ public sealed class GetTeamBacklogHealthQueryTests : IDisposable
     public GetTeamBacklogHealthQueryTests()
     {
         MapsterTestConfiguration.Ensure();
+        _systemCalendar = new TestingSystemCalendar(_dateTimeProvider, "UTC");
         _team = NewTeam();
         MembersAre(5);
     }
@@ -52,7 +56,7 @@ public sealed class GetTeamBacklogHealthQueryTests : IDisposable
         var generalSettings = new Mock<ISettings<GeneralSettings>>();
         generalSettings.Setup(s => s.Get(It.IsAny<CancellationToken>())).ReturnsAsync(new GeneralSettings());
 
-        return new(_context, _dispatcher.Object, schedulingSettings.Object, generalSettings.Object, _dateTimeProvider);
+        return new(_context, _dispatcher.Object, schedulingSettings.Object, generalSettings.Object, _dateTimeProvider, _systemCalendar);
     }
 
     private static GetTeamBacklogHealthQuery Query(Guid team, BacklogHealthThresholds? thresholds = null) =>
@@ -275,6 +279,22 @@ public sealed class GetTeamBacklogHealthQueryTests : IDisposable
         health.To.Should().Be(new LocalDate(2026, 9, 22));
         health.From.Should().Be(new LocalDate(2026, 6, 25));
         health.ItemsCompleted.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Handle_TeamWithNoOperatingModel_CountsTheHistoryInTheSystemTimeZone()
+    {
+        // Arrange — it is 02:00 on the 23rd in Kiritimati (UTC+14), so yesterday there is the 22nd, not UTC's 21st
+        _systemCalendar.TimeZone = "Pacific/Kiritimati";
+
+        // Act
+        var result = await Handler().Handle(Query(_team), TestContext.Current.CancellationToken);
+
+        // Assert
+        var health = result.Value!;
+        health.TimeZone.Should().Be("Pacific/Kiritimati");
+        health.To.Should().Be(new LocalDate(2026, 9, 22));
+        health.From.Should().Be(new LocalDate(2026, 6, 25));
     }
 
     [Fact]

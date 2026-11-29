@@ -50,7 +50,11 @@ const DATE_FORMAT = 'YYYY-MM-DD'
 /** A year with room for a leap day, both ends inclusive; the API rejects longer ranges. */
 const MAX_RANGE_DAYS = 366
 
-/** Today in the team's time zone, as a picker value; in UTC without one, as the API counts it. */
+/**
+ * Today in `timeZone`, as a picker value. Without one, UTC stands in for the
+ * system time zone the API uses, which the client cannot read, until a report
+ * names it.
+ */
 const todayFor = (timeZone: string | undefined) =>
   parseCalendarDate(todayInZone(timeZone ?? 'UTC'))
 
@@ -117,7 +121,10 @@ export interface WorkDistributionReportViewProps {
   onSettingsChange: (settings: WorkDistributionSettings) => void
   /** A team of teams rolls up the teams beneath it, which the By Team view breaks out. */
   isTeamOfTeams: boolean
-  /** The team's time zone, which decides what today is; UTC when absent. */
+  /**
+   * The team's time zone, which decides what today is until the report says
+   * which zone it used (the system time zone for a team without one).
+   */
   timeZone?: string
 }
 
@@ -237,6 +244,7 @@ export const WorkDistributionReportView: FC<
 }) => {
   const { token } = theme.useToken()
   const [view, setView] = useState<WorkDistributionView>('breakdown')
+  const zone = distribution?.timeZone ?? timeZone
   const set = (change: Partial<WorkDistributionSettings>) =>
     onSettingsChange({ ...settings, ...change })
 
@@ -307,10 +315,10 @@ export const WorkDistributionReportView: FC<
           <RangePicker
             allowClear={false}
             value={settings.range}
-            presets={rangePresets(timeZone)}
+            presets={rangePresets(zone)}
             // Once one end is picked, the other can be at most a year away, as the API allows.
             disabledDate={(date, { from }) =>
-              date.isAfter(todayFor(timeZone), 'day') ||
+              date.isAfter(todayFor(zone), 'day') ||
               (!!from && Math.abs(date.diff(from, 'day')) + 1 > MAX_RANGE_DAYS)
             }
             onChange={(range) =>

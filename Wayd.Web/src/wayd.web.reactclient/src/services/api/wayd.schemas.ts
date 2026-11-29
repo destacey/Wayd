@@ -16282,7 +16282,7 @@ export interface TeamBacklogHealthDto {
   to: string & { readonly __brand: 'CalendarDate' };
   /**
      * The IANA id of the time zone the history's days are counted in: that of the team's operating model in
-     * effect today.
+     * effect today, or the system time zone for a team that has none.
      */
   timeZone: string;
   /**
@@ -16801,7 +16801,7 @@ export interface TeamDependencyAnalysisDto {
   to: string & { readonly __brand: 'CalendarDate' };
   /**
      * The IANA id of the time zone the range and periods are counted in: that of the team's, or the team of
-     * teams', operating model in effect on `to`.
+     * teams', operating model in effect on `to`, or the system time zone for one that has none.
      */
   timeZone: string;
   /** Totals for the range. */
@@ -17477,7 +17477,7 @@ export interface TeamWorkDistributionDto {
   to: string & { readonly __brand: 'CalendarDate' };
   /**
      * The IANA id of the time zone the range and periods are counted in: that of the team's, or the team of
-     * teams', operating model in effect on `to`.
+     * teams', operating model in effect on `to`, or the system time zone for one that has none.
      */
   timeZone: string;
   summary: WorkDistributionSummaryDto;

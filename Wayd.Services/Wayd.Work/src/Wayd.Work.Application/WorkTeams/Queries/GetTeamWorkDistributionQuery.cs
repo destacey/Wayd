@@ -44,11 +44,12 @@ public sealed class GetTeamWorkDistributionQueryValidator : AbstractValidator<Ge
     }
 }
 
-public sealed class GetTeamWorkDistributionQueryHandler(IWorkDbContext workDbContext, IDispatcher dispatcher)
+public sealed class GetTeamWorkDistributionQueryHandler(IWorkDbContext workDbContext, IDispatcher dispatcher, ISystemCalendar systemCalendar)
     : IQueryHandler<GetTeamWorkDistributionQuery, Result<TeamWorkDistributionDto?>>
 {
     private readonly IWorkDbContext _workDbContext = workDbContext;
     private readonly IDispatcher _dispatcher = dispatcher;
+    private readonly ISystemCalendar _systemCalendar = systemCalendar;
 
     public async Task<Result<TeamWorkDistributionDto?>> Handle(GetTeamWorkDistributionQuery request, CancellationToken cancellationToken)
     {
@@ -68,7 +69,7 @@ public sealed class GetTeamWorkDistributionQueryHandler(IWorkDbContext workDbCon
             return Result.Success<TeamWorkDistributionDto?>(null);
 
         var teamIds = structure.Teams.Select(t => t.Id).ToList();
-        var calendar = await TeamReportCalendar.Load(_dispatcher, team.Id, cancellationToken);
+        var calendar = await TeamReportCalendar.Load(_dispatcher, _systemCalendar, team.Id, cancellationToken);
         var start = calendar.StartOf(request.From);
         var end = calendar.StartOf(request.To.PlusDays(1));
 

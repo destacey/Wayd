@@ -30,7 +30,7 @@ public sealed record TeamBacklogHealthDto
 
     /// <summary>
     /// The IANA id of the time zone the history's days are counted in: that of the team's operating model in
-    /// effect today.
+    /// effect today, or the system time zone for a team that has none.
     /// </summary>
     public required string TimeZone { get; init; }
 

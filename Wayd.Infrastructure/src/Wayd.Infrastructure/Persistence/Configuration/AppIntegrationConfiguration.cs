@@ -218,9 +218,11 @@ public class ExternalIdentityMappingConfig : IEntityTypeConfiguration<ExternalId
         builder.Property(m => m.Id).ValueGeneratedNever();
 
         // No FK to Connections, matching SyncRuns: Connection is soft-deletable, so a constraint
-        // would not fire on delete anyway, and an admin's mapping decisions are worth keeping if a
-        // connection is removed and re-created. Queries filter on the connection explicitly.
+        // would not fire on delete anyway, and an admin's mapping decisions outlive the connection
+        // that surfaced them.
         builder.Property(m => m.ConnectionId).IsRequired();
+
+        builder.Property(m => m.SystemId).HasMaxLength(ExternalIdentityMapping.SystemIdMaxLength);
 
         builder.Property(m => m.Connector).IsRequired()
             .HasConversion<EnumConverter<Connector>>()
@@ -239,12 +241,20 @@ public class ExternalIdentityMappingConfig : IEntityTypeConfiguration<ExternalId
 
         builder.Property(m => m.LastSeen).IsRequired();
 
-        // One row per identity per connection. Unfiltered: these rows are never soft-deleted, and
-        // the sync upserts against this key on every run.
-        builder.HasIndex(m => new { m.ConnectionId, m.ExternalId }).IsUnique();
+        // One row per identity per outside system, whichever connections reach it. The sync upserts
+        // against this key on every run.
+        builder.HasIndex(m => new { m.Connector, m.SystemId, m.ExternalId })
+            .IsUnique()
+            .HasFilter("[SystemId] IS NOT NULL");
+
+        // A row recorded before its connection knew its system is unique per connection until it is
+        // keyed by system.
+        builder.HasIndex(m => new { m.ConnectionId, m.ExternalId })
+            .IsUnique()
+            .HasFilter("[SystemId] IS NULL");
 
         // Drives the review queue (unmapped first, most recently seen first).
-        builder.HasIndex(m => new { m.ConnectionId, m.Status });
+        builder.HasIndex(m => new { m.Connector, m.SystemId, m.Status });
 
         builder.HasIndex(m => m.EmployeeId);
 

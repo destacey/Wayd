@@ -1,5 +1,6 @@
 ﻿using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using Wayd.AppIntegration.Application.Connections.Queries.Identities;
 using Wayd.Common.Domain.AppIntegrations;
 using Wayd.Common.Domain.Employees;
 
@@ -85,10 +86,15 @@ public sealed class UpdateConnectionIdentityMappingCommandHandler(
 
     public async Task<Result<IdentityMappingDecision>> Handle(UpdateConnectionIdentityMappingCommand request, CancellationToken cancellationToken)
     {
-        // Scoped by connection as well as id: a mapping id from another connection must not be
-        // reachable by guessing it through this connection's endpoint.
+        // Scoped by the connection's outside system as well as id: a mapping of another system must
+        // not be reachable by guessing its id through this connection's endpoint.
+        var scope = await ConnectionIdentityScope.Resolve(_appIntegrationDbContext, request.ConnectionId, cancellationToken);
+        if (scope is null)
+            return Result.Failure<IdentityMappingDecision>("External identity mapping not found.");
+
         var mapping = await _appIntegrationDbContext.ExternalIdentityMappings
-            .FirstOrDefaultAsync(m => m.Id == request.MappingId && m.ConnectionId == request.ConnectionId, cancellationToken);
+            .Where(scope.Includes())
+            .FirstOrDefaultAsync(m => m.Id == request.MappingId, cancellationToken);
         if (mapping is null)
             return Result.Failure<IdentityMappingDecision>("External identity mapping not found.");
 

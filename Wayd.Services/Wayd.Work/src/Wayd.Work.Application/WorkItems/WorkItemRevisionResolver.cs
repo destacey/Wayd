@@ -1,4 +1,5 @@
 using Wayd.Common.Application.StatusWorkflows;
+using Wayd.Common.Domain.AppIntegrations;
 using Wayd.Work.Application.Persistence;
 using Wayd.Work.Application.WorkProcesses;
 
@@ -60,7 +61,10 @@ public sealed class WorkItemRevisionResolver
     /// of revisions.
     /// </summary>
     /// <param name="workspace">The workspace whose sync or rebuild this is.</param>
-    /// <param name="connectionId">The connection whose identity mappings name the assignees.</param>
+    /// <param name="connectionId">
+    /// The connection reading the history. The assignees are named by the mappings of the outside system it reaches,
+    /// and by its own mappings not yet keyed by that system.
+    /// </param>
     /// <returns>
     /// A failure when <paramref name="workspace"/> has no status workflow assigned. Another workspace a revision
     /// was read by that has none leaves that revision's status unmatched: it is not the one being synced.
@@ -97,7 +101,9 @@ public sealed class WorkItemRevisionResolver
 
         var values = revisions.Select(r => r.Values).ToList();
         var iterationIds = await LoadIterationIds(_dbContext, _workspace.OwnershipInfo.SystemId, values, cancellationToken);
-        var employeeIds = await LoadEmployeeIds(_dbContext, _connectionId, values, cancellationToken);
+        var employeeIds = _workspace.OwnershipInfo.Connector is { } connector
+            ? await LoadEmployeeIds(_dbContext, new ExternalIdentityScope(connector, _workspace.OwnershipInfo.SystemId, _connectionId), values, cancellationToken)
+            : [];
 
         return new WorkItemRevisionResolver(_dbContext, _statusWorkflowDbContext, _statusResolver, _workspace, _connectionId, _workspaces, iterationIds, employeeIds);
     }
@@ -210,10 +216,15 @@ public sealed class WorkItemRevisionResolver
     /// The employee each referenced identity is mapped to. Read only: a revision reports a person as
     /// they were then, so refreshing a mapping's details from it would overwrite current ones.
     /// </summary>
+    /// <remarks>
+    /// Where a person still has a mapping from each of two connections, until a sync or the startup backfill merges
+    /// them, it resolves through the one the merge will keep.
+    /// </remarks>
     private static async Task<Dictionary<string, Guid?>> LoadEmployeeIds(
-        IWorkDbContext dbContext, Guid connectionId, IReadOnlyCollection<WorkItemSourceValues> values, CancellationToken cancellationToken)
+        IWorkDbContext dbContext, ExternalIdentityScope scope, IReadOnlyCollection<WorkItemSourceValues> values, CancellationToken cancellationToken)
     {
         var ids = new Dictionary<string, Guid?>(StringComparer.Ordinal);
+        var inScope = scope.Includes();
 
         var externalIds = values
             .Select(v => v.AssignedToExternalId)
@@ -224,11 +235,12 @@ public sealed class WorkItemRevisionResolver
         foreach (var batch in externalIds.Chunk(LookupBatchSize))
         {
             var rows = await dbContext.ExternalIdentityMappings
-                .Where(m => m.ConnectionId == connectionId && batch.Contains(m.ExternalId))
-                .Select(m => new { m.ExternalId, m.EmployeeId })
+                .AsNoTracking()
+                .Where(inScope)
+                .Where(m => batch.Contains(m.ExternalId))
                 .ToListAsync(cancellationToken);
 
-            foreach (var row in rows)
+            foreach (var row in ExternalIdentityMappingKeying.Kept(rows))
                 ids[row.ExternalId] = row.EmployeeId;
         }
 

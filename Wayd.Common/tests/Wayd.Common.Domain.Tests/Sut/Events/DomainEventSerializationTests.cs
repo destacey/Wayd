@@ -2626,6 +2626,56 @@ public sealed class DomainEventSerializationTests
     }
 
     [Fact]
+    public void ExternalIdentityMappingSystemAssignedEvent_RoundTripsThroughDurableSerializer()
+    {
+        // Arrange — an enum and the outside system's own id.
+        var original = new ExternalIdentityMappingSystemAssignedEvent(
+            Guid.NewGuid(),
+            Connector.AzureDevOps,
+            "0b6e2f4a-91c3-4d58-a7e0-3f8c1d2b5a96",
+            EventActor.System,
+            Instant.FromUtc(2026, 11, 28, 9, 30, 0));
+
+        // Act
+        var roundTripped = RoundTrip(original);
+
+        // Assert
+        roundTripped.Id.Should().Be(original.Id);
+        roundTripped.Connector.Should().Be(Connector.AzureDevOps);
+        roundTripped.SystemId.Should().Be(original.SystemId);
+        roundTripped.Timestamp.Should().Be(original.Timestamp);
+    }
+
+    [Fact]
+    public void ExternalIdentityMappingMergedEvent_RoundTripsThroughDurableSerializer()
+    {
+        // Arrange — two statuses, a set and a null employee id, and the kept mapping it relates to.
+        var original = new ExternalIdentityMappingMergedEvent(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            ExternalIdentityMappingStatus.ManuallyMapped,
+            Guid.NewGuid(),
+            ExternalIdentityMappingStatus.Ignored,
+            null,
+            EventActor.System,
+            Instant.FromUtc(2026, 11, 28, 9, 30, 0));
+
+        // Act
+        var roundTripped = RoundTrip(original);
+
+        // Assert
+        roundTripped.Id.Should().Be(original.Id);
+        roundTripped.MergedIntoId.Should().Be(original.MergedIntoId);
+        roundTripped.Status.Should().Be(ExternalIdentityMappingStatus.ManuallyMapped);
+        roundTripped.EmployeeId.Should().Be(original.EmployeeId);
+        roundTripped.KeptStatus.Should().Be(ExternalIdentityMappingStatus.Ignored);
+        roundTripped.KeptEmployeeId.Should().BeNull();
+        roundTripped.RelatedAggregates.Should().ContainSingle()
+            .Which.Should().Be(new AggregateReference("ExternalIdentityMapping", original.MergedIntoId));
+        roundTripped.Timestamp.Should().Be(original.Timestamp);
+    }
+
+    [Fact]
     public void EmployeeManagerChangedEvent_RoundTripsThroughDurableSerializer()
     {
         // Arrange — two nullable ids, one of them null.

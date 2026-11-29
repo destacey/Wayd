@@ -216,8 +216,8 @@ export const getConnectionsGetConnectionIdentitiesUrl = (id: string,
 }
 
 /**
- * Users the connection's syncs referenced on work items, and the employee each resolves to. Unmapped identities are listed first.
- * @summary Get the external identities this connection has seen.
+ * Users any connection to the same outside system referenced on work items, and the employee each resolves to. Unmapped identities are listed first.
+ * @summary Get the external identities seen in the outside system this connection reaches.
  */
 export const connectionsGetConnectionIdentities = async (id: string,
     params?: ConnectionsGetConnectionIdentitiesParams, options?: Parameters<typeof apiFetch>[1]): Promise<ExternalIdentityMappingDto[]> => {

@@ -80,7 +80,8 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
 
             // Resolve every person referenced by this batch to an employee, recording any identity
             // that cannot be resolved so an admin can map it. See ResolveExternalIdentities.
-            var identityMap = await ResolveExternalIdentities(request, cancellationToken);
+            var identityMap = await ResolveExternalIdentities(
+                request, new ExternalIdentityScope(request.Connector, workspace.OwnershipInfo.SystemId, request.ConnectionId), cancellationToken);
 
             // Handle workspace changes separately before main batch processing
             await ProcessWorkspaceChanges(workspace, request.WorkItems, workTypeByName, statuses, cancellationToken);
@@ -412,9 +413,15 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
     /// Recording the unresolved ones is the point. Attribution used to fail silently - the work
     /// item saved with no assignee and nothing said so - which left admins with no way to discover
     /// the problem, let alone fix it.
+    /// <para>
+    /// The mappings are the outside system's, shared by every connection to it. A mapping this connection recorded
+    /// before it knew its system is keyed by the system here, and merged with any other connection's mapping of the
+    /// same person.
+    /// </para>
     /// </remarks>
     private async Task<Dictionary<string, Guid?>> ResolveExternalIdentities(
         SyncExternalWorkItemsCommand request,
+        ExternalIdentityScope scope,
         CancellationToken cancellationToken)
     {
         // One entry per distinct identity. A person appears on many items in a batch; keep the
@@ -436,44 +443,63 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
         // Batched to avoid very large IN lists (SQL parameter limits).
         const int batchSize = 1000;
 
-        var existingMappings = new Dictionary<string, ExternalIdentityMapping>(referenced.Count, StringComparer.Ordinal);
-        foreach (var batch in referenced.Keys.Chunk(batchSize))
-        {
-            var rows = await _workDbContext.ExternalIdentityMappings
-                .Where(m => m.ConnectionId == request.ConnectionId && batch.Contains(m.ExternalId))
-                .ToListAsync(cancellationToken);
+        var inScope = scope.Includes();
 
-            foreach (var row in rows)
+        async Task<List<ExternalIdentityMapping>> LoadMappings(IEnumerable<string> externalIds)
+        {
+            var rows = new List<ExternalIdentityMapping>();
+            foreach (var batch in externalIds.Chunk(batchSize))
             {
-                existingMappings[row.ExternalId] = row;
+                rows.AddRange(await _workDbContext.ExternalIdentityMappings
+                    .Where(inScope)
+                    .Where(m => batch.Contains(m.ExternalId))
+                    .ToListAsync(cancellationToken));
             }
+
+            return rows;
         }
+
+        var loaded = await LoadMappings(referenced.Keys);
+        var loadedIds = new HashSet<string>(loaded.Select(m => m.ExternalId), StringComparer.OrdinalIgnoreCase);
 
         // Adopt any row the seed migration keyed on an address rather than an identity id. Those
         // rows carry the attribution history that predates this feature; without this, the identity
         // arrives as brand new and every seeded person is listed twice.
         var seedAdoptable = referenced.Values
-            .Where(u => !string.IsNullOrWhiteSpace(u.Email) && !existingMappings.ContainsKey(u.ExternalId))
+            .Where(u => !string.IsNullOrWhiteSpace(u.Email) && !loadedIds.Contains(u.ExternalId))
             .ToArray();
+
+        var seedKeys = seedAdoptable.Select(u => u.Email!.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (seedKeys.Length > 0)
+        {
+            var loadedRowIds = loaded.Select(m => m.Id).ToHashSet();
+            loaded.AddRange((await LoadMappings(seedKeys)).Where(m => !loadedRowIds.Contains(m.Id)));
+        }
+
+        await using var unitOfWork = await _workDbContext.BeginUnitOfWork(cancellationToken);
+
+        // The merged-away rows are deleted before the kept ones take the system's key (see ExternalIdentityMappingKeying).
+        var merge = ExternalIdentityMappingKeying.Merge(loaded, EventActor.Sync(null), _dateTimeProvider.Now);
+        if (merge.Merged.Count > 0)
+        {
+            _workDbContext.ExternalIdentityMappings.RemoveRange(merge.Merged);
+            await _workDbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        ExternalIdentityMappingKeying.AssignSystem(merge.Kept, scope.SystemId, EventActor.Sync(null), _dateTimeProvider.Now);
+
+        var existingMappings = new Dictionary<string, ExternalIdentityMapping>(referenced.Count, StringComparer.Ordinal);
+        var seedByKey = new Dictionary<string, ExternalIdentityMapping>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in merge.Kept)
+        {
+            if (referenced.ContainsKey(row.ExternalId))
+                existingMappings[row.ExternalId] = row;
+            else
+                seedByKey.TryAdd(row.ExternalId, row);
+        }
 
         if (seedAdoptable.Length > 0)
         {
-            var seedKeys = seedAdoptable.Select(u => u.Email!.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-
-            var seedRows = new List<ExternalIdentityMapping>();
-            foreach (var batch in seedKeys.Chunk(batchSize))
-            {
-                seedRows.AddRange(await _workDbContext.ExternalIdentityMappings
-                    .Where(m => m.ConnectionId == request.ConnectionId && batch.Contains(m.ExternalId))
-                    .ToListAsync(cancellationToken));
-            }
-
-            var seedByKey = new Dictionary<string, ExternalIdentityMapping>(StringComparer.OrdinalIgnoreCase);
-            foreach (var row in seedRows)
-            {
-                seedByKey.TryAdd(row.ExternalId, row);
-            }
-
             // Tracks rows claimed during this pass. Two identities reporting the same address must
             // not collapse onto one row; the first claims it, the rest fall through to normal
             // auto-matching and get their own rows.
@@ -539,14 +565,14 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
             else if (autoMatched.HasValue)
             {
                 newMappings.Add(ExternalIdentityMapping.CreateAutoMatched(
-                    request.Connector, request.ConnectionId, externalId,
+                    scope, externalId,
                     user.Email, user.DisplayName, user.Handle, autoMatched.Value, EventActor.Sync(null), now));
                 resolved[externalId] = autoMatched;
             }
             else
             {
                 newMappings.Add(ExternalIdentityMapping.CreateUnmapped(
-                    request.Connector, request.ConnectionId, externalId,
+                    scope, externalId,
                     user.Email, user.DisplayName, user.Handle, EventActor.Sync(null), now));
                 resolved[externalId] = null;
                 unmappedCount++;
@@ -557,6 +583,7 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
             await _workDbContext.ExternalIdentityMappings.AddRangeAsync(newMappings, cancellationToken);
 
         await _workDbContext.SaveChangesAsync(cancellationToken);
+        await unitOfWork.CommitAsync(cancellationToken);
 
         if (unmappedCount > 0)
         {

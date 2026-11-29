@@ -96,7 +96,7 @@ public sealed class EmployeeAndIdentityMappingBaselineBackfillTests(SqlServerDbC
         var ct = TestContext.Current.CancellationToken;
         const string address = "jordan.lee@acme.example";
         var mapping = await Seed(ct, _ => Task.FromResult(ExternalIdentityMapping.CreateUnmapped(
-            Connector.AzureDevOps, Guid.NewGuid(), address, address, null, null, EventActor.System, Now)));
+            new ExternalIdentityScope(Connector.AzureDevOps, null, Guid.NewGuid()), address, address, null, null, EventActor.System, Now)));
 
         // Act
         await RunBackfill(ct);
@@ -133,15 +133,15 @@ public sealed class EmployeeAndIdentityMappingBaselineBackfillTests(SqlServerDbC
 
     private static ExternalIdentityMapping CreateMapping(ExternalIdentityMappingStatus status, Guid employeeId)
     {
-        var connectionId = Guid.NewGuid();
+        var scope = new ExternalIdentityScope(Connector.AzureDevOps, null, Guid.NewGuid());
         var externalId = Guid.NewGuid().ToString();
         const string address = "avery.chen@acme.example";
 
         if (status == ExternalIdentityMappingStatus.AutoMatched)
-            return ExternalIdentityMapping.CreateAutoMatched(Connector.AzureDevOps, connectionId, externalId, address,
+            return ExternalIdentityMapping.CreateAutoMatched(scope, externalId, address,
                 "Avery \"AC\" Chen", null, employeeId, EventActor.System, Now);
 
-        var mapping = ExternalIdentityMapping.CreateUnmapped(Connector.AzureDevOps, connectionId, externalId, address,
+        var mapping = ExternalIdentityMapping.CreateUnmapped(scope, externalId, address,
             "Avery \"AC\" Chen", null, EventActor.System, Now);
 
         if (status == ExternalIdentityMappingStatus.ManuallyMapped)

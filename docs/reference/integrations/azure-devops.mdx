@@ -78,6 +78,12 @@ Wayd keys people on the Azure DevOps **identity id** — a GUID that survives ad
 domain changes — rather than on the address itself. Each identity a sync encounters gets a row in the
 connection's **People** section, mapping it to a Wayd employee.
 
+Mappings belong to the Azure DevOps **organization**, not to the connection. Every connection to one
+organization shares them, so a second connection, or one that replaces a deleted connection, starts with
+everyone already mapped. Where two connections to one organization had each recorded the same person,
+Wayd keeps one row: the one an admin decided, otherwise the one seen most recently. The row it removes is
+recorded in the kept row's Activity, with the decision it held.
+
 ### How an identity resolves
 
 Each sync resolves every referenced identity in three tiers:
@@ -97,8 +103,8 @@ for you to **Ignore**.
 
 ### The People section
 
-On a connection's detail page, the **People** section lists every identity its syncs have seen, unmapped
-first, with a filter to show only the unmapped ones. Click the **Employee** cell to map one. The row menu offers **Ignore** for accounts that will
+On a connection's detail page, the **People** section lists every identity seen in its organization, by
+this connection or any other, unmapped first, with a filter to show only the unmapped ones. Click the **Employee** cell to map one. The row menu offers **Ignore** for accounts that will
 never have an employee — service accounts, bots, ex-contractors — which keeps them out of the review
 queue permanently, and **Clear decision** to undo a mapping or an ignore.
 

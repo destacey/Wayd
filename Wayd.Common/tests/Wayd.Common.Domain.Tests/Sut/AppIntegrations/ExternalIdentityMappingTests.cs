@@ -11,6 +11,8 @@ public sealed class ExternalIdentityMappingTests
     private const string IdentityGuid = "6f2a0c94-e5b8-4d17-9a63-2c8e1b74f052";
     private const string WorkAddress = "avery.chen@acme.example";
     private const string NewAddress = "avery.chen@acme-new.example";
+    private const string SystemId = "0b6e2f4a-91c3-4d58-a7e0-3f8c1d2b5a96";
+    private const string OtherSystemId = "c47d1e93-2a0b-4f65-8e19-7b3d5c0a6f28";
 
     private static readonly Guid _connectionId = Guid.Parse("1c9f0a3e-6b4d-4f2a-9c81-5d0e7a2b4f63");
     private static readonly Guid _employeeId = Guid.Parse("3d9a5f71-84c2-4e60-b1d7-6f2a0c94e5b8");
@@ -18,11 +20,13 @@ public sealed class ExternalIdentityMappingTests
     private static readonly Instant _seen = Instant.FromUtc(2026, 8, 20, 12, 0, 0);
     private static readonly Instant _later = Instant.FromUtc(2026, 8, 21, 12, 0, 0);
 
+    private static readonly ExternalIdentityScope _unkeyedScope = new(Connector.AzureDevOps, null, _connectionId);
+
     private static ExternalIdentityMapping CreateUnmapped(string externalId = IdentityGuid, string? email = WorkAddress) =>
-        ExternalIdentityMapping.CreateUnmapped(Connector.AzureDevOps, _connectionId, externalId, email, "Avery Chen", email, EventActor.System, _seen);
+        ExternalIdentityMapping.CreateUnmapped(_unkeyedScope, externalId, email, "Avery Chen", email, EventActor.System, _seen);
 
     private static ExternalIdentityMapping CreateAutoMatched(string externalId = IdentityGuid, string? email = WorkAddress) =>
-        ExternalIdentityMapping.CreateAutoMatched(Connector.AzureDevOps, _connectionId, externalId, email, "Avery Chen", email, _employeeId, EventActor.System, _seen);
+        ExternalIdentityMapping.CreateAutoMatched(_unkeyedScope, externalId, email, "Avery Chen", email, _employeeId, EventActor.System, _seen);
 
     /// <summary>A mapping with its creation event cleared, so a test sees only what its act raised.</summary>
     private static ExternalIdentityMapping Settled(ExternalIdentityMapping mapping)
@@ -444,6 +448,222 @@ public sealed class ExternalIdentityMappingTests
         adopted.Should().BeTrue();
         mapping.ExternalId.Should().Be(IdentityGuid);
         mapping.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void CreateUnmapped_InAKeyedScope_KeysTheMappingBySystem()
+    {
+        // Arrange
+        var scope = new ExternalIdentityScope(Connector.AzureDevOps, $" {SystemId} ", _connectionId);
+
+        // Act
+        var mapping = ExternalIdentityMapping.CreateUnmapped(scope, IdentityGuid, WorkAddress, "Avery Chen", null, EventActor.System, _seen);
+
+        // Assert
+        mapping.SystemId.Should().Be(SystemId);
+        mapping.ConnectionId.Should().Be(_connectionId);
+    }
+
+    [Fact]
+    public void AssignSystem_KeysAnUnkeyedMapping()
+    {
+        // Arrange
+        var mapping = Settled(CreateUnmapped());
+
+        // Act
+        var result = mapping.AssignSystem($" {SystemId} ", EventActor.System, _later);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        mapping.SystemId.Should().Be(SystemId);
+        var assigned = mapping.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<ExternalIdentityMappingSystemAssignedEvent>().Subject;
+        assigned.Id.Should().Be(mapping.Id);
+        assigned.Connector.Should().Be(Connector.AzureDevOps);
+        assigned.SystemId.Should().Be(SystemId);
+        assigned.Timestamp.Should().Be(_later);
+    }
+
+    [Fact]
+    public void AssignSystem_SameSystemAgain_RaisesNothing()
+    {
+        // Arrange
+        var mapping = CreateUnmapped();
+        mapping.AssignSystem(SystemId, EventActor.System, _later);
+        mapping.ClearDomainEvents();
+
+        // Act
+        var result = mapping.AssignSystem(SystemId.ToUpperInvariant(), EventActor.System, _later);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        mapping.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AssignSystem_AnotherSystem_IsRefused()
+    {
+        // Arrange
+        var mapping = CreateUnmapped();
+        mapping.AssignSystem(SystemId, EventActor.System, _later);
+        mapping.ClearDomainEvents();
+
+        // Act
+        var result = mapping.AssignSystem(OtherSystemId, EventActor.System, _later);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        mapping.SystemId.Should().Be(SystemId);
+        mapping.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void MergeInto_RaisesMerged_CarryingTheRemovedDecision()
+    {
+        // Arrange
+        var kept = CreateUnmapped();
+        var removed = Settled(CreateUnmapped());
+        removed.MapToEmployee(_otherEmployeeId, EventActor.System, _seen);
+        removed.ClearDomainEvents();
+
+        // Act
+        var result = removed.MergeInto(kept, EventActor.System, _later);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        var merged = removed.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<ExternalIdentityMappingMergedEvent>().Subject;
+        merged.Id.Should().Be(removed.Id);
+        merged.MergedIntoId.Should().Be(kept.Id);
+        merged.Status.Should().Be(ExternalIdentityMappingStatus.ManuallyMapped);
+        merged.EmployeeId.Should().Be(_otherEmployeeId);
+        merged.KeptStatus.Should().Be(ExternalIdentityMappingStatus.Unmapped);
+        merged.KeptEmployeeId.Should().BeNull();
+        merged.RelatedAggregates.Should().ContainSingle().Which.Should().Be(new AggregateReference("ExternalIdentityMapping", kept.Id));
+    }
+
+    [Fact]
+    public void MergeInto_AnotherIdentity_IsRefused()
+    {
+        // Arrange
+        var kept = CreateUnmapped(externalId: Guid.NewGuid().ToString());
+        var other = Settled(CreateUnmapped());
+
+        // Act
+        var result = other.MergeInto(kept, EventActor.System, _later);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        other.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AssignSystem_LongerThanTheDatabaseHolds_IsRefused()
+    {
+        // Arrange
+        var mapping = Settled(CreateUnmapped());
+
+        // Act
+        var result = mapping.AssignSystem(new string('s', ExternalIdentityMapping.SystemIdMaxLength + 1), EventActor.System, _later);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        mapping.SystemId.Should().BeNull();
+        mapping.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void MergeInto_AnotherConnector_IsRefused()
+    {
+        // Arrange
+        var kept = ExternalIdentityMapping.CreateUnmapped(
+            new ExternalIdentityScope(Connector.Entra, null, _connectionId), IdentityGuid, null, "Avery Chen", null, EventActor.System, _seen);
+        var other = Settled(CreateUnmapped());
+
+        // Act
+        var result = other.MergeInto(kept, EventActor.System, _later);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        other.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void MergeInto_AnotherSystem_IsRefused()
+    {
+        // Arrange
+        var kept = ExternalIdentityMapping.CreateUnmapped(
+            new ExternalIdentityScope(Connector.AzureDevOps, SystemId, _connectionId), IdentityGuid, null, "Avery Chen", null, EventActor.System, _seen);
+        var other = ExternalIdentityMapping.CreateUnmapped(
+            new ExternalIdentityScope(Connector.AzureDevOps, OtherSystemId, _connectionId), IdentityGuid, null, "Avery Chen", null, EventActor.System, _seen);
+        other.ClearDomainEvents();
+
+        // Act
+        var result = other.MergeInto(kept, EventActor.System, _later);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        other.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ChooseKept_EquallyDecidedAndSeen_FallsToTheLowestId()
+    {
+        // Arrange
+        var first = CreateUnmapped();
+        var second = CreateUnmapped();
+        var lowest = first.Id.CompareTo(second.Id) < 0 ? first : second;
+
+        // Act
+        var kept = ExternalIdentityMapping.ChooseKept([first, second]);
+        var keptReversed = ExternalIdentityMapping.ChooseKept([second, first]);
+
+        // Assert
+        kept.Should().BeSameAs(lowest);
+        keptReversed.Should().BeSameAs(lowest);
+    }
+
+    [Fact]
+    public void MergeInto_Itself_IsRefused()
+    {
+        // Arrange
+        var mapping = Settled(CreateUnmapped());
+
+        // Act
+        var result = mapping.MergeInto(mapping, EventActor.System, _later);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        mapping.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ChooseKept_PrefersAnAdminDecisionOverAMoreRecentSighting()
+    {
+        // Arrange
+        var decided = CreateUnmapped();
+        decided.Ignore(EventActor.System, _seen);
+        var recent = CreateAutoMatched();
+        recent.RefreshFromSync(WorkAddress, "Avery Chen", null, _employeeId, EventActor.System, _later);
+
+        // Act
+        var kept = ExternalIdentityMapping.ChooseKept([recent, decided]);
+
+        // Assert
+        kept.Should().BeSameAs(decided);
+    }
+
+    [Fact]
+    public void ChooseKept_WithoutADecision_PrefersTheMostRecentlySeen()
+    {
+        // Arrange
+        var older = CreateAutoMatched();
+        var recent = CreateUnmapped();
+        recent.RefreshFromSync(WorkAddress, "Avery Chen", null, null, EventActor.System, _later);
+
+        // Act
+        var kept = ExternalIdentityMapping.ChooseKept([older, recent]);
+
+        // Assert
+        kept.Should().BeSameAs(recent);
     }
 
     [Fact]

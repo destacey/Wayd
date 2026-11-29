@@ -826,7 +826,7 @@ One-way sync (Azure DevOps → Wayd; synced records are Managed):
 
 Requires a PAT with Work Items (read) and Project and Team (read); Wayd never writes back. Each org linked by one connection. Background sync via Hangfire (differential and full).
 
-People on a work item (Assigned To / Created By / Changed By) resolve through `ExternalIdentityMapping`, keyed on the external system's stable identity id rather than an email address. Resolution is three-tier: an admin's mapping or ignore decision wins and is never revised by a sync; otherwise the reported address is auto-matched against every work email an employee has; otherwise the identity is recorded as Unmapped for review on the connection's People tab. Mapping or ignoring an identity repoints work items already synced, using the identity ids stored on WorkItemsExtended — so an item synced before those ids existed needs a full sync before a mapping can reach it.
+People on a work item (Assigned To / Created By / Changed By) resolve through `ExternalIdentityMapping`, keyed on the external system's stable identity id rather than an email address, within the outside system (connector and system id) rather than the connection, so every connection to one organization shares the mappings. Resolution is three-tier: an admin's mapping or ignore decision wins and is never revised by a sync; otherwise the reported address is auto-matched against every work email an employee has; otherwise the identity is recorded as Unmapped for review on the connection's People tab. Mapping or ignoring an identity repoints work items already synced, using the identity ids stored on WorkItemsExtended — so an item synced before those ids existed needs a full sync before a mapping can reach it.
 
 ### People Connectors
 

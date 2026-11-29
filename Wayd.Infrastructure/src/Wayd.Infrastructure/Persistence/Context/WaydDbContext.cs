@@ -350,7 +350,7 @@ public class WaydDbContext : BaseDbContext, IAppIntegrationDbContext, IDemandMan
 
     public IQueryable<WorkItem> SearchWorkItems(string searchTerm, WorkTypeTier? tier, int top)
     {
-        var query = IsFtsAvailable()
+        var query = HasFullTextWord(searchTerm) && IsFtsAvailable()
             ? SearchWorkItemsFts(searchTerm)
             : SearchWorkItemsLike(searchTerm);
 
@@ -365,7 +365,7 @@ public class WaydDbContext : BaseDbContext, IAppIntegrationDbContext, IDemandMan
 
     private IQueryable<WorkItem> SearchWorkItemsFts(string searchTerm)
     {
-        var ftsTerm = $"\"{searchTerm}*\"";
+        var ftsTerm = ToFullTextPrefixTerm(searchTerm);
         // Full-text search applies to Title only. Key is a value-converted value object,
         // which the FTS translator cannot reference; search it (and the parent's key) with
         // LIKE against the indexed varchar column instead.
@@ -382,6 +382,22 @@ public class WaydDbContext : BaseDbContext, IAppIntegrationDbContext, IDemandMan
                 || ((string)e.Key).Contains(searchTerm)
                 || (e.ParentId.HasValue && ((string)e.Parent!.Key).Contains(searchTerm)));
     }
+
+    /// <summary>
+    /// The full-text <c>CONTAINS</c> condition matching <paramref name="searchTerm"/> as a phrase prefix. A quote in
+    /// the term is doubled, as the full-text grammar escapes one inside a quoted phrase; left alone it ends the phrase
+    /// early and the rest fails to parse, failing the whole search.
+    /// </summary>
+    internal static string ToFullTextPrefixTerm(string searchTerm) =>
+        $"\"{searchTerm.Replace("\"", "\"\"")}*\"";
+
+    /// <summary>
+    /// Whether <paramref name="searchTerm"/> holds a letter or digit, which the full-text word breaker keeps. A term of
+    /// punctuation alone leaves <c>CONTAINS</c> an empty phrase, which SQL Server refuses with an error rather than
+    /// matching nothing, so such a term is searched with LIKE instead.
+    /// </summary>
+    internal static bool HasFullTextWord(string searchTerm) =>
+        searchTerm.Any(char.IsLetterOrDigit);
 
     #endregion IWork
 

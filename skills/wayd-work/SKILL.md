@@ -42,7 +42,7 @@ Each tool takes a specific identifier; its parameter description says which. The
 | --- | --- |
 | List workspaces (active only unless `includeInactive: true`) | `Workspaces_GetWorkspaces` |
 | One workspace, its work process and URL template | `Workspaces_GetWorkspace` |
-| Find a work item by part of its key, its parent's key or its title, across every workspace | `Workspaces_SearchWorkItems` (`query`; at most `top`, default 50; `tier` keeps one tier, such as `Portfolio`) |
+| Find a work item by part of its key, its parent's key or its title, across every workspace | `Workspaces_SearchWorkItems` (`query`, at most 256 characters; at most `top`, default 50, up to 500; `tier` keeps one tier, such as `Portfolio`) |
 | One work item's details | `Workspaces_GetWorkItem` |
 | A Portfolio-tier item's direct children, in rank order | `Workspaces_GetChildWorkItems` |
 | A work item's dependency links | `Workspaces_GetWorkItemDependencies` |

@@ -28,7 +28,7 @@ public sealed class KpiImportEndpointTests(WaydSqlServerApiFactory factory)
     private const string ImportRoute = "/api/kpis/import";
 
     private const string KpiHeader =
-        "ImportId,SubjectType,SubjectId,Name,Description,CategoryId,Prefix,Suffix,ExpressedAs,Direction,BaselineValue,BaselineWindowStart,BaselineWindowEnd,TargetKind,TargetValue,AtRiskKind,AtRiskValue,IsClosed,WindowKind,WindowAnchorDate,WindowRollingCount,WindowRollingUnit,RollingAverageOf";
+        "ImportId,SubjectType,SubjectId,Name,Description,CategoryId,Prefix,Suffix,ExpressedAs,Direction,BaselineValue,BaselineWindowStart,BaselineWindowEnd,TargetKind,TargetValue,AtRiskKind,AtRiskValue,IsClosed,WindowKind,WindowAnchorDate,WindowRollingCount,WindowRollingUnit,RollingAverageOf,MetricCode,SnapshotFrequency,SnapshotWeekday";
 
     private const string MeasurementHeader = "KpiImportId,PeriodStart,PeriodEnd,AsOf,MeasuredAt,Value,MeasuredOn,SampleSize,Note";
 
@@ -39,7 +39,7 @@ public sealed class KpiImportEndpointTests(WaydSqlServerApiFactory factory)
 
     /// <param name="window">The four window cells: kind, anchor date, rolling count, rolling unit.</param>
     private static string KpiRow(string importId, Guid teamId, string name, string window = ",,,") =>
-        $"{importId},organization.team,{teamId},{name},,,,days,Value,Decrease,20,,,Absolute,10,,,false,{window},";
+        $"{importId},organization.team,{teamId},{name},,,,days,Value,Decrease,20,,,Absolute,10,,,false,{window},,,,";
 
     private const string CheckpointHeader = "KpiImportId,Date,Label,PlannedValue,AtRiskValue";
 

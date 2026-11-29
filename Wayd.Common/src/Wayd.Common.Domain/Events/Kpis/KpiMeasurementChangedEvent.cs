@@ -20,7 +20,7 @@ public sealed record KpiMeasurementChangedEvent : DomainEvent<KpiMeasurementChan
         KpiMeasurementValues previous,
         EventActor actor,
         Instant timestamp)
-        : base(actor, "1.1")
+        : base(actor, "1.2")
     {
         Id = id;
         Key = key;

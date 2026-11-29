@@ -12,9 +12,22 @@ public sealed class KpiFaker : PrivateConstructorFaker<Kpi>
     /// <summary>The subject type every faked KPI is on, registered when the faker is built.</summary>
     public static readonly KpiSubjectTypeDescriptor TestSubject = new("test.kpis.subject", "Gadget", "Gadget");
 
+    /// <summary>A duration metric on <see cref="TestSubject"/>, cumulative or rolling, registered when the faker is built.</summary>
+    public static readonly KpiMetricDescriptor TestMetric = new(
+        "test.kpis.cycle-time",
+        "Gadget cycle time",
+        "Median days a gadget takes.",
+        "days",
+        KpiTargetDirection.Decrease,
+        KpiMetricKind.Duration,
+        [TestSubject.Key],
+        [KpiWindowKind.Cumulative, KpiWindowKind.Rolling],
+        KpiMeasurementWindow.Rolling(90, KpiRollingUnit.Days));
+
     public KpiFaker()
     {
         KpiSubjectTypes.Register(TestSubject);
+        KpiMetrics.Register(TestMetric);
 
         RuleFor(x => x.Id, f => f.Random.Guid());
         RuleFor(x => x.Key, f => f.Random.Int(1, 10000));
@@ -86,6 +99,25 @@ public static class KpiFakerExtensions
     public static KpiFaker WithOrder(this KpiFaker faker, int order)
     {
         faker.RuleFor(x => x.Order, order);
+        return faker;
+    }
+
+    public static KpiFaker WithWindow(this KpiFaker faker, KpiMeasurementWindow window)
+    {
+        faker.RuleFor("_windowKind", _ => window.Kind);
+        faker.RuleFor("_windowAnchorDate", _ => window.AnchorDate);
+        faker.RuleFor("_windowRollingCount", _ => window.RollingCount);
+        faker.RuleFor("_windowRollingUnit", _ => window.RollingUnit);
+        return faker;
+    }
+
+    /// <summary>A KPI whose values are computed from <paramref name="metric"/>, or entered by hand when it is null.</summary>
+    public static KpiFaker WithMetric(this KpiFaker faker, KpiMetricSource? metric)
+    {
+        faker.RuleFor(x => x.Source, metric is null ? KpiSource.Manual : KpiSource.Metric);
+        faker.RuleFor("_metricCode", _ => metric?.MetricCode);
+        faker.RuleFor("_snapshotFrequency", _ => metric?.Schedule.Frequency);
+        faker.RuleFor("_snapshotWeekday", _ => metric?.Schedule.Weekday);
         return faker;
     }
 }

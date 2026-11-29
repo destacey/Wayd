@@ -28,6 +28,16 @@ public sealed class KpiMeasurement : BaseAuditableEntity
         Apply(input, period);
     }
 
+    /// <summary>A measurement Wayd computed, as of the last day of <paramref name="period"/>.</summary>
+    internal KpiMeasurement(Guid kpiId, KpiPeriod period, KpiComputedValue computed, KpiMeasurementState state, LocalDate computedOn, Instant computedAt)
+    {
+        KpiId = kpiId;
+        PeriodStart = period.Start;
+        PeriodEnd = period.End;
+        Source = KpiMeasurementSource.System;
+        ApplyComputation(computed, state, computedOn, computedAt);
+    }
+
     /// <summary>The KPI this measurement belongs to.</summary>
     public Guid KpiId { get; private init; }
 
@@ -76,6 +86,21 @@ public sealed class KpiMeasurement : BaseAuditableEntity
         private set => _note = value.NullIfWhiteSpacePlusTrim();
     }
 
+    /// <summary>Whether it may still change on its own, for a value Wayd computed; null for one entered by hand.</summary>
+    public KpiMeasurementState? State { get; private set; }
+
+    /// <summary>
+    /// What Wayd last computed for the period, kept beside <see cref="Value"/> so a corrected value can be reset to
+    /// it; null for one entered by hand.
+    /// </summary>
+    public double? ComputedValue { get; private set; }
+
+    /// <summary>When Wayd last computed the value, so data synced after it can mark it possibly stale.</summary>
+    public Instant? ComputedAt { get; private set; }
+
+    /// <summary>Whether Wayd computed the value, whether or not a person corrected it since.</summary>
+    public bool IsComputed => Source != KpiMeasurementSource.Manual;
+
     /// <summary>Takes the caller's values, with the period the KPI's window worked out for them.</summary>
     internal void Apply(KpiMeasurementInput input, KpiPeriod period)
     {
@@ -92,8 +117,55 @@ public sealed class KpiMeasurement : BaseAuditableEntity
         Note = input.Note;
     }
 
+    /// <summary>
+    /// Takes a newly computed value: the value itself unless a person corrected it, the value beside it always.
+    /// </summary>
+    /// <remarks>
+    /// The sample size is the computation's even on a corrected value: a correction states a value, not how many items
+    /// it covers, and a reset must put back the computed value with the sample it was computed over.
+    /// </remarks>
+    internal void ApplyComputation(KpiComputedValue computed, KpiMeasurementState state, LocalDate computedOn, Instant computedAt)
+    {
+        if (Source != KpiMeasurementSource.Corrected)
+            Value = computed.Value;
+
+        SampleSize = computed.SampleSize;
+        ComputedValue = computed.Value;
+        ComputedAt = computedAt;
+        State = state;
+        MeasuredOn = computedOn;
+    }
+
+    /// <summary>Whether taking <paramref name="computed"/> in <paramref name="state"/> would change nothing but when it was computed.</summary>
+    internal bool Matches(KpiComputedValue computed, KpiMeasurementState state) =>
+        State == state
+        && ComputedValue == computed.Value
+        && SampleSize == computed.SampleSize
+        && (Source == KpiMeasurementSource.Corrected || Value == computed.Value);
+
+    /// <summary>Makes it final without recomputing it, as settling does for a corrected value.</summary>
+    internal void MarkFinal() => State = KpiMeasurementState.Final;
+
+    /// <summary>Replaces a computed value with one a person entered, keeping the computed value beside it.</summary>
+    internal void Correct(double value, string? note, Guid? correctedById)
+    {
+        Value = value;
+        Note = note;
+        MeasuredById = correctedById;
+        Source = KpiMeasurementSource.Corrected;
+    }
+
+    /// <summary>Puts the computed value back in place of a correction, dropping the note that explained it.</summary>
+    internal void ResetToComputed()
+    {
+        Value = ComputedValue!.Value;
+        Note = null;
+        MeasuredById = null;
+        Source = KpiMeasurementSource.System;
+    }
+
     internal KpiMeasurementValues ToValues() =>
-        new(Id, Value, Period, PeriodRecordKind, PeriodRecordId, MeasuredOn, MeasuredById, Source, SampleSize, Note, MeasuredAt);
+        new(Id, Value, Period, PeriodRecordKind, PeriodRecordId, MeasuredOn, MeasuredById, Source, SampleSize, Note, MeasuredAt, State, ComputedValue, ComputedAt);
 }
 
 /// <summary>

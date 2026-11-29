@@ -1,0 +1,56 @@
+using NodaTime;
+using Wayd.Common.Application.Kpis.Metrics;
+using Wayd.Common.Domain.Enums;
+using Wayd.Common.Domain.Kpis;
+
+namespace Wayd.Common.Application.Tests.Infrastructure;
+
+/// <summary>
+/// A metric on the harness's subject type whose value for each period end the test sets; a period end it was not
+/// given has no value.
+/// </summary>
+public sealed class FakeKpiMetric : IKpiMetric
+{
+    /// <summary>The metric's registration: a duration, cumulative or rolling over days.</summary>
+    public static readonly KpiMetricDescriptor Cycle = new(
+        "test.kpi-handlers.cycle-time",
+        "Gadget cycle time",
+        "Median days a gadget takes.",
+        "days",
+        KpiTargetDirection.Decrease,
+        KpiMetricKind.Duration,
+        [KpiTestHarness.Gadget.Key],
+        [KpiWindowKind.Cumulative, KpiWindowKind.Rolling],
+        KpiMeasurementWindow.Rolling(90, KpiRollingUnit.Days));
+
+    private readonly Dictionary<LocalDate, KpiMetricResult> _values = [];
+    private readonly HashSet<Guid> _throwsFor = [];
+
+    public KpiMetricDescriptor Descriptor => Cycle;
+
+    /// <summary>The periods asked for, in order.</summary>
+    public List<KpiPeriod> Asked { get; } = [];
+
+    /// <summary>Has the metric return <paramref name="value"/> over <paramref name="sampleSize"/> items for a period ending on <paramref name="periodEnd"/>.</summary>
+    public FakeKpiMetric Returns(LocalDate periodEnd, double value, int sampleSize = 10)
+    {
+        _values[periodEnd] = KpiMetricResult.Of(value, sampleSize);
+        return this;
+    }
+
+    /// <summary>Has the metric throw for <paramref name="subjectId"/>, as a query timing out would.</summary>
+    public FakeKpiMetric ThrowsFor(Guid subjectId)
+    {
+        _throwsFor.Add(subjectId);
+        return this;
+    }
+
+    public Task<KpiMetricResult> Measure(Guid subjectId, KpiPeriod period, CancellationToken cancellationToken)
+    {
+        if (_throwsFor.Contains(subjectId))
+            throw new TimeoutException("The metric query timed out.");
+
+        Asked.Add(period);
+        return Task.FromResult(_values.GetValueOrDefault(period.End) ?? KpiMetricResult.NoValue("Nothing finished."));
+    }
+}

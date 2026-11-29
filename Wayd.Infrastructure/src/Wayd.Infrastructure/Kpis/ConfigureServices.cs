@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Wayd.Common.Application.Kpis;
+using Wayd.Common.Application.Kpis.Metrics;
 using Wayd.Organization.Application.Teams;
 using Wayd.Organization.Domain;
 using Wayd.ProjectPortfolioManagement.Application.Portfolios;
@@ -7,6 +8,8 @@ using Wayd.ProjectPortfolioManagement.Application.Programs;
 using Wayd.ProjectPortfolioManagement.Application.Projects;
 using Wayd.ProjectPortfolioManagement.Application.StrategicInitiatives;
 using Wayd.ProjectPortfolioManagement.Domain;
+using Wayd.Work.Application.WorkTeams.Kpis;
+using Wayd.Work.Domain;
 
 namespace Wayd.Infrastructure.Kpis;
 
@@ -21,6 +24,11 @@ internal static class ConfigureServices
     /// place, as for discussions. Implementations are registered by hand rather than by the marker scan, which binds
     /// one implementation per interface and would collapse them to one. A subject type not registered here is refused
     /// by every KPI endpoint, and its KPI events are filed under the KPI alone.
+    /// <para>
+    /// Metrics are registered the same way: each module's descriptors, then the implementation that computes each. A
+    /// descriptor with no implementation is not offered, and a KPI already sourced from it is skipped by the snapshot
+    /// job with a warning.
+    /// </para>
     /// </remarks>
     internal static IServiceCollection AddKpis(this IServiceCollection services)
     {
@@ -33,6 +41,11 @@ internal static class ConfigureServices
         services.AddScoped<IKpiSubjectType, PortfolioKpiSubjectType>();
         services.AddScoped<IKpiSubjectType, StrategicInitiativeKpiSubjectType>();
 
+        WorkKpiMetrics.Register();
+
+        services.AddScoped<IKpiMetric, TeamCycleTimeMetric>();
+
+        services.AddScoped<KpiSnapshotter>();
         services.AddScoped<KpiSubjectAccessResolver>();
         services.AddScoped<KpiCommandScope>();
         services.AddScoped<IKpiWriter, KpiWriter>();

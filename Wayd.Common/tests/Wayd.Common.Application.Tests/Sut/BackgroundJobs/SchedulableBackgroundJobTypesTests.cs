@@ -21,6 +21,7 @@ public sealed class SchedulableBackgroundJobTypesTests
         BackgroundJobType.NotificationRetentionSweep,
         BackgroundJobType.AttachmentSweep,
         BackgroundJobType.EmployeeAccessEnd,
+        BackgroundJobType.KpiSnapshots,
     ];
 
     [Fact]

@@ -59,4 +59,7 @@ public enum BackgroundJobType
 
     [Display(Name = "Employee Access End", Description = "Deactivate every employee that a people sync does not manage whose access end date has passed, then bring the users linked to employees in step.", Order = 2006, GroupName = "Maintenance Jobs")]
     EmployeeAccessEnd = 2005,
+
+    [Display(Name = "KPI Snapshots", Description = "Take each metric-sourced KPI's latest due value, and recalculate once and make final every computed value whose settle period has passed.", Order = 2007, GroupName = "Maintenance Jobs")]
+    KpiSnapshots = 2006,
 }

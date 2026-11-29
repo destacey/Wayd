@@ -1,3 +1,4 @@
+using Wayd.Common.Application.Kpis.Metrics;
 using Wayd.Common.Domain.Kpis;
 
 namespace Wayd.Common.Application.Kpis.Commands;
@@ -17,6 +18,8 @@ namespace Wayd.Common.Application.Kpis.Commands;
 /// <param name="Target">What it aims for.</param>
 /// <param name="Window">How its measurements are windowed; per period when not given.</param>
 /// <param name="RollingAverageOf">How many of the latest measurements the reading averages, or null for the latest alone.</param>
+/// <param name="Metric">The metric its values are computed from, or null for values entered by hand.</param>
+/// <param name="BackfillFrom">With a metric, the first day to compute history from; null computes none.</param>
 public sealed record AddKpiCommand(
     string SubjectType,
     Guid SubjectId,
@@ -29,7 +32,9 @@ public sealed record AddKpiCommand(
     KpiBaselineInput Baseline,
     KpiTargetInput Target,
     KpiWindowInput? Window = null,
-    int? RollingAverageOf = null)
+    int? RollingAverageOf = null,
+    KpiMetricSourceInput? Metric = null,
+    LocalDate? BackfillFrom = null)
     : ICommand<ObjectIdAndKey>, IRequireLinkedEmployee;
 
 /// <summary>Rejects malformed input before the record is resolved.</summary>
@@ -50,13 +55,18 @@ public sealed class AddKpiCommandValidator : CustomValidator<AddKpiCommand>
         RuleFor(c => c.Target.TargetKind).IsInEnum().When(c => c.Target is not null);
         RuleFor(c => c.Window!.Kind).IsInEnum().When(c => c.Window is not null);
         RuleFor(c => c.RollingAverageOf).InclusiveBetween(Kpi.MinRollingAverageOf, Kpi.MaxRollingAverageOf).When(c => c.RollingAverageOf is not null);
+        RuleFor(c => c.Metric!.MetricCode).NotEmpty().MaximumLength(KpiMetricDescriptor.CodeMaxLength).When(c => c.Metric is not null);
+        RuleFor(c => c.Metric!.Frequency).IsInEnum().When(c => c.Metric is not null);
+        RuleFor(c => c.BackfillFrom).Null().When(c => c.Metric is null)
+            .WithMessage(KpiErrors.NotMetricSourced);
     }
 }
 
 /// <summary>Adds the KPI after the record's subject type allows it, and saves.</summary>
-public sealed class AddKpiCommandHandler(KpiCommandScope scope) : ICommandHandler<AddKpiCommand, ObjectIdAndKey>
+public sealed class AddKpiCommandHandler(KpiCommandScope scope, KpiSnapshotter snapshotter) : ICommandHandler<AddKpiCommand, ObjectIdAndKey>
 {
     private readonly KpiCommandScope _scope = scope;
+    private readonly KpiSnapshotter _snapshotter = snapshotter;
 
     public async Task<Result<ObjectIdAndKey>> Handle(AddKpiCommand command, CancellationToken cancellationToken)
     {
@@ -79,7 +89,7 @@ public sealed class AddKpiCommandHandler(KpiCommandScope scope) : ICommandHandle
         var goal = new KpiGoal(command.Target.Direction, baseline.Value, command.Target.ToTarget(), atRisk.Value);
         var definition = new KpiDefinition(
             command.Name, command.Description, command.CategoryId, command.Prefix, command.Suffix, command.ExpressedAs, goal,
-            command.Window?.ToWindow(), command.RollingAverageOf);
+            command.Window?.ToWindow(), command.RollingAverageOf, command.Metric?.ToSource());
 
         var subjectType = subject.Value.SubjectType;
         var orders = await _scope.DbContext.Kpis
@@ -90,6 +100,14 @@ public sealed class AddKpiCommandHandler(KpiCommandScope scope) : ICommandHandle
         var created = Kpi.Create(subjectType, command.SubjectId, definition, (orders ?? -1) + 1, _scope.Actor, _scope.Now);
         if (created.IsFailure)
             return Result.Failure<ObjectIdAndKey>(created.Error);
+
+        if (command.BackfillFrom is { } from)
+        {
+            var clock = await _snapshotter.Clock(cancellationToken);
+            var backfilled = await _snapshotter.Backfill(created.Value, from, clock, _scope.Actor, cancellationToken);
+            if (backfilled.IsFailure)
+                return Result.Failure<ObjectIdAndKey>(backfilled.Error);
+        }
 
         _scope.DbContext.Kpis.Add(created.Value);
 

@@ -2,12 +2,11 @@ using Wayd.Common.Application.Attachments;
 using Wayd.Common.Application.Discussions;
 using Wayd.Common.Application.Kpis;
 using Wayd.Common.Application.Links;
-using Wayd.Common.Domain.Events;
 using Wayd.ProjectPortfolioManagement.Domain;
 
 namespace Wayd.ProjectPortfolioManagement.Application.Projects.Commands;
 
-public sealed record DeleteProjectCommand(Guid Id) : ICommand;
+public sealed record DeleteProjectCommand(Guid Id) : ICommand, IRequireLinkedEmployee;
 
 public sealed class DeleteProjectCommandValidator : AbstractValidator<DeleteProjectCommand>
 {
@@ -18,10 +17,11 @@ public sealed class DeleteProjectCommandValidator : AbstractValidator<DeleteProj
     }
 }
 
-public sealed class DeleteProjectCommandHandler(IProjectPortfolioManagementDbContext projectPortfolioManagementDbContext, ICurrentUser currentUser, ILogger<DeleteProjectCommandHandler> logger, IDateTimeProvider dateTimeProvider, IDiscussionWriter discussionWriter, ILinkWriter linkWriter, IMarkdownAttachments markdownAttachments, IKpiWriter kpiWriter) : ICommandHandler<DeleteProjectCommand>
+public sealed class DeleteProjectCommandHandler(IProjectPortfolioManagementDbContext projectPortfolioManagementDbContext, ICurrentPrincipal currentPrincipal, ICurrentUser currentUser, ILogger<DeleteProjectCommandHandler> logger, IDateTimeProvider dateTimeProvider, IDiscussionWriter discussionWriter, ILinkWriter linkWriter, IMarkdownAttachments markdownAttachments, IKpiWriter kpiWriter) : ICommandHandler<DeleteProjectCommand>
 {
     private const string AppRequestName = nameof(DeleteProjectCommand);
     private readonly IProjectPortfolioManagementDbContext _projectPortfolioManagementDbContext = projectPortfolioManagementDbContext;
+    private readonly ICurrentPrincipal _currentPrincipal = currentPrincipal;
     private readonly ICurrentUser _currentUser = currentUser;
     private readonly ILogger<DeleteProjectCommandHandler> _logger = logger;
     private readonly IDateTimeProvider _dateTimeProvider = dateTimeProvider;
@@ -34,6 +34,8 @@ public sealed class DeleteProjectCommandHandler(IProjectPortfolioManagementDbCon
     {
         try
         {
+            var ppmActor = await _currentPrincipal.ResolvePpmActor(_currentUser, cancellationToken);
+
             var project = await _projectPortfolioManagementDbContext.Projects
                 .Include(p => p.Roles)
                 .Include(p => p.StrategicThemeTags)
@@ -45,6 +47,7 @@ public sealed class DeleteProjectCommandHandler(IProjectPortfolioManagementDbCon
             }
 
             var portfolioQuery = _projectPortfolioManagementDbContext.Portfolios
+                    .Include(p => p.Roles)
                     .Include(p => p.Projects.Where(p => p.Id == request.Id))
                         // CanBeDeleted reads the status history. Without this it reads as empty and a
                         // reverted project looks like one that never ran.
@@ -54,7 +57,8 @@ public sealed class DeleteProjectCommandHandler(IProjectPortfolioManagementDbCon
             if (project.ProgramId.HasValue)
             {
                 portfolioQuery = portfolioQuery
-                    .Include(p => p.Programs.Where(p => p.Id == project.ProgramId));
+                    .Include(p => p.Programs.Where(p => p.Id == project.ProgramId))
+                        .ThenInclude(p => p.Roles);
             }
 
             var portfolio = await portfolioQuery
@@ -65,13 +69,14 @@ public sealed class DeleteProjectCommandHandler(IProjectPortfolioManagementDbCon
                 return Result.Failure("Portfolio not found.");
             }
 
-            var actor = EventActor.User(_currentUser.GetUserId());
-            var deleteResult = portfolio.DeleteProject(project.Id, actor, _dateTimeProvider.Now);
+            var deleteResult = portfolio.DeleteProject(project.Id, ppmActor, _dateTimeProvider.Now);
             if (deleteResult.IsFailure)
             {
                 _logger.LogError("Error deleting project {ProjectId}. Error message: {Error}", request.Id, deleteResult.Error);
                 return Result.Failure(deleteResult.Error);
             }
+
+            var actor = ppmActor.ToEventActor();
 
             // The database cascades a project's tasks but not their dependencies, so a cascade alone fails on the
             // dependency foreign keys. Tracked, the tasks and every dependency between them are deleted by EF.

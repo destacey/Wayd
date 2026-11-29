@@ -12,7 +12,8 @@ namespace Wayd.Web.Api.Services;
 /// run is old enough that nobody will retry it, the notification retention sweep, the only thing that
 /// keeps notifications from growing without end, the attachment sweep, the only thing that deletes
 /// images uploaded into a form that was never saved, and the employee access end, the only thing that
-/// deactivates an employee no people sync manages.
+/// deactivates an employee no people sync manages, and the KPI snapshots, the only thing that records and settles
+/// the values of KPIs computed from a metric.
 /// </summary>
 /// <remarks>
 /// Each is added only when absent, and matched on the method rather than an id, so a schedule an admin
@@ -30,6 +31,7 @@ public static class DefaultRecurringJobs
     public const string NotificationRetentionSweepJobId = "notification-retention-sweep";
     public const string AttachmentSweepJobId = "attachment-sweep";
     public const string EmployeeAccessEndJobId = "employee-access-end";
+    public const string KpiSnapshotsJobId = "kpi-snapshots";
 
     // Its grace periods are 15 and 30 minutes, so checking every five keeps the wait close to them.
     private const string ImportStallRecoveryCron = "*/5 * * * *";
@@ -47,6 +49,10 @@ public static class DefaultRecurringJobs
     // Access ends at midnight in the system time zone, which a UTC schedule cannot name; hourly ends it
     // within the hour whatever the zone.
     private const string EmployeeAccessEndCron = "45 * * * *";
+
+    // A snapshot day is over at midnight in the system time zone, which a UTC schedule cannot name; hourly takes
+    // it within the hour whatever the zone, and a run with nothing due loads each metric KPI and writes nothing.
+    private const string KpiSnapshotsCron = "20 * * * *";
 
     // Methods removed from IJobManager that a deployment may still have scheduled. An entry can be dropped
     // once every deployment has started at least once with it in place.
@@ -67,6 +73,8 @@ public static class DefaultRecurringJobs
             jobManager => () => jobManager.RunAttachmentSweep(CancellationToken.None)),
         (EmployeeAccessEndJobId, nameof(IJobManager.RunEmployeeAccessEnd), EmployeeAccessEndCron,
             jobManager => () => jobManager.RunEmployeeAccessEnd(CancellationToken.None)),
+        (KpiSnapshotsJobId, nameof(IJobManager.RunKpiSnapshots), KpiSnapshotsCron,
+            jobManager => () => jobManager.RunKpiSnapshots(CancellationToken.None)),
     ];
 
     public static void EnsureDefaultRecurringJobs(this IServiceProvider services)

@@ -68,7 +68,21 @@ public sealed class DefaultRecurringJobsTests
             DefaultRecurringJobs.ImportRetentionSweepJobId,
             DefaultRecurringJobs.NotificationRetentionSweepJobId,
             DefaultRecurringJobs.AttachmentSweepJobId,
-            DefaultRecurringJobs.EmployeeAccessEndJobId);
+            DefaultRecurringJobs.EmployeeAccessEndJobId,
+            DefaultRecurringJobs.KpiSnapshotsJobId);
+    }
+
+    [Fact]
+    public void EnsureDefaultRecurringJobs_RunsTheKpiSnapshotsHourly()
+    {
+        // Arrange
+        ScheduledJobsAre();
+
+        // Act
+        CreateServices().EnsureDefaultRecurringJobs();
+
+        // Assert — a snapshot day ends at midnight in the system zone, which no UTC daily schedule can name
+        _added.Single(a => a.JobId == DefaultRecurringJobs.KpiSnapshotsJobId).Cron.Should().Be("20 * * * *");
     }
 
     [Fact]
@@ -132,7 +146,8 @@ public sealed class DefaultRecurringJobsTests
             new RecurringJobDto { Id = "weekly-import-purge", Action = nameof(IJobManager.RunImportRetentionSweep) },
             new RecurringJobDto { Id = "weekly-notification-purge", Action = nameof(IJobManager.RunNotificationRetentionSweep) },
             new RecurringJobDto { Id = "my-attachment-sweep", Action = nameof(IJobManager.RunAttachmentSweep) },
-            new RecurringJobDto { Id = "nightly-access-end", Action = nameof(IJobManager.RunEmployeeAccessEnd) });
+            new RecurringJobDto { Id = "nightly-access-end", Action = nameof(IJobManager.RunEmployeeAccessEnd) },
+            new RecurringJobDto { Id = "daily-kpi-snapshots", Action = nameof(IJobManager.RunKpiSnapshots) });
 
         // Act
         CreateServices().EnsureDefaultRecurringJobs();
@@ -155,6 +170,7 @@ public sealed class DefaultRecurringJobsTests
             DefaultRecurringJobs.ImportRetentionSweepJobId,
             DefaultRecurringJobs.NotificationRetentionSweepJobId,
             DefaultRecurringJobs.AttachmentSweepJobId,
-            DefaultRecurringJobs.EmployeeAccessEndJobId);
+            DefaultRecurringJobs.EmployeeAccessEndJobId,
+            DefaultRecurringJobs.KpiSnapshotsJobId);
     }
 }

@@ -8,6 +8,7 @@ using Wayd.Common.Application.Enums;
 using Wayd.Common.Application.Exceptions;
 using Wayd.Common.Application.Identity.Users;
 using Wayd.Common.Application.Imports.Commands;
+using Wayd.Common.Application.Kpis.Commands;
 using Wayd.Common.Application.Notifications.Commands;
 using Wayd.Common.Application.Requests.WorkManagement.Commands;
 using Wayd.Common.Application.Requests.Planning.Queries;
@@ -314,6 +315,20 @@ public class JobManager(
 
         _logger.LogInformation(
             "Completed {BackgroundJob} job ({Count} employees deactivated)", nameof(RunEmployeeAccessEnd), result.Value);
+    }
+
+    // No retry: it runs again within the hour, and a snapshot already taken is not taken twice.
+    [SkipConcurrentExecution]
+    [AutomaticRetry(Attempts = 0)]
+    public async Task RunKpiSnapshots(CancellationToken cancellationToken)
+    {
+        _logger.LogInformation("Running {BackgroundJob} job", nameof(RunKpiSnapshots));
+
+        var result = await _dispatcher.Send(new TakeKpiSnapshotsCommand(), cancellationToken);
+        ThrowIfFailed(result, "take KPI snapshots");
+
+        _logger.LogInformation(
+            "Completed {BackgroundJob} job ({Recorded} values recorded, {Settled} settled)", nameof(RunKpiSnapshots), result.Value.Recorded, result.Value.Settled);
     }
 
     [SkipConcurrentExecution]

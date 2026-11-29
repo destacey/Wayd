@@ -104,6 +104,9 @@ public class BackgroundJobsController(ILogger<BackgroundJobsController> logger, 
             case BackgroundJobType.EmployeeAccessEnd:
                 _jobService.EnqueueSystem(() => jobManager.RunEmployeeAccessEnd(cancellationToken));
                 break;
+            case BackgroundJobType.KpiSnapshots:
+                _jobService.EnqueueSystem(() => jobManager.RunKpiSnapshots(cancellationToken));
+                break;
             default:
                 _logger.LogWarning("Unknown job type {jobType} requested", jobType);
                 return BadRequest(ProblemDetailsExtensions.ForBadRequest($"Unknown job type {jobType} requested.", HttpContext));
@@ -148,6 +151,7 @@ public class BackgroundJobsController(ILogger<BackgroundJobsController> logger, 
                 BackgroundJobType.NotificationRetentionSweep => () => jobManager.RunNotificationRetentionSweep(cancellationToken),
                 BackgroundJobType.AttachmentSweep => () => jobManager.RunAttachmentSweep(cancellationToken),
                 BackgroundJobType.EmployeeAccessEnd => () => jobManager.RunEmployeeAccessEnd(cancellationToken),
+                BackgroundJobType.KpiSnapshots => () => jobManager.RunKpiSnapshots(cancellationToken),
                 // Unreachable: SchedulableBackgroundJobTypes gates entry, and this switch must cover
                 // every member of it. A miss here means the two have drifted.
                 _ => throw new ArgumentOutOfRangeException(nameof(jobType), jobType, "Job type is marked schedulable but has no recurring invocation mapped.")

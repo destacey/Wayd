@@ -6,6 +6,8 @@ using Wayd.Common.Application.SystemSettings.ProductTags.Dtos;
 using Wayd.Common.Application.SystemSettings.ProductTags.Queries;
 using Wayd.Common.Application.SystemSettings.Scheduling.Dtos;
 using Wayd.Common.Application.SystemSettings.Scheduling.Queries;
+using Wayd.Common.Application.SystemSettings.KpiMetrics.Dtos;
+using Wayd.Common.Application.SystemSettings.KpiMetrics.Queries;
 using Wayd.Common.Application.SystemSettings.SprintMetrics.Dtos;
 using Wayd.Common.Application.SystemSettings.SprintMetrics.Queries;
 using Wayd.Web.Api.Extensions;
@@ -124,6 +126,42 @@ public class SystemSettingsController(IDispatcher dispatcher) : ControllerBase
     public async Task<ActionResult<PagedResponse<ActivityLogDto>>> GetSprintMetricsSettingsActivities([FromQuery] int page = PageRequest.FirstPage, [FromQuery] int pageSize = PageSizes.Default, CancellationToken cancellationToken = default)
     {
         var activities = await _dispatcher.Send(new GetSprintMetricsSettingsActivitiesQuery(new PageRequest(page, pageSize)), cancellationToken);
+        return Ok(activities);
+    }
+
+    [HttpGet("kpi-metrics")]
+    [MustHavePermission(ApplicationAction.View, ApplicationResource.SystemSettings)]
+    [EndpointSummary("Get the KPI metrics settings.")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<ActionResult<KpiMetricsSettingsDto>> GetKpiMetricsSettings(CancellationToken cancellationToken)
+    {
+        var settings = await _dispatcher.Send(new GetKpiMetricsSettingsQuery(), cancellationToken);
+        return Ok(settings);
+    }
+
+    [HttpPut("kpi-metrics")]
+    [MustHavePermission(ApplicationAction.Update, ApplicationResource.SystemSettings)]
+    [EndpointSummary("Update the KPI metrics settings.")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult> UpdateKpiMetricsSettings([FromBody] UpdateKpiMetricsSettingsRequest request, CancellationToken cancellationToken)
+    {
+        var result = await _dispatcher.Send(request.ToUpdateKpiMetricsSettingsCommand(), cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(result.ToBadRequestObject(HttpContext));
+    }
+
+    [HttpGet("kpi-metrics/activities")]
+    [MustHavePermission(ApplicationAction.View, ApplicationResource.SystemSettings)]
+    [EndpointSummary("Get the KPI metrics settings' change history.")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<PagedResponse<ActivityLogDto>>> GetKpiMetricsSettingsActivities([FromQuery] int page = PageRequest.FirstPage, [FromQuery] int pageSize = PageSizes.Default, CancellationToken cancellationToken = default)
+    {
+        var activities = await _dispatcher.Send(new GetKpiMetricsSettingsActivitiesQuery(new PageRequest(page, pageSize)), cancellationToken);
         return Ok(activities);
     }
 

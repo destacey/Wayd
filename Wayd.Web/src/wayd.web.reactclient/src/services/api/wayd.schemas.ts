@@ -889,6 +889,14 @@ export type AzureOpenAIConnectionListDto = Omit<ConnectionListDto, '$type'> & {
   $type: AzureOpenAIConnectionListDtoType;
 };
 
+/**
+ * The first day to compute a metric-sourced KPI's history from.
+ */
+export interface BackfillKpiRequest {
+  /** The first day; a cumulative KPI starts no earlier than its anchor date. */
+  from: string & { readonly __brand: 'CalendarDate' };
+}
+
 export interface BackgroundJobDto {
   id: string;
   status: string;
@@ -1336,6 +1344,54 @@ export interface ChangeIntakeRequestStatusRequest {
   reply?: IntakeRequestReplyRequest | null;
 }
 
+export type KpiSnapshotFrequency = typeof KpiSnapshotFrequency[keyof typeof KpiSnapshotFrequency];
+
+
+export const KpiSnapshotFrequency = {
+  Weekly: 'Weekly',
+  Monthly: 'Monthly',
+} as const;
+
+export type IsoDayOfWeek = typeof IsoDayOfWeek[keyof typeof IsoDayOfWeek];
+
+
+export const IsoDayOfWeek = {
+  None: 'None',
+  Monday: 'Monday',
+  Tuesday: 'Tuesday',
+  Wednesday: 'Wednesday',
+  Thursday: 'Thursday',
+  Friday: 'Friday',
+  Saturday: 'Saturday',
+  Sunday: 'Sunday',
+} as const;
+
+/**
+ * The metric a KPI's values are computed from, and how often.
+ */
+export interface KpiMetricSourceRequest {
+  /** The metric's `code`, from the metrics listed for the record's kind. */
+  metricCode: string;
+  /** `Weekly`, taken as of `weekday`, or `Monthly`, taken as of the month's last day. */
+  frequency: KpiSnapshotFrequency;
+  /** For `Weekly` only: the weekday each value is taken as of, `Monday` to `Sunday`. Left out: `Sunday`. */
+  weekday?: IsoDayOfWeek | null;
+}
+
+/**
+ * Where a KPI's values come from from now on.
+ */
+export interface ChangeKpiSourceRequest {
+  /** The metric Wayd computes the values from. Left out: values are entered by hand from now on. */
+  metric?: KpiMetricSourceRequest | null;
+  /**
+     * With a `metric` only: the first day to compute history from, one value per snapshot day up to the latest due,
+     * skipping days already measured. Left out: no history.
+     * @nullable
+     */
+  backfillFrom?: string & { readonly __brand: 'CalendarDate' } | null;
+}
+
 export interface ChangePasswordRequest {
   currentPassword: string;
   newPassword: string;
@@ -1768,6 +1824,19 @@ export interface CopyRoadmapRequest {
   ownerIds: string[];
   /** The visibility id for the new Roadmap. If the Roadmap is public, all users can see the Roadmap. Otherwise, only its owners and Roadmaps administrators can see it. */
   visibilityId: number;
+}
+
+/**
+ * A value to record in place of one Wayd computed.
+ */
+export interface CorrectKpiMeasurementRequest {
+  /** The value to record instead. */
+  value: number;
+  /**
+     * Why it was corrected.
+     * @nullable
+     */
+  note?: string | null;
 }
 
 /**
@@ -6556,6 +6625,24 @@ export interface ImportKpiRequest {
      * @nullable
      */
   rollingAverageOf?: number | null;
+  /**
+     * The code of the metric Wayd computes the KPI's values from, such as `work.team-cycle-time`, on the schedule
+     * `SnapshotFrequency` gives. Blank: values are entered by hand. History in the measurements file is kept as
+     * entered either way, and never replaced by a recalculation.
+     * @maxLength 64
+     * @nullable
+     */
+  metricCode?: string | null;
+  /**
+     * With a `MetricCode` only: `Weekly` or `Monthly`.
+     * @nullable
+     */
+  snapshotFrequency?: string | null;
+  /**
+     * With a `Weekly` frequency only: the weekday each value is taken as of, `Monday` to `Sunday`. `Sunday` when blank.
+     * @nullable
+     */
+  snapshotWeekday?: string | null;
 }
 
 export interface ImportPlanningIntervalObjectivesRequest {
@@ -9175,20 +9262,6 @@ export interface IntakeScoringModelChoiceDto {
   description: string;
 }
 
-export type IsoDayOfWeek = typeof IsoDayOfWeek[keyof typeof IsoDayOfWeek];
-
-
-export const IsoDayOfWeek = {
-  None: 'None',
-  Monday: 'Monday',
-  Tuesday: 'Tuesday',
-  Wednesday: 'Wednesday',
-  Thursday: 'Thursday',
-  Friday: 'Friday',
-  Saturday: 'Saturday',
-  Sunday: 'Sunday',
-} as const;
-
 export interface JobStateHistoryResponse {
   state: string;
   /** @nullable */
@@ -9575,7 +9648,22 @@ export type KpiSource = typeof KpiSource[keyof typeof KpiSource];
 
 export const KpiSource = {
   Manual: 'Manual',
+  Metric: 'Metric',
 } as const;
+
+/**
+ * The metric a KPI's values are computed from and the days they are taken as of.
+ */
+export interface KpiMetricSourceDto {
+  /** The metric's code. */
+  metricCode: string;
+  /** What the metric is called, or the code when no module registers it any more. */
+  metricName: string;
+  /** How often a value is taken. */
+  frequency: KpiSnapshotFrequency;
+  /** The weekday a weekly value is taken as of; null for a monthly one. */
+  weekday?: IsoDayOfWeek | null;
+}
 
 export type KpiExpressedAs = typeof KpiExpressedAs[keyof typeof KpiExpressedAs];
 
@@ -9720,6 +9808,8 @@ export interface KpiSummaryDto {
   suffix?: string | null;
   /** Where its measurements come from. */
   source: KpiSource;
+  /** The metric its values are computed from, or null when they are entered by hand. */
+  metric?: KpiMetricSourceDto | null;
   /** Which reading the scorecard shows. */
   expressedAs: KpiExpressedAs;
   /** How its measurements are windowed: which span of time each value describes. */
@@ -9757,6 +9847,16 @@ export type KpiMeasurementSource = typeof KpiMeasurementSource[keyof typeof KpiM
 
 export const KpiMeasurementSource = {
   Manual: 'Manual',
+  System: 'System',
+  Corrected: 'Corrected',
+} as const;
+
+export type KpiMeasurementState = typeof KpiMeasurementState[keyof typeof KpiMeasurementState];
+
+
+export const KpiMeasurementState = {
+  Provisional: 'Provisional',
+  Final: 'Final',
 } as const;
 
 /**
@@ -9799,6 +9899,18 @@ export interface KpiMeasurementDto {
      * @nullable
      */
   note?: string | null;
+  /** Whether a computed value may still change on its own; null for one entered by hand. */
+  state?: KpiMeasurementState | null;
+  /**
+     * What Wayd last computed for the period; differs from the value when a person corrected it.
+     * @nullable
+     */
+  computedValue?: number | null;
+  /**
+     * When Wayd last computed it.
+     * @nullable
+     */
+  computedAt?: string & { readonly __brand: 'Instant' } | null;
 }
 
 /**
@@ -9868,6 +9980,80 @@ export interface KpiMeasurementRequest {
      * @nullable
      */
   note?: string | null;
+}
+
+export type KpiMetricKind = typeof KpiMetricKind[keyof typeof KpiMetricKind];
+
+
+export const KpiMetricKind = {
+  Count: 'Count',
+  Duration: 'Duration',
+  Ratio: 'Ratio',
+} as const;
+
+/**
+ * A metric a KPI can take its values from.
+ */
+export interface KpiMetricDto {
+  /** The metric's code, as a KPI's source names it. */
+  code: string;
+  /** What it is called. */
+  name: string;
+  /** What it measures and how. */
+  description: string;
+  /**
+     * The unit a value is in, offered as the KPI's suffix.
+     * @nullable
+     */
+  unit?: string | null;
+  /** Which way is better, offered as the KPI's direction. */
+  direction: KpiTargetDirection;
+  /** What sort of quantity it measures. */
+  kind: KpiMetricKind;
+  /** The windows it can be measured over. */
+  supportedWindows: KpiWindowKind[];
+  /** The window offered when it is chosen. */
+  defaultWindow: KpiMeasurementWindowDto;
+}
+
+export interface KpiMetricsSettingsDto {
+  /** How many days after its snapshot day a computed KPI value is recalculated once and made final. */
+  settleDays: number;
+}
+
+/**
+ * One value as a recalculation found it.
+ */
+export interface KpiRecalculationChange {
+  /** The measurement's id. */
+  measurementId: string;
+  /** The first day it covers. */
+  periodStart: string & { readonly __brand: 'CalendarDate' };
+  /** The day it is taken as of. */
+  periodEnd: string & { readonly __brand: 'CalendarDate' };
+  /** Whether it was provisional or final before. */
+  state?: KpiMeasurementState | null;
+  /** The value before. */
+  previousValue: number;
+  /**
+     * The value now, or null when the metric has none and the measurement is removed.
+     * @nullable
+     */
+  newValue?: number | null;
+}
+
+/**
+ * What a recalculation changed, or would change when it waits for confirmation.
+ */
+export interface KpiRecalculation {
+  /** Whether the values were replaced. */
+  applied: boolean;
+  /** Whether a final value changes, which must be confirmed before it is replaced. */
+  requiresConfirmation: boolean;
+  /** Every value recalculated, earliest first. */
+  changes: KpiRecalculationChange[];
+  /** How many corrected values were left alone. */
+  skippedCorrected: number;
 }
 
 /**
@@ -9959,6 +10145,18 @@ export interface KpiRequest {
      * @nullable
      */
   rollingAverageOf?: number | null;
+  /**
+     * When adding only: the metric Wayd computes the KPI's values from, on a schedule. Left out: values are entered by
+     * hand. The metric must measure the record's kind and the KPI's `window`. Updating refuses it; change the source
+     * on its own instead.
+     */
+  metric?: KpiMetricSourceRequest | null;
+  /**
+     * When adding with a `metric` only: the first day to compute history from, one value per snapshot day up to the
+     * latest due. Left out: no history; the first value is taken on the next snapshot day.
+     * @nullable
+     */
+  backfillFrom?: string & { readonly __brand: 'CalendarDate' } | null;
 }
 
 /**
@@ -9980,6 +10178,20 @@ export interface KpiScorecardDto {
   canManage: boolean;
   /** The active KPIs, by category order (uncategorized last), then position, then key. */
   kpis: KpiSummaryDto[];
+}
+
+/**
+ * What a snapshot run did to one or more KPIs.
+ */
+export interface KpiSnapshotRun {
+  /** Values computed and recorded. */
+  recorded: number;
+  /** Snapshot days the metric had no value for, left as gaps. */
+  noValue: number;
+  /** Provisional values made final. */
+  settled: number;
+  /** Provisional values removed at settling because the metric no longer had a value. */
+  removed: number;
 }
 
 export interface LifecycleNavigationDto {
@@ -13334,6 +13546,17 @@ export interface ReassignWorkflowRequest {
      * any automatic choice the operator overrode.
      */
   decisions: StatusRemapDecisionRequest[];
+}
+
+/**
+ * Whether to replace final values a recalculation changes.
+ */
+export interface RecalculateKpiRequest {
+  /**
+     * Replace final values that change. False: when one would, nothing is changed and the response lists the old and
+     * new values to confirm.
+     */
+  confirm: boolean;
 }
 
 /**
@@ -18252,6 +18475,15 @@ export interface UpdateIntakeRequestTagRequest {
   description?: string | null;
 }
 
+export interface UpdateKpiMetricsSettingsRequest {
+  /**
+     * How many days after its snapshot day a computed KPI value is recalculated once and made final. From 2 to 90.
+     * @minimum 2
+     * @maximum 90
+     */
+  settleDays: number;
+}
+
 export interface UpdateOidcProviderRequest {
   /** @minLength 1 */
   id: string;
@@ -21594,6 +21826,11 @@ export type SystemSettingsGetSchedulingSettingsActivitiesParams = {
 };
 
 export type SystemSettingsGetSprintMetricsSettingsActivitiesParams = {
+  page?: number;
+  pageSize?: number;
+};
+
+export type SystemSettingsGetKpiMetricsSettingsActivitiesParams = {
   page?: number;
   pageSize?: number;
 };

@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.FeatureManagement.Mvc;
 using Wayd.Common.Application.Kpis;
 using Wayd.Common.Application.Kpis.Commands;
 using Wayd.Common.Application.Kpis.Dtos;
+using Wayd.Common.Application.Kpis.Metrics;
 using Wayd.Common.Application.Kpis.Queries;
 using Wayd.Common.Application.Models;
 using Wayd.Common.Domain.FeatureManagement;
@@ -36,7 +38,23 @@ public class KpisController(IDispatcher dispatcher) : ControllerBase
     private const string ManageDocs =
         "Needs, on a team, membership of the team or of a team of teams above it; on a project, program or portfolio, its Update permission and Owner or Manager on the record or an ancestor (or `Permissions.ProjectPortfolioManagement.Administer` in place of the role); on a strategic initiative, its Update permission alone; or `Permissions.Kpis.Administer` on any record. Returns 403 otherwise. Returns 409 when someone else changed the KPI at the same moment.";
 
+    private const string MetricDocs =
+        "A metric-sourced KPI takes a value as of each snapshot day — a chosen weekday every week, or the last day of every month — once the day is over. A value is `Provisional` until the settle period (a system setting, 14 days by default) has passed, then is recalculated once and made `Final`. A day the metric has no value for, such as no items finished, is left as a gap rather than recorded.";
+
     private readonly IDispatcher _dispatcher = dispatcher;
+
+    [HttpGet("~/api/kpis/{subjectType}/metrics")]
+    [McpTool("Kpis_GetMetrics", "List the metrics a KPI can be computed from")]
+    [EndpointSummary("Get the metrics a kind of record's KPIs can take their values from.")]
+    [EndpointDescription("`subjectType` names the kind of record, as for every KPI endpoint; one that cannot carry KPIs returns 400. Each metric gives its `code`, which a KPI's source names, its `unit` and better `direction` to offer as the KPI's suffix and direction, its `kind`, the `supportedWindows` it can be measured over and the `defaultWindow` to offer.")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<List<KpiMetricDto>>> GetMetrics(string subjectType, CancellationToken cancellationToken)
+    {
+        var result = await _dispatcher.Send(new GetKpiMetricsQuery(subjectType), cancellationToken);
+
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.ToBadRequestObject(HttpContext));
+    }
 
     [HttpGet]
     [McpTool("Kpis_GetScorecard", "Get a scorecard")]
@@ -97,7 +115,7 @@ public class KpisController(IDispatcher dispatcher) : ControllerBase
     [McpTool("Kpis_AddKpi", "Add a KPI", Destructive = false)]
     [EndpointSummary("Add a KPI to a record.")]
     [EndpointDescription(
-        $"{SubjectDocs} Adds an active KPI, last on the scorecard, and returns its id and key. The `target` is `Absolute` (a value to reach) or `RelativeChange` (a percentage from the baseline, which then needs a baseline value); the baseline must be short of the target in the KPI's direction. An optional at-risk threshold, `Absolute` or `ProgressToTarget`, must also be short of the target. {WindowDocs} Leave `window` out for `PerPeriod`. Only a `PerPeriod` KPI may set `rollingAverageOf` (2 to 12), to be read as the average of its latest measurements, as velocity is read over the last 7 sprints. {ManageDocs} Requires your account to be linked to an employee.")]
+        $"{SubjectDocs} Adds an active KPI, last on the scorecard, and returns its id and key. The `target` is `Absolute` (a value to reach) or `RelativeChange` (a percentage from the baseline, which then needs a baseline value); the baseline must be short of the target in the KPI's direction. An optional at-risk threshold, `Absolute` or `ProgressToTarget`, must also be short of the target. {WindowDocs} Leave `window` out for `PerPeriod`. Only a `PerPeriod` KPI may set `rollingAverageOf` (2 to 12), to be read as the average of its latest measurements, as velocity is read over the last 7 sprints. Give `metric` to have Wayd compute the values — list the metrics with Kpis_GetMetrics, and set a `window` the metric supports — and `backfillFrom` to compute its history at once. {MetricDocs} {ManageDocs} Requires your account to be linked to an employee.")]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
@@ -109,7 +127,7 @@ public class KpisController(IDispatcher dispatcher) : ControllerBase
         var result = await _dispatcher.Send(
             new AddKpiCommand(subjectType, subjectId, request.Name, request.Description, request.CategoryId, request.Prefix,
                 request.Suffix, request.ExpressedAs, request.Baseline.ToInput(), request.Target.ToInput(), request.Window?.ToInput(),
-                request.RollingAverageOf),
+                request.RollingAverageOf, request.Metric?.ToInput(), request.BackfillFrom),
             cancellationToken);
 
         return result.IsSuccess
@@ -121,7 +139,7 @@ public class KpisController(IDispatcher dispatcher) : ControllerBase
     [McpTool("Kpis_UpdateKpi", "Update a KPI")]
     [EndpointSummary("Change a KPI's details, baseline and target.")]
     [EndpointDescription(
-        $"{SubjectDocs} Replaces everything about the KPI that is entered rather than measured, in one save: send every field, including the ones that stay. The new goal is checked as a whole, against the same rules as adding a KPI, so a baseline and target may move together. A new category must be active; the one the KPI has may stay. Leave `window` out to keep it; it can change only while the KPI has no measurements, since they were recorded under it. `rollingAverageOf` is replaced like any other field: leave it out to read the latest value alone. {ManageDocs}")]
+        $"{SubjectDocs} Replaces everything about the KPI that is entered rather than measured, in one save: send every field, including the ones that stay. The new goal is checked as a whole, against the same rules as adding a KPI, so a baseline and target may move together. A new category must be active; the one the KPI has may stay. Leave `window` out to keep it; it can change only while the KPI has no measurements, since they were recorded under it, and on a metric-sourced KPI only to a window the metric supports. `rollingAverageOf` is replaced like any other field: leave it out to read the latest value alone. `metric` and `backfillFrom` are refused: change the source with Kpis_ChangeSource. {ManageDocs}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
@@ -130,6 +148,9 @@ public class KpisController(IDispatcher dispatcher) : ControllerBase
     [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult> UpdateKpi(string subjectType, Guid subjectId, Guid kpiId, [FromBody] KpiRequest request, CancellationToken cancellationToken)
     {
+        if (request.Metric is not null || request.BackfillFrom is not null)
+            return BadRequest(ProblemDetailsExtensions.ForBadRequest(SourceOnUpdateError, HttpContext));
+
         var result = await _dispatcher.Send(
             new UpdateKpiCommand(subjectType, subjectId, kpiId, request.Name, request.Description, request.CategoryId,
                 request.Prefix, request.Suffix, request.ExpressedAs, request.Baseline.ToInput(), request.Target.ToInput(),
@@ -230,7 +251,7 @@ public class KpisController(IDispatcher dispatcher) : ControllerBase
     [HttpPut("{kpiId:guid}/measurements/{measurementId:guid}")]
     [McpTool("Kpis_ChangeMeasurement", "Correct a KPI measurement")]
     [EndpointSummary("Correct a measurement.")]
-    [EndpointDescription($"{SubjectDocs} Replaces the value and time of a measurement on an open KPI, given as recording it takes them; who took it stays as recorded. {ManageDocs}")]
+    [EndpointDescription($"{SubjectDocs} Replaces the value and time of a measurement entered by hand on an open KPI, given as recording it takes them; who took it stays as recorded. A value Wayd computed is refused with 400: correct it with Kpis_CorrectMeasurement. {ManageDocs}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
@@ -241,6 +262,115 @@ public class KpisController(IDispatcher dispatcher) : ControllerBase
     {
         var result = await _dispatcher.Send(
             new ChangeKpiMeasurementCommand(subjectType, subjectId, kpiId, measurementId, request.ToInput()), cancellationToken);
+
+        return result.IsSuccess ? NoContent() : ErrorResult(result.Error);
+    }
+
+    [HttpPut("{kpiId:guid}/source")]
+    [McpTool("Kpis_ChangeSource", "Change where a KPI's values come from")]
+    [EndpointSummary("Change where a KPI's values come from.")]
+    [EndpointDescription(
+        $"{SubjectDocs} Give `metric` to have Wayd compute an open KPI's values from it — list the metrics with Kpis_GetMetrics — or leave it out to enter them by hand from now on. Changing the metric or its schedule is the same call. The measurements already recorded are kept either way. The metric must measure the record's kind over the KPI's `window`; change the window first with Kpis_UpdateKpi while the KPI has no measurements. Give `backfillFrom` with a metric to compute history at once; the response counts what was recorded and the days with no value. {MetricDocs} {ManageDocs}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<KpiSnapshotRun>> ChangeSource(string subjectType, Guid subjectId, Guid kpiId, [FromBody] ChangeKpiSourceRequest request, CancellationToken cancellationToken)
+    {
+        var result = await _dispatcher.Send(
+            new ChangeKpiSourceCommand(subjectType, subjectId, kpiId, request.Metric?.ToInput(), request.BackfillFrom), cancellationToken);
+
+        return result.IsSuccess ? Ok(result.Value) : ErrorResult(result.Error);
+    }
+
+    [HttpPost("{kpiId:guid}/backfill")]
+    [McpTool("Kpis_Backfill", "Compute a metric-sourced KPI's history", Destructive = false)]
+    [EndpointSummary("Compute a metric-sourced KPI's history.")]
+    [EndpointDescription(
+        $"{SubjectDocs} Computes a value for each snapshot day from `from` to the latest due on an open metric-sourced KPI, skipping days already measured; a cumulative KPI starts no earlier than its anchor date. At most 156 values at once; start later, or call again from where the last call ended. Values past the settle period are recorded `Final`. The response counts what was recorded and the days with no value. {MetricDocs} {ManageDocs}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<KpiSnapshotRun>> Backfill(string subjectType, Guid subjectId, Guid kpiId, [FromBody] BackfillKpiRequest request, CancellationToken cancellationToken)
+    {
+        var result = await _dispatcher.Send(new BackfillKpiMeasurementsCommand(subjectType, subjectId, kpiId, request.From), cancellationToken);
+
+        return result.IsSuccess ? Ok(result.Value) : ErrorResult(result.Error);
+    }
+
+    [HttpPost("{kpiId:guid}/recalculate")]
+    [McpTool("Kpis_RecalculateKpi", "Recalculate a KPI's computed values")]
+    [EndpointSummary("Recalculate every value Wayd computed for a KPI.")]
+    [EndpointDescription(
+        $"{SubjectDocs} Computes each `System` value of an open metric-sourced KPI again from today's data; values entered by hand and `Corrected` ones are left alone (`skippedCorrected` counts the latter). A value the metric no longer has is removed (`newValue` null). When a `Final` value would change and `confirm` is false, nothing changes: the response has `applied` false and `requiresConfirmation` true, listing each old and new value — show them, then call again with `confirm` true. {MetricDocs} {ManageDocs}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<KpiRecalculation>> RecalculateKpi(string subjectType, Guid subjectId, Guid kpiId, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] RecalculateKpiRequest? request, CancellationToken cancellationToken)
+    {
+        var result = await _dispatcher.Send(new RecalculateKpiMeasurementsCommand(subjectType, subjectId, kpiId, null, request?.Confirm ?? false), cancellationToken);
+
+        return result.IsSuccess ? Ok(result.Value) : ErrorResult(result.Error);
+    }
+
+    [HttpPost("{kpiId:guid}/measurements/{measurementId:guid}/recalculate")]
+    [McpTool("Kpis_RecalculateMeasurement", "Recalculate a computed KPI value")]
+    [EndpointSummary("Recalculate one value Wayd computed.")]
+    [EndpointDescription(
+        $"{SubjectDocs} Computes a `System` value of an open metric-sourced KPI again from today's data; a value entered by hand, or `Corrected`, is refused with 400 (reset a correction first with Kpis_ResetMeasurement). A value the metric no longer has is removed (`newValue` null). When the value is `Final` and would change, and `confirm` is false, nothing changes: the response has `applied` false and `requiresConfirmation` true with the old and new value — show them, then call again with `confirm` true. {ManageDocs}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<KpiRecalculation>> RecalculateMeasurement(string subjectType, Guid subjectId, Guid kpiId, Guid measurementId, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] RecalculateKpiRequest? request, CancellationToken cancellationToken)
+    {
+        var result = await _dispatcher.Send(new RecalculateKpiMeasurementsCommand(subjectType, subjectId, kpiId, measurementId, request?.Confirm ?? false), cancellationToken);
+
+        return result.IsSuccess ? Ok(result.Value) : ErrorResult(result.Error);
+    }
+
+    [HttpPost("{kpiId:guid}/measurements/{measurementId:guid}/correction")]
+    [McpTool("Kpis_CorrectMeasurement", "Correct a computed KPI value")]
+    [EndpointSummary("Replace a value Wayd computed with your own.")]
+    [EndpointDescription(
+        $"{SubjectDocs} Records `value` in place of a computed value on an open KPI; its `source` becomes `Corrected`, and the computed value is kept beside it as `computedValue`. Recalculation never replaces a corrected value; Kpis_ResetMeasurement puts the computed one back. A value entered by hand is changed with Kpis_ChangeMeasurement instead. {ManageDocs}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult> CorrectMeasurement(string subjectType, Guid subjectId, Guid kpiId, Guid measurementId, [FromBody] CorrectKpiMeasurementRequest request, CancellationToken cancellationToken)
+    {
+        var result = await _dispatcher.Send(
+            new CorrectKpiMeasurementCommand(subjectType, subjectId, kpiId, measurementId, request.Value, request.Note), cancellationToken);
+
+        return result.IsSuccess ? NoContent() : ErrorResult(result.Error);
+    }
+
+    [HttpPost("{kpiId:guid}/measurements/{measurementId:guid}/reset")]
+    [McpTool("Kpis_ResetMeasurement", "Reset a corrected KPI value")]
+    [EndpointSummary("Put a corrected value back to the one Wayd computed.")]
+    [EndpointDescription($"{SubjectDocs} Replaces a `Corrected` value on an open KPI with its `computedValue`; its `source` becomes `System` again. A value never corrected is refused with 400. {ManageDocs}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult> ResetMeasurement(string subjectType, Guid subjectId, Guid kpiId, Guid measurementId, CancellationToken cancellationToken)
+    {
+        var result = await _dispatcher.Send(new ResetKpiMeasurementCommand(subjectType, subjectId, kpiId, measurementId), cancellationToken);
 
         return result.IsSuccess ? NoContent() : ErrorResult(result.Error);
     }
@@ -297,6 +427,8 @@ public class KpisController(IDispatcher dispatcher) : ControllerBase
 
         return result.IsSuccess ? NoContent() : ErrorResult(result.Error);
     }
+
+    private const string SourceOnUpdateError = "A KPI's source cannot be changed by updating it. Change it with PUT .../source.";
 
     private ActionResult ErrorResult(string error)
     {

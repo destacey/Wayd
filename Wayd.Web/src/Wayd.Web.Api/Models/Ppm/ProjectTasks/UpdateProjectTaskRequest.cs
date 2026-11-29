@@ -34,9 +34,10 @@ public sealed record UpdateProjectTaskRequest
     public int PriorityId { get; set; }
 
     /// <summary>
-    /// The assignees of the project task.
+    /// The assignees of the project task, by employee id, replacing its assignees. Null leaves them as they are; an
+    /// empty list removes every assignee.
     /// </summary>
-    public List<Guid>? AssigneeIds { get; set; } = [];
+    public List<Guid>? AssigneeIds { get; set; }
 
     /// <summary>
     /// The progress of the task (optional). Ranges from 0.0 to 100.0. Milestones can not update progress directly.

@@ -18821,7 +18821,8 @@ export interface UpdateProjectTaskRequest {
   /** The priority level of the task. */
   priorityId: number;
   /**
-     * The assignees of the project task.
+     * The assignees of the project task, by employee id, replacing its assignees. Null leaves them as they are; an
+     * empty list removes every assignee.
      * @nullable
      */
   assigneeIds?: string[] | null;

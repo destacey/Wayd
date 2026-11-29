@@ -1466,7 +1466,7 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
     /// <param name="plannedDateRange">The planned range of a task.</param>
     /// <param name="plannedDate">The planned date of a milestone.</param>
     /// <param name="estimatedEffortHours">The estimated effort in hours.</param>
-    /// <param name="roles">The task's complete role assignments.</param>
+    /// <param name="roles">The task's complete role assignments; null leaves them as they are, an empty dictionary clears them.</param>
     /// <param name="timestamp">When the update happens.</param>
     public Result UpdateTask(
         PpmActor actor,
@@ -1481,11 +1481,10 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
         FlexibleDateRange? plannedDateRange,
         LocalDate? plannedDate,
         decimal? estimatedEffortHours,
-        Dictionary<TaskRole, HashSet<Guid>> roles,
+        Dictionary<TaskRole, HashSet<Guid>>? roles,
         Instant timestamp)
     {
         Guard.Against.Null(actor, nameof(actor));
-        Guard.Against.Null(roles, nameof(roles));
 
         var task = _tasks.FirstOrDefault(t => t.Id == taskId);
         if (task is null)
@@ -1508,7 +1507,7 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
             || task.Priority != priority
             || task.EstimatedEffortHours != estimatedEffortHours
             || (isTask ? !Equals(task.PlannedDateRange, plannedDateRange) : task.PlannedDate != plannedDate)
-            || !task.HasRoles(roles);
+            || (roles is not null && !task.HasRoles(roles));
         var statusOrProgressChanged = task.Status != status
             || (isTask && !Equals(task.Progress, progress));
 
@@ -1564,7 +1563,7 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
                 return placementResult;
         }
 
-        return task.UpdateRoles(roles);
+        return roles is null ? Result.Success() : task.UpdateRoles(roles);
     }
 
     /// <summary>

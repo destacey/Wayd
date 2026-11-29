@@ -44,6 +44,6 @@ Deleting is permanent and only for a record that never got going. Anything past 
 | `Programs_Delete`   | The program is Proposed and has no projects — move them out first with `Projects_ChangeProgram` |
 | `Portfolios_Delete` | The portfolio is Proposed, so it holds no programs, projects, or initiatives yet                |
 
-A project that was approved or activated and later reverted to Proposed stays undeletable. Deleting a project takes its stages, tasks, health checks, scores, and initiative links with it. Project and program deletes are also rejected while the portfolio is Archived. Each takes the record's UUID and checks the delete permission only, not delivery leadership. Strategic initiatives, lifecycles, and expenditure categories have their own delete rules, in their sections.
+A project that was approved or activated and later reverted to Proposed stays undeletable. Deleting a project takes its stages, tasks, health checks, scores, and initiative links with it. Project and program deletes are also rejected while the portfolio is Archived. Each takes the record's UUID and needs the delete permission and delivery leadership of the record (Owner or Manager on it or an ancestor, or the PPM administrator grant). Strategic initiatives, lifecycles, and expenditure categories have their own delete rules, in their sections.
 
 Before calling, tell the user what will be lost and offer the transition as the alternative; delete only when they choose it.

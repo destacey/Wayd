@@ -3838,7 +3838,12 @@ public class ProjectTests
         Enums.TaskStatus? status = null,
         decimal? progress = null,
         FlexibleDateRange? dates = null,
-        Guid? assignee = null) =>
+        Guid? assignee = null,
+        TaskPriority? priority = null,
+        decimal? effort = null,
+        Guid? parentId = null,
+        bool omitAssignees = false,
+        bool clearAssignees = false) =>
         project.UpdateTask(
             actor,
             ancestry ?? NoProjectAncestry(),
@@ -3846,16 +3851,116 @@ public class ProjectTests
             name ?? task.Name,
             task.Description,
             status ?? task.Status,
-            task.Priority,
+            priority ?? task.Priority,
             progress.HasValue ? new Progress(progress.Value) : task.Progress,
-            stageId,
+            parentId ?? stageId,
             dates ?? task.PlannedDateRange,
             task.PlannedDate,
-            task.EstimatedEffortHours,
-            assignee.HasValue
-                ? new Dictionary<TaskRole, HashSet<Guid>> { [TaskRole.Assignee] = [assignee.Value] }
-                : task.Roles.GroupBy(r => r.Role).ToDictionary(g => g.Key, g => g.Select(r => r.EmployeeId).ToHashSet()),
+            effort ?? task.EstimatedEffortHours,
+            omitAssignees
+                ? null
+                : clearAssignees
+                    ? []
+                    : assignee.HasValue
+                        ? new Dictionary<TaskRole, HashSet<Guid>> { [TaskRole.Assignee] = [assignee.Value] }
+                        : task.Roles.GroupBy(r => r.Role).ToDictionary(g => g.Key, g => g.Select(r => r.EmployeeId).ToHashSet()),
             _dateTimeProvider.Now);
+
+    [Fact]
+    public void UpdateTask_ShouldKeepAssignees_WhenAnAssigneeUpdatesStatusAndOmitsTheAssignees()
+    {
+        // Arrange
+        var assigneeId = Guid.NewGuid();
+        var (project, task, stageId) = ProjectWithAssignedTask(assigneeId);
+
+        // Act
+        var result = UpdateTask(project, task, stageId, assigneeId.AsActor(), status: Enums.TaskStatus.InProgress, omitAssignees: true);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        task.Status.Should().Be(Enums.TaskStatus.InProgress);
+        task.IsAssignedTo(assigneeId).Should().BeTrue();
+    }
+
+    [Fact]
+    public void UpdateTask_ShouldKeepAssignees_WhenALeaderOmitsTheAssignees()
+    {
+        // Arrange
+        var assigneeId = Guid.NewGuid();
+        var (project, task, stageId) = ProjectWithAssignedTask(assigneeId);
+
+        // Act
+        var result = UpdateTask(project, task, stageId, AnAuthorizedActor(), name: "Renamed", omitAssignees: true);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        task.Name.Should().Be("Renamed");
+        task.IsAssignedTo(assigneeId).Should().BeTrue();
+    }
+
+    [Fact]
+    public void UpdateTask_ShouldClearAssignees_WhenALeaderSendsAnEmptyList()
+    {
+        // Arrange
+        var assigneeId = Guid.NewGuid();
+        var (project, task, stageId) = ProjectWithAssignedTask(assigneeId);
+
+        // Act
+        var result = UpdateTask(project, task, stageId, AnAuthorizedActor(), clearAssignees: true);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        task.IsAssignedTo(assigneeId).Should().BeFalse();
+    }
+
+    [Fact]
+    public void UpdateTask_ShouldRefuseAndChangeNothing_WhenAnAssigneeChangesThePriority()
+    {
+        // Arrange
+        var assigneeId = Guid.NewGuid();
+        var (project, task, stageId) = ProjectWithAssignedTask(assigneeId);
+
+        // Act
+        var result = UpdateTask(project, task, stageId, assigneeId.AsActor(), status: Enums.TaskStatus.InProgress, priority: TaskPriority.High);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        task.Priority.Should().Be(TaskPriority.Medium);
+        task.Status.Should().Be(Enums.TaskStatus.NotStarted);
+    }
+
+    [Fact]
+    public void UpdateTask_ShouldRefuseAndChangeNothing_WhenAnAssigneeChangesTheEffort()
+    {
+        // Arrange
+        var assigneeId = Guid.NewGuid();
+        var (project, task, stageId) = ProjectWithAssignedTask(assigneeId);
+
+        // Act
+        var result = UpdateTask(project, task, stageId, assigneeId.AsActor(), status: Enums.TaskStatus.InProgress, effort: 20m);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        task.EstimatedEffortHours.Should().Be(8m);
+        task.Status.Should().Be(Enums.TaskStatus.NotStarted);
+    }
+
+    [Fact]
+    public void UpdateTask_ShouldRefuseAndChangeNothing_WhenAnAssigneeChangesTheParent()
+    {
+        // Arrange
+        var assigneeId = Guid.NewGuid();
+        var (project, task, stageId) = ProjectWithAssignedTask(assigneeId);
+        var otherTask = CreateTask(project, 2, stageId);
+
+        // Act
+        var result = UpdateTask(project, task, stageId, assigneeId.AsActor(), status: Enums.TaskStatus.InProgress, parentId: otherTask.Id);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        task.ParentId.Should().BeNull();
+        task.Status.Should().Be(Enums.TaskStatus.NotStarted);
+    }
 
     [Fact]
     public void UpdateTask_ShouldChangeEveryField_WhenActorLeadsTheProject()

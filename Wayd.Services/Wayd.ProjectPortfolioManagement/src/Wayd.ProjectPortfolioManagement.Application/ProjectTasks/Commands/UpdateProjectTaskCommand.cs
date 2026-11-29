@@ -105,7 +105,7 @@ public sealed class UpdateProjectTaskCommandHandler(
         }
 
         var roles = GetRoles(request);
-        var peopleExist = await _ppmDbContext.EnsureEmployeesExist(roles.Values.SelectMany(ids => ids), cancellationToken);
+        var peopleExist = await _ppmDbContext.EnsureEmployeesExist(roles?.Values.SelectMany(ids => ids) ?? Enumerable.Empty<Guid>(), cancellationToken);
         if (peopleExist.IsFailure)
             return Result.Failure(peopleExist.Error);
 
@@ -163,11 +163,20 @@ public sealed class UpdateProjectTaskCommandHandler(
         return descendants;
     }
 
-    private static Dictionary<TaskRole, HashSet<Guid>> GetRoles(UpdateProjectTaskCommand request)
+    /// <summary>
+    /// The roles the command asks for: null when it names no assignees (leave them as they are), an empty
+    /// dictionary for an explicit empty list (clear them).
+    /// </summary>
+    private static Dictionary<TaskRole, HashSet<Guid>>? GetRoles(UpdateProjectTaskCommand request)
     {
+        if (request.AssigneeIds is null)
+        {
+            return null;
+        }
+
         Dictionary<TaskRole, HashSet<Guid>> roles = [];
 
-        if (request.AssigneeIds != null && request.AssigneeIds.Count != 0)
+        if (request.AssigneeIds.Count != 0)
         {
             roles.Add(TaskRole.Assignee, [.. request.AssigneeIds]);
         }

@@ -58,7 +58,7 @@ A PPM patch inherits this from the command it sends. Any new PPM write command f
 3. The query includes `.Include(p => p.Portfolio).ThenInclude(p => p!.Roles)` and, for a project, `.Include(p => p.Program).ThenInclude(p => p!.Roles)`.
 4. The domain method receives `actor` and `project.AncestryRoles()`.
 
-Project task changes are permission-only (`UpdateProjectTaskCommand` is not `IRequireLinkedEmployee`), so the task patch adds no leadership check either.
+Project task changes are authorized by what they change (`UpdateProjectTaskCommand` is `IRequireLinkedEmployee`, and `Project.UpdateTask` judges each field against the actor), so the task patch adds no check of its own.
 
 ### Confirmation: `validateOnly` or a separate preview
 
@@ -123,9 +123,9 @@ Each is a PATCH endpoint beside the existing PUT, through `JsonPatchControllerEx
 
 #### 3. `Tasks_PatchProjectTask`
 
-- **Replaces:** wayd-ppm "Updating a task" steps 1–2, including the `parentId`-or-`projectStageId` rule and "an omitted or empty `assigneeIds` removes every assignee".
+- **Replaces:** wayd-ppm "Updating a task" steps 1–2, including the `parentId`-or-`projectStageId` rule and the assignee-list rule (an omitted `assigneeIds` leaves the assignees, an empty list removes them all).
 - **Patch:** the existing `PATCH /api/ppm/projects/{projectIdOrKey}/tasks/{id}` over `UpdateProjectTaskRequest`, now an `[McpTool]`. `FromDto` already resolves a top-level task's parent to its stage. The stage and roadmap item patches (`Projects_PatchStage`, `Roadmaps_PatchItem`) became tools on the same terms.
-- **Authorization:** permission only (`Update` on `Projects`), as today.
+- **Authorization:** the `Update` permission on `Projects` plus delivery leadership, except that a task's assignee may change its status and progress alone.
 
 #### 4. `Releases_PatchContents`
 

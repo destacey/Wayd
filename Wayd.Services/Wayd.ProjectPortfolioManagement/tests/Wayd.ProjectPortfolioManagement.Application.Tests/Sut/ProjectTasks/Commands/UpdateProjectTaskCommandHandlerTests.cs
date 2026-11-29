@@ -373,6 +373,63 @@ public class UpdateProjectTaskCommandHandlerTests : IDisposable
         _dbContext.SaveChangesCallCount.Should().Be(0);
     }
 
+    [Fact]
+    public async Task Handle_ShouldChangeStatusAndKeepAssignees_WhenAnAssigneeOmitsTheAssignees()
+    {
+        // Arrange
+        var callerId = Guid.NewGuid();
+        var (task, stageId) = TaskAssignedToTheCaller(callerId);
+        var command = new UpdateProjectTaskCommand(task.Id, task.Name, null, TaskStatus.InProgress, TaskPriority.Medium, new Progress(40m), stageId, null, null, null, null);
+
+        // Act
+        var result = await _handler.Handle(command, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        task.Status.Should().Be(TaskStatus.InProgress);
+        task.IsAssignedTo(callerId).Should().BeTrue();
+        _dbContext.SaveChangesCallCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldKeepAssignees_WhenALeaderOmitsTheAssignees()
+    {
+        // Arrange
+        var callerId = Guid.NewGuid();
+        var (task, stageId) = TaskAssignedToTheCaller(callerId);
+        _currentPrincipal
+            .Setup(p => p.HasPermission(PpmAuthorizationExtensions.PpmAdministratorPermission, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        var command = new UpdateProjectTaskCommand(task.Id, "Renamed", null, TaskStatus.NotStarted, TaskPriority.Medium, new Progress(0m), stageId, null, null, null, null);
+
+        // Act
+        var result = await _handler.Handle(command, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        task.Name.Should().Be("Renamed");
+        task.IsAssignedTo(callerId).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldClearAssignees_WhenALeaderSendsAnEmptyList()
+    {
+        // Arrange
+        var callerId = Guid.NewGuid();
+        var (task, stageId) = TaskAssignedToTheCaller(callerId);
+        _currentPrincipal
+            .Setup(p => p.HasPermission(PpmAuthorizationExtensions.PpmAdministratorPermission, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        var command = new UpdateProjectTaskCommand(task.Id, task.Name, null, TaskStatus.NotStarted, TaskPriority.Medium, new Progress(0m), stageId, null, null, null, []);
+
+        // Act
+        var result = await _handler.Handle(command, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        task.IsAssignedTo(callerId).Should().BeFalse();
+    }
+
     /// <summary>The caller has a linked employee but no role on the project and no administrator grant.</summary>
     private void CallerLeadsNothing() =>
         _currentPrincipal

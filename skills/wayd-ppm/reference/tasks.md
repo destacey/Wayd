@@ -19,7 +19,7 @@ A project needs an assigned lifecycle before it can hold tasks.
 
 **Use `Tasks_PatchProjectTask`**: send only the change as a JSON Patch, and every field it does not name keeps its value — e.g. `[{ "op": "add", "path": "/assigneeIds/-", "value": "<employeeId>" }]` to add an assignee, `[{ "op": "replace", "path": "/statusId", "value": <id from Tasks_GetTaskStatuses> }]` to change status. To remove an assignee, `replace` `/assigneeIds` with everyone who stays (read the task first). `Projects_PatchStage` patches a stage the same way; for stages see [lifecycles.md](lifecycles.md).
 
-To replace the whole task, use `Tasks_UpdateProjectTask`, which overwrites every field: an omitted description, effort, date, or assignee list is cleared. An omitted or empty `assigneeIds` removes every assignee.
+To replace the whole task, use `Tasks_UpdateProjectTask`, which overwrites every field: an omitted description, effort or date is cleared. An omitted `assigneeIds` leaves the assignees as they are; an empty list removes every assignee.
 
 1. Read the task with `Tasks_GetProjectTask`.
 2. Build the body from what you read, changing only what the user asked for:

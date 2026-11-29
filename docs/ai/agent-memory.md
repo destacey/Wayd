@@ -60,7 +60,8 @@ This file captures compact repo-specific lessons that future coding agents shoul
 - Cycle-time report work items should remain aligned with the team report rules:
   - Requirement-tier work items only.
   - Done status category for the report query.
-  - Done date range filters on `DoneTimestamp`.
+  - Done date range filters on `DoneTimestamp`, as whole days: the team's operating-model zone (`TeamReportCalendar`) for a team, the system zone (`ISystemCalendar`) for an employee.
+  - The report reads `GET .../cycle-time` (`GetTeamCycleTimeWorkItemsQuery`, `GetEmployeeCycleTimeWorkItemsQuery`), not the general `work-items` endpoints, and returns the zone it used.
   - Items without a valid `WorkItemListDto.CycleTime` are excluded by the shared frontend filtering.
 - Team cycle time uses team-owned work items.
 - Employee cycle time uses work items assigned to the employee via `AssignedToId`.

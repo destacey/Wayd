@@ -391,7 +391,7 @@ public class TeamsController(
     [MustHavePermission(ApplicationAction.View, ApplicationResource.WorkItems)]
     [EndpointSummary("Grade a team's open backlog.")]
     [EndpointDescription(
-        "Returns `checks` — Runway, Net Flow and WIP Load measure the whole backlog; Stale, Old Proposed, Aging WIP, Missing Estimate, Oversized, No Parent, No Project, Unassigned Active, Carry-over, Closed Parent and Rank Inversion flag work items — each with an `outcome` (Assessed, Not Enough History, Not Applicable), a `grade` (Healthy, At Risk, Unhealthy; absent when not assessed), and a `value` (weeks, a ratio, active items per member, or the percent of in-scope work items flagged). `workItems` lists every open backlog work item in rank order with the `flags` that apply to it, and `thresholds` states the values it was graded with. Every threshold is optional and falls back to its default. Estimates (`totalEstimate`, `oversizedEstimate`, each work item's `estimate`) are in the team's current `sizingMethod` (StoryPoints, Effort or Size); a work item with no value in it is missing an estimate, and 0 is an estimate. For a team that sizes by Count, Missing Estimate and Oversized are Not Applicable. The history (`from` to `to`) ends yesterday, in whole days in the time zone of the team's operating model, returned as `timeZone`.")]
+        "Returns `checks` — Runway, Net Flow and WIP Load measure the whole backlog; Stale, Old Proposed, Aging WIP, Missing Estimate, Oversized, No Parent, No Project, Unassigned Active, Carry-over, Closed Parent and Rank Inversion flag work items — each with an `outcome` (Assessed, Not Enough History, Not Applicable), a `grade` (Healthy, At Risk, Unhealthy; absent when not assessed), and a `value` (weeks, a ratio, active items per member, or the percent of in-scope work items flagged). `workItems` lists every open backlog work item in rank order with the `flags` that apply to it, and `thresholds` states the values it was graded with. Every threshold is optional and falls back to its default. Estimates (`totalEstimate`, `oversizedEstimate`, each work item's `estimate`) are in the team's current `sizingMethod` (StoryPoints, Effort or Size); a work item with no value in it is missing an estimate, and 0 is an estimate. For a team that sizes by Count, Missing Estimate and Oversized are Not Applicable. The history (`from` to `to`) ends yesterday, in whole days in the time zone of the team's operating model, or the system time zone for a team with none, returned as `timeZone`.")]
     [McpTool("Teams_GetBacklogHealth", "Grade team backlog health")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -415,7 +415,7 @@ public class TeamsController(
     [MustHavePermission(ApplicationAction.View, ApplicationResource.WorkItems)]
     [EndpointSummary("Report where a team's completed work went.")]
     [EndpointDescription(
-        "Groups the Requirement-tier work items the team completed between `from` and `to` (yyyy-MM-dd, inclusive, max 366 days; whole days in the time zone of the team's operating model, returned as `timeZone`) by portfolio, program, project, strategic theme or work type. Measures: Count, or StoryPoints (only work done while the team sized in story points; unestimated items excluded or filled from the team average). Work with no project is its own group.")]
+        "Groups the Requirement-tier work items the team completed between `from` and `to` (yyyy-MM-dd, inclusive, max 366 days; whole days in the time zone of the team's operating model, or the system time zone for a team with none, returned as `timeZone`) by portfolio, program, project, strategic theme or work type. Measures: Count, or StoryPoints (only work done while the team sized in story points; unestimated items excluded or filled from the team average). Work with no project is its own group.")]
     [McpTool("Teams_GetTeamWorkDistribution", "Report team work distribution")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -442,7 +442,7 @@ public class TeamsController(
     [MustHavePermission(ApplicationAction.View, ApplicationResource.WorkItems)]
     [EndpointSummary("Report where a team's cross-team dependencies ran over a date range.")]
     [EndpointDescription(
-        "Covers the work item dependencies, not removed, between `from` and `to` (yyyy-MM-dd, inclusive, max 731 days; whole days in the time zone of the team's operating model, returned as `timeZone`) where the team owns the predecessor (`source`) or the successor (`target`) and the other end belongs to another team or to none. One counts when it was created before the range ended and did not close before the range began; it closes when the predecessor is done, or when the predecessor is removed and the successor is done or removed too; a removed predecessor with an open successor stays open, since the successor needs work nobody will do. Closed dependencies report their health as `Closed`. Returns a `summary` (dependencies, created, closed, open at the end, teams involved, teams outside), `pairs` (predecessor team → successor team, most dependencies first), `periods` (7 days counted from `from` for ranges up to 31 days, 14 days up to 184, otherwise calendar months cut to the range; each with created, closed and open at its end) and the `dependencies` with their current state and health. Teams are the items' current teams. Returns 404 for an unknown team.")]
+        "Covers the work item dependencies, not removed, between `from` and `to` (yyyy-MM-dd, inclusive, max 731 days; whole days in the time zone of the team's operating model, or the system time zone for a team with none, returned as `timeZone`) where the team owns the predecessor (`source`) or the successor (`target`) and the other end belongs to another team or to none. One counts when it was created before the range ended and did not close before the range began; it closes when the predecessor is done, or when the predecessor is removed and the successor is done or removed too; a removed predecessor with an open successor stays open, since the successor needs work nobody will do. Closed dependencies report their health as `Closed`. Returns a `summary` (dependencies, created, closed, open at the end, teams involved, teams outside), `pairs` (predecessor team → successor team, most dependencies first), `periods` (7 days counted from `from` for ranges up to 31 days, 14 days up to 184, otherwise calendar months cut to the range; each with created, closed and open at its end) and the `dependencies` with their current state and health. Teams are the items' current teams. Returns 404 for an unknown team.")]
     [McpTool("Teams_GetDependencyAnalysis", "Report team dependency analysis")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -645,6 +645,34 @@ public class TeamsController(
         return workItems is null
             ? NotFound()
             : Ok(workItems);
+    }
+
+    [HttpGet("{idOrCode}/cycle-time")]
+    [MustHavePermission(ApplicationAction.View, ApplicationResource.WorkItems)]
+    [EndpointSummary("Get the work items a team completed over a date range, for its cycle time report.")]
+    [EndpointDescription(
+        "Takes the team's UUID or `code`. Returns the team's Requirement-tier work items done between `from` and `to` (yyyy-MM-dd, inclusive; whole days in the time zone of the team's operating model, or the system time zone for a team with none, returned as `timeZone`), ordered by stack rank. Give both dates or neither: with neither, the range is the 90 days before today in that zone through today, and the response's `from` and `to` say which days it used. `to` must not be before `from` or after today in that zone. Each item's `cycleTime` is days from activated to done; an item never activated, or activated and done at the same moment, has none, and the Cycle Time report leaves it out. Returns 404 for an unknown team.")]
+    [McpTool("Teams_GetCycleTimeWorkItems", "Get team cycle time work items")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<CycleTimeWorkItemsDto>> GetTeamCycleTimeWorkItems(
+        string idOrCode,
+        [FromQuery] string? from,
+        [FromQuery] string? to,
+        CancellationToken cancellationToken)
+    {
+        if (!IsoDateQuery.TryParse(from, out var firstDay) || !IsoDateQuery.TryParse(to, out var lastDay))
+            return BadRequest(ProblemDetailsExtensions.ForBadRequest(IsoDateQuery.FormatError, HttpContext));
+
+        var result = await _dispatcher.Send(new GetTeamCycleTimeWorkItemsQuery(idOrCode, firstDay, lastDay), cancellationToken);
+
+        return result.IsFailure
+            ? BadRequest(result.ToBadRequestObject(HttpContext))
+            : result.Value is not null
+                ? Ok(result.Value)
+                : NotFound();
     }
 
     [HttpGet("{id}/dependencies")]

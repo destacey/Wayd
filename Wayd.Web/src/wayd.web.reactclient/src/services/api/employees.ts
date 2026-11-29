@@ -9,11 +9,13 @@ import type {
   ChangeEmployeeHolidayCalendarRequest,
   ChangeEmployeeWorkingDayHoursRequest,
   CreateEmployeeRequest,
+  CycleTimeWorkItemsDto,
   EmployeeAllocationDto,
   EmployeeDetailsDto,
   EmployeeListDto,
   EmployeeTimeAwayDto,
   EmployeeTimeAwayRequest,
+  EmployeesGetEmployeeCycleTimeWorkItemsParams,
   EmployeesGetEmployeeWorkItemsParams,
   EmployeesGetListParams,
   EmployeesImportBody,
@@ -572,6 +574,39 @@ export const employeesGetEmployeeWorkItems = async (id: string,
     params?: EmployeesGetEmployeeWorkItemsParams, options?: Parameters<typeof apiFetch>[1]): Promise<WorkItemListDto[]> => {
 
   return apiFetch<WorkItemListDto[]>(getEmployeesGetEmployeeWorkItemsUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+export const getEmployeesGetEmployeeCycleTimeWorkItemsUrl = (id: string,
+    params?: EmployeesGetEmployeeCycleTimeWorkItemsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/organization/employees/${encodeURIComponent(String(id))}/cycle-time?${stringifiedParams}` : `/api/organization/employees/${encodeURIComponent(String(id))}/cycle-time`
+}
+
+/**
+ * Takes the employee's UUID `id`. Returns the Requirement-tier work items assigned to them that were done between `from` and `to` (yyyy-MM-dd, inclusive; whole days in the system time zone, returned as `timeZone`), ordered by stack rank. Give both dates or neither: with neither, the range is the 90 days before today in that zone through today, and the response's `from` and `to` say which days it used. `to` must not be before `from` or after today in that zone. Each item's `cycleTime` is days from activated to done; an item never activated, or activated and done at the same moment, has none, and the Cycle Time report leaves it out. Needs the Work Items view permission.
+ * @summary Get the work items an employee completed over a date range, for their cycle time report.
+ */
+export const employeesGetEmployeeCycleTimeWorkItems = async (id: string,
+    params?: EmployeesGetEmployeeCycleTimeWorkItemsParams, options?: Parameters<typeof apiFetch>[1]): Promise<CycleTimeWorkItemsDto> => {
+
+  return apiFetch<CycleTimeWorkItemsDto>(getEmployeesGetEmployeeCycleTimeWorkItemsUrl(id,params),
   {
     ...options,
     method: 'GET'

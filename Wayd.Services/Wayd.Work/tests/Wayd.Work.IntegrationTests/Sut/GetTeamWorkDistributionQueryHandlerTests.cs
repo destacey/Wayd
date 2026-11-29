@@ -51,7 +51,10 @@ public sealed class GetTeamWorkDistributionQueryHandlerTests(SqlServerDbContextF
             .ReturnsAsync([new ProjectClassification(projectId, "FP1", "Forecast Project", portfolio, null, [], false)]);
 
         await using var context = _fixture.CreateContext();
-        var handler = new GetTeamWorkDistributionQueryHandler(context, dispatcher.Object);
+        var handler = new GetTeamWorkDistributionQueryHandler(
+            context,
+            dispatcher.Object,
+            new Wayd.Tests.Shared.TestingSystemCalendar(Mock.Of<IDateTimeProvider>(p => p.Now == SqlServerDbContextFixture.FixedNow), "UTC"));
         var options = new WorkDistributionOptions(
             WorkDistributionDimension.Portfolio, WorkDistributionMeasure.Count, UnestimatedHandling.Exclude, ThemeCounting.SplitEvenly);
 

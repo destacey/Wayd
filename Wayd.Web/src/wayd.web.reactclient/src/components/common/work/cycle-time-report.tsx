@@ -2,23 +2,27 @@
 
 import { FC, useState } from 'react'
 import {
+  Alert,
   DatePicker,
   Flex,
   InputNumber,
   Select,
+  Skeleton,
   Space,
   Tooltip,
   Typography,
 } from 'antd'
-import dayjs, { Dayjs } from 'dayjs'
-import utc from 'dayjs/plugin/utc'
-import { useGetTeamWorkItemsQuery } from '@/src/store/features/organizations/team-api'
-import { useGetEmployeeWorkItemsQuery } from '@/src/store/features/organizations/employee-api'
-import {
-  StatusCategory,
-  WorkItemListDto,
-} from '@/src/services/api/wayd.schemas'
+import { useGetTeamCycleTimeWorkItemsQuery } from '@/src/store/features/organizations/team-api'
+import { useGetEmployeeCycleTimeWorkItemsQuery } from '@/src/store/features/organizations/employee-api'
+import { WorkItemListDto } from '@/src/services/api/wayd.schemas'
 import { useDebounce } from '@/src/hooks'
+import { errorDetail } from '@/src/utils/problem-details'
+import {
+  CalendarDate,
+  parseCalendarDate,
+  toCalendarDate,
+  todayInZone,
+} from '@/src/utils/calendar-date'
 import { CycleTimeAnalysisChart, WorkItemsGrid } from '.'
 import {
   applyBalancedPercentileFilter,
@@ -28,11 +32,11 @@ import {
   normalizePercentile,
   sortCycleTimeWorkItems,
 } from './cycle-time-report.filtering'
+import { isAfterToday, lastDays } from './cycle-time-report.dates'
 import { InfoCircleOutlined } from '@ant-design/icons'
 
 const { Title, Text } = Typography
-
-dayjs.extend(utc)
+const { RangePicker } = DatePicker
 
 export interface CycleTimeReportProps {
   teamCode: string
@@ -47,6 +51,8 @@ interface CycleTimeReportContentProps {
     | { type: 'team'; teamCode: string }
     | { type: 'employee'; employeeId: string }
   workItemsScope: string
+  /** Names the zone the report's days are counted in, for the note under the grid. */
+  timeZoneScope: string
   /** Column layout persistence key for the hosting page (see WaydGridProps). */
   persistStateKey?: string
 }
@@ -54,45 +60,49 @@ interface CycleTimeReportContentProps {
 const CycleTimeReportContent: FC<CycleTimeReportContentProps> = ({
   source,
   workItemsScope,
+  timeZoneScope,
   persistStateKey,
 }) => {
-  const doneFromPresets = [30, 60, 90, 120, 180].map((days) => ({
-    label: `${days} Days`,
-    value: dayjs().utc().subtract(days, 'days').startOf('day'),
-  }))
-
-  const [selectedDate, setSelectedDate] = useState<Dayjs>(() =>
-    dayjs().utc().subtract(90, 'days').startOf('day'),
-  )
+  // Undefined until the user picks a range: the API then chooses the default, in a zone only it knows.
+  const [pickedRange, setPickedRange] = useState<
+    [CalendarDate, CalendarDate] | undefined
+  >()
   const [chartWorkItems, setChartWorkItems] = useState<WorkItemListDto[]>([])
   const [percentileInputValue, setPercentileInputValue] = useState<number>(100)
   const [method, setMethod] = useState<CycleTimeOutlierMethod>('Balanced')
   const percentile = useDebounce(percentileInputValue, 500)
 
-  const doneFrom = selectedDate.toISOString()
+  const [from, to] = pickedRange ?? []
 
-  const teamQuery = useGetTeamWorkItemsQuery(
+  const teamQuery = useGetTeamCycleTimeWorkItemsQuery(
     {
       idOrCode: source.type === 'team' ? source.teamCode : '',
-      statusCategories: [StatusCategory.Done],
-      doneFrom,
-      doneTo: null,
+      from,
+      to,
     },
     { skip: source.type !== 'team' },
   )
 
-  const employeeQuery = useGetEmployeeWorkItemsQuery(
+  const employeeQuery = useGetEmployeeCycleTimeWorkItemsQuery(
     {
       employeeId: source.type === 'employee' ? source.employeeId : '',
-      statusCategories: [StatusCategory.Done],
-      doneFrom,
-      doneTo: null,
+      from,
+      to,
     },
     { skip: source.type !== 'employee' },
   )
 
   const activeQuery = source.type === 'team' ? teamQuery : employeeQuery
-  const { data: workItemsData, isLoading, error, refetch } = activeQuery
+  // `data` keeps the last range's result while a new one loads, so the grid follows `isFetching`, not `isLoading`.
+  const { data: report, isFetching, error, refetch } = activeQuery
+  const workItemsData = report?.workItems
+
+  const today = todayInZone(report?.timeZone)
+  const shownRange = pickedRange ?? (report && [report.from, report.to])
+  const donePresets = [30, 60, 90, 120, 180].map((days) => ({
+    label: `Last ${days} Days`,
+    value: lastDays(today, days),
+  }))
 
   const cycleTimeItems = getCycleTimeWorkItems(workItemsData)
 
@@ -128,10 +138,6 @@ const CycleTimeReportContent: FC<CycleTimeReportContentProps> = ({
     )
   })()
 
-  if (error) {
-    return <div>Error loading work items</div>
-  }
-
   return (
     <Flex vertical>
       <Flex justify="space-between" align="start" wrap>
@@ -142,8 +148,8 @@ const CycleTimeReportContent: FC<CycleTimeReportContentProps> = ({
           <Tooltip
             title={
               <>
-                Shows cycle time analysis for work items completed since
-                the selected date.
+                Shows cycle time analysis for work items completed within the
+                selected date range.
                 {` ${workItemsScope}`} Work items that were never activated and
                 that went straight to Done are excluded.
                 <br />
@@ -157,18 +163,33 @@ const CycleTimeReportContent: FC<CycleTimeReportContentProps> = ({
         </Space>
         <Flex gap="16px" wrap>
           <Space>
-            <Tooltip title="Date represents the beginning of the day in UTC">
-              <Text>Done From:</Text>
+            <Tooltip
+              title={`Both days are included in full, in ${timeZoneScope}.`}
+            >
+              <Text>Done:</Text>
             </Tooltip>
-            <DatePicker
-              value={selectedDate}
-              onChange={(date) =>
-                date && setSelectedDate(date.utc().startOf('day'))
-              }
-              presets={doneFromPresets}
-              format="YYYY-MM-DD"
-              allowClear={false}
-            />
+            {/* Waits for the first range the API chose, unless that load failed. */}
+            {shownRange || error ? (
+              <RangePicker
+                value={
+                  shownRange && [
+                    parseCalendarDate(shownRange[0]),
+                    parseCalendarDate(shownRange[1]),
+                  ]
+                }
+                onChange={(dates) => {
+                  const [start, end] = dates ?? []
+                  if (start && end)
+                    setPickedRange([toCalendarDate(start), toCalendarDate(end)])
+                }}
+                disabledDate={(date) => isAfterToday(date, today)}
+                presets={donePresets}
+                format="YYYY-MM-DD"
+                allowClear={false}
+              />
+            ) : (
+              <Skeleton.Input active />
+            )}
           </Space>
           <Space>
             <Tooltip title="Percentage of work items included in the calculation after outliers are removed.">
@@ -213,21 +234,37 @@ const CycleTimeReportContent: FC<CycleTimeReportContentProps> = ({
           </Space>
         </Flex>
       </Flex>
-      {workItemsData !== undefined && (
-        <CycleTimeAnalysisChart
-          workItems={chartWorkItems}
-          isLoading={isLoading}
+      {error ? (
+        // The controls stay above it, so a refused range can be changed without reloading.
+        <Alert
+          type="error"
+          showIcon
+          title={errorDetail(error) ?? 'Error loading work items'}
         />
+      ) : (
+        <>
+          {workItemsData !== undefined && (
+            <CycleTimeAnalysisChart
+              workItems={chartWorkItems}
+              isLoading={isFetching}
+            />
+          )}
+          {/* The chart tracks the grid's displayed rows — grid filters re-scope it. */}
+          <WorkItemsGrid
+            workItems={filteredWorkItems}
+            isLoading={isFetching}
+            refetch={refetch}
+            showStats={true}
+            onDisplayedRowsChange={setChartWorkItems}
+            persistStateKey={persistStateKey}
+          />
+        </>
       )}
-      {/* The chart tracks the grid's displayed rows — grid filters re-scope it. */}
-      <WorkItemsGrid
-        workItems={filteredWorkItems}
-        isLoading={isLoading}
-        refetch={refetch}
-        showStats={true}
-        onDisplayedRowsChange={setChartWorkItems}
-        persistStateKey={persistStateKey}
-      />
+      {report && !error && (
+        <Text type="secondary" style={{ fontSize: 12 }}>
+          The date range is whole days in {timeZoneScope}, {report.timeZone}.
+        </Text>
+      )}
     </Flex>
   )
 }
@@ -237,6 +274,7 @@ export const CycleTimeReport: FC<CycleTimeReportProps> = ({ teamCode }) => {
     <CycleTimeReportContent
       source={{ type: 'team', teamCode }}
       workItemsScope="Shows work items owned by the selected team."
+      timeZoneScope="the team's time zone at the end of the range"
       persistStateKey="team-cycle-time"
     />
   )
@@ -249,6 +287,7 @@ export const EmployeeCycleTimeReport: FC<EmployeeCycleTimeReportProps> = ({
     <CycleTimeReportContent
       source={{ type: 'employee', employeeId }}
       workItemsScope="Shows work items assigned to this employee."
+      timeZoneScope="the system time zone"
       persistStateKey="employee-cycle-time"
     />
   )

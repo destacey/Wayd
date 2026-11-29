@@ -65,7 +65,7 @@ public sealed class GetTeamBacklogHealthQueryHandlerTests(SqlServerDbContextFixt
         var dateTimeProvider = Mock.Of<IDateTimeProvider>(p => p.Now == _now);
 
         await using var accessor = new WaydDbContextAccessor(_fixture);
-        var handler = new GetTeamBacklogHealthQueryHandler(accessor.Context, dispatcher.Object, schedulingSettings.Object, generalSettings.Object, dateTimeProvider);
+        var handler = new GetTeamBacklogHealthQueryHandler(accessor.Context, dispatcher.Object, schedulingSettings.Object, generalSettings.Object, dateTimeProvider, new Wayd.Tests.Shared.TestingSystemCalendar(dateTimeProvider, "UTC"));
 
         // Act
         var result = await handler.Handle(

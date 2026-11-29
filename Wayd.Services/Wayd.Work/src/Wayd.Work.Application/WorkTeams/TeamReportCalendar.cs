@@ -4,7 +4,8 @@ namespace Wayd.Work.Application.WorkTeams;
 
 /// <summary>
 /// The days of the team a report is for, counted in the time zone of its operating model in effect on each
-/// day. A team of teams' report counts every team beneath it in the team of teams' own zone.
+/// day, or in the system time zone for a team that has never had one. A team of teams' report counts every team
+/// beneath it in the team of teams' own zone.
 /// </summary>
 /// <remarks>
 /// A day runs from <see cref="StartOf"/> that date up to <see cref="StartOf"/> the next, so a range starts in the
@@ -16,36 +17,48 @@ namespace Wayd.Work.Application.WorkTeams;
 public sealed class TeamReportCalendar
 {
     private readonly IReadOnlyList<(LocalDate Start, DateTimeZone Zone)> _periods;
+    private readonly DateTimeZone _fallback;
 
-    private TeamReportCalendar(IReadOnlyList<(LocalDate Start, DateTimeZone Zone)> periods)
+    private TeamReportCalendar(IReadOnlyList<(LocalDate Start, DateTimeZone Zone)> periods, DateTimeZone fallback)
     {
         _periods = periods;
+        _fallback = fallback;
     }
 
-    /// <summary>A calendar of UTC days, for a team with no operating model.</summary>
-    public static TeamReportCalendar Utc { get; } = new([]);
+    /// <summary>A calendar of UTC days with no operating model, for tests of what a calendar feeds.</summary>
+    internal static TeamReportCalendar Utc { get; } = new([], DateTimeZone.Utc);
 
     /// <summary>
-    /// The calendar of <paramref name="periods"/>; UTC days when there are none. A zone NodaTime does not know
-    /// reads as UTC.
+    /// The calendar of <paramref name="periods"/>; days in <paramref name="fallback"/> (the system time zone)
+    /// when there are none. A zone NodaTime does not know reads as <paramref name="fallback"/> too.
     /// </summary>
-    public static TeamReportCalendar From(IEnumerable<TeamTimeZonePeriod>? periods) =>
+    public static TeamReportCalendar From(IEnumerable<TeamTimeZonePeriod>? periods, DateTimeZone fallback) =>
         new([.. (periods ?? [])
             .OrderBy(p => p.Start)
-            .Select(p => (p.Start, DateTimeZoneProviders.Tzdb.GetZoneOrNull(p.TimeZone) ?? DateTimeZone.Utc))]);
+            .Select(p => (p.Start, DateTimeZoneProviders.Tzdb.GetZoneOrNull(p.TimeZone) ?? fallback))],
+            fallback);
 
-    /// <summary>Loads the calendar of the team or team of teams with <paramref name="teamId"/>.</summary>
-    public static async Task<TeamReportCalendar> Load(IDispatcher dispatcher, Guid teamId, CancellationToken cancellationToken) =>
-        From(await dispatcher.Send(new GetTeamTimeZoneHistoryQuery(teamId), cancellationToken));
+    /// <summary>
+    /// Loads the calendar of the team or team of teams with <paramref name="teamId"/>, falling back to the
+    /// system time zone for a team that has never had an operating model.
+    /// </summary>
+    public static async Task<TeamReportCalendar> Load(
+        IDispatcher dispatcher,
+        ISystemCalendar systemCalendar,
+        Guid teamId,
+        CancellationToken cancellationToken) =>
+        From(
+            await dispatcher.Send(new GetTeamTimeZoneHistoryQuery(teamId), cancellationToken),
+            await systemCalendar.Zone(cancellationToken));
 
     /// <summary>
     /// The zone in effect on <paramref name="date"/>. A date before the first operating model reads in that
-    /// model's zone.
+    /// model's zone; a team with none reads in the system time zone.
     /// </summary>
     public DateTimeZone ZoneOn(LocalDate date)
     {
         if (_periods.Count == 0)
-            return DateTimeZone.Utc;
+            return _fallback;
 
         var zone = _periods[0].Zone;
         foreach (var (start, periodZone) in _periods)

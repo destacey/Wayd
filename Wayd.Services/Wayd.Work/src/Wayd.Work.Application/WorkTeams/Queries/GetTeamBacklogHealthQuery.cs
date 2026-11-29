@@ -81,13 +81,15 @@ public sealed class GetTeamBacklogHealthQueryHandler(
     IDispatcher dispatcher,
     ISettings<SchedulingSettings> schedulingSettings,
     ISettings<GeneralSettings> generalSettings,
-    IDateTimeProvider dateTimeProvider) : IQueryHandler<GetTeamBacklogHealthQuery, Result<TeamBacklogHealthDto?>>
+    IDateTimeProvider dateTimeProvider,
+    ISystemCalendar systemCalendar) : IQueryHandler<GetTeamBacklogHealthQuery, Result<TeamBacklogHealthDto?>>
 {
     private readonly IWorkDbContext _workDbContext = workDbContext;
     private readonly IDispatcher _dispatcher = dispatcher;
     private readonly ISettings<SchedulingSettings> _schedulingSettings = schedulingSettings;
     private readonly ISettings<GeneralSettings> _generalSettings = generalSettings;
     private readonly IDateTimeProvider _dateTimeProvider = dateTimeProvider;
+    private readonly ISystemCalendar _systemCalendar = systemCalendar;
 
     public async Task<Result<TeamBacklogHealthDto?>> Handle(GetTeamBacklogHealthQuery request, CancellationToken cancellationToken)
     {
@@ -102,7 +104,7 @@ public sealed class GetTeamBacklogHealthQueryHandler(
             return Result.Success<TeamBacklogHealthDto?>(null);
 
         var now = _dateTimeProvider.Now;
-        var calendar = await TeamReportCalendar.Load(_dispatcher, team.Id, cancellationToken);
+        var calendar = await TeamReportCalendar.Load(_dispatcher, _systemCalendar, team.Id, cancellationToken);
         var today = calendar.DateOf(now);
         var (from, to) = TeamThroughputSampler.LookbackWindow(today, request.LookbackDays);
         var start = calendar.StartOf(from);

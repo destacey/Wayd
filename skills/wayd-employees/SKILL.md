@@ -70,6 +70,7 @@ Time away lowers an employee's availability to every team they are allocated to,
 | Direct reports                                        | `Employees_GetDirectReports`                                            |
 | Teams an employee belongs to                          | `Employees_GetTeamMemberships`                                          |
 | Work items assigned to an employee                    | `Employees_GetWorkItems` (backlog-level items; filter by status category or done window) |
+| An employee's cycle time over a date range            | `Employees_GetCycleTimeWorkItems` (done items with `cycleTime` in days; `from`/`to` are whole days in the system time zone, both or neither; `timeZone` says which) |
 | Create, update, delete an employee                    | `Employees_Create`, `Employees_Update`, `Employees_Delete`               |
 | Remove a synced record that is not a person           | `Employees_RemoveInvalid`                                               |
 | Time away                                             | `Employees_GetTimeAway`, `Employees_GetTimeAwayReasons`                 |

@@ -38,11 +38,12 @@ public sealed class GetTeamDependencyAnalysisQueryValidator : AbstractValidator<
 }
 
 /// <summary>Handles <see cref="GetTeamDependencyAnalysisQuery"/>.</summary>
-public sealed class GetTeamDependencyAnalysisQueryHandler(IWorkDbContext workDbContext, IDispatcher dispatcher)
+public sealed class GetTeamDependencyAnalysisQueryHandler(IWorkDbContext workDbContext, IDispatcher dispatcher, ISystemCalendar systemCalendar)
     : IQueryHandler<GetTeamDependencyAnalysisQuery, Result<TeamDependencyAnalysisDto?>>
 {
     private readonly IWorkDbContext _workDbContext = workDbContext;
     private readonly IDispatcher _dispatcher = dispatcher;
+    private readonly ISystemCalendar _systemCalendar = systemCalendar;
 
     /// <summary>
     /// Covers every team beneath a team of teams at any point in the range. Removed links and Intra-Team
@@ -72,7 +73,7 @@ public sealed class GetTeamDependencyAnalysisQueryHandler(IWorkDbContext workDbC
             .Select(t => t.Id)
             .ToHashSet();
 
-        var calendar = await TeamReportCalendar.Load(_dispatcher, team.Id, cancellationToken);
+        var calendar = await TeamReportCalendar.Load(_dispatcher, _systemCalendar, team.Id, cancellationToken);
         var start = calendar.StartOf(request.From);
         var end = calendar.StartOf(request.To.PlusDays(1));
         var scope = teamIds.ToArray();

@@ -9,6 +9,7 @@ import type {
   AddTeamMembershipRequest,
   CreateRiskRequest,
   CreateTeamRequest,
+  CycleTimeWorkItemsDto,
   DeactivateTeamRequest,
   DependencyDto,
   FunctionalOrganizationChartDto,
@@ -51,6 +52,7 @@ import type {
   TeamsGetRisksParams,
   TeamsGetSprintMetricsParams,
   TeamsGetTeamBacklogHealthParams,
+  TeamsGetTeamCycleTimeWorkItemsParams,
   TeamsGetTeamThroughputForecastParams,
   TeamsGetTeamWorkDistributionParams,
   TeamsGetTeamWorkItemsParams,
@@ -494,7 +496,7 @@ export const getTeamsGetTeamBacklogHealthUrl = (idOrCode: string,
 }
 
 /**
- * Returns `checks` — Runway, Net Flow and WIP Load measure the whole backlog; Stale, Old Proposed, Aging WIP, Missing Estimate, Oversized, No Parent, No Project, Unassigned Active, Carry-over, Closed Parent and Rank Inversion flag work items — each with an `outcome` (Assessed, Not Enough History, Not Applicable), a `grade` (Healthy, At Risk, Unhealthy; absent when not assessed), and a `value` (weeks, a ratio, active items per member, or the percent of in-scope work items flagged). `workItems` lists every open backlog work item in rank order with the `flags` that apply to it, and `thresholds` states the values it was graded with. Every threshold is optional and falls back to its default. Estimates (`totalEstimate`, `oversizedEstimate`, each work item's `estimate`) are in the team's current `sizingMethod` (StoryPoints, Effort or Size); a work item with no value in it is missing an estimate, and 0 is an estimate. For a team that sizes by Count, Missing Estimate and Oversized are Not Applicable. The history (`from` to `to`) ends yesterday, in whole days in the time zone of the team's operating model, returned as `timeZone`.
+ * Returns `checks` — Runway, Net Flow and WIP Load measure the whole backlog; Stale, Old Proposed, Aging WIP, Missing Estimate, Oversized, No Parent, No Project, Unassigned Active, Carry-over, Closed Parent and Rank Inversion flag work items — each with an `outcome` (Assessed, Not Enough History, Not Applicable), a `grade` (Healthy, At Risk, Unhealthy; absent when not assessed), and a `value` (weeks, a ratio, active items per member, or the percent of in-scope work items flagged). `workItems` lists every open backlog work item in rank order with the `flags` that apply to it, and `thresholds` states the values it was graded with. Every threshold is optional and falls back to its default. Estimates (`totalEstimate`, `oversizedEstimate`, each work item's `estimate`) are in the team's current `sizingMethod` (StoryPoints, Effort or Size); a work item with no value in it is missing an estimate, and 0 is an estimate. For a team that sizes by Count, Missing Estimate and Oversized are Not Applicable. The history (`from` to `to`) ends yesterday, in whole days in the time zone of the team's operating model, or the system time zone for a team with none, returned as `timeZone`.
  * @summary Grade a team's open backlog.
  */
 export const teamsGetTeamBacklogHealth = async (idOrCode: string,
@@ -527,7 +529,7 @@ export const getTeamsGetTeamWorkDistributionUrl = (idOrCode: string,
 }
 
 /**
- * Groups the Requirement-tier work items the team completed between `from` and `to` (yyyy-MM-dd, inclusive, max 366 days; whole days in the time zone of the team's operating model, returned as `timeZone`) by portfolio, program, project, strategic theme or work type. Measures: Count, or StoryPoints (only work done while the team sized in story points; unestimated items excluded or filled from the team average). Work with no project is its own group.
+ * Groups the Requirement-tier work items the team completed between `from` and `to` (yyyy-MM-dd, inclusive, max 366 days; whole days in the time zone of the team's operating model, or the system time zone for a team with none, returned as `timeZone`) by portfolio, program, project, strategic theme or work type. Measures: Count, or StoryPoints (only work done while the team sized in story points; unestimated items excluded or filled from the team average). Work with no project is its own group.
  * @summary Report where a team's completed work went.
  */
 export const teamsGetTeamWorkDistribution = async (idOrCode: string,
@@ -560,7 +562,7 @@ export const getTeamsGetDependencyAnalysisUrl = (idOrCode: string,
 }
 
 /**
- * Covers the work item dependencies, not removed, between `from` and `to` (yyyy-MM-dd, inclusive, max 731 days; whole days in the time zone of the team's operating model, returned as `timeZone`) where the team owns the predecessor (`source`) or the successor (`target`) and the other end belongs to another team or to none. One counts when it was created before the range ended and did not close before the range began; it closes when the predecessor is done, or when the predecessor is removed and the successor is done or removed too; a removed predecessor with an open successor stays open, since the successor needs work nobody will do. Closed dependencies report their health as `Closed`. Returns a `summary` (dependencies, created, closed, open at the end, teams involved, teams outside), `pairs` (predecessor team → successor team, most dependencies first), `periods` (7 days counted from `from` for ranges up to 31 days, 14 days up to 184, otherwise calendar months cut to the range; each with created, closed and open at its end) and the `dependencies` with their current state and health. Teams are the items' current teams. Returns 404 for an unknown team.
+ * Covers the work item dependencies, not removed, between `from` and `to` (yyyy-MM-dd, inclusive, max 731 days; whole days in the time zone of the team's operating model, or the system time zone for a team with none, returned as `timeZone`) where the team owns the predecessor (`source`) or the successor (`target`) and the other end belongs to another team or to none. One counts when it was created before the range ended and did not close before the range began; it closes when the predecessor is done, or when the predecessor is removed and the successor is done or removed too; a removed predecessor with an open successor stays open, since the successor needs work nobody will do. Closed dependencies report their health as `Closed`. Returns a `summary` (dependencies, created, closed, open at the end, teams involved, teams outside), `pairs` (predecessor team → successor team, most dependencies first), `periods` (7 days counted from `from` for ranges up to 31 days, 14 days up to 184, otherwise calendar months cut to the range; each with created, closed and open at its end) and the `dependencies` with their current state and health. Teams are the items' current teams. Returns 404 for an unknown team.
  * @summary Report where a team's cross-team dependencies ran over a date range.
  */
 export const teamsGetDependencyAnalysis = async (idOrCode: string,
@@ -788,6 +790,39 @@ export const teamsGetTeamWorkItems = async (idOrCode: string,
     params?: TeamsGetTeamWorkItemsParams, options?: Parameters<typeof apiFetch>[1]): Promise<WorkItemListDto[]> => {
 
   return apiFetch<WorkItemListDto[]>(getTeamsGetTeamWorkItemsUrl(idOrCode,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+export const getTeamsGetTeamCycleTimeWorkItemsUrl = (idOrCode: string,
+    params?: TeamsGetTeamCycleTimeWorkItemsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/organization/teams/${encodeURIComponent(String(idOrCode))}/cycle-time?${stringifiedParams}` : `/api/organization/teams/${encodeURIComponent(String(idOrCode))}/cycle-time`
+}
+
+/**
+ * Takes the team's UUID or `code`. Returns the team's Requirement-tier work items done between `from` and `to` (yyyy-MM-dd, inclusive; whole days in the time zone of the team's operating model, or the system time zone for a team with none, returned as `timeZone`), ordered by stack rank. Give both dates or neither: with neither, the range is the 90 days before today in that zone through today, and the response's `from` and `to` say which days it used. `to` must not be before `from` or after today in that zone. Each item's `cycleTime` is days from activated to done; an item never activated, or activated and done at the same moment, has none, and the Cycle Time report leaves it out. Returns 404 for an unknown team.
+ * @summary Get the work items a team completed over a date range, for its cycle time report.
+ */
+export const teamsGetTeamCycleTimeWorkItems = async (idOrCode: string,
+    params?: TeamsGetTeamCycleTimeWorkItemsParams, options?: Parameters<typeof apiFetch>[1]): Promise<CycleTimeWorkItemsDto> => {
+
+  return apiFetch<CycleTimeWorkItemsDto>(getTeamsGetTeamCycleTimeWorkItemsUrl(idOrCode,params),
   {
     ...options,
     method: 'GET'

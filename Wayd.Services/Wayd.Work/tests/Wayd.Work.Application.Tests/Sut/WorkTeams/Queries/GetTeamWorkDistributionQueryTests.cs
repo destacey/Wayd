@@ -28,6 +28,9 @@ public sealed class GetTeamWorkDistributionQueryTests : IDisposable
 
     private readonly FakeWorkDbContext _context = new();
     private readonly Mock<IDispatcher> _dispatcher = new();
+
+    // UTC unless a test changes it, so a team with no operating model keeps the window's edges on UTC days.
+    private readonly TestingSystemCalendar _systemCalendar = new(new TestingDateTimeProvider(new DateTime(2026, 11, 29, 12, 0, 0, DateTimeKind.Utc)), "UTC");
     private readonly Workspace _workspace = new WorkspaceFaker().AsExternal().WithKey(new WorkspaceKey("TEST")).Generate();
     private readonly WorkType _story = new WorkTypeFaker().AsStory().Generate();
     private readonly WorkType _feature = new WorkTypeFaker().AsFeature().Generate();
@@ -59,7 +62,7 @@ public sealed class GetTeamWorkDistributionQueryTests : IDisposable
 
     public void Dispose() => _context.Dispose();
 
-    private GetTeamWorkDistributionQueryHandler Handler() => new(_context, _dispatcher.Object);
+    private GetTeamWorkDistributionQueryHandler Handler() => new(_context, _dispatcher.Object, _systemCalendar);
 
     private GetTeamWorkDistributionQuery Query(Guid? teamId = null) => new(teamId ?? _team.Id, From, To, ItemsByProject);
 
@@ -134,6 +137,23 @@ public sealed class GetTeamWorkDistributionQueryTests : IDisposable
         distribution.TimeZone.Should().Be("America/New_York");
         distribution.Summary.ItemsCompleted.Should().Be(1);
         distribution.Periods[^1].Items.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Handle_TeamWithNoOperatingModel_CountsTheRangeInTheSystemTimeZone()
+    {
+        // Arrange — Chicago is on UTC−5:00, so its September 30th ends at 05:00 UTC on October 1st
+        _systemCalendar.TimeZone = "America/Chicago";
+        AddItem(done: Instant.FromUtc(2026, 10, 1, 4, 0));
+        AddItem(done: Instant.FromUtc(2026, 7, 1, 4, 0));
+
+        // Act
+        var result = await Handler().Handle(Query(), TestContext.Current.CancellationToken);
+
+        // Assert
+        var distribution = result.Value!;
+        distribution.TimeZone.Should().Be("America/Chicago");
+        distribution.Summary.ItemsCompleted.Should().Be(1);
     }
 
     [Fact]

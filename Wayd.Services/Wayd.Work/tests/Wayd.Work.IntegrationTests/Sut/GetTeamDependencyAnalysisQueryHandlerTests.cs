@@ -42,7 +42,10 @@ public sealed class GetTeamDependencyAnalysisQueryHandlerTests(SqlServerDbContex
                 []));
 
         await using var context = _fixture.CreateContext();
-        var handler = new GetTeamDependencyAnalysisQueryHandler(context, dispatcher.Object);
+        var handler = new GetTeamDependencyAnalysisQueryHandler(
+            context,
+            dispatcher.Object,
+            new Wayd.Tests.Shared.TestingSystemCalendar(Mock.Of<IDateTimeProvider>(p => p.Now == SqlServerDbContextFixture.FixedNow), "UTC"));
 
         var result = await handler.Handle(new GetTeamDependencyAnalysisQuery(rootId, From, To), Ct);
 

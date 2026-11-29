@@ -100,7 +100,7 @@ public sealed class DependencyAnalysisCalculatorTests
     public void Calculate_CountsTheRangeAndPeriodsInTheCalendarsTimeZone()
     {
         // Arrange
-        var tokyo = TeamReportCalendar.From([new TeamTimeZonePeriod(new LocalDate(2026, 1, 1), null, "Asia/Tokyo")]);
+        var tokyo = TeamReportCalendar.From([new TeamTimeZonePeriod(new LocalDate(2026, 1, 1), null, "Asia/Tokyo")], DateTimeZone.Utc);
         // 01:00 on July 1st in Tokyo, still June 30th in UTC.
         var createdOnTheFirstTokyoDay = Dependency(Payments, Mobile, Instant.FromUtc(2026, 6, 30, 16, 0));
         // 01:00 on September 29th in Tokyo, after the range there although inside it in UTC.

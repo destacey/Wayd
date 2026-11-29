@@ -6,15 +6,18 @@ import {
   employeesDelete,
   employeesGetDirectReports,
   employeesGetEmployee,
+  employeesGetEmployeeCycleTimeWorkItems,
   employeesGetEmployeeWorkItems,
   employeesGetList,
 } from '@/src/services/api/employees'
 import {
+  CycleTimeWorkItemsDto,
   EmployeeDetailsDto,
   EmployeeListDto,
   WorkItemListDto,
   StatusCategory,
 } from '@/src/services/api/wayd.schemas'
+import type { CalendarDate } from '@/src/utils'
 
 export const employeeApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
@@ -117,6 +120,36 @@ export const employeeApi = apiSlice.injectEndpoints({
         },
       ],
     }),
+    getEmployeeCycleTimeWorkItems: builder.query<
+      CycleTimeWorkItemsDto,
+      {
+        employeeId: string
+        /** First day, in the system time zone; with `to` left out too, the API picks the default range. */
+        from?: CalendarDate
+        /** Last day, included, in the system time zone. */
+        to?: CalendarDate
+      }
+    >({
+      queryFn: async ({ employeeId, from, to }) => {
+        try {
+          const data = await employeesGetEmployeeCycleTimeWorkItems(
+            employeeId,
+            { from, to },
+          )
+          return { data }
+        } catch (error) {
+          console.error('API Error:', error)
+          return { error }
+        }
+      },
+      providesTags: (result, error, arg) => [
+        QueryTags.EmployeeWorkItems,
+        {
+          type: QueryTags.EmployeeWorkItems,
+          id: `${arg.employeeId}-cycle-time-${arg.from ?? ''}-${arg.to ?? ''}`,
+        },
+      ],
+    }),
     getEmployeeOptions: builder.query<BaseOptionType[], boolean | undefined>({
       queryFn: async (includeInactive) => {
         try {
@@ -160,6 +193,7 @@ export const {
   useGetEmployeeByIdQuery,
   useGetDirectReportsQuery,
   useGetEmployeeWorkItemsQuery,
+  useGetEmployeeCycleTimeWorkItemsQuery,
   useGetEmployeeOptionsQuery,
   useDeleteEmployeeMutation,
 } = employeeApi

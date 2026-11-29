@@ -269,15 +269,13 @@ Wayd reads a calendar day in the system time zone wherever no team's own time zo
 - the day a portfolio is activated or closed, and the default start, change and end date of a product dependency;
 - which project tasks are overdue or due this week;
 - the days the work item progress charts count, and the day a KPI measurement is taken on;
+- the **Done** date range of the [cycle time report](../work-management/cycle-time-report.mdx) on an employee's page, and the days of a team's reports (cycle time, backlog health, work distribution and dependency analysis) when the team has no operating model;
 - new teams and teams of teams start with it, unless a team's parent team of teams suggests its own zone;
 - a sprint whose team is not mapped to a Wayd team follows its planned days in it;
 - the day an employee is deactivated, which ends their allocations, is that day in it;
 - a version or package date sent through the API without a time is read as a day in it.
 
-Two features still read days in UTC, so a completion near midnight can fall on the neighbouring day:
-
-- [delivery forecasts](../work-management/delivery-forecasting.mdx) count completed work by UTC day;
-- the [cycle time report](../work-management/cycle-time-report.mdx)'s **Done From** date starts at midnight UTC.
+One feature still reads days in UTC, so a completion near midnight can fall on the neighbouring day: [delivery forecasts](../work-management/delivery-forecasting.mdx) count completed work by UTC day.
 
 A team's own time zone, on its [operating model](../organizations/index.mdx#operating-model), always wins for that team. Changing the system time zone does not change any existing team, and dates already saved keep the day they were saved as, but it moves **today** for every rule above at once, so saving a different zone asks you to confirm. Other Wayd servers in the same deployment pick up the change within five minutes.
 

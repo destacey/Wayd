@@ -54,13 +54,15 @@ The calculation rules, filters, chart, and grid behavior are the same for both s
 
 The report has three controls.
 
-### Done From
+### Done
 
-Filters work items completed on or after the selected date.
+Filters work items completed within the selected date range. Both days are included in full.
 
-- Default: 90 days ago
-- Presets: 30, 60, 90, 120, or 180 days
-- Dates are interpreted from the beginning of the day in UTC, not the [system time zone](../settings/index.mdx)
+- Default: the last 90 days, ending today
+- Presets: the last 30, 60, 90, 120, or 180 days, each ending today
+- The end date can't be before the start date or after today
+- Days are counted in the team's time zone, from its [operating model](../organizations/index.mdx#operating-model) in effect on the last day of the range. A team with no operating model, and the employee report, count in the [system time zone](../settings/index.mdx); an employee has no time zone of their own.
+- A note under the grid names the time zone the report used
 
 ### Percentile
 

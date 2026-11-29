@@ -27,7 +27,7 @@ A team carries three identifiers, and each tool accepts a specific one:
 | ---------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`       | UUID         | Every `Teams_*` tool that takes a team except `Teams_GetTeam`; most take only the UUID |
 | `key`      | integer      | `Teams_GetTeam` (its parameter is named `id` but takes the integer `key`), `Teams_GetActivities` |
-| `code`     | short string | `Teams_GetBacklog`, `Teams_GetWorkItems`, `Teams_GetBacklogHealth`, `Teams_GetThroughputForecast`, `Teams_GetTeamWorkDistribution`, `Teams_GetDependencyAnalysis` (each also takes the UUID) |
+| `code`     | short string | `Teams_GetBacklog`, `Teams_GetWorkItems`, `Teams_GetBacklogHealth`, `Teams_GetThroughputForecast`, `Teams_GetTeamWorkDistribution`, `Teams_GetDependencyAnalysis`, `Teams_GetCycleTimeWorkItems` (each also takes the UUID) |
 
 Resolve a team name with `Teams_GetTeams`, which returns all three (active teams only unless `includeInactive: true`). A team of teams has the same three; resolve it with `TeamsOfTeams_GetList`. `TeamsOfTeams_GetTeamOfTeams` takes the integer `key`, `TeamsOfTeams_GetActivities` the key or UUID, `TeamsOfTeams_GetWorkDistribution` and `TeamsOfTeams_GetDependencyAnalysis` the UUID or code, and every other `TeamsOfTeams_*` tool the UUID. Most `Teams_*` tools given a team of teams' id answer 404 or an empty list rather than naming the mix-up, so check which kind a record is (`type` in the lists) and use the `TeamsOfTeams_*` tool.
 
@@ -47,6 +47,7 @@ Planning Interval tools take the same UUID `id` as their `teamId`; a team has no
 | --- | --- | --- |
 | The open backlog in rank order | `Teams_GetBacklog` | Requirement-tier items in a Proposed or Active status category, each with its 1-based `rank` |
 | Work items, by status category or done date | `Teams_GetWorkItems` | `statusCategories` (Proposed, Active, Done, Removed); `doneFrom`/`doneTo` keep only items done in that window |
+| Cycle time over a date range | `Teams_GetCycleTimeWorkItems` | Done items, each with `cycleTime` in days; `from`/`to` are whole days in the team's time zone (both or neither; neither is the last 90 days), and `timeZone` says which. Report the zone with the dates |
 | Open dependencies | `Teams_GetDependencies` | Links where the team owns either end and the predecessor (`source`) is not done |
 | Every sprint | `Teams_GetSprints` | Each with its `state` (Future, Active, Completed) |
 | The sprint in progress | `Teams_GetActiveSprint` | No sprint in progress answers 404: report "no active sprint", not a failure |

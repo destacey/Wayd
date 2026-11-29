@@ -43,7 +43,11 @@ type DependencyAnalysisView = 'where' | 'pairs' | 'time'
 /** Two years with room for a leap day, both ends inclusive; the API rejects longer ranges. */
 const MAX_RANGE_DAYS = 731
 
-/** Today in the team's time zone, as a picker value; in UTC without one, as the API counts it. */
+/**
+ * Today in `timeZone`, as a picker value. Without one, UTC stands in for the
+ * system time zone the API uses, which the client cannot read, until a report
+ * names it.
+ */
 const todayFor = (timeZone: string | undefined) =>
   parseCalendarDate(todayInZone(timeZone ?? 'UTC'))
 
@@ -95,7 +99,10 @@ export interface DependencyAnalysisReportViewProps {
   onRangeChange: (range: [Dayjs, Dayjs]) => void
   /** A team of teams covers every team beneath it and draws a wheel; a team draws its partners. */
   isTeamOfTeams: boolean
-  /** The team's time zone, which decides what today is; UTC when absent. */
+  /**
+   * The team's time zone, which decides what today is until the report says
+   * which zone it used (the system time zone for a team without one).
+   */
   timeZone?: string
 }
 
@@ -113,6 +120,7 @@ export const DependencyAnalysisReportView: FC<
 }) => {
   const [view, setView] = useState<DependencyAnalysisView>('where')
   const [onlyRemoved, setOnlyRemoved] = useState(false)
+  const zone = analysis?.timeZone ?? timeZone
   const summary = analysis?.summary
   // The checkbox is hidden when there are none, so the filter must not apply then either.
   const filterRemoved = onlyRemoved && !!summary?.predecessorRemoved
@@ -203,10 +211,10 @@ export const DependencyAnalysisReportView: FC<
           aria-label="Date range"
           allowClear={false}
           value={range}
-          presets={rangePresets(timeZone)}
+          presets={rangePresets(zone)}
           // Once one end is picked, the other can be at most two years away, as the API allows.
           disabledDate={(date, { from }) =>
-            date.isAfter(todayFor(timeZone), 'day') ||
+            date.isAfter(todayFor(zone), 'day') ||
             (!!from && Math.abs(date.diff(from, 'day')) + 1 > MAX_RANGE_DAYS)
           }
           onChange={(value) => {

@@ -329,7 +329,7 @@ export const getWorkspacesSearchWorkItemsUrl = (params?: WorkspacesSearchWorkIte
 }
 
 /**
- * Searches every workspace: `query` matches part of a work item's key, its parent's key, or its title (a word prefix when full-text search is available). Returns at most `top` work items (default 50) in key order. `tier` keeps only work items whose type is in that tier (`Portfolio` finds the epics and features a project can be linked to), and is applied before `top`. Each result's `workspace` key and `key` are what the other work item tools take.
+ * Searches every workspace: `query` (at most 256 characters) matches part of a work item's key, its parent's key, or its title (a word prefix when full-text search is available). Returns at most `top` work items (default 50, 1 to 500) in key order. `tier` keeps only work items whose type is in that tier (`Portfolio` finds the epics and features a project can be linked to), and is applied before `top`. Each result's `workspace` key and `key` are what the other work item tools take.
  * @summary Search for a work item using its key or title.
  */
 export const workspacesSearchWorkItems = async (params?: WorkspacesSearchWorkItemsParams, options?: Parameters<typeof apiFetch>[1]): Promise<WorkItemListDto[]> => {

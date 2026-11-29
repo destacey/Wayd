@@ -1,22 +1,60 @@
 ﻿using Wayd.Common.Application.Search;
 using Wayd.Common.Application.Search.Dtos;
+using Wayd.Common.Domain.Authorization;
 using Wayd.Common.Domain.Enums.Planning;
 using Wayd.Planning.Application.Roadmaps;
 using Wayd.Planning.Domain.Models.Roadmaps;
 
 namespace Wayd.Planning.Application.Search;
 
+/// <summary>
+/// Searches planning intervals, their iterations, teams and objectives, sprints and roadmaps for global search,
+/// each only for a caller who may view it.
+/// </summary>
 public sealed class SearchPlanningForGlobalSearchQueryHandler(IPlanningDbContext planningDbContext, ISystemCalendar systemCalendar, ICurrentPrincipal currentPrincipal)
     : IQueryHandler<SearchPlanningForGlobalSearchQuery, ServiceSearchResponse>
 {
+    private readonly IPlanningDbContext _planningDbContext = planningDbContext;
+    private readonly ISystemCalendar _systemCalendar = systemCalendar;
+    private readonly ICurrentPrincipal _currentPrincipal = currentPrincipal;
+
+    /// <summary>Returns a category for each kind of record the caller may view.</summary>
+    /// <remarks>
+    /// A planning interval's iterations and teams are read through the planning interval's own endpoints, so the
+    /// Planning Intervals permission covers all three.
+    /// </remarks>
     public async Task<ServiceSearchResponse> Handle(SearchPlanningForGlobalSearchQuery request, CancellationToken cancellationToken)
     {
         var term = request.Request.SearchTerm;
         var max = request.Request.MaxResultsPerCategory;
         var categories = new List<GlobalSearchCategoryDto>();
 
-        // Planning Intervals
-        var piQuery = planningDbContext.PlanningIntervals
+        var canViewPlanningIntervals = await _currentPrincipal.CanSearch(ApplicationResource.PlanningIntervals, cancellationToken);
+
+        if (canViewPlanningIntervals)
+        {
+            categories.Add(await SearchPlanningIntervals(term, max, cancellationToken));
+            categories.Add(await SearchPlanningIntervalIterations(term, max, cancellationToken));
+        }
+
+        if (await _currentPrincipal.CanSearch(ApplicationResource.Iterations, cancellationToken))
+            categories.Add(await SearchSprints(term, max, cancellationToken));
+
+        if (canViewPlanningIntervals)
+            categories.Add(await SearchPlanningIntervalTeams(term, max, cancellationToken));
+
+        if (await _currentPrincipal.CanSearch(ApplicationResource.Roadmaps, cancellationToken))
+            categories.Add(await SearchRoadmaps(term, max, cancellationToken));
+
+        if (await _currentPrincipal.CanSearch(ApplicationResource.PlanningIntervalObjectives, cancellationToken))
+            categories.Add(await SearchObjectives(term, max, cancellationToken));
+
+        return new ServiceSearchResponse { Categories = categories };
+    }
+
+    private async Task<GlobalSearchCategoryDto> SearchPlanningIntervals(string term, int max, CancellationToken cancellationToken)
+    {
+        var piQuery = _planningDbContext.PlanningIntervals
             .Where(pi => pi.Name.Contains(term));
 
         var piCount = await piQuery.CountAsync(cancellationToken);
@@ -32,16 +70,18 @@ public sealed class SearchPlanningForGlobalSearchQueryHandler(IPlanningDbContext
             .Take(max)
             .ToListAsync(cancellationToken);
 
-        categories.Add(new GlobalSearchCategoryDto
+        return new GlobalSearchCategoryDto
         {
             Name = "Planning Intervals",
             Slug = "planning-intervals",
             Items = pis,
             TotalCount = piCount
-        });
+        };
+    }
 
-        // PI Iterations
-        var iterationQuery = planningDbContext.PlanningIntervals
+    private async Task<GlobalSearchCategoryDto> SearchPlanningIntervalIterations(string term, int max, CancellationToken cancellationToken)
+    {
+        var iterationQuery = _planningDbContext.PlanningIntervals
             .SelectMany(pi => pi.Iterations, (pi, iter) => new { pi, iter })
             .Where(x => x.iter.Name.Contains(term));
 
@@ -60,16 +100,18 @@ public sealed class SearchPlanningForGlobalSearchQueryHandler(IPlanningDbContext
             .Take(max)
             .ToListAsync(cancellationToken);
 
-        categories.Add(new GlobalSearchCategoryDto
+        return new GlobalSearchCategoryDto
         {
             Name = "PI Iterations",
             Slug = "pi-iterations",
             Items = iterations,
             TotalCount = iterationCount
-        });
+        };
+    }
 
-        // Sprints
-        var sprintQuery = planningDbContext.PlanningSprints
+    private async Task<GlobalSearchCategoryDto> SearchSprints(string term, int max, CancellationToken cancellationToken)
+    {
+        var sprintQuery = _planningDbContext.PlanningSprints
             .Where(i => i.Type == IterationType.Sprint && i.Name.Contains(term));
 
         var sprintCount = await sprintQuery.CountAsync(cancellationToken);
@@ -86,20 +128,22 @@ public sealed class SearchPlanningForGlobalSearchQueryHandler(IPlanningDbContext
             .Take(max)
             .ToListAsync(cancellationToken);
 
-        categories.Add(new GlobalSearchCategoryDto
+        return new GlobalSearchCategoryDto
         {
             Name = "Sprints",
             Slug = "sprints",
             Items = sprints,
             TotalCount = sprintCount
-        });
+        };
+    }
 
-        // PI Teams
-        var piTeamQuery = planningDbContext.PlanningIntervals
+    private async Task<GlobalSearchCategoryDto> SearchPlanningIntervalTeams(string term, int max, CancellationToken cancellationToken)
+    {
+        var piTeamQuery = _planningDbContext.PlanningIntervals
             .SelectMany(pi => pi.Teams, (pi, pit) => new { pi, pit.Team })
             .Where(x => x.Team.Name.Contains(term) || ((string)x.Team.Code).Contains(term));
 
-        var today = await systemCalendar.Today(cancellationToken);
+        var today = await _systemCalendar.Today(cancellationToken);
 
         var piTeamCount = await piTeamQuery.CountAsync(cancellationToken);
         var piTeams = await piTeamQuery
@@ -118,19 +162,21 @@ public sealed class SearchPlanningForGlobalSearchQueryHandler(IPlanningDbContext
             .Take(max)
             .ToListAsync(cancellationToken);
 
-        categories.Add(new GlobalSearchCategoryDto
+        return new GlobalSearchCategoryDto
         {
             Name = "PI Teams",
             Slug = "pi-teams",
             Items = piTeams,
             TotalCount = piTeamCount
-        });
+        };
+    }
 
-        // Roadmaps the caller can see: public ones, those they own, and all of them for a Roadmaps administrator.
-        var roadmapReader = await currentPrincipal.ResolveRoadmapReader(cancellationToken);
-        var visibleRoadmaps = planningDbContext.Roadmaps.Where(roadmapReader.Filter);
-
-        var roadmapQuery = visibleRoadmaps
+    /// <summary>The roadmaps the caller can see: public ones, those they own, and all of them for a Roadmaps administrator.</summary>
+    private async Task<GlobalSearchCategoryDto> SearchRoadmaps(string term, int max, CancellationToken cancellationToken)
+    {
+        var roadmapReader = await _currentPrincipal.ResolveRoadmapReader(cancellationToken);
+        var roadmapQuery = _planningDbContext.Roadmaps
+            .Where(roadmapReader.Filter)
             .Where(r => r.Name.Contains(term));
 
         var roadmapCount = await roadmapQuery.CountAsync(cancellationToken);
@@ -146,16 +192,18 @@ public sealed class SearchPlanningForGlobalSearchQueryHandler(IPlanningDbContext
             .Take(max)
             .ToListAsync(cancellationToken);
 
-        categories.Add(new GlobalSearchCategoryDto
+        return new GlobalSearchCategoryDto
         {
             Name = "Roadmaps",
             Slug = "roadmaps",
             Items = roadmaps,
             TotalCount = roadmapCount
-        });
+        };
+    }
 
-        // PI Objectives
-        var objectiveQuery = planningDbContext.PlanningIntervals
+    private async Task<GlobalSearchCategoryDto> SearchObjectives(string term, int max, CancellationToken cancellationToken)
+    {
+        var objectiveQuery = _planningDbContext.PlanningIntervals
             .SelectMany(pi => pi.Objectives, (pi, o) => new { pi, o })
             .Where(x => x.o.Name.Contains(term));
 
@@ -173,14 +221,12 @@ public sealed class SearchPlanningForGlobalSearchQueryHandler(IPlanningDbContext
             .Take(max)
             .ToListAsync(cancellationToken);
 
-        categories.Add(new GlobalSearchCategoryDto
+        return new GlobalSearchCategoryDto
         {
             Name = "PI Objectives",
             Slug = "pi-objectives",
             Items = objectives,
             TotalCount = objectiveCount
-        });
-
-        return new ServiceSearchResponse { Categories = categories };
+        };
     }
 }

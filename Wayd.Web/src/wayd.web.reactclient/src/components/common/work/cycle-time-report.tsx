@@ -7,6 +7,7 @@ import {
   Flex,
   InputNumber,
   Select,
+  Skeleton,
   Space,
   Tooltip,
   Typography,
@@ -167,25 +168,28 @@ const CycleTimeReportContent: FC<CycleTimeReportContentProps> = ({
             >
               <Text>Done:</Text>
             </Tooltip>
-            <RangePicker
-              value={
-                shownRange && [
-                  parseCalendarDate(shownRange[0]),
-                  parseCalendarDate(shownRange[1]),
-                ]
-              }
-              onChange={(dates) => {
-                const [start, end] = dates ?? []
-                if (start && end)
-                  setPickedRange([toCalendarDate(start), toCalendarDate(end)])
-              }}
-              // Waits for the first range the API chose, unless that load failed.
-              disabled={!report && !error}
-              disabledDate={(date) => isAfterToday(date, today)}
-              presets={donePresets}
-              format="YYYY-MM-DD"
-              allowClear={false}
-            />
+            {/* Waits for the first range the API chose, unless that load failed. */}
+            {shownRange || error ? (
+              <RangePicker
+                value={
+                  shownRange && [
+                    parseCalendarDate(shownRange[0]),
+                    parseCalendarDate(shownRange[1]),
+                  ]
+                }
+                onChange={(dates) => {
+                  const [start, end] = dates ?? []
+                  if (start && end)
+                    setPickedRange([toCalendarDate(start), toCalendarDate(end)])
+                }}
+                disabledDate={(date) => isAfterToday(date, today)}
+                presets={donePresets}
+                format="YYYY-MM-DD"
+                allowClear={false}
+              />
+            ) : (
+              <Skeleton.Input active />
+            )}
           </Space>
           <Space>
             <Tooltip title="Percentage of work items included in the calculation after outliers are removed.">

@@ -2,6 +2,8 @@
 
 A project needs an assigned lifecycle before it can hold tasks.
 
+**Permissions.** Creating, deleting, moving and linking tasks, adding or removing dependencies, and changing any field but status and progress need the permission to update projects and delivery leadership on the project (see SKILL.md). A task's assignees need only the permission to change that task's `statusId` and `progress`, and the call is refused if it changes anything else, so patch just those two.
+
 ## Creating a task
 
 1. Resolve `typeId`, `statusId`, and `priorityId` with `Tasks_GetTaskTypes`, `Tasks_GetTaskStatuses`, and `Tasks_GetTaskPriorities` (in parallel).

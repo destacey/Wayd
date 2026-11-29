@@ -47,7 +47,7 @@ public sealed class ProjectDeliverableTaskPersistenceTests
             .SingleAsync(p => p.Id == plan.ProjectId, ct);
 
         // Act
-        var result = project.SetDeliverableTasks(plan.PortalId, named);
+        var result = project.SetDeliverableTasks(PpmActor.System, ProjectAncestryRoles.None, plan.PortalId, named);
         await context.SaveChangesAsync(ct);
 
         // Assert
@@ -76,7 +76,7 @@ public sealed class ProjectDeliverableTaskPersistenceTests
             .SingleAsync(p => p.Id == plan.ProjectId, ct);
 
         // Act
-        var result = project.SetTaskDeliverables(plan.BuildId, named);
+        var result = project.SetTaskDeliverables(PpmActor.System, ProjectAncestryRoles.None, plan.BuildId, named);
         await context.SaveChangesAsync(ct);
 
         // Assert
@@ -100,7 +100,7 @@ public sealed class ProjectDeliverableTaskPersistenceTests
             .SingleAsync(p => p.Id == plan.ProjectId, ct);
 
         // Act
-        project.DeleteTask(plan.DesignId).IsSuccess.Should().BeTrue();
+        project.DeleteTask(PpmActor.System, ProjectAncestryRoles.None, plan.DesignId).IsSuccess.Should().BeTrue();
         await context.SaveChangesAsync(ct);
 
         // Assert

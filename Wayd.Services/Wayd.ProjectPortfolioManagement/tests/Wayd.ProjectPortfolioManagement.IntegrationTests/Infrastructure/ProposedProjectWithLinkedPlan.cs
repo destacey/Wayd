@@ -46,14 +46,14 @@ public sealed record ProposedProjectWithLinkedPlan(
         var reports = project.AddDeliverable(PpmActor.System, ProjectAncestryRoles.None, "Reports", null, null, null, null,
             seed.Statuses[ProjectDeliverableStatusAlias.NotStarted], SqlServerDbContextFixture.FixedNow).Value;
 
-        ProjectTask Create(int number, string name, decimal progress) => project.CreateTask(number, name, null, ProjectTaskType.Task,
+        ProjectTask Create(int number, string name, decimal progress) => project.CreateTask(PpmActor.System, ProjectAncestryRoles.None, number, name, null, ProjectTaskType.Task,
             Domain.Enums.TaskStatus.NotStarted, TaskPriority.Medium, new Progress(progress), stageId, null, null, null, null).Value;
         var design = Create(1, "Design", 0m);
         var build = Create(2, "Build", 100m);
         var test = Create(3, "Test", 0m);
 
-        project.SetDeliverableTasks(seed.DeliverableId, [design.Id, build.Id]).IsSuccess.Should().BeTrue();
-        project.SetDeliverableTasks(reports.Id, [build.Id]).IsSuccess.Should().BeTrue();
+        project.SetDeliverableTasks(PpmActor.System, ProjectAncestryRoles.None, seed.DeliverableId, [design.Id, build.Id]).IsSuccess.Should().BeTrue();
+        project.SetDeliverableTasks(PpmActor.System, ProjectAncestryRoles.None, reports.Id, [build.Id]).IsSuccess.Should().BeTrue();
         await context.SaveChangesAsync(cancellationToken);
 
         return new ProposedProjectWithLinkedPlan(seed.ProjectId, project.Key.Value, seed.EmployeeId, seed.DeliverableId, reports.Id, design.Id, build.Id, test.Id);

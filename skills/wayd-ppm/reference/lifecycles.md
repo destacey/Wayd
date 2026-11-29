@@ -31,7 +31,7 @@ Use `Projects_PatchStage` for a partial change (see [tasks.md](tasks.md)). To re
 2. Send back every field: `description` (required), `status` = `status.id` (a task status id from `Tasks_GetTaskStatuses`), `plannedStart` and `plannedEnd` = `start` and `end` (both or neither), `progress`, and `assigneeIds` = every `assignees[].id`.
 3. Change only what the user asked for. An omitted date is cleared, an omitted progress becomes 0, and an omitted or empty `assigneeIds` removes every assignee.
 
-A stage's dates must cover its dated top-level tasks. Its name comes from the lifecycle and cannot be changed. Stage updates check the project update permission only.
+A stage's dates must cover its dated top-level tasks. Its name comes from the lifecycle and cannot be changed. Stage updates need the project update permission and delivery leadership on the project.
 
 ## Lifecycle templates
 

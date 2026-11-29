@@ -1,4 +1,7 @@
 using FluentAssertions;
+using Moq;
+using Wayd.Common.Application.Interfaces;
+using Wayd.ProjectPortfolioManagement.Application.Common;
 using NodaTime;
 using NodaTime.Extensions;
 using NodaTime.Testing;
@@ -22,13 +25,29 @@ public sealed class SetProjectDeliverableTasksCommandHandlerTests : IDisposable
     private readonly FakeProjectPortfolioManagementDbContext _dbContext = new();
     private readonly TestingDateTimeProvider _dateTimeProvider = new(new FakeClock(Instant.FromUtc(2026, 5, 1, 0, 0)));
     private readonly SetProjectDeliverableTasksCommandHandler _handler;
+    private readonly Mock<ICurrentPrincipal> _currentPrincipal = new();
+    private readonly Mock<ICurrentUser> _currentUser = new();
 
     public SetProjectDeliverableTasksCommandHandlerTests()
     {
-        _handler = new SetProjectDeliverableTasksCommandHandler(_dbContext);
+        _currentUser.Setup(u => u.GetUserId()).Returns("user-1");
+        _currentPrincipal
+            .Setup(p => p.GetEmployeeId(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Guid.NewGuid());
+        // Authorized through the administrator grant unless a test takes it away.
+        _currentPrincipal
+            .Setup(p => p.HasPermission(PpmAuthorizationExtensions.PpmAdministratorPermission, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        _handler = new SetProjectDeliverableTasksCommandHandler(_dbContext, _currentPrincipal.Object, _currentUser.Object);
     }
 
     public void Dispose() => _dbContext.Dispose();
+
+    /// <summary>The caller has a linked employee but no role on the project and no administrator grant.</summary>
+    private void CallerLeadsNothing() =>
+        _currentPrincipal
+            .Setup(p => p.HasPermission(PpmAuthorizationExtensions.PpmAdministratorPermission, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
 
     /// <summary>A proposed project with a deliverable and two plan tasks, none linked.</summary>
     private (Project Project, ProjectDeliverable Deliverable, ProjectTask Design, ProjectTask Build) ProjectWithPlan()
@@ -42,7 +61,7 @@ public sealed class SetProjectDeliverableTasksCommandHandlerTests : IDisposable
         var deliverable = project.AddDeliverable(PpmActor.System, ProjectAncestryRoles.None, "Portal", null, null, null, null,
             workflow.Ref(ProjectDeliverableStatusAlias.NotStarted), _dateTimeProvider.Now).Value;
 
-        ProjectTask Create(int number, string name) => project.CreateTask(number, name, null, ProjectTaskType.Task,
+        ProjectTask Create(int number, string name) => project.CreateTask(PpmActor.System, ProjectAncestryRoles.None, number, name, null, ProjectTaskType.Task,
             TaskStatus.NotStarted, TaskPriority.Medium, new Progress(0m), stageId, null, null, null, null).Value;
         var design = Create(1, "Design");
         var build = Create(2, "Build");
@@ -66,9 +85,26 @@ public sealed class SetProjectDeliverableTasksCommandHandlerTests : IDisposable
         // Assert
         result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
         deliverable.TaskLinks.Select(l => l.ProjectTaskId).Should().BeEquivalentTo([design.Id, build.Id]);
-        project.Revision.Should().Be(revision, "linking is plan work and does not advance the revision");
+        project.Revision.Should().Be(revision, "links belong to the plan, not the project record");
         project.DomainEvents.Should().BeEmpty();
         _dbContext.SaveChangesCallCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRefuseAndSaveNothing_WhenTheCallerDoesNotLeadTheProject()
+    {
+        // Arrange
+        var (project, deliverable, design, _) = ProjectWithPlan();
+        CallerLeadsNothing();
+
+        // Act
+        var result = await _handler.Handle(new SetProjectDeliverableTasksCommand(project.Id, deliverable.Id, [design.Id]),
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        deliverable.TaskLinks.Should().BeEmpty();
+        _dbContext.SaveChangesCallCount.Should().Be(0);
     }
 
     [Fact]
@@ -76,7 +112,7 @@ public sealed class SetProjectDeliverableTasksCommandHandlerTests : IDisposable
     {
         // Arrange
         var (project, deliverable, design, _) = ProjectWithPlan();
-        project.SetDeliverableTasks(deliverable.Id, [design.Id]);
+        project.SetDeliverableTasks(PpmActor.System, ProjectAncestryRoles.None, deliverable.Id, [design.Id]);
 
         // Act
         var result = await _handler.Handle(new SetProjectDeliverableTasksCommand(project.Id, deliverable.Id, []),

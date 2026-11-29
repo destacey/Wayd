@@ -1,6 +1,6 @@
 ﻿namespace Wayd.ProjectPortfolioManagement.Application.ProjectTasks.Commands;
 
-public sealed record DeleteProjectTaskCommand(Guid Id) : ICommand;
+public sealed record DeleteProjectTaskCommand(Guid Id) : ICommand, IRequireLinkedEmployee;
 
 public sealed class DeleteProjectTaskCommandValidator : AbstractValidator<DeleteProjectTaskCommand>
 {
@@ -13,14 +13,20 @@ public sealed class DeleteProjectTaskCommandValidator : AbstractValidator<Delete
 
 public sealed class DeleteProjectTaskCommandHandler(
     IProjectPortfolioManagementDbContext ppmDbContext,
+    ICurrentPrincipal currentPrincipal,
+    ICurrentUser currentUser,
     ILogger<DeleteProjectTaskCommandHandler> logger)
     : ICommandHandler<DeleteProjectTaskCommand>
 {
     private readonly IProjectPortfolioManagementDbContext _ppmDbContext = ppmDbContext;
+    private readonly ICurrentPrincipal _currentPrincipal = currentPrincipal;
+    private readonly ICurrentUser _currentUser = currentUser;
     private readonly ILogger<DeleteProjectTaskCommandHandler> _logger = logger;
 
     public async Task<Result> Handle(DeleteProjectTaskCommand request, CancellationToken cancellationToken)
     {
+        var actor = await _currentPrincipal.ResolvePpmActor(_currentUser, cancellationToken);
+
         var task = await _ppmDbContext.ProjectTasks
             .Include(t => t.Children)
             .Include(t => t.Predecessors)
@@ -34,7 +40,11 @@ public sealed class DeleteProjectTaskCommandHandler(
 
         // Load the project to call DeleteTask
         var project = await _ppmDbContext.Projects
+            .AsSplitQuery()
             .Include(p => p.Tasks.Where(t => t.ParentId == task.ParentId))
+            .Include(p => p.Roles)
+            .Include(p => p.Portfolio).ThenInclude(p => p!.Roles)
+            .Include(p => p.Program).ThenInclude(p => p!.Roles)
             .FirstOrDefaultAsync(p => p.Id == task.ProjectId, cancellationToken);
         if (project is null)
         {
@@ -43,7 +53,7 @@ public sealed class DeleteProjectTaskCommandHandler(
         }
 
         // Attempt to delete through the project aggregate
-        var deleteResult = project.DeleteTask(request.Id);
+        var deleteResult = project.DeleteTask(actor, project.AncestryRoles(), request.Id);
         if (deleteResult.IsFailure)
         {
             _logger.LogError("Error deleting task {TaskId}. Error: {Error}", request.Id, deleteResult.Error);

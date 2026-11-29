@@ -7,6 +7,7 @@ using Wayd.Common.Models;
 using Wayd.ProjectPortfolioManagement.Application.ProjectTasks.Dtos;
 using Wayd.ProjectPortfolioManagement.Domain.Enums;
 using Wayd.ProjectPortfolioManagement.Domain.Models;
+using Wayd.ProjectPortfolioManagement.Domain.Models.Authorization;
 
 namespace Wayd.ProjectPortfolioManagement.Application.ProjectTasks.Imports;
 
@@ -118,7 +119,10 @@ public sealed class ProjectTaskImportDefinition(
 
                 nextNumbers.TryGetValue(project.Id, out var nextNumber);
 
+                // An import is governed by the Import permission, not by delivery leadership.
                 var created = project.CreateTask(
+                    PpmActor.System,
+                    ProjectAncestryRoles.None,
                     nextNumber,
                     Normalize(data.Name),
                     data.Description?.Trim(),
@@ -139,7 +143,7 @@ public sealed class ProjectTaskImportDefinition(
 
                 if (data.DeliverableIds is { Count: > 0 } deliverableIds)
                 {
-                    var linked = project.SetTaskDeliverables(created.Value.Id, deliverableIds);
+                    var linked = project.SetTaskDeliverables(PpmActor.System, ProjectAncestryRoles.None, created.Value.Id, deliverableIds);
                     if (linked.IsFailure)
                     {
                         row.Failed($"Could not link task '{data.Name}' in project '{group.Key}' to its deliverables: {linked.Error}");

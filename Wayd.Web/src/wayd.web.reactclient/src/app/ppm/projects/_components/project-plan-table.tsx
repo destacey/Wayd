@@ -8,6 +8,7 @@ import { toCalendarDate } from '@/src/utils/calendar-date'
 import { errorDetail } from '@/src/utils/problem-details'
 
 import { useMessage } from '@/src/components/contexts/messaging'
+import useAuth from '@/src/components/contexts/auth'
 import {
   type DraftItem,
   type FilterOption,
@@ -72,6 +73,9 @@ interface ProjectPlanTableProps {
   /** The user may change the plan: the Update permission and delivery
    *  leadership on the project. */
   canManageTasks: boolean
+  /** The user holds the Update permission without leading the project: they
+   *  may still change the status and progress of tasks assigned to them. */
+  canUpdateAssignedTasks?: boolean
   refetch: () => Promise<any>
   enableDragAndDrop?: boolean
   /** The toolbar's left slot, where the plan's Group by choice sits. */
@@ -145,6 +149,7 @@ const ProjectPlanTable = ({
   tasks = [],
   isLoading,
   canManageTasks,
+  canUpdateAssignedTasks = false,
   refetch,
   enableDragAndDrop = true,
   leftSlot,
@@ -153,6 +158,8 @@ const ProjectPlanTable = ({
   // Tasks this grid created, by id, until the plan shows them.
   const justCreatedRef = useRef(new Map<string, ProjectPlanNodeDto>())
   const messageApi = useMessage()
+  const { user } = useAuth()
+  const currentEmployeeId = user?.employeeId ?? null
 
   // Modal form state
   const [openCreateTaskForm, setOpenCreateTaskForm] = useState(false)
@@ -478,6 +485,8 @@ const ProjectPlanTable = ({
   const columns = (ctx: GridColumnContext) =>
     getProjectPlanTableColumns({
       canManageTasks,
+      canUpdateAssignedTasks,
+      currentEmployeeId,
       handleEditTask,
       handleDeleteTask,
       handleEditStage,
@@ -527,7 +536,9 @@ const ProjectPlanTable = ({
           messageApi.warning(reason || 'Cannot move task to this location')
         }
         moveValidator={projectTaskMoveValidator}
-        onCommit={canManageTasks ? commitPlanItem : undefined}
+        onCommit={
+          canManageTasks || canUpdateAssignedTasks ? commitPlanItem : undefined
+        }
         onCreate={canManageTasks ? createPlanTask : undefined}
         fieldToColumn={PLAN_FIELD_TO_COLUMN}
         createDraftNode={canManageTasks ? createDraftProjectTask : undefined}

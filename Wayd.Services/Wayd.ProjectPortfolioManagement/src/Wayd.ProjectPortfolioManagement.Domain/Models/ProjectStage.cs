@@ -83,7 +83,7 @@ public sealed class ProjectStage : BaseAuditableEntity
     /// <summary>
     /// Updates the description of the stage.
     /// </summary>
-    public Result UpdateDescription(string description)
+    internal Result UpdateDescription(string description)
     {
         Description = description;
         return Result.Success();
@@ -92,7 +92,7 @@ public sealed class ProjectStage : BaseAuditableEntity
     /// <summary>
     /// Updates the status of the stage.
     /// </summary>
-    public Result UpdateStatus(TaskStatus status)
+    internal Result UpdateStatus(TaskStatus status)
     {
         Status = status;
         return Result.Success();
@@ -101,7 +101,7 @@ public sealed class ProjectStage : BaseAuditableEntity
     /// <summary>
     /// Updates the planned date range for the stage.
     /// </summary>
-    public Result UpdatePlannedDates(FlexibleDateRange? dateRange)
+    internal Result UpdatePlannedDates(FlexibleDateRange? dateRange)
     {
         DateRange = dateRange;
         return Result.Success();
@@ -197,7 +197,7 @@ public sealed class ProjectStage : BaseAuditableEntity
     /// <summary>
     /// Updates the progress of the stage.
     /// </summary>
-    public Result UpdateProgress(Progress progress)
+    internal Result UpdateProgress(Progress progress)
     {
         Guard.Against.Null(progress, nameof(progress));
 
@@ -208,7 +208,7 @@ public sealed class ProjectStage : BaseAuditableEntity
     /// <summary>
     /// Updates all role assignments for this stage.
     /// </summary>
-    public Result UpdateRoles(Dictionary<ProjectStageRole, HashSet<Guid>> updatedRoles)
+    internal Result UpdateRoles(Dictionary<ProjectStageRole, HashSet<Guid>> updatedRoles)
     {
         return RoleManager.UpdateRoles(_roles, Id, updatedRoles);
     }

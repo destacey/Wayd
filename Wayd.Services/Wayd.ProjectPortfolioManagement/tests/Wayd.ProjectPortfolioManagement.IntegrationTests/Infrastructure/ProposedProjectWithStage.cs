@@ -57,7 +57,7 @@ public sealed record ProposedProjectWithStage(Guid ProjectId, Guid StageId)
     /// <summary>Creates a not-started task on <paramref name="project"/>, failing the test if the project refuses it.</summary>
     public static ProjectTask CreateTask(Project project, int number, string name, Guid parentId, FlexibleDateRange? dates = null)
     {
-        var result = project.CreateTask(
+        var result = project.CreateTask(PpmActor.System, ProjectAncestryRoles.None, 
             nextNumber: number,
             name: name,
             description: null,

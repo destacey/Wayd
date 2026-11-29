@@ -3,10 +3,17 @@ using Microsoft.Extensions.Logging;
 using Moq;
 using NodaTime.Extensions;
 using NodaTime.Testing;
+using Wayd.Common.Application.Interfaces;
+using Wayd.Common.Models;
+using Wayd.ProjectPortfolioManagement.Application.Common;
 using Wayd.ProjectPortfolioManagement.Application.ProjectTasks.Commands;
 using Wayd.ProjectPortfolioManagement.Application.Tests.Infrastructure;
+using Wayd.ProjectPortfolioManagement.Domain.Enums;
+using Wayd.ProjectPortfolioManagement.Domain.Models;
+using Wayd.ProjectPortfolioManagement.Domain.Models.Authorization;
 using Wayd.ProjectPortfolioManagement.Domain.Tests.Data;
 using Wayd.Tests.Shared;
+using TaskStatus = Wayd.ProjectPortfolioManagement.Domain.Enums.TaskStatus;
 
 namespace Wayd.ProjectPortfolioManagement.Application.Tests.Sut.ProjectTasks.Commands;
 
@@ -15,35 +22,65 @@ public class RemoveProjectTaskDependencyCommandHandlerTests : IDisposable
     private readonly FakeProjectPortfolioManagementDbContext _dbContext;
     private readonly RemoveProjectTaskDependencyCommandHandler _handler;
     private readonly TestingDateTimeProvider _dateTimeProvider;
-    private readonly Mock<ILogger<RemoveProjectTaskDependencyCommandHandler>> _mockLogger;
-    private readonly ProjectTaskFaker _taskFaker;
+    private readonly Mock<ILogger<RemoveProjectTaskDependencyCommandHandler>> _mockLogger = new();
+    private readonly Mock<ICurrentPrincipal> _currentPrincipal = new();
+    private readonly Mock<ICurrentUser> _currentUser = new();
 
     public RemoveProjectTaskDependencyCommandHandlerTests()
     {
         _dbContext = new FakeProjectPortfolioManagementDbContext();
         _dateTimeProvider = new TestingDateTimeProvider(new FakeClock(DateTime.UtcNow.ToInstant()));
-        _mockLogger = new Mock<ILogger<RemoveProjectTaskDependencyCommandHandler>>();
+
+        _currentUser.Setup(u => u.GetUserId()).Returns("user-1");
+        _currentPrincipal
+            .Setup(p => p.GetEmployeeId(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Guid.NewGuid());
+        // Authorized through the administrator grant unless a test takes it away.
+        _currentPrincipal
+            .Setup(p => p.HasPermission(PpmAuthorizationExtensions.PpmAdministratorPermission, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
         _handler = new RemoveProjectTaskDependencyCommandHandler(
             _dbContext,
+            _currentPrincipal.Object,
+            _currentUser.Object,
             _dateTimeProvider,
             _mockLogger.Object);
-        _taskFaker = new ProjectTaskFaker();
     }
+
+    /// <summary>A proposed project in the fake database with three tasks in its only stage.</summary>
+    private (Project Project, ProjectTask Predecessor, ProjectTask First, ProjectTask Second) ProjectWithThreeTasks()
+    {
+        var project = new ProjectFaker().AsProposed(_dateTimeProvider);
+        var lifecycle = new ProjectLifecycleFaker().AsActiveWithStages(("Plan", "Planning"));
+        project.AssignLifecycle(PpmActor.System, ProjectAncestryRoles.None, lifecycle, _dateTimeProvider.Now);
+        var stageId = project.Stages.First().Id;
+
+        ProjectTask Add(int number) => project.CreateTask(PpmActor.System, ProjectAncestryRoles.None, number, $"Task {number}", null,
+            ProjectTaskType.Task, TaskStatus.NotStarted, TaskPriority.Medium, new Progress(0m), stageId, null, null, null, null).Value;
+        var predecessor = Add(1);
+        var first = Add(2);
+        var second = Add(3);
+
+        _dbContext.AddProject(project);
+        _dbContext.AddProjectStages(project.Stages);
+        _dbContext.AddProjectTasks(project.Tasks);
+        return (project, predecessor, first, second);
+    }
+
+    /// <summary>The caller has a linked employee but no role on the project and no administrator grant.</summary>
+    private void CallerLeadsNothing() =>
+        _currentPrincipal
+            .Setup(p => p.HasPermission(PpmAuthorizationExtensions.PpmAdministratorPermission, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
 
     [Fact]
     public async Task Handle_ShouldRemoveDependency_WhenDependencyExists()
     {
         // Arrange
-        var projectId = Guid.NewGuid();
-        var predecessor = _taskFaker.WithProjectId(projectId).WithName("Predecessor Task").Generate();
-        var successor = _taskFaker.WithProjectId(projectId).WithName("Successor Task").Generate();
-
-        _dbContext.AddProjectTasks([predecessor, successor]);
-
-        // Add dependency first
-        predecessor.AddDependency(successor);
-
-        var command = new RemoveProjectTaskDependencyCommand(projectId, predecessor.Id, successor.Id);
+        var (project, predecessor, successor, _) = ProjectWithThreeTasks();
+        project.AddTaskDependency(PpmActor.System, ProjectAncestryRoles.None, predecessor.Id, successor.Id);
+        var command = new RemoveProjectTaskDependencyCommand(project.Id, predecessor.Id, successor.Id);
 
         // Act
         var result = await _handler.Handle(command, TestContext.Current.CancellationToken);
@@ -55,14 +92,29 @@ public class RemoveProjectTaskDependencyCommandHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task Handle_ShouldFail_WhenCallerDoesNotLeadTheProject()
+    {
+        // Arrange
+        var (project, predecessor, successor, _) = ProjectWithThreeTasks();
+        project.AddTaskDependency(PpmActor.System, ProjectAncestryRoles.None, predecessor.Id, successor.Id);
+        CallerLeadsNothing();
+        var command = new RemoveProjectTaskDependencyCommand(project.Id, predecessor.Id, successor.Id);
+
+        // Act
+        var result = await _handler.Handle(command, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        predecessor.Successors.Where(d => d.IsActive).Should().ContainSingle();
+        _dbContext.SaveChangesCallCount.Should().Be(0);
+    }
+
+    [Fact]
     public async Task Handle_ShouldFail_WhenPredecessorDoesNotExist()
     {
         // Arrange
-        var successor = _taskFaker.Generate();
-        _dbContext.AddProjectTask(successor);
-
-        var nonExistentPredecessorId = Guid.NewGuid();
-        var command = new RemoveProjectTaskDependencyCommand(successor.ProjectId, nonExistentPredecessorId, successor.Id);
+        var (project, _, successor, _) = ProjectWithThreeTasks();
+        var command = new RemoveProjectTaskDependencyCommand(project.Id, Guid.NewGuid(), successor.Id);
 
         // Act
         var result = await _handler.Handle(command, TestContext.Current.CancellationToken);
@@ -78,11 +130,8 @@ public class RemoveProjectTaskDependencyCommandHandlerTests : IDisposable
     public async Task Handle_ShouldFail_WhenSuccessorDoesNotExist()
     {
         // Arrange
-        var predecessor = _taskFaker.Generate();
-        _dbContext.AddProjectTask(predecessor);
-
-        var nonExistentSuccessorId = Guid.NewGuid();
-        var command = new RemoveProjectTaskDependencyCommand(predecessor.ProjectId, predecessor.Id, nonExistentSuccessorId);
+        var (project, predecessor, _, _) = ProjectWithThreeTasks();
+        var command = new RemoveProjectTaskDependencyCommand(project.Id, predecessor.Id, Guid.NewGuid());
 
         // Act
         var result = await _handler.Handle(command, TestContext.Current.CancellationToken);
@@ -97,14 +146,8 @@ public class RemoveProjectTaskDependencyCommandHandlerTests : IDisposable
     public async Task Handle_ShouldFail_WhenDependencyDoesNotExist()
     {
         // Arrange
-        var projectId = Guid.NewGuid();
-        var predecessor = _taskFaker.WithProjectId(projectId).Generate();
-        var successor = _taskFaker.WithProjectId(projectId).Generate();
-
-        _dbContext.AddProjectTasks([predecessor, successor]);
-
-        // No dependency added
-        var command = new RemoveProjectTaskDependencyCommand(projectId, predecessor.Id, successor.Id);
+        var (project, predecessor, successor, _) = ProjectWithThreeTasks();
+        var command = new RemoveProjectTaskDependencyCommand(project.Id, predecessor.Id, successor.Id);
 
         // Act
         var result = await _handler.Handle(command, TestContext.Current.CancellationToken);
@@ -119,21 +162,13 @@ public class RemoveProjectTaskDependencyCommandHandlerTests : IDisposable
     public async Task Handle_ShouldAllowRemovingMultipleDependencies()
     {
         // Arrange
-        var projectId = Guid.NewGuid();
-        var predecessor = _taskFaker.WithProjectId(projectId).WithName("Predecessor").Generate();
-        var successor1 = _taskFaker.WithProjectId(projectId).WithName("Successor 1").Generate();
-        var successor2 = _taskFaker.WithProjectId(projectId).WithName("Successor 2").Generate();
+        var (project, predecessor, successor1, successor2) = ProjectWithThreeTasks();
+        project.AddTaskDependency(PpmActor.System, ProjectAncestryRoles.None, predecessor.Id, successor1.Id);
+        project.AddTaskDependency(PpmActor.System, ProjectAncestryRoles.None, predecessor.Id, successor2.Id);
 
-        _dbContext.AddProjectTasks([predecessor, successor1, successor2]);
-
-        // Add multiple dependencies
-        predecessor.AddDependency(successor1);
-        predecessor.AddDependency(successor2);
-
-        // Act - Remove first dependency
-        var result1 = await _handler.Handle(new RemoveProjectTaskDependencyCommand(projectId, predecessor.Id, successor1.Id), TestContext.Current.CancellationToken);
-        // Remove second dependency
-        var result2 = await _handler.Handle(new RemoveProjectTaskDependencyCommand(projectId, predecessor.Id, successor2.Id), TestContext.Current.CancellationToken);
+        // Act
+        var result1 = await _handler.Handle(new RemoveProjectTaskDependencyCommand(project.Id, predecessor.Id, successor1.Id), TestContext.Current.CancellationToken);
+        var result2 = await _handler.Handle(new RemoveProjectTaskDependencyCommand(project.Id, predecessor.Id, successor2.Id), TestContext.Current.CancellationToken);
 
         // Assert
         result1.IsSuccess.Should().BeTrue();

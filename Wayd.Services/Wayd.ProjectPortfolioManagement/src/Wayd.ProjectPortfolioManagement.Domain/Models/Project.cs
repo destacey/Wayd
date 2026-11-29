@@ -26,6 +26,9 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
     private const string UnauthorizedManageActorError =
         "You are not authorized to manage this project. Project, program, or portfolio Owners and Managers may.";
 
+    private const string UnauthorizedTaskStatusError =
+        "You are not authorized to change this task's status or progress. Project, program, or portfolio Owners and Managers, and the task's assignees, may.";
+
     private readonly HashSet<RoleAssignment<ProjectRole>> _roles = [];
     private readonly HashSet<StrategicThemeTag<Project>> _strategicThemeTags = [];
     private readonly HashSet<StrategicInitiativeProject> _strategicInitiativeProjects = [];
@@ -1055,6 +1058,8 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
     /// A lifecycle must be assigned before tasks can be created. The parentId can reference either
     /// a project stage (for root-level tasks) or an existing task (for child tasks).
     /// </summary>
+    /// <param name="actor">The acting employee and their administrator standing; creating a task takes delivery leadership.</param>
+    /// <param name="ancestry">Role assignments on the parent portfolio and program.</param>
     /// <param name="nextNumber">The next available task number to assign to the new task.</param>
     /// <param name="name">The name of the task. Cannot be null or empty.</param>
     /// <param name="description">An optional description providing additional details about the task.</param>
@@ -1070,6 +1075,8 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
     /// <param name="roles">A mapping of task roles to sets of employee identifiers assigned to each role.</param>
     /// <returns>A result containing the newly created project task if successful; otherwise, a failure result.</returns>
     public Result<ProjectTask> CreateTask(
+        PpmActor actor,
+        ProjectAncestryRoles ancestry,
         int nextNumber,
         string name,
         string? description,
@@ -1083,6 +1090,11 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
         decimal? estimatedEffortHours,
         Dictionary<TaskRole, HashSet<Guid>>? roles)
     {
+        if (!CanManageProject(actor, ancestry))
+        {
+            return Result.Failure<ProjectTask>(UnauthorizedManageActorError);
+        }
+
         if (Key is null)
         {
             return Result.Failure<ProjectTask>("Project must have a key before tasks can be created.");
@@ -1143,10 +1155,26 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
     /// either a project stage (moving the task to root level in that stage) or another task (making it a child).
     /// When a task moves across stages, all its descendants are updated to the new stage.
     /// </summary>
+    /// <param name="actor">The acting employee and their administrator standing; moving a task takes delivery leadership.</param>
+    /// <param name="ancestry">Role assignments on the parent portfolio and program.</param>
     /// <param name="taskId">The ID of the task to move.</param>
     /// <param name="newParentId">The ID of the target stage or parent task.</param>
     /// <param name="order">The desired position within the new parent's children, or null to append at the end.</param>
-    public Result ChangeTaskPlacement(Guid taskId, Guid newParentId, int? order)
+    public Result ChangeTaskPlacement(PpmActor actor, ProjectAncestryRoles ancestry, Guid taskId, Guid newParentId, int? order)
+    {
+        if (!CanManageProject(actor, ancestry))
+        {
+            return Result.Failure(UnauthorizedManageActorError);
+        }
+
+        return PlaceTask(taskId, newParentId, order);
+    }
+
+    /// <summary>
+    /// Moves a task once the caller has been authorized; shared by <see cref="ChangeTaskPlacement"/> and
+    /// <see cref="UpdateTask"/>.
+    /// </summary>
+    private Result PlaceTask(Guid taskId, Guid newParentId, int? order)
     {
         var task = _tasks.FirstOrDefault(t => t.Id == taskId);
         if (task is null)
@@ -1307,11 +1335,18 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
     /// <see cref="ProjectTask.Children"/>, <see cref="ProjectTask.Successors"/> and
     /// <see cref="ProjectTask.Predecessors"/> to be loaded: unloaded, they read as empty and the task is deleted
     /// when it should be refused.</remarks>
+    /// <param name="actor">The acting employee and their administrator standing; deleting a task takes delivery leadership.</param>
+    /// <param name="ancestry">Role assignments on the parent portfolio and program.</param>
     /// <param name="taskId">The unique identifier of the task to delete.</param>
-    /// <returns>A Result indicating whether the deletion was successful. Returns a failure result if the task does not exist,
-    /// has child tasks, or has active dependencies.</returns>
-    public Result DeleteTask(Guid taskId)
+    /// <returns>A Result indicating whether the deletion was successful. Returns a failure result if the actor may not
+    /// manage the project, the task does not exist, has child tasks, or has active dependencies.</returns>
+    public Result DeleteTask(PpmActor actor, ProjectAncestryRoles ancestry, Guid taskId)
     {
+        if (!CanManageProject(actor, ancestry))
+        {
+            return Result.Failure(UnauthorizedManageActorError);
+        }
+
         var task = _tasks.FirstOrDefault(t => t.Id == taskId);
         if (task is null)
         {
@@ -1366,9 +1401,26 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
     }
 
     /// <summary>
-    /// Updates a task's planned dates and runs hierarchical date rollup recalculations.
+    /// Updates a task's planned dates and runs hierarchical date rollup recalculations. Changing a task's dates takes
+    /// delivery leadership.
     /// </summary>
-    public Result UpdateTaskDates(Guid taskId, FlexibleDateRange? plannedDateRange, LocalDate? plannedDate, bool parentChanging)
+    /// <param name="actor">The acting employee and their administrator standing.</param>
+    /// <param name="ancestry">Role assignments on the parent portfolio and program.</param>
+    /// <param name="taskId">The task to update.</param>
+    /// <param name="plannedDateRange">The planned range of a task, or null to clear it.</param>
+    /// <param name="plannedDate">The planned date of a milestone.</param>
+    /// <param name="parentChanging">True when the task is being moved too, which stops a range change from shifting its subtree.</param>
+    public Result UpdateTaskDates(PpmActor actor, ProjectAncestryRoles ancestry, Guid taskId, FlexibleDateRange? plannedDateRange, LocalDate? plannedDate, bool parentChanging)
+    {
+        if (!CanManageProject(actor, ancestry))
+        {
+            return Result.Failure(UnauthorizedManageActorError);
+        }
+
+        return ApplyTaskDates(taskId, plannedDateRange, plannedDate, parentChanging);
+    }
+
+    private Result ApplyTaskDates(Guid taskId, FlexibleDateRange? plannedDateRange, LocalDate? plannedDate, bool parentChanging)
     {
         var task = _tasks.FirstOrDefault(t => t.Id == taskId);
         if (task is null)
@@ -1391,9 +1443,251 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
     }
 
     /// <summary>
+    /// Updates a task on behalf of an actor, authorizing the change rather than the call: each requested value is
+    /// compared with the current one. Changing a task's name, description, priority, planned dates, estimated effort,
+    /// assignees or parent takes delivery leadership; changing only its status or progress takes leadership or being
+    /// one of the task's assignees; changing nothing succeeds for anyone. A non-leader's call applies only status
+    /// and progress.
+    /// </summary>
+    /// <remarks>
+    /// Needs the project's tasks loaded with their <see cref="ProjectTask.Roles"/>. A milestone's progress follows its
+    /// status, so a requested progress is ignored for it. Deliverable links are set apart, by
+    /// <see cref="SetTaskDeliverables"/>, which applies the same change-based rule.
+    /// </remarks>
+    /// <param name="actor">The acting employee and their administrator standing.</param>
+    /// <param name="ancestry">Role assignments on the parent portfolio and program.</param>
+    /// <param name="taskId">The task to update.</param>
+    /// <param name="name">The task's name.</param>
+    /// <param name="description">The task's description.</param>
+    /// <param name="status">The task's status.</param>
+    /// <param name="priority">The task's priority.</param>
+    /// <param name="progress">The task's progress; required for a task of type Task.</param>
+    /// <param name="parentId">The stage or task the task sits under; a different one moves it.</param>
+    /// <param name="plannedDateRange">The planned range of a task.</param>
+    /// <param name="plannedDate">The planned date of a milestone.</param>
+    /// <param name="estimatedEffortHours">The estimated effort in hours.</param>
+    /// <param name="roles">The task's complete role assignments.</param>
+    /// <param name="timestamp">When the update happens.</param>
+    public Result UpdateTask(
+        PpmActor actor,
+        ProjectAncestryRoles ancestry,
+        Guid taskId,
+        string name,
+        string? description,
+        Enums.TaskStatus status,
+        TaskPriority priority,
+        Progress? progress,
+        Guid parentId,
+        FlexibleDateRange? plannedDateRange,
+        LocalDate? plannedDate,
+        decimal? estimatedEffortHours,
+        Dictionary<TaskRole, HashSet<Guid>> roles,
+        Instant timestamp)
+    {
+        Guard.Against.Null(actor, nameof(actor));
+        Guard.Against.Null(roles, nameof(roles));
+
+        var task = _tasks.FirstOrDefault(t => t.Id == taskId);
+        if (task is null)
+        {
+            return Result.Failure("Task not found.");
+        }
+
+        var isTask = task.Type is ProjectTaskType.Task;
+        if (isTask && progress is null)
+        {
+            return Result.Failure("Progress must be provided for task type 'Task'.");
+        }
+
+        var effectiveParentId = task.ParentId ?? task.ProjectStageId;
+        var parentChanging = parentId != effectiveParentId;
+
+        var leaderOnlyChanged = parentChanging
+            || task.Name != name?.Trim()
+            || task.Description != description
+            || task.Priority != priority
+            || task.EstimatedEffortHours != estimatedEffortHours
+            || (isTask ? !Equals(task.PlannedDateRange, plannedDateRange) : task.PlannedDate != plannedDate)
+            || !task.HasRoles(roles);
+        var statusOrProgressChanged = task.Status != status
+            || (isTask && !Equals(task.Progress, progress));
+
+        var isLeader = CanManageProject(actor, ancestry);
+        if (!isLeader)
+        {
+            if (leaderOnlyChanged)
+            {
+                return Result.Failure(UnauthorizedManageActorError);
+            }
+
+            if (statusOrProgressChanged && !task.IsAssignedTo(actor.EmployeeId))
+            {
+                return Result.Failure(UnauthorizedTaskStatusError);
+            }
+        }
+
+        if (isLeader)
+        {
+            var details = task.UpdateDetails(name!, description, priority);
+            if (details.IsFailure)
+                return details;
+        }
+
+        var statusResult = task.UpdateStatus(status, timestamp);
+        if (statusResult.IsFailure)
+            return statusResult;
+
+        if (isTask)
+        {
+            var progressResult = task.UpdateProgress(progress!);
+            if (progressResult.IsFailure)
+                return progressResult;
+        }
+
+        if (!isLeader)
+        {
+            return Result.Success();
+        }
+
+        var effortResult = task.UpdateEffort(estimatedEffortHours);
+        if (effortResult.IsFailure)
+            return effortResult;
+
+        var datesResult = ApplyTaskDates(taskId, plannedDateRange, plannedDate, parentChanging);
+        if (datesResult.IsFailure)
+            return datesResult;
+
+        if (parentChanging)
+        {
+            var placementResult = PlaceTask(taskId, parentId, null);
+            if (placementResult.IsFailure)
+                return placementResult;
+        }
+
+        return task.UpdateRoles(roles);
+    }
+
+    /// <summary>
+    /// Makes one task a predecessor of another, on behalf of an actor who must be authorized to manage the project.
+    /// Needs the predecessor's <see cref="ProjectTask.Successors"/> loaded.
+    /// </summary>
+    /// <param name="actor">The acting employee and their administrator standing.</param>
+    /// <param name="ancestry">Role assignments on the parent portfolio and program.</param>
+    /// <param name="predecessorId">The task that must finish first.</param>
+    /// <param name="successorId">The task that waits.</param>
+    public Result AddTaskDependency(PpmActor actor, ProjectAncestryRoles ancestry, Guid predecessorId, Guid successorId)
+    {
+        if (!CanManageProject(actor, ancestry))
+        {
+            return Result.Failure(UnauthorizedManageActorError);
+        }
+
+        var predecessor = _tasks.FirstOrDefault(t => t.Id == predecessorId);
+        if (predecessor is null)
+        {
+            return Result.Failure("Predecessor task not found");
+        }
+
+        var successor = _tasks.FirstOrDefault(t => t.Id == successorId);
+        return successor is null ? Result.Failure("Successor task not found") : predecessor.AddDependency(successor);
+    }
+
+    /// <summary>
+    /// Removes a dependency between two tasks, on behalf of an actor who must be authorized to manage the project.
+    /// Needs the predecessor's <see cref="ProjectTask.Successors"/> loaded.
+    /// </summary>
+    /// <param name="actor">The acting employee and their administrator standing.</param>
+    /// <param name="ancestry">Role assignments on the parent portfolio and program.</param>
+    /// <param name="predecessorId">The task that had to finish first.</param>
+    /// <param name="successorId">The task that waited.</param>
+    /// <param name="timestamp">When the dependency is removed.</param>
+    public Result RemoveTaskDependency(PpmActor actor, ProjectAncestryRoles ancestry, Guid predecessorId, Guid successorId, Instant timestamp)
+    {
+        if (!CanManageProject(actor, ancestry))
+        {
+            return Result.Failure(UnauthorizedManageActorError);
+        }
+
+        var predecessor = _tasks.FirstOrDefault(t => t.Id == predecessorId);
+        return predecessor is null
+            ? Result.Failure("Predecessor task not found")
+            : predecessor.RemoveDependency(successorId, timestamp);
+    }
+
+    /// <summary>
+    /// Updates a stage of the plan on behalf of an actor who must be authorized to manage the project. Needs the
+    /// stage's roles loaded, and the tasks: the planned dates must still contain every dated root task.
+    /// </summary>
+    /// <param name="actor">The acting employee and their administrator standing.</param>
+    /// <param name="ancestry">Role assignments on the parent portfolio and program.</param>
+    /// <param name="stageId">The stage to update.</param>
+    /// <param name="description">The stage's new description.</param>
+    /// <param name="status">The stage's new status.</param>
+    /// <param name="dateRange">The stage's planned dates, or null to clear them.</param>
+    /// <param name="progress">The stage's progress.</param>
+    /// <param name="roles">The stage's replacement role assignments, or null to leave them as they are.</param>
+    public Result UpdateStage(
+        PpmActor actor,
+        ProjectAncestryRoles ancestry,
+        Guid stageId,
+        string description,
+        Enums.TaskStatus status,
+        FlexibleDateRange? dateRange,
+        Progress progress,
+        Dictionary<ProjectStageRole, HashSet<Guid>>? roles)
+    {
+        if (!CanManageProject(actor, ancestry))
+        {
+            return Result.Failure(UnauthorizedManageActorError);
+        }
+
+        var stage = _stages.FirstOrDefault(p => p.Id == stageId);
+        if (stage is null)
+        {
+            return Result.Failure("Stage not found.");
+        }
+
+        var result = stage.UpdateDescription(description);
+        if (result.IsFailure)
+            return result;
+
+        result = stage.UpdateStatus(status);
+        if (result.IsFailure)
+            return result;
+
+        result = UpdateStageDates(stageId, dateRange);
+        if (result.IsFailure)
+            return result;
+
+        result = stage.UpdateProgress(progress);
+        if (result.IsFailure)
+            return result;
+
+        return roles is null ? Result.Success() : stage.UpdateRoles(roles);
+    }
+
+    /// <summary>
+    /// Sets a stage's status on behalf of an actor who must be authorized to manage the project.
+    /// </summary>
+    /// <param name="actor">The acting employee and their administrator standing.</param>
+    /// <param name="ancestry">Role assignments on the parent portfolio and program.</param>
+    /// <param name="stageId">The stage to update.</param>
+    /// <param name="status">The stage's new status.</param>
+    public Result UpdateStageStatus(PpmActor actor, ProjectAncestryRoles ancestry, Guid stageId, Enums.TaskStatus status)
+    {
+        if (!CanManageProject(actor, ancestry))
+        {
+            return Result.Failure(UnauthorizedManageActorError);
+        }
+
+        var stage = _stages.FirstOrDefault(p => p.Id == stageId);
+        return stage is null ? Result.Failure("Stage not found.") : stage.UpdateStatus(status);
+    }
+
+    /// <summary>
     /// Updates a stage's planned dates, validating that it contains all dated root tasks.
     /// </summary>
-    public Result UpdateStageDates(Guid stageId, FlexibleDateRange? dateRange)
+    internal Result UpdateStageDates(Guid stageId, FlexibleDateRange? dateRange)
     {
         var stage = _stages.FirstOrDefault(p => p.Id == stageId);
         if (stage is null)
@@ -2160,15 +2454,20 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
     #region Deliverable Links
 
     /// <summary>
-    /// Sets which plan tasks serve a deliverable, replacing its links: a task not named is unlinked. Linking is
-    /// plan work, so it needs no delivery leadership, raises no event and leaves <see cref="Revision"/> alone.
+    /// Sets which plan tasks serve a deliverable, replacing its links: a task not named is unlinked. Changing the
+    /// links takes the same delivery leadership as the deliverable itself; it raises no event and leaves
+    /// <see cref="Revision"/> alone.
     /// </summary>
     /// <remarks>
     /// Needs that deliverable loaded with its <see cref="ProjectDeliverable.TaskLinks"/>, and every named task
     /// loaded. A task the project has not loaded is refused as not found, which is also what keeps links within
-    /// one project.
+    /// one project. Naming the links it already has changes nothing and needs no leadership.
     /// </remarks>
-    public Result SetDeliverableTasks(Guid deliverableId, IReadOnlyCollection<Guid> taskIds)
+    /// <param name="actor">The acting employee and their administrator standing.</param>
+    /// <param name="ancestry">Role assignments on the parent portfolio and program.</param>
+    /// <param name="deliverableId">The deliverable whose links are replaced.</param>
+    /// <param name="taskIds">Every task that should serve the deliverable; empty unlinks them all.</param>
+    public Result SetDeliverableTasks(PpmActor actor, ProjectAncestryRoles ancestry, Guid deliverableId, IReadOnlyCollection<Guid> taskIds)
     {
         Guard.Against.Null(taskIds, nameof(taskIds));
 
@@ -2182,6 +2481,12 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
         if (missing.Count > 0)
             return Result.Failure($"Tasks not found on project {Key}: {string.Join(", ", missing)}.");
 
+        if (wanted.SetEquals(deliverable.TaskLinks.Select(l => l.ProjectTaskId)))
+            return Result.Success();
+
+        if (!CanManageProject(actor, ancestry))
+            return Result.Failure(UnauthorizedDeliverableActorError);
+
         foreach (var link in deliverable.TaskLinks.Where(l => !wanted.Contains(l.ProjectTaskId)).ToList())
             Unlink(link, deliverable, tasksById.GetValueOrDefault(link.ProjectTaskId));
 
@@ -2194,15 +2499,20 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
 
     /// <summary>
     /// Sets which deliverables a plan task serves, replacing its links: a deliverable not named is unlinked.
-    /// Linking is plan work, so it needs no delivery leadership, raises no event and leaves
-    /// <see cref="Revision"/> alone.
+    /// Changing the links takes the same delivery leadership as the deliverables themselves; it raises no event and
+    /// leaves <see cref="Revision"/> alone.
     /// </summary>
     /// <remarks>
     /// Needs that task loaded with its <see cref="ProjectTask.DeliverableLinks"/>, and every named deliverable
     /// loaded. A deliverable the project has not loaded is refused as not found, which is also what keeps links
-    /// within one project.
+    /// within one project. Naming the links it already has changes nothing and needs no leadership, so an edit to
+    /// the task that sends its links back unchanged is not refused for them.
     /// </remarks>
-    public Result SetTaskDeliverables(Guid taskId, IReadOnlyCollection<Guid> deliverableIds)
+    /// <param name="actor">The acting employee and their administrator standing.</param>
+    /// <param name="ancestry">Role assignments on the parent portfolio and program.</param>
+    /// <param name="taskId">The task whose links are replaced.</param>
+    /// <param name="deliverableIds">Every deliverable the task should serve; empty unlinks them all.</param>
+    public Result SetTaskDeliverables(PpmActor actor, ProjectAncestryRoles ancestry, Guid taskId, IReadOnlyCollection<Guid> deliverableIds)
     {
         Guard.Against.Null(deliverableIds, nameof(deliverableIds));
 
@@ -2215,6 +2525,12 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
         var missing = wanted.Where(id => !deliverablesById.ContainsKey(id)).ToList();
         if (missing.Count > 0)
             return Result.Failure($"Deliverables not found on project {Key}: {string.Join(", ", missing)}.");
+
+        if (wanted.SetEquals(task.DeliverableLinks.Select(l => l.ProjectDeliverableId)))
+            return Result.Success();
+
+        if (!CanManageProject(actor, ancestry))
+            return Result.Failure(UnauthorizedDeliverableActorError);
 
         foreach (var link in task.DeliverableLinks.Where(l => !wanted.Contains(l.ProjectDeliverableId)).ToList())
             Unlink(link, deliverablesById.GetValueOrDefault(link.ProjectDeliverableId), task);

@@ -33,7 +33,7 @@ A deliverable is served by the plan tasks linked to it, and a task can serve sev
 
 - **Set them from either side.** `Projects_SetDeliverableTasks` replaces a deliverable's tasks: a task not named is unlinked, and an empty `taskIds` unlinks them all. `deliverableIds` on `Tasks_CreateProjectTask`, `Tasks_UpdateProjectTask` or `Tasks_PatchProjectTask` replaces a task's deliverables; leaving it out of an update keeps them. Read the current links first (`deliverableIds` on each task, or the tasks of `Tasks_GetProjectTasks` that name the deliverable) and send the whole set that should remain.
 - **Progress** on a deliverable is derived when read: the mean progress of the leaf tasks beneath its linked tasks, weighted by planned duration in days, with milestones and undated tasks weighing one day; canceled tasks, and everything beneath them, are left out. Linking a summary task counts its subtasks; work linked twice through a task and its ancestor counts once. `progress` is null, not 0, when no task is linked; `linkedTaskCount` says how many are.
-- **Permissions.** Linking is plan work: it needs only the permission to update projects, no delivery leadership, and it does not change the project's `revision`, so it takes no `expectedRevision`.
+- **Permissions.** Changing links needs the permission to update projects and delivery leadership on the project, as the deliverables do. It does not change the project's `revision`, so it takes no `expectedRevision`.
 - **Progress is not acceptance.** A deliverable at 100% is still open until it is accepted.
 
 ## Accept, descope, or delete

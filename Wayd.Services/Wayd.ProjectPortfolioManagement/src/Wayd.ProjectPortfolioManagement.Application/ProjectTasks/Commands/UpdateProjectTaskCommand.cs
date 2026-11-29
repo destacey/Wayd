@@ -17,7 +17,7 @@ public sealed record UpdateProjectTaskCommand(
     decimal? EstimatedEffortHours,
     List<Guid>? AssigneeIds,
     List<Guid>? DeliverableIds = null
-) : ICommand;
+) : ICommand, IRequireLinkedEmployee;
 
 public sealed class UpdateProjectTaskCommandValidator : AbstractValidator<UpdateProjectTaskCommand>
 {
@@ -59,17 +59,22 @@ public sealed class UpdateProjectTaskCommandValidator : AbstractValidator<Update
 
 public sealed class UpdateProjectTaskCommandHandler(
     IProjectPortfolioManagementDbContext ppmDbContext,
+    ICurrentPrincipal currentPrincipal,
+    ICurrentUser currentUser,
     ILogger<UpdateProjectTaskCommandHandler> logger,
     IDateTimeProvider dateTimeProvider)
     : ICommandHandler<UpdateProjectTaskCommand>
 {
     private readonly IProjectPortfolioManagementDbContext _ppmDbContext = ppmDbContext;
+    private readonly ICurrentPrincipal _currentPrincipal = currentPrincipal;
+    private readonly ICurrentUser _currentUser = currentUser;
     private readonly ILogger<UpdateProjectTaskCommandHandler> _logger = logger;
     private readonly IDateTimeProvider _dateTimeProvider = dateTimeProvider;
 
     public async Task<Result> Handle(UpdateProjectTaskCommand request, CancellationToken cancellationToken)
     {
         var deliverableIds = request.DeliverableIds?.Distinct().ToList() ?? [];
+        var actor = await _currentPrincipal.ResolvePpmActor(_currentUser, cancellationToken);
 
         // Only this task's deliverable links and the named deliverables: setting links reads no others.
         var project = await _ppmDbContext.Projects
@@ -80,6 +85,9 @@ public sealed class UpdateProjectTaskCommandHandler(
             .Include(p => p.Tasks)
             .ThenInclude(t => t.DeliverableLinks.Where(l => l.ProjectTaskId == request.Id))
             .Include(p => p.Deliverables.Where(d => deliverableIds.Contains(d.Id)))
+            .Include(p => p.Roles)
+            .Include(p => p.Portfolio).ThenInclude(p => p!.Roles)
+            .Include(p => p.Program).ThenInclude(p => p!.Roles)
             .FirstOrDefaultAsync(p => p.Tasks.Any(t => t.Id == request.Id), cancellationToken);
         if (project is null)
         {
@@ -96,77 +104,34 @@ public sealed class UpdateProjectTaskCommandHandler(
             return Result.Failure("A task cannot be its own parent.");
         }
 
-        // Update basic details
-        var detailsResult = task.UpdateDetails(request.Name, request.Description, request.Priority);
-        if (detailsResult.IsFailure)
-        {
-            return HandleDomainFailure(project, detailsResult);
-        }
-
-        // Update status
-        var statusResult = task.UpdateStatus(request.Status, _dateTimeProvider.Now);
-        if (statusResult.IsFailure)
-        {
-            return HandleDomainFailure(project, statusResult);
-        }
-
-        // Update progress
-        if (task.Type is ProjectTaskType.Task)
-        {
-            if (request.Progress is null)
-            {
-                _logger.LogInformation("Progress must be provided for task type 'Task'.");
-                return Result.Failure("Progress must be provided for task type 'Task'.");
-            }
-
-            var progressResult = task.UpdateProgress(request.Progress);
-            if (progressResult.IsFailure)
-            {
-                return HandleDomainFailure(project, progressResult);
-            }
-        }
-
-        // Update effort
-        var effortResult = task.UpdateEffort(request.EstimatedEffortHours);
-        if (effortResult.IsFailure)
-        {
-            return HandleDomainFailure(project, effortResult);
-        }
-
-        // Update parent/stage if changed
-        // For root tasks, the effective parent is the stage; for child tasks, it's the parent task
-        var effectiveCurrentParentId = task.ParentId ?? task.ProjectStageId;
-        var parentChanging = request.ParentId != effectiveCurrentParentId;
-
-        // Update planned dates
-        var plannedDatesResult = project.UpdateTaskDates(task.Id, request.PlannedDateRange, request.PlannedDate, parentChanging);
-        if (plannedDatesResult.IsFailure)
-        {
-            return HandleDomainFailure(project, plannedDatesResult);
-        }
-
-        if (parentChanging)
-        {
-            var parentResult = project.ChangeTaskPlacement(task.Id, request.ParentId, null);
-            if (parentResult.IsFailure)
-            {
-                return HandleDomainFailure(project, parentResult);
-            }
-        }
-
         var roles = GetRoles(request);
         var peopleExist = await _ppmDbContext.EnsureEmployeesExist(roles.Values.SelectMany(ids => ids), cancellationToken);
         if (peopleExist.IsFailure)
             return Result.Failure(peopleExist.Error);
-        var updateRolesResult = task.UpdateRoles(roles);
-        if (updateRolesResult.IsFailure)
+
+        var updateResult = project.UpdateTask(
+            actor,
+            project.AncestryRoles(),
+            task.Id,
+            request.Name,
+            request.Description,
+            request.Status,
+            request.Priority,
+            request.Progress,
+            request.ParentId,
+            request.PlannedDateRange,
+            request.PlannedDate,
+            request.EstimatedEffortHours,
+            roles,
+            _dateTimeProvider.Now);
+        if (updateResult.IsFailure)
         {
-            return HandleDomainFailure(project, updateRolesResult);
+            return HandleDomainFailure(project, updateResult);
         }
 
         if (request.DeliverableIds is not null)
         {
-            var linkResult = project.SetTaskDeliverables(task.Id, deliverableIds);
+            var linkResult = project.SetTaskDeliverables(actor, project.AncestryRoles(), task.Id, deliverableIds);
             if (linkResult.IsFailure)
             {
                 return HandleDomainFailure(project, linkResult);

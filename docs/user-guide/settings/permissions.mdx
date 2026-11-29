@@ -133,6 +133,10 @@ Every operation that changes a project, program, or portfolio:
 - **Scoring** — assigning or clearing a portfolio's scoring model
 - **[Ranking](../ppm/portfolios-programs.mdx#portfolio-project-ranking)** — reordering a portfolio's projects
 - **[KPIs](../organizations/scorecards.mdx)** — adding, changing and removing a record's KPIs, their measurements and checkpoint plans
+- **Deleting** — a Proposed record, with the `Delete` permission in place of `Update`
+- **[Stages](../ppm/projects.mdx#project-stages)** — editing a stage's description, status, dates, progress and assignees
+- **[Deliverables](../ppm/projects.mdx#project-deliverables)** — adding, editing, reordering and removing them, and linking them to plan tasks
+- **[Tasks](../ppm/projects.mdx#editing-the-plan)** — creating, deleting, moving and reordering them, adding and removing dependencies, and changing a name, description, priority, planned dates, estimated effort, assignees or deliverable links. **The exception:** an **assignee of a task** may change that task's status and progress with the `Update` permission alone. The rule judges the change, not the call: an edit that changes only status or progress passes for an assignee, one that changes anything else needs leadership, and one that changes nothing is never refused
 
 Role assignment is included for a reason: it is the path by which leadership itself is granted. If it were not gated, anyone holding the `Update` permission could make themselves an Owner and then do everything else.
 
@@ -140,7 +144,6 @@ Role assignment is included for a reason: it is the path by which leadership its
 
 - **Viewing** anything — the `View` permission alone is sufficient.
 - **Creating** portfolios, programs, and projects — governed by the `Create` permission. A newly created record has no leadership yet.
-- **Deleting** — governed by the `Delete` permission.
 - **[Bulk imports](../ppm/bulk-import.mdx)** — governed by the relevant `Import` permission. Import is an administrative bulk operation, and the records it creates have no leadership at the moment it runs.
 
 ## PPM Administrator

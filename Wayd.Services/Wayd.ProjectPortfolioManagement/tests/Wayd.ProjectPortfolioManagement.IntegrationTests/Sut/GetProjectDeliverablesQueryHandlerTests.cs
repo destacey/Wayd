@@ -52,7 +52,7 @@ public sealed class GetProjectDeliverablesQueryHandlerTests
         var plan = await ProposedProjectWithLinkedPlan.Seed(_fixture, ct);
         await using (var unlink = _fixture.CreateContext())
         {
-            var unlinked = await new SetProjectDeliverableTasksCommandHandler(unlink)
+            var unlinked = await new SetProjectDeliverableTasksCommandHandler(unlink, PpmAdministrator.Principal(Guid.NewGuid()), PpmAdministrator.User())
                 .Handle(new SetProjectDeliverableTasksCommand(plan.ProjectId, plan.ReportsId, []), ct);
             unlinked.IsSuccess.Should().BeTrue();
         }

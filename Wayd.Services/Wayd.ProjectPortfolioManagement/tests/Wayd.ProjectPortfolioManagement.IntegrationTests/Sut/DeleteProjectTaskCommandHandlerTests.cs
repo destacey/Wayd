@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Wayd.Infrastructure.Persistence.Context;
 using Wayd.ProjectPortfolioManagement.Application.ProjectTasks.Commands;
+using Wayd.ProjectPortfolioManagement.Domain.Models.Authorization;
 using Wayd.ProjectPortfolioManagement.IntegrationTests.Infrastructure;
 using static Wayd.ProjectPortfolioManagement.IntegrationTests.Infrastructure.ProposedProjectWithStage;
 
@@ -72,8 +73,50 @@ public sealed class DeleteProjectTaskCommandHandlerTests(SqlServerDbContextFixtu
             .Should().Be(1);
     }
 
+    [Fact]
+    public async Task Handle_DeletesTheTask_WhenTheCallerLeadsOnlyThroughThePortfolio()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        var plan = await ProposedProjectWithLinkedPlan.Seed(_fixture, ct, employeeOwnsThePortfolio: true);
+
+        // Act
+        CSharpFunctionalExtensions.Result result;
+        await using (var context = _fixture.CreateContext())
+        {
+            result = await new DeleteProjectTaskCommandHandler(context, PpmLeader.Principal(plan.EmployeeId), PpmAdministrator.User(), NullLogger<DeleteProjectTaskCommandHandler>.Instance)
+                .Handle(new DeleteProjectTaskCommand(plan.TestId), ct);
+        }
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        await using var verify = _fixture.CreateContext();
+        (await verify.ProjectTasks.AnyAsync(t => t.Id == plan.TestId, ct)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Handle_RefusesToDeleteTheTask_WhenTheCallerLeadsNothing()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        var plan = await ProposedProjectWithLinkedPlan.Seed(_fixture, ct);
+
+        // Act
+        CSharpFunctionalExtensions.Result result;
+        await using (var context = _fixture.CreateContext())
+        {
+            result = await new DeleteProjectTaskCommandHandler(context, PpmLeader.Principal(plan.EmployeeId), PpmAdministrator.User(), NullLogger<DeleteProjectTaskCommandHandler>.Instance)
+                .Handle(new DeleteProjectTaskCommand(plan.TestId), ct);
+        }
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        await using var verify = _fixture.CreateContext();
+        (await verify.ProjectTasks.AnyAsync(t => t.Id == plan.TestId, ct)).Should().BeTrue();
+    }
+
     private static DeleteProjectTaskCommandHandler Handler(WaydDbContext context) =>
-        new(context, NullLogger<DeleteProjectTaskCommandHandler>.Instance);
+        new(context, PpmAdministrator.Principal(Guid.NewGuid()), PpmAdministrator.User(), NullLogger<DeleteProjectTaskCommandHandler>.Instance);
 
     /// <summary>
     /// Two sibling tasks in a project, the first a predecessor of the second, each step saved separately as the
@@ -92,7 +135,7 @@ public sealed class DeleteProjectTaskCommandHandlerTests(SqlServerDbContextFixtu
                 .SingleAsync(p => p.Id == seed.ProjectId, ct);
             var predecessor = CreateTask(project, 1, "Design", seed.StageId);
             var successor = CreateTask(project, 2, "Build", seed.StageId);
-            predecessor.AddDependency(successor).IsSuccess.Should().BeTrue();
+            project.AddTaskDependency(PpmActor.System, ProjectAncestryRoles.None, predecessor.Id, successor.Id).IsSuccess.Should().BeTrue();
             await context.SaveChangesAsync(ct);
             (predecessorId, successorId) = (predecessor.Id, successor.Id);
         }
@@ -100,10 +143,11 @@ public sealed class DeleteProjectTaskCommandHandlerTests(SqlServerDbContextFixtu
         if (remove)
         {
             await using var context = _fixture.CreateContext();
-            var predecessor = await context.ProjectTasks
-                .Include(t => t.Successors)
-                .SingleAsync(t => t.Id == predecessorId, ct);
-            predecessor.RemoveDependency(successorId, SqlServerDbContextFixture.FixedNow).IsSuccess.Should().BeTrue();
+            var project = await context.Projects
+                .Include(p => p.Tasks)
+                .ThenInclude(t => t.Successors)
+                .SingleAsync(p => p.Tasks.Any(t => t.Id == predecessorId), ct);
+            project.RemoveTaskDependency(PpmActor.System, ProjectAncestryRoles.None, predecessorId, successorId, SqlServerDbContextFixture.FixedNow).IsSuccess.Should().BeTrue();
             await context.SaveChangesAsync(ct);
         }
 

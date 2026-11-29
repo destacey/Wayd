@@ -19,7 +19,7 @@ public sealed record CreateProjectTaskCommand(
     List<Guid>? AssigneeIds,
     List<Guid>? DeliverableIds = null,
     int? Order = null
-) : ICommand<ProjectTaskIdAndKey>;
+) : ICommand<ProjectTaskIdAndKey>, IRequireLinkedEmployee;
 
 public sealed class CreateProjectTaskCommandValidator : AbstractValidator<CreateProjectTaskCommand>
 {
@@ -95,15 +95,20 @@ public sealed class CreateProjectTaskCommandValidator : AbstractValidator<Create
 
 public sealed class CreateProjectTaskCommandHandler(
     IProjectPortfolioManagementDbContext ppmDbContext,
+    ICurrentPrincipal currentPrincipal,
+    ICurrentUser currentUser,
     ILogger<CreateProjectTaskCommandHandler> logger)
     : ICommandHandler<CreateProjectTaskCommand, ProjectTaskIdAndKey>
 {
     private readonly IProjectPortfolioManagementDbContext _ppmDbContext = ppmDbContext;
+    private readonly ICurrentPrincipal _currentPrincipal = currentPrincipal;
+    private readonly ICurrentUser _currentUser = currentUser;
     private readonly ILogger<CreateProjectTaskCommandHandler> _logger = logger;
 
     public async Task<Result<ProjectTaskIdAndKey>> Handle(CreateProjectTaskCommand request, CancellationToken cancellationToken)
     {
         var deliverableIds = request.DeliverableIds?.Distinct().ToList() ?? [];
+        var actor = await _currentPrincipal.ResolvePpmActor(_currentUser, cancellationToken);
 
         // The number is MAX + 1, so creates on one project take turns: each holds an update lock on the project's
         // row until its task is saved, which works for a project with no tasks yet and locks no task rows that a
@@ -133,6 +138,9 @@ public sealed class CreateProjectTaskCommandHandler(
             .Include(p => p.Stages)
             .Include(p => p.Tasks)
             .Include(p => p.Deliverables.Where(d => deliverableIds.Contains(d.Id)))
+            .Include(p => p.Roles)
+            .Include(p => p.Portfolio).ThenInclude(p => p!.Roles)
+            .Include(p => p.Program).ThenInclude(p => p!.Roles)
             .FirstOrDefaultAsync(p => p.Id == request.ProjectId, cancellationToken);
         if (project is null)
         {
@@ -147,6 +155,8 @@ public sealed class CreateProjectTaskCommandHandler(
 
         // Create the task through the project
         var createResult = project.CreateTask(
+            actor,
+            project.AncestryRoles(),
             nextNumber,
             request.Name,
             request.Description,
@@ -173,14 +183,14 @@ public sealed class CreateProjectTaskCommandHandler(
         // Created last among its siblings, then moved into place in the same save, so no reader sees it last.
         if (request.Order.HasValue)
         {
-            var placeResult = project.ChangeTaskPlacement(task.Id, request.ParentId, request.Order);
+            var placeResult = project.ChangeTaskPlacement(actor, project.AncestryRoles(), task.Id, request.ParentId, request.Order);
             if (placeResult.IsFailure)
                 return Result.Failure<ProjectTaskIdAndKey>(placeResult.Error);
         }
 
         if (deliverableIds.Count > 0)
         {
-            var linkResult = project.SetTaskDeliverables(task.Id, deliverableIds);
+            var linkResult = project.SetTaskDeliverables(actor, project.AncestryRoles(), task.Id, deliverableIds);
             if (linkResult.IsFailure)
                 return Result.Failure<ProjectTaskIdAndKey>(linkResult.Error);
         }

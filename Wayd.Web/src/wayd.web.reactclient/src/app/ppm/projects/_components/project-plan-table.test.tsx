@@ -8,6 +8,11 @@ vi.mock('@/src/components/contexts/messaging', () => ({
   useMessage: () => mockMessage,
 }))
 
+let mockEmployeeId: string | null = null
+vi.mock('@/src/components/contexts/auth', () => ({
+  default: () => ({ user: { employeeId: mockEmployeeId } }),
+}))
+
 const mockPatchTask = vi.fn()
 const mockPatchStage = vi.fn()
 const mockCreateTask = vi.fn()
@@ -186,14 +191,19 @@ const resolved = (value?: unknown) => ({
 })
 const rejected = (error: unknown) => ({ unwrap: () => Promise.reject(error) })
 
-const renderPlan = (canManageTasks = true) =>
+const renderPlan = (
+  canManageTasks = true,
+  canUpdateAssignedTasks = false,
+  tasks: ProjectPlanNodeDto[] = PLAN,
+) =>
   render(
     <ProjectPlanTable
       projectId="p-id"
       projectKey="P"
-      tasks={PLAN}
+      tasks={tasks}
       isLoading={false}
       canManageTasks={canManageTasks}
+      canUpdateAssignedTasks={canUpdateAssignedTasks}
       refetch={vi.fn(() => Promise.resolve())}
     />,
   )
@@ -462,6 +472,93 @@ describe('ProjectPlanTable cell editing', () => {
 
       // Assert
       expect(openEditor()).toBeNull()
+    })
+
+    describe('for an assignee who does not lead the project', () => {
+      // Design (t1) is assigned to the signed-in employee; Wire up (t2) is not.
+      const planWithAssignedDesign = (): ProjectPlanNodeDto[] => [
+        {
+          ...PLAN[0],
+          children: [
+            {
+              ...PLAN[0].children![0],
+              assignees: [{ id: 'emp-1', key: 1, name: 'Ada' }],
+            },
+            ...PLAN[0].children!.slice(1),
+          ],
+        },
+        PLAN[1],
+      ]
+
+      beforeEach(() => {
+        mockEmployeeId = 'emp-1'
+      })
+      afterEach(() => {
+        mockEmployeeId = null
+      })
+
+      const opensEditorOn = (rowIndex: number, columnId: string) => {
+        focus(cellAt(rowIndex, columnId))
+        press('Enter')
+        const opened = !!openEditor()
+        press('Escape')
+        return opened
+      }
+
+      it('edits the status and progress of a task assigned to them', () => {
+        // Arrange
+        renderPlan(false, true, planWithAssignedDesign())
+
+        // Act
+        const status = opensEditorOn(ROW.t1, 'status')
+        const progress = opensEditorOn(ROW.t1, 'progress')
+
+        // Assert
+        expect(status).toBe(true)
+        expect(progress).toBe(true)
+      })
+
+      it('edits no other cell of their task', () => {
+        // Arrange
+        renderPlan(false, true, planWithAssignedDesign())
+
+        // Act
+        const opened = [
+          'name',
+          'priority',
+          'plannedStart',
+          'plannedEnd',
+          'assignees',
+          'estimatedEffortHours',
+        ].map((column) => opensEditorOn(ROW.t1, column))
+
+        // Assert
+        expect(opened).not.toContain(true)
+      })
+
+      it('edits nothing on a task or stage that is not theirs', () => {
+        // Arrange
+        renderPlan(false, true, planWithAssignedDesign())
+
+        // Act
+        const otherTask = opensEditorOn(ROW.t2, 'status')
+        const stage = opensEditorOn(ROW.s1, 'status')
+
+        // Assert
+        expect(otherTask).toBe(false)
+        expect(stage).toBe(false)
+      })
+
+      it('edits nothing without the Update permission', () => {
+        // Arrange
+        renderPlan(false, false, planWithAssignedDesign())
+
+        // Act
+        const opened = opensEditorOn(ROW.t1, 'status')
+
+        // Assert
+        expect(opened).toBe(false)
+      })
     })
 
     it('does not edit a stage’s name or priority', () => {

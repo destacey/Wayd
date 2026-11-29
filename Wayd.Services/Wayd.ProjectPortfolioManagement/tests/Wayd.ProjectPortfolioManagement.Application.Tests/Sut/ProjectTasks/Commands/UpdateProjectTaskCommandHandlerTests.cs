@@ -1,4 +1,7 @@
-using FluentAssertions;
+﻿using FluentAssertions;
+using Wayd.Common.Application.Interfaces;
+using Wayd.Common.Domain.Tests.Data;
+using Wayd.ProjectPortfolioManagement.Application.Common;
 using Microsoft.Extensions.Logging;
 using Wayd.ProjectPortfolioManagement.Application.ProjectTasks.Commands;
 using Wayd.ProjectPortfolioManagement.Application.Tests.Infrastructure;
@@ -25,6 +28,8 @@ public class UpdateProjectTaskCommandHandlerTests : IDisposable
     private readonly FakeProjectPortfolioManagementDbContext _dbContext;
     private readonly UpdateProjectTaskCommandHandler _handler;
     private readonly Mock<ILogger<UpdateProjectTaskCommandHandler>> _mockLogger;
+    private readonly Mock<ICurrentPrincipal> _currentPrincipal = new();
+    private readonly Mock<ICurrentUser> _currentUser = new();
     private readonly TestingDateTimeProvider _dateTimeProvider;
 
     private readonly ProjectFaker _projectFaker;
@@ -36,7 +41,15 @@ public class UpdateProjectTaskCommandHandlerTests : IDisposable
         _mockLogger = new Mock<ILogger<UpdateProjectTaskCommandHandler>>();
         _dateTimeProvider = new TestingDateTimeProvider(new FakeClock(DateTime.UtcNow.ToInstant()));
 
-        _handler = new UpdateProjectTaskCommandHandler(_dbContext, _mockLogger.Object, _dateTimeProvider);
+        _currentUser.Setup(u => u.GetUserId()).Returns("user-1");
+        _currentPrincipal
+            .Setup(p => p.GetEmployeeId(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Guid.NewGuid());
+        // Authorized through the administrator grant unless a test takes it away.
+        _currentPrincipal
+            .Setup(p => p.HasPermission(PpmAuthorizationExtensions.PpmAdministratorPermission, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        _handler = new UpdateProjectTaskCommandHandler(_dbContext, _currentPrincipal.Object, _currentUser.Object, _mockLogger.Object, _dateTimeProvider);
 
         _projectFaker = new ProjectFaker();
         _lifecycleFaker = new ProjectLifecycleFaker();
@@ -78,10 +91,10 @@ public class UpdateProjectTaskCommandHandlerTests : IDisposable
         var stage = project.Stages.First();
         
         var parentRange = new FlexibleDateRange(new LocalDate(2026, 6, 5), new LocalDate(2026, 6, 15));
-        var parentTask = project.CreateTask(1, "Parent Task", null, ProjectTaskType.Task, TaskStatus.NotStarted, TaskPriority.Medium, new Progress(0m), stage.Id, parentRange, null, null, null).Value;
+        var parentTask = project.CreateTask(PpmActor.System, ProjectAncestryRoles.None, 1, "Parent Task", null, ProjectTaskType.Task, TaskStatus.NotStarted, TaskPriority.Medium, new Progress(0m), stage.Id, parentRange, null, null, null).Value;
 
         var childRange = new FlexibleDateRange(new LocalDate(2026, 6, 8), new LocalDate(2026, 6, 12));
-        project.CreateTask(2, "Child Task", null, ProjectTaskType.Task, TaskStatus.NotStarted, TaskPriority.Medium, new Progress(0m), parentTask.Id, childRange, null, null, null);
+        project.CreateTask(PpmActor.System, ProjectAncestryRoles.None, 2, "Child Task", null, ProjectTaskType.Task, TaskStatus.NotStarted, TaskPriority.Medium, new Progress(0m), parentTask.Id, childRange, null, null, null);
 
         project.LinkTaskParents();
         _dbContext.AddProject(project);
@@ -120,10 +133,10 @@ public class UpdateProjectTaskCommandHandlerTests : IDisposable
         var stage = project.Stages.First();
         
         var parentRange = new FlexibleDateRange(new LocalDate(2026, 6, 5), new LocalDate(2026, 6, 15));
-        var parentTask = project.CreateTask(1, "Parent Task", null, ProjectTaskType.Task, TaskStatus.NotStarted, TaskPriority.Medium, new Progress(0m), stage.Id, parentRange, null, null, null).Value;
+        var parentTask = project.CreateTask(PpmActor.System, ProjectAncestryRoles.None, 1, "Parent Task", null, ProjectTaskType.Task, TaskStatus.NotStarted, TaskPriority.Medium, new Progress(0m), stage.Id, parentRange, null, null, null).Value;
 
         var childRange = new FlexibleDateRange(new LocalDate(2026, 6, 8), new LocalDate(2026, 6, 12));
-        project.CreateTask(2, "Child Task", null, ProjectTaskType.Task, TaskStatus.NotStarted, TaskPriority.Medium, new Progress(0m), parentTask.Id, childRange, null, null, null);
+        project.CreateTask(PpmActor.System, ProjectAncestryRoles.None, 2, "Child Task", null, ProjectTaskType.Task, TaskStatus.NotStarted, TaskPriority.Medium, new Progress(0m), parentTask.Id, childRange, null, null, null);
 
         project.LinkTaskParents();
         _dbContext.AddProject(project);
@@ -164,10 +177,10 @@ public class UpdateProjectTaskCommandHandlerTests : IDisposable
         var stage = project.Stages.First();
         
         var parentRange = new FlexibleDateRange(new LocalDate(2026, 6, 5), new LocalDate(2026, 6, 15));
-        var parentTask = project.CreateTask(1, "Parent Task", null, ProjectTaskType.Task, TaskStatus.NotStarted, TaskPriority.Medium, new Progress(0m), stage.Id, parentRange, null, null, null).Value;
+        var parentTask = project.CreateTask(PpmActor.System, ProjectAncestryRoles.None, 1, "Parent Task", null, ProjectTaskType.Task, TaskStatus.NotStarted, TaskPriority.Medium, new Progress(0m), stage.Id, parentRange, null, null, null).Value;
 
         var childRange = new FlexibleDateRange(new LocalDate(2026, 6, 8), new LocalDate(2026, 6, 12));
-        var childTask = project.CreateTask(2, "Child Task", null, ProjectTaskType.Task, TaskStatus.NotStarted, TaskPriority.Medium, new Progress(0m), parentTask.Id, childRange, null, null, null).Value;
+        var childTask = project.CreateTask(PpmActor.System, ProjectAncestryRoles.None, 2, "Child Task", null, ProjectTaskType.Task, TaskStatus.NotStarted, TaskPriority.Medium, new Progress(0m), parentTask.Id, childRange, null, null, null).Value;
 
         project.LinkTaskParents();
         _dbContext.AddProject(project);
@@ -216,8 +229,8 @@ public class UpdateProjectTaskCommandHandlerTests : IDisposable
         var portal = Add("Portal");
         var reports = Add("Reports");
 
-        var task = project.CreateTask(1, "Build", null, ProjectTaskType.Task, TaskStatus.NotStarted, TaskPriority.Medium, new Progress(0m), stage.Id, null, null, null, null).Value;
-        project.SetTaskDeliverables(task.Id, [portal.Id]);
+        var task = project.CreateTask(PpmActor.System, ProjectAncestryRoles.None, 1, "Build", null, ProjectTaskType.Task, TaskStatus.NotStarted, TaskPriority.Medium, new Progress(0m), stage.Id, null, null, null, null).Value;
+        project.SetTaskDeliverables(PpmActor.System, ProjectAncestryRoles.None, task.Id, [portal.Id]);
 
         _dbContext.AddProject(project);
         _dbContext.AddProjectTasks(project.Tasks);
@@ -240,6 +253,38 @@ public class UpdateProjectTaskCommandHandlerTests : IDisposable
         result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
         task.DeliverableLinks.Select(l => l.ProjectDeliverableId).Should().Equal(reports.Id);
         portal.TaskLinks.Should().BeEmpty();
+        _dbContext.SaveChangesCallCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Handle_WithChangedDeliverableIds_RefusesAndSavesNothing_WhenTheCallerDoesNotLeadTheProject()
+    {
+        // Arrange
+        var (task, portal, reports, stageId) = TaskServingThePortal();
+        CallerLeadsNothing();
+
+        // Act
+        var result = await _handler.Handle(Unchanged(task, stageId, [reports.Id]), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        task.DeliverableLinks.Select(l => l.ProjectDeliverableId).Should().Equal(portal.Id);
+        _dbContext.SaveChangesCallCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Handle_WithTheSameDeliverableIds_Saves_WhenTheCallerDoesNotLeadTheProject()
+    {
+        // Arrange
+        var (task, portal, _, stageId) = TaskServingThePortal();
+        CallerLeadsNothing();
+
+        // Act
+        var result = await _handler.Handle(Unchanged(task, stageId, [portal.Id]), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        task.DeliverableLinks.Select(l => l.ProjectDeliverableId).Should().Equal(portal.Id);
         _dbContext.SaveChangesCallCount.Should().Be(1);
     }
 
@@ -274,6 +319,65 @@ public class UpdateProjectTaskCommandHandlerTests : IDisposable
         task.DeliverableLinks.Select(l => l.ProjectDeliverableId).Should().Equal(portal.Id);
         _dbContext.SaveChangesCallCount.Should().Be(0);
     }
+
+    /// <summary>A proposed project with one task assigned to the given employee, who is the caller and leads nothing.</summary>
+    private (ProjectTask Task, Guid StageId) TaskAssignedToTheCaller(Guid callerId)
+    {
+        var project = _projectFaker.AsProposed(_dateTimeProvider);
+        var lifecycle = _lifecycleFaker.AsActiveWithStages(("Plan", "Planning"));
+        project.AssignLifecycle(PpmActor.System, ProjectAncestryRoles.None, lifecycle, _dateTimeProvider.Now);
+        var stage = project.Stages.First();
+        var task = project.CreateTask(PpmActor.System, ProjectAncestryRoles.None, 1, "Build", null, ProjectTaskType.Task, TaskStatus.NotStarted, TaskPriority.Medium, new Progress(0m), stage.Id, null, null, null,
+            new Dictionary<TaskRole, HashSet<Guid>> { [TaskRole.Assignee] = [callerId] }).Value;
+        _dbContext.AddProject(project);
+        _dbContext.AddProjectTasks(project.Tasks);
+        _dbContext.AddEmployee(new EmployeeFaker().WithId(callerId).Generate());
+
+        _currentPrincipal.Setup(p => p.GetEmployeeId(It.IsAny<CancellationToken>())).ReturnsAsync(callerId);
+        CallerLeadsNothing();
+        return (task, stage.Id);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldChangeStatusAndProgress_WhenTheCallerIsAnAssigneeWhoLeadsNothing()
+    {
+        // Arrange
+        var callerId = Guid.NewGuid();
+        var (task, stageId) = TaskAssignedToTheCaller(callerId);
+        var command = new UpdateProjectTaskCommand(task.Id, task.Name, null, TaskStatus.InProgress, TaskPriority.Medium, new Progress(40m), stageId, null, null, null, [callerId]);
+
+        // Act
+        var result = await _handler.Handle(command, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        task.Status.Should().Be(TaskStatus.InProgress);
+        task.Progress.Value.Should().Be(40m);
+        _dbContext.SaveChangesCallCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldRefuseAndSaveNothing_WhenTheCallerIsAnAssigneeWhoChangesTheName()
+    {
+        // Arrange
+        var callerId = Guid.NewGuid();
+        var (task, stageId) = TaskAssignedToTheCaller(callerId);
+        var command = new UpdateProjectTaskCommand(task.Id, "Renamed", null, TaskStatus.InProgress, TaskPriority.Medium, new Progress(0m), stageId, null, null, null, [callerId]);
+
+        // Act
+        var result = await _handler.Handle(command, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        task.Name.Should().Be("Build");
+        _dbContext.SaveChangesCallCount.Should().Be(0);
+    }
+
+    /// <summary>The caller has a linked employee but no role on the project and no administrator grant.</summary>
+    private void CallerLeadsNothing() =>
+        _currentPrincipal
+            .Setup(p => p.HasPermission(PpmAuthorizationExtensions.PpmAdministratorPermission, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
 
     public void Dispose()
     {

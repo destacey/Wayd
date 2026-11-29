@@ -1,4 +1,6 @@
 using FluentAssertions;
+using Wayd.Common.Application.Interfaces;
+using Wayd.ProjectPortfolioManagement.Application.Common;
 using Microsoft.Extensions.Logging;
 using Wayd.ProjectPortfolioManagement.Application.Projects.Commands;
 using Wayd.ProjectPortfolioManagement.Application.Tests.Infrastructure;
@@ -21,6 +23,8 @@ public class UpdateProjectStageCommandHandlerTests : IDisposable
     private readonly FakeProjectPortfolioManagementDbContext _dbContext;
     private readonly UpdateProjectStageCommandHandler _handler;
     private readonly Mock<ILogger<UpdateProjectStageCommandHandler>> _mockLogger;
+    private readonly Mock<ICurrentPrincipal> _currentPrincipal = new();
+    private readonly Mock<ICurrentUser> _currentUser = new();
     private readonly TestingDateTimeProvider _dateTimeProvider;
 
     private readonly ProjectFaker _projectFaker;
@@ -32,7 +36,15 @@ public class UpdateProjectStageCommandHandlerTests : IDisposable
         _mockLogger = new Mock<ILogger<UpdateProjectStageCommandHandler>>();
         _dateTimeProvider = new TestingDateTimeProvider(new FakeClock(DateTime.UtcNow.ToInstant()));
 
-        _handler = new UpdateProjectStageCommandHandler(_dbContext, _mockLogger.Object);
+        _currentUser.Setup(u => u.GetUserId()).Returns("user-1");
+        _currentPrincipal
+            .Setup(p => p.GetEmployeeId(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Guid.NewGuid());
+        // Authorized through the administrator grant unless a test takes it away.
+        _currentPrincipal
+            .Setup(p => p.HasPermission(PpmAuthorizationExtensions.PpmAdministratorPermission, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        _handler = new UpdateProjectStageCommandHandler(_dbContext, _currentPrincipal.Object, _currentUser.Object, _mockLogger.Object);
 
         _projectFaker = new ProjectFaker();
         _lifecycleFaker = new ProjectLifecycleFaker();
@@ -99,6 +111,46 @@ public class UpdateProjectStageCommandHandlerTests : IDisposable
         _dbContext.SaveChangesCallCount.Should().Be(1);
     }
 
+    /// <summary>The caller has a linked employee but no role on the project and no administrator grant.</summary>
+    private void CallerLeadsNothing() =>
+        _currentPrincipal
+            .Setup(p => p.HasPermission(PpmAuthorizationExtensions.PpmAdministratorPermission, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+
+    [Fact]
+    public async Task Handle_ShouldRefuseAndSaveNothing_WhenTheCallerDoesNotLeadTheProject()
+    {
+        // Arrange
+        var project = _projectFaker.AsProposed(_dateTimeProvider);
+        var lifecycle = _lifecycleFaker.AsActiveWithStages(("Plan", "Planning"));
+        project.AssignLifecycle(PpmActor.System, ProjectAncestryRoles.None, lifecycle, _dateTimeProvider.Now);
+        _dbContext.AddProject(project);
+        _dbContext.AddProjectStages(project.Stages);
+        var stage = project.Stages.First();
+        var description = stage.Description;
+        CallerLeadsNothing();
+
+        var command = new UpdateProjectStageCommand(
+            project.Id,
+            stage.Id,
+            "Updated stage description",
+            (int)TaskStatus.InProgress,
+            null,
+            null,
+            45m,
+            null);
+
+        // Act
+        var result = await _handler.Handle(command, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().StartWith("You are not authorized to manage this project.");
+        stage.Description.Should().Be(description);
+        stage.Status.Should().Be(TaskStatus.NotStarted);
+        _dbContext.SaveChangesCallCount.Should().Be(0);
+    }
+
     [Fact]
     public async Task Handle_ShouldUpdateStage_WithNullDates()
     {
@@ -143,7 +195,7 @@ public class UpdateProjectStageCommandHandlerTests : IDisposable
         var stage = project.Stages.First();
         
         var rootTaskRange = new FlexibleDateRange(new LocalDate(2026, 6, 8), new LocalDate(2026, 6, 12));
-        project.CreateTask(1, "Root Task", null, ProjectTaskType.Task, TaskStatus.NotStarted, TaskPriority.Medium, new Progress(0m), stage.Id, rootTaskRange, null, null, null);
+        project.CreateTask(PpmActor.System, ProjectAncestryRoles.None, 1, "Root Task", null, ProjectTaskType.Task, TaskStatus.NotStarted, TaskPriority.Medium, new Progress(0m), stage.Id, rootTaskRange, null, null, null);
 
         _dbContext.AddProject(project);
         _dbContext.AddProjectStages(project.Stages);
@@ -178,7 +230,7 @@ public class UpdateProjectStageCommandHandlerTests : IDisposable
         var stage = project.Stages.First();
         
         var rootTaskRange = new FlexibleDateRange(new LocalDate(2026, 6, 8), new LocalDate(2026, 6, 12));
-        project.CreateTask(1, "Root Task", null, ProjectTaskType.Task, TaskStatus.NotStarted, TaskPriority.Medium, new Progress(0m), stage.Id, rootTaskRange, null, null, null);
+        project.CreateTask(PpmActor.System, ProjectAncestryRoles.None, 1, "Root Task", null, ProjectTaskType.Task, TaskStatus.NotStarted, TaskPriority.Medium, new Progress(0m), stage.Id, rootTaskRange, null, null, null);
 
         _dbContext.AddProject(project);
         _dbContext.AddProjectStages(project.Stages);

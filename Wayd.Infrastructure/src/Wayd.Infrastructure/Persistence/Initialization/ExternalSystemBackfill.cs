@@ -2,15 +2,16 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Wayd.AppIntegration.Application.Connections.ExternalSystems;
 using Wayd.AppIntegration.Domain.Interfaces;
+using Wayd.Common.Domain.AppIntegrations;
 using Wayd.Common.Domain.Enums.AppIntegrations;
 
 namespace Wayd.Infrastructure.Persistence.Initialization;
 
 /// <summary>
 /// Ties every syncable connection that knows its system id, deleted ones included, to its
-/// <see cref="ExternalSystem"/>, creating the systems it needs, and brings every system's link templates up to date
-/// with the shapes Wayd knows. Runs on every boot and finds nothing once every connection is linked and every system
-/// is current.
+/// <see cref="ExternalSystem"/>, creating the systems it needs, keys their identity mappings by that system, and brings
+/// every system's link templates up to date with the shapes Wayd knows. Runs on every boot and finds nothing once
+/// every connection is linked, every mapping keyed and every system current.
 /// </summary>
 /// <remarks>
 /// Done in code rather than in a migration because Entra and Workday system ids live in the encrypted
@@ -44,6 +45,7 @@ internal sealed class ExternalSystemBackfill
         try
         {
             await LinkUnlinked(cancellationToken);
+            await KeyIdentityMappings(cancellationToken);
             await RefreshLinkTemplates(cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -92,6 +94,77 @@ internal sealed class ExternalSystemBackfill
         }
 
         _logger.LogInformation("ExternalSystemBackfill: linked {Count} connection(s) to their outside systems.", linked);
+    }
+
+    /// <summary>
+    /// Keys each identity mapping not yet keyed by outside system by the system its connection is linked to, deleted
+    /// connections included, and merges the mappings two connections to one system each hold for the same person.
+    /// A mapping whose connection is not linked waits for the connection's next sync, or the next boot.
+    /// </summary>
+    private async Task KeyIdentityMappings(CancellationToken cancellationToken)
+    {
+        const int batchSize = 1000;
+
+        var unkeyedConnectionIds = await _dbContext.ExternalIdentityMappings
+            .Where(m => m.SystemId == null)
+            .Select(m => m.ConnectionId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        if (unkeyedConnectionIds.Count == 0)
+            return;
+
+        var linked = await _dbContext.Connections
+            .IgnoreQueryFilters()
+            .Where(c => unkeyedConnectionIds.Contains(c.Id) && c.ExternalSystemId != null)
+            .Join(_dbContext.ExternalSystems, c => c.ExternalSystemId, s => s.Id,
+                (c, s) => new { ConnectionId = c.Id, s.Connector, s.SystemId })
+            .ToListAsync(cancellationToken);
+        if (linked.Count == 0)
+            return;
+
+        var timestamp = _dateTimeProvider.Now;
+        var merges = new List<(string SystemId, ExternalIdentityMappingMergeResult Result)>();
+
+        foreach (var system in linked.GroupBy(c => (c.Connector, c.SystemId)))
+        {
+            var connectionIds = system.Select(c => c.ConnectionId).ToList();
+            var (connector, systemId) = system.Key;
+
+            var mappings = await _dbContext.ExternalIdentityMappings
+                .Where(m => m.SystemId == null && connectionIds.Contains(m.ConnectionId))
+                .ToListAsync(cancellationToken);
+
+            var externalIds = mappings.Select(m => m.ExternalId).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            foreach (var batch in externalIds.Chunk(batchSize))
+            {
+                mappings.AddRange(await _dbContext.ExternalIdentityMappings
+                    .Where(m => m.Connector == connector && m.SystemId == systemId && batch.Contains(m.ExternalId))
+                    .ToListAsync(cancellationToken));
+            }
+
+            merges.Add((systemId, ExternalIdentityMappingKeying.Merge(mappings, EventActor.System, timestamp)));
+        }
+
+        await using var unitOfWork = await _dbContext.BeginUnitOfWork(cancellationToken);
+
+        // The merged-away rows are deleted before the kept ones take the system's key (see ExternalIdentityMappingKeying).
+        var merged = merges.Sum(m => m.Result.Merged.Count);
+        if (merged > 0)
+        {
+            _dbContext.ExternalIdentityMappings.RemoveRange(merges.SelectMany(m => m.Result.Merged));
+            await _dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        var keyed = merges.Sum(m => ExternalIdentityMappingKeying.AssignSystem(m.Result.Kept, m.SystemId, EventActor.System, timestamp).Count);
+        if (keyed > 0)
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await unitOfWork.CommitAsync(cancellationToken);
+
+        if (keyed == 0 && merged == 0)
+            return;
+
+        _logger.LogInformation("ExternalSystemBackfill: keyed {Keyed} identity mapping(s) by their outside system and merged {Merged} duplicate(s).", keyed, merged);
     }
 
     /// <summary>

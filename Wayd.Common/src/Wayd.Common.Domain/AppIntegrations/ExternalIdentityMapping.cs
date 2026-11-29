@@ -18,16 +18,22 @@ namespace Wayd.Common.Domain.AppIntegrations;
 /// connector and reconciled away on every sync; an admin's mapping decision has to outlive that,
 /// so it lives here and is keyed on the external system's own stable id rather than an address.
 ///
-/// Scoped to a connection because external ids are only unique within one system — and because
-/// the same person can legitimately be a different identity in two organizations.
+/// Keyed by outside system — <see cref="Connector"/>, <see cref="SystemId"/> and <see cref="ExternalId"/> —
+/// because external ids are only unique within one system, and the same person can legitimately be a different
+/// identity in two organizations. Never by connection: every connection to a system, side by side or one replacing
+/// another, shares the decisions made about its people.
 /// </summary>
 public sealed class ExternalIdentityMapping : BaseAuditableEntity
 {
+    /// <summary>The longest <see cref="SystemId"/> the database holds, matching the outside system's own.</summary>
+    public const int SystemIdMaxLength = 64;
+
     private ExternalIdentityMapping() { }
 
     private ExternalIdentityMapping(
         Connector connector,
         Guid connectionId,
+        string? systemId,
         string externalId,
         string? email,
         string? displayName,
@@ -38,6 +44,7 @@ public sealed class ExternalIdentityMapping : BaseAuditableEntity
     {
         Connector = connector;
         ConnectionId = connectionId;
+        SystemId = systemId;
         ExternalId = externalId;
         Email = email;
         DisplayName = displayName;
@@ -50,11 +57,25 @@ public sealed class ExternalIdentityMapping : BaseAuditableEntity
     /// <summary>The external system this identity belongs to.</summary>
     public Connector Connector { get; private init; }
 
-    /// <summary>The connection that surfaced this identity.</summary>
+    /// <summary>
+    /// The connection that first surfaced this identity. Not part of the key: it is how a mapping recorded before its
+    /// connection knew its system is found again until <see cref="AssignSystem"/> keys it.
+    /// </summary>
     public Guid ConnectionId
     {
         get;
         private init => field = Guard.Against.Default(value, nameof(ConnectionId));
+    }
+
+    /// <summary>
+    /// The outside system's own id, such as the Azure DevOps organization id. Null only on a mapping whose connection
+    /// did not know its system when the mapping was recorded; set once, by <see cref="AssignSystem"/>, and never
+    /// changed after.
+    /// </summary>
+    public string? SystemId
+    {
+        get;
+        private set => field = value.NullIfWhiteSpacePlusTrim();
     }
 
     /// <summary>
@@ -103,20 +124,19 @@ public sealed class ExternalIdentityMapping : BaseAuditableEntity
 
     /// <summary>Records an identity a sync encountered but could not resolve to an employee.</summary>
     public static ExternalIdentityMapping CreateUnmapped(
-        Connector connector,
-        Guid connectionId,
+        ExternalIdentityScope scope,
         string externalId,
         string? email,
         string? displayName,
         string? handle,
         EventActor actor,
         Instant lastSeen) =>
-        Created(new(connector, connectionId, externalId, email, displayName, handle, null, ExternalIdentityMappingStatus.Unmapped, lastSeen), actor);
+        Created(new(Guard.Against.Null(scope).Connector, scope.ConnectionId, scope.SystemId, externalId, email, displayName, handle,
+            null, ExternalIdentityMappingStatus.Unmapped, lastSeen), actor);
 
     /// <summary>Records an identity a sync resolved by matching its address to an employee.</summary>
     public static ExternalIdentityMapping CreateAutoMatched(
-        Connector connector,
-        Guid connectionId,
+        ExternalIdentityScope scope,
         string externalId,
         string? email,
         string? displayName,
@@ -124,7 +144,7 @@ public sealed class ExternalIdentityMapping : BaseAuditableEntity
         Guid employeeId,
         EventActor actor,
         Instant lastSeen) =>
-        Created(new(connector, connectionId, externalId, email, displayName, handle,
+        Created(new(Guard.Against.Null(scope).Connector, scope.ConnectionId, scope.SystemId, externalId, email, displayName, handle,
             Guard.Against.Default(employeeId, nameof(employeeId)),
             ExternalIdentityMappingStatus.AutoMatched, lastSeen), actor);
 
@@ -230,6 +250,73 @@ public sealed class ExternalIdentityMapping : BaseAuditableEntity
         AddDomainEvent(new ExternalIdentityMappingRekeyedEvent(Id, actor, timestamp));
 
         return true;
+    }
+
+    /// <summary>
+    /// Keys a mapping recorded before its connection knew its outside system by that system, so every connection to
+    /// it shares the mapping.
+    /// </summary>
+    /// <remarks>
+    /// Refuses a mapping already keyed by another system: a person in one organization is not the same identity in
+    /// another, so a mapping never moves between systems.
+    /// </remarks>
+    public Result AssignSystem(string systemId, EventActor actor, Instant timestamp)
+    {
+        if (string.IsNullOrWhiteSpace(systemId))
+            return Result.Failure("An outside system id is required to key an external identity mapping.");
+
+        var candidate = systemId.Trim();
+        if (SystemId is not null)
+        {
+            return string.Equals(SystemId, candidate, StringComparison.OrdinalIgnoreCase)
+                ? Result.Success()
+                : Result.Failure($"External identity mapping {Id} belongs to outside system '{SystemId}', not '{candidate}'.");
+        }
+
+        if (candidate.Length > SystemIdMaxLength)
+            return Result.Failure($"The outside system's id '{candidate}' is longer than {SystemIdMaxLength} characters.");
+
+        SystemId = candidate;
+        AddDomainEvent(new ExternalIdentityMappingSystemAssignedEvent(Id, Connector, SystemId, actor, timestamp));
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Records that this mapping is removed in favour of <paramref name="kept"/>, which holds the same person in the
+    /// same outside system. The caller removes this mapping in the same save.
+    /// </summary>
+    public Result MergeInto(ExternalIdentityMapping kept, EventActor actor, Instant timestamp)
+    {
+        Guard.Against.Null(kept);
+
+        if (kept.Id == Id)
+            return Result.Failure("An external identity mapping cannot be merged into itself.");
+
+        if (kept.Connector != Connector || !string.Equals(kept.ExternalId, ExternalId, StringComparison.OrdinalIgnoreCase))
+            return Result.Failure($"External identity mapping {Id} is not the same identity as mapping {kept.Id}.");
+
+        if (SystemId is not null && kept.SystemId is not null && !string.Equals(kept.SystemId, SystemId, StringComparison.OrdinalIgnoreCase))
+            return Result.Failure($"External identity mapping {Id} belongs to a different outside system than mapping {kept.Id}.");
+
+        AddDomainEvent(new ExternalIdentityMappingMergedEvent(Id, kept.Id, Status, EmployeeId, kept.Status, kept.EmployeeId, actor, timestamp));
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Of several mappings of one person in one outside system, the one to keep: an admin's decision first, then the
+    /// identity a sync saw most recently. Ties fall to the lowest id, so the choice never depends on load order.
+    /// </summary>
+    public static ExternalIdentityMapping ChooseKept(IReadOnlyCollection<ExternalIdentityMapping> duplicates)
+    {
+        Guard.Against.NullOrEmpty(duplicates);
+
+        return duplicates
+            .OrderByDescending(m => m.IsAdminDecided)
+            .ThenByDescending(m => m.LastSeen)
+            .ThenBy(m => m.Id)
+            .First();
     }
 
     /// <summary>Points this identity at an employee by admin decision.</summary>

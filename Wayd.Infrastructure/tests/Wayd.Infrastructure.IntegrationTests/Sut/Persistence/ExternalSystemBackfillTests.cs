@@ -7,8 +7,10 @@ using Wayd.AppIntegration.Domain.Models;
 using Wayd.AppIntegration.Domain.Models.Entra;
 using Wayd.AppIntegration.Domain.Models.Workday;
 using Wayd.Common.Application.Interfaces;
+using Wayd.Common.Domain.AppIntegrations;
 using Wayd.Common.Domain.Enums.AppIntegrations;
 using Wayd.Common.Domain.Events;
+using Wayd.Common.Domain.Events.AppIntegration;
 using Wayd.Infrastructure.DataProtection;
 using Wayd.Infrastructure.IntegrationTests.Infrastructure;
 using Wayd.Infrastructure.Persistence.Context;
@@ -170,6 +172,137 @@ public sealed class ExternalSystemBackfillTests(SqlServerDbContextFixture fixtur
         saved.LinkTemplates.WorkItem.Should().Be("https://dev.azure.com/contoso/_workitems/edit/{externalId}");
         saved.LinkTemplates.Workspace.Should().Be("https://dev.azure.com/contoso/{externalId}");
         saved.LinkTemplates.Sprint.Should().Be("https://dev.azure.com/contoso/{projectId}/_sprints/taskboard/{team}/{path}");
+    }
+
+    [Fact]
+    public async Task Run_KeysTwoConnectionsMappingsOfOnePersonIntoOne_KeepingTheAdminDecision()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        var organizationId = $"org-{Guid.NewGuid():N}";
+        var (first, second) = (await SeedLinkedAzureDevOps(organizationId, ct), await SeedLinkedAzureDevOps(organizationId, ct));
+        var identity = Guid.NewGuid().ToString();
+
+        var decided = Unmapped(new ExternalIdentityScope(Connector.AzureDevOps, null, first.Id), identity, Now);
+        decided.Ignore(EventActor.System, Now);
+        var recent = Unmapped(new ExternalIdentityScope(Connector.AzureDevOps, null, second.Id), identity, Now.Plus(Duration.FromDays(1)));
+        var other = Unmapped(new ExternalIdentityScope(Connector.AzureDevOps, null, second.Id), Guid.NewGuid().ToString(), Now);
+        await SeedMappings(ct, decided, recent, other);
+
+        // Act
+        await RunBackfill(ct);
+
+        // Assert
+        await using var verify = _fixture.CreateContext();
+        var mappings = await verify.ExternalIdentityMappings.AsNoTracking()
+            .Where(m => m.Id == decided.Id || m.Id == recent.Id || m.Id == other.Id)
+            .ToListAsync(ct);
+        mappings.Select(m => m.Id).Should().BeEquivalentTo([decided.Id, other.Id]);
+        mappings.Should().OnlyContain(m => m.SystemId == organizationId);
+        mappings.Single(m => m.Id == decided.Id).Status.Should().Be(ExternalIdentityMappingStatus.Ignored);
+
+        (await verify.ActivityLogs.AnyAsync(a => a.AggregateId == decided.Id && a.EventType == nameof(ExternalIdentityMappingSystemAssignedEvent), ct)).Should().BeTrue();
+        (await verify.ActivityLogs.AnyAsync(a => a.AggregateId == recent.Id && a.EventType == nameof(ExternalIdentityMappingMergedEvent), ct)).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Run_KeepsAnUnkeyedDecisionOverAKeyedMappingOfTheSamePerson()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        var organizationId = $"org-{Guid.NewGuid():N}";
+        var (first, second) = (await SeedLinkedAzureDevOps(organizationId, ct), await SeedLinkedAzureDevOps(organizationId, ct));
+        var identity = Guid.NewGuid().ToString();
+
+        // Spelled in another case: the database's unique index treats the two as one key, EF's ordering does not.
+        var keyed = Unmapped(new ExternalIdentityScope(Connector.AzureDevOps, organizationId, second.Id), identity.ToUpperInvariant(), Now.Plus(Duration.FromDays(1)));
+        var decided = Unmapped(new ExternalIdentityScope(Connector.AzureDevOps, null, first.Id), identity, Now);
+        decided.Ignore(EventActor.System, Now);
+        await SeedMappings(ct, keyed, decided);
+
+        // Act
+        await RunBackfill(ct);
+
+        // Assert
+        // The kept mapping takes the key the removed one held, in the same save.
+        await using var verify = _fixture.CreateContext();
+        var kept = await verify.ExternalIdentityMappings.AsNoTracking()
+            .SingleAsync(m => m.Id == keyed.Id || m.Id == decided.Id, ct);
+        kept.Id.Should().Be(decided.Id);
+        kept.SystemId.Should().Be(organizationId);
+    }
+
+    [Fact]
+    public async Task Run_Twice_KeysAMappingOnce()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        var organizationId = $"org-{Guid.NewGuid():N}";
+        var connection = await SeedLinkedAzureDevOps(organizationId, ct);
+        var mapping = Unmapped(new ExternalIdentityScope(Connector.AzureDevOps, null, connection.Id), Guid.NewGuid().ToString(), Now);
+        await SeedMappings(ct, mapping);
+        await RunBackfill(ct);
+
+        // Act
+        await RunBackfill(ct);
+
+        // Assert
+        await using var verify = _fixture.CreateContext();
+        (await verify.ActivityLogs.CountAsync(a => a.AggregateId == mapping.Id && a.EventType == nameof(ExternalIdentityMappingSystemAssignedEvent), ct))
+            .Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Run_LeavesTheMappingsOfAnUnlinkedConnectionUnkeyed()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        var connection = AzureDevOpsBoardsConnection.Create(
+            "Boards", null, null, new AzureDevOpsBoardsConnectionConfiguration($"org-{Guid.NewGuid():N}", "pat"), false, null, EventActor.System, Now);
+        await using (var context = _fixture.CreateContext())
+        {
+            context.Connections.Add(connection);
+            await context.SaveChangesAsync(ct);
+        }
+        var mapping = Unmapped(new ExternalIdentityScope(Connector.AzureDevOps, null, connection.Id), Guid.NewGuid().ToString(), Now);
+        await SeedMappings(ct, mapping);
+
+        // Act
+        await RunBackfill(ct);
+
+        // Assert
+        await using var verify = _fixture.CreateContext();
+        (await verify.ExternalIdentityMappings.Where(m => m.Id == mapping.Id).Select(m => m.SystemId).SingleAsync(ct)).Should().BeNull();
+    }
+
+    private static ExternalIdentityMapping Unmapped(ExternalIdentityScope scope, string externalId, Instant seen) =>
+        ExternalIdentityMapping.CreateUnmapped(scope, externalId, null, "Avery Chen", null, EventActor.System, seen);
+
+    private async Task SeedMappings(CancellationToken ct, params ExternalIdentityMapping[] mappings)
+    {
+        await using var context = _fixture.CreateContext();
+        context.ExternalIdentityMappings.AddRange(mappings);
+        await context.SaveChangesAsync(ct);
+    }
+
+    /// <summary>An Azure DevOps connection that knows its organization and is already linked to it.</summary>
+    private async Task<AzureDevOpsBoardsConnection> SeedLinkedAzureDevOps(string organizationId, CancellationToken ct)
+    {
+        await using var context = _fixture.CreateContext();
+        var system = await context.ExternalSystems.SingleOrDefaultAsync(s => s.Connector == Connector.AzureDevOps && s.SystemId == organizationId, ct);
+        if (system is null)
+        {
+            system = ExternalSystem.Create(Connector.AzureDevOps, organizationId, "Contoso", "https://dev.azure.com/contoso", EventActor.System, Now);
+            context.ExternalSystems.Add(system);
+        }
+
+        var connection = AzureDevOpsBoardsConnection.Create(
+            "Boards", null, organizationId, new AzureDevOpsBoardsConnectionConfiguration("contoso", "pat"), true, null, EventActor.System, Now);
+        connection.LinkExternalSystem(system, EventActor.System, Now).IsSuccess.Should().BeTrue();
+        context.Connections.Add(connection);
+        await context.SaveChangesAsync(ct);
+
+        return connection;
     }
 
     private async Task<EntraConnection> SeedEntra(string tenantId, CancellationToken ct)

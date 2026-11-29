@@ -339,7 +339,7 @@ const IdentityMappingsTab: FC<Props> = ({ connectionId }) => {
         csvFileName="connection-identities"
         emptyMessage={
           unmappedOnly
-            ? 'Every identity this connection has seen is mapped.'
+            ? 'Every identity seen in this outside system is mapped.'
             : 'No external identities have been seen yet. They appear after the first sync.'
         }
         leftSlot={
@@ -357,7 +357,8 @@ const IdentityMappingsTab: FC<Props> = ({ connectionId }) => {
             Users an external system reported on synced work items. Wayd matches
             them to employees by email address automatically; anyone it cannot
             match appears here as unmapped. Mapping or ignoring an identity is
-            permanent — a later sync will not overwrite it.
+            permanent — a later sync will not overwrite it. Mappings belong to
+            the outside system, so every connection to it shares them.
           </Typography.Paragraph>
         }
       />

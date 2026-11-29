@@ -461,6 +461,10 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
                         .HasMaxLength(450)
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<string>("SystemId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<DateTime>("SystemLastModified")
                         .HasColumnType("datetime2");
 
@@ -473,9 +477,14 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
                     b.HasIndex("EmployeeId");
 
                     b.HasIndex("ConnectionId", "ExternalId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[SystemId] IS NULL");
 
-                    b.HasIndex("ConnectionId", "Status");
+                    b.HasIndex("Connector", "SystemId", "ExternalId")
+                        .IsUnique()
+                        .HasFilter("[SystemId] IS NOT NULL");
+
+                    b.HasIndex("Connector", "SystemId", "Status");
 
                     b.ToTable("ExternalIdentityMappings", "AppIntegrations");
                 });

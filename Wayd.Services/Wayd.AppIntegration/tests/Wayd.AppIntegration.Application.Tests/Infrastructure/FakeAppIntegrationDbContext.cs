@@ -119,6 +119,8 @@ public class FakeAppIntegrationDbContext : IAppIntegrationDbContext, IDisposable
     // ExternalSystem helpers
     public void AddExternalSystem(ExternalSystem system) => _externalSystems.Add(system);
 
+    public void AddExternalIdentityMappings(IEnumerable<ExternalIdentityMapping> mappings) => _externalIdentityMappings.AddRange(mappings);
+
     // Employee
     public void AddEmployee(Employee employee) => _employees.Add(employee);
     public void AddEmployees(IEnumerable<Employee> employees) => _employees.AddRange(employees);

@@ -75,8 +75,8 @@ public class ConnectionsController(IDispatcher dispatcher) : ControllerBase
 
     [HttpGet("{id}/identities")]
     [MustHavePermission(ApplicationAction.View, ApplicationResource.Connections)]
-    [EndpointSummary("Get the external identities this connection has seen.")]
-    [EndpointDescription("Users the connection's syncs referenced on work items, and the employee each resolves to. Unmapped identities are listed first.")]
+    [EndpointSummary("Get the external identities seen in the outside system this connection reaches.")]
+    [EndpointDescription("Users any connection to the same outside system referenced on work items, and the employee each resolves to. Unmapped identities are listed first.")]
     [ProducesResponseType(typeof(IEnumerable<ExternalIdentityMappingDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<IEnumerable<ExternalIdentityMappingDto>>> GetConnectionIdentities(

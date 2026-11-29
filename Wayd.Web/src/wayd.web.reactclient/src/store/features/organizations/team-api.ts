@@ -13,8 +13,7 @@ import {
   TeamCadenceMetricsDto,
   TeamDetailsDto,
   TeamOfTeamsDetailsDto,
-  StatusCategory,
-  WorkItemListDto,
+  CycleTimeWorkItemsDto,
   SetTeamOperatingModelRequest,
   UpdateTeamOperatingModelRequest,
   TeamOperatingModelDetailsDto,
@@ -57,7 +56,7 @@ import {
   teamsGetTeamDependencies,
   teamsGetTeamMemberships,
   teamsGetTeamWorkDistribution,
-  teamsGetTeamWorkItems,
+  teamsGetTeamCycleTimeWorkItems,
   teamsHasEverBeenScrum,
   teamsRemoveTeamMembership,
   teamsSetOperatingModel,
@@ -368,23 +367,21 @@ export const teamApi = apiSlice.injectEndpoints({
       ],
     }),
 
-    getTeamWorkItems: builder.query<
-      WorkItemListDto[],
+    getTeamCycleTimeWorkItems: builder.query<
+      CycleTimeWorkItemsDto,
       {
         idOrCode: string
-        statusCategories?: StatusCategory[] | null
-        /** ISO 8601 date string (e.g., "2025-08-25T00:00:00.000Z") */
-        doneFrom?: string | null
-        /** ISO 8601 date string (e.g., "2025-08-25T00:00:00.000Z") */
-        doneTo?: string | null
+        /** First day, in the team's time zone; with `to` left out too, the API picks the default range. */
+        from?: CalendarDate
+        /** Last day, included, in the team's time zone. */
+        to?: CalendarDate
       }
     >({
-      queryFn: async ({ idOrCode, statusCategories, doneFrom, doneTo }) => {
+      queryFn: async ({ idOrCode, from, to }) => {
         try {
-          const data = await teamsGetTeamWorkItems(idOrCode, {
-            statusCategories: statusCategories ?? undefined,
-            doneFrom: doneFrom ? toInstant(new Date(doneFrom)) : undefined,
-            doneTo: doneTo ? toInstant(new Date(doneTo)) : undefined,
+          const data = await teamsGetTeamCycleTimeWorkItems(idOrCode, {
+            from,
+            to,
           })
           return { data }
         } catch (error) {
@@ -396,7 +393,7 @@ export const teamApi = apiSlice.injectEndpoints({
         QueryTags.TeamWorkItems,
         {
           type: QueryTags.TeamWorkItems,
-          id: `${arg.idOrCode}-${arg.statusCategories?.join(',') ?? ''}-${arg.doneFrom ?? ''}-${arg.doneTo ?? ''}`,
+          id: `${arg.idOrCode}-cycle-time-${arg.from ?? ''}-${arg.to ?? ''}`,
         },
       ],
     }),
@@ -1292,7 +1289,7 @@ export const {
   useGetTeamBacklogQuery,
   useGetTeamBacklogHealthQuery,
   useGetTeamWorkDistributionQuery,
-  useGetTeamWorkItemsQuery,
+  useGetTeamCycleTimeWorkItemsQuery,
   useGetTeamDependenciesQuery,
   useGetTeamSprintsQuery,
   useGetTeamSprintMetricsQuery,

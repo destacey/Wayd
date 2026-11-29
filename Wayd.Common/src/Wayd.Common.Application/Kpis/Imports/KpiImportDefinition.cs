@@ -134,7 +134,7 @@ public sealed class KpiImportDefinition(
             var goal = new KpiGoal(data.Direction, data.Baseline, data.Target, data.AtRisk);
             var definition = new KpiDefinition(
                 data.Name, data.Description, data.CategoryId, data.Prefix, data.Suffix, data.ExpressedAs, goal,
-                data.Window, data.RollingAverageOf);
+                data.Window, data.RollingAverageOf, data.Metric);
 
             var created = Kpi.Create(descriptor.Value.Key, data.SubjectId, definition, order, actor, timestamp);
             if (created.IsFailure)
@@ -178,6 +178,10 @@ public sealed class KpiImportDefinition(
     /// Records the history oldest first, so a clash is reported against the later of the two values. Whether each
     /// value says when it was taken the way the KPI's window takes is the KPI's to decide.
     /// </summary>
+    /// <remarks>
+    /// Recorded as entered by hand even on a metric-sourced KPI, so a recalculation, which replaces only values Wayd
+    /// computed, never overwrites the history a customer brought.
+    /// </remarks>
     private static Result AddHistory(
         Kpi kpi, IReadOnlyList<ImportKpiMeasurementDto> measurements, DateTimeZone zone, EventActor actor, Instant timestamp)
     {

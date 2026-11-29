@@ -548,6 +548,38 @@ export const importTemplates = {
             description:
               'For `PerPeriod` only: read the KPI as the average of this many latest measurements, 2 to 12. Blank for the latest alone.',
           },
+          {
+            name: 'MetricCode',
+            type: 'text',
+            required: false,
+            description:
+              "The code of the metric Wayd computes the KPI's values from, such as `work.team-cycle-time`, on the schedule `SnapshotFrequency` gives. Blank: values are entered by hand. History in the measurements file is kept as entered either way, and never replaced by a recalculation.",
+            maxLength: 64,
+          },
+          {
+            name: 'SnapshotFrequency',
+            type: 'text',
+            required: false,
+            description: 'With a `MetricCode` only: `Weekly` or `Monthly`.',
+            values: ['Weekly', 'Monthly'],
+          },
+          {
+            name: 'SnapshotWeekday',
+            type: 'text',
+            required: false,
+            description:
+              'With a `Weekly` frequency only: the weekday each value is taken as of, `Monday` to `Sunday`. `Sunday` when blank.',
+            values: [
+              'None',
+              'Monday',
+              'Tuesday',
+              'Wednesday',
+              'Thursday',
+              'Friday',
+              'Saturday',
+              'Sunday',
+            ],
+          },
         ],
       },
       {

@@ -1,5 +1,6 @@
 using CsvHelper;
 using NodaTime.Text;
+using Wayd.Common.Application.Kpis;
 using Wayd.Common.Application.Kpis.Imports;
 using Wayd.Common.Domain.Enums;
 using Wayd.Common.Domain.Kpis;
@@ -101,6 +102,21 @@ public sealed partial class ImportKpiRequest
     /// <summary>For `PerPeriod` only: read the KPI as the average of this many latest measurements, 2 to 12. Blank for the latest alone.</summary>
     public int? RollingAverageOf { get; set; }
 
+    /// <summary>
+    /// The code of the metric Wayd computes the KPI's values from, such as `work.team-cycle-time`, on the schedule
+    /// `SnapshotFrequency` gives. Blank: values are entered by hand. History in the measurements file is kept as
+    /// entered either way, and never replaced by a recalculation.
+    /// </summary>
+    public string? MetricCode { get; set; }
+
+    /// <summary>With a `MetricCode` only: `Weekly` or `Monthly`.</summary>
+    [CsvValues(typeof(KpiSnapshotFrequency))]
+    public string? SnapshotFrequency { get; set; }
+
+    /// <summary>With a `Weekly` frequency only: the weekday each value is taken as of, `Monday` to `Sunday`. `Sunday` when blank.</summary>
+    [CsvValues(typeof(IsoDayOfWeek))]
+    public string? SnapshotWeekday { get; set; }
+
     public ImportKpiDto ToImportKpiDto(IReadOnlyList<ImportKpiMeasurementDto> measurements, IReadOnlyList<KpiCheckpointValues> checkpoints) => new(
         SubjectType.Trim(),
         SubjectId,
@@ -128,7 +144,18 @@ public sealed partial class ImportKpiRequest
             WindowRollingCount,
             string.IsNullOrWhiteSpace(WindowRollingUnit) ? null : Enum.Parse<KpiRollingUnit>(WindowRollingUnit.Trim(), ignoreCase: true)),
         RollingAverageOf,
-        checkpoints);
+        checkpoints,
+        MetricSource());
+
+    private KpiMetricSource? MetricSource()
+    {
+        if (string.IsNullOrWhiteSpace(MetricCode))
+            return null;
+
+        var frequency = ParseOr(SnapshotFrequency, KpiSnapshotFrequency.Weekly);
+        var weekday = string.IsNullOrWhiteSpace(SnapshotWeekday) ? (IsoDayOfWeek?)null : Enum.Parse<IsoDayOfWeek>(SnapshotWeekday.Trim(), ignoreCase: true);
+        return new KpiMetricSourceInput(MetricCode.Trim(), frequency, weekday).ToSource();
+    }
 
     private static T ParseOr<T>(string? value, T fallback) where T : struct, Enum =>
         string.IsNullOrWhiteSpace(value) ? fallback : Enum.Parse<T>(value.Trim(), ignoreCase: true);
@@ -204,6 +231,29 @@ public sealed class ImportKpiRequestValidator : CustomValidator<ImportKpiRequest
         RuleFor(k => k.RollingAverageOf)
             .InclusiveBetween(Kpi.MinRollingAverageOf, Kpi.MaxRollingAverageOf)
                 .When(k => k.RollingAverageOf is not null);
+
+        RuleFor(k => k.MetricCode).MaximumLength(KpiMetricDescriptor.CodeMaxLength);
+
+        RuleFor(k => k.SnapshotFrequency)
+            .Must(IsOne<KpiSnapshotFrequency>)
+                .When(k => !string.IsNullOrWhiteSpace(k.SnapshotFrequency), ApplyConditionTo.CurrentValidator)
+                .WithMessage("SnapshotFrequency must be 'Weekly' or 'Monthly'.")
+            .Empty()
+                .When(k => string.IsNullOrWhiteSpace(k.MetricCode), ApplyConditionTo.CurrentValidator)
+                .WithMessage("A SnapshotFrequency needs a MetricCode.");
+
+        RuleFor(k => k.SnapshotWeekday)
+            .Must(v => IsOne<IsoDayOfWeek>(v) && Enum.Parse<IsoDayOfWeek>(v!.Trim(), ignoreCase: true) != IsoDayOfWeek.None)
+                .When(k => !string.IsNullOrWhiteSpace(k.SnapshotWeekday), ApplyConditionTo.CurrentValidator)
+                .WithMessage("SnapshotWeekday must be a day of the week, 'Monday' to 'Sunday'.")
+            .Empty()
+                .When(k => string.IsNullOrWhiteSpace(k.MetricCode), ApplyConditionTo.CurrentValidator)
+                .WithMessage("A SnapshotWeekday needs a MetricCode.")
+            .Empty()
+                .When(k => IsOne<KpiSnapshotFrequency>(k.SnapshotFrequency)
+                    && Enum.Parse<KpiSnapshotFrequency>(k.SnapshotFrequency!.Trim(), ignoreCase: true) != KpiSnapshotFrequency.Weekly,
+                    ApplyConditionTo.CurrentValidator)
+                .WithMessage("Only a Weekly SnapshotFrequency takes a SnapshotWeekday.");
     }
 
     private static bool IsOne<T>(string? value) where T : struct, Enum =>

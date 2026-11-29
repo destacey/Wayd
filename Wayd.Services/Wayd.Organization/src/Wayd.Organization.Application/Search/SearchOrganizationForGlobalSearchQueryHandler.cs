@@ -1,21 +1,38 @@
 ﻿using Wayd.Common.Application.Search;
 using Wayd.Common.Application.Search.Dtos;
+using Wayd.Common.Domain.Authorization;
 using Wayd.Common.Domain.Employees;
 using Wayd.Common.Domain.Enums.Organization;
 
 namespace Wayd.Organization.Application.Search;
 
-public sealed class SearchOrganizationForGlobalSearchQueryHandler(IOrganizationDbContext organizationDbContext)
+/// <summary>Searches teams and employees for global search, each only for a caller who may view it.</summary>
+public sealed class SearchOrganizationForGlobalSearchQueryHandler(IOrganizationDbContext organizationDbContext, ICurrentPrincipal currentPrincipal)
     : IQueryHandler<SearchOrganizationForGlobalSearchQuery, ServiceSearchResponse>
 {
+    private readonly IOrganizationDbContext _organizationDbContext = organizationDbContext;
+    private readonly ICurrentPrincipal _currentPrincipal = currentPrincipal;
+
+    /// <summary>Returns a category for each kind of record the caller may view.</summary>
     public async Task<ServiceSearchResponse> Handle(SearchOrganizationForGlobalSearchQuery request, CancellationToken cancellationToken)
     {
         var term = request.Request.SearchTerm;
         var max = request.Request.MaxResultsPerCategory;
         var categories = new List<GlobalSearchCategoryDto>();
 
-        // Teams (includes Teams and TeamsOfTeams via BaseTeams)
-        var teamQuery = organizationDbContext.BaseTeams
+        if (await _currentPrincipal.CanSearch(ApplicationResource.Teams, cancellationToken))
+            categories.Add(await SearchTeams(term, max, cancellationToken));
+
+        if (await _currentPrincipal.CanSearch(ApplicationResource.Employees, cancellationToken))
+            categories.Add(await SearchEmployees(term, max, cancellationToken));
+
+        return new ServiceSearchResponse { Categories = categories };
+    }
+
+    /// <summary>Teams and teams of teams alike, through <c>BaseTeams</c>.</summary>
+    private async Task<GlobalSearchCategoryDto> SearchTeams(string term, int max, CancellationToken cancellationToken)
+    {
+        var teamQuery = _organizationDbContext.BaseTeams
             .Where(t => !t.IsDeleted && t.IsActive)
             .Where(t => t.Name.Contains(term) || ((string)t.Code).Contains(term));
 
@@ -33,16 +50,18 @@ public sealed class SearchOrganizationForGlobalSearchQueryHandler(IOrganizationD
             .Take(max)
             .ToListAsync(cancellationToken);
 
-        categories.Add(new GlobalSearchCategoryDto
+        return new GlobalSearchCategoryDto
         {
             Name = "Teams",
             Slug = "teams",
             Items = teams,
             TotalCount = teamCount
-        });
+        };
+    }
 
-        // Employees
-        var employeeQuery = organizationDbContext.Employees
+    private async Task<GlobalSearchCategoryDto> SearchEmployees(string term, int max, CancellationToken cancellationToken)
+    {
+        var employeeQuery = _organizationDbContext.Employees
             .Where(e => !e.IsDeleted && e.IsActive)
             .Where(e => e.Name.FirstName.Contains(term)
                 || e.Name.LastName.Contains(term));
@@ -61,14 +80,12 @@ public sealed class SearchOrganizationForGlobalSearchQueryHandler(IOrganizationD
             .Take(max)
             .ToListAsync(cancellationToken);
 
-        categories.Add(new GlobalSearchCategoryDto
+        return new GlobalSearchCategoryDto
         {
             Name = "Employees",
             Slug = "employees",
             Items = employees,
             TotalCount = employeeCount
-        });
-
-        return new ServiceSearchResponse { Categories = categories };
+        };
     }
 }

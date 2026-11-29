@@ -1,22 +1,47 @@
 ﻿using Wayd.Common.Application.Search;
 using Wayd.Common.Application.Search.Dtos;
+using Wayd.Common.Domain.Authorization;
 using Wayd.Common.Extensions;
 using Wayd.ProjectPortfolioManagement.Domain.Models;
 using Wayd.ProjectPortfolioManagement.Domain.Models.StrategicInitiatives;
 
 namespace Wayd.ProjectPortfolioManagement.Application.Search;
 
-public sealed class SearchPpmForGlobalSearchQueryHandler(IProjectPortfolioManagementDbContext ppmDbContext)
+/// <summary>
+/// Searches projects, programs, portfolios and strategic initiatives for global search, each only for a caller who
+/// may view it.
+/// </summary>
+public sealed class SearchPpmForGlobalSearchQueryHandler(IProjectPortfolioManagementDbContext ppmDbContext, ICurrentPrincipal currentPrincipal)
     : IQueryHandler<SearchPpmForGlobalSearchQuery, ServiceSearchResponse>
 {
+    private readonly IProjectPortfolioManagementDbContext _ppmDbContext = ppmDbContext;
+    private readonly ICurrentPrincipal _currentPrincipal = currentPrincipal;
+
+    /// <summary>Returns a category for each kind of record the caller may view.</summary>
     public async Task<ServiceSearchResponse> Handle(SearchPpmForGlobalSearchQuery request, CancellationToken cancellationToken)
     {
         var term = request.Request.SearchTerm;
         var max = request.Request.MaxResultsPerCategory;
         var categories = new List<GlobalSearchCategoryDto>();
 
-        // Projects
-        var projectQuery = ppmDbContext.Projects
+        if (await _currentPrincipal.CanSearch(ApplicationResource.Projects, cancellationToken))
+            categories.Add(await SearchProjects(term, max, cancellationToken));
+
+        if (await _currentPrincipal.CanSearch(ApplicationResource.Programs, cancellationToken))
+            categories.Add(await SearchPrograms(term, max, cancellationToken));
+
+        if (await _currentPrincipal.CanSearch(ApplicationResource.ProjectPortfolios, cancellationToken))
+            categories.Add(await SearchPortfolios(term, max, cancellationToken));
+
+        if (await _currentPrincipal.CanSearch(ApplicationResource.StrategicInitiatives, cancellationToken))
+            categories.Add(await SearchStrategicInitiatives(term, max, cancellationToken));
+
+        return new ServiceSearchResponse { Categories = categories };
+    }
+
+    private async Task<GlobalSearchCategoryDto> SearchProjects(string term, int max, CancellationToken cancellationToken)
+    {
+        var projectQuery = _ppmDbContext.Projects
             .Where(p => p.Name.Contains(term) || ((string)p.Key).Contains(term));
 
         var projectCount = await projectQuery.CountAsync(cancellationToken);
@@ -26,7 +51,7 @@ public sealed class SearchPpmForGlobalSearchQueryHandler(IProjectPortfolioManage
             .Take(max)
             .ToListAsync(cancellationToken);
 
-        categories.Add(new GlobalSearchCategoryDto
+        return new GlobalSearchCategoryDto
         {
             Name = "Projects",
             Slug = "projects",
@@ -38,10 +63,12 @@ public sealed class SearchPpmForGlobalSearchQueryHandler(IProjectPortfolioManage
                 EntityType = nameof(Project)
             }).ToList(),
             TotalCount = projectCount
-        });
+        };
+    }
 
-        // Programs
-        var programQuery = ppmDbContext.Programs
+    private async Task<GlobalSearchCategoryDto> SearchPrograms(string term, int max, CancellationToken cancellationToken)
+    {
+        var programQuery = _ppmDbContext.Programs
             .Where(p => p.Name.Contains(term));
 
         var programCount = await programQuery.CountAsync(cancellationToken);
@@ -51,7 +78,7 @@ public sealed class SearchPpmForGlobalSearchQueryHandler(IProjectPortfolioManage
             .Take(max)
             .ToListAsync(cancellationToken);
 
-        categories.Add(new GlobalSearchCategoryDto
+        return new GlobalSearchCategoryDto
         {
             Name = "Programs",
             Slug = "programs",
@@ -63,10 +90,12 @@ public sealed class SearchPpmForGlobalSearchQueryHandler(IProjectPortfolioManage
                 EntityType = nameof(Wayd.ProjectPortfolioManagement.Domain.Models.Program)
             }).ToList(),
             TotalCount = programCount
-        });
+        };
+    }
 
-        // Portfolios
-        var portfolioQuery = ppmDbContext.Portfolios
+    private async Task<GlobalSearchCategoryDto> SearchPortfolios(string term, int max, CancellationToken cancellationToken)
+    {
+        var portfolioQuery = _ppmDbContext.Portfolios
             .Where(p => p.Name.Contains(term));
 
         var portfolioCount = await portfolioQuery.CountAsync(cancellationToken);
@@ -76,7 +105,7 @@ public sealed class SearchPpmForGlobalSearchQueryHandler(IProjectPortfolioManage
             .Take(max)
             .ToListAsync(cancellationToken);
 
-        categories.Add(new GlobalSearchCategoryDto
+        return new GlobalSearchCategoryDto
         {
             Name = "Portfolios",
             Slug = "portfolios",
@@ -88,10 +117,12 @@ public sealed class SearchPpmForGlobalSearchQueryHandler(IProjectPortfolioManage
                 EntityType = nameof(ProjectPortfolio)
             }).ToList(),
             TotalCount = portfolioCount
-        });
+        };
+    }
 
-        // Strategic Initiatives
-        var siQuery = ppmDbContext.StrategicInitiatives
+    private async Task<GlobalSearchCategoryDto> SearchStrategicInitiatives(string term, int max, CancellationToken cancellationToken)
+    {
+        var siQuery = _ppmDbContext.StrategicInitiatives
             .Where(si => si.Name.Contains(term));
 
         var siCount = await siQuery.CountAsync(cancellationToken);
@@ -101,7 +132,7 @@ public sealed class SearchPpmForGlobalSearchQueryHandler(IProjectPortfolioManage
             .Take(max)
             .ToListAsync(cancellationToken);
 
-        categories.Add(new GlobalSearchCategoryDto
+        return new GlobalSearchCategoryDto
         {
             Name = "Strategic Initiatives",
             Slug = "strategic-initiatives",
@@ -113,8 +144,6 @@ public sealed class SearchPpmForGlobalSearchQueryHandler(IProjectPortfolioManage
                 EntityType = nameof(StrategicInitiative)
             }).ToList(),
             TotalCount = siCount
-        });
-
-        return new ServiceSearchResponse { Categories = categories };
+        };
     }
 }

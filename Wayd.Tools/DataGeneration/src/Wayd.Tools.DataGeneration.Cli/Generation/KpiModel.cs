@@ -70,7 +70,9 @@ public sealed partial record KpiModel(
     DateOnly? WindowAnchorDate,
     int? WindowRollingCount,
     string? WindowRollingUnit,
-    int? RollingAverageOf);
+    int? RollingAverageOf,
+    string? MetricCode = null,
+    string? SnapshotFrequency = null);
 
 /// <summary>
 /// One value of a KPI, named by its KPI's handle, saying when it was taken the one way its KPI's window takes: a

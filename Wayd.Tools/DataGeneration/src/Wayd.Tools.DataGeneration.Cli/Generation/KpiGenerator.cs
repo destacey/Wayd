@@ -19,6 +19,10 @@ namespace Wayd.Tools.DataGeneration.Cli.Generation;
 /// two readings, on the 1st and the 15th, when point in time.
 /// </para>
 /// <para>
+/// A KPI whose definition names a metric, such as a team's cycle time, is imported with that metric as its source,
+/// snapshotted monthly; its generated history arrives as entered, so a later recalculation leaves it alone.
+/// </para>
+/// <para>
 /// Some KPIs carry a quarterly checkpoint plan from the end of their baseline to a quarter past the last month,
 /// stepping evenly from the baseline to the target, with an at-risk value on each checkpoint when the KPI has an
 /// at-risk threshold. The plan draws from a random stream of its own, so the rest of the data is the same with or
@@ -237,7 +241,9 @@ public sealed class KpiGenerator
             d.Window == Cumulative ? months[BaselineMonths].Start : null,
             d.Window == Rolling ? d.RollingDays : null,
             d.Window == Rolling ? "Days" : null,
-            d.RollingAverageOf));
+            d.RollingAverageOf,
+            d.MetricCode,
+            d.MetricCode is null ? null : "Monthly"));
 
         if (_planFaker.Random.Bool((float)PlannedFraction))
             Plan(handle, d, baseline, resolved, unit, months);

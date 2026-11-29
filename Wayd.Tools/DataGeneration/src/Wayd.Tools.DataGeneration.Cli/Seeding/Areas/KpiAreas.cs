@@ -135,6 +135,8 @@ public sealed class KpisArea() : KpiSeedArea(
             WindowRollingCount = k.WindowRollingCount,
             WindowRollingUnit = k.WindowRollingUnit,
             RollingAverageOf = k.RollingAverageOf,
+            MetricCode = k.MetricCode,
+            SnapshotFrequency = k.SnapshotFrequency,
         }).ToList();
 
         var batches = Batch(context, rows, r => r.ImportId);

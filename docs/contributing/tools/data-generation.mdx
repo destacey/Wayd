@@ -821,6 +821,10 @@ and **People** categories (create-or-get by name, like the expenditure categorie
 - **Measurement windows** — between them they use every kind: throughput per month read as a rolling
   average of three, cycle time and feature lead time over a rolling 90 days, unplanned work cumulative from
   the month after its baseline, open bugs at a point in time, and the rest per month.
+- **Metric sources** — a team's cycle time is computed by Wayd: it is imported with the `work.team-cycle-time`
+  metric as its source, snapshotted monthly, and its generated history arrives as entered (`Manual`), so a
+  recalculation leaves it alone. The seed holds no work items, so the metric has no value for seeded teams and
+  the snapshot job records nothing for them; computed, settled values appear only once work syncs in.
 - **History** — one value per calendar month, from the later of the history window's start and the
   team structure's forming to the last whole month, recorded the way the KPI's window takes it: for the
   month when per period, as of its last day when rolling or cumulative, and as two readings, on the 1st and

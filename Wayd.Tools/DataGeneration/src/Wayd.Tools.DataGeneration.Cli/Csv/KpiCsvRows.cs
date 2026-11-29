@@ -33,6 +33,9 @@ public sealed partial class KpiCsvRow
     public int? WindowRollingCount { get; init; }
     public string? WindowRollingUnit { get; init; }
     public int? RollingAverageOf { get; init; }
+    public string? MetricCode { get; init; }
+    public string? SnapshotFrequency { get; init; }
+    public string? SnapshotWeekday { get; init; }
 }
 
 /// <summary>

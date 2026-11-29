@@ -58,6 +58,10 @@ public static class KpiVocabulary
     /// <param name="Window">How its measurements are windowed: one of the window kinds above.</param>
     /// <param name="RollingDays">For a <see cref="Rolling"/> window, how many days each value covers.</param>
     /// <param name="RollingAverageOf">For a per-period KPI read as a rolling average, how many values it averages.</param>
+    /// <param name="MetricCode">
+    /// The metric Wayd computes it from, taken monthly as of each month's last day; null for one entered by hand. Its
+    /// generated history is imported as entered, since the seed holds no work for the metric to compute from.
+    /// </param>
     public sealed record KpiDefinition(
         string Name,
         string Description,
@@ -78,7 +82,11 @@ public static class KpiVocabulary
         int? SampleSize,
         string Window = PerPeriod,
         int? RollingDays = null,
-        int? RollingAverageOf = null);
+        int? RollingAverageOf = null,
+        string? MetricCode = null);
+
+    /// <summary>The code Work registers its team cycle time metric under.</summary>
+    public const string TeamCycleTimeMetric = "work.team-cycle-time";
 
     /// <summary>What a delivery team can be measured on.</summary>
     public static readonly IReadOnlyList<KpiDefinition> TeamKpis =
@@ -86,7 +94,7 @@ public static class KpiVocabulary
         new("Throughput", "Work items finished per month, read over the last three months.", Flow, null, "items", true,
             18, 6, true, 25, 0, 75, "ChangeFromBaseline", 0, 0, 200, null, RollingAverageOf: 3),
         new("Cycle Time", "Median days from starting a work item to finishing it, over the last 90 days.", Flow, null, "days", false,
-            9, 3, false, 0, 0.3, 70, "Value", 1, 0.5, 60, 18, Rolling, RollingDays: 90),
+            9, 3, false, 0, 0.3, 70, "Value", 1, 0.5, 60, 18, Rolling, RollingDays: 90, MetricCode: TeamCycleTimeMetric),
         new("Escaped Defects", "Bugs found in production that the team introduced, per month.", Quality, null, "bugs", false,
             5, 2, false, 0, 0.5, null, "Value", 0, 0, 50, null),
         new("Change Failure Rate", "Share of production changes that fail or are rolled back.", Quality, null, "%", false,

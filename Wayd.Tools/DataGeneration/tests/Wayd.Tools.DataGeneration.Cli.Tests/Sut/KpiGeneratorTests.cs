@@ -149,6 +149,26 @@ public class KpiGeneratorTests
     }
 
     [Fact]
+    public void Generate_SourcesEveryTeamsCycleTimeFromTheMetric_MonthlyOverItsRollingWindow_KeepingItsHistory()
+    {
+        // Arrange & Act
+        var metricKpis = Data.Kpis.Where(k => k.MetricCode is not null).ToList();
+
+        // Assert
+        metricKpis.Should().NotBeEmpty();
+        metricKpis.Should().AllSatisfy(k =>
+        {
+            k.Name.Should().Be("Cycle Time");
+            k.Subject.Should().Be(KpiSubject.Team);
+            k.MetricCode.Should().Be(KpiVocabulary.TeamCycleTimeMetric);
+            k.SnapshotFrequency.Should().Be("Monthly");
+            k.WindowKind.Should().Be(KpiVocabulary.Rolling);
+        });
+        Data.Kpis.Where(k => k.MetricCode is null).Should().AllSatisfy(k => k.SnapshotFrequency.Should().BeNull());
+        Data.Measurements.Select(m => m.KpiHandle).Should().Contain(metricKpis.Select(k => k.Handle));
+    }
+
+    [Fact]
     public void Generate_RecordsACumulativeOrRollingKpi_AsOfDistinctDays_FromItsAnchor()
     {
         // Arrange

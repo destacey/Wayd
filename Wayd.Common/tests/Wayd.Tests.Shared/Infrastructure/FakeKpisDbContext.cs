@@ -34,6 +34,11 @@ public sealed class FakeKpisDbContext : IKpisDbContext
 
     public void TouchKpi(Kpi kpi) => TouchedKpis.Add(kpi);
 
+    /// <summary>The number of times <see cref="DiscardUnsavedChanges"/> has been called.</summary>
+    public int DiscardCallCount { get; private set; }
+
+    public void DiscardUnsavedChanges() => DiscardCallCount++;
+
     public void AddKpis(params Kpi[] kpis) => _kpis.AddRange(kpis);
 
     public void AddCategories(params KpiCategory[] categories) => _categories.AddRange(categories);

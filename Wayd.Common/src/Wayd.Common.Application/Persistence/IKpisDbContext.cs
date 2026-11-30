@@ -45,5 +45,10 @@ public interface IKpisDbContext
     /// </remarks>
     void TouchKpi(Kpi kpi);
 
+    /// <summary>
+    /// Forgets every change not yet saved, so a save that failed for one KPI is not attempted again with the next.
+    /// </summary>
+    void DiscardUnsavedChanges();
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 }

@@ -28,8 +28,9 @@ public sealed record KpiBaselinedEvent : BaselineEvent<KpiBaselinedEvent, KpiAdd
         Instant? recordCreatedOn,
         Guid? recordCreatedById,
         Instant timestamp,
-        KpiMeasurementWindow? window = null)
-        : base("Kpi", id, recordCreatedOn, recordCreatedById, timestamp, "1.1")
+        KpiMeasurementWindow? window = null,
+        KpiMetricSource? metric = null)
+        : base("Kpi", id, recordCreatedOn, recordCreatedById, timestamp, "1.2")
     {
         Id = id;
         Key = key;
@@ -40,6 +41,7 @@ public sealed record KpiBaselinedEvent : BaselineEvent<KpiBaselinedEvent, KpiAdd
         Source = source;
         Order = order;
         Window = window ?? KpiMeasurementWindow.PerPeriod;
+        Metric = metric;
     }
 
     public Guid Id { get; }
@@ -51,6 +53,7 @@ public sealed record KpiBaselinedEvent : BaselineEvent<KpiBaselinedEvent, KpiAdd
     public KpiSource Source { get; }
     public int Order { get; }
     public KpiMeasurementWindow Window { get; }
+    public KpiMetricSource? Metric { get; }
 
     [JsonIgnore]
     public IReadOnlyCollection<AggregateReference> RelatedAggregates => KpiEventRelations.For(SubjectType, SubjectId);

@@ -139,4 +139,46 @@ public static class KpiErrors
 
     /// <summary>A reorder whose list is not exactly the subject's KPIs.</summary>
     public const string ReorderMismatch = "The new order must list every KPI on the subject exactly once.";
+
+    /// <summary>No metric code was given.</summary>
+    public const string MetricRequired = "A metric is required.";
+
+    /// <summary>A metric code no module registered.</summary>
+    public static string UnknownMetric(string code) => $"'{code}' is not a metric Wayd can compute.";
+
+    /// <summary>A metric that cannot measure the KPI's kind of record.</summary>
+    public static string MetricNotForSubjectType(string metricName) => $"{metricName} cannot be measured on this kind of record.";
+
+    /// <summary>A metric that cannot be measured over the KPI's window.</summary>
+    public static string MetricWindowNotSupported(string metricName) => $"{metricName} cannot be measured over this KPI's window. Change the window first, or choose another metric.";
+
+    /// <summary>A metric source given without a schedule.</summary>
+    public const string SnapshotScheduleRequired = "A metric-sourced KPI needs a snapshot schedule.";
+
+    /// <summary>A weekly schedule with no weekday.</summary>
+    public const string SnapshotWeekdayRequired = "A weekly snapshot schedule needs the weekday it is taken as of.";
+
+    /// <summary>A weekday on a schedule that is not weekly.</summary>
+    public const string SnapshotWeekdayOnlyWeekly = "Only a weekly snapshot schedule takes a weekday.";
+
+    /// <summary>A computed measurement recorded on a KPI that takes its values by hand.</summary>
+    public const string NotMetricSourced = "This KPI's values are entered by hand, not computed from a metric.";
+
+    /// <summary>A measurement recorded by hand that claims to have been computed.</summary>
+    public const string EnteredMeasurementMustBeManual = "A measurement entered by hand must have the Manual source; only Wayd records computed values.";
+
+    /// <summary>A computed measurement changed as if it were entered by hand.</summary>
+    public const string ComputedMeasurementChange = "Wayd computed this measurement. Correct its value instead of changing it.";
+
+    /// <summary>A correction, reset or recalculation of a value entered by hand.</summary>
+    public const string MeasurementNotComputed = "This measurement was entered by hand, so it has no computed value.";
+
+    /// <summary>A reset of a computed value that was never corrected.</summary>
+    public const string MeasurementNotCorrected = "This measurement has not been corrected.";
+
+    /// <summary>A recalculation asked of a value a person corrected.</summary>
+    public const string MeasurementCorrected = "This measurement was corrected by hand. Reset it to its computed value before recalculating it.";
+
+    /// <summary>A recalculation that would replace a final value, asked without confirming it.</summary>
+    public const string FinalRecalculationUnconfirmed = "This measurement is final. Confirm the recalculation to replace it.";
 }

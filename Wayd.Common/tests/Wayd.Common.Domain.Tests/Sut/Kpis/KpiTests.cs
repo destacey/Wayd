@@ -1054,4 +1054,579 @@ public sealed class KpiTests
         april.Should().Be(Q2);
         july.Should().BeNull();
     }
+
+    private static readonly LocalDate Feb16 = new(2026, 2, 16);
+    private static readonly LocalDate Feb22 = new(2026, 2, 22);
+    private static readonly KpiMetricSource WeeklyCycleTime = new(KpiFaker.TestMetric.Code, KpiSnapshotSchedule.Weekly());
+
+    /// <summary>A saved cumulative KPI anchored on 16 February, its values computed weekly.</summary>
+    private Kpi MetricKpi() =>
+        _faker.WithWindow(KpiMeasurementWindow.Cumulative(Feb16)).WithMetric(WeeklyCycleTime).Generate();
+
+    private static KpiMeasurement Computed(Kpi kpi, double value, KpiMeasurementState state = KpiMeasurementState.Provisional, LocalDate? asOf = null)
+    {
+        var measurement = kpi.RecordComputedMeasurement(asOf ?? Feb22, new KpiComputedValue(value, 12), state, Feb22.PlusDays(1), EventActor.System, Now).Value;
+        kpi.ClearDomainEvents();
+        return measurement;
+    }
+
+    [Fact]
+    public void Create_ShouldTakeItsValuesFromAMetric_UnderTheRegisteredCode()
+    {
+        // Arrange
+        var definition = Definition(window: KpiMeasurementWindow.Cumulative(Feb16))
+            with { Metric = new KpiMetricSource(" TEST.kpis.CYCLE-TIME ", KpiSnapshotSchedule.Weekly(IsoDayOfWeek.Friday)) };
+
+        // Act
+        var kpi = Kpi.Create(KpiFaker.TestSubject.Key, Guid.NewGuid(), definition, 0, Actor, Now).Value;
+
+        // Assert
+        kpi.Source.Should().Be(KpiSource.Metric);
+        kpi.Metric.Should().Be(new KpiMetricSource(KpiFaker.TestMetric.Code, KpiSnapshotSchedule.Weekly(IsoDayOfWeek.Friday)));
+        kpi.ExecutePostPersistenceActions();
+        kpi.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<KpiAddedEvent>()
+            .Which.Metric.Should().Be(kpi.Metric);
+    }
+
+    public static TheoryData<KpiMeasurementWindow, KpiMetricSource, string> RefusedMetricSources() => new()
+    {
+        { KpiMeasurementWindow.PerPeriod, WeeklyCycleTime, KpiErrors.MetricWindowNotSupported(KpiFaker.TestMetric.Name) },
+        { KpiMeasurementWindow.PointInTime, WeeklyCycleTime, KpiErrors.MetricWindowNotSupported(KpiFaker.TestMetric.Name) },
+        { KpiMeasurementWindow.Cumulative(new LocalDate(2026, 2, 16)), new KpiMetricSource("test.kpis.nothing", KpiSnapshotSchedule.Monthly), KpiErrors.UnknownMetric("test.kpis.nothing") },
+        { KpiMeasurementWindow.Cumulative(new LocalDate(2026, 2, 16)), new KpiMetricSource(KpiFaker.TestMetric.Code, new KpiSnapshotSchedule(KpiSnapshotFrequency.Weekly, null)), KpiErrors.SnapshotWeekdayRequired },
+    };
+
+    [Theory]
+    [MemberData(nameof(RefusedMetricSources))]
+    public void Create_ShouldFail_WhenTheMetricCannotSourceTheKpi(KpiMeasurementWindow window, KpiMetricSource metric, string expected)
+    {
+        // Act
+        var result = Kpi.Create(KpiFaker.TestSubject.Key, Guid.NewGuid(), Definition(window: window) with { Metric = metric }, 0, Actor, Now);
+
+        // Assert
+        result.Error.Should().Be(expected);
+    }
+
+    [Fact]
+    public void Create_ShouldFail_ForAMetricThatCannotMeasureTheSubjectType()
+    {
+        // Arrange
+        var other = new KpiSubjectTypeDescriptor("test.kpis.metric-elsewhere", "Sprocket", "Sprocket");
+        KpiSubjectTypes.Register(other);
+        var definition = Definition(window: KpiMeasurementWindow.Cumulative(Feb16)) with { Metric = WeeklyCycleTime };
+
+        // Act
+        var result = Kpi.Create(other.Key, Guid.NewGuid(), definition, 0, Actor, Now);
+
+        // Assert
+        result.Error.Should().Be(KpiErrors.MetricNotForSubjectType(KpiFaker.TestMetric.Name));
+    }
+
+    [Fact]
+    public void UseMetric_ShouldSwitchAManualKpi_KeepingItsMeasurements_AndRaiseBothEnds()
+    {
+        // Arrange
+        var kpi = _faker.WithWindow(KpiMeasurementWindow.Cumulative(Feb16)).Generate();
+        kpi.AddMeasurement(Taken(9, KpiMeasurementTime.AsOfDate(Feb22), Feb22), Zone, Actor, Now);
+        kpi.ClearDomainEvents();
+
+        // Act
+        var result = kpi.UseMetric(WeeklyCycleTime, Actor, Now);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        kpi.Source.Should().Be(KpiSource.Metric);
+        kpi.Measurements.Should().ContainSingle().Which.Source.Should().Be(KpiMeasurementSource.Manual);
+        var changed = kpi.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<KpiSourceChangedEvent>().Subject;
+        changed.Source.Should().Be(KpiSource.Metric);
+        changed.Metric.Should().Be(WeeklyCycleTime);
+        changed.PreviousSource.Should().Be(KpiSource.Manual);
+        changed.PreviousMetric.Should().BeNull();
+    }
+
+    [Fact]
+    public void UseMetric_ShouldRaiseNothing_WhenTheSourceIsUnchanged()
+    {
+        // Arrange
+        var kpi = MetricKpi();
+
+        // Act
+        var result = kpi.UseMetric(WeeklyCycleTime with { MetricCode = "TEST.KPIS.CYCLE-TIME" }, Actor, Now);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        kpi.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void UseMetric_ShouldRaiseTheOldSchedule_WhenOnlyTheScheduleChanged()
+    {
+        // Arrange
+        var kpi = MetricKpi();
+
+        // Act
+        kpi.UseMetric(WeeklyCycleTime with { Schedule = KpiSnapshotSchedule.Monthly }, Actor, Now);
+
+        // Assert
+        var changed = kpi.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<KpiSourceChangedEvent>().Subject;
+        changed.Metric!.Schedule.Should().Be(KpiSnapshotSchedule.Monthly);
+        changed.PreviousMetric.Should().Be(WeeklyCycleTime);
+    }
+
+    [Fact]
+    public void UseMetric_ShouldFail_OnAClosedKpi()
+    {
+        // Arrange
+        var kpi = WithWindow(KpiMeasurementWindow.Cumulative(Feb16));
+        kpi.Close(Actor, Now);
+
+        // Act
+        var result = kpi.UseMetric(WeeklyCycleTime, Actor, Now);
+
+        // Assert
+        result.Error.Should().Be(KpiErrors.KpiClosed);
+        kpi.Source.Should().Be(KpiSource.Manual);
+    }
+
+    [Fact]
+    public void UseManualSource_ShouldKeepTheComputedHistory_AndRaiseThePreviousMetric()
+    {
+        // Arrange
+        var kpi = MetricKpi();
+        Computed(kpi, 6);
+
+        // Act
+        kpi.UseManualSource(Actor, Now);
+
+        // Assert
+        kpi.Source.Should().Be(KpiSource.Manual);
+        kpi.Metric.Should().BeNull();
+        kpi.Measurements.Should().ContainSingle().Which.Source.Should().Be(KpiMeasurementSource.System);
+        var changed = kpi.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<KpiSourceChangedEvent>().Subject;
+        changed.Metric.Should().BeNull();
+        changed.PreviousMetric.Should().Be(WeeklyCycleTime);
+    }
+
+    [Fact]
+    public void UseManualSource_ShouldMakeProvisionalValuesFinal_SinceNoMetricCanSettleThem()
+    {
+        // Arrange
+        var kpi = MetricKpi();
+        var provisional = Computed(kpi, 6);
+        var final = Computed(kpi, 7, KpiMeasurementState.Final, Feb22.PlusWeeks(1));
+
+        // Act
+        kpi.UseManualSource(Actor, Now);
+
+        // Assert
+        provisional.State.Should().Be(KpiMeasurementState.Final);
+        provisional.Value.Should().Be(6);
+        final.State.Should().Be(KpiMeasurementState.Final);
+        kpi.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<KpiSourceChangedEvent>()
+            .Which.FinalizedMeasurementIds.Should().Equal(provisional.Id);
+    }
+
+    [Fact]
+    public void UseMetric_ShouldLeaveProvisionalValuesToSettle_WhenOnlyTheScheduleChanged()
+    {
+        // Arrange
+        var kpi = MetricKpi();
+        var provisional = Computed(kpi, 6);
+
+        // Act
+        kpi.UseMetric(WeeklyCycleTime with { Schedule = KpiSnapshotSchedule.Monthly }, Actor, Now);
+
+        // Assert
+        provisional.State.Should().Be(KpiMeasurementState.Provisional);
+        kpi.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<KpiSourceChangedEvent>()
+            .Which.FinalizedMeasurementIds.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ChangeMeasurementWindow_ShouldFail_ForAWindowTheMetricCannotMeasure()
+    {
+        // Arrange
+        var kpi = MetricKpi();
+
+        // Act
+        var result = kpi.ChangeMeasurementWindow(KpiMeasurementWindow.PerPeriod, Actor, Now);
+
+        // Assert
+        result.Error.Should().Be(KpiErrors.MetricWindowNotSupported(KpiFaker.TestMetric.Name));
+        kpi.Window.Kind.Should().Be(KpiWindowKind.Cumulative);
+    }
+
+    [Fact]
+    public void RecordComputedMeasurement_ShouldCoverTheWindowToTheAsOfDay_AsASystemValue()
+    {
+        // Arrange
+        var kpi = MetricKpi();
+        var computedOn = Feb22.PlusDays(1);
+
+        // Act
+        var result = kpi.RecordComputedMeasurement(Feb22, new KpiComputedValue(6.5, 12), KpiMeasurementState.Provisional, computedOn, EventActor.System, Now);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        var measurement = result.Value;
+        measurement.Period.Should().Be(new KpiPeriod(Feb16, Feb22));
+        measurement.Value.Should().Be(6.5);
+        measurement.ComputedValue.Should().Be(6.5);
+        measurement.ComputedAt.Should().Be(Now);
+        measurement.SampleSize.Should().Be(12);
+        measurement.Source.Should().Be(KpiMeasurementSource.System);
+        measurement.State.Should().Be(KpiMeasurementState.Provisional);
+        measurement.MeasuredOn.Should().Be(computedOn);
+        measurement.MeasuredById.Should().BeNull();
+        var added = kpi.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<KpiMeasurementAddedEvent>().Subject;
+        added.Measurement.State.Should().Be(KpiMeasurementState.Provisional);
+        added.Measurement.ComputedValue.Should().Be(6.5);
+    }
+
+    [Fact]
+    public void RecordComputedMeasurement_ShouldFail_WhenTheAsOfDayIsTaken()
+    {
+        // Arrange
+        var kpi = MetricKpi();
+        kpi.AddMeasurement(Taken(9, KpiMeasurementTime.AsOfDate(Feb22), Feb22), Zone, Actor, Now);
+
+        // Act
+        var result = kpi.RecordComputedMeasurement(Feb22, new KpiComputedValue(6, 3), KpiMeasurementState.Provisional, Feb22, EventActor.System, Now);
+
+        // Assert
+        result.Error.Should().Be(KpiErrors.AsOfTaken);
+        kpi.Measurements.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void RecordComputedMeasurement_ShouldFail_OnAManualKpi()
+    {
+        // Arrange
+        var kpi = WithWindow(KpiMeasurementWindow.Cumulative(Feb16));
+
+        // Act
+        var result = kpi.RecordComputedMeasurement(Feb22, new KpiComputedValue(6, 3), KpiMeasurementState.Provisional, Feb22, EventActor.System, Now);
+
+        // Assert
+        result.Error.Should().Be(KpiErrors.NotMetricSourced);
+        kpi.Measurements.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AddMeasurement_ShouldFail_ForAnInputClaimingToBeComputed()
+    {
+        // Arrange
+        var kpi = MetricKpi();
+        var input = Taken(9, KpiMeasurementTime.AsOfDate(Feb22), Feb22) with { Source = KpiMeasurementSource.System };
+
+        // Act
+        var result = kpi.AddMeasurement(input, Zone, Actor, Now);
+
+        // Assert
+        result.Error.Should().Be(KpiErrors.EnteredMeasurementMustBeManual);
+    }
+
+    [Fact]
+    public void ChangeMeasurement_ShouldFail_ForAComputedValue()
+    {
+        // Arrange
+        var kpi = MetricKpi();
+        var measurement = Computed(kpi, 6);
+
+        // Act
+        var result = kpi.ChangeMeasurement(measurement.Id, Taken(5, KpiMeasurementTime.AsOfDate(Feb22), Feb22), Zone, Actor, Now);
+
+        // Assert
+        result.Error.Should().Be(KpiErrors.ComputedMeasurementChange);
+        measurement.Value.Should().Be(6);
+    }
+
+    [Fact]
+    public void RecalculateMeasurement_ShouldReplaceAProvisionalValue_AndRaiseBothValues()
+    {
+        // Arrange
+        var kpi = MetricKpi();
+        var measurement = Computed(kpi, 6);
+        var later = Now.Plus(Duration.FromDays(2));
+
+        // Act
+        var result = kpi.RecalculateMeasurement(measurement.Id, new KpiComputedValue(7, 14), settled: false, replaceFinal: false, Feb22.PlusDays(3), Actor, later);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        measurement.Value.Should().Be(7);
+        measurement.SampleSize.Should().Be(14);
+        measurement.ComputedAt.Should().Be(later);
+        measurement.State.Should().Be(KpiMeasurementState.Provisional);
+        var recalculated = kpi.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<KpiMeasurementRecalculatedEvent>().Subject;
+        recalculated.Measurement!.Value.Should().Be(7);
+        recalculated.Previous.Value.Should().Be(6);
+    }
+
+    [Fact]
+    public void RecalculateMeasurement_ShouldChangeAndRaiseNothing_WhenTheMetricConfirmsTheValue()
+    {
+        // Arrange
+        var kpi = MetricKpi();
+        var measurement = Computed(kpi, 6);
+        var later = Now.Plus(Duration.FromDays(2));
+
+        // Act
+        var result = kpi.RecalculateMeasurement(measurement.Id, new KpiComputedValue(6, 12), settled: false, replaceFinal: false, Feb22.PlusDays(3), Actor, later);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        measurement.ComputedAt.Should().Be(Now);
+        kpi.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void RecalculateMeasurement_ShouldMakeTheValueFinal_OnceItsSettlePeriodHasPassed()
+    {
+        // Arrange
+        var kpi = MetricKpi();
+        var measurement = Computed(kpi, 6);
+
+        // Act
+        kpi.RecalculateMeasurement(measurement.Id, new KpiComputedValue(7, 14), settled: true, replaceFinal: false, Feb22.PlusDays(20), Actor, Now);
+
+        // Assert
+        measurement.State.Should().Be(KpiMeasurementState.Final);
+    }
+
+    [Fact]
+    public void RecalculateMeasurement_ShouldRefuseAFinalValue_UntilConfirmed()
+    {
+        // Arrange
+        var kpi = MetricKpi();
+        var measurement = Computed(kpi, 6, KpiMeasurementState.Final);
+
+        // Act
+        var refused = kpi.RecalculateMeasurement(measurement.Id, new KpiComputedValue(7, 14), settled: true, replaceFinal: false, Feb22, Actor, Now);
+        var unchanged = measurement.Value;
+        var confirmed = kpi.RecalculateMeasurement(measurement.Id, new KpiComputedValue(7, 14), settled: true, replaceFinal: true, Feb22, Actor, Now);
+
+        // Assert
+        refused.Error.Should().Be(KpiErrors.FinalRecalculationUnconfirmed);
+        unchanged.Should().Be(6);
+        confirmed.IsSuccess.Should().BeTrue();
+        measurement.Value.Should().Be(7);
+        measurement.State.Should().Be(KpiMeasurementState.Final);
+        kpi.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<KpiMeasurementRecalculatedEvent>();
+    }
+
+    [Fact]
+    public void RecalculateMeasurement_ShouldRemoveTheValue_WhenTheMetricHasNoneAnyMore()
+    {
+        // Arrange
+        var kpi = MetricKpi();
+        var measurement = Computed(kpi, 6);
+
+        // Act
+        var result = kpi.RecalculateMeasurement(measurement.Id, null, settled: false, replaceFinal: false, Feb22, Actor, Now);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        kpi.Measurements.Should().BeEmpty();
+        var recalculated = kpi.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<KpiMeasurementRecalculatedEvent>().Subject;
+        recalculated.Measurement.Should().BeNull();
+        recalculated.Previous.Value.Should().Be(6);
+    }
+
+    [Fact]
+    public void RecalculateMeasurement_ShouldFail_ForACorrectedValue()
+    {
+        // Arrange
+        var kpi = MetricKpi();
+        var measurement = Computed(kpi, 6);
+        kpi.CorrectMeasurement(measurement.Id, 5, null, null, Actor, Now);
+        kpi.ClearDomainEvents();
+
+        // Act
+        var result = kpi.RecalculateMeasurement(measurement.Id, new KpiComputedValue(7, 14), settled: false, replaceFinal: true, Feb22, Actor, Now);
+
+        // Assert
+        result.Error.Should().Be(KpiErrors.MeasurementCorrected);
+        measurement.Value.Should().Be(5);
+        kpi.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void RecalculateMeasurement_ShouldFail_ForAValueEnteredByHand()
+    {
+        // Arrange
+        var kpi = MetricKpi();
+        var measurement = kpi.AddMeasurement(Taken(9, KpiMeasurementTime.AsOfDate(Feb22), Feb22), Zone, Actor, Now).Value;
+
+        // Act
+        var result = kpi.RecalculateMeasurement(measurement.Id, new KpiComputedValue(7, 14), settled: false, replaceFinal: true, Feb22, Actor, Now);
+
+        // Assert
+        result.Error.Should().Be(KpiErrors.MeasurementNotComputed);
+        measurement.Value.Should().Be(9);
+    }
+
+    [Fact]
+    public void SettleMeasurement_ShouldRecomputeAndMakeFinal_AsTheSystem()
+    {
+        // Arrange
+        var kpi = MetricKpi();
+        var measurement = Computed(kpi, 6);
+
+        // Act
+        kpi.SettleMeasurement(measurement.Id, new KpiComputedValue(6.5, 13), Feb22.PlusDays(15), Now);
+
+        // Assert
+        measurement.Value.Should().Be(6.5);
+        measurement.State.Should().Be(KpiMeasurementState.Final);
+        measurement.MeasuredOn.Should().Be(Feb22.PlusDays(15));
+        kpi.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<KpiMeasurementRecalculatedEvent>()
+            .Which.Actor.Should().Be(EventActor.System);
+    }
+
+    [Fact]
+    public void SettleMeasurement_ShouldRemoveAProvisionalValue_ThatHasNoValueAnyMore()
+    {
+        // Arrange
+        var kpi = MetricKpi();
+        var measurement = Computed(kpi, 6);
+
+        // Act
+        kpi.SettleMeasurement(measurement.Id, null, Feb22.PlusDays(15), Now);
+
+        // Assert
+        kpi.Measurements.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void SettleMeasurement_ShouldKeepACorrection_TakingOnlyTheNewComputedValueBesideIt()
+    {
+        // Arrange
+        var kpi = MetricKpi();
+        var measurement = Computed(kpi, 6);
+        kpi.CorrectMeasurement(measurement.Id, 5, "Two items were mis-sized.", null, Actor, Now);
+        kpi.ClearDomainEvents();
+
+        // Act
+        kpi.SettleMeasurement(measurement.Id, new KpiComputedValue(6.5, 13), Feb22.PlusDays(15), Now);
+
+        // Assert
+        measurement.Value.Should().Be(5);
+        measurement.ComputedValue.Should().Be(6.5);
+        measurement.SampleSize.Should().Be(13);
+        measurement.Source.Should().Be(KpiMeasurementSource.Corrected);
+        measurement.State.Should().Be(KpiMeasurementState.Final);
+    }
+
+    [Fact]
+    public void SettleMeasurement_ShouldKeepACorrection_WhenTheMetricHasNoValueAnyMore()
+    {
+        // Arrange
+        var kpi = MetricKpi();
+        var measurement = Computed(kpi, 6);
+        kpi.CorrectMeasurement(measurement.Id, 5, null, null, Actor, Now);
+        kpi.ClearDomainEvents();
+
+        // Act
+        kpi.SettleMeasurement(measurement.Id, null, Feb22.PlusDays(15), Now);
+
+        // Assert
+        kpi.Measurements.Should().ContainSingle().Which.State.Should().Be(KpiMeasurementState.Final);
+        measurement.Value.Should().Be(5);
+        measurement.ComputedValue.Should().Be(6);
+        kpi.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<KpiMeasurementRecalculatedEvent>();
+    }
+
+    [Fact]
+    public void SettleMeasurement_ShouldRaiseNothing_ForAFinalValue()
+    {
+        // Arrange
+        var kpi = MetricKpi();
+        var measurement = Computed(kpi, 6, KpiMeasurementState.Final);
+
+        // Act
+        var result = kpi.SettleMeasurement(measurement.Id, new KpiComputedValue(7, 1), Feb22.PlusDays(15), Now);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        measurement.Value.Should().Be(6);
+        kpi.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void CorrectMeasurement_ShouldKeepTheComputedValueBesideTheCorrection_AndRaiseBothEnds()
+    {
+        // Arrange
+        var kpi = MetricKpi();
+        var measurement = Computed(kpi, 6);
+        var correctorId = Guid.NewGuid();
+
+        // Act
+        var result = kpi.CorrectMeasurement(measurement.Id, 5, " Two items were mis-sized. ", correctorId, Actor, Now);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        measurement.Value.Should().Be(5);
+        measurement.ComputedValue.Should().Be(6);
+        measurement.Source.Should().Be(KpiMeasurementSource.Corrected);
+        measurement.Note.Should().Be("Two items were mis-sized.");
+        measurement.MeasuredById.Should().Be(correctorId);
+        var corrected = kpi.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<KpiMeasurementCorrectedEvent>().Subject;
+        corrected.Measurement.Value.Should().Be(5);
+        corrected.Previous.Value.Should().Be(6);
+        corrected.Previous.Source.Should().Be(KpiMeasurementSource.System);
+    }
+
+    [Fact]
+    public void CorrectMeasurement_ShouldFail_ForAValueEnteredByHand()
+    {
+        // Arrange
+        var kpi = MetricKpi();
+        var measurement = kpi.AddMeasurement(Taken(9, KpiMeasurementTime.AsOfDate(Feb22), Feb22), Zone, Actor, Now).Value;
+
+        // Act
+        var result = kpi.CorrectMeasurement(measurement.Id, 5, null, null, Actor, Now);
+
+        // Assert
+        result.Error.Should().Be(KpiErrors.MeasurementNotComputed);
+        measurement.Value.Should().Be(9);
+    }
+
+    [Fact]
+    public void ResetMeasurement_ShouldPutTheComputedValueBack()
+    {
+        // Arrange
+        var kpi = MetricKpi();
+        var measurement = Computed(kpi, 6);
+        kpi.CorrectMeasurement(measurement.Id, 5, "Two items were mis-sized.", Guid.NewGuid(), Actor, Now);
+        kpi.ClearDomainEvents();
+
+        // Act
+        var result = kpi.ResetMeasurement(measurement.Id, Actor, Now);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        measurement.Value.Should().Be(6);
+        measurement.Source.Should().Be(KpiMeasurementSource.System);
+        measurement.MeasuredById.Should().BeNull();
+        measurement.Note.Should().BeNull();
+        var reset = kpi.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<KpiMeasurementResetEvent>().Subject;
+        reset.Measurement.Value.Should().Be(6);
+        reset.Previous.Value.Should().Be(5);
+    }
+
+    [Fact]
+    public void ResetMeasurement_ShouldFail_WhenTheValueWasNeverCorrected()
+    {
+        // Arrange
+        var kpi = MetricKpi();
+        var measurement = Computed(kpi, 6);
+
+        // Act
+        var result = kpi.ResetMeasurement(measurement.Id, Actor, Now);
+
+        // Assert
+        result.Error.Should().Be(KpiErrors.MeasurementNotCorrected);
+        kpi.DomainEvents.Should().BeEmpty();
+    }
 }

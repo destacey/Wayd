@@ -244,6 +244,8 @@ public class WaydDbContext : BaseDbContext, IAppIntegrationDbContext, IDemandMan
     // Order is rewritten with its own value: any column would do, it only has to put the row in the UPDATE.
     public void TouchKpi(Kpi kpi) => Entry(kpi).Property(k => k.Order).IsModified = true;
 
+    public void DiscardUnsavedChanges() => ChangeTracker.Clear();
+
     #endregion Kpis
 
     #region ProductManagement

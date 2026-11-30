@@ -66,6 +66,20 @@ public sealed record KpiWindowInput(KpiWindowKind Kind, LocalDate? AnchorDate, i
 }
 
 /// <summary>
+/// The metric a KPI's values are computed from, and how often, as a caller supplies it.
+/// </summary>
+/// <param name="MetricCode">The registered metric's code.</param>
+/// <param name="Frequency">How often a value is taken.</param>
+/// <param name="Weekday">The weekday a weekly value is taken as of; Sunday when a weekly schedule names none.</param>
+public sealed record KpiMetricSourceInput(string MetricCode, KpiSnapshotFrequency Frequency, IsoDayOfWeek? Weekday)
+{
+    /// <summary>The source as the domain holds it; the domain checks the metric and schedule fit the KPI.</summary>
+    public KpiMetricSource ToSource() => new(
+        MetricCode,
+        new KpiSnapshotSchedule(Frequency, Frequency == KpiSnapshotFrequency.Weekly ? Weekday ?? KpiSnapshotSchedule.DefaultWeekday : Weekday));
+}
+
+/// <summary>
 /// A measurement as a caller supplies it. When it was taken is given one way, as the KPI's window takes it: a period
 /// for a per-period KPI, an as-of day for a cumulative or rolling one, a moment for a point-in-time one.
 /// </summary>

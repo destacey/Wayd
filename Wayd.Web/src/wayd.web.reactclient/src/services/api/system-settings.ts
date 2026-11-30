@@ -6,15 +6,18 @@
  */
 import type {
   GeneralSettingsDto,
+  KpiMetricsSettingsDto,
   PagedResponseOfActivityLogDto,
   ProductTagSettingsDto,
   SchedulingSettingsDto,
   SprintMetricsSettingsDto,
   SystemSettingsGetGeneralSettingsActivitiesParams,
+  SystemSettingsGetKpiMetricsSettingsActivitiesParams,
   SystemSettingsGetProductTagSettingsActivitiesParams,
   SystemSettingsGetSchedulingSettingsActivitiesParams,
   SystemSettingsGetSprintMetricsSettingsActivitiesParams,
   UpdateGeneralSettingsRequest,
+  UpdateKpiMetricsSettingsRequest,
   UpdateProductTagSettingsRequest,
   UpdateSchedulingSettingsRequest,
   UpdateSprintMetricsSettingsRequest
@@ -262,6 +265,82 @@ export const getSystemSettingsGetSprintMetricsSettingsActivitiesUrl = (params?: 
 export const systemSettingsGetSprintMetricsSettingsActivities = async (params?: SystemSettingsGetSprintMetricsSettingsActivitiesParams, options?: Parameters<typeof apiFetch>[1]): Promise<PagedResponseOfActivityLogDto> => {
 
   return apiFetch<PagedResponseOfActivityLogDto>(getSystemSettingsGetSprintMetricsSettingsActivitiesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+export const getSystemSettingsGetKpiMetricsSettingsUrl = () => {
+
+
+
+
+  return `/api/admin/settings/kpi-metrics`
+}
+
+/**
+ * @summary Get the KPI metrics settings.
+ */
+export const systemSettingsGetKpiMetricsSettings = async ( options?: Parameters<typeof apiFetch>[1]): Promise<KpiMetricsSettingsDto> => {
+
+  return apiFetch<KpiMetricsSettingsDto>(getSystemSettingsGetKpiMetricsSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+export const getSystemSettingsUpdateKpiMetricsSettingsUrl = () => {
+
+
+
+
+  return `/api/admin/settings/kpi-metrics`
+}
+
+/**
+ * @summary Update the KPI metrics settings.
+ */
+export const systemSettingsUpdateKpiMetricsSettings = async (updateKpiMetricsSettingsRequest: UpdateKpiMetricsSettingsRequest, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getSystemSettingsUpdateKpiMetricsSettingsUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateKpiMetricsSettingsRequest)
+  }
+);}
+
+
+export const getSystemSettingsGetKpiMetricsSettingsActivitiesUrl = (params?: SystemSettingsGetKpiMetricsSettingsActivitiesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/settings/kpi-metrics/activities?${stringifiedParams}` : `/api/admin/settings/kpi-metrics/activities`
+}
+
+/**
+ * @summary Get the KPI metrics settings' change history.
+ */
+export const systemSettingsGetKpiMetricsSettingsActivities = async (params?: SystemSettingsGetKpiMetricsSettingsActivitiesParams, options?: Parameters<typeof apiFetch>[1]): Promise<PagedResponseOfActivityLogDto> => {
+
+  return apiFetch<PagedResponseOfActivityLogDto>(getSystemSettingsGetKpiMetricsSettingsActivitiesUrl(params),
   {
     ...options,
     method: 'GET'

@@ -67,6 +67,11 @@ public sealed class Kpi : BaseAuditableEntity, IHasIdAndKey
     private int? _windowRollingCount;
     private KpiRollingUnit? _windowRollingUnit;
 
+    // The metric source's parts as columns, for the same reason as the goal's; all null for a KPI entered by hand.
+    private string? _metricCode;
+    private KpiSnapshotFrequency? _snapshotFrequency;
+    private IsoDayOfWeek? _snapshotWeekday;
+
     private Kpi() { }
 
     private Kpi(string subjectType, Guid subjectId, KpiDefinition definition, int order)
@@ -77,7 +82,7 @@ public sealed class Kpi : BaseAuditableEntity, IHasIdAndKey
         ApplyWindow(definition.WindowOrDefault);
         ApplyDetails(definition);
         ApplyGoal(definition.Goal);
-        Source = KpiSource.Manual;
+        ApplySource(definition.Metric);
         Status = KpiStatus.Active;
         Order = order;
     }
@@ -100,6 +105,12 @@ public sealed class Kpi : BaseAuditableEntity, IHasIdAndKey
         Guard.Against.Null(actor, nameof(actor));
 
         var error = definition.Validate() ?? CheckRollingAverage(definition.RollingAverageOf, definition.WindowOrDefault);
+        if (error is null && definition.Metric is { } metric)
+        {
+            error = metric.Validate(descriptor.Value.Key, definition.WindowOrDefault, out var normalized);
+            definition = definition with { Metric = normalized };
+        }
+
         if (error is not null)
             return Result.Failure<Kpi>(error);
 
@@ -111,8 +122,9 @@ public sealed class Kpi : BaseAuditableEntity, IHasIdAndKey
         var goal = kpi.Goal;
         var source = kpi.Source;
         var window = kpi.Window;
+        var metricSource = kpi.Metric;
         var type = kpi.SubjectType;
-        kpi.AddKeyedDomainEvent(() => new KpiAddedEvent(id, kpi.Key, type, subjectId, details, goal, source, order, actor, timestamp, window));
+        kpi.AddKeyedDomainEvent(() => new KpiAddedEvent(id, kpi.Key, type, subjectId, details, goal, source, order, actor, timestamp, window, metricSource));
 
         return kpi;
     }
@@ -172,6 +184,12 @@ public sealed class Kpi : BaseAuditableEntity, IHasIdAndKey
 
     /// <summary>Where its measurements come from.</summary>
     public KpiSource Source { get; private set; }
+
+    /// <summary>The metric its values are computed from and the days they are taken as of, or null when they are entered by hand.</summary>
+    public KpiMetricSource? Metric =>
+        _metricCode is { } code && _snapshotFrequency is { } frequency
+            ? new KpiMetricSource(code, new KpiSnapshotSchedule(frequency, _snapshotWeekday))
+            : null;
 
     /// <summary>Which reading of the raw value the scorecard shows.</summary>
     public KpiExpressedAs ExpressedAs { get; private set; }
@@ -311,7 +329,7 @@ public sealed class Kpi : BaseAuditableEntity, IHasIdAndKey
         if (_measurements.Count > 0)
             return Result.Failure(KpiErrors.WindowLockedByMeasurements);
 
-        error = CheckRollingAverage(RollingAverageOf, window);
+        error = CheckRollingAverage(RollingAverageOf, window) ?? Metric?.Validate(SubjectType, window, out _);
         if (error is not null)
             return Result.Failure(error);
 
@@ -370,6 +388,292 @@ public sealed class Kpi : BaseAuditableEntity, IHasIdAndKey
         AddKeyedDomainEvent(() => new KpiCheckpointPlanChangedEvent(Id, Key, SubjectType, SubjectId, added, removed, revised, current, actor, timestamp));
 
         return Result.Success();
+    }
+
+    /// <summary>
+    /// Takes the KPI's values from <paramref name="metric"/> from now on, or changes the metric or schedule it already
+    /// takes them from. The measurements already recorded are kept; provisional ones computed by a metric that is no
+    /// longer the source are made final as they stand. Fails when the KPI is closed or the metric cannot measure its
+    /// kind of record over its window; raises nothing when nothing changed.
+    /// </summary>
+    /// <remarks>Reads <see cref="Measurements"/>, so the KPI must be loaded with them.</remarks>
+    public Result UseMetric(KpiMetricSource metric, EventActor actor, Instant timestamp)
+    {
+        Guard.Against.Null(metric, nameof(metric));
+        Guard.Against.Null(actor, nameof(actor));
+
+        if (Status == KpiStatus.Closed)
+            return Result.Failure(KpiErrors.KpiClosed);
+
+        var error = metric.Validate(SubjectType, Window, out var normalized);
+        if (error is not null)
+            return Result.Failure(error);
+
+        ChangeSource(normalized, actor, timestamp);
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Takes the KPI's values by hand from now on. The values Wayd computed stay as history, the provisional ones made
+    /// final as they stand. Fails when the KPI is closed; raises nothing when it already takes them by hand.
+    /// </summary>
+    /// <remarks>Reads <see cref="Measurements"/>, so the KPI must be loaded with them.</remarks>
+    public Result UseManualSource(EventActor actor, Instant timestamp)
+    {
+        Guard.Against.Null(actor, nameof(actor));
+
+        if (Status == KpiStatus.Closed)
+            return Result.Failure(KpiErrors.KpiClosed);
+
+        ChangeSource(null, actor, timestamp);
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Records a value Wayd computed from the KPI's metric, as of <paramref name="asOf"/>. Fails when the KPI is closed
+    /// or not metric-sourced, or a measurement is already recorded as of that day.
+    /// </summary>
+    /// <param name="asOf">The last day the value covers: a snapshot day of the KPI's schedule.</param>
+    /// <param name="computed">What the metric returned.</param>
+    /// <param name="state">Provisional, or final when the settle period has already passed, as for a backfilled value.</param>
+    /// <param name="today">The day it is computed on.</param>
+    /// <param name="actor">Who asked: the system for a snapshot, a person for a backfill.</param>
+    /// <param name="timestamp">When it was computed.</param>
+    public Result<KpiMeasurement> RecordComputedMeasurement(
+        LocalDate asOf,
+        KpiComputedValue computed,
+        KpiMeasurementState state,
+        LocalDate today,
+        EventActor actor,
+        Instant timestamp)
+    {
+        Guard.Against.Null(computed, nameof(computed));
+        Guard.Against.Null(actor, nameof(actor));
+
+        if (Status == KpiStatus.Closed)
+            return Result.Failure<KpiMeasurement>(KpiErrors.KpiClosed);
+
+        if (Source != KpiSource.Metric)
+            return Result.Failure<KpiMeasurement>(KpiErrors.NotMetricSourced);
+
+        var error = CheckComputed(computed, state);
+        if (error is not null)
+            return Result.Failure<KpiMeasurement>(error);
+
+        // A metric is never measured at a point in time, so the zone that reads a moment's day plays no part.
+        var period = Window.PeriodFor(KpiMeasurementTime.AsOfDate(asOf), DateTimeZone.Utc);
+        if (period.IsFailure)
+            return Result.Failure<KpiMeasurement>(period.Error);
+
+        if (_measurements.Any(m => m.PeriodEnd == period.Value.End))
+            return Result.Failure<KpiMeasurement>(KpiErrors.AsOfTaken);
+
+        var measurement = new KpiMeasurement(Id, period.Value, computed, state, today, timestamp);
+        _measurements.Add(measurement);
+        var values = measurement.ToValues();
+        AddKeyedDomainEvent(() => new KpiMeasurementAddedEvent(Id, Key, SubjectType, SubjectId, values, actor, timestamp));
+
+        return measurement;
+    }
+
+    /// <summary>
+    /// Replaces a value Wayd computed with what the metric returns now, or removes it when the metric has no value any
+    /// more. Fails when the measurement was entered by hand or corrected, or is final and the caller has not confirmed
+    /// replacing it.
+    /// </summary>
+    /// <param name="measurementId">The measurement to recalculate.</param>
+    /// <param name="computed">What the metric returns now, or null when it has no value.</param>
+    /// <param name="settled">Whether the measurement's settle period has passed, which makes the new value final.</param>
+    /// <param name="replaceFinal">Whether the caller confirmed replacing a final value.</param>
+    /// <param name="today">The day it is recalculated on.</param>
+    /// <param name="actor">Who asked.</param>
+    /// <param name="timestamp">When.</param>
+    public Result RecalculateMeasurement(
+        Guid measurementId,
+        KpiComputedValue? computed,
+        bool settled,
+        bool replaceFinal,
+        LocalDate today,
+        EventActor actor,
+        Instant timestamp)
+    {
+        var measurement = FindComputed(measurementId);
+        if (measurement.IsFailure)
+            return measurement;
+
+        if (measurement.Value.Source == KpiMeasurementSource.Corrected)
+            return Result.Failure(KpiErrors.MeasurementCorrected);
+
+        var wasFinal = measurement.Value.State == KpiMeasurementState.Final;
+        if (wasFinal && !replaceFinal)
+            return Result.Failure(KpiErrors.FinalRecalculationUnconfirmed);
+
+        var state = wasFinal || settled ? KpiMeasurementState.Final : KpiMeasurementState.Provisional;
+        return Recompute(measurement.Value, computed, state, today, actor, timestamp);
+    }
+
+    /// <summary>
+    /// Settles a provisional value: computes it once more, now that late data has had time to sync, and makes it
+    /// final. A corrected value keeps the person's value and takes only the new computed value beside it. A value the
+    /// metric no longer has is removed rather than made final. Raises nothing for a value already final.
+    /// </summary>
+    /// <param name="measurementId">The measurement to settle.</param>
+    /// <param name="computed">What the metric returns now, or null when it has no value.</param>
+    /// <param name="today">The day it is settled on.</param>
+    /// <param name="timestamp">When.</param>
+    public Result SettleMeasurement(Guid measurementId, KpiComputedValue? computed, LocalDate today, Instant timestamp)
+    {
+        var measurement = FindComputed(measurementId);
+        if (measurement.IsFailure)
+            return measurement;
+
+        if (measurement.Value.State == KpiMeasurementState.Final)
+            return Result.Success();
+
+        if (computed is null && measurement.Value.Source == KpiMeasurementSource.Corrected)
+        {
+            var previous = measurement.Value.ToValues();
+            measurement.Value.MarkFinal();
+            var current = measurement.Value.ToValues();
+            AddKeyedDomainEvent(() => new KpiMeasurementRecalculatedEvent(Id, Key, SubjectType, SubjectId, current, previous, EventActor.System, timestamp));
+            return Result.Success();
+        }
+
+        return Recompute(measurement.Value, computed, KpiMeasurementState.Final, today, EventActor.System, timestamp);
+    }
+
+    /// <summary>
+    /// Replaces a value Wayd computed with one a person entered, keeping the computed value beside it so it can be
+    /// reset. Fails when the KPI is closed or the measurement was entered by hand; raises nothing when nothing changed.
+    /// </summary>
+    /// <param name="measurementId">The measurement to correct.</param>
+    /// <param name="value">The value the person entered.</param>
+    /// <param name="note">Why, as the person put it.</param>
+    /// <param name="correctedById">The employee who corrected it, when known.</param>
+    /// <param name="actor">Who corrected it.</param>
+    /// <param name="timestamp">When.</param>
+    public Result CorrectMeasurement(Guid measurementId, double value, string? note, Guid? correctedById, EventActor actor, Instant timestamp)
+    {
+        var measurement = FindComputed(measurementId);
+        if (measurement.IsFailure)
+            return measurement;
+
+        if (!double.IsFinite(value))
+            return Result.Failure(KpiErrors.NotAFiniteNumber("measured value"));
+
+        if (note?.Trim().Length > KpiMeasurement.NoteMaxLength)
+            return Result.Failure($"A note can be at most {KpiMeasurement.NoteMaxLength} characters.");
+
+        var previous = measurement.Value.ToValues();
+        measurement.Value.Correct(value, note, correctedById);
+        var current = measurement.Value.ToValues();
+
+        if (current != previous)
+            AddKeyedDomainEvent(() => new KpiMeasurementCorrectedEvent(Id, Key, SubjectType, SubjectId, current, previous, actor, timestamp));
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Puts a corrected measurement back to the value Wayd computed. Fails when the KPI is closed or the measurement
+    /// was never corrected.
+    /// </summary>
+    public Result ResetMeasurement(Guid measurementId, EventActor actor, Instant timestamp)
+    {
+        var measurement = FindComputed(measurementId);
+        if (measurement.IsFailure)
+            return measurement;
+
+        if (measurement.Value.Source != KpiMeasurementSource.Corrected)
+            return Result.Failure(KpiErrors.MeasurementNotCorrected);
+
+        var previous = measurement.Value.ToValues();
+        measurement.Value.ResetToComputed();
+        var current = measurement.Value.ToValues();
+        AddKeyedDomainEvent(() => new KpiMeasurementResetEvent(Id, Key, SubjectType, SubjectId, current, previous, actor, timestamp));
+
+        return Result.Success();
+    }
+
+    private void ChangeSource(KpiMetricSource? metric, EventActor actor, Instant timestamp)
+    {
+        var previousSource = Source;
+        var previousMetric = Metric;
+        ApplySource(metric);
+        var source = Source;
+        var current = Metric;
+
+        if (source == previousSource && current == previousMetric)
+            return;
+
+        // A provisional value can only be settled by the metric that computed it. Once that metric stops being the
+        // source, it is made final as it stands rather than left provisional for good, or recomputed by another.
+        List<Guid> finalized = [];
+        if (previousMetric is not null && !string.Equals(previousMetric.MetricCode, current?.MetricCode, StringComparison.OrdinalIgnoreCase))
+        {
+            foreach (var provisional in _measurements.Where(m => m.State == KpiMeasurementState.Provisional))
+            {
+                provisional.MarkFinal();
+                finalized.Add(provisional.Id);
+            }
+        }
+
+        AddKeyedDomainEvent(() => new KpiSourceChangedEvent(Id, Key, SubjectType, SubjectId, source, current, previousSource, previousMetric, actor, timestamp, finalized));
+    }
+
+    /// <summary>The computed measurement with the given id on an open KPI, or why there is none.</summary>
+    private Result<KpiMeasurement> FindComputed(Guid measurementId)
+    {
+        if (Status == KpiStatus.Closed)
+            return Result.Failure<KpiMeasurement>(KpiErrors.KpiClosed);
+
+        var measurement = _measurements.FirstOrDefault(m => m.Id == measurementId);
+        if (measurement is null)
+            return Result.Failure<KpiMeasurement>(KpiErrors.MeasurementNotFound);
+
+        return measurement.IsComputed
+            ? measurement
+            : Result.Failure<KpiMeasurement>(KpiErrors.MeasurementNotComputed);
+    }
+
+    /// <summary>Takes a new computed value into a measurement, or removes it when there is none.</summary>
+    private Result Recompute(KpiMeasurement measurement, KpiComputedValue? computed, KpiMeasurementState state, LocalDate today, EventActor actor, Instant timestamp)
+    {
+        if (computed is not null && CheckComputed(computed, state) is { } error)
+            return Result.Failure(error);
+
+        // A value the metric confirms as it stands is left alone: a whole-KPI recalculation would otherwise rewrite,
+        // and record, every unchanged measurement.
+        if (computed is not null && measurement.Matches(computed, state))
+            return Result.Success();
+
+        var previous = measurement.ToValues();
+        KpiMeasurementValues? current = null;
+
+        if (computed is null)
+        {
+            _measurements.Remove(measurement);
+        }
+        else
+        {
+            measurement.ApplyComputation(computed, state, today, timestamp);
+            current = measurement.ToValues();
+        }
+
+        AddKeyedDomainEvent(() => new KpiMeasurementRecalculatedEvent(Id, Key, SubjectType, SubjectId, current, previous, actor, timestamp));
+        return Result.Success();
+    }
+
+    /// <summary>Why a computed value cannot be recorded, or null when it can.</summary>
+    private static string? CheckComputed(KpiComputedValue computed, KpiMeasurementState state)
+    {
+        if (!double.IsFinite(computed.Value))
+            return KpiErrors.NotAFiniteNumber("computed value");
+
+        if (computed.SampleSize < 0)
+            return KpiErrors.SampleSizeNegative;
+
+        return Enum.IsDefined(state) ? null : $"Unsupported measurement state: {state}.";
     }
 
     /// <summary>
@@ -491,6 +795,9 @@ public sealed class Kpi : BaseAuditableEntity, IHasIdAndKey
         if (measurement is null)
             return Result.Failure(KpiErrors.MeasurementNotFound);
 
+        if (measurement.IsComputed)
+            return Result.Failure(KpiErrors.ComputedMeasurementChange);
+
         var period = CheckMeasurement(input, zone, existing: measurement);
         if (period.IsFailure)
             return Result.Failure(period.Error);
@@ -542,6 +849,9 @@ public sealed class Kpi : BaseAuditableEntity, IHasIdAndKey
         if (error is not null)
             return Result.Failure<KpiPeriod>(error);
 
+        if (input.Source != KpiMeasurementSource.Manual)
+            return Result.Failure<KpiPeriod>(KpiErrors.EnteredMeasurementMustBeManual);
+
         var window = Window;
         if (input.PeriodRecordKind is not null && window.Kind != KpiWindowKind.PerPeriod)
             return Result.Failure<KpiPeriod>(KpiErrors.PeriodRecordOnlyPerPeriod);
@@ -576,6 +886,14 @@ public sealed class Kpi : BaseAuditableEntity, IHasIdAndKey
         _windowAnchorDate = window.AnchorDate;
         _windowRollingCount = window.RollingCount;
         _windowRollingUnit = window.RollingUnit;
+    }
+
+    private void ApplySource(KpiMetricSource? metric)
+    {
+        Source = metric is null ? KpiSource.Manual : KpiSource.Metric;
+        _metricCode = metric?.MetricCode;
+        _snapshotFrequency = metric?.Schedule.Frequency;
+        _snapshotWeekday = metric?.Schedule.Weekday;
     }
 
     private void ApplyDetails(KpiDetailsInput input)
@@ -667,6 +985,7 @@ public record KpiDetailsInput(
 /// are windowed.
 /// </summary>
 /// <param name="Window">How its measurements are windowed; per period when not given.</param>
+/// <param name="Metric">The metric its values are computed from, or null for values entered by hand.</param>
 public sealed record KpiDefinition(
     string Name,
     string? Description,
@@ -676,7 +995,8 @@ public sealed record KpiDefinition(
     KpiExpressedAs ExpressedAs,
     KpiGoal Goal,
     KpiMeasurementWindow? Window = null,
-    int? RollingAverageOf = null)
+    int? RollingAverageOf = null,
+    KpiMetricSource? Metric = null)
     : KpiDetailsInput(Name, Description, CategoryId, Prefix, Suffix, ExpressedAs, RollingAverageOf)
 {
     /// <summary>The window given, or per period.</summary>

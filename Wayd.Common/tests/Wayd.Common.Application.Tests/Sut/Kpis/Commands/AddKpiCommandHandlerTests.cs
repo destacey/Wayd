@@ -13,7 +13,7 @@ public sealed class AddKpiCommandHandlerTests
 {
     private readonly KpiTestHarness _harness = new();
 
-    private AddKpiCommandHandler CreateHandler() => new(_harness.Scope());
+    private AddKpiCommandHandler CreateHandler() => new(_harness.Scope(), _harness.Snapshotter());
 
     private AddKpiCommand Command(Guid? categoryId = null, KpiBaselineInput? baseline = null, KpiTargetInput? target = null) => new(
         KpiTestHarness.Gadget.Key,
@@ -123,5 +123,29 @@ public sealed class AddKpiCommandHandlerTests
         // Assert
         result.Error.Should().Be(KpiErrors.BaselineRequired);
         _harness.DbContext.SaveChangesCallCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldSourceTheKpiFromAMetric_AndComputeItsHistory_InOneSave()
+    {
+        // Arrange — 26 October 2026 is a Monday; today is the 16th of November
+        var anchor = new LocalDate(2026, 10, 26);
+        _harness.Metric.Returns(new LocalDate(2026, 11, 1), 5).Returns(new LocalDate(2026, 11, 8), 6);
+        var command = Command(baseline: new KpiBaselineInput(20, null, null)) with
+        {
+            Window = new KpiWindowInput(KpiWindowKind.Cumulative, anchor, null, null),
+            Metric = new KpiMetricSourceInput(FakeKpiMetric.Cycle.Code, KpiSnapshotFrequency.Weekly, null),
+            BackfillFrom = anchor,
+        };
+
+        // Act
+        var result = await CreateHandler().Handle(command, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        var added = _harness.DbContext.Kpis.Single(k => k.Id == result.Value.Id);
+        added.Source.Should().Be(KpiSource.Metric);
+        added.Measurements.Select(m => m.Value).Order().Should().Equal(5, 6);
+        _harness.DbContext.SaveChangesCallCount.Should().Be(1);
     }
 }

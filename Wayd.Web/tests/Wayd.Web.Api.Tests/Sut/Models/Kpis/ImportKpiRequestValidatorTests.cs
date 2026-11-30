@@ -1,5 +1,7 @@
 using FluentAssertions;
 using FluentValidation.TestHelper;
+using NodaTime;
+using Wayd.Common.Domain.Kpis;
 using Wayd.Web.Api.Models.Kpis;
 
 namespace Wayd.Web.Api.Tests.Sut.Models.Kpis;
@@ -117,5 +119,83 @@ public sealed class ImportKpiRequestValidatorTests
 
         // Assert
         result.ShouldHaveValidationErrorFor(r => r.RollingAverageOf);
+    }
+
+    [Fact]
+    public void AMetricCode_ConvertsToAWeeklySundaySourceWhenNoScheduleIsGiven()
+    {
+        // Arrange
+        var request = Request();
+        request.MetricCode = " work.team-cycle-time ";
+
+        // Act
+        var dto = request.ToImportKpiDto([], []);
+
+        // Assert
+        _validator.TestValidate(request).ShouldNotHaveAnyValidationErrors();
+        dto.Metric.Should().Be(new KpiMetricSource("work.team-cycle-time", KpiSnapshotSchedule.Weekly(IsoDayOfWeek.Sunday)));
+    }
+
+    [Fact]
+    public void AMonthlySchedule_ConvertsWithNoWeekday()
+    {
+        // Arrange
+        var request = Request();
+        request.MetricCode = "work.team-cycle-time";
+        request.SnapshotFrequency = "monthly";
+
+        // Act
+        var dto = request.ToImportKpiDto([], []);
+
+        // Assert
+        _validator.TestValidate(request).ShouldNotHaveAnyValidationErrors();
+        dto.Metric!.Schedule.Should().Be(KpiSnapshotSchedule.Monthly);
+    }
+
+    [Fact]
+    public void NoMetricCode_ConvertsToAKpiEnteredByHand()
+    {
+        // Act
+        var dto = Request().ToImportKpiDto([], []);
+
+        // Assert
+        dto.Metric.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("Weekly", null)]
+    [InlineData(null, "Friday")]
+    public void AScheduleWithoutAMetricCode_Fails(string? frequency, string? weekday)
+    {
+        // Arrange
+        var request = Request();
+        request.SnapshotFrequency = frequency;
+        request.SnapshotWeekday = weekday;
+
+        // Act
+        var result = _validator.TestValidate(request);
+
+        // Assert
+        result.IsValid.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("Fortnightly", null)]
+    [InlineData("Weekly", "None")]
+    [InlineData("Weekly", "Funday")]
+    [InlineData("Monthly", "Friday")]
+    public void AnUnknownSchedule_Fails(string? frequency, string? weekday)
+    {
+        // Arrange
+        var request = Request();
+        request.MetricCode = "work.team-cycle-time";
+        request.SnapshotFrequency = frequency;
+        request.SnapshotWeekday = weekday;
+
+        // Act
+        var result = _validator.TestValidate(request);
+
+        // Assert
+        result.IsValid.Should().BeFalse();
     }
 }

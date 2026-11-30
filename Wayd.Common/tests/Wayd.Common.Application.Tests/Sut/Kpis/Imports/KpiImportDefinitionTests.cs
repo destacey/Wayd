@@ -156,6 +156,46 @@ public sealed class KpiImportDefinitionTests
     }
 
     [Fact]
+    public async Task CreateKpis_ImportsAMetricSourcedKpi_KeepingItsHistoryAsEntered()
+    {
+        // Arrange
+        var anchor = new LocalDate(2026, 2, 16);
+        var metric = new KpiMetricSource(FakeKpiMetric.Cycle.Code.ToUpperInvariant(), KpiSnapshotSchedule.Weekly(IsoDayOfWeek.Friday));
+        var row = Row(1, Dto(measurements: [new(9.2, null, null, null, null, null, AsOf: new LocalDate(2026, 2, 20))])
+            with { Window = KpiMeasurementWindow.Cumulative(anchor), Metric = metric });
+
+        // Act
+        var result = await RunPass(row);
+
+        // Assert
+        var outcome = result.Value.Rows.Single();
+        outcome.Failed.Should().BeFalse(outcome.Error);
+        var created = _harness.DbContext.Kpis.Single(k => k.Id == outcome.CreatedEntityId);
+        created.Source.Should().Be(KpiSource.Metric);
+        created.Metric.Should().Be(metric with { MetricCode = FakeKpiMetric.Cycle.Code });
+        var measurement = created.Measurements.Should().ContainSingle().Subject;
+        measurement.Source.Should().Be(KpiMeasurementSource.Manual);
+        measurement.State.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task CreateKpis_RejectsAMetricSourcedKpi_WhoseWindowTheMetricCannotMeasure()
+    {
+        // Arrange
+        var row = Row(1, Dto(measurements: [Month(0, 12)])
+            with { Metric = new KpiMetricSource(FakeKpiMetric.Cycle.Code, KpiSnapshotSchedule.Monthly) });
+
+        // Act
+        var result = await RunPass(row);
+
+        // Assert
+        var outcome = result.Value.Rows.Single();
+        outcome.Failed.Should().BeTrue();
+        outcome.Error.Should().Contain(KpiErrors.MetricWindowNotSupported(FakeKpiMetric.Cycle.Name));
+        _harness.DbContext.Kpis.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task CreateKpis_RejectsTheKpi_WhenAMeasurementIsNotGivenTheWayItsWindowTakes()
     {
         // Arrange

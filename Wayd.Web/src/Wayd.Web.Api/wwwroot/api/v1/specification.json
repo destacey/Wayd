@@ -2013,6 +2013,56 @@
         }
       }
     },
+    "/api/kpis/{subjectType}/metrics": {
+      "get": {
+        "tags": [
+          "Kpis"
+        ],
+        "summary": "Get the metrics a kind of record's KPIs can take their values from.",
+        "description": "`subjectType` names the kind of record, as for every KPI endpoint; one that cannot carry KPIs returns 400. Each metric gives its `code`, which a KPI's source names, its `unit` and better `direction` to offer as the KPI's suffix and direction, its `kind`, the `supportedWindows` it can be measured over and the `defaultWindow` to offer.",
+        "operationId": "Kpis_GetMetrics",
+        "parameters": [
+          {
+            "name": "subjectType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/KpiMetricDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
     "/api/kpis/{subjectType}/{subjectId}": {
       "get": {
         "tags": [
@@ -2093,7 +2143,7 @@
           "Kpis"
         ],
         "summary": "Add a KPI to a record.",
-        "description": "`subjectType` names the kind of record — `organization.team` for a team or a team of teams, `ppm.project`, `ppm.program`, `ppm.portfolio` or `ppm.strategic-initiative` — and `subjectId` is the record's id; a `subjectType` that cannot carry KPIs returns 400. Returns 404 when the record does not exist or you cannot read it. Adds an active KPI, last on the scorecard, and returns its id and key. The `target` is `Absolute` (a value to reach) or `RelativeChange` (a percentage from the baseline, which then needs a baseline value); the baseline must be short of the target in the KPI's direction. An optional at-risk threshold, `Absolute` or `ProgressToTarget`, must also be short of the target. The KPI's `window` says what span each value covers: `PerPeriod` (each measurement gives its own `periodStart` and `periodEnd`, and periods do not overlap), `Cumulative` (from a fixed `anchorDate` to the measurement's `asOf` day), `Rolling` (`rollingCount` `rollingUnit`s ending on the `asOf` day) or `PointInTime` (the state at the exact moment `measuredAt`, several a day allowed). Leave `window` out for `PerPeriod`. Only a `PerPeriod` KPI may set `rollingAverageOf` (2 to 12), to be read as the average of its latest measurements, as velocity is read over the last 7 sprints. Needs, on a team, membership of the team or of a team of teams above it; on a project, program or portfolio, its Update permission and Owner or Manager on the record or an ancestor (or `Permissions.ProjectPortfolioManagement.Administer` in place of the role); on a strategic initiative, its Update permission alone; or `Permissions.Kpis.Administer` on any record. Returns 403 otherwise. Returns 409 when someone else changed the KPI at the same moment. Requires your account to be linked to an employee.",
+        "description": "`subjectType` names the kind of record — `organization.team` for a team or a team of teams, `ppm.project`, `ppm.program`, `ppm.portfolio` or `ppm.strategic-initiative` — and `subjectId` is the record's id; a `subjectType` that cannot carry KPIs returns 400. Returns 404 when the record does not exist or you cannot read it. Adds an active KPI, last on the scorecard, and returns its id and key. The `target` is `Absolute` (a value to reach) or `RelativeChange` (a percentage from the baseline, which then needs a baseline value); the baseline must be short of the target in the KPI's direction. An optional at-risk threshold, `Absolute` or `ProgressToTarget`, must also be short of the target. The KPI's `window` says what span each value covers: `PerPeriod` (each measurement gives its own `periodStart` and `periodEnd`, and periods do not overlap), `Cumulative` (from a fixed `anchorDate` to the measurement's `asOf` day), `Rolling` (`rollingCount` `rollingUnit`s ending on the `asOf` day) or `PointInTime` (the state at the exact moment `measuredAt`, several a day allowed). Leave `window` out for `PerPeriod`. Only a `PerPeriod` KPI may set `rollingAverageOf` (2 to 12), to be read as the average of its latest measurements, as velocity is read over the last 7 sprints. Give `metric` to have Wayd compute the values — list the metrics with Kpis_GetMetrics, and set a `window` the metric supports — and `backfillFrom` to compute its history at once. A metric-sourced KPI takes a value as of each snapshot day — a chosen weekday every week, or the last day of every month — once the day is over. A value is `Provisional` until the settle period (a system setting, 14 days by default) has passed, then is recalculated once and made `Final`. A day the metric has no value for, such as no items finished, is left as a gap rather than recorded. Needs, on a team, membership of the team or of a team of teams above it; on a project, program or portfolio, its Update permission and Owner or Manager on the record or an ancestor (or `Permissions.ProjectPortfolioManagement.Administer` in place of the role); on a strategic initiative, its Update permission alone; or `Permissions.Kpis.Administer` on any record. Returns 403 otherwise. Returns 409 when someone else changed the KPI at the same moment. Requires your account to be linked to an employee.",
         "operationId": "Kpis_AddKpi",
         "parameters": [
           {
@@ -2361,7 +2411,7 @@
           "Kpis"
         ],
         "summary": "Change a KPI's details, baseline and target.",
-        "description": "`subjectType` names the kind of record — `organization.team` for a team or a team of teams, `ppm.project`, `ppm.program`, `ppm.portfolio` or `ppm.strategic-initiative` — and `subjectId` is the record's id; a `subjectType` that cannot carry KPIs returns 400. Returns 404 when the record does not exist or you cannot read it. Replaces everything about the KPI that is entered rather than measured, in one save: send every field, including the ones that stay. The new goal is checked as a whole, against the same rules as adding a KPI, so a baseline and target may move together. A new category must be active; the one the KPI has may stay. Leave `window` out to keep it; it can change only while the KPI has no measurements, since they were recorded under it. `rollingAverageOf` is replaced like any other field: leave it out to read the latest value alone. Needs, on a team, membership of the team or of a team of teams above it; on a project, program or portfolio, its Update permission and Owner or Manager on the record or an ancestor (or `Permissions.ProjectPortfolioManagement.Administer` in place of the role); on a strategic initiative, its Update permission alone; or `Permissions.Kpis.Administer` on any record. Returns 403 otherwise. Returns 409 when someone else changed the KPI at the same moment.",
+        "description": "`subjectType` names the kind of record — `organization.team` for a team or a team of teams, `ppm.project`, `ppm.program`, `ppm.portfolio` or `ppm.strategic-initiative` — and `subjectId` is the record's id; a `subjectType` that cannot carry KPIs returns 400. Returns 404 when the record does not exist or you cannot read it. Replaces everything about the KPI that is entered rather than measured, in one save: send every field, including the ones that stay. The new goal is checked as a whole, against the same rules as adding a KPI, so a baseline and target may move together. A new category must be active; the one the KPI has may stay. Leave `window` out to keep it; it can change only while the KPI has no measurements, since they were recorded under it, and on a metric-sourced KPI only to a window the metric supports. `rollingAverageOf` is replaced like any other field: leave it out to read the latest value alone. `metric` and `backfillFrom` are refused: change the source with Kpis_ChangeSource. Needs, on a team, membership of the team or of a team of teams above it; on a project, program or portfolio, its Update permission and Owner or Manager on the record or an ancestor (or `Permissions.ProjectPortfolioManagement.Administer` in place of the role); on a strategic initiative, its Update permission alone; or `Permissions.Kpis.Administer` on any record. Returns 403 otherwise. Returns 409 when someone else changed the KPI at the same moment.",
         "operationId": "Kpis_UpdateKpi",
         "parameters": [
           {
@@ -2976,7 +3026,7 @@
           "Kpis"
         ],
         "summary": "Correct a measurement.",
-        "description": "`subjectType` names the kind of record — `organization.team` for a team or a team of teams, `ppm.project`, `ppm.program`, `ppm.portfolio` or `ppm.strategic-initiative` — and `subjectId` is the record's id; a `subjectType` that cannot carry KPIs returns 400. Returns 404 when the record does not exist or you cannot read it. Replaces the value and time of a measurement on an open KPI, given as recording it takes them; who took it stays as recorded. Needs, on a team, membership of the team or of a team of teams above it; on a project, program or portfolio, its Update permission and Owner or Manager on the record or an ancestor (or `Permissions.ProjectPortfolioManagement.Administer` in place of the role); on a strategic initiative, its Update permission alone; or `Permissions.Kpis.Administer` on any record. Returns 403 otherwise. Returns 409 when someone else changed the KPI at the same moment.",
+        "description": "`subjectType` names the kind of record — `organization.team` for a team or a team of teams, `ppm.project`, `ppm.program`, `ppm.portfolio` or `ppm.strategic-initiative` — and `subjectId` is the record's id; a `subjectType` that cannot carry KPIs returns 400. Returns 404 when the record does not exist or you cannot read it. Replaces the value and time of a measurement entered by hand on an open KPI, given as recording it takes them; who took it stays as recorded. A value Wayd computed is refused with 400: correct it with Kpis_CorrectMeasurement. Needs, on a team, membership of the team or of a team of teams above it; on a project, program or portfolio, its Update permission and Owner or Manager on the record or an ancestor (or `Permissions.ProjectPortfolioManagement.Administer` in place of the role); on a strategic initiative, its Update permission alone; or `Permissions.Kpis.Administer` on any record. Returns 403 otherwise. Returns 409 when someone else changed the KPI at the same moment.",
         "operationId": "Kpis_ChangeMeasurement",
         "parameters": [
           {
@@ -3093,6 +3143,697 @@
         "summary": "Remove a measurement.",
         "description": "`subjectType` names the kind of record — `organization.team` for a team or a team of teams, `ppm.project`, `ppm.program`, `ppm.portfolio` or `ppm.strategic-initiative` — and `subjectId` is the record's id; a `subjectType` that cannot carry KPIs returns 400. Returns 404 when the record does not exist or you cannot read it. Removes a measurement from an open KPI. Needs, on a team, membership of the team or of a team of teams above it; on a project, program or portfolio, its Update permission and Owner or Manager on the record or an ancestor (or `Permissions.ProjectPortfolioManagement.Administer` in place of the role); on a strategic initiative, its Update permission alone; or `Permissions.Kpis.Administer` on any record. Returns 403 otherwise. Returns 409 when someone else changed the KPI at the same moment.",
         "operationId": "Kpis_RemoveMeasurement",
+        "parameters": [
+          {
+            "name": "subjectType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subjectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "kpiId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "measurementId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/kpis/{subjectType}/{subjectId}/{kpiId}/source": {
+      "put": {
+        "tags": [
+          "Kpis"
+        ],
+        "summary": "Change where a KPI's values come from.",
+        "description": "`subjectType` names the kind of record — `organization.team` for a team or a team of teams, `ppm.project`, `ppm.program`, `ppm.portfolio` or `ppm.strategic-initiative` — and `subjectId` is the record's id; a `subjectType` that cannot carry KPIs returns 400. Returns 404 when the record does not exist or you cannot read it. Give `metric` to have Wayd compute an open KPI's values from it — list the metrics with Kpis_GetMetrics — or leave it out to enter them by hand from now on. Changing the metric or its schedule is the same call. The measurements already recorded are kept either way. The metric must measure the record's kind over the KPI's `window`; change the window first with Kpis_UpdateKpi while the KPI has no measurements. Give `backfillFrom` with a metric to compute history at once; the response counts what was recorded and the days with no value. A metric-sourced KPI takes a value as of each snapshot day — a chosen weekday every week, or the last day of every month — once the day is over. A value is `Provisional` until the settle period (a system setting, 14 days by default) has passed, then is recalculated once and made `Final`. A day the metric has no value for, such as no items finished, is left as a gap rather than recorded. Needs, on a team, membership of the team or of a team of teams above it; on a project, program or portfolio, its Update permission and Owner or Manager on the record or an ancestor (or `Permissions.ProjectPortfolioManagement.Administer` in place of the role); on a strategic initiative, its Update permission alone; or `Permissions.Kpis.Administer` on any record. Returns 403 otherwise. Returns 409 when someone else changed the KPI at the same moment.",
+        "operationId": "Kpis_ChangeSource",
+        "parameters": [
+          {
+            "name": "subjectType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subjectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "kpiId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeKpiSourceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KpiSnapshotRun"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/kpis/{subjectType}/{subjectId}/{kpiId}/backfill": {
+      "post": {
+        "tags": [
+          "Kpis"
+        ],
+        "summary": "Compute a metric-sourced KPI's history.",
+        "description": "`subjectType` names the kind of record — `organization.team` for a team or a team of teams, `ppm.project`, `ppm.program`, `ppm.portfolio` or `ppm.strategic-initiative` — and `subjectId` is the record's id; a `subjectType` that cannot carry KPIs returns 400. Returns 404 when the record does not exist or you cannot read it. Computes a value for each snapshot day from `from` to the latest due on an open metric-sourced KPI, skipping days already measured; a cumulative KPI starts no earlier than its anchor date. At most 156 values at once; start later, or call again from where the last call ended. Values past the settle period are recorded `Final`. The response counts what was recorded and the days with no value. A metric-sourced KPI takes a value as of each snapshot day — a chosen weekday every week, or the last day of every month — once the day is over. A value is `Provisional` until the settle period (a system setting, 14 days by default) has passed, then is recalculated once and made `Final`. A day the metric has no value for, such as no items finished, is left as a gap rather than recorded. Needs, on a team, membership of the team or of a team of teams above it; on a project, program or portfolio, its Update permission and Owner or Manager on the record or an ancestor (or `Permissions.ProjectPortfolioManagement.Administer` in place of the role); on a strategic initiative, its Update permission alone; or `Permissions.Kpis.Administer` on any record. Returns 403 otherwise. Returns 409 when someone else changed the KPI at the same moment.",
+        "operationId": "Kpis_Backfill",
+        "parameters": [
+          {
+            "name": "subjectType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subjectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "kpiId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackfillKpiRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KpiSnapshotRun"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/kpis/{subjectType}/{subjectId}/{kpiId}/recalculate": {
+      "post": {
+        "tags": [
+          "Kpis"
+        ],
+        "summary": "Recalculate every value Wayd computed for a KPI.",
+        "description": "`subjectType` names the kind of record — `organization.team` for a team or a team of teams, `ppm.project`, `ppm.program`, `ppm.portfolio` or `ppm.strategic-initiative` — and `subjectId` is the record's id; a `subjectType` that cannot carry KPIs returns 400. Returns 404 when the record does not exist or you cannot read it. Computes each `System` value of an open metric-sourced KPI again from today's data; values entered by hand and `Corrected` ones are left alone (`skippedCorrected` counts the latter). A value the metric no longer has is removed (`newValue` null). When a `Final` value would change and `confirm` is false, nothing changes: the response has `applied` false and `requiresConfirmation` true, listing each old and new value — show them, then call again with `confirm` true. A metric-sourced KPI takes a value as of each snapshot day — a chosen weekday every week, or the last day of every month — once the day is over. A value is `Provisional` until the settle period (a system setting, 14 days by default) has passed, then is recalculated once and made `Final`. A day the metric has no value for, such as no items finished, is left as a gap rather than recorded. Needs, on a team, membership of the team or of a team of teams above it; on a project, program or portfolio, its Update permission and Owner or Manager on the record or an ancestor (or `Permissions.ProjectPortfolioManagement.Administer` in place of the role); on a strategic initiative, its Update permission alone; or `Permissions.Kpis.Administer` on any record. Returns 403 otherwise. Returns 409 when someone else changed the KPI at the same moment.",
+        "operationId": "Kpis_RecalculateKpi",
+        "parameters": [
+          {
+            "name": "subjectType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subjectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "kpiId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecalculateKpiRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KpiRecalculation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/kpis/{subjectType}/{subjectId}/{kpiId}/measurements/{measurementId}/recalculate": {
+      "post": {
+        "tags": [
+          "Kpis"
+        ],
+        "summary": "Recalculate one value Wayd computed.",
+        "description": "`subjectType` names the kind of record — `organization.team` for a team or a team of teams, `ppm.project`, `ppm.program`, `ppm.portfolio` or `ppm.strategic-initiative` — and `subjectId` is the record's id; a `subjectType` that cannot carry KPIs returns 400. Returns 404 when the record does not exist or you cannot read it. Computes a `System` value of an open metric-sourced KPI again from today's data; a value entered by hand, or `Corrected`, is refused with 400 (reset a correction first with Kpis_ResetMeasurement). A value the metric no longer has is removed (`newValue` null). When the value is `Final` and would change, and `confirm` is false, nothing changes: the response has `applied` false and `requiresConfirmation` true with the old and new value — show them, then call again with `confirm` true. Needs, on a team, membership of the team or of a team of teams above it; on a project, program or portfolio, its Update permission and Owner or Manager on the record or an ancestor (or `Permissions.ProjectPortfolioManagement.Administer` in place of the role); on a strategic initiative, its Update permission alone; or `Permissions.Kpis.Administer` on any record. Returns 403 otherwise. Returns 409 when someone else changed the KPI at the same moment.",
+        "operationId": "Kpis_RecalculateMeasurement",
+        "parameters": [
+          {
+            "name": "subjectType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subjectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "kpiId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "measurementId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecalculateKpiRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KpiRecalculation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/kpis/{subjectType}/{subjectId}/{kpiId}/measurements/{measurementId}/correction": {
+      "post": {
+        "tags": [
+          "Kpis"
+        ],
+        "summary": "Replace a value Wayd computed with your own.",
+        "description": "`subjectType` names the kind of record — `organization.team` for a team or a team of teams, `ppm.project`, `ppm.program`, `ppm.portfolio` or `ppm.strategic-initiative` — and `subjectId` is the record's id; a `subjectType` that cannot carry KPIs returns 400. Returns 404 when the record does not exist or you cannot read it. Records `value` in place of a computed value on an open KPI; its `source` becomes `Corrected`, and the computed value is kept beside it as `computedValue`. Recalculation never replaces a corrected value; Kpis_ResetMeasurement puts the computed one back. A value entered by hand is changed with Kpis_ChangeMeasurement instead. Needs, on a team, membership of the team or of a team of teams above it; on a project, program or portfolio, its Update permission and Owner or Manager on the record or an ancestor (or `Permissions.ProjectPortfolioManagement.Administer` in place of the role); on a strategic initiative, its Update permission alone; or `Permissions.Kpis.Administer` on any record. Returns 403 otherwise. Returns 409 when someone else changed the KPI at the same moment.",
+        "operationId": "Kpis_CorrectMeasurement",
+        "parameters": [
+          {
+            "name": "subjectType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subjectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "kpiId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "measurementId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectKpiMeasurementRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/kpis/{subjectType}/{subjectId}/{kpiId}/measurements/{measurementId}/reset": {
+      "post": {
+        "tags": [
+          "Kpis"
+        ],
+        "summary": "Put a corrected value back to the one Wayd computed.",
+        "description": "`subjectType` names the kind of record — `organization.team` for a team or a team of teams, `ppm.project`, `ppm.program`, `ppm.portfolio` or `ppm.strategic-initiative` — and `subjectId` is the record's id; a `subjectType` that cannot carry KPIs returns 400. Returns 404 when the record does not exist or you cannot read it. Replaces a `Corrected` value on an open KPI with its `computedValue`; its `source` becomes `System` again. A value never corrected is refused with 400. Needs, on a team, membership of the team or of a team of teams above it; on a project, program or portfolio, its Update permission and Owner or Manager on the record or an ancestor (or `Permissions.ProjectPortfolioManagement.Administer` in place of the role); on a strategic initiative, its Update permission alone; or `Permissions.Kpis.Administer` on any record. Returns 403 otherwise. Returns 409 when someone else changed the KPI at the same moment.",
+        "operationId": "Kpis_ResetMeasurement",
         "parameters": [
           {
             "name": "subjectType",
@@ -56149,6 +56890,135 @@
         ]
       }
     },
+    "/api/admin/settings/kpi-metrics": {
+      "get": {
+        "tags": [
+          "SystemSettings"
+        ],
+        "summary": "Get the KPI metrics settings.",
+        "operationId": "SystemSettings_GetKpiMetricsSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KpiMetricsSettingsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "SystemSettings"
+        ],
+        "summary": "Update the KPI metrics settings.",
+        "operationId": "SystemSettings_UpdateKpiMetricsSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateKpiMetricsSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/admin/settings/kpi-metrics/activities": {
+      "get": {
+        "tags": [
+          "SystemSettings"
+        ],
+        "summary": "Get the KPI metrics settings' change history.",
+        "operationId": "SystemSettings_GetKpiMetricsSettingsActivities",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResponseOfActivityLogDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
     "/api/admin/settings/product-tags": {
       "get": {
         "tags": [
@@ -58397,6 +59267,21 @@
           }
         ]
       },
+      "BackfillKpiRequest": {
+        "required": [
+          "from"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "The first day; a cumulative KPI starts no earlier than its anchor date.",
+            "format": "date"
+          }
+        },
+        "additionalProperties": false,
+        "description": "The first day to compute a metric-sourced KPI's history from."
+      },
       "BackgroundJobDto": {
         "required": [
           "id",
@@ -59100,6 +59985,32 @@
         },
         "additionalProperties": false,
         "description": "The status to move an intake request to, with what that move needs."
+      },
+      "ChangeKpiSourceRequest": {
+        "type": "object",
+        "properties": {
+          "metric": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KpiMetricSourceRequest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The metric Wayd computes the values from. Left out: values are entered by hand from now on."
+          },
+          "backfillFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "With a `metric` only: the first day to compute history from, one value per snapshot day up to the latest due,\nskipping days already measured. Left out: no history.",
+            "format": "date"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Where a KPI's values come from from now on."
       },
       "ChangePasswordRequest": {
         "required": [
@@ -59949,6 +60860,28 @@
           }
         },
         "additionalProperties": false
+      },
+      "CorrectKpiMeasurementRequest": {
+        "required": [
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "description": "The value to record instead.",
+            "format": "double"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why it was corrected."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A value to record in place of one Wayd computed."
       },
       "CorrectReleaseDatesRequest": {
         "type": "object",
@@ -67886,6 +68819,45 @@
             "description": "For `PerPeriod` only: read the KPI as the average of this many latest measurements, 2 to 12. Blank for the latest alone.",
             "format": "int32",
             "x-csv-column": "RollingAverageOf"
+          },
+          "metricCode": {
+            "maxLength": 64,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The code of the metric Wayd computes the KPI's values from, such as `work.team-cycle-time`, on the schedule\n`SnapshotFrequency` gives. Blank: values are entered by hand. History in the measurements file is kept as\nentered either way, and never replaced by a recalculation.",
+            "x-csv-column": "MetricCode"
+          },
+          "snapshotFrequency": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "With a `MetricCode` only: `Weekly` or `Monthly`.",
+            "x-csv-column": "SnapshotFrequency",
+            "x-csv-values": [
+              "Weekly",
+              "Monthly"
+            ]
+          },
+          "snapshotWeekday": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "With a `Weekly` frequency only: the weekday each value is taken as of, `Monday` to `Sunday`. `Sunday` when blank.",
+            "x-csv-column": "SnapshotWeekday",
+            "x-csv-values": [
+              "None",
+              "Monday",
+              "Tuesday",
+              "Wednesday",
+              "Thursday",
+              "Friday",
+              "Saturday",
+              "Sunday"
+            ]
           }
         },
         "additionalProperties": false,
@@ -73564,6 +74536,33 @@
               "string"
             ],
             "description": "Context the person recording it added."
+          },
+          "state": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KpiMeasurementState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether a computed value may still change on its own; null for one entered by hand."
+          },
+          "computedValue": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "What Wayd last computed for the period; differs from the value when a person corrected it.",
+            "format": "double"
+          },
+          "computedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When Wayd last computed it.",
+            "format": "date-time"
           }
         },
         "additionalProperties": false,
@@ -73660,7 +74659,16 @@
       },
       "KpiMeasurementSource": {
         "enum": [
-          "Manual"
+          "Manual",
+          "System",
+          "Corrected"
+        ],
+        "type": "string"
+      },
+      "KpiMeasurementState": {
+        "enum": [
+          "Provisional",
+          "Final"
         ],
         "type": "string"
       },
@@ -73708,6 +74716,167 @@
         },
         "additionalProperties": false,
         "description": "How a KPI's measurements are windowed."
+      },
+      "KpiMetricDto": {
+        "required": [
+          "code",
+          "name",
+          "description",
+          "direction",
+          "kind",
+          "supportedWindows",
+          "defaultWindow"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The metric's code, as a KPI's source names it."
+          },
+          "name": {
+            "type": "string",
+            "description": "What it is called."
+          },
+          "description": {
+            "type": "string",
+            "description": "What it measures and how."
+          },
+          "unit": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The unit a value is in, offered as the KPI's suffix."
+          },
+          "direction": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KpiTargetDirection"
+              }
+            ],
+            "description": "Which way is better, offered as the KPI's direction."
+          },
+          "kind": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KpiMetricKind"
+              }
+            ],
+            "description": "What sort of quantity it measures."
+          },
+          "supportedWindows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KpiWindowKind"
+            },
+            "description": "The windows it can be measured over."
+          },
+          "defaultWindow": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KpiMeasurementWindowDto"
+              }
+            ],
+            "description": "The window offered when it is chosen."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A metric a KPI can take its values from."
+      },
+      "KpiMetricKind": {
+        "enum": [
+          "Count",
+          "Duration",
+          "Ratio"
+        ],
+        "type": "string"
+      },
+      "KpiMetricSourceDto": {
+        "required": [
+          "metricCode",
+          "metricName",
+          "frequency"
+        ],
+        "type": "object",
+        "properties": {
+          "metricCode": {
+            "type": "string",
+            "description": "The metric's code."
+          },
+          "metricName": {
+            "type": "string",
+            "description": "What the metric is called, or the code when no module registers it any more."
+          },
+          "frequency": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KpiSnapshotFrequency"
+              }
+            ],
+            "description": "How often a value is taken."
+          },
+          "weekday": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IsoDayOfWeek"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The weekday a weekly value is taken as of; null for a monthly one."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The metric a KPI's values are computed from and the days they are taken as of."
+      },
+      "KpiMetricSourceRequest": {
+        "required": [
+          "metricCode",
+          "frequency"
+        ],
+        "type": "object",
+        "properties": {
+          "metricCode": {
+            "type": "string",
+            "description": "The metric's `code`, from the metrics listed for the record's kind."
+          },
+          "frequency": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KpiSnapshotFrequency"
+              }
+            ],
+            "description": "`Weekly`, taken as of `weekday`, or `Monthly`, taken as of the month's last day."
+          },
+          "weekday": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IsoDayOfWeek"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For `Weekly` only: the weekday each value is taken as of, `Monday` to `Sunday`. Left out: `Sunday`."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The metric a KPI's values are computed from, and how often."
+      },
+      "KpiMetricsSettingsDto": {
+        "required": [
+          "settleDays"
+        ],
+        "type": "object",
+        "properties": {
+          "settleDays": {
+            "type": "integer",
+            "description": "How many days after its snapshot day a computed KPI value is recalculated once and made final.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
       },
       "KpiPeriodRecordKind": {
         "enum": [
@@ -73840,6 +75009,91 @@
         "additionalProperties": false,
         "description": "What a KPI's latest value means against its goal, worked out when read."
       },
+      "KpiRecalculation": {
+        "required": [
+          "applied",
+          "requiresConfirmation",
+          "changes",
+          "skippedCorrected"
+        ],
+        "type": "object",
+        "properties": {
+          "applied": {
+            "type": "boolean",
+            "description": "Whether the values were replaced."
+          },
+          "requiresConfirmation": {
+            "type": "boolean",
+            "description": "Whether a final value changes, which must be confirmed before it is replaced."
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KpiRecalculationChange"
+            },
+            "description": "Every value recalculated, earliest first."
+          },
+          "skippedCorrected": {
+            "type": "integer",
+            "description": "How many corrected values were left alone.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "What a recalculation changed, or would change when it waits for confirmation."
+      },
+      "KpiRecalculationChange": {
+        "required": [
+          "measurementId",
+          "periodStart",
+          "periodEnd",
+          "previousValue"
+        ],
+        "type": "object",
+        "properties": {
+          "measurementId": {
+            "type": "string",
+            "description": "The measurement's id.",
+            "format": "uuid"
+          },
+          "periodStart": {
+            "type": "string",
+            "description": "The first day it covers.",
+            "format": "date"
+          },
+          "periodEnd": {
+            "type": "string",
+            "description": "The day it is taken as of.",
+            "format": "date"
+          },
+          "state": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KpiMeasurementState"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether it was provisional or final before."
+          },
+          "previousValue": {
+            "type": "number",
+            "description": "The value before.",
+            "format": "double"
+          },
+          "newValue": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The value now, or null when the metric has none and the measurement is removed.",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false,
+        "description": "One value as a recalculation found it."
+      },
       "KpiRequest": {
         "required": [
           "name",
@@ -73924,6 +75178,25 @@
             ],
             "description": "Read the KPI as the average of this many of its latest measurements, 2 to 12, instead of the latest alone — as\nvelocity is read over the last 7 sprints. Only on a `PerPeriod` KPI. Left out: the latest alone.",
             "format": "int32"
+          },
+          "metric": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KpiMetricSourceRequest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When adding only: the metric Wayd computes the KPI's values from, on a schedule. Left out: values are entered by\nhand. The metric must measure the record's kind and the KPI's `window`. Updating refuses it; change the source\non its own instead."
+          },
+          "backfillFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When adding with a `metric` only: the first day to compute history from, one value per snapshot day up to the\nlatest due. Left out: no history; the first value is taken on the next snapshot day.",
+            "format": "date"
           }
         },
         "additionalProperties": false,
@@ -73980,9 +75253,50 @@
         "additionalProperties": false,
         "description": "Every active KPI on one record, and what the caller may do with them."
       },
+      "KpiSnapshotFrequency": {
+        "enum": [
+          "Weekly",
+          "Monthly"
+        ],
+        "type": "string"
+      },
+      "KpiSnapshotRun": {
+        "required": [
+          "recorded",
+          "noValue",
+          "settled",
+          "removed"
+        ],
+        "type": "object",
+        "properties": {
+          "recorded": {
+            "type": "integer",
+            "description": "Values computed and recorded.",
+            "format": "int32"
+          },
+          "noValue": {
+            "type": "integer",
+            "description": "Snapshot days the metric had no value for, left as gaps.",
+            "format": "int32"
+          },
+          "settled": {
+            "type": "integer",
+            "description": "Provisional values made final.",
+            "format": "int32"
+          },
+          "removed": {
+            "type": "integer",
+            "description": "Provisional values removed at settling because the metric no longer had a value.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "What a snapshot run did to one or more KPIs."
+      },
       "KpiSource": {
         "enum": [
-          "Manual"
+          "Manual",
+          "Metric"
         ],
         "type": "string"
       },
@@ -74063,6 +75377,17 @@
               }
             ],
             "description": "Where its measurements come from."
+          },
+          "metric": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KpiMetricSourceDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The metric its values are computed from, or null when they are entered by hand."
           },
           "expressedAs": {
             "oneOf": [
@@ -82500,6 +83825,20 @@
         },
         "additionalProperties": false,
         "description": "A request to move a scope onto another workflow and bring its records with it."
+      },
+      "RecalculateKpiRequest": {
+        "required": [
+          "confirm"
+        ],
+        "type": "object",
+        "properties": {
+          "confirm": {
+            "type": "boolean",
+            "description": "Replace final values that change. False: when one would, nothing is changed and the response lists the old and\nnew values to confirm."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Whether to replace final values a recalculation changes."
       },
       "RecentDeliveryEventDto": {
         "required": [
@@ -93527,6 +94866,22 @@
         },
         "additionalProperties": false,
         "description": "A tag's new name and description. Every request carrying the tag reads the new name."
+      },
+      "UpdateKpiMetricsSettingsRequest": {
+        "required": [
+          "settleDays"
+        ],
+        "type": "object",
+        "properties": {
+          "settleDays": {
+            "maximum": 90,
+            "minimum": 2,
+            "type": "integer",
+            "description": "How many days after its snapshot day a computed KPI value is recalculated once and made final. From 2 to 90.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
       },
       "UpdateOidcProviderRequest": {
         "required": [

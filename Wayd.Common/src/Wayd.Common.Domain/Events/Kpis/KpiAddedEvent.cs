@@ -24,8 +24,9 @@ public sealed record KpiAddedEvent : DomainEvent<KpiAddedEvent>, IDomainEventDes
         int order,
         EventActor actor,
         Instant timestamp,
-        KpiMeasurementWindow? window = null)
-        : base(actor, "1.1")
+        KpiMeasurementWindow? window = null,
+        KpiMetricSource? metric = null)
+        : base(actor, "1.2")
     {
         Id = id;
         Key = key;
@@ -36,6 +37,7 @@ public sealed record KpiAddedEvent : DomainEvent<KpiAddedEvent>, IDomainEventDes
         Source = source;
         Order = order;
         Window = window ?? KpiMeasurementWindow.PerPeriod;
+        Metric = metric;
 
         Timestamp = timestamp;
     }
@@ -69,6 +71,12 @@ public sealed record KpiAddedEvent : DomainEvent<KpiAddedEvent>, IDomainEventDes
     /// KPI was then.
     /// </summary>
     public KpiMeasurementWindow Window { get; }
+
+    /// <summary>
+    /// The metric and schedule its values are computed from, or null when they are entered by hand, as in every event
+    /// recorded before metrics existed.
+    /// </summary>
+    public KpiMetricSource? Metric { get; }
 
     [JsonIgnore]
     public string AggregateType => "Kpi";

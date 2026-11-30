@@ -42,6 +42,12 @@ public sealed record KpiDetails(
 /// The moment a point-in-time value describes, or null for any other window. Null in events recorded before
 /// point-in-time KPIs existed, which is what they meant.
 /// </param>
+/// <param name="State">
+/// Whether a computed value may still change on its own; null for a value entered by hand, and in events recorded
+/// before metrics existed, when every value was.
+/// </param>
+/// <param name="ComputedValue">What Wayd last computed for the period; null for a value entered by hand.</param>
+/// <param name="ComputedAt">When Wayd last computed it; null for a value entered by hand.</param>
 public sealed record KpiMeasurementValues(
     Guid MeasurementId,
     double Value,
@@ -53,4 +59,7 @@ public sealed record KpiMeasurementValues(
     KpiMeasurementSource Source,
     int? SampleSize,
     string? Note,
-    Instant? MeasuredAt = null);
+    Instant? MeasuredAt = null,
+    KpiMeasurementState? State = null,
+    double? ComputedValue = null,
+    Instant? ComputedAt = null);

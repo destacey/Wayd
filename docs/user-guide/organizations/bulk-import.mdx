@@ -294,6 +294,9 @@ KPI file:
 | `WindowAnchorDate` | Conditional | For `Cumulative` only, and required there: the first day every measurement covers. |
 | `WindowRollingCount` · `WindowRollingUnit` | Conditional | For `Rolling` only, and required there: how many units each measurement covers, and `Days`. |
 | `RollingAverageOf` | No | For `PerPeriod` only: read the KPI as the average of this many latest measurements, 2 to 12. |
+| `MetricCode` | No | The metric Wayd computes the KPI's values from, such as `work.team-cycle-time` for a team's cycle time. The metric must support the KPI's `WindowKind` — cycle time is `Cumulative` or `Rolling`. Blank: values are entered by hand. History in the measurements file is kept as entered either way, and a recalculation never replaces it. |
+| `SnapshotFrequency` | No | With a `MetricCode` only: `Weekly` (default) or `Monthly`, as of the month's last day. |
+| `SnapshotWeekday` | No | With a `Weekly` frequency only: the weekday each value is taken as of, `Monday` to `Sunday`. `Sunday` when blank. |
 
 Measurements file. Each row says when its value was taken **one way**, the way its KPI's `WindowKind` takes:
 

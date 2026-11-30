@@ -1,7 +1,11 @@
 ﻿using NodaTime;
 using NodaTime.Testing;
 using Wayd.Common.Application.Interfaces;
+using Microsoft.Extensions.Logging.Abstractions;
 using Wayd.Common.Application.Kpis;
+using Wayd.Common.Application.Kpis.Metrics;
+using Wayd.Common.Application.SystemSettings;
+using Wayd.Common.Domain.Settings;
 using Wayd.Common.Domain.Events;
 using Wayd.Common.Domain.Kpis;
 using Wayd.Tests.Shared;
@@ -21,6 +25,8 @@ public sealed class KpiTestHarness
     public KpiTestHarness()
     {
         KpiSubjectTypes.Register(Gadget);
+        KpiMetrics.Register(FakeKpiMetric.Cycle);
+        Settings.Setup(s => s.Get(It.IsAny<CancellationToken>())).ReturnsAsync(() => new KpiMetricsSettings { SettleDays = SettleDays });
         SubjectType.Setup(t => t.SubjectType).Returns(Gadget.Key);
         CurrentUser.Setup(u => u.GetUserId()).Returns("user-1");
         CurrentUser.Setup(u => u.GetEmployeeId()).Returns(EmployeeId);
@@ -28,6 +34,14 @@ public sealed class KpiTestHarness
     }
 
     public FakeKpisDbContext DbContext { get; } = new();
+
+    /// <summary>The metric the harness's metric-sourced KPIs take their values from.</summary>
+    public FakeKpiMetric Metric { get; } = new();
+
+    /// <summary>The settle period the KPI metrics settings give.</summary>
+    public int SettleDays { get; set; } = 14;
+
+    public Mock<ISettings<KpiMetricsSettings>> Settings { get; } = new();
 
     public Mock<IKpiSubjectType> SubjectType { get; } = new();
 
@@ -77,6 +91,29 @@ public sealed class KpiTestHarness
         DbContext.AddKpis(kpi);
         return kpi;
     }
+
+    /// <summary>
+    /// A cumulative KPI anchored on <paramref name="anchor"/>, its values computed weekly as of Sunday from
+    /// <see cref="Metric"/>, added to the context with its creation events cleared.
+    /// </summary>
+    public Kpi AddMetricKpi(LocalDate anchor, Guid? subjectId = null)
+    {
+        var goal = new KpiGoal(Domain.Enums.KpiTargetDirection.Decrease, new KpiBaseline(10, null), KpiTarget.Absolute(5), null);
+        var definition = new KpiDefinition("Cycle time", null, null, null, "days", KpiExpressedAs.Value, goal,
+            KpiMeasurementWindow.Cumulative(anchor), Metric: new KpiMetricSource(FakeKpiMetric.Cycle.Code, KpiSnapshotSchedule.Weekly()));
+        var kpi = Kpi.Create(Gadget.Key, subjectId ?? SubjectId, definition, 0, EventActor.System, DateTimeProvider.Now).Value;
+        kpi.ClearPostPersistenceActions();
+        DbContext.AddKpis(kpi);
+        return kpi;
+    }
+
+    /// <summary>Takes, settles and recalculates values with <see cref="Metric"/>.</summary>
+    public KpiSnapshotter Snapshotter() =>
+        new([Metric], Settings.Object, SystemCalendar, DateTimeProvider, NullLogger<KpiSnapshotter>.Instance);
+
+    /// <summary>A measurement input entered by hand as of the given day, for a cumulative or rolling KPI.</summary>
+    public static KpiMeasurementInput AsOf(double value, LocalDate asOf) =>
+        new(value, KpiMeasurementTime.AsOfDate(asOf), null, null, asOf, null, KpiMeasurementSource.Manual, null, null);
 
     /// <summary>A measurement input for the given days.</summary>
     public static KpiMeasurementInput Measurement(double value, LocalDate start, LocalDate end, Guid? measuredById = null) =>

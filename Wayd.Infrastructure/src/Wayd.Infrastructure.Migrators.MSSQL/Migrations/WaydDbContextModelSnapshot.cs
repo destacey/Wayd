@@ -1457,6 +1457,21 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
                         .HasColumnType("date")
                         .HasColumnName("BaselineWindowStart");
 
+                    b.Property<string>("_metricCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar")
+                        .HasColumnName("MetricCode");
+
+                    b.Property<string>("_snapshotFrequency")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar")
+                        .HasColumnName("SnapshotFrequency");
+
+                    b.Property<string>("_snapshotWeekday")
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar")
+                        .HasColumnName("SnapshotWeekday");
+
                     b.Property<string>("_targetKind")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -1588,6 +1603,12 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("ComputedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<double?>("ComputedValue")
+                        .HasColumnType("float");
+
                     b.Property<Guid>("KpiId")
                         .HasColumnType("uniqueidentifier");
 
@@ -1622,6 +1643,10 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
 
                     b.Property<string>("Source")
                         .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar");
+
+                    b.Property<string>("State")
                         .HasMaxLength(32)
                         .HasColumnType("varchar");
 

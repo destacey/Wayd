@@ -69,7 +69,11 @@ public sealed class StrategicInitiativeKpiMoveTests(SqlServerMigrationFixture fi
             // Act
             await migrator.MigrateAsync(Move, ct);
 
-            // Assert
+            // Assert — read through today's model, so the later migrations it maps run first; when each old row was
+            // created is read before the drop takes its table
+            var createdOn = (await Rows(context, "SELECT [Id], [SystemCreated] FROM [Ppm].[StrategicInitiativeKpis];", ct))
+                .ToDictionary(r => (Guid)r[0], r => Instant.FromDateTimeUtc(DateTime.SpecifyKind((DateTime)r[1], DateTimeKind.Utc)));
+            await migrator.MigrateAsync(cancellationToken: ct);
             await using var verify = _fixture.CreateContext(connectionString);
             var moved = await verify.Kpis.AsNoTracking()
                 .Include(k => k.Measurements)
@@ -107,9 +111,9 @@ public sealed class StrategicInitiativeKpiMoveTests(SqlServerMigrationFixture fi
             moved[2].Goal.Baseline.Value.Should().Be(1E-05);
             moved[2].Goal.Target.Value.Should().Be(0.30000000000000004);
 
-            await AssertBaseline(verify, context, first, seed.InitiativeId, seed.EmployeeId, ct);
-            await AssertBaseline(verify, context, moved[1], seed.InitiativeId, null, ct);
-            await AssertBaseline(verify, context, moved[2], seed.InitiativeId, null, ct);
+            await AssertBaseline(verify, first, createdOn[first.Id], seed.InitiativeId, seed.EmployeeId, ct);
+            await AssertBaseline(verify, moved[1], createdOn[moved[1].Id], seed.InitiativeId, null, ct);
+            await AssertBaseline(verify, moved[2], createdOn[moved[2].Id], seed.InitiativeId, null, ct);
         });
     }
 
@@ -211,13 +215,16 @@ public sealed class StrategicInitiativeKpiMoveTests(SqlServerMigrationFixture fi
             var seed = await SeedInitiative(context, ct);
             var removed = await AddOldKpi(context, seed.InitiativeId, "Uptime", null, null, 99.9, null, "%", "Increase", 1, ct);
             await migrator.MigrateAsync(Move, ct);
-            await using (var remove = _fixture.CreateContext(connectionString))
-            {
-                var kpi = await remove.Kpis.SingleAsync(k => k.Id == removed, ct);
-                kpi.Remove(EventActor.System, Now);
-                remove.Kpis.Remove(kpi);
-                await remove.SaveChangesAsync(ct);
-            }
+            // Removed as the app removes one, in SQL: today's model maps columns this step of the chain has not added.
+            await Execute(context, $$"""
+                DELETE FROM [Kpis].[Measurements] WHERE [KpiId] = '{{removed}}';
+                DELETE FROM [Kpis].[Checkpoints] WHERE [KpiId] = '{{removed}}';
+                DELETE FROM [Kpis].[Kpis] WHERE [Id] = '{{removed}}';
+                INSERT INTO [App].[ActivityLogs] ([EventId], [EventType], [Category], [EventVersion], [DomainArea], [AggregateType], [AggregateId],
+                    [ActorKind], [UserId], [EmployeeId], [Timestamp], [Ordinal], [CorrelationId], [Payload], [Summary])
+                VALUES (NEWID(), 'KpiRemovedEvent', 'Removed', '1.0', 'Kpis', 'Kpi', '{{removed}}',
+                    'User', 'user-1', '{{seed.EmployeeId}}', '2026-11-20T12:00:00', 0, NULL, N'{"id":"{{removed}}"}', N'KPI Removed');
+                """, ct);
             var late = await AddOldKpi(context, seed.InitiativeId, "Adoption", null, 10, 60, null, "%", "Increase", 2, ct);
             // No zone was saved, so the day is read in UTC.
             await AddOldMeasurement(context, late, 12, "2026-03-15T03:30:00", seed.EmployeeId, "First read", ct);
@@ -352,22 +359,27 @@ public sealed class StrategicInitiativeKpiMoveTests(SqlServerMigrationFixture fi
     }
 
     /// <summary>Asserts the KPI's baseline entry is the one the factory builds for the same event, filed under the initiative too.</summary>
-    private static async Task AssertBaseline(WaydDbContext verify, WaydDbContext context, Kpi kpi, Guid initiativeId, Guid? createdById, CancellationToken ct)
+    /// <remarks>
+    /// The move is a migration, frozen as it shipped: it writes the baseline as version 1.1 of the event, before KPIs
+    /// had a metric source, so the expected event is read at that version.
+    /// </remarks>
+    private static async Task AssertBaseline(WaydDbContext verify, Kpi kpi, Instant createdOn, Guid initiativeId, Guid? createdById, CancellationToken ct)
     {
         var entry = await verify.ActivityLogs.AsNoTracking()
             .Include(a => a.RelatedAggregates)
             .SingleAsync(a => a.AggregateType == "Kpi" && a.AggregateId == kpi.Id, ct);
-        var createdOn = Instant.FromDateTimeUtc(DateTime.SpecifyKind(await Scalar<DateTime>(context,
-            $"SELECT [SystemCreated] FROM [Ppm].[StrategicInitiativeKpis] WHERE [Id] = '{kpi.Id}';", ct), DateTimeKind.Utc));
         var expectedEvent = new KpiBaselinedEvent(kpi.Id, kpi.Key, kpi.SubjectType, kpi.SubjectId, kpi.Details, kpi.Goal,
             kpi.Source, kpi.Order, createdOn, createdById, entry.Timestamp, kpi.Window);
         var expected = ActivityLogEntryFactory.CreateActivityLogEntry(expectedEvent, kpi, 0, null);
+        var expectedPayload = JsonNode.Parse(expected.Payload)!.AsObject();
+        expectedPayload.Remove("metric");
+        expectedPayload["eventVersion"] = "1.1";
 
         entry.EventId.Should().Be(expectedEvent.EventId);
+        entry.EventVersion.Should().Be("1.1");
         entry.Should().BeEquivalentTo(expected, options => options
             .Including(e => e.EventType)
             .Including(e => e.Category)
-            .Including(e => e.EventVersion)
             .Including(e => e.DomainArea)
             .Including(e => e.AggregateType)
             .Including(e => e.AggregateId)
@@ -377,8 +389,8 @@ public sealed class StrategicInitiativeKpiMoveTests(SqlServerMigrationFixture fi
             .Including(e => e.Ordinal)
             .Including(e => e.CorrelationId)
             .Including(e => e.Summary));
-        JsonNode.DeepEquals(JsonNode.Parse(entry.Payload), JsonNode.Parse(expected.Payload))
-            .Should().BeTrue($"the moved payload {entry.Payload} should match the serialized event {expected.Payload}");
+        JsonNode.DeepEquals(JsonNode.Parse(entry.Payload), expectedPayload)
+            .Should().BeTrue($"the moved payload {entry.Payload} should match the serialized event {expectedPayload}");
         entry.RelatedAggregates.Select(r => (r.AggregateType, r.AggregateId))
             .Should().ContainSingle().Which.Should().Be(("StrategicInitiative", initiativeId));
     }

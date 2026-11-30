@@ -90,6 +90,84 @@ public sealed record KpiRequest
     /// velocity is read over the last 7 sprints. Only on a `PerPeriod` KPI. Left out: the latest alone.
     /// </summary>
     public int? RollingAverageOf { get; set; }
+
+    /// <summary>
+    /// When adding only: the metric Wayd computes the KPI's values from, on a schedule. Left out: values are entered by
+    /// hand. The metric must measure the record's kind and the KPI's `window`. Updating refuses it; change the source
+    /// on its own instead.
+    /// </summary>
+    public KpiMetricSourceRequest? Metric { get; set; }
+
+    /// <summary>
+    /// When adding with a `metric` only: the first day to compute history from, one value per snapshot day up to the
+    /// latest due. Left out: no history; the first value is taken on the next snapshot day.
+    /// </summary>
+    public LocalDate? BackfillFrom { get; set; }
+}
+
+/// <summary>
+/// The metric a KPI's values are computed from, and how often.
+/// </summary>
+public sealed record KpiMetricSourceRequest
+{
+    /// <summary>The metric's `code`, from the metrics listed for the record's kind.</summary>
+    public required string MetricCode { get; set; }
+
+    /// <summary>`Weekly`, taken as of `weekday`, or `Monthly`, taken as of the month's last day.</summary>
+    public required KpiSnapshotFrequency Frequency { get; set; }
+
+    /// <summary>For `Weekly` only: the weekday each value is taken as of, `Monday` to `Sunday`. Left out: `Sunday`.</summary>
+    public IsoDayOfWeek? Weekday { get; set; }
+
+    public KpiMetricSourceInput ToInput() => new(MetricCode, Frequency, Weekday);
+}
+
+/// <summary>
+/// Where a KPI's values come from from now on.
+/// </summary>
+public sealed record ChangeKpiSourceRequest
+{
+    /// <summary>The metric Wayd computes the values from. Left out: values are entered by hand from now on.</summary>
+    public KpiMetricSourceRequest? Metric { get; set; }
+
+    /// <summary>
+    /// With a `metric` only: the first day to compute history from, one value per snapshot day up to the latest due,
+    /// skipping days already measured. Left out: no history.
+    /// </summary>
+    public LocalDate? BackfillFrom { get; set; }
+}
+
+/// <summary>
+/// The first day to compute a metric-sourced KPI's history from.
+/// </summary>
+public sealed record BackfillKpiRequest
+{
+    /// <summary>The first day; a cumulative KPI starts no earlier than its anchor date.</summary>
+    public required LocalDate From { get; set; }
+}
+
+/// <summary>
+/// A value to record in place of one Wayd computed.
+/// </summary>
+public sealed record CorrectKpiMeasurementRequest
+{
+    /// <summary>The value to record instead.</summary>
+    public required double Value { get; set; }
+
+    /// <summary>Why it was corrected.</summary>
+    public string? Note { get; set; }
+}
+
+/// <summary>
+/// Whether to replace final values a recalculation changes.
+/// </summary>
+public sealed record RecalculateKpiRequest
+{
+    /// <summary>
+    /// Replace final values that change. False: when one would, nothing is changed and the response lists the old and
+    /// new values to confirm.
+    /// </summary>
+    public bool Confirm { get; set; }
 }
 
 /// <summary>

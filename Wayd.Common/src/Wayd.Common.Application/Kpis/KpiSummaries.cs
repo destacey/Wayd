@@ -83,6 +83,7 @@ internal static class KpiSummaries
             Prefix = kpi.Prefix,
             Suffix = kpi.Suffix,
             Source = kpi.Source,
+            Metric = kpi.Metric is { } metric ? KpiMetricSourceDto.From(metric) : null,
             ExpressedAs = kpi.ExpressedAs,
             Window = KpiMeasurementWindowDto.From(kpi.Window),
             RollingAverageOf = kpi.RollingAverageOf,

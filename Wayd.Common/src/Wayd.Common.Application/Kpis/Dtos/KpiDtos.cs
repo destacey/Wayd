@@ -135,6 +135,23 @@ public sealed record KpiCategoryRefDto(Guid Id, string Name, int Order);
 public sealed record KpiCategoryDto(Guid Id, string Name, string? Description, int Order, bool IsActive, int KpiCount);
 
 /// <summary>
+/// The metric a KPI's values are computed from and the days they are taken as of.
+/// </summary>
+/// <param name="MetricCode">The metric's code.</param>
+/// <param name="MetricName">What the metric is called, or the code when no module registers it any more.</param>
+/// <param name="Frequency">How often a value is taken.</param>
+/// <param name="Weekday">The weekday a weekly value is taken as of; null for a monthly one.</param>
+public sealed record KpiMetricSourceDto(string MetricCode, string MetricName, KpiSnapshotFrequency Frequency, IsoDayOfWeek? Weekday)
+{
+    /// <summary>The source, named from the registered metric.</summary>
+    public static KpiMetricSourceDto From(KpiMetricSource source) => new(
+        source.MetricCode,
+        KpiMetrics.Resolve(source.MetricCode) is { IsSuccess: true } metric ? metric.Value.Name : source.MetricCode,
+        source.Schedule.Frequency,
+        source.Schedule.Weekday);
+}
+
+/// <summary>
 /// One KPI as a scorecard lists it: what it is, its goal, its latest reading and its recent values.
 /// </summary>
 public sealed record KpiSummaryDto
@@ -162,6 +179,9 @@ public sealed record KpiSummaryDto
 
     /// <summary>Where its measurements come from.</summary>
     public required KpiSource Source { get; init; }
+
+    /// <summary>The metric its values are computed from, or null when they are entered by hand.</summary>
+    public KpiMetricSourceDto? Metric { get; init; }
 
     /// <summary>Which reading the scorecard shows.</summary>
     public required KpiExpressedAs ExpressedAs { get; init; }
@@ -254,6 +274,15 @@ public sealed record KpiMeasurementDto
     /// <summary>Context the person recording it added.</summary>
     public string? Note { get; init; }
 
+    /// <summary>Whether a computed value may still change on its own; null for one entered by hand.</summary>
+    public KpiMeasurementState? State { get; init; }
+
+    /// <summary>What Wayd last computed for the period; differs from the value when a person corrected it.</summary>
+    public double? ComputedValue { get; init; }
+
+    /// <summary>When Wayd last computed it.</summary>
+    public Instant? ComputedAt { get; init; }
+
     /// <summary>The measurement, naming whoever took it from those given.</summary>
     public static KpiMeasurementDto From(KpiMeasurement measurement, IReadOnlyDictionary<Guid, EmployeeNavigationDto> employees) => new()
     {
@@ -269,6 +298,9 @@ public sealed record KpiMeasurementDto
         Source = measurement.Source,
         SampleSize = measurement.SampleSize,
         Note = measurement.Note,
+        State = measurement.State,
+        ComputedValue = measurement.ComputedValue,
+        ComputedAt = measurement.ComputedAt,
     };
 }
 

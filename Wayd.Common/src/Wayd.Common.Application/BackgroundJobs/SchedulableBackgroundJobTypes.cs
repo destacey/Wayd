@@ -27,6 +27,7 @@ public static class SchedulableBackgroundJobTypes
         BackgroundJobType.NotificationRetentionSweep,
         BackgroundJobType.AttachmentSweep,
         BackgroundJobType.EmployeeAccessEnd,
+        BackgroundJobType.KpiSnapshots,
     ];
 
     public static bool Contains(BackgroundJobType jobType) => _types.Contains(jobType);

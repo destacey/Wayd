@@ -7,5 +7,8 @@ namespace Wayd.Common.Domain.Kpis;
 public enum KpiSource
 {
     [Display(Name = "Manual", Description = "Measurements are entered by hand.", Order = 1)]
-    Manual = 1
+    Manual = 1,
+
+    [Display(Name = "Metric", Description = "Measurements are computed by Wayd from a metric, on a schedule.", Order = 2)]
+    Metric = 2
 }

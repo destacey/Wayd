@@ -5,14 +5,21 @@
  * OpenAPI spec version: v1
  */
 import type {
+  BackfillKpiRequest,
+  ChangeKpiSourceRequest,
+  CorrectKpiMeasurementRequest,
   KpiCheckpointPlanRequest,
   KpiCheckpointReadingDto,
   KpiDetailsDto,
   KpiMeasurementRequest,
+  KpiMetricDto,
+  KpiRecalculation,
   KpiRequest,
   KpiScorecardDto,
+  KpiSnapshotRun,
   KpiSummaryDto,
   ObjectIdAndKey,
+  RecalculateKpiRequest,
   ReorderKpisRequest
 } from './wayd.schemas';
 
@@ -38,6 +45,30 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   }
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
+
+export const getKpisGetMetricsUrl = (subjectType: string,) => {
+
+
+
+
+  return `/api/kpis/${encodeURIComponent(String(subjectType))}/metrics`
+}
+
+/**
+ * `subjectType` names the kind of record, as for every KPI endpoint; one that cannot carry KPIs returns 400. Each metric gives its `code`, which a KPI's source names, its `unit` and better `direction` to offer as the KPI's suffix and direction, its `kind`, the `supportedWindows` it can be measured over and the `defaultWindow` to offer.
+ * @summary Get the metrics a kind of record's KPIs can take their values from.
+ */
+export const kpisGetMetrics = async (subjectType: string, options?: Parameters<typeof apiFetch>[1]): Promise<KpiMetricDto[]> => {
+
+  return apiFetch<KpiMetricDto[]>(getKpisGetMetricsUrl(subjectType),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
 
 export const getKpisGetScorecardUrl = (subjectType: string,
     subjectId: string,) => {
@@ -75,7 +106,7 @@ export const getKpisAddKpiUrl = (subjectType: string,
 }
 
 /**
- * `subjectType` names the kind of record — `organization.team` for a team or a team of teams, `ppm.project`, `ppm.program`, `ppm.portfolio` or `ppm.strategic-initiative` — and `subjectId` is the record's id; a `subjectType` that cannot carry KPIs returns 400. Returns 404 when the record does not exist or you cannot read it. Adds an active KPI, last on the scorecard, and returns its id and key. The `target` is `Absolute` (a value to reach) or `RelativeChange` (a percentage from the baseline, which then needs a baseline value); the baseline must be short of the target in the KPI's direction. An optional at-risk threshold, `Absolute` or `ProgressToTarget`, must also be short of the target. The KPI's `window` says what span each value covers: `PerPeriod` (each measurement gives its own `periodStart` and `periodEnd`, and periods do not overlap), `Cumulative` (from a fixed `anchorDate` to the measurement's `asOf` day), `Rolling` (`rollingCount` `rollingUnit`s ending on the `asOf` day) or `PointInTime` (the state at the exact moment `measuredAt`, several a day allowed). Leave `window` out for `PerPeriod`. Only a `PerPeriod` KPI may set `rollingAverageOf` (2 to 12), to be read as the average of its latest measurements, as velocity is read over the last 7 sprints. Needs, on a team, membership of the team or of a team of teams above it; on a project, program or portfolio, its Update permission and Owner or Manager on the record or an ancestor (or `Permissions.ProjectPortfolioManagement.Administer` in place of the role); on a strategic initiative, its Update permission alone; or `Permissions.Kpis.Administer` on any record. Returns 403 otherwise. Returns 409 when someone else changed the KPI at the same moment. Requires your account to be linked to an employee.
+ * `subjectType` names the kind of record — `organization.team` for a team or a team of teams, `ppm.project`, `ppm.program`, `ppm.portfolio` or `ppm.strategic-initiative` — and `subjectId` is the record's id; a `subjectType` that cannot carry KPIs returns 400. Returns 404 when the record does not exist or you cannot read it. Adds an active KPI, last on the scorecard, and returns its id and key. The `target` is `Absolute` (a value to reach) or `RelativeChange` (a percentage from the baseline, which then needs a baseline value); the baseline must be short of the target in the KPI's direction. An optional at-risk threshold, `Absolute` or `ProgressToTarget`, must also be short of the target. The KPI's `window` says what span each value covers: `PerPeriod` (each measurement gives its own `periodStart` and `periodEnd`, and periods do not overlap), `Cumulative` (from a fixed `anchorDate` to the measurement's `asOf` day), `Rolling` (`rollingCount` `rollingUnit`s ending on the `asOf` day) or `PointInTime` (the state at the exact moment `measuredAt`, several a day allowed). Leave `window` out for `PerPeriod`. Only a `PerPeriod` KPI may set `rollingAverageOf` (2 to 12), to be read as the average of its latest measurements, as velocity is read over the last 7 sprints. Give `metric` to have Wayd compute the values — list the metrics with Kpis_GetMetrics, and set a `window` the metric supports — and `backfillFrom` to compute its history at once. A metric-sourced KPI takes a value as of each snapshot day — a chosen weekday every week, or the last day of every month — once the day is over. A value is `Provisional` until the settle period (a system setting, 14 days by default) has passed, then is recalculated once and made `Final`. A day the metric has no value for, such as no items finished, is left as a gap rather than recorded. Needs, on a team, membership of the team or of a team of teams above it; on a project, program or portfolio, its Update permission and Owner or Manager on the record or an ancestor (or `Permissions.ProjectPortfolioManagement.Administer` in place of the role); on a strategic initiative, its Update permission alone; or `Permissions.Kpis.Administer` on any record. Returns 403 otherwise. Returns 409 when someone else changed the KPI at the same moment. Requires your account to be linked to an employee.
  * @summary Add a KPI to a record.
  */
 export const kpisAddKpi = async (subjectType: string,
@@ -157,7 +188,7 @@ export const getKpisUpdateKpiUrl = (subjectType: string,
 }
 
 /**
- * `subjectType` names the kind of record — `organization.team` for a team or a team of teams, `ppm.project`, `ppm.program`, `ppm.portfolio` or `ppm.strategic-initiative` — and `subjectId` is the record's id; a `subjectType` that cannot carry KPIs returns 400. Returns 404 when the record does not exist or you cannot read it. Replaces everything about the KPI that is entered rather than measured, in one save: send every field, including the ones that stay. The new goal is checked as a whole, against the same rules as adding a KPI, so a baseline and target may move together. A new category must be active; the one the KPI has may stay. Leave `window` out to keep it; it can change only while the KPI has no measurements, since they were recorded under it. `rollingAverageOf` is replaced like any other field: leave it out to read the latest value alone. Needs, on a team, membership of the team or of a team of teams above it; on a project, program or portfolio, its Update permission and Owner or Manager on the record or an ancestor (or `Permissions.ProjectPortfolioManagement.Administer` in place of the role); on a strategic initiative, its Update permission alone; or `Permissions.Kpis.Administer` on any record. Returns 403 otherwise. Returns 409 when someone else changed the KPI at the same moment.
+ * `subjectType` names the kind of record — `organization.team` for a team or a team of teams, `ppm.project`, `ppm.program`, `ppm.portfolio` or `ppm.strategic-initiative` — and `subjectId` is the record's id; a `subjectType` that cannot carry KPIs returns 400. Returns 404 when the record does not exist or you cannot read it. Replaces everything about the KPI that is entered rather than measured, in one save: send every field, including the ones that stay. The new goal is checked as a whole, against the same rules as adding a KPI, so a baseline and target may move together. A new category must be active; the one the KPI has may stay. Leave `window` out to keep it; it can change only while the KPI has no measurements, since they were recorded under it, and on a metric-sourced KPI only to a window the metric supports. `rollingAverageOf` is replaced like any other field: leave it out to read the latest value alone. `metric` and `backfillFrom` are refused: change the source with Kpis_ChangeSource. Needs, on a team, membership of the team or of a team of teams above it; on a project, program or portfolio, its Update permission and Owner or Manager on the record or an ancestor (or `Permissions.ProjectPortfolioManagement.Administer` in place of the role); on a strategic initiative, its Update permission alone; or `Permissions.Kpis.Administer` on any record. Returns 403 otherwise. Returns 409 when someone else changed the KPI at the same moment.
  * @summary Change a KPI's details, baseline and target.
  */
 export const kpisUpdateKpi = async (subjectType: string,
@@ -327,7 +358,7 @@ export const getKpisChangeMeasurementUrl = (subjectType: string,
 }
 
 /**
- * `subjectType` names the kind of record — `organization.team` for a team or a team of teams, `ppm.project`, `ppm.program`, `ppm.portfolio` or `ppm.strategic-initiative` — and `subjectId` is the record's id; a `subjectType` that cannot carry KPIs returns 400. Returns 404 when the record does not exist or you cannot read it. Replaces the value and time of a measurement on an open KPI, given as recording it takes them; who took it stays as recorded. Needs, on a team, membership of the team or of a team of teams above it; on a project, program or portfolio, its Update permission and Owner or Manager on the record or an ancestor (or `Permissions.ProjectPortfolioManagement.Administer` in place of the role); on a strategic initiative, its Update permission alone; or `Permissions.Kpis.Administer` on any record. Returns 403 otherwise. Returns 409 when someone else changed the KPI at the same moment.
+ * `subjectType` names the kind of record — `organization.team` for a team or a team of teams, `ppm.project`, `ppm.program`, `ppm.portfolio` or `ppm.strategic-initiative` — and `subjectId` is the record's id; a `subjectType` that cannot carry KPIs returns 400. Returns 404 when the record does not exist or you cannot read it. Replaces the value and time of a measurement entered by hand on an open KPI, given as recording it takes them; who took it stays as recorded. A value Wayd computed is refused with 400: correct it with Kpis_CorrectMeasurement. Needs, on a team, membership of the team or of a team of teams above it; on a project, program or portfolio, its Update permission and Owner or Manager on the record or an ancestor (or `Permissions.ProjectPortfolioManagement.Administer` in place of the role); on a strategic initiative, its Update permission alone; or `Permissions.Kpis.Administer` on any record. Returns 403 otherwise. Returns 409 when someone else changed the KPI at the same moment.
  * @summary Correct a measurement.
  */
 export const kpisChangeMeasurement = async (subjectType: string,
@@ -370,6 +401,185 @@ export const kpisRemoveMeasurement = async (subjectType: string,
   {
     ...options,
     method: 'DELETE'
+
+
+  }
+);}
+
+
+export const getKpisChangeSourceUrl = (subjectType: string,
+    subjectId: string,
+    kpiId: string,) => {
+
+
+
+
+  return `/api/kpis/${encodeURIComponent(String(subjectType))}/${encodeURIComponent(String(subjectId))}/${encodeURIComponent(String(kpiId))}/source`
+}
+
+/**
+ * `subjectType` names the kind of record — `organization.team` for a team or a team of teams, `ppm.project`, `ppm.program`, `ppm.portfolio` or `ppm.strategic-initiative` — and `subjectId` is the record's id; a `subjectType` that cannot carry KPIs returns 400. Returns 404 when the record does not exist or you cannot read it. Give `metric` to have Wayd compute an open KPI's values from it — list the metrics with Kpis_GetMetrics — or leave it out to enter them by hand from now on. Changing the metric or its schedule is the same call. The measurements already recorded are kept either way. The metric must measure the record's kind over the KPI's `window`; change the window first with Kpis_UpdateKpi while the KPI has no measurements. Give `backfillFrom` with a metric to compute history at once; the response counts what was recorded and the days with no value. A metric-sourced KPI takes a value as of each snapshot day — a chosen weekday every week, or the last day of every month — once the day is over. A value is `Provisional` until the settle period (a system setting, 14 days by default) has passed, then is recalculated once and made `Final`. A day the metric has no value for, such as no items finished, is left as a gap rather than recorded. Needs, on a team, membership of the team or of a team of teams above it; on a project, program or portfolio, its Update permission and Owner or Manager on the record or an ancestor (or `Permissions.ProjectPortfolioManagement.Administer` in place of the role); on a strategic initiative, its Update permission alone; or `Permissions.Kpis.Administer` on any record. Returns 403 otherwise. Returns 409 when someone else changed the KPI at the same moment.
+ * @summary Change where a KPI's values come from.
+ */
+export const kpisChangeSource = async (subjectType: string,
+    subjectId: string,
+    kpiId: string,
+    changeKpiSourceRequest: ChangeKpiSourceRequest, options?: Parameters<typeof apiFetch>[1]): Promise<KpiSnapshotRun> => {
+
+  return apiFetch<KpiSnapshotRun>(getKpisChangeSourceUrl(subjectType,subjectId,kpiId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(changeKpiSourceRequest)
+  }
+);}
+
+
+export const getKpisBackfillUrl = (subjectType: string,
+    subjectId: string,
+    kpiId: string,) => {
+
+
+
+
+  return `/api/kpis/${encodeURIComponent(String(subjectType))}/${encodeURIComponent(String(subjectId))}/${encodeURIComponent(String(kpiId))}/backfill`
+}
+
+/**
+ * `subjectType` names the kind of record — `organization.team` for a team or a team of teams, `ppm.project`, `ppm.program`, `ppm.portfolio` or `ppm.strategic-initiative` — and `subjectId` is the record's id; a `subjectType` that cannot carry KPIs returns 400. Returns 404 when the record does not exist or you cannot read it. Computes a value for each snapshot day from `from` to the latest due on an open metric-sourced KPI, skipping days already measured; a cumulative KPI starts no earlier than its anchor date. At most 156 values at once; start later, or call again from where the last call ended. Values past the settle period are recorded `Final`. The response counts what was recorded and the days with no value. A metric-sourced KPI takes a value as of each snapshot day — a chosen weekday every week, or the last day of every month — once the day is over. A value is `Provisional` until the settle period (a system setting, 14 days by default) has passed, then is recalculated once and made `Final`. A day the metric has no value for, such as no items finished, is left as a gap rather than recorded. Needs, on a team, membership of the team or of a team of teams above it; on a project, program or portfolio, its Update permission and Owner or Manager on the record or an ancestor (or `Permissions.ProjectPortfolioManagement.Administer` in place of the role); on a strategic initiative, its Update permission alone; or `Permissions.Kpis.Administer` on any record. Returns 403 otherwise. Returns 409 when someone else changed the KPI at the same moment.
+ * @summary Compute a metric-sourced KPI's history.
+ */
+export const kpisBackfill = async (subjectType: string,
+    subjectId: string,
+    kpiId: string,
+    backfillKpiRequest: BackfillKpiRequest, options?: Parameters<typeof apiFetch>[1]): Promise<KpiSnapshotRun> => {
+
+  return apiFetch<KpiSnapshotRun>(getKpisBackfillUrl(subjectType,subjectId,kpiId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(backfillKpiRequest)
+  }
+);}
+
+
+export const getKpisRecalculateKpiUrl = (subjectType: string,
+    subjectId: string,
+    kpiId: string,) => {
+
+
+
+
+  return `/api/kpis/${encodeURIComponent(String(subjectType))}/${encodeURIComponent(String(subjectId))}/${encodeURIComponent(String(kpiId))}/recalculate`
+}
+
+/**
+ * `subjectType` names the kind of record — `organization.team` for a team or a team of teams, `ppm.project`, `ppm.program`, `ppm.portfolio` or `ppm.strategic-initiative` — and `subjectId` is the record's id; a `subjectType` that cannot carry KPIs returns 400. Returns 404 when the record does not exist or you cannot read it. Computes each `System` value of an open metric-sourced KPI again from today's data; values entered by hand and `Corrected` ones are left alone (`skippedCorrected` counts the latter). A value the metric no longer has is removed (`newValue` null). When a `Final` value would change and `confirm` is false, nothing changes: the response has `applied` false and `requiresConfirmation` true, listing each old and new value — show them, then call again with `confirm` true. A metric-sourced KPI takes a value as of each snapshot day — a chosen weekday every week, or the last day of every month — once the day is over. A value is `Provisional` until the settle period (a system setting, 14 days by default) has passed, then is recalculated once and made `Final`. A day the metric has no value for, such as no items finished, is left as a gap rather than recorded. Needs, on a team, membership of the team or of a team of teams above it; on a project, program or portfolio, its Update permission and Owner or Manager on the record or an ancestor (or `Permissions.ProjectPortfolioManagement.Administer` in place of the role); on a strategic initiative, its Update permission alone; or `Permissions.Kpis.Administer` on any record. Returns 403 otherwise. Returns 409 when someone else changed the KPI at the same moment.
+ * @summary Recalculate every value Wayd computed for a KPI.
+ */
+export const kpisRecalculateKpi = async (subjectType: string,
+    subjectId: string,
+    kpiId: string,
+    recalculateKpiRequest?: RecalculateKpiRequest, options?: Parameters<typeof apiFetch>[1]): Promise<KpiRecalculation> => {
+
+  return apiFetch<KpiRecalculation>(getKpisRecalculateKpiUrl(subjectType,subjectId,kpiId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(recalculateKpiRequest)
+  }
+);}
+
+
+export const getKpisRecalculateMeasurementUrl = (subjectType: string,
+    subjectId: string,
+    kpiId: string,
+    measurementId: string,) => {
+
+
+
+
+  return `/api/kpis/${encodeURIComponent(String(subjectType))}/${encodeURIComponent(String(subjectId))}/${encodeURIComponent(String(kpiId))}/measurements/${encodeURIComponent(String(measurementId))}/recalculate`
+}
+
+/**
+ * `subjectType` names the kind of record — `organization.team` for a team or a team of teams, `ppm.project`, `ppm.program`, `ppm.portfolio` or `ppm.strategic-initiative` — and `subjectId` is the record's id; a `subjectType` that cannot carry KPIs returns 400. Returns 404 when the record does not exist or you cannot read it. Computes a `System` value of an open metric-sourced KPI again from today's data; a value entered by hand, or `Corrected`, is refused with 400 (reset a correction first with Kpis_ResetMeasurement). A value the metric no longer has is removed (`newValue` null). When the value is `Final` and would change, and `confirm` is false, nothing changes: the response has `applied` false and `requiresConfirmation` true with the old and new value — show them, then call again with `confirm` true. Needs, on a team, membership of the team or of a team of teams above it; on a project, program or portfolio, its Update permission and Owner or Manager on the record or an ancestor (or `Permissions.ProjectPortfolioManagement.Administer` in place of the role); on a strategic initiative, its Update permission alone; or `Permissions.Kpis.Administer` on any record. Returns 403 otherwise. Returns 409 when someone else changed the KPI at the same moment.
+ * @summary Recalculate one value Wayd computed.
+ */
+export const kpisRecalculateMeasurement = async (subjectType: string,
+    subjectId: string,
+    kpiId: string,
+    measurementId: string,
+    recalculateKpiRequest?: RecalculateKpiRequest, options?: Parameters<typeof apiFetch>[1]): Promise<KpiRecalculation> => {
+
+  return apiFetch<KpiRecalculation>(getKpisRecalculateMeasurementUrl(subjectType,subjectId,kpiId,measurementId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(recalculateKpiRequest)
+  }
+);}
+
+
+export const getKpisCorrectMeasurementUrl = (subjectType: string,
+    subjectId: string,
+    kpiId: string,
+    measurementId: string,) => {
+
+
+
+
+  return `/api/kpis/${encodeURIComponent(String(subjectType))}/${encodeURIComponent(String(subjectId))}/${encodeURIComponent(String(kpiId))}/measurements/${encodeURIComponent(String(measurementId))}/correction`
+}
+
+/**
+ * `subjectType` names the kind of record — `organization.team` for a team or a team of teams, `ppm.project`, `ppm.program`, `ppm.portfolio` or `ppm.strategic-initiative` — and `subjectId` is the record's id; a `subjectType` that cannot carry KPIs returns 400. Returns 404 when the record does not exist or you cannot read it. Records `value` in place of a computed value on an open KPI; its `source` becomes `Corrected`, and the computed value is kept beside it as `computedValue`. Recalculation never replaces a corrected value; Kpis_ResetMeasurement puts the computed one back. A value entered by hand is changed with Kpis_ChangeMeasurement instead. Needs, on a team, membership of the team or of a team of teams above it; on a project, program or portfolio, its Update permission and Owner or Manager on the record or an ancestor (or `Permissions.ProjectPortfolioManagement.Administer` in place of the role); on a strategic initiative, its Update permission alone; or `Permissions.Kpis.Administer` on any record. Returns 403 otherwise. Returns 409 when someone else changed the KPI at the same moment.
+ * @summary Replace a value Wayd computed with your own.
+ */
+export const kpisCorrectMeasurement = async (subjectType: string,
+    subjectId: string,
+    kpiId: string,
+    measurementId: string,
+    correctKpiMeasurementRequest: CorrectKpiMeasurementRequest, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getKpisCorrectMeasurementUrl(subjectType,subjectId,kpiId,measurementId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(correctKpiMeasurementRequest)
+  }
+);}
+
+
+export const getKpisResetMeasurementUrl = (subjectType: string,
+    subjectId: string,
+    kpiId: string,
+    measurementId: string,) => {
+
+
+
+
+  return `/api/kpis/${encodeURIComponent(String(subjectType))}/${encodeURIComponent(String(subjectId))}/${encodeURIComponent(String(kpiId))}/measurements/${encodeURIComponent(String(measurementId))}/reset`
+}
+
+/**
+ * `subjectType` names the kind of record — `organization.team` for a team or a team of teams, `ppm.project`, `ppm.program`, `ppm.portfolio` or `ppm.strategic-initiative` — and `subjectId` is the record's id; a `subjectType` that cannot carry KPIs returns 400. Returns 404 when the record does not exist or you cannot read it. Replaces a `Corrected` value on an open KPI with its `computedValue`; its `source` becomes `System` again. A value never corrected is refused with 400. Needs, on a team, membership of the team or of a team of teams above it; on a project, program or portfolio, its Update permission and Owner or Manager on the record or an ancestor (or `Permissions.ProjectPortfolioManagement.Administer` in place of the role); on a strategic initiative, its Update permission alone; or `Permissions.Kpis.Administer` on any record. Returns 403 otherwise. Returns 409 when someone else changed the KPI at the same moment.
+ * @summary Put a corrected value back to the one Wayd computed.
+ */
+export const kpisResetMeasurement = async (subjectType: string,
+    subjectId: string,
+    kpiId: string,
+    measurementId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getKpisResetMeasurementUrl(subjectType,subjectId,kpiId,measurementId),
+  {
+    ...options,
+    method: 'POST'
 
 
   }

@@ -290,7 +290,8 @@ public sealed record KpiMeasurementDto
     public Instant? DataChangedAt { get; init; }
 
     /// <summary>
-    /// Whether that data changed after the value was computed, so recalculating it may give a different value.
+    /// Whether that data changed after Wayd computed the value, so recalculating it may give a different value. Never
+    /// true for a corrected value, which recalculation leaves alone.
     /// </summary>
     public bool PossiblyStale { get; init; }
 

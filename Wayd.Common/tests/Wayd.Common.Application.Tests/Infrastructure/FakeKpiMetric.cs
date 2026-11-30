@@ -53,9 +53,16 @@ public sealed class FakeKpiMetric : IKpiMetric
         return this;
     }
 
+    /// <summary>Has <see cref="LastChanged"/> answer one value fewer than it was asked for, as a faulty metric might.</summary>
+    public bool AnswersOneShort { get; set; }
+
+    /// <summary>The instant set with <see cref="ChangedAt"/> for each period's end, or null where none was set.</summary>
     public Task<IReadOnlyList<Instant?>> LastChanged(Guid subjectId, IReadOnlyList<KpiPeriod> periods, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Instant?>>(
-            periods.Select(p => _changedAt.TryGetValue(p.End, out var at) ? at : (Instant?)null).ToList());
+            periods
+                .Select(p => _changedAt.TryGetValue(p.End, out var at) ? at : (Instant?)null)
+                .Take(AnswersOneShort ? periods.Count - 1 : periods.Count)
+                .ToList());
 
     public Task<KpiMetricResult> Measure(Guid subjectId, KpiPeriod period, CancellationToken cancellationToken)
     {

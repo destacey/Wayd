@@ -46,6 +46,47 @@ public sealed class GetKpiQueryHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ShouldNeverMarkACorrectedValue_PossiblyStale()
+    {
+        // Arrange
+        var now = _harness.DateTimeProvider.Now;
+        var kpi = _harness.AddMetricKpi(new LocalDate(2026, 2, 16));
+        var corrected = kpi.RecordComputedMeasurement(new LocalDate(2026, 11, 1), new KpiComputedValue(6, 4), KpiMeasurementState.Final, new LocalDate(2026, 11, 2), EventActor.System, now).Value;
+        kpi.CorrectMeasurement(corrected.Id, 5, "Two items mis-sized.", _harness.EmployeeId, EventActor.System, now);
+        _harness.Metric.ChangedAt(new LocalDate(2026, 11, 1), now.Plus(Duration.FromHours(1)));
+
+        // Act
+        var result = await CreateHandler().Handle(new GetKpiQuery(KpiTestHarness.Gadget.Key, _harness.SubjectId, kpi.Id), TestContext.Current.CancellationToken);
+
+        // Assert
+        var measurement = result.Value!.Measurements.Should().ContainSingle().Subject;
+        measurement.Source.Should().Be(KpiMeasurementSource.Corrected);
+        measurement.DataChangedAt.Should().Be(now.Plus(Duration.FromHours(1)));
+        measurement.PossiblyStale.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldShowNothingStale_WhenTheMetricAnswersForTheWrongNumberOfPeriods()
+    {
+        // Arrange
+        var now = _harness.DateTimeProvider.Now;
+        var kpi = _harness.AddMetricKpi(new LocalDate(2026, 2, 16));
+        kpi.RecordComputedMeasurement(new LocalDate(2026, 11, 1), new KpiComputedValue(6, 4), KpiMeasurementState.Final, new LocalDate(2026, 11, 2), EventActor.System, now);
+        kpi.RecordComputedMeasurement(new LocalDate(2026, 11, 8), new KpiComputedValue(5, 4), KpiMeasurementState.Provisional, new LocalDate(2026, 11, 9), EventActor.System, now);
+        _harness.Metric
+            .ChangedAt(new LocalDate(2026, 11, 1), now.Plus(Duration.FromHours(1)))
+            .ChangedAt(new LocalDate(2026, 11, 8), now.Plus(Duration.FromHours(1)));
+        _harness.Metric.AnswersOneShort = true;
+
+        // Act
+        var result = await CreateHandler().Handle(new GetKpiQuery(KpiTestHarness.Gadget.Key, _harness.SubjectId, kpi.Id), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Value!.Measurements.Should().HaveCount(2)
+            .And.OnlyContain(m => m.DataChangedAt == null && !m.PossiblyStale);
+    }
+
+    [Fact]
     public async Task Handle_ShouldNotAskTheMetric_AboutAValueEnteredByHand()
     {
         // Arrange

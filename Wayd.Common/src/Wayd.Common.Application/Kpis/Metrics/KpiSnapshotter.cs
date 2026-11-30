@@ -122,8 +122,17 @@ public sealed class KpiSnapshotter(
         var periods = computed.Select(m => new KpiPeriod(m.PeriodStart, m.PeriodEnd)).ToList();
         var changed = await metric.LastChanged(kpi.SubjectId, periods, cancellationToken);
 
+        // Answers out of step with the periods would pin each change on the wrong measurement.
+        if (changed.Count != periods.Count)
+        {
+            _logger.LogWarning(
+                "Metric {MetricCode} answered {AnswerCount} last-changed values for {PeriodCount} periods; staleness is not shown for KPI {KpiId}.",
+                source.MetricCode, changed.Count, periods.Count, kpi.Id);
+            return new Dictionary<Guid, Instant>();
+        }
+
         var byMeasurement = new Dictionary<Guid, Instant>();
-        for (var i = 0; i < computed.Count && i < changed.Count; i++)
+        for (var i = 0; i < computed.Count; i++)
         {
             if (changed[i] is { } at)
                 byMeasurement[computed[i].Id] = at;

@@ -74575,7 +74575,7 @@
           },
           "possiblyStale": {
             "type": "boolean",
-            "description": "Whether that data changed after the value was computed, so recalculating it may give a different value."
+            "description": "Whether that data changed after Wayd computed the value, so recalculating it may give a different value. Never\ntrue for a corrected value, which recalculation leaves alone."
           }
         },
         "additionalProperties": false,

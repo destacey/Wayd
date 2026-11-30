@@ -94,7 +94,7 @@ Each row of the KPI's measurements has a tag:
 | **Final** | Computed by Wayd and settled. |
 | **Corrected** | Computed by Wayd, then changed by a person. What Wayd computed is shown beneath the value. |
 
-A warning icon beside a computed value means it is **possibly stale**: data it is computed from — for cycle time, the team's work items — changed in Wayd after the value was computed, so recalculating it may give a different number. Two kinds of change go unseen: an item moved to another team or out of the window, and a status rename in a workflow that rewrites items in bulk.
+A warning icon beside a computed value means it is **possibly stale**: data it is computed from — for cycle time, the team's work items — changed in Wayd after the value was computed, so recalculating it may give a different number. A corrected value is never marked, since recalculating leaves it alone. Three kinds of change go unseen: an item moved to another team or out of the window, an item reopened (it has no done date until it is done again), and a status rename in a workflow that rewrites items in bulk.
 
 ### Correcting, resetting and recalculating
 

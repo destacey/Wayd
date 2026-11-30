@@ -82,8 +82,13 @@ public sealed class GetKpiQueryHandler(KpiSubjectAccessResolver accessResolver, 
         };
     }
 
+    // A corrected value is the person's, which recalculation never replaces, so only a System value can be stale.
     private static KpiMeasurementDto WithDataChange(KpiMeasurementDto measurement, IReadOnlyDictionary<Guid, Instant> dataChangedAt) =>
         dataChangedAt.TryGetValue(measurement.Id, out var changed)
-            ? measurement with { DataChangedAt = changed, PossiblyStale = measurement.ComputedAt is { } computed && changed > computed }
+            ? measurement with
+            {
+                DataChangedAt = changed,
+                PossiblyStale = measurement.Source == KpiMeasurementSource.System && measurement.ComputedAt is { } computed && changed > computed,
+            }
             : measurement;
 }

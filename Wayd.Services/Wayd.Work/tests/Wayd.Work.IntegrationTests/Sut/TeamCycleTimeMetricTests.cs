@@ -45,13 +45,13 @@ public sealed class TeamCycleTimeMetricTests(SqlServerDbContextFixture fixture)
 
         var early = await seeder.AddItem(teamId, cancellationToken, StatusCategory.Done, done: Instant.FromUtc(2026, 9, 2, 10, 0));
         var late = await seeder.AddItem(teamId, cancellationToken, StatusCategory.Done, done: Instant.FromUtc(2026, 9, 5, 10, 0));
-        var reopened = await seeder.AddItem(teamId, cancellationToken, StatusCategory.Active, done: Instant.FromUtc(2026, 9, 10, 10, 0));
+        var removed = await seeder.AddItem(teamId, cancellationToken, StatusCategory.Removed, done: Instant.FromUtc(2026, 9, 10, 10, 0));
         var epic = await seeder.AddItem(teamId, cancellationToken, StatusCategory.Done, epic: true, done: Instant.FromUtc(2026, 9, 10, 10, 0));
         var elsewhere = await seeder.AddItem(otherTeamId, cancellationToken, StatusCategory.Done, done: Instant.FromUtc(2026, 9, 11, 10, 0));
 
         await seeder.StampLastWrite(early.Id, Instant.FromUtc(2026, 9, 20, 8, 0), cancellationToken);
         await seeder.StampLastWrite(late.Id, Instant.FromUtc(2026, 9, 18, 8, 0), cancellationToken);
-        await seeder.StampLastWrite(reopened.Id, Instant.FromUtc(2026, 9, 15, 8, 0), cancellationToken);
+        await seeder.StampLastWrite(removed.Id, Instant.FromUtc(2026, 9, 15, 8, 0), cancellationToken);
         await seeder.StampLastWrite(epic.Id, Instant.FromUtc(2026, 9, 21, 8, 0), cancellationToken);
         await seeder.StampLastWrite(elsewhere.Id, Instant.FromUtc(2026, 9, 21, 8, 0), cancellationToken);
 
@@ -62,6 +62,41 @@ public sealed class TeamCycleTimeMetricTests(SqlServerDbContextFixture fixture)
         changed.Should().Equal(
             Instant.FromUtc(2026, 9, 20, 8, 0),
             Instant.FromUtc(2026, 9, 15, 8, 0),
+            null);
+    }
+
+    [Fact]
+    public async Task LastChanged_ShouldReadNestedAndOverlappingPeriods_InOnePassOverTheItems()
+    {
+        // Arrange — a cumulative KPI's periods all start on its anchor; a rolling KPI's overlap
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var seeder = new ForecastSeeder(_fixture);
+        await seeder.Reset(cancellationToken);
+        var (teamId, _) = await seeder.AddTeam(cancellationToken);
+
+        var doneOn = new[] { 2, 4, 9, 11, 16 };
+        var writtenOn = new[] { 20, 25, 18, 22, 19 };
+        for (var i = 0; i < doneOn.Length; i++)
+        {
+            var item = await seeder.AddItem(teamId, cancellationToken, StatusCategory.Done, done: Instant.FromUtc(2026, 9, doneOn[i], 10, 0));
+            await seeder.StampLastWrite(item.Id, Instant.FromUtc(2026, 9, writtenOn[i], 8, 0), cancellationToken);
+        }
+
+        static KpiPeriod Days(int first, int last) => new(new LocalDate(2026, 9, first), new LocalDate(2026, 9, last));
+
+        // Act
+        var changed = await Metric(teamId).LastChanged(
+            teamId,
+            [Days(1, 7), Days(1, 14), Days(1, 21), Days(5, 18), Days(10, 12), Days(17, 30)],
+            cancellationToken);
+
+        // Assert
+        changed.Should().Equal(
+            Instant.FromUtc(2026, 9, 25, 8, 0),
+            Instant.FromUtc(2026, 9, 25, 8, 0),
+            Instant.FromUtc(2026, 9, 25, 8, 0),
+            Instant.FromUtc(2026, 9, 22, 8, 0),
+            Instant.FromUtc(2026, 9, 22, 8, 0),
             null);
     }
 

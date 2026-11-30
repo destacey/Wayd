@@ -71,9 +71,14 @@ public sealed class TeamCycleTimeMetric(
     /// <inheritdoc/>
     /// <remarks>
     /// The latest write to the team's Requirement-tier items done in each period, whether or not they count toward
-    /// the value, so an item reopened or activated late still marks it. Two changes go unseen: an item moved to
-    /// another team or out of the period, which no longer matches, and a status rename that rewrites items in bulk,
-    /// which does not stamp them.
+    /// the value, so an item activated late or removed after it was done still marks it. Three changes go unseen,
+    /// because the item no longer matches or is not stamped: an item moved to another team or out of the period, an
+    /// item reopened (its done date is cleared until it is done again), and a status rename that rewrites items in
+    /// bulk.
+    /// <para>
+    /// One pass for any number of periods: the items are read once in done order, and each period's latest write is a
+    /// range maximum over the items done inside it.
+    /// </para>
     /// </remarks>
     public async Task<IReadOnlyList<Instant?>> LastChanged(Guid subjectId, IReadOnlyList<KpiPeriod> periods, CancellationToken cancellationToken)
     {
@@ -92,11 +97,70 @@ public sealed class TeamCycleTimeMetric(
             .Where(w => w.TeamId == subjectId)
             .Where(w => w.Type.Level!.Tier == WorkTypeTier.Requirement)
             .Where(w => w.DoneTimestamp >= from && w.DoneTimestamp < until)
+            .OrderBy(w => w.DoneTimestamp)
             .Select(w => new { Done = w.DoneTimestamp!.Value, Changed = EF.Property<Instant>(w, "SystemLastModified") })
             .ToListAsync(cancellationToken);
 
+        var done = items.Select(i => i.Done).ToArray();
+        var latest = new RangeMaximum(items.Select(i => i.Changed).ToArray());
+
         return bounds
-            .Select(b => items.Where(i => i.Done >= b.Start && i.Done < b.End).Select(i => (Instant?)i.Changed).Max())
+            .Select(b => latest.Over(FirstAtOrAfter(done, b.Start), FirstAtOrAfter(done, b.End)))
             .ToList();
+    }
+
+    /// <summary>The index of the first of the ascending <paramref name="sorted"/> at or after <paramref name="value"/>.</summary>
+    private static int FirstAtOrAfter(Instant[] sorted, Instant value)
+    {
+        int low = 0, high = sorted.Length;
+        while (low < high)
+        {
+            var middle = (low + high) / 2;
+            if (sorted[middle] < value)
+                low = middle + 1;
+            else
+                high = middle;
+        }
+
+        return low;
+    }
+
+    /// <summary>
+    /// The latest of any run of instants in constant time, after building a sparse table once.
+    /// </summary>
+    private sealed class RangeMaximum
+    {
+        private readonly Instant[][] _levels;
+
+        /// <summary>Builds the table over <paramref name="values"/>, kept in their order.</summary>
+        public RangeMaximum(Instant[] values)
+        {
+            var levels = new List<Instant[]> { values };
+            for (var width = 2; width <= values.Length; width *= 2)
+            {
+                var previous = levels[^1];
+                var half = width / 2;
+                var level = new Instant[values.Length - width + 1];
+                for (var i = 0; i < level.Length; i++)
+                    level[i] = Instant.Max(previous[i], previous[i + half]);
+                levels.Add(level);
+            }
+
+            _levels = [.. levels];
+        }
+
+        /// <summary>The latest of the values from <paramref name="start"/> up to but not including <paramref name="end"/>; null when the run is empty.</summary>
+        public Instant? Over(int start, int end)
+        {
+            if (end <= start)
+                return null;
+
+            var level = 0;
+            while ((2 << level) <= end - start)
+                level++;
+
+            var row = _levels[level];
+            return Instant.Max(row[start], row[end - (1 << level)]);
+        }
     }
 }

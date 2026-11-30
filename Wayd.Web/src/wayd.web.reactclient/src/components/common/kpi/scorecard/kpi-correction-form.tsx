@@ -88,7 +88,8 @@ const KpiCorrectionForm = ({
 
   useEffect(() => {
     form.setFieldsValue({
-      value: measurement.value,
+      // Starts from the value as the grid shows it, not a computed median's full precision.
+      value: Math.round(measurement.value * 100) / 100,
       note: measurement.note ?? undefined,
     })
   }, [measurement, form])

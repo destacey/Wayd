@@ -134,4 +134,14 @@ describe('KpiCorrectionForm', () => {
     expect(screen.getByRole('spinbutton', { name: /Value/ })).toHaveValue('3')
     expect(screen.getByText(/Wayd computed 3.8 days/)).toBeInTheDocument()
   })
+
+  it('starts from the value rounded as the grid shows it', async () => {
+    // Act
+    await renderForm({ ...computed, value: 3.772759664351852 })
+
+    // Assert
+    expect(screen.getByRole('spinbutton', { name: /Value/ })).toHaveValue(
+      '3.77',
+    )
+  })
 })

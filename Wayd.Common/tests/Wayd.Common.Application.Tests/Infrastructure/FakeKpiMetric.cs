@@ -25,6 +25,7 @@ public sealed class FakeKpiMetric : IKpiMetric
 
     private readonly Dictionary<LocalDate, KpiMetricResult> _values = [];
     private readonly HashSet<Guid> _throwsFor = [];
+    private readonly Dictionary<LocalDate, Instant> _changedAt = [];
 
     public KpiMetricDescriptor Descriptor => Cycle;
 
@@ -44,6 +45,17 @@ public sealed class FakeKpiMetric : IKpiMetric
         _throwsFor.Add(subjectId);
         return this;
     }
+
+    /// <summary>Has the data behind a period ending on <paramref name="periodEnd"/> last change at <paramref name="at"/>; other periods cannot tell.</summary>
+    public FakeKpiMetric ChangedAt(LocalDate periodEnd, Instant at)
+    {
+        _changedAt[periodEnd] = at;
+        return this;
+    }
+
+    public Task<IReadOnlyList<Instant?>> LastChanged(Guid subjectId, IReadOnlyList<KpiPeriod> periods, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Instant?>>(
+            periods.Select(p => _changedAt.TryGetValue(p.End, out var at) ? at : (Instant?)null).ToList());
 
     public Task<KpiMetricResult> Measure(Guid subjectId, KpiPeriod period, CancellationToken cancellationToken)
     {

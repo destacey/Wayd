@@ -9911,6 +9911,14 @@ export interface KpiMeasurementDto {
      * @nullable
      */
   computedAt?: string & { readonly __brand: 'Instant' } | null;
+  /**
+     * When Wayd last wrote the data the computed value is worked out from, such as a synced work item; null for a
+     * value entered by hand, or when the metric cannot tell.
+     * @nullable
+     */
+  dataChangedAt?: string & { readonly __brand: 'Instant' } | null;
+  /** Whether that data changed after the value was computed, so recalculating it may give a different value. */
+  possiblyStale: boolean;
 }
 
 /**

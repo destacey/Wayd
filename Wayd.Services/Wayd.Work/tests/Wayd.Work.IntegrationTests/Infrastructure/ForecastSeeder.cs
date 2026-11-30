@@ -185,6 +185,17 @@ public sealed class ForecastSeeder(SqlServerDbContextFixture fixture)
         return (id, key);
     }
 
+    /// <summary>Has Wayd last written the item's row at <paramref name="at"/>, as SaveChanges stamps it.</summary>
+    public async Task StampLastWrite(Guid workItemId, Instant at, CancellationToken cancellationToken)
+    {
+        var writtenAt = at.ToDateTimeUtc();
+
+        await using var context = _fixture.CreateContext();
+        await context.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE [Work].[WorkItems] SET [SystemLastModified] = {writtenAt} WHERE [Id] = {workItemId};",
+            cancellationToken);
+    }
+
     /// <summary>One history period of a seeded item, as a "Forecast Story" in <paramref name="statusCategory"/>.</summary>
     /// <param name="iterationId">The sprint the item was in over the period; none when not given.</param>
     public async Task AddPeriod(Guid workItemId, int revision, Instant from, Instant? to, StatusCategory statusCategory, CancellationToken cancellationToken, double? storyPoints = null, Guid? iterationId = null)

@@ -74447,7 +74447,8 @@
           "periodStart",
           "periodEnd",
           "measuredOn",
-          "source"
+          "source",
+          "possiblyStale"
         ],
         "type": "object",
         "properties": {
@@ -74563,6 +74564,18 @@
             ],
             "description": "When Wayd last computed it.",
             "format": "date-time"
+          },
+          "dataChangedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When Wayd last wrote the data the computed value is worked out from, such as a synced work item; null for a\nvalue entered by hand, or when the metric cannot tell.",
+            "format": "date-time"
+          },
+          "possiblyStale": {
+            "type": "boolean",
+            "description": "Whether that data changed after the value was computed, so recalculating it may give a different value."
           }
         },
         "additionalProperties": false,

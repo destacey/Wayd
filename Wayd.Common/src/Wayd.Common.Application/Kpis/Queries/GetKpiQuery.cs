@@ -1,5 +1,6 @@
 using Wayd.Common.Application.Employees.Dtos;
 using Wayd.Common.Application.Kpis.Dtos;
+using Wayd.Common.Application.Kpis.Metrics;
 using Wayd.Common.Application.Persistence;
 using Wayd.Common.Domain.Kpis;
 
@@ -26,11 +27,12 @@ public sealed class GetKpiQueryValidator : CustomValidator<GetKpiQuery>
 }
 
 /// <summary>Reads the KPI and its history once the record's subject type allows it.</summary>
-public sealed class GetKpiQueryHandler(KpiSubjectAccessResolver accessResolver, IKpisDbContext dbContext)
+public sealed class GetKpiQueryHandler(KpiSubjectAccessResolver accessResolver, IKpisDbContext dbContext, KpiSnapshotter snapshotter)
     : IQueryHandler<GetKpiQuery, Result<KpiDetailsDto?>>
 {
     private readonly KpiSubjectAccessResolver _accessResolver = accessResolver;
     private readonly IKpisDbContext _dbContext = dbContext;
+    private readonly KpiSnapshotter _snapshotter = snapshotter;
 
     public async Task<Result<KpiDetailsDto?>> Handle(GetKpiQuery request, CancellationToken cancellationToken)
     {
@@ -65,6 +67,8 @@ public sealed class GetKpiQueryHandler(KpiSubjectAccessResolver accessResolver, 
             : (await _dbContext.Employees.AsNoTracking().Where(e => takerIds.Contains(e.Id)).ToListAsync(cancellationToken))
                 .ToDictionary(e => e.Id, EmployeeNavigationDto.From);
 
+        var dataChangedAt = await _snapshotter.DataChangedAt(kpi, newestFirst, cancellationToken);
+
         var points = newestFirst.Select(m => new KpiPointDto(m.PeriodStart, m.PeriodEnd, m.Value, m.MeasuredAt)).ToList();
         var recent = points.Take(KpiSummaries.ReadValueCount).ToList();
 
@@ -73,8 +77,13 @@ public sealed class GetKpiQueryHandler(KpiSubjectAccessResolver accessResolver, 
             Kpi = KpiSummaries.Summary(kpi, category, recent),
             SubjectName = subject.Access.Name,
             CanManage = subject.Access.CanManage,
-            Measurements = newestFirst.Select(m => KpiMeasurementDto.From(m, takers)).ToList(),
+            Measurements = newestFirst.Select(m => WithDataChange(KpiMeasurementDto.From(m, takers), dataChangedAt)).ToList(),
             CheckpointReadings = KpiSummaries.CheckpointReadings(kpi, points),
         };
     }
+
+    private static KpiMeasurementDto WithDataChange(KpiMeasurementDto measurement, IReadOnlyDictionary<Guid, Instant> dataChangedAt) =>
+        dataChangedAt.TryGetValue(measurement.Id, out var changed)
+            ? measurement with { DataChangedAt = changed, PossiblyStale = measurement.ComputedAt is { } computed && changed > computed }
+            : measurement;
 }

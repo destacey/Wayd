@@ -3,12 +3,14 @@
 import { WaydGrid } from '@/src/components/common/wayd-grid'
 import type { ColumnDef } from '@/src/components/common/wayd-grid-core'
 import {
+  KpiMeasurementSource,
   KpiMeasurementState,
   KpiMeasurementWindowDto,
   KpiRecalculation,
   KpiRecalculationChange,
 } from '@/src/services/api/wayd.schemas'
 import { Typography } from 'antd'
+import { KpiMeasurementSourceTag } from '../kpi-status-tags'
 import { describeMeasurementTime, formatKpiValue } from './kpi-format'
 
 const { Paragraph, Text } = Typography
@@ -60,6 +62,14 @@ const KpiRecalculationChanges = ({
       header: 'State',
       size: 100,
       accessorFn: (c) => c.state ?? '',
+      cell: ({ row }) => (
+        <KpiMeasurementSourceTag
+          measurement={{
+            source: KpiMeasurementSource.System,
+            state: row.original.state,
+          }}
+        />
+      ),
     },
     {
       id: 'previous',

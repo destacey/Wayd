@@ -72,20 +72,26 @@ const metric = (overrides: Partial<KpiMetricDto> = {}): KpiMetricDto => ({
 })
 
 const mockChangeSource = vi.fn()
+const mockRefetchMetrics = vi.fn()
+const mockMetricsQuery = vi.fn()
 vi.mock('@/src/store/features/common/kpis-api', () => ({
   useChangeKpiSourceMutation: () => [mockChangeSource],
-  useGetKpiMetricsQuery: () => ({
-    data: [
-      metric(),
-      metric({
-        code: 'work.team-velocity',
-        name: 'Team velocity',
-        supportedWindows: [KpiWindowKind.PerPeriod],
-      }),
-    ],
-    isLoading: false,
-  }),
+  useGetKpiMetricsQuery: () => mockMetricsQuery(),
 }))
+
+const metricsLoaded = () => ({
+  data: [
+    metric(),
+    metric({
+      code: 'work.team-velocity',
+      name: 'Team velocity',
+      supportedWindows: [KpiWindowKind.PerPeriod],
+    }),
+  ],
+  isLoading: false,
+  isError: false,
+  refetch: mockRefetchMetrics,
+})
 
 const subject = {
   subjectType: 'organization.team' as const,
@@ -160,6 +166,8 @@ describe('KpiSourceForm', () => {
   beforeEach(() => {
     mockChangeSource.mockReset()
     mockSuccess.mockReset()
+    mockMetricsQuery.mockReset()
+    mockMetricsQuery.mockImplementation(metricsLoaded)
     mockChangeSource.mockReturnValue({
       unwrap: () =>
         Promise.resolve({ recorded: 0, noValue: 0, settled: 0, removed: 0 }),
@@ -251,5 +259,90 @@ describe('KpiSourceForm', () => {
     expect(mockSuccess).toHaveBeenCalledWith(
       'The KPI is entered by hand again.',
     )
+  })
+
+  it('keeps Save disabled until the source differs from the KPI', async () => {
+    // Arrange
+    await renderForm(computedKpi())
+    const save = screen.getByRole('button', { name: 'Save' })
+    expect(save).toBeDisabled()
+
+    // Act
+    fireEvent.click(screen.getByRole('radio', { name: /Monthly/ }))
+
+    // Assert
+    expect(save).toBeEnabled()
+  })
+
+  it('sends the history start the person chose', async () => {
+    // Arrange
+    await renderForm(kpi())
+    fireEvent.click(
+      screen.getByRole('radio', { name: 'Computed by Wayd from a metric' }),
+    )
+    const metrics = await openMetrics()
+    await userEvent.click(within(metrics).getByTitle('Team cycle time'))
+    const from = screen.getByRole('textbox', { name: /Compute history from/ })
+    await userEvent.click(from)
+    await userEvent.type(from, 'Mar 1, 2026{enter}')
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    // Assert
+    expect(mockChangeSource).toHaveBeenCalledWith({
+      ...subject,
+      kpiId: 'kpi-1',
+      request: {
+        metric: {
+          metricCode: 'work.team-cycle-time',
+          frequency: KpiSnapshotFrequency.Weekly,
+          weekday: IsoDayOfWeek.Sunday,
+        },
+        backfillFrom: '2026-03-01',
+      },
+    })
+  })
+
+  it('says when the metrics could not be loaded, rather than advising a new KPI', async () => {
+    // Arrange
+    mockMetricsQuery.mockImplementation(() => ({
+      ...metricsLoaded(),
+      data: undefined,
+      isError: true,
+    }))
+    await renderForm(kpi())
+
+    // Act
+    fireEvent.click(
+      screen.getByRole('radio', { name: 'Computed by Wayd from a metric' }),
+    )
+
+    // Assert
+    expect(
+      screen.getByText('The metrics could not be loaded.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText(/Close it and add a new KPI/),
+    ).not.toBeInTheDocument()
+  })
+
+  it('offers no metric to a KPI entered by hand when none measures its kind of record', async () => {
+    // Arrange
+    mockMetricsQuery.mockImplementation(() => ({
+      ...metricsLoaded(),
+      data: [],
+    }))
+
+    // Act
+    await renderForm(kpi())
+
+    // Assert
+    expect(
+      screen.queryByRole('radio', { name: 'Computed by Wayd from a metric' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByText('No metric measures this kind of record yet.'),
+    ).toBeInTheDocument()
   })
 })

@@ -72,6 +72,17 @@ export const KpiTrendTag: FC<{ trend: KpiTrend | null | undefined }> = ({
   )
 }
 
+/** The word a measurement's source tag shows: Manual, Provisional, Final or Corrected. */
+export const measurementSourceLabel = (
+  measurement: Pick<KpiMeasurementDto, 'source' | 'state'>,
+) => {
+  if (measurement.source === KpiMeasurementSource.Manual) return 'Manual'
+  if (measurement.source === KpiMeasurementSource.Corrected) return 'Corrected'
+  return measurement.state === KpiMeasurementState.Final
+    ? 'Final'
+    : 'Provisional'
+}
+
 /**
  * How a measurement's value came about: entered by hand, computed by Wayd and
  * still provisional or final, or computed and then corrected by a person.

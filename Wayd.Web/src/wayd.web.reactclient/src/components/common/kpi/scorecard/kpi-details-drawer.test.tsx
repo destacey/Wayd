@@ -30,7 +30,7 @@ vi.mock('@/src/store/features/common/kpis-api', () => ({
   useRemoveKpiMutation: () => [vi.fn()],
   useRemoveKpiMeasurementMutation: () => [vi.fn()],
   useResetKpiMeasurementMutation: () => [vi.fn()],
-  useRecalculateKpiMutation: () => [mockRecalculate],
+  useRecalculateKpiMutation: () => [mockRecalculate, { isLoading: false }],
 }))
 
 // Confirms without the signed-in session the real hook reads.
@@ -340,7 +340,7 @@ describe('KpiDetailsDrawer', () => {
     )
 
     // Assert
-    expect(screen.getAllByLabelText('Possibly stale')).toHaveLength(1)
+    expect(screen.getAllByLabelText(/^Possibly stale/)).toHaveLength(1)
   })
 
   it('offers recalculating and backfilling an open computed KPI', () => {
@@ -517,5 +517,42 @@ describe('KpiDetailsDrawer', () => {
     expect(
       screen.getAllByRole('menuitem').map((item) => item.textContent?.trim()),
     ).toEqual(['Change Correction', 'Reset to Computed', 'Remove'])
+  })
+
+  it('offers none of the computing actions on a closed KPI', () => {
+    // Act
+    renderDrawer(
+      details({
+        kpi: { ...metricKpi(), status: KpiStatus.Closed },
+        measurements: [measurement()],
+      }),
+    )
+
+    // Assert
+    for (const label of [
+      'Recalculate All',
+      'Backfill History',
+      'Change Source',
+    ])
+      expect(
+        screen.queryByRole('button', { name: label }),
+      ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Measurement actions' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('lets a keyboard reach why a value may be stale', () => {
+    // Act
+    renderDrawer(
+      details({
+        kpi: metricKpi(),
+        measurements: [measurement({ possiblyStale: true })],
+      }),
+    )
+
+    // Assert
+    const icon = screen.getByLabelText(/^Possibly stale: Its data changed/)
+    expect(icon).toHaveAttribute('tabindex', '0')
   })
 })

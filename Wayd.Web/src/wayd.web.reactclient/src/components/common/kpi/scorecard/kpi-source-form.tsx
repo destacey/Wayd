@@ -2,7 +2,11 @@
 
 import { useMessage } from '@/src/components/contexts/messaging'
 import { useModalForm } from '@/src/hooks'
-import { IsoDayOfWeek, KpiSummaryDto } from '@/src/services/api/wayd.schemas'
+import {
+  IsoDayOfWeek,
+  KpiSnapshotFrequency,
+  KpiSummaryDto,
+} from '@/src/services/api/wayd.schemas'
 import {
   KpiSubject,
   useChangeKpiSourceMutation,
@@ -11,7 +15,7 @@ import {
 import { toApiError, toFormErrors } from '@/src/utils'
 import { parseCalendarDate } from '@/src/utils/calendar-date'
 import { Form, Modal, Radio, Typography } from 'antd'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { describeSnapshotRun } from './kpi-backfill-form'
 import { describeWindow } from './kpi-format'
 import KpiMetricSourceFields, {
@@ -48,9 +52,17 @@ const KpiSourceForm = ({
   onFormCancel,
 }: KpiSourceFormProps) => {
   const messageApi = useMessage()
-  const { data: metrics = [], isLoading } = useGetKpiMetricsQuery(
-    subject.subjectType,
-  )
+  const {
+    data: metrics = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useGetKpiMetricsQuery(subject.subjectType)
+  // Hidden once it is known that no metric measures this kind of record,
+  // unless the KPI is computed already and may be returned to hand entry.
+  const offersMetrics =
+    !!kpi.metric || isLoading || isError || metrics.length > 0
+  const [isChanged, setIsChanged] = useState(false)
   const [changeSource] = useChangeKpiSourceMutation()
   const target = { ...subject, kpiId: kpi.id }
   const fitting = metrics.filter((m) =>
@@ -101,6 +113,11 @@ const KpiSourceForm = ({
         "An error occurred while changing the KPI's source. Please try again.",
     })
 
+  const initialWeekday =
+    kpi.metric?.weekday && kpi.metric.weekday !== IsoDayOfWeek.None
+      ? kpi.metric.weekday
+      : IsoDayOfWeek.Sunday
+
   useEffect(() => {
     form.setFieldsValue(
       kpi.metric
@@ -108,21 +125,31 @@ const KpiSourceForm = ({
             source: 'metric',
             metricCode: kpi.metric.metricCode,
             frequency: kpi.metric.frequency,
-            weekday:
-              kpi.metric.weekday && kpi.metric.weekday !== IsoDayOfWeek.None
-                ? kpi.metric.weekday
-                : IsoDayOfWeek.Sunday,
+            weekday: initialWeekday,
           }
         : { ...defaultMetricSourceValues, source: 'manual' },
     )
-  }, [kpi, form])
+  }, [kpi, form, initialWeekday])
+
+  /** Whether the values differ from the KPI's source as it stands, so saving would do something. */
+  const differsFromKpi = (values: Partial<KpiSourceFormValues>) => {
+    if (!kpi.metric) return values.source === 'metric'
+    if (values.source !== 'metric') return true
+    return (
+      values.metricCode !== kpi.metric.metricCode ||
+      values.frequency !== kpi.metric.frequency ||
+      (values.frequency === KpiSnapshotFrequency.Weekly &&
+        values.weekday !== initialWeekday) ||
+      !!values.backfillFrom
+    )
+  }
 
   return (
     <Modal
       title="Change Source"
       open={isOpen}
       onOk={handleOk}
-      okButtonProps={{ disabled: !isValid }}
+      okButtonProps={{ disabled: !isValid || !isChanged }}
       okText="Save"
       confirmLoading={isSaving}
       onCancel={handleCancel}
@@ -130,12 +157,33 @@ const KpiSourceForm = ({
       destroyOnHidden
       width={560}
     >
-      <Form form={form} size="small" layout="vertical" name="kpi-source-form">
-        <Form.Item label="Values" name="source">
+      <Form
+        form={form}
+        size="small"
+        layout="vertical"
+        name="kpi-source-form"
+        onValuesChange={(_, values) => setIsChanged(differsFromKpi(values))}
+      >
+        <Form.Item
+          label="Values"
+          name="source"
+          extra={
+            offersMetrics
+              ? undefined
+              : 'No metric measures this kind of record yet.'
+          }
+        >
           <Radio.Group
             options={[
               { value: 'manual', label: 'Entered by hand' },
-              { value: 'metric', label: 'Computed by Wayd from a metric' },
+              ...(offersMetrics
+                ? [
+                    {
+                      value: 'metric',
+                      label: 'Computed by Wayd from a metric',
+                    },
+                  ]
+                : []),
             ]}
           />
         </Form.Item>
@@ -150,8 +198,10 @@ const KpiSourceForm = ({
               <KpiMetricSourceFields
                 metrics={fitting}
                 isLoading={isLoading}
+                loadFailed={isError}
+                onRetry={refetch}
                 metricExtra={
-                  !isLoading && fitting.length === 0
+                  !isLoading && !isError && fitting.length === 0
                     ? `No metric is measured over this KPI's window (${describeWindow(kpi.window)}). Close it and add a new KPI to compute it.`
                     : `Only metrics measured over this KPI's window (${describeWindow(kpi.window)}) are offered. Its measurements are kept.`
                 }

@@ -14,9 +14,10 @@ import {
 import { toApiError, toFormErrors } from '@/src/utils'
 import { parseCalendarDate, toCalendarDate } from '@/src/utils/calendar-date'
 import { DatePicker, Form, Modal } from 'antd'
-import dayjs, { Dayjs } from 'dayjs'
+import { Dayjs } from 'dayjs'
 import { useEffect } from 'react'
 import { describeSchedule } from './kpi-format'
+import { isOutsideBackfillRange } from './kpi-metric-source-fields'
 
 const { Item } = Form
 
@@ -114,15 +115,12 @@ const KpiBackfillForm = ({
           label="Compute from"
           name="from"
           rules={[{ required: true, message: 'A start day is required' }]}
-          extra={`One value per snapshot day (${describeSchedule(metric)}) up to yesterday, at most three years of weekly values. Days already measured are skipped.`}
+          extra={`One value per snapshot day (${describeSchedule(metric)}) up to the last one that is over, at most three years of weekly values. Days already measured are skipped.`}
         >
           <DatePicker
             style={{ width: '100%' }}
             format="MMM D, YYYY"
-            disabledDate={(day) =>
-              (!!anchor && day.isBefore(anchor, 'day')) ||
-              !day.isBefore(dayjs(), 'day')
-            }
+            disabledDate={(day) => isOutsideBackfillRange(day, anchor)}
           />
         </Item>
       </Form>

@@ -7,7 +7,7 @@ import {
   KpiSnapshotFrequency,
 } from '@/src/services/api/wayd.schemas'
 import { toCalendarDate } from '@/src/utils/calendar-date'
-import { DatePicker, Flex, Form, Radio, Select } from 'antd'
+import { Alert, Button, DatePicker, Flex, Form, Radio, Select } from 'antd'
 import dayjs, { Dayjs } from 'dayjs'
 
 const { Item } = Form
@@ -56,6 +56,17 @@ export const toBackfillFrom = (values: KpiMetricSourceValues) =>
   values.backfillFrom ? toCalendarDate(values.backfillFrom) : undefined
 
 /**
+ * Whether a day cannot start a backfill: before `earliest` (a cumulative KPI's
+ * anchor), or after today. The server computes only snapshot days that are
+ * over in the system time zone, so the picker need not judge which those are.
+ */
+export const isOutsideBackfillRange = (
+  day: Dayjs,
+  earliest: Dayjs | undefined,
+  today: Dayjs = dayjs(),
+) => (!!earliest && day.isBefore(earliest, 'day')) || day.isAfter(today, 'day')
+
+/**
  * Puts an error on the field that holds it: the API names the metric's parts
  * under `metric` (`metric.metricCode`).
  */
@@ -75,6 +86,10 @@ export interface KpiMetricSourceFieldsProps {
   metricExtra?: string
   /** The earliest day history can be computed from, such as a cumulative KPI's anchor. */
   earliestBackfill?: Dayjs
+  /** The metrics could not be loaded; the list is empty for that reason, not because none apply. */
+  loadFailed?: boolean
+  /** Asks for the metrics again after a failure. */
+  onRetry?: () => void
 }
 
 /**
@@ -88,9 +103,26 @@ const KpiMetricSourceFields = ({
   onMetricChange,
   metricExtra,
   earliestBackfill,
+  loadFailed,
+  onRetry,
 }: KpiMetricSourceFieldsProps) => {
   return (
     <>
+      {loadFailed && (
+        <Alert
+          type="error"
+          showIcon
+          title="The metrics could not be loaded."
+          action={
+            onRetry && (
+              <Button size="small" onClick={onRetry}>
+                Retry
+              </Button>
+            )
+          }
+          style={{ marginBottom: 12 }}
+        />
+      )}
       <Item
         label="Metric"
         name="metricCode"
@@ -161,15 +193,12 @@ const KpiMetricSourceFields = ({
       <Item
         label="Compute history from"
         name="backfillFrom"
-        extra="Optional. One value per snapshot day from this day up to yesterday; leave blank to start with the next snapshot day."
+        extra="Optional. One value per snapshot day from this day up to the last one that is over; leave blank to start with the next snapshot day."
       >
         <DatePicker
           style={{ width: '100%' }}
           format="MMM D, YYYY"
-          disabledDate={(day) =>
-            (!!earliestBackfill && day.isBefore(earliestBackfill, 'day')) ||
-            !day.isBefore(dayjs(), 'day')
-          }
+          disabledDate={(day) => isOutsideBackfillRange(day, earliestBackfill)}
         />
       </Item>
     </>

@@ -45,6 +45,7 @@ import {
   KpiHealthTag,
   KpiMeasurementSourceTag,
   KpiTrendTag,
+  measurementSourceLabel,
 } from '../kpi-status-tags'
 import KpiBackfillForm from './kpi-backfill-form'
 import KpiCheckpointPlanForm from './kpi-checkpoint-plan-form'
@@ -78,6 +79,9 @@ const MEASUREMENTS_MIN_HEIGHT = 240
 /** Room for a few checkpoints; a plan is usually a handful of quarters. */
 const CHECKPOINTS_MIN_HEIGHT = 160
 
+const STALE_EXPLANATION =
+  'Its data changed after this value was computed, so recalculating it may give a different value.'
+
 /**
  * A measurement's value; beneath a corrected one, what Wayd computed, and a
  * warning when the data behind a computed one changed after it was computed.
@@ -95,9 +99,11 @@ const MeasurementValue = ({
     <Flex gap={6} align="center">
       {formatKpiValue(measurement.value, prefix, suffix)}
       {measurement.possiblyStale && (
-        <Tooltip title="Its data changed after this value was computed, so recalculating it may give a different value.">
+        <Tooltip title={STALE_EXPLANATION}>
           <ExclamationCircleOutlined
-            aria-label="Possibly stale"
+            role="img"
+            tabIndex={0}
+            aria-label={`Possibly stale: ${STALE_EXPLANATION}`}
             style={{ color: 'var(--ant-color-warning)' }}
           />
         </Tooltip>
@@ -170,7 +176,8 @@ const KpiDetailsDrawer = ({
   const [removeKpi] = useRemoveKpiMutation()
   const [removeMeasurement] = useRemoveKpiMeasurementMutation()
   const [resetMeasurement] = useResetKpiMeasurementMutation()
-  const [recalculate] = useRecalculateKpiMutation()
+  const [recalculate, { isLoading: isRecalculating }] =
+    useRecalculateKpiMutation()
   const messageApi = useMessage()
 
   const kpi = data?.kpi
@@ -182,6 +189,8 @@ const KpiDetailsDrawer = ({
   // Unconfirmed first: when a settled value would change, nothing is applied
   // and the viewer is shown the old and new values to confirm.
   const startRecalculation = async (measurementId?: string) => {
+    // A second click while the first is answered would open a second dialog.
+    if (isRecalculating) return
     try {
       const recalculation = await recalculate({
         ...target,
@@ -249,6 +258,7 @@ const KpiDetailsDrawer = ({
             {
               key: 'recalculate',
               label: 'Recalculate',
+              disabled: isRecalculating,
               onClick: () => startRecalculation(m.id),
             },
           ]
@@ -288,7 +298,7 @@ const KpiDetailsDrawer = ({
       id: 'source',
       header: 'Source',
       size: 120,
-      accessorFn: (m) => m.state ?? m.source,
+      accessorFn: measurementSourceLabel,
       cell: ({ row }) => <KpiMeasurementSourceTag measurement={row.original} />,
     },
     { id: 'sampleSize', header: 'Sample', size: 90, accessorKey: 'sampleSize' },
@@ -397,6 +407,7 @@ const KpiDetailsDrawer = ({
               {
                 key: 'recalculate',
                 label: 'Recalculate All',
+                disabled: isRecalculating,
                 onClick: () => startRecalculation(),
               },
               {

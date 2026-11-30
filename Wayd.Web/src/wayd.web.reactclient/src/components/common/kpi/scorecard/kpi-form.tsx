@@ -34,7 +34,7 @@ import {
   Select,
 } from 'antd'
 import { Dayjs } from 'dayjs'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { describeSchedule } from './kpi-format'
 import KpiMetricSourceFields, {
   defaultMetricSourceValues,
@@ -153,9 +153,18 @@ const KpiForm = ({
   const { data: categories = [] } = useGetKpiCategoriesQuery({
     includeInactive: isEdit,
   })
-  const { data: metrics = [], isLoading: metricsLoading } =
-    useGetKpiMetricsQuery(subject.subjectType, { skip: isEdit })
+  const {
+    data: metrics = [],
+    isLoading: metricsLoading,
+    isError: metricsFailed,
+    refetch: refetchMetrics,
+  } = useGetKpiMetricsQuery(subject.subjectType, { skip: isEdit })
+  // Offered while the list loads or after it failed, so a retry can fill it;
+  // hidden once it is known that no metric measures this kind of record.
+  const offersMetrics = metricsLoading || metricsFailed || metrics.length > 0
   const [addKpi] = useAddKpiMutation()
+  // Set once the person picks a direction, so choosing a metric leaves it alone.
+  const [directionChosen, setDirectionChosen] = useState(false)
   const [updateKpi] = useUpdateKpiMutation()
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
@@ -317,15 +326,17 @@ const KpiForm = ({
 
   // Offers the metric's unit, direction and window, which the person may
   // still change; a window it cannot be measured over is replaced.
+  // A suffix or direction the person already chose is kept.
   const applyMetric = (metric: KpiMetricDto | undefined) => {
     if (!metric) return
     const keepWindow = metric.supportedWindows.includes(
       form.getFieldValue('windowKind'),
     )
     const window = metric.defaultWindow
+    const suffix: string | undefined = form.getFieldValue('suffix')
     form.setFieldsValue({
-      suffix: metric.unit ?? undefined,
-      direction: metric.direction,
+      ...(metric.unit && !suffix?.trim() ? { suffix: metric.unit } : {}),
+      ...(directionChosen ? {} : { direction: metric.direction }),
       ...(keepWindow
         ? {}
         : {
@@ -338,8 +349,17 @@ const KpiForm = ({
     })
   }
 
+  // Returning to a metric chosen earlier offers its window again, since the
+  // window may have changed while the KPI was entered by hand.
   const onSourceChange = (choice: KpiSourceChoice) => {
     if (choice !== 'metric') return
+    const retained = metrics.find(
+      (m) => m.code === form.getFieldValue('metricCode'),
+    )
+    if (retained) {
+      applyMetric(retained)
+      return
+    }
     if (!metricWindowKinds.includes(form.getFieldValue('windowKind')))
       form.setFieldsValue({
         windowKind: KpiWindowKind.Rolling,
@@ -434,6 +454,13 @@ const KpiForm = ({
               ? `Computed from ${kpi.metric.metricName} (${describeSchedule(kpi.metric)})`
               : 'Entered by hand'}
           </Item>
+        ) : !offersMetrics ? (
+          <Item
+            label="Values"
+            extra="No metric measures this kind of record yet, so its values are recorded by hand."
+          >
+            Entered by hand
+          </Item>
         ) : (
           <>
             <Item label="Values" name="source">
@@ -449,22 +476,31 @@ const KpiForm = ({
                 mounts later, such as the metric list, reads a stale value. */}
             <Item
               noStyle
-              shouldUpdate={(prev, next) => prev.source !== next.source}
+              shouldUpdate={(prev, next) =>
+                prev.source !== next.source ||
+                prev.windowKind !== next.windowKind ||
+                prev.windowAnchorDate !== next.windowAnchorDate
+              }
             >
-              {({ getFieldValue }) =>
-                getFieldValue('source') === 'metric' && (
+              {({ getFieldValue }) => {
+                if (getFieldValue('source') !== 'metric') return null
+                // A cumulative KPI's history starts no earlier than its anchor.
+                const anchor: Dayjs | null | undefined =
+                  getFieldValue('windowKind') === KpiWindowKind.Cumulative
+                    ? getFieldValue('windowAnchorDate')
+                    : undefined
+                return (
                   <KpiMetricSourceFields
                     metrics={metrics}
                     isLoading={metricsLoading}
+                    loadFailed={metricsFailed}
+                    onRetry={refetchMetrics}
                     onMetricChange={applyMetric}
-                    metricExtra={
-                      !metricsLoading && metrics.length === 0
-                        ? 'No metric measures this kind of record yet.'
-                        : 'Choosing one offers its unit and direction, which you can change.'
-                    }
+                    earliestBackfill={anchor ?? undefined}
+                    metricExtra="Choosing one offers its unit and direction, which you can change."
                   />
                 )
-              }
+              }}
             </Item>
           </>
         )}
@@ -474,6 +510,7 @@ const KpiForm = ({
         </Divider>
         <Item label="Direction" name="direction" rules={[{ required: true }]}>
           <Radio.Group
+            onChange={() => setDirectionChosen(true)}
             options={[
               { value: KpiTargetDirection.Increase, label: 'Higher is better' },
               { value: KpiTargetDirection.Decrease, label: 'Lower is better' },

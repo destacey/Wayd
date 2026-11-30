@@ -104,6 +104,16 @@ const kpiWriteTags = (target: KpiTarget) => [
   kpiTag(target.kpiId),
 ]
 
+/**
+ * What a recalculation refreshes: the KPI and its scorecard once values were
+ * replaced, and nothing while a final value waits for confirmation, since
+ * nothing changed.
+ */
+export const recalculationInvalidates = (
+  result: KpiRecalculation | undefined,
+  target: KpiTarget,
+) => (result?.applied ? kpiWriteTags(target) : [])
+
 const run = async <T>(call: () => Promise<T>) => {
   try {
     return { data: await call() }
@@ -280,9 +290,8 @@ export const kpisApi = apiSlice.injectEndpoints({
               )
             : kpisRecalculateKpi(subjectType, subjectId, kpiId, { confirm }),
         ),
-      // Nothing changed while a final value waits for confirmation.
       invalidatesTags: (result, error, args) =>
-        result?.applied ? kpiWriteTags(args) : [],
+        recalculationInvalidates(result, args),
     }),
 
     // Without a metric, the KPI returns to hand entry and keeps what Wayd

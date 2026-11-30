@@ -9,27 +9,36 @@ import {
 } from '@/src/services/api/kpi-categories'
 import {
   kpisAddKpi,
+  kpisBackfill,
   kpisChangeCheckpointPlan,
   kpisChangeMeasurement,
   kpisClose,
+  kpisCorrectMeasurement,
   kpisGetClosed,
   kpisGetKpi,
   kpisGetScorecard,
+  kpisRecalculateKpi,
+  kpisRecalculateMeasurement,
   kpisRecordMeasurement,
   kpisRemove,
   kpisRemoveMeasurement,
   kpisReopen,
   kpisReorder,
+  kpisResetMeasurement,
   kpisUpdateKpi,
 } from '@/src/services/api/kpis'
 import {
+  BackfillKpiRequest,
+  CorrectKpiMeasurementRequest,
   KpiCategoryDto,
   KpiCategoryRequest,
   KpiCheckpointPlanRequest,
   KpiDetailsDto,
   KpiMeasurementRequest,
+  KpiRecalculation,
   KpiRequest,
   KpiScorecardDto,
+  KpiSnapshotRun,
   KpiSummaryDto,
   ObjectIdAndKey,
 } from '@/src/services/api/wayd.schemas'
@@ -218,6 +227,64 @@ export const kpisApi = apiSlice.injectEndpoints({
       invalidatesTags: (result, error, args) => kpiWriteTags(args),
     }),
 
+    correctKpiMeasurement: builder.mutation<
+      null,
+      KpiMeasurementTarget & { request: CorrectKpiMeasurementRequest }
+    >({
+      queryFn: ({ subjectType, subjectId, kpiId, measurementId, request }) =>
+        runVoid(() =>
+          kpisCorrectMeasurement(
+            subjectType,
+            subjectId,
+            kpiId,
+            measurementId,
+            request,
+          ),
+        ),
+      invalidatesTags: (result, error, args) => kpiWriteTags(args),
+    }),
+
+    resetKpiMeasurement: builder.mutation<null, KpiMeasurementTarget>({
+      queryFn: ({ subjectType, subjectId, kpiId, measurementId }) =>
+        runVoid(() =>
+          kpisResetMeasurement(subjectType, subjectId, kpiId, measurementId),
+        ),
+      invalidatesTags: (result, error, args) => kpiWriteTags(args),
+    }),
+
+    // One measurement when measurementId is given, else every computed value.
+    // Unconfirmed, it changes nothing when a final value would change: the
+    // result lists what would, for the caller to confirm.
+    recalculateKpi: builder.mutation<
+      KpiRecalculation,
+      KpiTarget & { measurementId?: string; confirm: boolean }
+    >({
+      queryFn: ({ subjectType, subjectId, kpiId, measurementId, confirm }) =>
+        run(() =>
+          measurementId
+            ? kpisRecalculateMeasurement(
+                subjectType,
+                subjectId,
+                kpiId,
+                measurementId,
+                { confirm },
+              )
+            : kpisRecalculateKpi(subjectType, subjectId, kpiId, { confirm }),
+        ),
+      // Nothing changed while a final value waits for confirmation.
+      invalidatesTags: (result, error, args) =>
+        result?.applied ? kpiWriteTags(args) : [],
+    }),
+
+    backfillKpi: builder.mutation<
+      KpiSnapshotRun,
+      KpiTarget & { request: BackfillKpiRequest }
+    >({
+      queryFn: ({ subjectType, subjectId, kpiId, request }) =>
+        run(() => kpisBackfill(subjectType, subjectId, kpiId, request)),
+      invalidatesTags: (result, error, args) => kpiWriteTags(args),
+    }),
+
     // The plan changes how the scorecard reads the KPI's health.
     changeKpiCheckpointPlan: builder.mutation<
       null,
@@ -292,6 +359,10 @@ export const {
   useChangeKpiMeasurementMutation,
   useRemoveKpiMeasurementMutation,
   useChangeKpiCheckpointPlanMutation,
+  useCorrectKpiMeasurementMutation,
+  useResetKpiMeasurementMutation,
+  useRecalculateKpiMutation,
+  useBackfillKpiMutation,
   useGetKpiCategoriesQuery,
   useCreateKpiCategoryMutation,
   useUpdateKpiCategoryMutation,

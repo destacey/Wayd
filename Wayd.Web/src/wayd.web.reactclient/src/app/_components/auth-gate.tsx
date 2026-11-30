@@ -15,6 +15,7 @@ import LogoutPage from '../logout/page'
 import SetupPage from '../setup/page'
 import { isAuthActive } from '@/src/services/auth-storage'
 import { storeReturnUrl, takeReturnUrl } from '../../utils/return-url'
+import { navigateWithFullReload } from '../../utils/window-utils'
 
 const { Content } = Layout
 const { useBreakpoint } = Grid
@@ -93,7 +94,7 @@ const getAuthServerSnapshot = () => false
 
 /**
  * Auth gate — single-check on whether a Wayd JWT is in storage. If yes,
- * render the app; otherwise render the login page (or logout on /logout).
+ * render the app; otherwise navigate to login, or render an auth page.
  *
  * MSAL state is deliberately not part of the gate decision. Post-PR 3.2 the
  * Wayd JWT *is* the session; MSAL is just the mechanism the login page uses
@@ -110,6 +111,19 @@ const AuthGate = ({ children }: PropsWithChildren) => {
     getAuthServerSnapshot,
   )
 
+  useEffect(() => {
+    if (
+      !auth &&
+      pathname &&
+      pathname !== '/login' &&
+      pathname !== '/logout' &&
+      pathname !== '/setup'
+    ) {
+      storeReturnUrl()
+      navigateWithFullReload('/login')
+    }
+  }, [auth, pathname])
+
   if (auth) {
     return (
       <AppProviders>
@@ -124,9 +138,6 @@ const AuthGate = ({ children }: PropsWithChildren) => {
     )
   }
 
-  // Preserve the intended URL so login can redirect back after authentication.
-  storeReturnUrl()
-
   if (pathname === '/logout') {
     return <LogoutPage />
   }
@@ -135,7 +146,7 @@ const AuthGate = ({ children }: PropsWithChildren) => {
     return <SetupPage />
   }
 
-  return <LoginPage />
+  return pathname === '/login' ? <LoginPage /> : null
 }
 
 export default AuthGate

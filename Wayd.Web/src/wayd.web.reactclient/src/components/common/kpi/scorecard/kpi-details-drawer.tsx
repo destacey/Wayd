@@ -65,6 +65,7 @@ import {
 } from './kpi-format'
 import KpiHistoryChart from './kpi-history-chart'
 import KpiMeasurementForm from './kpi-measurement-form'
+import KpiSourceForm from './kpi-source-form'
 import KpiRecalculationChanges, {
   changesValue,
 } from './kpi-recalculation-changes'
@@ -131,6 +132,7 @@ type DialogState =
       recalculation: KpiRecalculation
     }
   | { dialog: 'backfill' }
+  | { dialog: 'source' }
   | { dialog: 'remove-measurement'; measurement: KpiMeasurementDto }
   | { dialog: 'close' }
   | { dialog: 'reopen' }
@@ -382,6 +384,11 @@ const KpiDetailsDrawer = ({
                 key: 'plan',
                 label: 'Checkpoint Plan',
                 onClick: () => setDialog({ dialog: 'plan' }),
+              },
+              {
+                key: 'source',
+                label: 'Change Source',
+                onClick: () => setDialog({ dialog: 'source' }),
               },
             ]
           : []),
@@ -704,6 +711,14 @@ const KpiDetailsDrawer = ({
             suffix={kpi.suffix}
           />
         </KpiConfirmForm>
+      )}
+      {kpi && dialog?.dialog === 'source' && (
+        <KpiSourceForm
+          subject={subject}
+          kpi={kpi}
+          onFormComplete={closeDialog}
+          onFormCancel={closeDialog}
+        />
       )}
       {kpi?.metric && dialog?.dialog === 'backfill' && (
         <KpiBackfillForm

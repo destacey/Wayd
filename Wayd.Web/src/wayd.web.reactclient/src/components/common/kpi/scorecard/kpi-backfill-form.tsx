@@ -114,7 +114,7 @@ const KpiBackfillForm = ({
           label="Compute from"
           name="from"
           rules={[{ required: true, message: 'A start day is required' }]}
-          extra={`One value per snapshot day (${describeSchedule(metric).toLowerCase()}) up to yesterday, at most three years of weekly values. Days already measured are skipped.`}
+          extra={`One value per snapshot day (${describeSchedule(metric)}) up to yesterday, at most three years of weekly values. Days already measured are skipped.`}
         >
           <DatePicker
             style={{ width: '100%' }}

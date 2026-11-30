@@ -12,10 +12,12 @@ import {
   kpisBackfill,
   kpisChangeCheckpointPlan,
   kpisChangeMeasurement,
+  kpisChangeSource,
   kpisClose,
   kpisCorrectMeasurement,
   kpisGetClosed,
   kpisGetKpi,
+  kpisGetMetrics,
   kpisGetScorecard,
   kpisRecalculateKpi,
   kpisRecalculateMeasurement,
@@ -29,12 +31,14 @@ import {
 } from '@/src/services/api/kpis'
 import {
   BackfillKpiRequest,
+  ChangeKpiSourceRequest,
   CorrectKpiMeasurementRequest,
   KpiCategoryDto,
   KpiCategoryRequest,
   KpiCheckpointPlanRequest,
   KpiDetailsDto,
   KpiMeasurementRequest,
+  KpiMetricDto,
   KpiRecalculation,
   KpiRequest,
   KpiScorecardDto,
@@ -132,6 +136,11 @@ export const kpisApi = apiSlice.injectEndpoints({
       queryFn: ({ subjectType, subjectId }) =>
         run(() => kpisGetClosed(subjectType, subjectId)),
       providesTags: (result, error, args) => [scorecardTag(args)],
+    }),
+
+    // The registry is fixed at startup, so the list never needs refreshing.
+    getKpiMetrics: builder.query<KpiMetricDto[], KpiSubjectType>({
+      queryFn: (subjectType) => run(() => kpisGetMetrics(subjectType)),
     }),
 
     getKpi: builder.query<KpiDetailsDto, KpiTarget>({
@@ -276,6 +285,17 @@ export const kpisApi = apiSlice.injectEndpoints({
         result?.applied ? kpiWriteTags(args) : [],
     }),
 
+    // Without a metric, the KPI returns to hand entry and keeps what Wayd
+    // computed as history.
+    changeKpiSource: builder.mutation<
+      KpiSnapshotRun,
+      KpiTarget & { request: ChangeKpiSourceRequest }
+    >({
+      queryFn: ({ subjectType, subjectId, kpiId, request }) =>
+        run(() => kpisChangeSource(subjectType, subjectId, kpiId, request)),
+      invalidatesTags: (result, error, args) => kpiWriteTags(args),
+    }),
+
     backfillKpi: builder.mutation<
       KpiSnapshotRun,
       KpiTarget & { request: BackfillKpiRequest }
@@ -349,6 +369,7 @@ export const {
   useGetKpiScorecardQuery,
   useGetClosedKpisQuery,
   useGetKpiQuery,
+  useGetKpiMetricsQuery,
   useAddKpiMutation,
   useUpdateKpiMutation,
   useCloseKpiMutation,
@@ -363,6 +384,7 @@ export const {
   useResetKpiMeasurementMutation,
   useRecalculateKpiMutation,
   useBackfillKpiMutation,
+  useChangeKpiSourceMutation,
   useGetKpiCategoriesQuery,
   useCreateKpiCategoryMutation,
   useUpdateKpiCategoryMutation,

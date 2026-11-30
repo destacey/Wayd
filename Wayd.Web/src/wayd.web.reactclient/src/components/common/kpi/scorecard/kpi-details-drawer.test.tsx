@@ -356,6 +356,16 @@ describe('KpiDetailsDrawer', () => {
     ).toBeInTheDocument()
   })
 
+  it('offers changing the source of an open KPI', () => {
+    // Act
+    renderDrawer(details())
+
+    // Assert
+    expect(
+      screen.getByRole('button', { name: 'Change Source' }),
+    ).toBeInTheDocument()
+  })
+
   it('offers neither on a KPI entered by hand', () => {
     // Act
     renderDrawer(details())

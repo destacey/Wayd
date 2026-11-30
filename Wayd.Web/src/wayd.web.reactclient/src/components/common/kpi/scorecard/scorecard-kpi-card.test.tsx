@@ -1,6 +1,7 @@
 import {
   KpiExpressedAs,
   KpiHealth,
+  KpiSnapshotFrequency,
   KpiSource,
   KpiStatus,
   KpiSummaryDto,
@@ -72,5 +73,35 @@ describe('ScorecardKpiCard', () => {
     // Assert
     expect(screen.queryByText(/plan/)).not.toBeInTheDocument()
     expect(screen.getByText(/^Target/)).toBeInTheDocument()
+  })
+
+  it('says a metric-sourced KPI is computed, and how often', () => {
+    // Arrange
+    const computed = kpi({
+      source: KpiSource.Metric,
+      metric: {
+        metricCode: 'work.team-cycle-time',
+        metricName: 'Team cycle time',
+        frequency: KpiSnapshotFrequency.Weekly,
+      },
+      window: {
+        kind: KpiWindowKind.Cumulative,
+        anchorDate: asCalendarDate('2026-02-16'),
+      },
+    })
+
+    // Act
+    render(<ScorecardKpiCard kpi={computed} onOpen={vi.fn()} />)
+
+    // Assert
+    expect(screen.getByText(/computed weekly$/)).toBeInTheDocument()
+  })
+
+  it('says nothing of computing for a KPI entered by hand', () => {
+    // Act
+    render(<ScorecardKpiCard kpi={kpi()} onOpen={vi.fn()} />)
+
+    // Assert
+    expect(screen.queryByText(/computed/)).not.toBeInTheDocument()
   })
 })

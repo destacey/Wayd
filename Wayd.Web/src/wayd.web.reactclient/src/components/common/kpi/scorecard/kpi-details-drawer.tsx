@@ -10,6 +10,7 @@ import type { ColumnDef } from '@/src/components/common/wayd-grid-core'
 import {
   KpiCheckpointReadingDto,
   KpiMeasurementDto,
+  KpiMeasurementSource,
   KpiStatus,
   KpiTargetDirection,
 } from '@/src/services/api/wayd.schemas'
@@ -23,10 +24,24 @@ import {
 } from '@/src/store/features/common/kpis-api'
 import { formatCalendarDate } from '@/src/utils/calendar-date'
 import { getDrawerWidthPixels } from '@/src/utils'
-import { Alert, Button, Drawer, Flex, Skeleton, Tag, Typography } from 'antd'
+import { ExclamationCircleOutlined } from '@ant-design/icons'
+import {
+  Alert,
+  Button,
+  Drawer,
+  Flex,
+  Skeleton,
+  Tag,
+  Tooltip,
+  Typography,
+} from 'antd'
 import type { ItemType } from 'antd/es/menu/interface'
 import { useState } from 'react'
-import { KpiHealthTag, KpiTrendTag } from '../kpi-status-tags'
+import {
+  KpiHealthTag,
+  KpiMeasurementSourceTag,
+  KpiTrendTag,
+} from '../kpi-status-tags'
 import KpiCheckpointPlanForm from './kpi-checkpoint-plan-form'
 import KpiConfirmForm from './kpi-confirm-form'
 import KpiForm from './kpi-form'
@@ -35,6 +50,7 @@ import {
   describeAtRisk,
   describeChange,
   describeMeasurementTime,
+  describeSchedule,
   describeTarget,
   describeWindow,
   formatKpiValue,
@@ -51,6 +67,40 @@ const MEASUREMENTS_MIN_HEIGHT = 240
 
 /** Room for a few checkpoints; a plan is usually a handful of quarters. */
 const CHECKPOINTS_MIN_HEIGHT = 160
+
+/**
+ * A measurement's value; beneath a corrected one, what Wayd computed, and a
+ * warning when the data behind a computed one changed after it was computed.
+ */
+const MeasurementValue = ({
+  measurement,
+  prefix,
+  suffix,
+}: {
+  measurement: KpiMeasurementDto
+  prefix?: string | null
+  suffix?: string | null
+}) => (
+  <Flex vertical gap={0}>
+    <Flex gap={6} align="center">
+      {formatKpiValue(measurement.value, prefix, suffix)}
+      {measurement.possiblyStale && (
+        <Tooltip title="Its data changed after this value was computed, so recalculating it may give a different value.">
+          <ExclamationCircleOutlined
+            aria-label="Possibly stale"
+            style={{ color: 'var(--ant-color-warning)' }}
+          />
+        </Tooltip>
+      )}
+    </Flex>
+    {measurement.source === KpiMeasurementSource.Corrected &&
+      measurement.computedValue != null && (
+        <Text type="secondary" style={{ fontSize: 12 }}>
+          computed {formatKpiValue(measurement.computedValue, prefix, suffix)}
+        </Text>
+      )}
+  </Flex>
+)
 
 type DialogState =
   | { dialog: 'edit' }
@@ -104,11 +154,16 @@ const KpiDetailsDrawer = ({
       unavailable: !canChangeMeasurements,
       ariaLabel: 'Measurement actions',
       getItems: (m) => [
-        {
-          key: 'correct',
-          label: 'Correct',
-          onClick: () => setDialog({ dialog: 'correct', measurement: m }),
-        },
+        // A computed value is never edited by hand: the API refuses it.
+        ...(m.source === KpiMeasurementSource.Manual
+          ? [
+              {
+                key: 'correct',
+                label: 'Correct',
+                onClick: () => setDialog({ dialog: 'correct', measurement: m }),
+              },
+            ]
+          : []),
         {
           key: 'remove',
           label: 'Remove',
@@ -129,10 +184,22 @@ const KpiDetailsDrawer = ({
     {
       id: 'value',
       header: 'Value',
-      size: 120,
+      size: 140,
       accessorKey: 'value',
-      cell: ({ row }) =>
-        formatKpiValue(row.original.value, kpi?.prefix, kpi?.suffix),
+      cell: ({ row }) => (
+        <MeasurementValue
+          measurement={row.original}
+          prefix={kpi?.prefix}
+          suffix={kpi?.suffix}
+        />
+      ),
+    },
+    {
+      id: 'source',
+      header: 'Source',
+      size: 120,
+      accessorFn: (m) => m.state ?? m.source,
+      cell: ({ row }) => <KpiMeasurementSourceTag measurement={row.original} />,
     },
     { id: 'sampleSize', header: 'Sample', size: 90, accessorKey: 'sampleSize' },
     {
@@ -316,6 +383,19 @@ const KpiDetailsDrawer = ({
                 )}
               </LabeledContent>
             )}
+            <LabeledContent label="Source">
+              {kpi.metric ? (
+                <>
+                  {kpi.metric.metricName}
+                  <Text type="secondary">
+                    {' '}
+                    ({describeSchedule(kpi.metric)})
+                  </Text>
+                </>
+              ) : (
+                'Entered by hand'
+              )}
+            </LabeledContent>
             <LabeledContent label="Each value covers">
               {describeWindow(kpi.window)}
               {kpi.rollingAverageOf != null && (

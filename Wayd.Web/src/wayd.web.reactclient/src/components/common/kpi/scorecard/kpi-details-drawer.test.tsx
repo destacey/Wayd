@@ -2,6 +2,10 @@ import {
   KpiDetailsDto,
   KpiExpressedAs,
   KpiHealth,
+  KpiMeasurementDto,
+  KpiMeasurementSource,
+  KpiMeasurementState,
+  KpiSnapshotFrequency,
   KpiSource,
   KpiStatus,
   KpiSummaryDto,
@@ -114,6 +118,35 @@ const details = (overrides: Partial<KpiDetailsDto> = {}): KpiDetailsDto => ({
   ...overrides,
 })
 
+const measurement = (
+  overrides: Partial<KpiMeasurementDto> = {},
+): KpiMeasurementDto => ({
+  id: 'm-1',
+  value: 4,
+  periodStart: asCalendarDate('2026-02-16'),
+  periodEnd: asCalendarDate('2026-11-08'),
+  measuredOn: asCalendarDate('2026-11-09'),
+  source: KpiMeasurementSource.System,
+  state: KpiMeasurementState.Provisional,
+  possiblyStale: false,
+  ...overrides,
+})
+
+const metricKpi = () =>
+  summary({
+    source: KpiSource.Metric,
+    metric: {
+      metricCode: 'work.team-cycle-time',
+      metricName: 'Team cycle time',
+      frequency: KpiSnapshotFrequency.Weekly,
+    },
+    window: {
+      kind: KpiWindowKind.Cumulative,
+      anchorDate: asCalendarDate('2026-02-16'),
+    },
+    suffix: 'days',
+  })
+
 const renderDrawer = (data: KpiDetailsDto) => {
   mockGetKpi.mockReturnValue({
     data,
@@ -201,5 +234,87 @@ describe('KpiDetailsDrawer', () => {
     // Assert
     expect(screen.getByText('Q2')).toBeInTheDocument()
     expect(screen.getByText('Not measured')).toBeInTheDocument()
+  })
+
+  it('names the metric and schedule a computed KPI is taken on', () => {
+    // Act
+    renderDrawer(details({ kpi: metricKpi() }))
+
+    // Assert
+    expect(screen.getByText('Team cycle time')).toBeInTheDocument()
+    expect(screen.getByText(/Weekly, as of Sunday/)).toBeInTheDocument()
+  })
+
+  it('says a KPI with no metric is entered by hand', () => {
+    // Act
+    renderDrawer(details())
+
+    // Assert
+    expect(screen.getByText('Entered by hand')).toBeInTheDocument()
+  })
+
+  it('tags each measurement with how its value came about', () => {
+    // Act
+    renderDrawer(
+      details({
+        kpi: metricKpi(),
+        measurements: [
+          measurement({ id: 'm-1' }),
+          measurement({ id: 'm-2', state: KpiMeasurementState.Final }),
+          measurement({
+            id: 'm-3',
+            source: KpiMeasurementSource.Corrected,
+            state: KpiMeasurementState.Final,
+          }),
+          measurement({
+            id: 'm-4',
+            source: KpiMeasurementSource.Manual,
+            state: undefined,
+          }),
+        ],
+      }),
+    )
+
+    // Assert
+    expect(screen.getByText('Provisional')).toBeInTheDocument()
+    expect(screen.getByText('Final')).toBeInTheDocument()
+    expect(screen.getByText('Corrected')).toBeInTheDocument()
+    expect(screen.getByText('Manual')).toBeInTheDocument()
+  })
+
+  it('shows the computed value beneath a corrected one', () => {
+    // Act
+    renderDrawer(
+      details({
+        kpi: metricKpi(),
+        measurements: [
+          measurement({
+            value: 3,
+            computedValue: 3.8,
+            source: KpiMeasurementSource.Corrected,
+          }),
+        ],
+      }),
+    )
+
+    // Assert
+    expect(screen.getByText('3 days')).toBeInTheDocument()
+    expect(screen.getByText('computed 3.8 days')).toBeInTheDocument()
+  })
+
+  it('marks a computed value whose data changed after it was computed', () => {
+    // Act
+    renderDrawer(
+      details({
+        kpi: metricKpi(),
+        measurements: [
+          measurement({ id: 'm-1', possiblyStale: true }),
+          measurement({ id: 'm-2', periodEnd: asCalendarDate('2026-11-01') }),
+        ],
+      }),
+    )
+
+    // Assert
+    expect(screen.getAllByLabelText('Possibly stale')).toHaveLength(1)
   })
 })

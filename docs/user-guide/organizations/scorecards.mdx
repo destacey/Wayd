@@ -1,6 +1,6 @@
 ---
 title: Scorecards and KPIs
-description: Setting KPIs on a team, team of teams, project, program, portfolio or strategic initiative — baselines, targets, at-risk thresholds, checkpoint plans, measurement windows and rolling averages — recording measurements, and reading the scorecard.
+description: Setting KPIs on a team, team of teams, project, program, portfolio or strategic initiative — baselines, targets, at-risk thresholds, checkpoint plans, measurement windows and rolling averages — recording measurements or having Wayd compute them from a metric, and reading the scorecard.
 sidebar_position: 3
 audience: [user, agent]
 ---
@@ -17,6 +17,7 @@ KPIs need the `kpis` feature flag, which an administrator turns on under **Setti
 |---|---|
 | **Name and description** | What is measured and why it matters. |
 | **Category** | The group the scorecard shows it under, such as Flow, Quality or People. Categories are the organization's own list (see [Categories](#categories)). A KPI may have none; uncategorized KPIs are listed last. |
+| **Source** | Where its values come from: **entered by hand**, or **computed by Wayd** from a metric such as a team's cycle time, on a weekly or monthly schedule. See [Values Wayd computes](#values-wayd-computes). |
 | **Prefix and suffix** | A symbol before the value (`$`) and a unit after it (`days`, `%`, `items`). |
 | **Direction** | Whether higher or lower is better. |
 | **Baseline** | Where the KPI started, and optionally the dates that value was taken over — "an average of 20 days over the last quarter". A KPI can start without one and have it added later. |
@@ -58,6 +59,55 @@ A per-period KPI whose values add up per period can be read as the **average of 
 
 The average is worked out when read, never stored, so changing how many it covers reads through the whole history at once.
 
+## Values Wayd computes
+
+A KPI can take its values from a **metric** instead of having someone type them in. Wayd then records a measurement on a schedule, settles it once late data has arrived, and keeps what it computed even when a person corrects it.
+
+The first metric is a team's **Cycle Time**: the median days from activated to done of the team's stories and other requirement-level items finished in the window, counted in the team's time zone. It is measured for teams only; a team of teams has no cycle time of its own yet. It can be measured over a **cumulative** window ("cycle time since February 16") or a **rolling** one ("cycle time over the last 90 days").
+
+### Setting it up
+
+When adding a KPI, choose **Computed by Wayd from a metric** under **Source**, then:
+
+- **Metric** — the metrics offered are those that measure this kind of record. Choosing one fills in its unit as the suffix and its better direction ("lower is better" for cycle time); change either if you like. The measurement window is limited to the windows the metric supports.
+- **Take a value** — **Weekly**, as of a weekday you choose (Sunday by default), or **Monthly**, as of the last day of each month. A value is taken once its day is over, so it never describes a day still in progress.
+- **Compute history from** — optional. Wayd computes one value per snapshot day from this day up to yesterday, at most three years of weekly values. Without it, the first value arrives after the next snapshot day.
+
+An existing KPI changes its source from its view, with **Change Source** in the actions menu. Its measurements are kept either way, and its window stays as it is, so only metrics measured over that window are offered. Returning a computed KPI to hand entry stops Wayd computing it; what it computed stays as history. **Edit** shows the source but does not change it.
+
+The KPI's view shows its source and schedule beside its window, and the scorecard card says "computed weekly" or "computed monthly".
+
+### Provisional and final
+
+A computed value starts **Provisional**. Once the **settle period** has passed — 14 days after its snapshot day by default, set under [Settings → System → KPI Metrics](../settings/index.mdx#kpi-metrics) — Wayd computes it once more, to take in data synced late, and makes it **Final**. A final value changes only when someone recalculates it.
+
+**No value, no measurement.** When a metric has nothing to measure for a snapshot day — no items finished in the window, say — nothing is recorded and the day is left as a gap. A gap is not a zero; don't fill one by hand. A provisional value the metric no longer has a value for when it settles is removed.
+
+### Each measurement's source
+
+Each row of the KPI's measurements has a tag:
+
+| Tag | Meaning |
+|---|---|
+| **Manual** | Entered by hand, including imported history. |
+| **Provisional** | Computed by Wayd and not yet settled. |
+| **Final** | Computed by Wayd and settled. |
+| **Corrected** | Computed by Wayd, then changed by a person. What Wayd computed is shown beneath the value. |
+
+A warning icon beside a computed value means it is **possibly stale**: data it is computed from — for cycle time, the team's work items — changed in Wayd after the value was computed, so recalculating it may give a different number. Two kinds of change go unseen: an item moved to another team or out of the window, and a status rename in a workflow that rewrites items in bulk.
+
+### Correcting, resetting and recalculating
+
+A computed value is never edited like a hand-entered one. From its row:
+
+- **Correct** records your value in its place, with an optional note saying why. The measurement becomes **Corrected** and keeps what Wayd computed beside it. Recalculating leaves a corrected value alone.
+- **Reset to Computed** puts a corrected value back to what Wayd computed.
+- **Recalculate** computes the value again from today's data.
+
+**Recalculate All**, in the KPI's actions menu, recalculates every value Wayd computed, skipping corrected and hand-entered ones. When only provisional values change, they are replaced at once. When a **final** value would change, nothing is replaced yet: a dialog lists each value that would change, old beside new, and a value the metric no longer has is shown as removed. **Replace** applies them all; **Cancel** leaves everything as it was.
+
+**Backfill History**, in the same menu, computes history from a day you choose. Days already measured are skipped, and values already past the settle period are written final.
+
 ## Checkpoint plans
 
 A KPI aiming at a value a year away would read as **Unhealthy** for most of that year if every measurement were held to the final target. A **checkpoint plan** says where the KPI is expected to be along the way, so it is judged against the plan instead.
@@ -88,7 +138,8 @@ Open a card for the KPI's full view: its goal, every reading, a chart of its his
 
 From the scorecard, **Add KPI** adds one at the end. From a KPI's view:
 
-- **Record Measurement** adds a value — for a period, as of a day, or at a moment, as the KPI's window takes it. **Correct** and **Remove** in a measurement's row change one already recorded; who took it stays as recorded.
+- **Record Measurement** adds a value — for a period, as of a day, or at a moment, as the KPI's window takes it. **Correct** and **Remove** in a measurement's row change one already recorded; who took it stays as recorded. A value Wayd computed is corrected rather than edited; see [Correcting, resetting and recalculating](#correcting-resetting-and-recalculating).
+- **Change Source**, **Recalculate All** and **Backfill History** manage where its values come from; see [Values Wayd computes](#values-wayd-computes).
 - **Checkpoint Plan** replaces its plan; see [Checkpoint plans](#checkpoint-plans).
 - **Edit** changes its details, baseline and target in one save, so a baseline and target can move together. Each part that changed is its own entry in the KPI's history.
 - **Close** takes it off the scorecard and keeps its measurements; a closed KPI takes no new measurements until it is **reopened**.
@@ -124,4 +175,4 @@ A year or more of history per team, project, program or portfolio, from a spread
 
 ## From an AI assistant
 
-The `kpis` toolset on the [MCP server](../../getting-started/mcp-server.mdx) does what the scorecard does: it reads a scorecard and a KPI's history, records, corrects and removes measurements, reads and replaces checkpoint plans, and adds, edits, closes, reopens, reorders and removes KPIs, under the same rules for who may change them.
+The `kpis` toolset on the [MCP server](../../getting-started/mcp-server.mdx) does what the scorecard does: it reads a scorecard and a KPI's history, records, corrects and removes measurements, reads and replaces checkpoint plans, lists the metrics a record can use, switches a KPI's source, corrects, resets, recalculates and backfills computed values, and adds, edits, closes, reopens, reorders and removes KPIs, under the same rules for who may change them. It asks before replacing a final value, as the dialog does.

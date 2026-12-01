@@ -20,20 +20,25 @@ describe('return-url', () => {
       expect(sessionStorage.getItem(KEY)).toBe('/oauth/consent?request=abc123')
     })
 
-    it.each(['/', '/login', '/login?code=x', '/logout', '/setup'])(
-      'does not store the sign-in page %s',
-      (path) => {
-        // Arrange
-        sessionStorage.setItem(KEY, '/ppm/projects')
-        window.history.replaceState(null, '', path)
+    it.each([
+      '/',
+      '/login',
+      '/login?code=x',
+      '/logout',
+      '/setup',
+      '/unauthorized',
+      '/service-unavailable',
+    ])('does not store %s and clears an earlier destination', (path) => {
+      // Arrange
+      sessionStorage.setItem(KEY, '/ppm/projects')
+      window.history.replaceState(null, '', path)
 
-        // Act
-        storeReturnUrl()
+      // Act
+      storeReturnUrl()
 
-        // Assert
-        expect(sessionStorage.getItem(KEY)).toBe('/ppm/projects')
-      },
-    )
+      // Assert
+      expect(sessionStorage.getItem(KEY)).toBeNull()
+    })
   })
 
   describe('takeReturnUrl', () => {

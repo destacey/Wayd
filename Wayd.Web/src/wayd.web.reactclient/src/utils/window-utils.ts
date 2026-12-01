@@ -11,6 +11,15 @@ export const navigateWithFullReload = (path: string): void => {
   window.location.assign(path)
 }
 
+/**
+ * Navigates with a full page load that takes the place of the current history
+ * entry. For a page that only sends the visitor on: left in history, Back
+ * would return to it and be sent forward again, so Back could never leave.
+ */
+export const replaceWithFullReload = (path: string): void => {
+  window.location.replace(path)
+}
+
 /** Whether this page is loaded inside a frame of another page. */
 export const isFramed = (): boolean => window.top !== window.self
 

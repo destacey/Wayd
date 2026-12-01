@@ -1,7 +1,13 @@
 'use client'
 
-import { memo, PropsWithChildren, useEffect, useSyncExternalStore } from 'react'
-import { App, Grid, Layout } from 'antd'
+import {
+  ComponentType,
+  memo,
+  PropsWithChildren,
+  useEffect,
+  useSyncExternalStore,
+} from 'react'
+import { App, Flex, Grid, Layout, Typography } from 'antd'
 import { usePathname, useRouter } from 'next/navigation'
 import AppHeader from './app-header'
 import AppSideNav from './menu/app-side-nav'
@@ -15,13 +21,33 @@ import LogoutPage from '../logout/page'
 import SetupPage from '../setup/page'
 import { isAuthActive } from '@/src/services/auth-storage'
 import { storeReturnUrl, takeReturnUrl } from '../../utils/return-url'
-import { navigateWithFullReload } from '../../utils/window-utils'
+import { replaceWithFullReload } from '../../utils/window-utils'
+import { AuthPage, isAuthPage } from '../../utils/auth-pages'
 
 const { Content } = Layout
 const { useBreakpoint } = Grid
+const { Link, Text } = Typography
 
 /** Pages that run without the header and side nav, for a signed-in user too. */
 const SHELL_FREE_PATHS = new Set(['/oauth/consent'])
+
+/** What the gate renders on each auth page while signed out. */
+const AUTH_PAGE_CONTENT: Record<AuthPage, ComponentType> = {
+  '/login': LoginPage,
+  '/logout': LogoutPage,
+  '/setup': SetupPage,
+}
+
+/**
+ * Shown on any other page while signed out, until the navigation to /login
+ * completes; the link is the way on if it never does.
+ */
+const SignInRedirect = () => (
+  <Flex vertical align="center" justify="center" style={{ minHeight: '100vh' }}>
+    <Text>Redirecting to sign in…</Text>
+    <Link href="/login">Sign in</Link>
+  </Flex>
+)
 
 const AppContent = memo(({ children }: PropsWithChildren) => {
   const screens = useBreakpoint()
@@ -94,14 +120,15 @@ const getAuthServerSnapshot = () => false
 
 /**
  * Auth gate — single-check on whether a Wayd JWT is in storage. If yes,
- * render the app; otherwise navigate to login, or render an auth page.
+ * render the app. Otherwise render the auth page at this path, or send the
+ * visitor to /login with a full load: only /login's Content-Security-Policy
+ * lets the browser reach an identity provider, so the login page cannot sign
+ * anyone in when rendered at another path.
  *
- * MSAL state is deliberately not part of the gate decision. Post-PR 3.2 the
- * Wayd JWT *is* the session; MSAL is just the mechanism the login page uses
- * to acquire an initial token via /api/auth/exchange. Treating MSAL state as
- * part of the gate would conflate "has an Entra session cookie" with "logged
- * in to Wayd" — the source of the logout re-login race that PR 3.2's earlier
- * revisions hit.
+ * MSAL state is deliberately not part of the gate decision. The Wayd JWT is
+ * the session; MSAL is only how the login page acquires the first token
+ * through /api/auth/exchange. An Entra session cookie outlives a Wayd logout,
+ * so gating on it would sign a user straight back in after signing out.
  */
 const AuthGate = ({ children }: PropsWithChildren) => {
   const pathname = usePathname()
@@ -112,16 +139,9 @@ const AuthGate = ({ children }: PropsWithChildren) => {
   )
 
   useEffect(() => {
-    if (
-      !auth &&
-      pathname &&
-      pathname !== '/login' &&
-      pathname !== '/logout' &&
-      pathname !== '/setup'
-    ) {
-      storeReturnUrl()
-      navigateWithFullReload('/login')
-    }
+    if (auth || !pathname || isAuthPage(pathname)) return
+    storeReturnUrl()
+    replaceWithFullReload('/login')
   }, [auth, pathname])
 
   if (auth) {
@@ -138,15 +158,12 @@ const AuthGate = ({ children }: PropsWithChildren) => {
     )
   }
 
-  if (pathname === '/logout') {
-    return <LogoutPage />
+  if (isAuthPage(pathname)) {
+    const AuthPageContent = AUTH_PAGE_CONTENT[pathname]
+    return <AuthPageContent />
   }
 
-  if (pathname === '/setup') {
-    return <SetupPage />
-  }
-
-  return pathname === '/login' ? <LoginPage /> : null
+  return <SignInRedirect />
 }
 
 export default AuthGate

@@ -22,7 +22,7 @@ vi.mock(import('@/src/utils/return-url'), async (importOriginal) => ({
 
 vi.mock(import('@/src/utils/window-utils'), async (importOriginal) => ({
   ...(await importOriginal()),
-  navigateWithFullReload: (url: string) => mockNavigate(url),
+  replaceWithFullReload: (url: string) => mockNavigate(url),
 }))
 
 // The shell and the providers each reach the API or the browser; the gate's
@@ -57,7 +57,7 @@ vi.mock('../setup/page', () => ({
 }))
 
 import React from 'react'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import AuthGate from './auth-gate'
 
 const renderGate = () =>
@@ -101,6 +101,46 @@ describe('AuthGate', () => {
       expect(screen.queryByText('Page content')).not.toBeInTheDocument()
     },
   )
+
+  it('offers a link to sign in while the redirect is under way', () => {
+    // Arrange
+    mockSignedIn = false
+    mockPathname = '/ppm/projects'
+
+    // Act
+    renderGate()
+
+    // Assert
+    expect(screen.getByText('Redirecting to sign in…')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+      'href',
+      '/login',
+    )
+  })
+
+  it('sends a signed-in tab to login when another tab signs out', () => {
+    // Arrange
+    mockSignedIn = true
+    window.history.replaceState(null, '', '/ppm/projects/12?tab=tasks')
+    mockPathname = window.location.pathname
+    renderGate()
+    expect(screen.getByText('Page content')).toBeInTheDocument()
+
+    // Act
+    mockSignedIn = false
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent('storage', { key: 'wayd.local.token' }),
+      )
+    })
+
+    // Assert
+    expect(mockNavigate).toHaveBeenCalledWith('/login')
+    expect(sessionStorage.getItem('wayd.returnUrl')).toBe(
+      '/ppm/projects/12?tab=tasks',
+    )
+    expect(screen.queryByText('Page content')).not.toBeInTheDocument()
+  })
 
   it.each([
     ['/login', 'Login page'],

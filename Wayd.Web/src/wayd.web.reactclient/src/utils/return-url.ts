@@ -5,8 +5,18 @@
  */
 const RETURN_URL_KEY = 'wayd.returnUrl'
 
-/** Paths that are part of signing in or out, never somewhere to return to. */
-const EXCLUDED_PATHS = new Set(['/', '/login', '/logout', '/setup'])
+import { AUTH_PAGES } from './auth-pages'
+
+/**
+ * Paths never worth returning to: home, where sign-in goes anyway; the auth
+ * pages; and the error pages a failed or expired session lands on.
+ */
+const EXCLUDED_PATHS = new Set<string>([
+  '/',
+  ...AUTH_PAGES,
+  '/unauthorized',
+  '/service-unavailable',
+])
 
 /**
  * The path and query of `url` when it is a same-origin, relative location;
@@ -32,13 +42,19 @@ export const toSafeReturnPath = (url: string | null): string | null => {
   }
 }
 
-/** Remembers where the visitor is now — path and query — to return to after signing in. */
+/**
+ * Remembers where the visitor is now — path and query — to return to after
+ * signing in. A location not worth returning to clears what an earlier visit in
+ * the tab left behind, so signing in from it does not land on that older page.
+ */
 export const storeReturnUrl = (): void => {
   if (typeof window === 'undefined') return
   const { pathname, search } = window.location
   const path = toSafeReturnPath(pathname + search)
   if (path) {
     sessionStorage.setItem(RETURN_URL_KEY, path)
+  } else {
+    sessionStorage.removeItem(RETURN_URL_KEY)
   }
 }
 

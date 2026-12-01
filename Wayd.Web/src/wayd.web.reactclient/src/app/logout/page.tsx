@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
+import { replaceWithFullReload } from '@/src/utils/window-utils'
 import styles from './page.module.css'
 
 function LoadingSpinner() {
@@ -31,7 +32,7 @@ export default function LogoutPage() {
   // auth-context's logout action, and any OIDC signoutRedirect navigated here
   // as the post-logout destination). Just redirect to /login.
   useEffect(() => {
-    window.location.replace('/login')
+    replaceWithFullReload('/login')
   }, [])
 
   return (

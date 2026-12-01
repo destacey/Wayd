@@ -1,8 +1,8 @@
 // Mocks must precede the import of the component under test.
 
 const mockReplace = vi.fn()
-const mockStoreReturnUrl = vi.fn()
 const mockTakeReturnUrl = vi.fn()
+const mockNavigate = vi.fn()
 let mockPathname = '/'
 let mockSignedIn = false
 
@@ -15,9 +15,14 @@ vi.mock('@/src/services/auth-storage', () => ({
   isAuthActive: () => mockSignedIn,
 }))
 
-vi.mock('@/src/utils/return-url', () => ({
-  storeReturnUrl: () => mockStoreReturnUrl(),
+vi.mock(import('@/src/utils/return-url'), async (importOriginal) => ({
+  ...(await importOriginal()),
   takeReturnUrl: () => mockTakeReturnUrl(),
+}))
+
+vi.mock(import('@/src/utils/window-utils'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  replaceWithFullReload: (url: string) => mockNavigate(url),
 }))
 
 // The shell and the providers each reach the API or the browser; the gate's
@@ -52,7 +57,7 @@ vi.mock('../setup/page', () => ({
 }))
 
 import React from 'react'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import AuthGate from './auth-gate'
 
 const renderGate = () =>
@@ -65,22 +70,102 @@ const renderGate = () =>
 describe('AuthGate', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockNavigate.mockReset()
     mockTakeReturnUrl.mockReturnValue(null)
+    window.history.replaceState(null, '', '/')
+    sessionStorage.clear()
   })
 
-  it('shows the login page in place and remembers the page for a signed-out visitor', () => {
+  it.each(['/', '/oauth/consent?request=abc123', '/ppm/projects/12?tab=tasks'])(
+    'sends a signed-out visitor from %s to login with a full load',
+    (url) => {
+      // Arrange
+      mockSignedIn = false
+      window.history.replaceState(null, '', url)
+      mockPathname = window.location.pathname
+      mockNavigate.mockImplementation(() => {
+        expect(sessionStorage.getItem('wayd.returnUrl')).toBe(
+          url === '/' ? null : url,
+        )
+      })
+
+      // Act
+      renderGate()
+
+      // Assert
+      expect(mockNavigate).toHaveBeenCalledWith('/login')
+      expect(sessionStorage.getItem('wayd.returnUrl')).toBe(
+        url === '/' ? null : url,
+      )
+      expect(screen.queryByText('Login page')).not.toBeInTheDocument()
+      expect(screen.queryByText('Page content')).not.toBeInTheDocument()
+    },
+  )
+
+  it('offers a link to sign in while the redirect is under way', () => {
     // Arrange
     mockSignedIn = false
-    mockPathname = '/oauth/consent'
+    mockPathname = '/ppm/projects'
 
     // Act
     renderGate()
 
     // Assert
-    expect(screen.getByText('Login page')).toBeInTheDocument()
-    expect(screen.queryByText('Page content')).not.toBeInTheDocument()
-    expect(mockStoreReturnUrl).toHaveBeenCalled()
+    expect(screen.getByText('Redirecting to sign in…')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+      'href',
+      '/login',
+    )
   })
+
+  it('sends a signed-in tab to login when another tab signs out', () => {
+    // Arrange
+    mockSignedIn = true
+    window.history.replaceState(null, '', '/ppm/projects/12?tab=tasks')
+    mockPathname = window.location.pathname
+    renderGate()
+    expect(screen.getByText('Page content')).toBeInTheDocument()
+
+    // Act
+    mockSignedIn = false
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent('storage', { key: 'wayd.local.token' }),
+      )
+    })
+
+    // Assert
+    expect(mockNavigate).toHaveBeenCalledWith('/login')
+    expect(sessionStorage.getItem('wayd.returnUrl')).toBe(
+      '/ppm/projects/12?tab=tasks',
+    )
+    expect(screen.queryByText('Page content')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['/login', 'Login page'],
+    ['/logout', 'Logout page'],
+    ['/setup', 'Setup page'],
+  ])(
+    'renders %s without redirecting or replacing a saved destination',
+    (path, page) => {
+      // Arrange
+      mockSignedIn = false
+      mockPathname = path
+      window.history.replaceState(null, '', path)
+      sessionStorage.setItem('wayd.returnUrl', '/ppm/projects/12?tab=tasks')
+
+      // Act
+      renderGate()
+
+      // Assert
+      expect(screen.getByText(page)).toBeInTheDocument()
+      expect(mockNavigate).not.toHaveBeenCalled()
+      expect(sessionStorage.getItem('wayd.returnUrl')).toBe(
+        '/ppm/projects/12?tab=tasks',
+      )
+    },
+  )
 
   it('renders the consent page without the app shell for a signed-in user', () => {
     // Arrange
@@ -94,6 +179,7 @@ describe('AuthGate', () => {
     expect(screen.getByText('Page content')).toBeInTheDocument()
     expect(screen.queryByText('App header')).not.toBeInTheDocument()
     expect(screen.queryByText('Side nav')).not.toBeInTheDocument()
+    expect(mockNavigate).not.toHaveBeenCalled()
   })
 
   it('drops a stored return URL on a shell-free page without navigating to it', () => {

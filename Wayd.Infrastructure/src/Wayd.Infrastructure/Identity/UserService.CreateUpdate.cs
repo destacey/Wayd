@@ -662,7 +662,20 @@ internal partial class UserService
             throw new ForbiddenException("Registration is disabled for this identity provider. Contact an administrator.");
         }
 
-        var employeeId = await GetEmployeeIdByEmail(email);
+        // Linked on the tenant-vouched sign-in name only, never the `email` claim the account's address may have come
+        // from: a user or guest inviter can set that to anyone's address and so claim their employee record.
+        var employeeMatchIdentifier = ResolveEntraMigrationIdentifier(principal);
+        Guid? employeeId = null;
+        if (employeeMatchIdentifier is not null)
+        {
+            employeeId = await GetEmployeeIdByEmail(employeeMatchIdentifier);
+        }
+        else
+        {
+            _logger.LogWarning(
+                "Entra token for ObjectId {ObjectId} carries no upn or preferred_username claim; the new user is not matched to an employee.",
+                principalObjectId);
+        }
 
         // RequireEmployeeRecord is null only on a disabled policy, which the
         // gate above already rejected for non-first users — so `== true` here

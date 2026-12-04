@@ -3668,6 +3668,57 @@ public class UserServiceTests
     }
 
     [Fact]
+    public async Task GetOrCreateFromPrincipalAsync_ShouldNotMatchAnEmployeeOnTheEmailClaim()
+    {
+        // Arrange
+        var provider = CreateEntraProviderWithPolicy(requireEmployeeRecord: true);
+        ArrangeNewUserCreatePath(provider, employeeId: Guid.NewGuid());
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(new List<Claim>
+        {
+            new(Microsoft.Identity.Web.ClaimConstants.ObjectId, "oid-n15"),
+            new(Microsoft.Identity.Web.ClaimConstants.TenantId, "tenant-1"),
+            new("email", "someone-elses-address@acme.example"),
+            new("name", "Mallory Example"),
+        }, "test"));
+        var sut = CreateSut();
+
+        // Act
+        var act = () => sut.GetOrCreateFromPrincipalAsync(principal);
+
+        // Assert
+        await act.Should().ThrowAsync<ForbiddenException>().WithMessage("*restricted to users with an employee record*");
+        _mockDispatcher.Verify(d => d.Send(It.IsAny<GetEmployeeByEmailQuery>(), It.IsAny<CancellationToken>()), Times.Never);
+        _mockUserManager.Verify(x => x.CreateAsync(It.IsAny<ApplicationUser>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GetOrCreateFromPrincipalAsync_ShouldMatchTheEmployeeOnPreferredUsername()
+    {
+        // Arrange
+        var employeeId = Guid.NewGuid();
+        var provider = CreateEntraProviderWithPolicy(requireEmployeeRecord: true);
+        ArrangeNewUserCreatePath(provider, employeeId: employeeId);
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(new List<Claim>
+        {
+            new(Microsoft.Identity.Web.ClaimConstants.ObjectId, "oid-n16"),
+            new(Microsoft.Identity.Web.ClaimConstants.TenantId, "tenant-1"),
+            new("preferred_username", "grace@acme.example"),
+            new("email", "other@acme.example"),
+            new("name", "Grace Hopper"),
+        }, "test"));
+        var sut = CreateSut();
+
+        // Act
+        await sut.GetOrCreateFromPrincipalAsync(principal);
+
+        // Assert
+        _mockDispatcher.Verify(d => d.Send(
+            It.Is<GetEmployeeByEmailQuery>(q => q.Email == "grace@acme.example"),
+            It.IsAny<CancellationToken>()), Times.Once);
+        _mockUserManager.Verify(x => x.CreateAsync(It.Is<ApplicationUser>(u => u.EmployeeId == employeeId)), Times.Once);
+    }
+
+    [Fact]
     public async Task GetOrCreateFromPrincipalAsync_ShouldRefuseTheFirstUser_WhenNoSourceGivesBothNames()
     {
         // Arrange

@@ -1,5 +1,4 @@
 ﻿using System.Security.Claims;
-using Ardalis.GuardClauses;
 using CSharpFunctionalExtensions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -675,17 +674,21 @@ internal partial class UserService
             throw new ForbiddenException("Registration is restricted to users with an employee record in Wayd.");
         }
 
-        // Guest/B2B tokens (e.g. from a tenant a user was migrated into) frequently
-        // omit given_name/family_name. Guard.Against would throw an opaque
-        // ArgumentException; log the missing claim explicitly first so this failure
-        // mode is distinguishable from the email/UPN one above.
-        var firstName = principal.FindFirstValue(ClaimTypes.GivenName);
-        var lastName = principal.FindFirstValue(ClaimTypes.Surname);
-        if (string.IsNullOrWhiteSpace(firstName) || string.IsNullOrWhiteSpace(lastName))
+        var (firstName, lastName, nameSource) = await ResolveEntraUserName(principal, employeeId);
+        if (firstName is null || lastName is null)
         {
-            _logger.LogError(
-                "Cannot create Entra user {Username} ({Email}): missing name claims. GivenNamePresent={GivenNamePresent}, SurnamePresent={SurnamePresent}.",
-                username, email, !string.IsNullOrWhiteSpace(firstName), !string.IsNullOrWhiteSpace(lastName));
+            _logger.LogWarning(
+                "Entra sign-in denied for ObjectId {ObjectId}: no first and last name in the token's given/family name claims, a matched employee record, or the token's name claim.",
+                principalObjectId);
+            throw new ForbiddenException(
+                "Your identity provider did not supply your first and last name, so your account cannot be created. Contact an administrator.");
+        }
+
+        if (nameSource != EntraNameSource.Claims && _logger.IsEnabled(LogLevel.Information))
+        {
+            _logger.LogInformation(
+                "Entra token for ObjectId {ObjectId} carries no given/family name claims; the new user's name comes from {NameSource}.",
+                principalObjectId, nameSource);
         }
 
         // Resolved before anything is written, so a default role that cannot be granted leaves no account behind.
@@ -693,8 +696,8 @@ internal partial class UserService
 
         var user = new ApplicationUser
         {
-            FirstName = Guard.Against.NullOrWhiteSpace(firstName, nameof(ClaimTypes.GivenName)),
-            LastName = Guard.Against.NullOrWhiteSpace(lastName, nameof(ClaimTypes.Surname)),
+            FirstName = firstName,
+            LastName = lastName,
             Email = email,
             NormalizedEmail = email.ToUpperInvariant(),
             UserName = username,
@@ -1386,5 +1389,70 @@ internal partial class UserService
         }
 
         return employeeId;
+    }
+
+    /// <summary>Where a new Entra user's first and last name were found.</summary>
+    private enum EntraNameSource
+    {
+        /// <summary>The token's given/family name claims.</summary>
+        Claims,
+
+        /// <summary>The employee record the user is being linked to.</summary>
+        Employee,
+
+        /// <summary>The token's <c>name</c> claim, split by <see cref="SplitDisplayName"/>.</summary>
+        DisplayName,
+    }
+
+    /// <summary>
+    /// Resolves a new Entra user's first and last name: the token's <c>given_name</c>/<c>family_name</c>, then the
+    /// linked employee's name, then the <c>name</c> claim split by <see cref="SplitDisplayName"/>. Each source is taken only when
+    /// it yields both names, so a token carrying just one of the claims falls through as a whole.
+    /// <para>
+    /// The token is the access token issued for the API, which carries the name claims only when the app
+    /// registration adds them as optional claims, so the later sources are the usual path, not an edge case. The
+    /// validator keeps short JWT claim names; the mapped <see cref="ClaimTypes"/> names are read only as a fallback.
+    /// </para>
+    /// </summary>
+    /// <returns>Both names and their source, or nulls when no source yields both.</returns>
+    private async Task<(string? FirstName, string? LastName, EntraNameSource Source)> ResolveEntraUserName(
+        ClaimsPrincipal principal, Guid? employeeId)
+    {
+        var givenName = (principal.FindFirstValue("given_name") ?? principal.FindFirstValue(ClaimTypes.GivenName))?.Trim();
+        var familyName = (principal.FindFirstValue("family_name") ?? principal.FindFirstValue(ClaimTypes.Surname))?.Trim();
+        if (!string.IsNullOrEmpty(givenName) && !string.IsNullOrEmpty(familyName))
+            return (givenName, familyName, EntraNameSource.Claims);
+
+        if (employeeId.HasValue)
+        {
+            var employee = await _dispatcher.Send(new GetEmployeeQuery(employeeId.Value));
+            if (!string.IsNullOrWhiteSpace(employee?.FirstName) && !string.IsNullOrWhiteSpace(employee.LastName))
+                return (employee.FirstName.Trim(), employee.LastName.Trim(), EntraNameSource.Employee);
+        }
+
+        var split = SplitDisplayName(principal.FindFirstValue("name"));
+        return split is { } names
+            ? (names.FirstName, names.LastName, EntraNameSource.DisplayName)
+            : (null, null, EntraNameSource.Claims);
+    }
+
+    /// <summary>
+    /// Splits a display name into first and last name: "Last, First" (the form many directories use) at its single
+    /// comma, otherwise "First Last" at its first space.
+    /// </summary>
+    /// <returns>Both names, or null when the name does not yield both.</returns>
+    private static (string FirstName, string LastName)? SplitDisplayName(string? displayName)
+    {
+        if (string.IsNullOrWhiteSpace(displayName))
+            return null;
+
+        const StringSplitOptions options = StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries;
+
+        var commaParts = displayName.Split(',', options);
+        if (displayName.Count(c => c == ',') == 1)
+            return commaParts is { Length: 2 } ? (commaParts[1], commaParts[0]) : null;
+
+        var spaceParts = displayName.Trim().Split(' ', 2, options);
+        return spaceParts is { Length: 2 } ? (spaceParts[0], spaceParts[1]) : null;
     }
 }

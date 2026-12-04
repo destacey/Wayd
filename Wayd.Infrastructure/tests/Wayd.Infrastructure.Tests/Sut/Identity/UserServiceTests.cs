@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore.Query;
 using Microsoft.Extensions.Logging;
+using Wayd.Common.Application.Employees.Dtos;
+using Wayd.Common.Application.Employees.Queries;
 using Wayd.Common.Application.Exceptions;
 using Wayd.Common.Application.Identity;
 using Wayd.Common.Application.Identity.OidcProviders;
@@ -3168,10 +3170,13 @@ public class UserServiceTests
     #region GetOrCreateFromPrincipalAsync — registration policy
 
     // A principal carrying every claim the create path reads: object/tenant id for
-    // identity resolution, UPN as email, name for the username, and given/surname
-    // which the entity guards against being blank.
+    // identity resolution, UPN as email, name for the username, and given/family name
+    // under the short JWT names the validator keeps (it does not map inbound claims).
+    // A null given or family name leaves that claim off, as an access token without
+    // the optional name claims does. Extra claims are appended as given.
     private static ClaimsPrincipal CreateNewUserPrincipal(
-        string objectId, string tenantId, string upn, string displayName = "New User")
+        string objectId, string tenantId, string upn, string displayName = "New User",
+        string? givenName = "New", string? familyName = "User", params Claim[] extraClaims)
     {
         var claims = new List<Claim>
         {
@@ -3179,12 +3184,30 @@ public class UserServiceTests
             new(Microsoft.Identity.Web.ClaimConstants.TenantId, tenantId),
             new(ClaimTypes.Upn, upn),
             new("name", displayName),
-            new(ClaimTypes.GivenName, "New"),
-            new(ClaimTypes.Surname, "User"),
         };
+        if (givenName is not null)
+            claims.Add(new("given_name", givenName));
+        if (familyName is not null)
+            claims.Add(new("family_name", familyName));
+        claims.AddRange(extraClaims);
 
         return new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
     }
+
+    private static EmployeeDetailsDto CreateEmployeeDetails(Guid id, string firstName, string lastName) => new()
+    {
+        Id = id,
+        DisplayName = $"{firstName} {lastName}",
+        FullName = $"{firstName} {lastName}",
+        FirstName = firstName,
+        LastName = lastName,
+        EmployeeNumber = "E-1",
+        Email = "employee@acme.example",
+    };
+
+    private void ArrangeEmployeeDetails(EmployeeDetailsDto? employee) =>
+        _mockDispatcher.Setup(d => d.Send(It.IsAny<GetEmployeeQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(employee);
 
     private static OidcProvider CreateEntraProviderWithPolicy(
         bool allowAutoRegistration = true,
@@ -3239,7 +3262,7 @@ public class UserServiceTests
         _mockRoleManager.Setup(x => x.FindByIdAsync(It.IsAny<string>()))
             .ReturnsAsync((string id) => new ApplicationRole("Contributor") { Id = id });
 
-        _mockDispatcher.Setup(s => s.Send(It.IsAny<Wayd.Common.Application.Employees.Queries.GetEmployeeByEmailQuery>(), It.IsAny<CancellationToken>()))
+        _mockDispatcher.Setup(s => s.Send(It.IsAny<GetEmployeeByEmailQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(employeeId);
     }
 
@@ -3413,6 +3436,304 @@ public class UserServiceTests
         await act.Should().ThrowAsync<InternalServerException>()
             .WithMessage("*configured registration role no longer exists*");
         _mockUserManager.Verify(x => x.AddToRoleAsync(It.IsAny<ApplicationUser>(), It.IsAny<string>()), Times.Never);
+    }
+
+    #endregion
+
+    #region GetOrCreateFromPrincipalAsync — new user's name
+
+    [Fact]
+    public async Task GetOrCreateFromPrincipalAsync_ShouldPreferTheNameClaimsOverTheMatchedEmployee()
+    {
+        // Arrange
+        var employeeId = Guid.NewGuid();
+        var provider = CreateEntraProviderWithPolicy(requireEmployeeRecord: true);
+        ArrangeNewUserCreatePath(provider, employeeId: employeeId);
+        ArrangeEmployeeDetails(CreateEmployeeDetails(employeeId, "Employee", "Record"));
+        var sut = CreateSut();
+
+        // Act
+        await sut.GetOrCreateFromPrincipalAsync(CreateNewUserPrincipal(
+            "oid-n1", "tenant-1", "ada@acme.example", displayName: "Display Name", givenName: "Ada", familyName: "Lovelace"));
+
+        // Assert
+        _mockUserManager.Verify(x => x.CreateAsync(It.Is<ApplicationUser>(u => u.FirstName == "Ada" && u.LastName == "Lovelace")), Times.Once);
+        _mockDispatcher.Verify(d => d.Send(It.IsAny<GetEmployeeQuery>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GetOrCreateFromPrincipalAsync_ShouldNameTheUserFromMappedNameClaims()
+    {
+        // Arrange
+        var provider = CreateEntraProviderWithPolicy(requireEmployeeRecord: false);
+        ArrangeNewUserCreatePath(provider, employeeId: null);
+        var sut = CreateSut();
+
+        // Act
+        await sut.GetOrCreateFromPrincipalAsync(CreateNewUserPrincipal(
+            "oid-n2", "tenant-1", "ada@acme.example", displayName: "Display Name", givenName: null, familyName: null,
+            new Claim(ClaimTypes.GivenName, "Ada"), new Claim(ClaimTypes.Surname, "Lovelace")));
+
+        // Assert
+        _mockUserManager.Verify(x => x.CreateAsync(It.Is<ApplicationUser>(u => u.FirstName == "Ada" && u.LastName == "Lovelace")), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetOrCreateFromPrincipalAsync_ShouldPreferShortNameClaimsOverMappedOnes()
+    {
+        // Arrange
+        var provider = CreateEntraProviderWithPolicy(requireEmployeeRecord: false);
+        ArrangeNewUserCreatePath(provider, employeeId: null);
+        var sut = CreateSut();
+
+        // Act
+        await sut.GetOrCreateFromPrincipalAsync(CreateNewUserPrincipal(
+            "oid-n7", "tenant-1", "ada@acme.example", displayName: "Display Name", givenName: "Ada", familyName: "Lovelace",
+            new Claim(ClaimTypes.GivenName, "Mapped"), new Claim(ClaimTypes.Surname, "Name")));
+
+        // Assert
+        _mockUserManager.Verify(x => x.CreateAsync(It.Is<ApplicationUser>(u => u.FirstName == "Ada" && u.LastName == "Lovelace")), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetOrCreateFromPrincipalAsync_ShouldCombineAShortAndAMappedNameClaim()
+    {
+        // Arrange
+        var provider = CreateEntraProviderWithPolicy(requireEmployeeRecord: false);
+        ArrangeNewUserCreatePath(provider, employeeId: null);
+        var sut = CreateSut();
+
+        // Act
+        await sut.GetOrCreateFromPrincipalAsync(CreateNewUserPrincipal(
+            "oid-n8", "tenant-1", "ada@acme.example", displayName: "Display Name", givenName: "Ada", familyName: null,
+            new Claim(ClaimTypes.Surname, "Lovelace")));
+
+        // Assert
+        _mockUserManager.Verify(x => x.CreateAsync(It.Is<ApplicationUser>(u => u.FirstName == "Ada" && u.LastName == "Lovelace")), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetOrCreateFromPrincipalAsync_ShouldTreatAWhitespaceNameClaimAsMissing()
+    {
+        // Arrange
+        var provider = CreateEntraProviderWithPolicy(requireEmployeeRecord: false);
+        ArrangeNewUserCreatePath(provider, employeeId: null);
+        var sut = CreateSut();
+
+        // Act
+        await sut.GetOrCreateFromPrincipalAsync(CreateNewUserPrincipal(
+            "oid-n9", "tenant-1", "mary@acme.example", displayName: "Mary Shelley", givenName: "   ", familyName: "Lovelace"));
+
+        // Assert
+        _mockUserManager.Verify(x => x.CreateAsync(It.Is<ApplicationUser>(u => u.FirstName == "Mary" && u.LastName == "Shelley")), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetOrCreateFromPrincipalAsync_ShouldNameTheUserFromTheMatchedEmployee_WhenTheTokenHasNoNameClaims()
+    {
+        // Arrange
+        var employeeId = Guid.NewGuid();
+        var provider = CreateEntraProviderWithPolicy(requireEmployeeRecord: true);
+        ArrangeNewUserCreatePath(provider, employeeId: employeeId);
+        ArrangeEmployeeDetails(CreateEmployeeDetails(employeeId, "Grace", "Hopper"));
+        var sut = CreateSut();
+
+        // Act
+        await sut.GetOrCreateFromPrincipalAsync(CreateNewUserPrincipal(
+            "oid-n3", "tenant-1", "grace@acme.example", displayName: "Display Name", givenName: null, familyName: null));
+
+        // Assert
+        _mockUserManager.Verify(x => x.CreateAsync(It.Is<ApplicationUser>(u =>
+            u.FirstName == "Grace" && u.LastName == "Hopper" && u.EmployeeId == employeeId)), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetOrCreateFromPrincipalAsync_ShouldNameTheUserFromTheEmployee_WhenTheTokenHasOnlyAGivenName()
+    {
+        // Arrange
+        var employeeId = Guid.NewGuid();
+        var provider = CreateEntraProviderWithPolicy(requireEmployeeRecord: true);
+        ArrangeNewUserCreatePath(provider, employeeId: employeeId);
+        ArrangeEmployeeDetails(CreateEmployeeDetails(employeeId, "Grace", "Hopper"));
+        var sut = CreateSut();
+
+        // Act
+        await sut.GetOrCreateFromPrincipalAsync(CreateNewUserPrincipal(
+            "oid-n4", "tenant-1", "grace@acme.example", givenName: "Token", familyName: null));
+
+        // Assert
+        _mockUserManager.Verify(x => x.CreateAsync(It.Is<ApplicationUser>(u => u.FirstName == "Grace" && u.LastName == "Hopper")), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetOrCreateFromPrincipalAsync_ShouldSplitTheDisplayName_WhenTheMatchedEmployeeHasABlankName()
+    {
+        // Arrange
+        var employeeId = Guid.NewGuid();
+        var provider = CreateEntraProviderWithPolicy(requireEmployeeRecord: true);
+        ArrangeNewUserCreatePath(provider, employeeId: employeeId);
+        ArrangeEmployeeDetails(CreateEmployeeDetails(employeeId, "Grace", " "));
+        var sut = CreateSut();
+
+        // Act
+        await sut.GetOrCreateFromPrincipalAsync(CreateNewUserPrincipal(
+            "oid-n10", "tenant-1", "mary@acme.example", displayName: "Mary Shelley", givenName: null, familyName: null));
+
+        // Assert
+        _mockUserManager.Verify(x => x.CreateAsync(It.Is<ApplicationUser>(u =>
+            u.FirstName == "Mary" && u.LastName == "Shelley" && u.EmployeeId == employeeId)), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetOrCreateFromPrincipalAsync_ShouldSplitTheDisplayName_WhenTheMatchedEmployeeCannotBeRead()
+    {
+        // Arrange
+        var employeeId = Guid.NewGuid();
+        var provider = CreateEntraProviderWithPolicy(requireEmployeeRecord: true);
+        ArrangeNewUserCreatePath(provider, employeeId: employeeId);
+        ArrangeEmployeeDetails(null);
+        var sut = CreateSut();
+
+        // Act
+        await sut.GetOrCreateFromPrincipalAsync(CreateNewUserPrincipal(
+            "oid-n11", "tenant-1", "mary@acme.example", displayName: "Mary Shelley", givenName: null, familyName: null));
+
+        // Assert
+        _mockUserManager.Verify(x => x.CreateAsync(It.Is<ApplicationUser>(u => u.FirstName == "Mary" && u.LastName == "Shelley")), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetOrCreateFromPrincipalAsync_ShouldSplitTheDisplayName_WhenThereAreNoNameClaimsAndNoEmployee()
+    {
+        // Arrange
+        var provider = CreateEntraProviderWithPolicy(requireEmployeeRecord: false);
+        ArrangeNewUserCreatePath(provider, employeeId: null);
+        var sut = CreateSut();
+
+        // Act
+        await sut.GetOrCreateFromPrincipalAsync(CreateNewUserPrincipal(
+            "oid-n5", "tenant-1", "mary@acme.example", displayName: "  Mary   Van Der Berg ", givenName: null, familyName: null));
+
+        // Assert
+        _mockUserManager.Verify(x => x.CreateAsync(It.Is<ApplicationUser>(u => u.FirstName == "Mary" && u.LastName == "Van Der Berg")), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetOrCreateFromPrincipalAsync_ShouldRefuse_WhenNoSourceGivesBothNames()
+    {
+        // Arrange
+        var provider = CreateEntraProviderWithPolicy(requireEmployeeRecord: false);
+        ArrangeNewUserCreatePath(provider, employeeId: null);
+        var sut = CreateSut();
+
+        // Act
+        var act = () => sut.GetOrCreateFromPrincipalAsync(CreateNewUserPrincipal(
+            "oid-n6", "tenant-1", "mononym@acme.example", displayName: "Mononym", givenName: null, familyName: null));
+
+        // Assert
+        await act.Should().ThrowAsync<ForbiddenException>().WithMessage("*did not supply your first and last name*");
+        _mockUserManager.Verify(x => x.CreateAsync(It.IsAny<ApplicationUser>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GetOrCreateFromPrincipalAsync_ShouldSplitALastCommaFirstDisplayName()
+    {
+        // Arrange
+        var provider = CreateEntraProviderWithPolicy(requireEmployeeRecord: false);
+        ArrangeNewUserCreatePath(provider, employeeId: null);
+        var sut = CreateSut();
+
+        // Act
+        await sut.GetOrCreateFromPrincipalAsync(CreateNewUserPrincipal(
+            "oid-n13", "tenant-1", "mary@acme.example", displayName: "Van Der Berg , Mary Ann", givenName: null, familyName: null));
+
+        // Assert
+        _mockUserManager.Verify(x => x.CreateAsync(It.Is<ApplicationUser>(u => u.FirstName == "Mary Ann" && u.LastName == "Van Der Berg")), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetOrCreateFromPrincipalAsync_ShouldRefuse_WhenALastCommaFirstDisplayNameHasAnEmptySide()
+    {
+        // Arrange
+        var provider = CreateEntraProviderWithPolicy(requireEmployeeRecord: false);
+        ArrangeNewUserCreatePath(provider, employeeId: null);
+        var sut = CreateSut();
+
+        // Act
+        var act = () => sut.GetOrCreateFromPrincipalAsync(CreateNewUserPrincipal(
+            "oid-n14", "tenant-1", "mary@acme.example", displayName: "Mary Shelley,", givenName: null, familyName: null));
+
+        // Assert
+        await act.Should().ThrowAsync<ForbiddenException>().WithMessage("*did not supply your first and last name*");
+    }
+
+    [Fact]
+    public async Task GetOrCreateFromPrincipalAsync_ShouldNotMatchAnEmployeeOnTheEmailClaim()
+    {
+        // Arrange
+        var provider = CreateEntraProviderWithPolicy(requireEmployeeRecord: true);
+        ArrangeNewUserCreatePath(provider, employeeId: Guid.NewGuid());
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(new List<Claim>
+        {
+            new(Microsoft.Identity.Web.ClaimConstants.ObjectId, "oid-n15"),
+            new(Microsoft.Identity.Web.ClaimConstants.TenantId, "tenant-1"),
+            new("email", "someone-elses-address@acme.example"),
+            new("name", "Mallory Example"),
+        }, "test"));
+        var sut = CreateSut();
+
+        // Act
+        var act = () => sut.GetOrCreateFromPrincipalAsync(principal);
+
+        // Assert
+        await act.Should().ThrowAsync<ForbiddenException>().WithMessage("*restricted to users with an employee record*");
+        _mockDispatcher.Verify(d => d.Send(It.IsAny<GetEmployeeByEmailQuery>(), It.IsAny<CancellationToken>()), Times.Never);
+        _mockUserManager.Verify(x => x.CreateAsync(It.IsAny<ApplicationUser>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GetOrCreateFromPrincipalAsync_ShouldMatchTheEmployeeOnPreferredUsername()
+    {
+        // Arrange
+        var employeeId = Guid.NewGuid();
+        var provider = CreateEntraProviderWithPolicy(requireEmployeeRecord: true);
+        ArrangeNewUserCreatePath(provider, employeeId: employeeId);
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(new List<Claim>
+        {
+            new(Microsoft.Identity.Web.ClaimConstants.ObjectId, "oid-n16"),
+            new(Microsoft.Identity.Web.ClaimConstants.TenantId, "tenant-1"),
+            new("preferred_username", "grace@acme.example"),
+            new("email", "other@acme.example"),
+            new("name", "Grace Hopper"),
+        }, "test"));
+        var sut = CreateSut();
+
+        // Act
+        await sut.GetOrCreateFromPrincipalAsync(principal);
+
+        // Assert
+        _mockDispatcher.Verify(d => d.Send(
+            It.Is<GetEmployeeByEmailQuery>(q => q.Email == "grace@acme.example"),
+            It.IsAny<CancellationToken>()), Times.Once);
+        _mockUserManager.Verify(x => x.CreateAsync(It.Is<ApplicationUser>(u => u.EmployeeId == employeeId)), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetOrCreateFromPrincipalAsync_ShouldRefuseTheFirstUser_WhenNoSourceGivesBothNames()
+    {
+        // Arrange
+        var provider = CreateEntraProviderWithPolicy(requireEmployeeRecord: false);
+        ArrangeNewUserCreatePath(provider, employeeId: null);
+        _mockUserManager.Setup(x => x.Users).Returns(Array.Empty<ApplicationUser>().AsQueryable().BuildMockDbSet().Object);
+        var sut = CreateSut();
+
+        // Act
+        var act = () => sut.GetOrCreateFromPrincipalAsync(CreateNewUserPrincipal(
+            "oid-n12", "tenant-1", "mononym@acme.example", displayName: "Mononym", givenName: null, familyName: null));
+
+        // Assert
+        await act.Should().ThrowAsync<ForbiddenException>().WithMessage("*did not supply your first and last name*");
+        _mockUserManager.Verify(x => x.CreateAsync(It.IsAny<ApplicationUser>()), Times.Never);
     }
 
     #endregion
@@ -4182,7 +4503,7 @@ public class UserServiceTests
             .ReturnsAsync(Array.Empty<UserIdentity>());
         _mockUserIdentityStore.Setup(s => s.ExistsActive(It.IsAny<string>(), LoginProviders.MicrosoftEntraId))
             .ReturnsAsync(false);
-        _mockDispatcher.Setup(s => s.Send(It.IsAny<Wayd.Common.Application.Employees.Queries.GetEmployeeByEmailQuery>(), It.IsAny<CancellationToken>()))
+        _mockDispatcher.Setup(s => s.Send(It.IsAny<GetEmployeeByEmailQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((Guid?)null);
 
         var sut = CreateSut();

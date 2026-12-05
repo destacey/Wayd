@@ -171,7 +171,10 @@ describe('BacklogHealthReportView', () => {
   })
 
   it('shows why thresholds were rejected and offers a way back to the defaults', () => {
+    // Arrange
     const onReset = vi.fn()
+
+    // Act
     render(
       <BacklogHealthReportView
         isLoading={false}
@@ -193,13 +196,14 @@ describe('BacklogHealthReportView', () => {
         onReset={onReset}
       />,
     )
+    fireEvent.click(screen.getByRole('button', { name: 'Reset to defaults' }))
 
+    // Assert
     expect(
       screen.getByText(
         'The Unhealthy percent must not be below the At Risk percent.',
       ),
     ).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Reset to defaults' }))
     expect(onReset).toHaveBeenCalled()
   })
 

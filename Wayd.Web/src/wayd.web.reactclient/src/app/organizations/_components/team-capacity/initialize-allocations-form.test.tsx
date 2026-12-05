@@ -190,6 +190,7 @@ describe('InitializeAllocationsForm', () => {
   })
 
   it('stays open on the people it failed for, with the reason, and retries only them', async () => {
+    // Arrange
     mockChangeAllocations
       .mockResolvedValueOnce({
         error: refused({
@@ -201,13 +202,14 @@ describe('InitializeAllocationsForm', () => {
     const onFormComplete = vi.fn()
     renderForm(onFormComplete)
 
-    // The form's state changes after the awaited saves, which only render
-    // when the click runs inside act.
+    // Act — the form's state changes after the awaited saves, which only
+    // render when the click runs inside act.
     const save = await screen.findByRole('button', { name: 'Save' })
     await act(async () => {
       fireEvent.click(save)
     })
 
+    // Assert
     expect(
       await screen.findByText(
         'Ada Lovelace: The employee would be 120% allocated.',
@@ -217,10 +219,12 @@ describe('InitializeAllocationsForm', () => {
     expect(mockChangeAllocations).toHaveBeenCalledTimes(2)
     expect(screen.queryByText('Grace Hopper')).not.toBeInTheDocument()
 
+    // Act — save again
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     })
 
+    // Assert — only the person it failed for is sent
     await waitFor(() => expect(onFormComplete).toHaveBeenCalledTimes(1))
     expect(mockChangeAllocations).toHaveBeenCalledTimes(3)
     expect(mockChangeAllocations.mock.calls[2][0].employeeId).toBe('e-1')

@@ -235,6 +235,7 @@ describe('TeamCapacityPlan', () => {
   })
 
   it('keeps the edits of a person whose changes were refused, with why', async () => {
+    // Arrange
     mockChangeAllocations.mockResolvedValue({
       error: {
         kind: 'api-response',
@@ -246,6 +247,7 @@ describe('TeamCapacityPlan', () => {
     })
     renderPlan()
 
+    // Act
     await userEvent.click(screen.getByRole('button', { name: 'Edit Plan' }))
     const firstWeek = screen.getByRole('spinbutton', {
       name: /Week of Feb 1 – Feb 7/,
@@ -255,6 +257,7 @@ describe('TeamCapacityPlan', () => {
     // The save's updates land after its awaits, which only act flushes here.
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
+    // Assert
     expect(
       await screen.findByText(
         'Ada Lovelace: The employee would be 120% allocated on Feb 1, 2027.',

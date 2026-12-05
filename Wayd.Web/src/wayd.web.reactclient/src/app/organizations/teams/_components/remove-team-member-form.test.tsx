@@ -181,6 +181,7 @@ describe('RemoveTeamMemberForm', () => {
   })
 
   it('leaves the member in place when their allocation cannot be ended', async () => {
+    // Arrange
     mockAllocations = [allocation()]
     mockChangeAllocations.mockResolvedValue({
       error: refused(400, 'Only members of a team can change its allocations.'),
@@ -188,8 +189,10 @@ describe('RemoveTeamMemberForm', () => {
     const onFormComplete = vi.fn()
     renderForm(onFormComplete)
 
+    // Act
     await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
 
+    // Assert
     await waitFor(() =>
       expect(mockMessageError).toHaveBeenCalledWith(
         'Only members of a team can change its allocations.',

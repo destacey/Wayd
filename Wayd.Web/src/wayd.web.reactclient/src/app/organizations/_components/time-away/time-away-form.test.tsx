@@ -91,18 +91,20 @@ const renderForm = () =>
 
 describe('timeAwayRequestFor', () => {
   it('sends the days as calendar dates with the share and the reason', () => {
-    const request = timeAwayRequestFor(
-      {
-        dates: [
-          dayjs(asCalendarDate('2027-02-01')),
-          dayjs(asCalendarDate('2027-02-05')),
-        ],
-        duration: 'half',
-        reason: TimeAwayReason.Training,
-      },
-      8,
-    )
+    // Arrange
+    const values: TimeAwayFormValues = {
+      dates: [
+        dayjs(asCalendarDate('2027-02-01')),
+        dayjs(asCalendarDate('2027-02-05')),
+      ],
+      duration: 'half',
+      reason: TimeAwayReason.Training,
+    }
 
+    // Act
+    const request = timeAwayRequestFor(values, 8)
+
+    // Assert
     expect(request).toEqual({
       start: '2027-02-01',
       end: '2027-02-05',
@@ -112,32 +114,36 @@ describe('timeAwayRequestFor', () => {
   })
 
   it('sends hours away as the share of the working day they are', () => {
-    const request = timeAwayRequestFor(
-      {
-        dates: [
-          dayjs(asCalendarDate('2027-02-01')),
-          dayjs(asCalendarDate('2027-02-01')),
-        ],
-        duration: 'hours',
-        hours: 2,
-        reason: TimeAwayReason.Other,
-      },
-      8,
-    )
+    // Arrange
+    const values: TimeAwayFormValues = {
+      dates: [
+        dayjs(asCalendarDate('2027-02-01')),
+        dayjs(asCalendarDate('2027-02-01')),
+      ],
+      duration: 'hours',
+      hours: 2,
+      reason: TimeAwayReason.Other,
+    }
 
+    // Act
+    const request = timeAwayRequestFor(values, 8)
+
+    // Assert
     expect(request.percentAway).toBe(25)
   })
 
   it('keeps the day picked late in the evening, whatever the time zone', () => {
-    const request = timeAwayRequestFor(
-      {
-        dates: [dayjs('2027-02-01T23:30:00'), dayjs('2027-02-01T23:30:00')],
-        duration: 'full',
-        reason: TimeAwayReason.PaidTimeOff,
-      },
-      8,
-    )
+    // Arrange
+    const values: TimeAwayFormValues = {
+      dates: [dayjs('2027-02-01T23:30:00'), dayjs('2027-02-01T23:30:00')],
+      duration: 'full',
+      reason: TimeAwayReason.PaidTimeOff,
+    }
 
+    // Act
+    const request = timeAwayRequestFor(values, 8)
+
+    // Assert
     expect(request.start).toBe('2027-02-01')
     expect(request.end).toBe('2027-02-01')
   })
@@ -158,13 +164,25 @@ describe('fieldForError', () => {
   })
 
   it('shows a share error on the hours when they were entered', () => {
-    // Arrange / Act / Assert
-    expect(fieldForError('hours')('percentAway')).toBe('hours')
+    // Arrange
+    const fieldFor = fieldForError('hours')
+
+    // Act
+    const field = fieldFor('percentAway')
+
+    // Assert
+    expect(field).toBe('hours')
   })
 
   it('shows a share error on the duration otherwise', () => {
-    // Arrange / Act / Assert
-    expect(fieldForError('half')('percentAway')).toBe('duration')
+    // Arrange
+    const fieldFor = fieldForError('half')
+
+    // Act
+    const field = fieldFor('percentAway')
+
+    // Assert
+    expect(field).toBe('duration')
   })
 })
 

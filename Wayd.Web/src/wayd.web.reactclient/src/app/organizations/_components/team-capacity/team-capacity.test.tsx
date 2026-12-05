@@ -363,6 +363,7 @@ describe('TeamCapacity', () => {
   })
 
   it('shows the reason and no stale rows when the range fails to load', () => {
+    // Arrange
     mockStaleCapacity = capacity()
     mockCapacity = undefined
     mockError = {
@@ -374,8 +375,10 @@ describe('TeamCapacity', () => {
       errors: { To: ['The date range cannot be longer than 731 days.'] },
     } satisfies ApiResponseError
 
+    // Act
     renderSection()
 
+    // Assert
     expect(
       screen.getByText('The date range cannot be longer than 731 days.'),
     ).toBeInTheDocument()
@@ -557,6 +560,7 @@ describe('TeamCapacity', () => {
     })
 
     it('shows the reason when the rollup fails to load', () => {
+      // Arrange
       mockRollup = undefined
       mockRollupError = {
         kind: 'api-response',
@@ -567,8 +571,10 @@ describe('TeamCapacity', () => {
         errors: { To: ['The date range is too long.'] },
       } satisfies ApiResponseError
 
+      // Act
       renderTeamOfTeamsSection()
 
+      // Assert
       expect(
         screen.getByText('The date range is too long.'),
       ).toBeInTheDocument()

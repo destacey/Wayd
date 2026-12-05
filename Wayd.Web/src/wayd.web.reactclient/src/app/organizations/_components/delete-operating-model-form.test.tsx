@@ -103,6 +103,7 @@ describe('DeleteOperatingModelForm', () => {
   })
 
   it('keeps the modal open and shows the API error when the delete fails', async () => {
+    // Arrange
     const deleteOperatingModel = vi.fn().mockRejectedValue({
       kind: 'api-response',
       status: 400,
@@ -121,8 +122,10 @@ describe('DeleteOperatingModelForm', () => {
       />,
     )
 
+    // Act
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
 
+    // Assert
     await waitFor(() =>
       expect(mockMessageError).toHaveBeenCalledWith(
         'Cannot remove the last operating model.',

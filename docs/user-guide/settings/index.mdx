@@ -552,10 +552,13 @@ The Azure DevOps Boards connector enables one-way synchronization of work data f
 
 **Setting it up:** after creating the connection, open its **Projects** section and click **Refresh Projects** to load the organization's projects. Click **Set Up** on each project to sync — Wayd sets up the project's process with it when needed — then map its teams under **Team Mappings**. Every sync refreshes the project list and each synced project's process before it runs.
 
+**Replacing a connection:** delete the old connection, create the new one, and refresh its projects. A project an earlier connection synced shows **Take Over** instead of **Set Up**, with the workspace it already has and the connection that held it. Taking it over links the new connection to that workspace and removes it from the previous connection in one step. The workspace keeps its key and its work items, and the next sync picks up where the previous connection stopped rather than reading all of the project's history again. A deleted connection's workspaces stay **Managed** and read-only until a connection takes them over. A project the previous connection had paused stays paused, and a workspace released to Wayd can be neither taken over nor set up again. The connection's **Activity**, and the previous connection's, record the take over.
+
 **Business rules:**
 - Each Azure DevOps organization can only be linked by one connection
 - Synchronized items have **Managed** ownership and are read-only in Wayd
 - Each project syncs only once it is set up, and its switch pauses or resumes it; a paused project keeps its workspace and work items
+- A project's workspace is held by one connection at a time; a new connection takes it over rather than setting it up again
 - The **People** section matches Azure DevOps identities to Wayd employees
 
 ### Entra (Microsoft Entra ID)

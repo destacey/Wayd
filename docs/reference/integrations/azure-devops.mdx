@@ -31,7 +31,7 @@ audience: [developer, agent, admin]
    - **Personal Access Token** — paste the PAT.
 4. Click **Test Configuration** to verify Wayd can authenticate against AzDO before saving. Save. Wayd also checks the PAT on save; if the check fails, the connection is still saved but marked as having an invalid configuration, and it will not sync until an edit with a working PAT succeeds.
 5. On the connection detail page, open the **Projects** section and click **Refresh Projects** to load the organization's projects and their processes. **Actions → Refresh Projects** reloads them later.
-6. Click **Set Up** on each project to sync. Wayd creates its **Workspace** (workspace key, name, and the work item link, all prefilled) and, when Wayd doesn't have the project's process yet, its **Work Process** with the process's work types, statuses and workflows. A project's switch pauses or resumes its sync; a paused project keeps its workspace and work items. **Team Mappings** maps a project's Azure DevOps teams to Wayd teams.
+6. Click **Set Up** on each project to sync. Wayd creates its **Workspace** (workspace key, name, and the work item link, all prefilled) and, when Wayd doesn't have the project's process yet, its **Work Process** with the process's work types, statuses and workflows. A project's switch pauses or resumes its sync; a paused project keeps its workspace and work items. **Team Mappings** maps a project's Azure DevOps teams to Wayd teams. A project already in Wayd from an earlier connection shows **Take Over** instead; see [Replacing a connection](#replacing-a-connection).
 7. Click **Diff Sync** or **Full Sync** in the **Sync History** section, or have an admin schedule **Work Full Sync** / **Work Differential Sync** under [Settings → System → Background Jobs](../../user-guide/settings/index.mdx#background-jobs) — no sync is scheduled by default.
 
 ## Required permissions
@@ -55,6 +55,16 @@ If the PAT is later rotated or revoked in AzDO, sync runs will fail with `401 Un
 | Personal Access Token | — | Required, at most 128 characters. Encrypted at rest; on edit, leave blank to keep the stored token. |
 
 There are no admin toggles for filtering or projection beyond which projects are set up and syncing. Sync cadence is set by the job's recurring schedule, managed under [Settings → System → Background Jobs](../../user-guide/settings/index.mdx#background-jobs).
+
+## Replacing a connection
+
+An organization can be linked by only one connection, so replacing one means deleting it and creating another. Deleting a connection keeps its projects' workspaces and work items in Wayd, still read-only, until a new connection takes them over.
+
+In the new connection's **Projects** section, a project that already has a Wayd workspace shows the workspace's key and the connection that held it, with **Take Over** in place of **Set Up**. Wayd matches the workspace by the Azure DevOps project id and organization; a workspace from before Wayd recorded the organization matches on the project id alone, and is stamped with the organization when taken over.
+
+Taking over moves the workspace to the new connection, removing it from every other connection that lists it, deleted ones included. The workspace keeps its id, key and work items, and the next sync reads only what changed since the previous connection's last sync. A project the previous connection had paused stays paused. If the project changed process in Azure DevOps while no connection was syncing it, Wayd sets up the new process and moves the workspace onto it first.
+
+A workspace an admin released to Wayd is no longer synced by any connection: it can be neither taken over nor set up again.
 
 ## How it works
 

@@ -8,6 +8,7 @@ using Wayd.Common.Application.Interfaces.ExternalWork;
 using Wayd.Common.Application.Models;
 using Wayd.Common.Application.Requests.WorkManagement.Commands;
 using Wayd.Common.Application.Requests.WorkManagement.Queries;
+using Wayd.Common.Domain.Enums;
 using Wayd.Common.Domain.Enums.AppIntegrations;
 using Wayd.Common.Domain.Models;
 using Wayd.Common.Models;
@@ -187,13 +188,6 @@ public sealed class AzureDevOpsInitManager(ILogger<AzureDevOpsInitManager> logge
             if (connectionCheckResult.IsFailure)
                 return connectionCheckResult.ConvertFailure<Guid>();
 
-            var exists = await _dispatcher.Send(new ExternalWorkspaceExistsQuery(workspaceExternalId.ToString()), cancellationToken);
-            if (exists)
-            {
-                _logger.LogError("Unable to initialize a workspace {WorkspaceExternalId} from Azure DevOps for connection {ConnectionId} because it is already integrated.", workspaceExternalId, connectionId);
-                return Result.Failure<Guid>($"Unable to initialize a workspace {workspaceExternalId} from Azure DevOps for connection {connectionId} because it is already integrated.");
-            }
-
             var isDuplicateKey = await _dispatcher.Send(new WorkspaceKeyExistsQuery(workspaceKey), cancellationToken);
             if (isDuplicateKey)
             {
@@ -217,6 +211,19 @@ public sealed class AzureDevOpsInitManager(ILogger<AzureDevOpsInitManager> logge
             }
 
             var workspace = connectionResult.Value.Configuration.Workspaces.First(w => w.ExternalId == workspaceExternalId);
+            if (workspace.IntegrationState is not null)
+                return Result.Failure<Guid>($"Project {workspace.Name} is already set up on this connection.");
+
+            // Compared on the full reference, once the refresh above has made sure the connection knows its system.
+            var existing = await _dispatcher.Send(new GetExternalWorkspacesQuery(Connector.AzureDevOps, systemId, [workspaceExternalId.ToString()]), cancellationToken);
+            if (existing.Count > 0)
+            {
+                _logger.LogWarning("Unable to set up project {WorkspaceExternalId} on connection {ConnectionId}: Wayd workspace {WorkspaceKey} already corresponds to it.", workspaceExternalId, connectionId, existing[0].Key);
+                return Result.Failure<Guid>(existing[0].Ownership == Ownership.Managed
+                    ? $"Project {workspace.Name} is already in Wayd as workspace {existing[0].Key}. Take it over instead of setting it up."
+                    : ReleasedWorkspaceMessage(existing[0].Key));
+            }
+
             if (workspace.WorkProcessId == Guid.Empty)
             {
                 _logger.LogError("Azure DevOps reports no work process for workspace {WorkspaceExternalId} on connection {ConnectionId}.", workspaceExternalId, connectionId);
@@ -253,6 +260,89 @@ public sealed class AzureDevOpsInitManager(ILogger<AzureDevOpsInitManager> logge
             return Result.Success(createWorkspaceResult.Value.InternalId);
         }
     }
+
+    public async Task<Result<Guid>> TakeOverWorkspaceIntegration(Guid connectionId, Guid workspaceExternalId, CancellationToken cancellationToken)
+    {
+        using (_logger.BeginScope(new Dictionary<string, object> { ["ConnectionId"] = connectionId, ["WorkspaceExternalId"] = workspaceExternalId }))
+        {
+            var connectionCheckResult = await GetValidConnectionDetailsForWorkspace(connectionId, workspaceExternalId, cancellationToken);
+            if (connectionCheckResult.IsFailure)
+                return connectionCheckResult.ConvertFailure<Guid>();
+
+            // Confirms the project is still in the organization and that the connection knows its system id.
+            var refreshResult = await SyncOrganizationConfiguration(connectionId, cancellationToken);
+            if (refreshResult.IsFailure)
+                return refreshResult.ConvertFailure<Guid>();
+
+            var connectionResult = await GetValidConnectionDetailsForWorkspace(connectionId, workspaceExternalId, cancellationToken);
+            if (connectionResult.IsFailure)
+                return connectionResult.ConvertFailure<Guid>();
+
+            var systemId = connectionResult.Value.SystemId;
+            if (string.IsNullOrWhiteSpace(systemId))
+            {
+                _logger.LogError("The connection {ConnectionId} is missing systemId.", connectionId);
+                return Result.Failure<Guid>("The connection is missing systemId. Please re-sync your connection and try again.");
+            }
+
+            var workspace = connectionResult.Value.Configuration.Workspaces.First(w => w.ExternalId == workspaceExternalId);
+            if (workspace.IntegrationState is not null)
+                return Result.Failure<Guid>($"Project {workspace.Name} is already set up on this connection.");
+
+            var existing = await _dispatcher.Send(new GetExternalWorkspacesQuery(Connector.AzureDevOps, systemId, [workspaceExternalId.ToString()]), cancellationToken);
+            if (existing.Count == 0)
+                return Result.Failure<Guid>($"Project {workspace.Name} has no workspace in Wayd to take over. Set it up instead.");
+
+            if (existing.Count > 1)
+            {
+                _logger.LogError("Project {WorkspaceExternalId} corresponds to {WorkspaceCount} Wayd workspaces: {WorkspaceKeys}.", workspaceExternalId, existing.Count, existing.Select(w => w.Key));
+                return Result.Failure<Guid>($"Project {workspace.Name} corresponds to more than one Wayd workspace ({string.Join(", ", existing.Select(w => w.Key))}), so which to take over is unclear.");
+            }
+
+            var target = existing[0];
+            if (target.Ownership != Ownership.Managed)
+                return Result.Failure<Guid>(ReleasedWorkspaceMessage(target.Key));
+
+            if (workspace.WorkProcessId == Guid.Empty)
+            {
+                _logger.LogError("Azure DevOps reports no work process for workspace {WorkspaceExternalId} on connection {ConnectionId}.", workspaceExternalId, connectionId);
+                return Result.Failure<Guid>($"Azure DevOps reports no work process for project {workspace.Name}.");
+            }
+
+            var workProcessResult = await EnsureWorkProcessIntegration(connectionId, workspace.WorkProcessId, cancellationToken);
+            if (workProcessResult.IsFailure)
+                return workProcessResult.ConvertFailure<Guid>();
+
+            // The workspace's system id and process are corrected before the take over, each in its own save. If the
+            // take over then fails they stay corrected, under whichever connection still holds the workspace, and a
+            // retry skips them. Doing them after it instead would leave a failure syncing under the wrong process,
+            // which nothing corrects later.
+            if (target.SystemId is null)
+            {
+                var setSystemIdResult = await _dispatcher.Send(new SetSystemIdOnExternalWorkspacesCommand([target.Id], Connector.AzureDevOps, systemId), cancellationToken);
+                if (setSystemIdResult.IsFailure)
+                    return setSystemIdResult.ConvertFailure<Guid>();
+            }
+
+            // The project may have changed process while no connection was syncing it.
+            if (target.WorkProcessId != workProcessResult.Value.InternalId)
+            {
+                var changeProcessResult = await _dispatcher.Send(new ChangeExternalWorkspaceWorkProcessCommand(target.Id, workspace.WorkProcessId), cancellationToken);
+                if (changeProcessResult.IsFailure)
+                    return changeProcessResult.ConvertFailure<Guid>();
+            }
+
+            var takeOverResult = await _dispatcher.Send(new TakeOverAzureDevOpsWorkspaceCommand(connectionId, workspaceExternalId, target.Id, target.Key), cancellationToken);
+            if (takeOverResult.IsFailure)
+                return takeOverResult.ConvertFailure<Guid>();
+
+            return Result.Success(target.Id);
+        }
+    }
+
+    /// <summary>Why a project whose workspace was released to Wayd can be neither set up nor taken over.</summary>
+    private static string ReleasedWorkspaceMessage(string workspaceKey) =>
+        $"Workspace {workspaceKey} was released to Wayd, so no connection syncs it. It can be neither taken over nor set up again.";
 
     private async Task<Result<AzureDevOpsConnectionDetailsDto>> GetValidConnectionDetailsForWorkProcess(Guid connectionId, Guid workProcessExternalId, CancellationToken cancellationToken)
     {

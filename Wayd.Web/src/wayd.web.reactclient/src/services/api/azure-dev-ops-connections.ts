@@ -7,6 +7,7 @@
 import type {
   AzdoConnectionTeamMappingsRequest,
   AzureDevOpsConnectionsGetConnectionTeamsParams,
+  AzureDevOpsExistingWorkspaceDto,
   AzureDevOpsWorkspaceTeamDto,
   InitWorkspaceIntegrationRequest,
   SetAzureDevOpsWorkspaceSyncRequest,
@@ -80,6 +81,56 @@ export const azureDevOpsConnectionsInitWorkspaceIntegration = async (id: string,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(initWorkspaceIntegrationRequest)
+  }
+);}
+
+
+export const getAzureDevOpsConnectionsGetExistingWorkspacesUrl = (id: string,) => {
+
+
+
+
+  return `/api/app-integrations/connections/azure-devops/${encodeURIComponent(String(id))}/existing-workspaces`
+}
+
+/**
+ * Lists the projects the connection has not set up whose Wayd workspace an earlier connection to the same organization created, each with the connection that holds it now. A managed one is taken over rather than set up again.
+ * @summary Get the connection's projects that already have a Wayd workspace.
+ */
+export const azureDevOpsConnectionsGetExistingWorkspaces = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<AzureDevOpsExistingWorkspaceDto[]> => {
+
+  return apiFetch<AzureDevOpsExistingWorkspaceDto[]>(getAzureDevOpsConnectionsGetExistingWorkspacesUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+export const getAzureDevOpsConnectionsTakeOverWorkspaceUrl = (id: string,
+    workspaceExternalId: string,) => {
+
+
+
+
+  return `/api/app-integrations/connections/azure-devops/${encodeURIComponent(String(id))}/workspaces/${encodeURIComponent(String(workspaceExternalId))}/take-over`
+}
+
+/**
+ * Links the connection to the Wayd workspace an earlier connection to the same organization synced for the project, and removes it from that connection, in one step. The workspace keeps its id, key and work items, and the next sync carries on from where the earlier connection stopped. The project's work process is set up first when the connection does not have it yet.
+ * @summary Take over an Azure DevOps project's Wayd workspace from an earlier connection.
+ */
+export const azureDevOpsConnectionsTakeOverWorkspace = async (id: string,
+    workspaceExternalId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getAzureDevOpsConnectionsTakeOverWorkspaceUrl(id,workspaceExternalId),
+  {
+    ...options,
+    method: 'POST'
+
+
   }
 );}
 

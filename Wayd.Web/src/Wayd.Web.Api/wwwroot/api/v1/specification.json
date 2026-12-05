@@ -51826,6 +51826,107 @@
         ]
       }
     },
+    "/api/app-integrations/connections/azure-devops/{id}/existing-workspaces": {
+      "get": {
+        "tags": [
+          "AzureDevOpsConnections"
+        ],
+        "summary": "Get the connection's projects that already have a Wayd workspace.",
+        "description": "Lists the projects the connection has not set up whose Wayd workspace an earlier connection to the same organization created, each with the connection that holds it now. A managed one is taken over rather than set up again.",
+        "operationId": "AzureDevOpsConnections_GetExistingWorkspaces",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AzureDevOpsExistingWorkspaceDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/app-integrations/connections/azure-devops/{id}/workspaces/{workspaceExternalId}/take-over": {
+      "post": {
+        "tags": [
+          "AzureDevOpsConnections"
+        ],
+        "summary": "Take over an Azure DevOps project's Wayd workspace from an earlier connection.",
+        "description": "Links the connection to the Wayd workspace an earlier connection to the same organization synced for the project, and removes it from that connection, in one step. The workspace keeps its id, key and work items, and the next sync carries on from where the earlier connection stopped. The project's work process is set up first when the connection does not have it yet.",
+        "operationId": "AzureDevOpsConnections_TakeOverWorkspace",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "workspaceExternalId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
     "/api/app-integrations/connections/azure-devops/{id}/workspaces/{workspaceExternalId}/sync": {
       "put": {
         "tags": [
@@ -59064,6 +59165,57 @@
           }
         ]
       },
+      "AzureDevOpsExistingWorkspaceDto": {
+        "required": [
+          "workspaceKey",
+          "workspaceName",
+          "workspaceExternalId",
+          "workspaceId",
+          "ownership"
+        ],
+        "type": "object",
+        "properties": {
+          "workspaceExternalId": {
+            "type": "string",
+            "description": "The project's id in Azure DevOps.",
+            "format": "uuid"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "The Wayd workspace's id.",
+            "format": "uuid"
+          },
+          "workspaceKey": {
+            "type": "string",
+            "description": "The Wayd workspace's key, which a take over keeps."
+          },
+          "workspaceName": {
+            "type": "string",
+            "description": "The Wayd workspace's name."
+          },
+          "ownership": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Ownership"
+              }
+            ],
+            "description": "Managed while a sync writes the workspace, and only then can it be taken over; Owned once an admin has\nreleased it to Wayd."
+          },
+          "heldBy": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AzureDevOpsWorkspaceHolderDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The connection that holds the workspace now, or null when none does."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A project the connection lists but has not set up, which already has a Wayd workspace from an earlier connection\nto the same organization. A managed one is taken over rather than set up again."
+      },
       "AzureDevOpsTeamConfigurationDto": {
         "required": [
           "workspaceTeams"
@@ -59150,6 +59302,29 @@
           }
         },
         "additionalProperties": false
+      },
+      "AzureDevOpsWorkspaceHolderDto": {
+        "required": [
+          "id",
+          "name",
+          "isDeleted"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isDeleted": {
+            "type": "boolean",
+            "description": "Whether the connection was deleted; it no longer syncs the workspace."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A connection that holds a Wayd workspace."
       },
       "AzureDevOpsWorkspaceTeamDto": {
         "required": [

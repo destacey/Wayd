@@ -120,7 +120,17 @@ public sealed class SyncAzureDevOpsConnectionConfigurationCommandHandler(IAppInt
             return LogAndReturnFailure(syncTeamsResult);
         }
 
-        await _appIntegrationDbContext.SaveChangesAsync(cancellationToken);
+        // Another write to the connection since it was read, such as a take over of one of its workspaces, wins:
+        // saving this stale configuration over it would undo that change.
+        try
+        {
+            await _appIntegrationDbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            _logger.LogWarning("Azure DevOps connection {ConnectionId} changed while its projects were being refreshed; the refresh was not saved.", connection.Id);
+            return Result.Failure("The connection changed while its projects were being refreshed. Refresh them again.");
+        }
 
         // Detect and handle workspace process changes
         await UpdateWorkspaceProcessAssignments(connection, workspaceProcessesBefore, cancellationToken);

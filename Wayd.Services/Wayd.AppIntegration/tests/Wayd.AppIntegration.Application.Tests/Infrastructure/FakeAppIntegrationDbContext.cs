@@ -68,9 +68,21 @@ public class FakeAppIntegrationDbContext : IAppIntegrationDbContext, IDisposable
     /// </summary>
     public int SaveChangesCallCount { get; private set; }
 
+    /// <summary>
+    /// When set, the next save throws it instead of saving, as a real context does when, say, another write to
+    /// a row with a row version committed first.
+    /// </summary>
+    public Exception? SaveChangesException { get; set; }
+
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         SaveChangesCallCount++;
+
+        if (SaveChangesException is { } exception)
+        {
+            SaveChangesException = null;
+            throw exception;
+        }
 
         // Return the total number of entities as a simple success indicator
         var count = _connections.Count + _azureDevOpsBoardsConnections.Count + _employees.Count +

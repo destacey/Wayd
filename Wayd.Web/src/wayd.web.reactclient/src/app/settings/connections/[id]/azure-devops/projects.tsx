@@ -3,10 +3,12 @@
 import useAuth from '@/src/components/contexts/auth'
 import { useMessage } from '@/src/components/contexts/messaging'
 import {
+  AzureDevOpsExistingWorkspaceDto,
   AzureDevOpsWorkProcessDto,
   AzureDevOpsWorkspaceDto,
 } from '@/src/services/api/wayd.schemas'
 import {
+  useGetAzdoExistingWorkspacesQuery,
   useSetAzdoWorkspaceSyncMutation,
   useSyncAzdoConnectionOrganizationMutation,
 } from '@/src/store/features/app-integration/azdo-integration-api'
@@ -29,6 +31,7 @@ import { useContext, useState } from 'react'
 import { AzdoConnectionContext } from './connection-context'
 import InitWorkspaceIntegrationForm from './init-workspace-integration-form'
 import MapAzdoWorkspaceTeamsForm from './map-workspace-teams-form'
+import TakeOverWorkspaceForm from './take-over-workspace-form'
 
 const { Text } = Typography
 
@@ -42,6 +45,8 @@ interface AzdoProjectsProps {
 interface ProjectRow {
   project: AzureDevOpsWorkspaceDto
   process: AzureDevOpsWorkProcessDto | undefined
+  /** The Wayd workspace an earlier connection created for the project, when it is not set up here. */
+  existing: AzureDevOpsExistingWorkspaceDto | undefined
 }
 
 /**
@@ -64,6 +69,9 @@ const AzdoProjects = ({
   const messageApi = useMessage()
 
   const [setUpProject, setSetUpProject] = useState<ProjectRow | null>(null)
+  const [takeOverProject, setTakeOverProject] = useState<ProjectRow | null>(
+    null,
+  )
   const [teamsProject, setTeamsProject] =
     useState<AzureDevOpsWorkspaceDto | null>(null)
   // The requested sync state of each project whose switch was just flipped, held until the
@@ -73,6 +81,16 @@ const AzdoProjects = ({
   const [setWorkspaceSync] = useSetAzdoWorkspaceSyncMutation()
   const [refreshProjects, { isLoading: isRefreshing }] =
     useSyncAzdoConnectionOrganizationMutation()
+  const {
+    data: existingWorkspaces,
+    isLoading: isCheckingExisting,
+    isError: existingCheckFailed,
+    refetch: recheckExisting,
+  } = useGetAzdoExistingWorkspacesQuery(azdoConnection?.connectionId ?? '', {
+    skip: !azdoConnection,
+  })
+  // Until the check answers, a project not set up here may already be in Wayd, where Set Up is refused.
+  const existingKnown = !!existingWorkspaces
 
   const refresh = async () => {
     if (!azdoConnection) return
@@ -92,6 +110,11 @@ const AzdoProjects = ({
       process: workProcesses.find(
         (p) => p.externalId === project.workProcessId,
       ),
+      existing: project.integrationState
+        ? undefined
+        : existingWorkspaces?.find(
+            (w) => w.workspaceExternalId === project.externalId,
+          ),
     }))
     .sort((a, b) => caseInsensitiveCompare(a.project.name, b.project.name))
 
@@ -166,7 +189,24 @@ const AzdoProjects = ({
     {
       title: 'Sync',
       key: 'sync',
-      render: (_, { project }) => {
+      render: (_, { project, existing }) => {
+        if (existing) {
+          const holder = existing.heldBy
+            ? `${existing.heldBy.name}${existing.heldBy.isDeleted ? ' (deleted)' : ''}`
+            : undefined
+          return (
+            <Flex vertical align="start" gap={2}>
+              <Tag>In Wayd as {existing.workspaceKey}</Tag>
+              <Text type="secondary">
+                {existing.ownership === 'Owned'
+                  ? 'Released to Wayd, so no connection can sync it again'
+                  : holder
+                    ? `Held by ${holder}`
+                    : 'Held by no connection'}
+              </Text>
+            </Flex>
+          )
+        }
         if (!project.integrationState) return <Tag>Not set up</Tag>
         return project.integrationState.isActive ? (
           <Tag color="success">Syncing</Tag>
@@ -180,13 +220,27 @@ const AzdoProjects = ({
       key: 'actions',
       align: 'right',
       render: (_, row) => {
-        const { project } = row
-        if (!project.integrationState) {
+        const { project, existing } = row
+        if (existing) {
+          if (existing.ownership === 'Owned') return null
           return (
             <Button
               size="small"
               type="primary"
               disabled={!canUpdate}
+              onClick={() => setTakeOverProject(row)}
+            >
+              Take Over
+            </Button>
+          )
+        }
+        if (!project.integrationState) {
+          return (
+            <Button
+              size="small"
+              type="primary"
+              loading={isCheckingExisting}
+              disabled={!canUpdate || !existingKnown}
               onClick={() => setSetUpProject(row)}
             >
               Set Up
@@ -260,6 +314,19 @@ const AzdoProjects = ({
           />
         )
       )}
+      {existingCheckFailed && (
+        <Alert
+          type="error"
+          showIcon
+          title="Could not check which projects are already in Wayd."
+          description="Projects can be set up or taken over once the check succeeds."
+          action={
+            <Button size="small" onClick={() => recheckExisting()}>
+              Retry
+            </Button>
+          }
+        />
+      )}
       <Table<ProjectRow>
         size="small"
         rowKey={(row) => row.project.externalId}
@@ -280,6 +347,15 @@ const AzdoProjects = ({
           }
           onFormSave={() => setSetUpProject(null)}
           onFormCancel={() => setSetUpProject(null)}
+        />
+      )}
+      {takeOverProject?.existing && azdoConnection && (
+        <TakeOverWorkspaceForm
+          connectionId={azdoConnection.connectionId}
+          projectName={takeOverProject.project.name}
+          existing={takeOverProject.existing}
+          onFormSave={() => setTakeOverProject(null)}
+          onFormCancel={() => setTakeOverProject(null)}
         />
       )}
       {teamsProject && azdoConnection && (

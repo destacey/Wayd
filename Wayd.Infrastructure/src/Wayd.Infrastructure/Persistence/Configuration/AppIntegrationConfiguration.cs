@@ -46,6 +46,10 @@ public class ConnectionConfig : IEntityTypeConfiguration<Connection>
         builder.Property(c => c.IsActive);
         builder.Property(c => c.IsValidConfiguration);
 
+        // A connection's configuration is one column written whole, so of two writes racing on one connection (a
+        // workspace take over and a sync refreshing the holder's projects) the later would silently undo the earlier.
+        builder.Property<byte[]>("RowVersion").IsRowVersion();
+
         //// SystemId is only for ISyncableConnection types (kept nullable for backwards compatibility)
         //builder.Property<string>("SystemId")
         //    .HasColumnType("varchar")

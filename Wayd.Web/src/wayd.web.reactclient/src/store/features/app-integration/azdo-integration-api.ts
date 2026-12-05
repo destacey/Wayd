@@ -1,16 +1,20 @@
 import {
   AzdoConnectionTeamMappingsRequest,
+  AzureDevOpsExistingWorkspaceDto,
   AzureDevOpsWorkspaceTeamDto,
   InitWorkspaceIntegrationRequest,
   TestAzureDevOpsConnectionRequest,
 } from '@/src/services/api/wayd.schemas'
 import { apiSlice } from '../apiSlice'
+import { fromApi, unlessRefused } from '../from-api'
 import {
   azureDevOpsConnectionsGetConnectionTeams,
+  azureDevOpsConnectionsGetExistingWorkspaces,
   azureDevOpsConnectionsInitWorkspaceIntegration,
   azureDevOpsConnectionsMapConnectionTeams,
   azureDevOpsConnectionsSetWorkspaceSync,
   azureDevOpsConnectionsSyncOrganizationConfiguration,
+  azureDevOpsConnectionsTakeOverWorkspace,
   azureDevOpsConnectionsTestConfig,
 } from '@/src/services/api/azure-dev-ops-connections'
 import { QueryTags } from '../query-tags'
@@ -24,6 +28,11 @@ export interface SetAzdoWorkspaceSyncRequest {
   connectionId: string
   workspaceExternalId: string
   isEnabled: boolean
+}
+
+export interface TakeOverAzdoWorkspaceRequest {
+  connectionId: string
+  workspaceExternalId: string
 }
 
 export const azdoIntegrationApi = apiSlice.injectEndpoints({
@@ -98,6 +107,39 @@ export const azdoIntegrationApi = apiSlice.injectEndpoints({
       },
     }),
 
+    // Tagged with the connection's detail so refreshing projects, setting one up or taking one over refetches it.
+    getAzdoExistingWorkspaces: builder.query<
+      AzureDevOpsExistingWorkspaceDto[],
+      string
+    >({
+      queryFn: (connectionId) =>
+        fromApi(() =>
+          azureDevOpsConnectionsGetExistingWorkspaces(connectionId),
+        ),
+      providesTags: (result, error, arg) => [
+        { type: QueryTags.AzdoConnectionDetail, id: arg },
+      ],
+    }),
+
+    takeOverAzdoWorkspace: builder.mutation<void, TakeOverAzdoWorkspaceRequest>(
+      {
+        queryFn: (request) =>
+          fromApi(() =>
+            azureDevOpsConnectionsTakeOverWorkspace(
+              request.connectionId,
+              request.workspaceExternalId,
+            ),
+          ),
+        // Every cached connection, not only this one: the take over also changes whichever connections held
+        // the workspace, and the request does not name them.
+        invalidatesTags: unlessRefused([
+          QueryTags.AzdoConnectionDetail,
+          QueryTags.ConnectionDetail,
+          QueryTags.Connection,
+        ]),
+      },
+    ),
+
     getAzdoConnectionTeams: builder.query<
       AzureDevOpsWorkspaceTeamDto[],
       GetAzdoConnectionTeamsRequest
@@ -165,6 +207,8 @@ export const {
   useSyncAzdoConnectionOrganizationMutation,
   useSetAzdoWorkspaceSyncMutation,
   useInitAzdoConnectionWorkspaceMutation,
+  useGetAzdoExistingWorkspacesQuery,
+  useTakeOverAzdoWorkspaceMutation,
   useGetAzdoConnectionTeamsQuery,
   useMapAzdoConnectionTeamsMutation,
   useTestAzdoConfigurationMutation,

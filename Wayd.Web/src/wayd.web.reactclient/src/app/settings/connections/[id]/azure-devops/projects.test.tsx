@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import {
+  AzureDevOpsExistingWorkspaceDto,
   AzureDevOpsWorkProcessDto,
   AzureDevOpsWorkspaceDto,
 } from '@/src/services/api/wayd.schemas'
@@ -12,6 +13,9 @@ const mockError = vi.fn()
 const mockSetWorkspaceSync = vi.fn()
 const mockRefreshProjects = vi.fn()
 const mockSetUpFormProps = vi.fn()
+const mockTakeOverFormProps = vi.fn()
+const mockExistingWorkspacesQuery = vi.fn()
+const mockRecheckExisting = vi.fn()
 
 vi.mock('@/src/components/contexts/auth', () => ({
   default: () => ({ hasPermissionClaim: mockHasPermissionClaim }),
@@ -27,7 +31,16 @@ vi.mock('@/src/store/features/app-integration/azdo-integration-api', () => ({
     mockRefreshProjects,
     { isLoading: false },
   ],
+  useGetAzdoExistingWorkspacesQuery: () => ({
+    isLoading: false,
+    isError: false,
+    refetch: mockRecheckExisting,
+    ...mockExistingWorkspacesQuery(),
+  }),
 }))
+
+const existingWorkspacesAre = (data: AzureDevOpsExistingWorkspaceDto[]) =>
+  mockExistingWorkspacesQuery.mockReturnValue({ data })
 
 // The dialogs are covered on their own; here only what the tab hands them is under test.
 vi.mock('./init-workspace-integration-form', () => ({
@@ -38,6 +51,12 @@ vi.mock('./init-workspace-integration-form', () => ({
 }))
 vi.mock('./map-workspace-teams-form', () => ({
   default: () => null,
+}))
+vi.mock('./take-over-workspace-form', () => ({
+  default: (props: unknown) => {
+    mockTakeOverFormProps(props)
+    return null
+  },
 }))
 
 const agile: AzureDevOpsWorkProcessDto = {
@@ -62,6 +81,19 @@ const project = (
     syncState === 'not-set-up'
       ? undefined
       : { internalId: `wayd-${name}`, isActive: syncState === 'syncing' },
+})
+
+const existingWorkspace = (
+  name: string,
+  overrides: Partial<AzureDevOpsExistingWorkspaceDto> = {},
+): AzureDevOpsExistingWorkspaceDto => ({
+  workspaceExternalId: `project-${name}`,
+  workspaceId: `wayd-${name}`,
+  workspaceKey: name.toUpperCase(),
+  workspaceName: name,
+  ownership: 'Managed',
+  heldBy: { id: 'connection-old', name: 'Old Connection', isDeleted: true },
+  ...overrides,
 })
 
 const reloadConnectionData = vi.fn()
@@ -92,7 +124,120 @@ describe('AzdoProjects', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockHasPermissionClaim.mockReturnValue(true)
+    existingWorkspacesAre([])
     reloadConnectionData.mockResolvedValue(undefined)
+  })
+
+  it('offers Take Over for a project an earlier connection synced', () => {
+    // Arrange
+    existingWorkspacesAre([existingWorkspace('Data')])
+
+    // Act
+    renderProjects([project('Data', scrum, 'not-set-up')])
+    fireEvent.click(
+      within(rowOf('Data')).getByRole('button', { name: 'Take Over' }),
+    )
+
+    // Assert
+    expect(
+      within(rowOf('Data')).getByText('In Wayd as DATA'),
+    ).toBeInTheDocument()
+    expect(
+      within(rowOf('Data')).getByText('Held by Old Connection (deleted)'),
+    ).toBeInTheDocument()
+    expect(
+      within(rowOf('Data')).queryByRole('button', { name: 'Set Up' }),
+    ).not.toBeInTheDocument()
+    expect(mockTakeOverFormProps).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        connectionId: 'connection-1',
+        projectName: 'Data',
+        existing: existingWorkspace('Data'),
+      }),
+    )
+  })
+
+  it('explains that a workspace released to Wayd can be neither taken over nor set up', () => {
+    // Arrange
+    existingWorkspacesAre([
+      existingWorkspace('Data', { ownership: 'Owned', heldBy: undefined }),
+    ])
+
+    // Act
+    renderProjects([project('Data', scrum, 'not-set-up')])
+
+    // Assert
+    expect(
+      within(rowOf('Data')).getByText(
+        'Released to Wayd, so no connection can sync it again',
+      ),
+    ).toBeInTheDocument()
+    expect(within(rowOf('Data')).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('disables Take Over without update permission', () => {
+    // Arrange
+    mockHasPermissionClaim.mockReturnValue(false)
+    existingWorkspacesAre([existingWorkspace('Data')])
+
+    // Act
+    renderProjects([project('Data', scrum, 'not-set-up')])
+
+    // Assert
+    expect(
+      within(rowOf('Data')).getByRole('button', { name: 'Take Over' }),
+    ).toBeDisabled()
+  })
+
+  it('holds Set Up while it checks which projects are already in Wayd', () => {
+    // Arrange
+    mockExistingWorkspacesQuery.mockReturnValue({
+      data: undefined,
+      isLoading: true,
+    })
+
+    // Act
+    renderProjects([project('Data', scrum, 'not-set-up')])
+
+    // Assert
+    expect(
+      within(rowOf('Data')).getByRole('button', { name: /Set Up/ }),
+    ).toBeDisabled()
+  })
+
+  it('reports a failed check, holds Set Up, and retries on request', () => {
+    // Arrange
+    mockExistingWorkspacesQuery.mockReturnValue({
+      data: undefined,
+      isError: true,
+    })
+    renderProjects([project('Data', scrum, 'not-set-up')])
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    // Assert
+    expect(
+      screen.getByText('Could not check which projects are already in Wayd.'),
+    ).toBeInTheDocument()
+    expect(
+      within(rowOf('Data')).getByRole('button', { name: 'Set Up' }),
+    ).toBeDisabled()
+    expect(mockRecheckExisting).toHaveBeenCalled()
+  })
+
+  it('ignores an existing workspace for a project set up here', () => {
+    // Arrange
+    existingWorkspacesAre([existingWorkspace('Mobile')])
+
+    // Act
+    renderProjects([project('Mobile', agile, 'syncing')])
+
+    // Assert
+    expect(within(rowOf('Mobile')).getByText('Syncing')).toBeInTheDocument()
+    expect(
+      within(rowOf('Mobile')).queryByRole('button', { name: 'Take Over' }),
+    ).not.toBeInTheDocument()
   })
 
   it('shows each project with its process and sync state', () => {

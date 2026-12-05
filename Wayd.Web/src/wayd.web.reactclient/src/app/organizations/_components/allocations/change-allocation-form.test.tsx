@@ -6,18 +6,33 @@ import ChangeAllocationForm, {
   fieldForError,
 } from './change-allocation-form'
 import { asCalendarDate } from '@/src/utils/calendar-date'
+import type { ApiResponseError } from '@/src/services/api-response-error'
+import type { UseModalFormOptions } from '@/src/hooks'
+import { formErrorFeedback } from '@/src/utils'
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: vi.fn(), success: vi.fn() }),
-}))
+// Only the toasts the component shows; the rest of the message API is unused.
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    useMessage: (() => ({
+      error: vi.fn(),
+      success: vi.fn(),
+    })) as unknown as typeof import('@/src/components/contexts/messaging').useMessage,
+  }),
+)
 
 let formInstance: FormInstance | undefined
+let captured: UseModalFormOptions<Record<string, unknown>> | undefined
 
 // The form instance is real — antd's Form binds to it, and a stub breaks on render.
 vi.mock(import('@/src/hooks'), async () => {
   const { Form } = await vi.importActual<typeof import('antd')>('antd')
   return {
-    useModalForm: () => {
+    useModalForm: <TValues,>(options: UseModalFormOptions<TValues>) => {
+      captured = options as unknown as UseModalFormOptions<
+        Record<string, unknown>
+      >
       const [form] = Form.useForm()
       formInstance = form
       return {
@@ -32,21 +47,58 @@ vi.mock(import('@/src/hooks'), async () => {
   }
 })
 
-vi.mock('@/src/store/features/organizations/team-api', () => ({
-  useGetTeamOptionsQuery: () => ({ data: [] }),
-}))
+// Option lists as data only; the rest of each query result is unused.
+vi.mock(
+  import('@/src/store/features/organizations/team-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    useGetTeamOptionsQuery: (() => ({
+      data: [],
+    })) as unknown as typeof import('@/src/store/features/organizations/team-api').useGetTeamOptionsQuery,
+  }),
+)
 
-vi.mock('@/src/store/features/organization/team-member-roles-api', () => ({
-  useGetTeamMemberRolesQuery: () => ({ data: [] }),
-}))
+// Roles as data only; the rest of the query result is unused.
+vi.mock(
+  import('@/src/store/features/organization/team-member-roles-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    useGetTeamMemberRolesQuery: (() => ({
+      data: [],
+    })) as unknown as typeof import('@/src/store/features/organization/team-member-roles-api').useGetTeamMemberRolesQuery,
+  }),
+)
 
-vi.mock('@/src/store/features/organizations/employee-api', () => ({
-  useGetEmployeeOptionsQuery: () => ({ data: [] }),
-}))
+// Employee options as data only; the rest of the query result is unused.
+vi.mock(
+  import('@/src/store/features/organizations/employee-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    useGetEmployeeOptionsQuery: (() => ({
+      data: [],
+    })) as unknown as typeof import('@/src/store/features/organizations/employee-api').useGetEmployeeOptionsQuery,
+  }),
+)
 
-vi.mock('@/src/store/features/organization/employee-allocations-api', () => ({
-  useChangeEmployeeAllocationsMutation: () => [vi.fn()],
-}))
+const mockChange = vi.fn()
+// The mutation trigger only; its result state is unused.
+vi.mock(
+  import('@/src/store/features/organization/employee-allocations-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    useChangeEmployeeAllocationsMutation: (() => [
+      mockChange,
+    ]) as unknown as typeof import('@/src/store/features/organization/employee-allocations-api').useChangeEmployeeAllocationsMutation,
+  }),
+)
+
+const invalid: ApiResponseError = {
+  kind: 'api-response',
+  status: 422,
+  url: '/api/organization/employees/employee-1/allocations',
+  headers: {},
+  errors: { 'changes[1].percent': ['The percent must be at most 100.'] },
+}
 
 /** The End field's errors once the given values are validated. */
 const endErrors = async (values: Record<string, unknown>) => {
@@ -269,5 +321,45 @@ describe('ChangeAllocationForm', () => {
 
     // Assert
     expect(errors).toEqual(['The end cannot be before the start.'])
+  })
+})
+
+describe('submitting', () => {
+  it('throws what the mutation failed with, leaving the message to the hook', async () => {
+    // Arrange
+    mockChange.mockResolvedValue({ error: invalid })
+    renderForm()
+
+    // Act
+    const result = captured!.onSubmit(
+      {
+        teamId: 'team-1',
+        start: dayjs(asCalendarDate('2027-01-01')),
+        percent: 120,
+      },
+      // The form never reads the form instance it is handed.
+      {} as FormInstance,
+    )
+
+    // Assert
+    await expect(result).rejects.toBe(invalid)
+  })
+
+  it("places a change's error on the field that set it", () => {
+    // Arrange
+    renderForm()
+
+    // Act
+    const { fields } = formErrorFeedback(invalid, 'Failed.', {
+      fieldFor: captured!.fieldFor,
+    })
+
+    // Assert
+    expect(fields).toEqual([
+      expect.objectContaining({
+        name: 'percent',
+        errors: ['The percent must be at most 100.'],
+      }),
+    ])
   })
 })

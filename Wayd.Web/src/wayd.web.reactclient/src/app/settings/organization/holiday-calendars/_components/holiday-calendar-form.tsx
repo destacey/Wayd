@@ -7,7 +7,6 @@ import {
   useCreateHolidayCalendarMutation,
   useUpdateHolidayCalendarMutation,
 } from '@/src/store/features/organization/holiday-calendars-api'
-import { isApiError, toFormErrors, type ApiError } from '@/src/utils'
 import { Form, Input, Modal } from 'antd'
 import { useEffect, useRef } from 'react'
 
@@ -46,40 +45,26 @@ const HolidayCalendarForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<FormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          const description = values.description || undefined
-          if (isEdit) {
-            const response = await updateCalendar({
-              id: calendar.id,
-              name: values.name,
-              description,
-            })
-            if (response.error) throw response.error
-            messageApi.success('Holiday calendar updated.')
-          } else {
-            const response = await createCalendar({
-              name: values.name,
-              description,
-            })
-            if (response.error) throw response.error
-            created.current = response.data
-            messageApi.success('Holiday calendar created.')
-          }
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while saving the holiday calendar.',
-            )
-          }
-          return false
+      onSubmit: async (values) => {
+        const description = values.description || undefined
+        if (isEdit) {
+          const response = await updateCalendar({
+            id: calendar.id,
+            name: values.name,
+            description,
+          })
+          if (response.error) throw response.error
+          messageApi.success('Holiday calendar updated.')
+        } else {
+          const response = await createCalendar({
+            name: values.name,
+            description,
+          })
+          if (response.error) throw response.error
+          created.current = response.data
+          messageApi.success('Holiday calendar created.')
         }
+        return true
       },
       onComplete: () => onFormComplete(created.current),
       onCancel: onFormCancel,

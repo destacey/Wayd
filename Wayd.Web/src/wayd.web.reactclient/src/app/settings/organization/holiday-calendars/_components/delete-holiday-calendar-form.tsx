@@ -2,9 +2,8 @@
 
 import { useMessage } from '@/src/components/contexts/messaging'
 import { useDeleteHolidayCalendarMutation } from '@/src/store/features/organization/holiday-calendars-api'
-import { isApiError, type ApiError } from '@/src/utils'
+import { useConfirmModal } from '@/src/hooks'
 import { Alert, Modal } from 'antd'
-import { useState } from 'react'
 
 export interface DeleteHolidayCalendarFormProps {
   calendar: { id: string; name: string }
@@ -19,35 +18,29 @@ const DeleteHolidayCalendarForm = ({
 }: DeleteHolidayCalendarFormProps) => {
   const messageApi = useMessage()
   const [deleteCalendar] = useDeleteHolidayCalendarMutation()
-  const [isDeleting, setIsDeleting] = useState(false)
 
-  const handleOk = async () => {
-    setIsDeleting(true)
-    try {
+  const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
+    onSubmit: async () => {
       const response = await deleteCalendar(calendar.id)
       if (response.error) throw response.error
       messageApi.success(`Holiday calendar "${calendar.name}" deleted.`)
-      onFormComplete()
-    } catch (error) {
-      const apiError: ApiError = isApiError(error) ? error : {}
-      messageApi.error(
-        apiError.detail ??
-          'An error occurred while deleting the holiday calendar.',
-      )
-    } finally {
-      setIsDeleting(false)
-    }
-  }
+      return true
+    },
+    onComplete: onFormComplete,
+    onCancel: onFormCancel,
+    errorMessage: 'An error occurred while deleting the holiday calendar.',
+    permission: 'Permissions.HolidayCalendars.Delete',
+  })
 
   return (
     <Modal
       title="Delete Holiday Calendar"
-      open={true}
+      open={isOpen}
       onOk={handleOk}
       okText="Delete"
       okType="danger"
-      confirmLoading={isDeleting}
-      onCancel={onFormCancel}
+      confirmLoading={isSaving}
+      onCancel={handleCancel}
       keyboard={false}
       destroyOnHidden
     >

@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { CreateTeamFormValues } from '../types'
 import { useCreateTeamMutation } from '@/src/store/features/organizations/team-api'
 import { useMessage } from '@/src/components/contexts/messaging'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
+import { formErrorFeedback } from '@/src/utils'
 import { MarkdownEditor } from '@/src/components/common/markdown'
 
 const { Item } = Form
@@ -32,14 +32,13 @@ export const ModalCreateTeamForm = ({ open, onClose }: ModalCreateTeamFormProps)
 
   useEffect(() => {
     if (error) {
-      console.error(error)
-      const apiError: ApiError = isApiError(error) ? error : {}
-      if (apiError.status === 422 && apiError.errors) {
-        form.setFields(toFormErrors(apiError.errors))
-        messageApi.error('Correct the validation error(s) to continue.')
-      } else {
-        messageApi.error(apiError.detail ?? 'An unexpected error occurred while saving.')
-      }
+      const { fields, message } = formErrorFeedback(
+        error,
+        'An unexpected error occurred while saving.',
+        { fieldNames: form.getFieldsError().map((field) => field.name) },
+      )
+      if (fields.length > 0) form.setFields(fields)
+      messageApi.error(message)
     }
   }, [error, form, messageApi])
 
@@ -52,8 +51,8 @@ export const ModalCreateTeamForm = ({ open, onClose }: ModalCreateTeamFormProps)
         reset()
         onClose(true)
       }
-    } catch (errorInfo) {
-      console.error(errorInfo)
+    } catch {
+      // validateFields rejected: the invalid fields show why.
     }
   }
 

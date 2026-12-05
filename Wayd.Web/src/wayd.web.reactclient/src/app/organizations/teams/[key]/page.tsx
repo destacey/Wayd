@@ -7,6 +7,7 @@ import RisksGrid, {
 } from '@/src/components/common/planning/risks-grid'
 import { useDocumentTitle } from '@/src/hooks/use-document-title'
 import { useFeatureFlag } from '@/src/hooks'
+import { toApiResponseError } from '@/src/utils/problem-details'
 import { KpiSubjectTypes } from '@/src/store/features/common/kpis-api'
 import { TeamThroughputForecastReport } from '@/src/components/common/forecasting'
 import useAuth from '@/src/components/contexts/auth'
@@ -200,7 +201,7 @@ const TeamDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     error,
     refetch: refetchTeam,
   } = useGetTeamDetailsQuery(teamKey)
-  const teamNotFound = (error as any)?.status === 404
+  const teamNotFound = toApiResponseError(error)?.status === 404
   const pathname = usePathname()
   const router = useRouter()
   const isScrumTeam = team?.operatingModel?.methodology === Methodology.Scrum

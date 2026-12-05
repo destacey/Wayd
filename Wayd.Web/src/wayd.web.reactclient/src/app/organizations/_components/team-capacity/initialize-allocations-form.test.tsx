@@ -1,7 +1,18 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ApiResponseError } from '@/src/services/api-response-error'
 import InitializeAllocationsForm from './initialize-allocations-form'
 import { asCalendarDate } from '@/src/utils/calendar-date'
+
+/** A response the API refused, as a generated function throws it. */
+const refused = (
+  problem: Pick<ApiResponseError, 'status' | 'detail' | 'errors'>,
+): ApiResponseError => ({
+  kind: 'api-response',
+  url: '/api/organization/employees/e-1/allocations',
+  headers: {},
+  ...problem,
+})
 
 // Mock window.getComputedStyle for Ant Design Modal
 Object.defineProperty(window, 'getComputedStyle', {
@@ -179,24 +190,26 @@ describe('InitializeAllocationsForm', () => {
   })
 
   it('stays open on the people it failed for, with the reason, and retries only them', async () => {
+    // Arrange
     mockChangeAllocations
       .mockResolvedValueOnce({
-        error: {
+        error: refused({
           status: 400,
           detail: 'The employee would be 120% allocated.',
-        },
+        }),
       })
       .mockResolvedValue({ data: undefined })
     const onFormComplete = vi.fn()
     renderForm(onFormComplete)
 
-    // The form's state changes after the awaited saves, which only render
-    // when the click runs inside act.
+    // Act — the form's state changes after the awaited saves, which only
+    // render when the click runs inside act.
     const save = await screen.findByRole('button', { name: 'Save' })
     await act(async () => {
       fireEvent.click(save)
     })
 
+    // Assert
     expect(
       await screen.findByText(
         'Ada Lovelace: The employee would be 120% allocated.',
@@ -206,13 +219,48 @@ describe('InitializeAllocationsForm', () => {
     expect(mockChangeAllocations).toHaveBeenCalledTimes(2)
     expect(screen.queryByText('Grace Hopper')).not.toBeInTheDocument()
 
+    // Act — save again
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     })
 
+    // Assert — only the person it failed for is sent
     await waitFor(() => expect(onFormComplete).toHaveBeenCalledTimes(1))
     expect(mockChangeAllocations).toHaveBeenCalledTimes(3)
     expect(mockChangeAllocations.mock.calls[2][0].employeeId).toBe('e-1')
+  })
+
+  it.each([
+    [
+      "a 422's messages",
+      refused({
+        status: 422,
+        errors: {
+          'changes[0].percent': ['The percent must be at most 100.'],
+        },
+      }),
+      'Ada Lovelace: The percent must be at most 100.',
+    ],
+    [
+      'the fallback for a 500',
+      refused({ status: 500, detail: 'DbUpdateException' }),
+      'Ada Lovelace: The allocation could not be saved.',
+    ],
+  ])('shows %s beside the person', async (_, error, shown) => {
+    // Arrange
+    mockChangeAllocations
+      .mockResolvedValueOnce({ error })
+      .mockResolvedValue({ data: undefined })
+    renderForm()
+    const save = await screen.findByRole('button', { name: 'Save' })
+
+    // Act
+    await act(async () => {
+      fireEvent.click(save)
+    })
+
+    // Assert
+    expect(await screen.findByText(shown)).toBeInTheDocument()
   })
 
   it('ends a row the day before time the team already has, and says so', async () => {

@@ -3,18 +3,33 @@ import type { FormInstance } from 'antd'
 import dayjs from 'dayjs'
 import MoveAllocationForm, { fieldForError } from './move-allocation-form'
 import { asCalendarDate } from '@/src/utils/calendar-date'
+import type { ApiResponseError } from '@/src/services/api-response-error'
+import type { UseModalFormOptions } from '@/src/hooks'
+import { formErrorFeedback } from '@/src/utils'
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: vi.fn(), success: vi.fn() }),
-}))
+// Only the toasts the component shows; the rest of the message API is unused.
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    useMessage: (() => ({
+      error: vi.fn(),
+      success: vi.fn(),
+    })) as unknown as typeof import('@/src/components/contexts/messaging').useMessage,
+  }),
+)
 
 let formInstance: FormInstance | undefined
+let captured: UseModalFormOptions<Record<string, unknown>> | undefined
 
 // The form instance is real — antd's Form binds to it, and a stub breaks on render.
 vi.mock(import('@/src/hooks'), async () => {
   const { Form } = await vi.importActual<typeof import('antd')>('antd')
   return {
-    useModalForm: () => {
+    useModalForm: <TValues,>(options: UseModalFormOptions<TValues>) => {
+      captured = options as unknown as UseModalFormOptions<
+        Record<string, unknown>
+      >
       const [form] = Form.useForm()
       formInstance = form
       return {
@@ -29,17 +44,47 @@ vi.mock(import('@/src/hooks'), async () => {
   }
 })
 
-vi.mock('@/src/store/features/organizations/team-api', () => ({
-  useGetTeamOptionsQuery: () => ({ data: [] }),
-}))
+// Option lists as data only; the rest of each query result is unused.
+vi.mock(
+  import('@/src/store/features/organizations/team-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    useGetTeamOptionsQuery: (() => ({
+      data: [],
+    })) as unknown as typeof import('@/src/store/features/organizations/team-api').useGetTeamOptionsQuery,
+  }),
+)
 
-vi.mock('@/src/store/features/organization/team-member-roles-api', () => ({
-  useGetTeamMemberRolesQuery: () => ({ data: [] }),
-}))
+// Roles as data only; the rest of the query result is unused.
+vi.mock(
+  import('@/src/store/features/organization/team-member-roles-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    useGetTeamMemberRolesQuery: (() => ({
+      data: [],
+    })) as unknown as typeof import('@/src/store/features/organization/team-member-roles-api').useGetTeamMemberRolesQuery,
+  }),
+)
 
-vi.mock('@/src/store/features/organization/employee-allocations-api', () => ({
-  useMoveEmployeeAllocationMutation: () => [vi.fn()],
-}))
+const mockMove = vi.fn()
+// The mutation trigger only; its result state is unused.
+vi.mock(
+  import('@/src/store/features/organization/employee-allocations-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    useMoveEmployeeAllocationMutation: (() => [
+      mockMove,
+    ]) as unknown as typeof import('@/src/store/features/organization/employee-allocations-api').useMoveEmployeeAllocationMutation,
+  }),
+)
+
+const invalid: ApiResponseError = {
+  kind: 'api-response',
+  status: 422,
+  url: '/api/organization/employees/employee-1/allocations/move',
+  headers: {},
+  errors: { FromTeamId: ['The employee has no allocation to this team.'] },
+}
 
 /** The End field's errors once the given values are validated. */
 const endErrors = async (values: Record<string, unknown>) => {
@@ -101,5 +146,70 @@ describe('MoveAllocationForm', () => {
 
     // Assert
     expect(errors).toEqual([])
+  })
+})
+
+describe('submitting', () => {
+  it('throws what the mutation failed with, leaving the message to the hook', async () => {
+    // Arrange
+    mockMove.mockResolvedValue({ error: invalid })
+    render(
+      <MoveAllocationForm
+        employeeId="employee-1"
+        allocations={[
+          {
+            id: 'allocation-1',
+            team: { id: 'team-1', key: 1, name: 'Cards', code: 'CARDS' },
+            role: { id: 'role-1', key: 1, name: 'Engineer' },
+            start: asCalendarDate('2027-01-01'),
+            percent: 50,
+            canManage: true,
+          } as never,
+        ]}
+        onFormComplete={() => {}}
+        onFormCancel={() => {}}
+      />,
+    )
+
+    // Act
+    const result = captured!.onSubmit(
+      {
+        from: 0,
+        toTeamId: 'team-2',
+        start: dayjs(asCalendarDate('2027-02-01')),
+        percent: 50,
+      },
+      // The form never reads the form instance it is handed.
+      {} as FormInstance,
+    )
+
+    // Assert
+    await expect(result).rejects.toBe(invalid)
+    expect(mockMove).toHaveBeenCalledWith(
+      expect.objectContaining({
+        request: expect.objectContaining({
+          fromTeamId: 'team-1',
+          fromRoleId: 'role-1',
+        }),
+      }),
+    )
+  })
+
+  it('places a source team error on the From field', () => {
+    // Arrange
+    renderForm()
+
+    // Act
+    const { fields } = formErrorFeedback(invalid, 'Failed.', {
+      fieldFor: captured!.fieldFor,
+    })
+
+    // Assert
+    expect(fields).toEqual([
+      expect.objectContaining({
+        name: 'from',
+        errors: ['The employee has no allocation to this team.'],
+      }),
+    ])
   })
 })

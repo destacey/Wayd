@@ -3,8 +3,8 @@
 import { Checkbox, Modal } from 'antd'
 import { useState } from 'react'
 import { useMessage } from '@/src/components/contexts/messaging'
-import { useFeatureFlag } from '@/src/hooks'
-import { isApiError, todayCalendarDate, type ApiError } from '@/src/utils'
+import { useConfirmModal, useFeatureFlag } from '@/src/hooks'
+import { todayCalendarDate } from '@/src/utils'
 import {
   TeamMemberDto,
   useRemoveTeamMemberMutation,
@@ -28,7 +28,6 @@ const RemoveTeamMemberForm = ({ teamId, teamType, member, onFormComplete, onForm
   const [removeTeamMember] = useRemoveTeamMemberMutation()
   const [removeTeamOfTeamsMember] = useRemoveTeamOfTeamsMemberMutation()
   const removeMember = teamType === 'Team' ? removeTeamMember : removeTeamOfTeamsMember
-  const [isRemoving, setIsRemoving] = useState(false)
 
   // Membership and allocation are separate, so removing a member leaves their
   // time on the team in place unless it is ended here too.
@@ -48,9 +47,8 @@ const RemoveTeamMemberForm = ({ teamId, teamType, member, onFormComplete, onForm
   )
   const canEndAllocation = capacityEnabled && openAllocations.length > 0
 
-  const handleOk = async () => {
-    setIsRemoving(true)
-    try {
+  const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
+    onSubmit: async () => {
       // Before the removal: changing a team's allocations needs membership of
       // it, which someone removing themselves no longer has afterwards.
       if (canEndAllocation && endAllocation) {
@@ -72,24 +70,23 @@ const RemoveTeamMemberForm = ({ teamId, teamType, member, onFormComplete, onForm
       const response = await removeMember({ teamId, employeeId: member.employee.id })
       if (response.error) throw response.error
       messageApi.success(`${member.employee.name} removed from team.`)
-      onFormComplete()
-    } catch (error) {
-      const apiError: ApiError = isApiError(error) ? error : {}
-      messageApi.error(apiError.detail ?? 'Failed to remove team member.')
-    } finally {
-      setIsRemoving(false)
-    }
-  }
+      return true
+    },
+    onComplete: onFormComplete,
+    onCancel: onFormCancel,
+    errorMessage: 'Failed to remove team member.',
+    permission: 'Permissions.Teams.Update',
+  })
 
   return (
     <Modal
       title="Remove Team Member"
-      open={true}
+      open={isOpen}
       onOk={handleOk}
       okText="Remove"
       okType="danger"
-      confirmLoading={isRemoving}
-      onCancel={onFormCancel}
+      confirmLoading={isSaving}
+      onCancel={handleCancel}
       keyboard={false}
       destroyOnHidden
     >

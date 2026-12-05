@@ -2,7 +2,6 @@
 
 import { useMessage } from '@/src/components/contexts/messaging'
 import { useCreateTeamMemberRoleMutation } from '@/src/store/features/organization/team-member-roles-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Form, Input, Modal, Switch } from 'antd'
 import { useFeatureFlag, useModalForm } from '@/src/hooks'
 
@@ -32,29 +31,15 @@ const CreateTeamMemberRoleForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<FormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          const response = await createTeamMemberRole({
-            name: values.name,
-            description: values.description || undefined,
-            countsTowardDeliveryCapacity: values.countsTowardDeliveryCapacity,
-          })
-          if (response.error) throw response.error
-          messageApi.success('Team member role created successfully.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while creating the team member role.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values) => {
+        const response = await createTeamMemberRole({
+          name: values.name,
+          description: values.description || undefined,
+          countsTowardDeliveryCapacity: values.countsTowardDeliveryCapacity,
+        })
+        if (response.error) throw response.error
+        messageApi.success('Team member role created successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

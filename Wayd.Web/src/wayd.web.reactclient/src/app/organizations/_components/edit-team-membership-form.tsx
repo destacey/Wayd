@@ -8,10 +8,7 @@ import {
   UpdateTeamMembershipRequest,
 } from '@/src/services/api/wayd.schemas'
 import {
-  toFormErrors,
-  isApiError,
   parseCalendarDate,
-  type ApiError,
 } from '@/src/utils'
 import { useUpdateTeamMembershipMutation } from '@/src/store/features/organizations/team-api'
 import { TeamTypeName } from '../types'
@@ -64,26 +61,11 @@ const EditTeamMembershipForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<UpdateTeamMembershipFormValues>({
-      onSubmit: async (values: UpdateTeamMembershipFormValues, form) => {
-        try {
-          const request = mapToRequestValues(values, membership, teamType)
-          await updateTeamMembership(request).unwrap()
-          messageApi.success('Successfully updated team membership.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An unexpected error occurred while updating the team membership.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values: UpdateTeamMembershipFormValues) => {
+        const request = mapToRequestValues(values, membership, teamType)
+        await updateTeamMembership(request).unwrap()
+        messageApi.success('Successfully updated team membership.')
+        return true
       },
       onComplete: onFormSave,
       onCancel: onFormCancel,

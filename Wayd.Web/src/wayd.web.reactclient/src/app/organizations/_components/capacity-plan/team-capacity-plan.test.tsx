@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { TeamCapacityPlanDto } from '@/src/services/api/wayd.schemas'
+import type { ApiResponseError } from '@/src/services/api-response-error'
 import TeamCapacityPlan from './team-capacity-plan'
 import { asCalendarDate } from '@/src/utils/calendar-date'
 
@@ -26,11 +27,12 @@ vi.mock('@/src/components/contexts/messaging', () => ({
 }))
 
 let mockPlan: TeamCapacityPlanDto | undefined
+let mockPlanError: unknown
 const mockPlanArgs = vi.fn()
 vi.mock('@/src/store/features/organization/team-capacity-api', () => ({
   useGetTeamCapacityPlanQuery: (arg: unknown) => {
     mockPlanArgs(arg)
-    return { currentData: mockPlan, isFetching: false, error: undefined }
+    return { currentData: mockPlan, isFetching: false, error: mockPlanError }
   },
 }))
 
@@ -147,6 +149,7 @@ describe('TeamCapacityPlan', () => {
     vi.clearAllMocks()
     mockPermissions = ['Permissions.Teams.Update']
     mockPlan = plan()
+    mockPlanError = undefined
     mockMembers = [{ employee: { id: 'member-1' } }]
     mockChangeAllocations.mockResolvedValue({ data: undefined })
   })
@@ -232,11 +235,19 @@ describe('TeamCapacityPlan', () => {
   })
 
   it('keeps the edits of a person whose changes were refused, with why', async () => {
+    // Arrange
     mockChangeAllocations.mockResolvedValue({
-      error: { detail: 'The employee would be 120% allocated on Feb 1, 2027.' },
+      error: {
+        kind: 'api-response',
+        status: 400,
+        url: '/api/organization/employees/e-1/allocations',
+        headers: {},
+        detail: 'The employee would be 120% allocated on Feb 1, 2027.',
+      } satisfies ApiResponseError,
     })
     renderPlan()
 
+    // Act
     await userEvent.click(screen.getByRole('button', { name: 'Edit Plan' }))
     const firstWeek = screen.getByRole('spinbutton', {
       name: /Week of Feb 1 – Feb 7/,
@@ -246,6 +257,7 @@ describe('TeamCapacityPlan', () => {
     // The save's updates land after its awaits, which only act flushes here.
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
+    // Assert
     expect(
       await screen.findByText(
         'Ada Lovelace: The employee would be 120% allocated on Feb 1, 2027.',
@@ -253,6 +265,82 @@ describe('TeamCapacityPlan', () => {
     ).toBeInTheDocument()
     expect(firstWeek).toHaveValue('100')
     expect(mockSuccess).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [
+      "a 422's messages",
+      {
+        kind: 'api-response',
+        status: 422,
+        url: '/api/organization/teams/team-1/capacity-plan',
+        headers: {},
+        detail: 'See the errors property for details.',
+        errors: { To: ['The date range cannot be longer than 731 days.'] },
+      } satisfies ApiResponseError,
+      'The date range cannot be longer than 731 days.',
+    ],
+    [
+      "a 400's detail",
+      {
+        kind: 'api-response',
+        status: 400,
+        url: '/api/organization/teams/team-1/capacity-plan',
+        headers: {},
+        detail: 'The team is not active on these dates.',
+      } satisfies ApiResponseError,
+      'The team is not active on these dates.',
+    ],
+  ])('says why the plan could not be loaded: %s', (_, error, shown) => {
+    // Arrange
+    mockPlan = undefined
+    mockPlanError = error
+
+    // Act
+    renderPlan()
+
+    // Assert
+    expect(
+      screen.getByText(
+        "The team's capacity could not be loaded for these dates.",
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByText(shown)).toBeInTheDocument()
+    expect(
+      screen.queryByText('See the errors property for details.'),
+    ).not.toBeInTheDocument()
+  })
+
+  it("keeps a server error's detail out of the reason", async () => {
+    // Arrange
+    mockChangeAllocations.mockResolvedValue({
+      error: {
+        kind: 'api-response',
+        status: 500,
+        url: '/api/organization/employees/e-1/allocations',
+        headers: {},
+        detail: 'NullReferenceException',
+      } satisfies ApiResponseError,
+    })
+    renderPlan()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Plan' }))
+    const firstWeek = screen.getByRole('spinbutton', {
+      name: /Week of Feb 1 – Feb 7/,
+    })
+    await userEvent.clear(firstWeek)
+    await userEvent.type(firstWeek, '100')
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    // Assert
+    expect(
+      await screen.findByText(
+        'Ada Lovelace: The changes could not be saved.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/NullReferenceException/)).not.toBeInTheDocument()
   })
 
   it('ends a new allocation with the plan for a non-member and leaves a member open-ended', async () => {

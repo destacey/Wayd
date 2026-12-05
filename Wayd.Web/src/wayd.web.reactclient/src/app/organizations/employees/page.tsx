@@ -14,6 +14,7 @@ import {
 import { authorizePage } from '@/src/components/hoc'
 import { useGetEmployeesQuery } from '@/src/store/features/organizations/employee-api'
 import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 import { EmployeeListDto } from '@/src/services/api/wayd.schemas'
 
 const EmployeeListPage = () => {
@@ -31,8 +32,7 @@ const EmployeeListPage = () => {
 
   useEffect(() => {
     if (error) {
-      console.error(error)
-      messageApi.error('Failed to load employees.')
+      messageApi.error(apiErrorMessage(error, 'Failed to load employees.'))
     }
   }, [error, messageApi])
 

@@ -2,6 +2,7 @@
 
 import { DatePicker, Form, InputNumber, Modal, Segmented, Select } from 'antd'
 import type { Dayjs } from 'dayjs'
+import { useRef } from 'react'
 import { useMessage } from '@/src/components/contexts/messaging'
 import { useModalForm } from '@/src/hooks'
 import { TimeAwayReason } from '@/src/services/api/wayd.schemas'
@@ -9,8 +10,7 @@ import {
   CalendarDate,
   parseCalendarDate,
   toCalendarDate,
-  toFormErrors,
-  toApiError,
+  type ToFormErrorsOptions,
 } from '@/src/utils'
 import {
   EmployeeTimeAwayEntryDto,
@@ -83,42 +83,29 @@ const TimeAwayForm = ({
   const { data: reasons } = useGetTimeAwayReasonsQuery()
   const [recordTimeAway] = useRecordEmployeeTimeAwayMutation()
   const [changeTimeAway] = useChangeEmployeeTimeAwayMutation()
+  // Where a share error belongs depends on the duration that was submitted.
+  const submittedFieldFor = useRef<ToFormErrorsOptions['fieldFor']>(undefined)
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<TimeAwayFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          const request = timeAwayRequestFor(values, workingDayHours)
-          const response = timeAway
-            ? await changeTimeAway({
-                employeeId,
-                timeAwayId: timeAway.id,
-                request,
-              })
-            : await recordTimeAway({ employeeId, request })
-          if (response.error) throw response.error
-          messageApi.success('Time away saved.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(
-              toFormErrors(apiError.errors, {
-                fieldFor: fieldForError(values.duration),
-              }),
-            )
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ?? 'Failed to save the time away.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values) => {
+        submittedFieldFor.current = fieldForError(values.duration)
+        const request = timeAwayRequestFor(values, workingDayHours)
+        const response = timeAway
+          ? await changeTimeAway({
+              employeeId,
+              timeAwayId: timeAway.id,
+              request,
+            })
+          : await recordTimeAway({ employeeId, request })
+        if (response.error) throw response.error
+        messageApi.success('Time away saved.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
       errorMessage: 'Failed to save the time away.',
+      fieldFor: (key) => submittedFieldFor.current?.(key),
     })
 
   const duration = Form.useWatch('duration', form)

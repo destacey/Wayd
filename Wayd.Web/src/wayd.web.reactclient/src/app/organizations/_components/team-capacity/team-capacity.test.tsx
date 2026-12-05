@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { calendarDaysBetween, todayCalendarDate } from '@/src/utils'
+import type { ApiResponseError } from '@/src/services/api-response-error'
 import TeamCapacity from './team-capacity'
 import { asCalendarDate } from '@/src/utils/calendar-date'
 
@@ -362,15 +363,22 @@ describe('TeamCapacity', () => {
   })
 
   it('shows the reason and no stale rows when the range fails to load', () => {
+    // Arrange
     mockStaleCapacity = capacity()
     mockCapacity = undefined
     mockError = {
-      status: 400,
-      detail: 'The date range cannot be longer than 731 days.',
-    }
+      kind: 'api-response',
+      status: 422,
+      url: '/api/organization/teams/team-1/capacity',
+      headers: {},
+      detail: 'See the errors property for details.',
+      errors: { To: ['The date range cannot be longer than 731 days.'] },
+    } satisfies ApiResponseError
 
+    // Act
     renderSection()
 
+    // Assert
     expect(
       screen.getByText('The date range cannot be longer than 731 days.'),
     ).toBeInTheDocument()
@@ -552,11 +560,21 @@ describe('TeamCapacity', () => {
     })
 
     it('shows the reason when the rollup fails to load', () => {
+      // Arrange
       mockRollup = undefined
-      mockRollupError = { detail: 'The date range is too long.' }
+      mockRollupError = {
+        kind: 'api-response',
+        status: 422,
+        url: '/api/organization/teams-of-teams/team-1/capacity/rollup',
+        headers: {},
+        detail: 'See the errors property for details.',
+        errors: { To: ['The date range is too long.'] },
+      } satisfies ApiResponseError
 
+      // Act
       renderTeamOfTeamsSection()
 
+      // Assert
       expect(
         screen.getByText('The date range is too long.'),
       ).toBeInTheDocument()

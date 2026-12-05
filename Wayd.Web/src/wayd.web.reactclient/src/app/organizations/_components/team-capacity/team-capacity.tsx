@@ -18,7 +18,7 @@ import type { ColumnDef } from '@/src/components/common/wayd-grid-core'
 import useAuth from '@/src/components/contexts/auth'
 import {
   formatCalendarDate,
-  isApiError,
+  formErrorFeedback,
   parseCalendarDate,
   toCalendarDate,
   calendarDateInZone,
@@ -329,7 +329,11 @@ const TeamCapacity = ({ team, teamType, cadence, timeZone }: Props) => {
           showIcon
           className={styles.notice}
           title="The team's capacity could not be loaded for this date range."
-          description={isApiError(loadError) ? loadError.detail : undefined}
+          description={
+            // A range the API rejects is a 422, whose messages say why.
+            formErrorFeedback(loadError, '', { fieldNames: [] }).message ||
+            undefined
+          }
         />
       ) : (
         <>

@@ -11,6 +11,7 @@ import {
 } from './backlog-health-formatting'
 import { BacklogHealthReportView } from './backlog-health-report'
 import { asCalendarDate } from '@/src/utils/calendar-date'
+import type { ApiResponseError } from '@/src/services/api-response-error'
 
 // The grid is covered by its own suite; here only which rows reach it matters.
 vi.mock('./backlog-health-grid', () => ({
@@ -170,30 +171,39 @@ describe('BacklogHealthReportView', () => {
   })
 
   it('shows why thresholds were rejected and offers a way back to the defaults', () => {
+    // Arrange
     const onReset = vi.fn()
+
+    // Act
     render(
       <BacklogHealthReportView
         isLoading={false}
-        error={{
-          status: 422,
-          errors: {
-            'Thresholds.UnhealthyPercent': [
-              'The Unhealthy percent must not be below the At Risk percent.',
-            ],
-          },
-        }}
+        error={
+          {
+            kind: 'api-response',
+            status: 422,
+            url: '/api/organization/teams/team-1/backlog-health',
+            headers: {},
+            errors: {
+              'Thresholds.UnhealthyPercent': [
+                'The Unhealthy percent must not be below the At Risk percent.',
+              ],
+            },
+          } satisfies ApiResponseError
+        }
         refetch={vi.fn()}
         settings={null}
         onReset={onReset}
       />,
     )
+    fireEvent.click(screen.getByRole('button', { name: 'Reset to defaults' }))
 
+    // Assert
     expect(
       screen.getByText(
         'The Unhealthy percent must not be below the At Risk percent.',
       ),
     ).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Reset to defaults' }))
     expect(onReset).toHaveBeenCalled()
   })
 

@@ -9,10 +9,7 @@ import {
   SizingMethod,
 } from '@/src/services/api/wayd.schemas'
 import {
-  toFormErrors,
-  isApiError,
   sizingMethodOptions,
-  type ApiError,
 } from '@/src/utils'
 import {
   useGetOperatingModelDefaultsQuery,
@@ -85,26 +82,11 @@ const SetTeamOperatingModelForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<SetTeamOperatingModelFormValues>({
-      onSubmit: async (values: SetTeamOperatingModelFormValues, form) => {
-        try {
-          const request = mapToRequestValues(values)
-          await setOperatingModel({ teamId, request }).unwrap()
-          messageApi.success('Successfully set operating model.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An unexpected error occurred while setting the operating model.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values: SetTeamOperatingModelFormValues) => {
+        const request = mapToRequestValues(values)
+        await setOperatingModel({ teamId, request }).unwrap()
+        messageApi.success('Successfully set operating model.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

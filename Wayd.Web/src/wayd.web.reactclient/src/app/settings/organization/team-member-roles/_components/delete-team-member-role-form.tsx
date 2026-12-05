@@ -3,9 +3,8 @@
 import { useMessage } from '@/src/components/contexts/messaging'
 import { TeamMemberRoleDto } from '@/src/services/api/wayd.schemas'
 import { useDeleteTeamMemberRoleMutation } from '@/src/store/features/organization/team-member-roles-api'
-import { isApiError, type ApiError } from '@/src/utils'
+import { useConfirmModal } from '@/src/hooks'
 import { Alert, Modal } from 'antd'
-import { useState } from 'react'
 
 export interface DeleteTeamMemberRoleFormProps {
   role: TeamMemberRoleDto
@@ -20,34 +19,29 @@ const DeleteTeamMemberRoleForm = ({
 }: DeleteTeamMemberRoleFormProps) => {
   const messageApi = useMessage()
   const [deleteTeamMemberRole] = useDeleteTeamMemberRoleMutation()
-  const [isDeleting, setIsDeleting] = useState(false)
 
-  const handleOk = async () => {
-    setIsDeleting(true)
-    try {
+  const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
+    onSubmit: async () => {
       const response = await deleteTeamMemberRole(role.id)
       if (response.error) throw response.error
       messageApi.success(`Team member role "${role.name}" deleted.`)
-      onFormComplete()
-    } catch (error) {
-      const apiError: ApiError = isApiError(error) ? error : {}
-      messageApi.error(
-        apiError.detail ?? 'An error occurred while deleting the team member role.',
-      )
-    } finally {
-      setIsDeleting(false)
-    }
-  }
+      return true
+    },
+    onComplete: onFormComplete,
+    onCancel: onFormCancel,
+    errorMessage: 'An error occurred while deleting the team member role.',
+    permission: 'Permissions.TeamMemberRoles.Delete',
+  })
 
   return (
     <Modal
       title="Delete Team Member Role"
-      open={true}
+      open={isOpen}
       onOk={handleOk}
       okText="Delete"
       okType="danger"
-      confirmLoading={isDeleting}
-      onCancel={onFormCancel}
+      confirmLoading={isSaving}
+      onCancel={handleCancel}
       keyboard={false}
       destroyOnHidden
     >

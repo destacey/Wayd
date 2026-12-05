@@ -16,6 +16,7 @@ import {
   DependencyAnalysisReportView,
 } from './dependency-analysis-report'
 import { toInstant } from '@/src/utils/instant'
+import type { ApiResponseError } from '@/src/services/api-response-error'
 
 vi.mock('@/src/store/features/organizations/team-api', () => ({
   useGetTeamDependencyAnalysisQuery: vi.fn(),
@@ -378,7 +379,20 @@ describe('DependencyAnalysisReportView', () => {
     // Arrange
     const user = userEvent.setup()
     const refetch = vi.fn()
-    render(view(undefined, true, { status: 500 }, julyToSeptember, refetch))
+    render(
+      view(
+        undefined,
+        true,
+        {
+          kind: 'api-response',
+          status: 500,
+          url: '/api/organization/teams/team-1/dependency-analysis',
+          headers: {},
+        } satisfies ApiResponseError,
+        julyToSeptember,
+        refetch,
+      ),
+    )
 
     // Act
     await user.click(screen.getByRole('button', { name: 'Retry' }))
@@ -390,10 +404,13 @@ describe('DependencyAnalysisReportView', () => {
   it("shows the API's validation messages when the request is rejected", () => {
     // Act
     renderView(undefined, true, {
+      kind: 'api-response',
       status: 422,
+      url: '/api/organization/teams/team-1/dependency-analysis',
+      headers: {},
       title: 'Validation failed',
       errors: { '': ['The date range must be at most 731 days.'] },
-    })
+    } satisfies ApiResponseError)
 
     // Assert
     expect(

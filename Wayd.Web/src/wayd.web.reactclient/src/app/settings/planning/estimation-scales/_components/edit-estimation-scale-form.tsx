@@ -9,7 +9,6 @@ import {
   useGetEstimationScaleQuery,
   useUpdateEstimationScaleMutation,
 } from '@/src/store/features/planning/estimation-scales-api'
-import { toFormErrors, toApiError } from '@/src/utils'
 import { Form, Input, Modal } from 'antd'
 import { useEffect } from 'react'
 import { useModalForm } from '@/src/hooks'
@@ -45,41 +44,25 @@ const EditEstimationScaleForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditEstimationScaleFormValues>({
-      onSubmit: async (values: EditEstimationScaleFormValues, form) => {
-        try {
-          const request: UpdateEstimationScaleRequest = {
-            id: estimationScaleId,
-            name: values.name,
-            description: values.description,
-            values: values.values,
-          }
-          const response = await updateEstimationScale(request)
-          if (response.error) {
-            throw response.error
-          }
-          messageApi.success('Estimation scale updated successfully.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors, {
-              fieldFor: estimationScaleValueErrorFieldFor,
-            })
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while updating the estimation scale. Please try again.',
-            )
-          }
-          return false
+      onSubmit: async (values: EditEstimationScaleFormValues) => {
+        const request: UpdateEstimationScaleRequest = {
+          id: estimationScaleId,
+          name: values.name,
+          description: values.description,
+          values: values.values,
         }
+        const response = await updateEstimationScale(request)
+        if (response.error) {
+          throw response.error
+        }
+        messageApi.success('Estimation scale updated successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
       errorMessage:
         'An error occurred while updating the estimation scale. Please try again.',
+      fieldFor: estimationScaleValueErrorFieldFor,
       permission: 'Permissions.EstimationScales.Update',
     })
 

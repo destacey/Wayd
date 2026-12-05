@@ -4,6 +4,7 @@ import useAuth from '@/src/components/contexts/auth'
 import { useMessage } from '@/src/components/contexts/messaging'
 import { EstimationScaleDto } from '@/src/services/api/wayd.schemas'
 import { useSetEstimationScaleActiveStatusMutation } from '@/src/store/features/planning/estimation-scales-api'
+import { apiErrorMessage } from '@/src/utils'
 import type { ItemType } from 'antd/es/menu/interface'
 import { ReactNode, useState } from 'react'
 import DeleteEstimationScaleForm from './delete-estimation-scale-form'
@@ -80,9 +81,11 @@ export const useEstimationScaleActions = ({
       onChanged()
     } catch (error) {
       messageApi.error(
-        'An error occurred while updating the estimation scale status.',
+        apiErrorMessage(
+          error,
+          'An error occurred while updating the estimation scale status.',
+        ),
       )
-      console.error(error)
     }
   }
 

@@ -26,7 +26,7 @@ import {
   useEstimationScaleActions,
 } from './_components'
 import { useMessage } from '@/src/components/contexts/messaging'
-import { isApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 
 const EstimationScalesPage = () => {
   useDocumentTitle('Planning - Estimation Scales')
@@ -72,10 +72,11 @@ const EstimationScalesPage = () => {
   useEffect(() => {
     if (error) {
       messageApi.error(
-        (isApiError(error) ? error.detail : undefined) ??
+        apiErrorMessage(
+          error,
           'An error occurred while loading estimation scales',
+        ),
       )
-      console.error(error)
     }
   }, [error, messageApi])
 

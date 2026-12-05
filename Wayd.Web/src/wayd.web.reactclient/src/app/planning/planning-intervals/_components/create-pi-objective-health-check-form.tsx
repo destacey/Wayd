@@ -6,7 +6,6 @@ import { useMemo } from 'react'
 import { useModalForm } from '@/src/hooks'
 import { useGetHealthStatusesQuery } from '@/src/store/features/common/health-checks-api'
 import { useCreateObjectiveHealthCheckMutation } from '@/src/store/features/planning/pi-objective-health-checks-api'
-import { toFormErrors } from '@/src/utils'
 import { useMessage } from '@/src/components/contexts/messaging'
 import { MarkdownEditor } from '@/src/components/common/markdown'
 import { toInstant } from '@/src/utils/instant'
@@ -57,7 +56,7 @@ const CreateHealthCheckForm = ({
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<CreateHealthCheckFormValues>({
       permission: 'Permissions.PlanningIntervalObjectives.Manage',
-      onSubmit: async (values, form) => {
+      onSubmit: async (values) => {
         const response = await createHealthCheck({
           planningIntervalId,
           objectiveId,
@@ -68,30 +67,15 @@ const CreateHealthCheckForm = ({
             note: values.note,
           },
         })
-
-        if ('error' in response && response.error) {
-          const error = response.error as {
-            status?: number
-            errors?: Record<string, string[]>
-            detail?: string
-          }
-          if (error.status === 422 && error.errors) {
-            form.setFields(toFormErrors(error.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              error.detail ??
-                'An error occurred while creating the health check. Please try again.',
-            )
-          }
-          return false
-        }
+        if (response.error) throw response.error
 
         messageApi.success('Health check created.')
         return true
       },
       onComplete: onFormCreate,
       onCancel: onFormCancel,
+      errorMessage:
+        'An error occurred while creating the health check. Please try again.',
     })
 
   return (

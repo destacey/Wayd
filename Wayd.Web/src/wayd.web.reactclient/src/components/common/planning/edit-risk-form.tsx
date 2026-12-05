@@ -15,7 +15,6 @@ import {
   RiskDetailsDto,
   UpdateRiskRequest,
 } from '@/src/services/api/wayd.schemas'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import dayjs, { type Dayjs } from 'dayjs'
 import { MarkdownEditor } from '../markdown'
 import {
@@ -89,26 +88,15 @@ const EditRiskForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditRiskFormValues>({
-      onSubmit: async (values: EditRiskFormValues, form) => {
-        try {
-          const request = mapToRequestValues(values)
-          const response = await updateRisk({ request, cacheKey: riskKey })
+      onSubmit: async (values: EditRiskFormValues) => {
+        const request = mapToRequestValues(values)
+        const response = await updateRisk({ request, cacheKey: riskKey })
 
-          if (response.error) {
-            throw response.error
-          }
-
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-          } else {
-            throw error
-          }
-          return false
+        if (response.error) {
+          throw response.error
         }
+
+        return true
       },
       onComplete: onFormSave,
       onCancel: onFormCancel,

@@ -6,7 +6,6 @@ import {
   EstimationScaleValueRequest,
 } from '@/src/services/api/wayd.schemas'
 import { useCreateEstimationScaleMutation } from '@/src/store/features/planning/estimation-scales-api'
-import { toFormErrors, toApiError } from '@/src/utils'
 import { Form, Input, Modal } from 'antd'
 import { useModalForm } from '@/src/hooks'
 import EstimationScaleValuesField, {
@@ -38,40 +37,24 @@ const CreateEstimationScaleForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<CreateEstimationScaleFormValues>({
-      onSubmit: async (values: CreateEstimationScaleFormValues, form) => {
-        try {
-          const request: CreateEstimationScaleRequest = {
-            name: values.name,
-            description: values.description,
-            values: values.values,
-          }
-          const response = await createEstimationScale(request)
-          if (response.error) {
-            throw response.error
-          }
-          messageApi.success('Estimation scale created successfully.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors, {
-              fieldFor: estimationScaleValueErrorFieldFor,
-            })
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while creating the estimation scale. Please try again.',
-            )
-          }
-          return false
+      onSubmit: async (values: CreateEstimationScaleFormValues) => {
+        const request: CreateEstimationScaleRequest = {
+          name: values.name,
+          description: values.description,
+          values: values.values,
         }
+        const response = await createEstimationScale(request)
+        if (response.error) {
+          throw response.error
+        }
+        messageApi.success('Estimation scale created successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
       errorMessage:
         'An error occurred while creating the estimation scale. Please try again.',
+      fieldFor: estimationScaleValueErrorFieldFor,
       permission: 'Permissions.EstimationScales.Create',
     })
 

@@ -75,6 +75,8 @@ const SetPortfolioScoringModelForm = ({
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
+      errorMessage:
+        'An error occurred while updating the scoring model. Please try again.',
       permission: 'Permissions.ProjectPortfolios.Update',
     })
 

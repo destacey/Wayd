@@ -6,6 +6,7 @@ import workProcessReducer from './features/work-management/work-process-slice'
 import workspaceReducer from './features/work-management/workspace-slice'
 import workTypeReducer from './features/work-management/work-type-slice'
 import { apiSlice } from './features/apiSlice'
+import { isSerializableOrError } from './features/from-api'
 
 export const store = configureStore({
   reducer: {
@@ -17,7 +18,9 @@ export const store = configureStore({
     [apiSlice.reducerPath]: apiSlice.reducer,
   },
   middleware: (getDefaultMiddleware) =>
-    getDefaultMiddleware().concat(apiSlice.middleware),
+    getDefaultMiddleware({
+      serializableCheck: { isSerializable: isSerializableOrError },
+    }).concat(apiSlice.middleware),
 })
 
 // Tracks window focus and connectivity, without which a query's

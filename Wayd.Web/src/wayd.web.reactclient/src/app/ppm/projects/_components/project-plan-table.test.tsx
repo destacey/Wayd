@@ -117,6 +117,7 @@ vi.mock('./edit-project-stage-form', () => ({
 
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import dayjs from 'dayjs'
+import type { ApiResponseError } from '@/src/services/api-fetch'
 import type { ProjectPlanNodeDto } from '@/src/services/api/wayd.schemas'
 import ProjectPlanTable from './project-plan-table'
 import { asCalendarDate } from '@/src/utils/calendar-date'
@@ -190,6 +191,18 @@ const resolved = (value?: unknown) => ({
   unwrap: () => Promise.resolve(value),
 })
 const rejected = (error: unknown) => ({ unwrap: () => Promise.reject(error) })
+
+/** A refusal as a mutation built on `fromApi` rejects with it. */
+const refused = (
+  status: number,
+  body: Pick<ApiResponseError, 'detail' | 'errors'>,
+): ApiResponseError => ({
+  kind: 'api-response',
+  status,
+  url: '/api/ppm/projects/APOLLO/tasks',
+  headers: {},
+  ...body,
+})
 
 const renderPlan = (
   canManageTasks = true,
@@ -401,13 +414,11 @@ describe('ProjectPlanTable cell editing', () => {
     it('places a 422 field error on the cell it names', async () => {
       // Arrange
       mockPatchTask.mockReturnValue(
-        rejected({
-          status: 422,
-          data: {
-            status: 422,
+        rejected(
+          refused(422, {
             errors: { EstimatedEffortHours: ['Too much effort.'] },
-          },
-        }),
+          }),
+        ),
       )
       renderPlan()
       editText(ROW.t1, 'estimatedEffortHours', '9')
@@ -426,10 +437,7 @@ describe('ProjectPlanTable cell editing', () => {
     it('places a stage’s Status error on its Status cell', async () => {
       // Arrange
       mockPatchStage.mockReturnValue(
-        rejected({
-          status: 422,
-          data: { status: 422, errors: { Status: ['Not allowed.'] } },
-        }),
+        rejected(refused(422, { errors: { Status: ['Not allowed.'] } })),
       )
       renderPlan()
       focus(cellAt(ROW.s1, 'status'))
@@ -628,10 +636,7 @@ describe('ProjectPlanTable cell editing', () => {
     it('places a milestone’s PlannedDate error on its Start cell', async () => {
       // Arrange
       mockPatchTask.mockReturnValue(
-        rejected({
-          status: 422,
-          data: { status: 422, errors: { PlannedDate: ['Too late.'] } },
-        }),
+        rejected(refused(422, { errors: { PlannedDate: ['Too late.'] } })),
       )
       renderPlan()
       editText(ROW.m1, 'name', 'Launch')
@@ -753,7 +758,7 @@ describe('ProjectPlanTable cell editing', () => {
     it('replaces a failed date on the dragged row', async () => {
       // Arrange
       mockPatchTask.mockReturnValueOnce(
-        rejected({ status: 400, data: { detail: 'Not saved.' } }),
+        rejected(refused(400, { detail: 'Not saved.' })),
       )
       renderPlan()
       editDate(ROW.t1, 'plannedEnd', asCalendarDate('2026-03-21'))
@@ -815,7 +820,7 @@ describe('ProjectPlanTable cell editing', () => {
     it('snaps a bar back when the server refuses the drag, and says why', async () => {
       // Arrange
       mockPatchTask.mockReturnValue(
-        rejected({ status: 400, data: { detail: 'Outside the project.' } }),
+        rejected(refused(400, { detail: 'Outside the project.' })),
       )
       renderPlan()
 
@@ -1188,7 +1193,7 @@ describe('ProjectPlanTable cell editing', () => {
     it('reports a move the server refuses', async () => {
       // Arrange
       mockPlaceTask.mockReturnValue(
-        rejected({ status: 400, data: { detail: 'Not allowed.' } }),
+        rejected(refused(400, { detail: 'Not allowed.' })),
       )
       renderPlan()
       focus(cellAt(ROW.m1, 'name'))

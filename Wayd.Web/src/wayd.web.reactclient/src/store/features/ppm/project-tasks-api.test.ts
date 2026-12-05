@@ -2,6 +2,7 @@ import { configureStore } from '@reduxjs/toolkit'
 import type { ApiResponseError } from '@/src/services/api-fetch'
 import { JsonPatchOperationType } from '@/src/services/api/wayd.schemas'
 import { apiSlice } from '../apiSlice'
+import { isSerializableOrError } from '../from-api'
 import { projectTasksApi } from './project-tasks-api'
 
 const patchProjectTask = vi.fn()
@@ -15,7 +16,10 @@ vi.mock(import('@/src/services/api/project-tasks'), async (importOriginal) => ({
 const createStore = () =>
   configureStore({
     reducer: { [apiSlice.reducerPath]: apiSlice.reducer },
-    middleware: (getDefault) => getDefault().concat(apiSlice.middleware),
+    middleware: (getDefault) =>
+      getDefault({
+        serializableCheck: { isSerializable: isSerializableOrError },
+      }).concat(apiSlice.middleware),
   })
 
 const operations = [
@@ -73,13 +77,12 @@ describe('projectTasksApi', () => {
       expect(result.error).toBe(problem)
     })
 
-    it('returns a network failure as thrown', async () => {
+    it('returns a network failure as thrown, which the store accepts', async () => {
       // Arrange
       // fetch rejects with a TypeError when it cannot reach the server.
       const failure = new TypeError('Network Error')
       patchProjectTask.mockRejectedValue(failure)
-      // The test store's serializability check warns about the TypeError.
-      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const consoleError = vi.spyOn(console, 'error')
       const store = createStore()
 
       // Act
@@ -87,6 +90,7 @@ describe('projectTasksApi', () => {
 
       // Assert
       expect(result.error).toBe(failure)
+      expect(consoleError).not.toHaveBeenCalled()
     })
   })
 })

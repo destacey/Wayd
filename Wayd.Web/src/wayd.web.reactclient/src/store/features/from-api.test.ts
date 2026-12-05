@@ -2,7 +2,7 @@ import { configureStore } from '@reduxjs/toolkit'
 import { createApi, fakeBaseQuery } from '@reduxjs/toolkit/query'
 import type { ApiResponseError } from '@/src/services/api-response-error'
 import { markUnreachable } from '@/src/services/request-failures'
-import { fromApi, unlessRefused } from './from-api'
+import { fromApi, isSerializableOrError, unlessRefused } from './from-api'
 
 const refused = (status: number): ApiResponseError => ({
   kind: 'api-response',
@@ -262,5 +262,20 @@ describe('unlessRefused', () => {
     // Assert
     expect(result).toEqual([])
     expect(tags).not.toHaveBeenCalled()
+  })
+})
+
+describe('isSerializableOrError', () => {
+  it.each([
+    ['plain data', { status: 400, detail: 'No.' }, true],
+    ['an Error', new TypeError('Failed to fetch'), true],
+    ['a class instance', new Map(), false],
+    ['a function', () => {}, false],
+  ])('judges %s', (_, value, accepted) => {
+    // Act
+    const result = isSerializableOrError(value)
+
+    // Assert
+    expect(result).toBe(accepted)
   })
 })

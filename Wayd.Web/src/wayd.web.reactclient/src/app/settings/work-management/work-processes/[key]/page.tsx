@@ -22,6 +22,8 @@ import { use, useEffect, useState } from 'react'
 import ChangeWorkProcessIsActiveForm from '../_components/change-work-process-isactive-form'
 import WorkProcessDetailsLoading from './loading'
 import { WorkProcessFacts, WorkProcessSchemes } from './_components'
+import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 
 enum WorkProcessSections {
   Schemes = 'schemes',
@@ -76,9 +78,15 @@ const WorkProcessDetailsPage = (props: {
     exportFilename: `work-process-${workProcess?.key ?? key}-activity`,
   })
 
+  const messageApi = useMessage()
+
   useEffect(() => {
-    error && console.error(error)
-  }, [error])
+    if (error) {
+      messageApi.error(
+        apiErrorMessage(error, 'Failed to load the work process.'),
+      )
+    }
+  }, [error, messageApi])
 
   const actionsMenuItems: ItemType[] = (() => {
     if (!canUpdateWorkProcess || workProcess?.isActive === undefined) return []

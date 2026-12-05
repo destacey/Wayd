@@ -27,6 +27,8 @@ import {
 } from '@dnd-kit/sortable'
 import { useUpdateWorkTypeLevelsOrderMutation } from '@/src/store/features/work-management/work-type-level-api'
 import { WorkTypeTier } from '@/src/components/types'
+import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 
 const { Text } = Typography
 
@@ -45,6 +47,8 @@ const sortOrderedLevels = (levels: WorkTypeLevelDto[]) => {
 }
 
 const WorkTypeTierCard = (props: WorkTypeTierCardProps) => {
+  const messageApi = useMessage()
+
   // Holds the optimistic drag order; re-seeded whenever the levels prop changes
   // (a refetch after create, delete or reorder).
   const [orderedLevels, setOrderedLevels] = useState<WorkTypeLevelDto[]>(() =>
@@ -81,7 +85,7 @@ const WorkTypeTierCard = (props: WorkTypeTierCardProps) => {
 
   const getLevelPosition = (id: string | undefined) => orderedLevels.findIndex((o) => String(o.id) === id)
 
-  const onDragEnd = (event: DragEndEvent) => {
+  const onDragEnd = async (event: DragEndEvent) => {
     if (!canOrder) return
 
     const { active, over } = event
@@ -108,9 +112,17 @@ const WorkTypeTierCard = (props: WorkTypeTierCardProps) => {
       }
     })
 
-    updateLevelsOrder({
-      levels: changedLevelsDictionary,
-    })
+    try {
+      await updateLevelsOrder({
+        levels: changedLevelsDictionary,
+      }).unwrap()
+    } catch (error) {
+      // A refused reorder refetches nothing, so put back the order shown before the drag.
+      setOrderedLevels(orderedLevels)
+      messageApi.error(
+        apiErrorMessage(error, 'Failed to reorder the work type levels.'),
+      )
+    }
   }
 
   return (

@@ -20,6 +20,8 @@ import {
   ControlItemsMenu,
   ControlItemSwitch,
 } from '@/src/components/common/control-items-menu'
+import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 
 const WorkTypesPage = () => {
   useDocumentTitle('Work Management - Work Types')
@@ -49,9 +51,13 @@ const WorkTypesPage = () => {
     'Permissions.WorkTypeLevels.View',
   )
 
+  const messageApi = useMessage()
+
   useEffect(() => {
-    error && console.error(error)
-  }, [error])
+    if (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to load the work types.'))
+    }
+  }, [error, messageApi])
 
   const columns = useMemo<ColumnDef<WorkTypeDto, any>[]>(() => {
     const editWorkTypeButtonClicked = (id: number) => {

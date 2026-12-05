@@ -13,7 +13,7 @@ import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
 import CreateScoringModelForm from './_components/create-scoring-model-form'
 import { useMessage } from '@/src/components/contexts/messaging'
-import { isApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 
 const ScoringModelsPage = () => {
   useDocumentTitle('Settings - Scoring Models')
@@ -37,10 +37,11 @@ const ScoringModelsPage = () => {
   useEffect(() => {
     if (error) {
       messageApi.error(
-        (isApiError(error) ? error.detail : undefined) ??
+        apiErrorMessage(
+          error,
           'An error occurred while loading scoring models',
+        ),
       )
-      console.error(error)
     }
   }, [error, messageApi])
 

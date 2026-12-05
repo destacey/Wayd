@@ -8,7 +8,6 @@ import {
 } from '@/src/store/features/scoring/scoring-models-api'
 import { Modal, Space } from 'antd'
 import { useConfirmModal } from '@/src/hooks'
-import { isApiError, type ApiError } from '@/src/utils'
 
 export enum ScoringModelStateAction {
   Activate = 'Activate',
@@ -39,33 +38,21 @@ const ChangeScoringModelStateForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        let response = null
-        if (stateAction === ScoringModelStateAction.Activate) {
-          response = await activateScoringModelMutation(scoringModel.id)
-        } else if (stateAction === ScoringModelStateAction.Archive) {
-          response = await archiveScoringModelMutation(scoringModel.id)
-        }
-
-        if (response?.error) {
-          throw response.error
-        }
-
-        const pastTense =
-          stateAction === ScoringModelStateAction.Activate
-            ? 'activated'
-            : 'archived'
-        messageApi.success(`Successfully ${pastTense} scoring model.`)
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          apiError.detail ??
-            `An unexpected error occurred while ${gerund} the scoring model.`,
-        )
-        console.log(error)
-        return false
+      let response = null
+      if (stateAction === ScoringModelStateAction.Activate) {
+        response = await activateScoringModelMutation(scoringModel.id)
+      } else if (stateAction === ScoringModelStateAction.Archive) {
+        response = await archiveScoringModelMutation(scoringModel.id)
       }
+
+      if (response?.error) throw response.error
+
+      const pastTense =
+        stateAction === ScoringModelStateAction.Activate
+          ? 'activated'
+          : 'archived'
+      messageApi.success(`Successfully ${pastTense} scoring model.`)
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

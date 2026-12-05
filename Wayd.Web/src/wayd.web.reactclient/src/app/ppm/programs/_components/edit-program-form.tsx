@@ -11,7 +11,7 @@ import {
   useUpdateProgramMutation,
 } from '@/src/store/features/ppm/programs-api'
 import { useGetStrategicThemeOptionsQuery } from '@/src/store/features/strategic-management/strategic-themes-api'
-import { toFormErrors, rangeErrorsOn, toApiError } from '@/src/utils'
+import { rangeErrorsOn } from '@/src/utils'
 import { DatePicker, Form, Input, Modal, Select } from 'antd'
 import { useEffect } from 'react'
 import dayjs from 'dayjs'
@@ -75,38 +75,22 @@ const EditProgramForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditProgramFormValues>({
-      onSubmit: async (values: EditProgramFormValues, form) => {
-        try {
-          const request = mapToRequestValues(values, programData!.id)
-          const response = await updateProgram({
-            request,
-            cacheKey: programData!.key,
-          })
-          if (response.error) throw response.error
+      onSubmit: async (values: EditProgramFormValues) => {
+        const request = mapToRequestValues(values, programData!.id)
+        const response = await updateProgram({
+          request,
+          cacheKey: programData!.key,
+        })
+        if (response.error) throw response.error
 
-          messageApi.success('Program updated successfully.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors, {
-              fieldFor: rangeErrorsOn('dateRange'),
-            })
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while updating the program. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Program updated successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
       errorMessage:
         'An error occurred while updating the program. Please try again.',
+      fieldFor: rangeErrorsOn('dateRange'),
       permission: 'Permissions.Programs.Update',
     })
 

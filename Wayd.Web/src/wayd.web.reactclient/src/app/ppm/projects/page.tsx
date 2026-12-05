@@ -74,7 +74,6 @@ const ProjectsPage: FC = () => {
 
   useEffect(() => {
     if (error) {
-      console.error(error)
       messageApi.error('Failed to load projects.')
     }
   }, [error, messageApi])

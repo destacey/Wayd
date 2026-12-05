@@ -12,12 +12,7 @@ import {
   useUpdateProjectMutation,
 } from '@/src/store/features/ppm/projects-api'
 import { useGetStrategicThemeOptionsQuery } from '@/src/store/features/strategic-management/strategic-themes-api'
-import {
-  toFormErrors,
-  isApiError,
-  rangeErrorsOn,
-  toApiError,
-} from '@/src/utils'
+import { apiErrorMessage, rangeErrorsOn } from '@/src/utils'
 import { projectHelpText } from './project-help-text'
 import { DatePicker, Form, Input, Modal, Select } from 'antd'
 import dayjs from 'dayjs'
@@ -95,38 +90,22 @@ const EditProjectForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditProjectFormValues>({
-      onSubmit: async (values: EditProjectFormValues, form) => {
-        try {
-          const request = mapToRequestValues(values, projectData!.id)
-          const response = await updateProject({
-            request,
-            cacheKey: projectData!.key,
-          })
-          if (response.error) throw response.error
+      onSubmit: async (values: EditProjectFormValues) => {
+        const request = mapToRequestValues(values, projectData!.id)
+        const response = await updateProject({
+          request,
+          cacheKey: projectData!.key,
+        })
+        if (response.error) throw response.error
 
-          messageApi.success('Project updated successfully.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors, {
-              fieldFor: rangeErrorsOn('dateRange'),
-            })
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while updating the project. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Project updated successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
       errorMessage:
         'An error occurred while updating the project. Please try again.',
+      fieldFor: rangeErrorsOn('dateRange'),
       permission: 'Permissions.Projects.Update',
     })
 
@@ -159,24 +138,14 @@ const EditProjectForm = ({
       employeeOptionsError ||
       strategicThemeOptionsError
     ) {
-      console.error(
-        expenditureOptionsError ??
-          error ??
-          employeeOptionsError ??
-          strategicThemeOptionsError,
-      )
       messageApi.error(
-        (isApiError(expenditureOptionsError)
-          ? expenditureOptionsError.detail
-          : undefined) ??
-          toApiError(error).detail ??
-          (isApiError(employeeOptionsError)
-            ? employeeOptionsError.detail
-            : undefined) ??
-          (isApiError(strategicThemeOptionsError)
-            ? strategicThemeOptionsError.detail
-            : undefined) ??
+        apiErrorMessage(
+          expenditureOptionsError ??
+            error ??
+            employeeOptionsError ??
+            strategicThemeOptionsError,
           'An error occurred while loading form data. Please try again.',
+        ),
       )
     }
   }, [

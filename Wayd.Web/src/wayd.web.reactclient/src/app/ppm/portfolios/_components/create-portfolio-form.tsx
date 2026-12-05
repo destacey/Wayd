@@ -7,7 +7,6 @@ import { useModalForm } from '@/src/hooks'
 import { CreatePortfolioRequest } from '@/src/services/api/wayd.schemas'
 import { useGetEmployeeOptionsQuery } from '@/src/store/features/organizations/employee-api'
 import { useCreatePortfolioMutation } from '@/src/store/features/ppm/portfolios-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Form, Input, Modal } from 'antd'
 
 const { TextArea } = Input
@@ -50,31 +49,16 @@ const CreatePortfolioForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<CreatePortfolioFormValues>({
-      onSubmit: async (values: CreatePortfolioFormValues, form) => {
-        try {
-          const request = mapToRequestValues(values)
-          const response = await createPortfolio(request)
-          if (response.error) throw response.error
+      onSubmit: async (values: CreatePortfolioFormValues) => {
+        const request = mapToRequestValues(values)
+        const response = await createPortfolio(request)
+        if (response.error) throw response.error
 
-          messageApi.success(
-            'Portfolio created successfully. Portfolio key: ' +
-              response.data!.key,
-          )
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while creating the portfolio. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success(
+          'Portfolio created successfully. Portfolio key: ' +
+            response.data!.key,
+        )
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

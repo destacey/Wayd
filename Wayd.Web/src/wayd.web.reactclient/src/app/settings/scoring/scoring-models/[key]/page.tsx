@@ -17,7 +17,7 @@ import {
   ActivityLogTimeline,
   useActivityLog,
 } from '@/src/components/common/activities'
-import { isApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 import type { ItemType } from 'antd/es/menu/interface'
 import { notFound, useRouter, useSearchParams } from 'next/navigation'
 import { use, useEffect, useState } from 'react'
@@ -106,10 +106,11 @@ const ScoringModelDetailsPage = (props: {
   useEffect(() => {
     if (error) {
       messageApi.error(
-        (isApiError(error) ? error.detail : undefined) ??
+        apiErrorMessage(
+          error,
           'An error occurred while loading scoring model details',
+        ),
       )
-      console.error(error)
     }
   }, [error, messageApi])
 

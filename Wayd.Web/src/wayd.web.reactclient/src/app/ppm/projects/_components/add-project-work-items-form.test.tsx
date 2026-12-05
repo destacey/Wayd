@@ -1,3 +1,4 @@
+import type { ApiResponseError } from '@/src/services/api-fetch'
 import React from 'react'
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -11,7 +12,9 @@ vi.mock('@/src/components/contexts/messaging', () => ({
 }))
 
 // Under jsdom, Form.useWatch does not refire after typing, so the real hook's validity never updates; as the
-// other form suites do, keep the form instance real and submit through validateFields.
+// other form suites do, keep the form instance real and submit through validateFields. What a submit throws
+// is kept, since showing it is the real hook's job.
+const submitted: { error?: unknown } = {}
 vi.mock(import('@/src/hooks'), async () => {
   const { Form } = await vi.importActual<typeof import('antd')>('antd')
   return {
@@ -30,8 +33,8 @@ vi.mock(import('@/src/hooks'), async () => {
         handleOk: async () => {
           try {
             if (await onSubmit(await form.validateFields(), form)) onComplete()
-          } catch {
-            // A validation failure leaves the form open, as the real hook does.
+          } catch (error) {
+            submitted.error = error
           }
         },
         handleCancel: vi.fn(),
@@ -80,6 +83,15 @@ const searchWorkItems = async (term: string) => {
   await userEvent.clear(select)
   await userEvent.type(select, term)
 }
+
+/** A 400 as the client throws it. */
+const refused = (detail: string): ApiResponseError => ({
+  kind: 'api-response',
+  status: 400,
+  url: '/api/ppm/projects/p-1/work-items',
+  headers: {},
+  detail,
+})
 
 describe('AddProjectWorkItemsForm', () => {
   beforeEach(() => {
@@ -189,12 +201,11 @@ describe('AddProjectWorkItemsForm', () => {
     expect(screen.getByText('APP-3 · Project p-9')).toBeInTheDocument()
   })
 
-  it('shows the API error and stays open when the add is refused', async () => {
+  it('leaves a refused add to the hook and stays open', async () => {
     // Arrange
-    mockAdd.mockReturnValue({
-      unwrap: () =>
-        Promise.reject({ status: 400, detail: 'Project not found.' }),
-    })
+    const error = refused('Project not found.')
+    mockAdd.mockReturnValue({ unwrap: () => Promise.reject(error) })
+    submitted.error = undefined
     const onFormComplete = vi.fn()
     await renderForm(onFormComplete)
     await searchWorkItems('app')
@@ -204,7 +215,8 @@ describe('AddProjectWorkItemsForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add' }))
 
     // Assert
-    expect(mockError).toHaveBeenCalledWith('Project not found.')
+    expect(submitted.error).toBe(error)
+    expect(mockError).not.toHaveBeenCalled()
     expect(onFormComplete).not.toHaveBeenCalled()
   })
 })

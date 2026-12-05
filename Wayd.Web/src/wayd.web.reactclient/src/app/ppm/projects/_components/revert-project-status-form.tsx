@@ -7,7 +7,6 @@ import {
   ProjectStatus,
 } from '@/src/services/api/wayd.schemas'
 import { useRevertProjectStatusMutation } from '@/src/store/features/ppm/projects-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Alert, Flex, Form, Input, Modal, Select, Typography } from 'antd'
 import { useEffect } from 'react'
 
@@ -44,33 +43,18 @@ const RevertProjectStatusForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<RevertProjectStatusFormValues>({
-      onSubmit: async (values: RevertProjectStatusFormValues, form) => {
-        try {
-          const response = await revertProjectStatus({
-            id: project.id,
-            cacheKey: project.key,
-            toStatus: values.toStatus,
-            reason: values.reason.trim(),
-          })
+      onSubmit: async (values: RevertProjectStatusFormValues) => {
+        const response = await revertProjectStatus({
+          id: project.id,
+          cacheKey: project.key,
+          toStatus: values.toStatus,
+          reason: values.reason.trim(),
+        })
 
-          if (response.error) throw response.error
+        if (response.error) throw response.error
 
-          messageApi.success(`Project reverted to ${values.toStatus}.`)
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while reverting the project status. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success(`Project reverted to ${values.toStatus}.`)
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

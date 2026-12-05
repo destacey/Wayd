@@ -164,9 +164,10 @@ export interface MappedServerErrors {
 }
 
 /**
- * A commit's rejection as problem details. An RTK Query mutation's `unwrap()`
- * rejects with `{ status, data }`, the response body in `data`; a generated
- * client call rejects with the problem details and status themselves.
+ * A commit's rejection as problem details. A generated client call, and a
+ * mutation built on `fromApi`, rejects with the problem details and status
+ * themselves; a slice that wraps its errors with `toHttpError` rejects with
+ * `{ status, data }`, the response body in `data`.
  */
 const responseError = (error: unknown): ApiError => {
   const apiError = toApiError(error)

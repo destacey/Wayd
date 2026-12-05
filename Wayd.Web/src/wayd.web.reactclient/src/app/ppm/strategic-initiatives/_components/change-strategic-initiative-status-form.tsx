@@ -10,7 +10,6 @@ import {
   useCompleteStrategicInitiativeMutation,
 } from '@/src/store/features/ppm/strategic-initiatives-api'
 import { Alert, Modal, Space } from 'antd'
-import { isApiError, type ApiError } from '@/src/utils'
 
 export enum StrategicInitiativeStatusAction {
   Approve = 'Approve',
@@ -79,41 +78,31 @@ const ChangeStrategicInitiativeStatusForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const request = {
-          id: strategicInitiative.id,
-          cacheKey: strategicInitiative.key,
-        }
-        let response = null
-        if (statusAction === StrategicInitiativeStatusAction.Approve) {
-          response = await approveStrategicInitiativeMutation(request)
-        } else if (
-          statusAction === StrategicInitiativeStatusAction.Activate
-        ) {
-          response = await activateStrategicInitiativeMutation(request)
-        } else if (
-          statusAction === StrategicInitiativeStatusAction.Complete
-        ) {
-          response = await completeStrategicInitiativeMutation(request)
-        } else if (statusAction === StrategicInitiativeStatusAction.Cancel) {
-          response = await cancelStrategicInitiativeMutation(request)
-        }
-
-        if (response?.error) throw response.error
-
-        messageApi.success(
-          `Successfully ${statusActionToPastTense(statusAction)} Strategic Initiative.`,
-        )
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          apiError.detail ??
-            `An unexpected error occurred while ${statusActionToPresentTense(statusAction)} the strategic initiative.`,
-        )
-        console.log(error)
-        return false
+      const request = {
+        id: strategicInitiative.id,
+        cacheKey: strategicInitiative.key,
       }
+      let response = null
+      if (statusAction === StrategicInitiativeStatusAction.Approve) {
+        response = await approveStrategicInitiativeMutation(request)
+      } else if (
+        statusAction === StrategicInitiativeStatusAction.Activate
+      ) {
+        response = await activateStrategicInitiativeMutation(request)
+      } else if (
+        statusAction === StrategicInitiativeStatusAction.Complete
+      ) {
+        response = await completeStrategicInitiativeMutation(request)
+      } else if (statusAction === StrategicInitiativeStatusAction.Cancel) {
+        response = await cancelStrategicInitiativeMutation(request)
+      }
+
+      if (response?.error) throw response.error
+
+      messageApi.success(
+        `Successfully ${statusActionToPastTense(statusAction)} Strategic Initiative.`,
+      )
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

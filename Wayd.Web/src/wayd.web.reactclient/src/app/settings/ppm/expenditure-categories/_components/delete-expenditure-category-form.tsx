@@ -5,7 +5,6 @@ import { ExpenditureCategoryActionTarget } from './types'
 import { useDeleteExpenditureCategoryMutation } from '@/src/store/features/ppm/expenditure-categories-api'
 import { Modal } from 'antd'
 import { useConfirmModal } from '@/src/hooks'
-import { isApiError, type ApiError } from '@/src/utils'
 
 export interface DeleteExpenditureCategoryFormProps {
   expenditureCategory: ExpenditureCategoryActionTarget
@@ -25,22 +24,10 @@ const DeleteExpenditureCategoryForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const response = await deleteExpenditureCategory(expenditureCategory.id)
-        if (response.error) {
-          throw response.error
-        }
-        messageApi.success('Successfully deleted expenditure category.')
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          apiError.detail ??
-            'An unexpected error occurred while deleting the expenditure category.',
-        )
-        console.log(error)
-        return false
-      }
+      const response = await deleteExpenditureCategory(expenditureCategory.id)
+      if (response.error) throw response.error
+      messageApi.success('Successfully deleted expenditure category.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

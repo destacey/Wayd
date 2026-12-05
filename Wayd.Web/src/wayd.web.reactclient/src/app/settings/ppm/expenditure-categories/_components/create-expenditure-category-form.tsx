@@ -3,7 +3,6 @@
 import { useMessage } from '@/src/components/contexts/messaging'
 import { CreateExpenditureCategoryRequest } from '@/src/services/api/wayd.schemas'
 import { useCreateExpenditureCategoryMutation } from '@/src/store/features/ppm/expenditure-categories-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Form, Input, Modal, Switch } from 'antd'
 import { useModalForm } from '@/src/hooks'
 
@@ -46,32 +45,15 @@ const CreateExpenditureCategoryForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<CreateExpenditureCategoryFormValues>({
-      onSubmit: async (values: CreateExpenditureCategoryFormValues, form) => {
-        try {
-          const request = mapToRequestValues(values)
-          const response = await createExpenditureCategory(request)
-          if (response.error) {
-            throw response.error
-          }
-          messageApi.success(
-            'Expenditure Category created successfully. Expenditure Category key: ' +
-              response.data,
-          )
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while creating the expenditure category. Please try again.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values: CreateExpenditureCategoryFormValues) => {
+        const request = mapToRequestValues(values)
+        const response = await createExpenditureCategory(request)
+        if (response.error) throw response.error
+        messageApi.success(
+          'Expenditure Category created successfully. Expenditure Category key: ' +
+            response.data,
+        )
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

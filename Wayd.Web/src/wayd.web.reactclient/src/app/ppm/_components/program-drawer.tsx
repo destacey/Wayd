@@ -14,7 +14,7 @@ import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
 import useAuth from '@/src/components/contexts/auth'
 import { useMessage } from '@/src/components/contexts/messaging'
 import { useGetProgramQuery } from '@/src/store/features/ppm/programs-api'
-import { getDrawerWidthPixels, isApiError } from '@/src/utils'
+import { apiErrorMessage, getDrawerWidthPixels } from '@/src/utils'
 import { Divider, Drawer, Flex } from 'antd'
 import Link from 'next/link'
 import RecordRoleList from '@/src/app/ppm/_components/record-role-list'
@@ -49,8 +49,10 @@ const ProgramDrawer: FC<ProgramDrawerProps> = ({
   useEffect(() => {
     if (error) {
       messageApi.error(
-        (isApiError(error) ? error.detail : undefined) ??
+        apiErrorMessage(
+          error,
           'An error occurred while loading program data. Please try again.',
+        ),
       )
     }
   }, [error, messageApi])

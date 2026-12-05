@@ -15,7 +15,6 @@ import {
 } from '@/src/services/api/project-tasks'
 import { projectsGetProjectPlanTree } from '@/src/services/api/projects'
 import { apiSlice } from '../apiSlice'
-import { toHttpError } from '../http-error'
 import {
   JsonPatchOperation,
   ProjectTaskListDto,
@@ -28,6 +27,7 @@ import {
   TaskStatus,
 } from '@/src/services/api/wayd.schemas'
 import { QueryTags } from '../query-tags'
+import { fromApi, unlessRefused } from '../from-api'
 import { OptionModel } from '@/src/components/types'
 
 interface GetProjectTasksParams {
@@ -65,18 +65,13 @@ export const projectTasksApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getProjectTasks: builder.query<ProjectTaskListDto[], GetProjectTasksParams>(
       {
-        queryFn: async ({ projectIdOrKey, status, parentId }) => {
-          try {
-            const data = await projectTasksGetProjectTasks(projectIdOrKey, {
+        queryFn: ({ projectIdOrKey, status, parentId }) =>
+          fromApi(() =>
+            projectTasksGetProjectTasks(projectIdOrKey, {
               status: status,
               parentId: parentId,
-            })
-            return { data }
-          } catch (error) {
-            console.error('API Error:', error)
-            return { error }
-          }
-        },
+            }),
+          ),
         providesTags: (result, error, { projectIdOrKey }) => [
           { type: QueryTags.ProjectTask, id: `LIST-${projectIdOrKey}` },
         ],
@@ -87,18 +82,8 @@ export const projectTasksApi = apiSlice.injectEndpoints({
       ProjectTaskDto,
       { projectIdOrKey: string; taskIdOrKey: string }
     >({
-      queryFn: async ({ projectIdOrKey, taskIdOrKey }) => {
-        try {
-          const data = await projectTasksGetProjectTask(
-            projectIdOrKey,
-            taskIdOrKey,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ projectIdOrKey, taskIdOrKey }) =>
+        fromApi(() => projectTasksGetProjectTask(projectIdOrKey, taskIdOrKey)),
       providesTags: (result, error, { taskIdOrKey }) => [
         { type: QueryTags.ProjectTask, id: taskIdOrKey },
       ],
@@ -108,20 +93,11 @@ export const projectTasksApi = apiSlice.injectEndpoints({
       ProjectTaskIdAndKey,
       { projectIdOrKey: string; request: CreateProjectTaskRequest }
     >({
-      queryFn: async ({ projectIdOrKey, request }) => {
-        try {
-          const data = await projectTasksCreateProjectTask(
-            projectIdOrKey,
-            request,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { projectIdOrKey }) =>
+      queryFn: ({ projectIdOrKey, request }) =>
+        fromApi(() => projectTasksCreateProjectTask(projectIdOrKey, request)),
+      invalidatesTags: unlessRefused((result, { projectIdOrKey }) =>
         projectTaskMutationTags(projectIdOrKey),
+      ),
     }),
 
     updateProjectTask: builder.mutation<
@@ -132,23 +108,14 @@ export const projectTasksApi = apiSlice.injectEndpoints({
         cacheKey: string
       }
     >({
-      queryFn: async ({ projectIdOrKey, request }) => {
-        try {
-          const data = await projectTasksUpdateProjectTask(
-            projectIdOrKey,
-            request.id,
-            request,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { projectIdOrKey, cacheKey }) => [
+      queryFn: ({ projectIdOrKey, request }) =>
+        fromApi(() =>
+          projectTasksUpdateProjectTask(projectIdOrKey, request.id, request),
+        ),
+      invalidatesTags: unlessRefused((result, { projectIdOrKey, cacheKey }) => [
         ...projectTaskMutationTags(projectIdOrKey),
         { type: QueryTags.ProjectTask, id: cacheKey },
-      ],
+      ]),
     }),
 
     patchProjectTask: builder.mutation<
@@ -160,51 +127,27 @@ export const projectTasksApi = apiSlice.injectEndpoints({
         cacheKey: string
       }
     >({
-      queryFn: async ({ projectIdOrKey, taskId, patchOperations }) => {
-        try {
-          const data = await projectTasksPatchProjectTask(
-            projectIdOrKey,
-            taskId,
-            patchOperations,
-          )
-          return { data }
-        } catch (error: any) {
-          const httpError = toHttpError(error)
-          if (httpError) return { error: httpError }
-          console.error('API Error:', error)
-          return {
-            error: {
-              status: 'FETCH_ERROR',
-              data: {
-                detail:
-                  error?.message ??
-                  'An error occurred while updating the project task.',
-              },
-            },
-          }
-        }
-      },
-      invalidatesTags: (_result, _error, { projectIdOrKey, cacheKey }) => [
-        ...projectTaskMutationTags(projectIdOrKey),
-        { type: QueryTags.ProjectTask, id: cacheKey },
-      ],
+      queryFn: ({ projectIdOrKey, taskId, patchOperations }) =>
+        fromApi(() =>
+          projectTasksPatchProjectTask(projectIdOrKey, taskId, patchOperations),
+        ),
+      invalidatesTags: unlessRefused(
+        (_result, { projectIdOrKey, cacheKey }) => [
+          ...projectTaskMutationTags(projectIdOrKey),
+          { type: QueryTags.ProjectTask, id: cacheKey },
+        ],
+      ),
     }),
 
     deleteProjectTask: builder.mutation<
       void,
       { projectIdOrKey: string; id: string }
     >({
-      queryFn: async ({ projectIdOrKey, id }) => {
-        try {
-          const data = await projectTasksDeleteProjectTask(projectIdOrKey, id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { projectIdOrKey }) =>
+      queryFn: ({ projectIdOrKey, id }) =>
+        fromApi(() => projectTasksDeleteProjectTask(projectIdOrKey, id)),
+      invalidatesTags: unlessRefused((result, { projectIdOrKey }) =>
         projectTaskMutationTags(projectIdOrKey),
+      ),
     }),
 
     updateProjectTaskPlacement: builder.mutation<
@@ -215,33 +158,18 @@ export const projectTasksApi = apiSlice.injectEndpoints({
         request: UpdateProjectTaskPlacementRequest
       }
     >({
-      queryFn: async ({ projectIdOrKey, id, request }) => {
-        try {
-          const data = await projectTasksUpdateProjectTaskPlacement(
-            projectIdOrKey,
-            id,
-            request,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { projectIdOrKey }) =>
+      queryFn: ({ projectIdOrKey, id, request }) =>
+        fromApi(() =>
+          projectTasksUpdateProjectTaskPlacement(projectIdOrKey, id, request),
+        ),
+      invalidatesTags: unlessRefused((result, { projectIdOrKey }) =>
         projectTaskMutationTags(projectIdOrKey),
+      ),
     }),
 
     getCriticalPath: builder.query<string[], { projectIdOrKey: string }>({
-      queryFn: async ({ projectIdOrKey }) => {
-        try {
-          const data = await projectTasksGetCriticalPath(projectIdOrKey)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ projectIdOrKey }) =>
+        fromApi(() => projectTasksGetCriticalPath(projectIdOrKey)),
       providesTags: (result, error, { projectIdOrKey }) => [
         { type: QueryTags.ProjectCriticalPath, id: projectIdOrKey },
       ],
@@ -255,26 +183,17 @@ export const projectTasksApi = apiSlice.injectEndpoints({
         request: AddTaskDependencyRequest
       }
     >({
-      queryFn: async ({ projectIdOrKey, id, request }) => {
-        try {
-          const data = await projectTasksAddTaskDependency(
-            projectIdOrKey,
-            id,
-            request,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { projectIdOrKey, request }) => [
+      queryFn: ({ projectIdOrKey, id, request }) =>
+        fromApi(() =>
+          projectTasksAddTaskDependency(projectIdOrKey, id, request),
+        ),
+      invalidatesTags: unlessRefused((result, { projectIdOrKey, request }) => [
         { type: QueryTags.ProjectTask, id: `LIST-${projectIdOrKey}` },
         { type: QueryTags.ProjectTask, id: request.predecessorId },
         { type: QueryTags.ProjectTask, id: request.successorId },
         { type: QueryTags.ProjectTaskDependency, id: projectIdOrKey },
         { type: QueryTags.ProjectCriticalPath, id: projectIdOrKey },
-      ],
+      ]),
     }),
 
     removeTaskDependency: builder.mutation<
@@ -285,55 +204,42 @@ export const projectTasksApi = apiSlice.injectEndpoints({
         successorId: string
       }
     >({
-      queryFn: async ({ projectIdOrKey, id, successorId }) => {
-        try {
-          const data = await projectTasksRemoveTaskDependency(
-            projectIdOrKey,
-            id,
-            successorId,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { projectIdOrKey, id, successorId }) => [
-        { type: QueryTags.ProjectTask, id: `LIST-${projectIdOrKey}` },
-        { type: QueryTags.ProjectTask, id: id },
-        { type: QueryTags.ProjectTask, id: successorId },
-        { type: QueryTags.ProjectTaskDependency, id: projectIdOrKey },
-        { type: QueryTags.ProjectCriticalPath, id: projectIdOrKey },
-      ],
+      queryFn: ({ projectIdOrKey, id, successorId }) =>
+        fromApi(() =>
+          projectTasksRemoveTaskDependency(projectIdOrKey, id, successorId),
+        ),
+      invalidatesTags: unlessRefused(
+        (result, { projectIdOrKey, id, successorId }) => [
+          { type: QueryTags.ProjectTask, id: `LIST-${projectIdOrKey}` },
+          { type: QueryTags.ProjectTask, id: id },
+          { type: QueryTags.ProjectTask, id: successorId },
+          { type: QueryTags.ProjectTaskDependency, id: projectIdOrKey },
+          { type: QueryTags.ProjectCriticalPath, id: projectIdOrKey },
+        ],
+      ),
     }),
 
     getTaskStatusOptions: builder.query<
       OptionModel<number>[],
       { forMilestone?: boolean } | void
     >({
-      queryFn: async (arg) => {
-        try {
+      queryFn: (arg) =>
+        fromApi(async () => {
           const forMilestone =
             arg && typeof arg === 'object' ? arg.forMilestone : false
           const data = await projectTasksGetTaskStatuses()
-          let options = data
+          const options = data
             .sort((a, b) => a.order - b.order)
             .map((s) => ({
               value: s.id,
               label: s.name,
             }))
 
-          // Filter out "In Progress" for milestones
-          if (forMilestone) {
-            options = options.filter((opt) => opt.label !== 'In Progress')
-          }
-
-          return { data: options }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          // A milestone has no In Progress status.
+          return forMilestone
+            ? options.filter((opt) => opt.label !== 'In Progress')
+            : options
+        }),
       providesTags: (_result, _error, arg) => {
         const forMilestone =
           arg && typeof arg === 'object' ? arg.forMilestone : false
@@ -347,42 +253,30 @@ export const projectTasksApi = apiSlice.injectEndpoints({
     }),
 
     getTaskPriorityOptions: builder.query<OptionModel<number>[], void>({
-      queryFn: async () => {
-        try {
+      queryFn: () =>
+        fromApi(async () => {
           const data = await projectTasksGetTaskPriorities()
-          return {
-            data: data
-              .sort((a, b) => a.order - b.order)
-              .map((p) => ({
-                value: p.id,
-                label: p.name,
-              })),
-          }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          return data
+            .sort((a, b) => a.order - b.order)
+            .map((p) => ({
+              value: p.id,
+              label: p.name,
+            }))
+        }),
       providesTags: () => [{ type: QueryTags.TaskPriorityOptions, id: 'LIST' }],
     }),
 
     getTaskTypeOptions: builder.query<OptionModel<number>[], void>({
-      queryFn: async () => {
-        try {
+      queryFn: () =>
+        fromApi(async () => {
           const data = await projectTasksGetTaskTypes()
-          return {
-            data: data
-              .sort((a, b) => a.order - b.order)
-              .map((t) => ({
-                value: t.id,
-                label: t.name,
-              })),
-          }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          return data
+            .sort((a, b) => a.order - b.order)
+            .map((t) => ({
+              value: t.id,
+              label: t.name,
+            }))
+        }),
       providesTags: () => [{ type: QueryTags.TaskTypeOptions, id: 'LIST' }],
     }),
 
@@ -399,8 +293,8 @@ export const projectTasksApi = apiSlice.injectEndpoints({
       }>,
       { projectIdOrKey: string; excludeTaskId?: string }
     >({
-      queryFn: async ({ projectIdOrKey, excludeTaskId }) => {
-        try {
+      queryFn: ({ projectIdOrKey, excludeTaskId }) =>
+        fromApi(async () => {
           const planData = await projectsGetProjectPlanTree(projectIdOrKey)
 
           // Convert task nodes to TreeSelect format, excluding milestones and a specific task
@@ -450,13 +344,8 @@ export const projectTasksApi = apiSlice.injectEndpoints({
                   : undefined,
             }
           })
-
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          return data
+        }),
       providesTags: (result, error, { projectIdOrKey }) => [
         { type: QueryTags.ProjectPlanTree, id: projectIdOrKey },
       ],

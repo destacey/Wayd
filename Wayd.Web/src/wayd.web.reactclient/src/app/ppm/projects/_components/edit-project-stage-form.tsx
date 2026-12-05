@@ -14,7 +14,7 @@ import {
 } from '@/src/store/features/ppm/projects-api'
 import { useGetTaskStatusOptionsQuery } from '@/src/store/features/ppm/project-tasks-api'
 import { useGetEmployeeOptionsQuery } from '@/src/store/features/organizations/employee-api'
-import { toFormErrors, rangeErrorsOn } from '@/src/utils'
+import { rangeErrorsOn } from '@/src/utils'
 import { DatePicker, Form, InputNumber, Modal, Radio } from 'antd'
 import dayjs from 'dayjs'
 import { useEffect } from 'react'
@@ -64,7 +64,7 @@ const EditProjectStageForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditStageFormValues>({
-      onSubmit: async (values: EditStageFormValues, form: any): Promise<boolean> => {
+      onSubmit: async (values: EditStageFormValues): Promise<boolean> => {
           const patchOperations: JsonPatchOperation[] = []
 
         if (values.description !== stageData?.description) {
@@ -141,26 +141,14 @@ const EditProjectStageForm = ({
           patchOperations,
         })
 
-        if ('error' in result && result.error) {
-          const errorData = (result.error as { data?: any })?.data
-          if (errorData?.errors) {
-            const formErrors = toFormErrors(errorData.errors, {
-              fieldFor: rangeErrorsOn(
-                'plannedRange',
-                'plannedStart',
-                'plannedEnd',
-              ),
-            })
-            form.setFields(formErrors)
-          }
-          return false
-        }
+        if (result.error) throw result.error
 
           return true
         },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
       errorMessage: 'Failed to update stage. Please try again.',
+      fieldFor: rangeErrorsOn('plannedRange', 'plannedStart', 'plannedEnd'),
       permission: 'Permissions.Projects.Update',
     })
 

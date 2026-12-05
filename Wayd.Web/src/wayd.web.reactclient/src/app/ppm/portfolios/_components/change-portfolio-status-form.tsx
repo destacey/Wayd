@@ -9,7 +9,6 @@ import {
   useClosePortfolioMutation,
 } from '@/src/store/features/ppm/portfolios-api'
 import { Alert, Modal, Space } from 'antd'
-import { isApiError, type ApiError } from '@/src/utils'
 
 export enum PortfolioStatusAction {
   Activate = 'Activate',
@@ -64,32 +63,22 @@ const ChangePortfolioStatusForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const request = { id: portfolio.id, cacheKey: portfolio.key }
-        let response = null
-        if (statusAction === PortfolioStatusAction.Activate) {
-          response = await activatePortfolioMutation(request)
-        } else if (statusAction === PortfolioStatusAction.Close) {
-          response = await closePortfolioMutation(request)
-        } else if (statusAction === PortfolioStatusAction.Archive) {
-          response = await archivePortfolioMutation(request)
-        }
-
-        if (response?.error) throw response.error
-
-        messageApi.success(
-          `Successfully ${statusActionToPastTense(statusAction)} Portfolio.`,
-        )
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          apiError.detail ??
-            `An unexpected error occurred while ${statusActionToPresentTense(statusAction)} the portfolio.`,
-        )
-        console.log(error)
-        return false
+      const request = { id: portfolio.id, cacheKey: portfolio.key }
+      let response = null
+      if (statusAction === PortfolioStatusAction.Activate) {
+        response = await activatePortfolioMutation(request)
+      } else if (statusAction === PortfolioStatusAction.Close) {
+        response = await closePortfolioMutation(request)
+      } else if (statusAction === PortfolioStatusAction.Archive) {
+        response = await archivePortfolioMutation(request)
       }
+
+      if (response?.error) throw response.error
+
+      messageApi.success(
+        `Successfully ${statusActionToPastTense(statusAction)} Portfolio.`,
+      )
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

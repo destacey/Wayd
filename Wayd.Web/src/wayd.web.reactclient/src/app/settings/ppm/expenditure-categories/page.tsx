@@ -26,7 +26,7 @@ import {
   useExpenditureCategoryActions,
 } from './_components'
 import { useMessage } from '@/src/components/contexts/messaging'
-import { isApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 
 const ExpenditureCategoriesPage = () => {
   useDocumentTitle('PPM - Expenditure Categories')
@@ -79,20 +79,22 @@ const ExpenditureCategoriesPage = () => {
   useEffect(() => {
     if (error) {
       messageApi.error(
-        (isApiError(error) ? error.detail : undefined) ??
+        apiErrorMessage(
+          error,
           'An error occurred while loading expenditure categories',
+        ),
       )
-      console.error(error)
     }
   }, [error, messageApi])
 
   useEffect(() => {
     if (selectedError) {
       messageApi.error(
-        (isApiError(selectedError) ? selectedError.detail : undefined) ??
+        apiErrorMessage(
+          selectedError,
           'An error occurred while loading expenditure category details',
+        ),
       )
-      console.error(selectedError)
     }
   }, [selectedError, messageApi])
 

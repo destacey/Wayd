@@ -12,6 +12,7 @@ import {
   RecordProjectScoreRequest,
 } from '@/src/services/api/wayd.schemas'
 import { QueryTags } from '../query-tags'
+import { fromApi, unlessRefused } from '../from-api'
 import { projectActivityTags } from './ppm-activity-tags'
 
 export interface ProjectScoreScope {
@@ -32,15 +33,8 @@ export const projectScoresApi = apiSlice.injectEndpoints({
       ProjectScoringContextDto,
       ProjectScoreScope
     >({
-      queryFn: async ({ projectId }) => {
-        try {
-          const data = await projectScoresGetScoringContext(projectId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ projectId }) =>
+        fromApi(() => projectScoresGetScoringContext(projectId)),
       providesTags: (_result, _error, { projectId }) => [
         { type: QueryTags.ProjectScoringContext, id: projectId },
       ],
@@ -50,15 +44,8 @@ export const projectScoresApi = apiSlice.injectEndpoints({
       ProjectScoreSummaryDto[],
       ProjectScoreScope
     >({
-      queryFn: async ({ projectId }) => {
-        try {
-          const data = await projectScoresGetScores(projectId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ projectId }) =>
+        fromApi(() => projectScoresGetScores(projectId)),
       providesTags: (result = [], _error, { projectId }) => [
         { type: QueryTags.ProjectScore, id: `LIST-${projectId}` },
         ...result.map(({ id }) => ({ type: QueryTags.ProjectScore, id })),
@@ -66,31 +53,17 @@ export const projectScoresApi = apiSlice.injectEndpoints({
     }),
 
     getProjectScore: builder.query<ProjectScoreDetailsDto, ProjectScoreRef>({
-      queryFn: async ({ projectId, scoreId }) => {
-        try {
-          const data = await projectScoresGetScore(projectId, scoreId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ projectId, scoreId }) =>
+        fromApi(() => projectScoresGetScore(projectId, scoreId)),
       providesTags: (_result, _error, { scoreId }) => [
         { type: QueryTags.ProjectScore, id: scoreId },
       ],
     }),
 
     recordProjectScore: builder.mutation<string, RecordProjectScoreArgs>({
-      queryFn: async ({ projectId, request }) => {
-        try {
-          const data = await projectScoresRecordScore(projectId, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (_result, _error, { projectId }) => [
+      queryFn: ({ projectId, request }) =>
+        fromApi(() => projectScoresRecordScore(projectId, request)),
+      invalidatesTags: unlessRefused((_result, { projectId }) => [
         { type: QueryTags.ProjectScore, id: `LIST-${projectId}` },
         { type: QueryTags.ProjectScoringContext, id: projectId },
         // The project's denormalized currentScore appears on the detail DTO and every ProjectListDto
@@ -101,7 +74,7 @@ export const projectScoresApi = apiSlice.injectEndpoints({
         { type: QueryTags.PortfolioProjects, id: 'LIST' },
         { type: QueryTags.PortfolioRankingScoreboard, id: 'LIST' },
         { type: QueryTags.ProgramProjects, id: 'LIST' },
-      ],
+      ]),
     }),
   }),
 })

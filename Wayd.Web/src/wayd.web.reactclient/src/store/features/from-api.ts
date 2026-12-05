@@ -1,4 +1,15 @@
+import { isPlain } from '@reduxjs/toolkit'
 import { toApiResponseError } from '@/src/utils/problem-details'
+
+/**
+ * The serializability check's test for a value in the store: plain data, or
+ * an `Error`. A query's error is what its call threw (see {@link fromApi}),
+ * and a network failure is the `TypeError` fetch rejected with, kept as that
+ * object because `isNetworkError` recognises it by identity. Copying it into
+ * plain data would turn every offline blip into a logged crash.
+ */
+export const isSerializableOrError = (value: unknown): boolean =>
+  isPlain(value) || value instanceof Error
 
 /**
  * What a `queryFn` returns: RTK Query's `QueryReturnValue` for an endpoint

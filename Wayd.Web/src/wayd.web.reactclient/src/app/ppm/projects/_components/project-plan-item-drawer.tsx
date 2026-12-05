@@ -8,7 +8,7 @@ import { useGetProjectTaskQuery } from '@/src/store/features/ppm/project-tasks-a
 import {
   formatCalendarDate,
   getDrawerWidthPixels,
-  isApiError,
+  apiErrorMessage,
 } from '@/src/utils'
 import { Button, Divider, Drawer, Dropdown, Flex } from 'antd'
 import Link from 'next/link'
@@ -52,8 +52,10 @@ const ProjectPlanItemDrawer: FC<ProjectPlanItemDrawerProps> = ({
   useEffect(() => {
     if (error) {
       messageApi.error(
-        (isApiError(error) ? error.detail : undefined) ??
+        apiErrorMessage(
+          error,
           'An error occurred while loading task details. Please try again.',
+        ),
       )
     }
   }, [error, messageApi])

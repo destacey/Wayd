@@ -10,12 +10,7 @@ import {
   useGetStrategicInitiativeQuery,
   useUpdateStrategicInitiativeMutation,
 } from '@/src/store/features/ppm/strategic-initiatives-api'
-import {
-  toFormErrors,
-  isApiError,
-  rangeErrorsOn,
-  toApiError,
-} from '@/src/utils'
+import { apiErrorMessage, rangeErrorsOn } from '@/src/utils'
 import { DatePicker, Form, Input, Modal } from 'antd'
 import dayjs from 'dayjs'
 import { useEffect } from 'react'
@@ -74,41 +69,25 @@ const EditStrategicInitiativeForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditStrategicInitiativeFormValues>({
-      onSubmit: async (values: EditStrategicInitiativeFormValues, form) => {
-        try {
-          const request = mapToRequestValues(
-            values,
-            strategicInitiativeData!.id,
-          )
-          const response = await updateStrategicInitiative({
-            request,
-            cacheKey: strategicInitiativeData!.key,
-          })
-          if (response.error) throw response.error
+      onSubmit: async (values: EditStrategicInitiativeFormValues) => {
+        const request = mapToRequestValues(
+          values,
+          strategicInitiativeData!.id,
+        )
+        const response = await updateStrategicInitiative({
+          request,
+          cacheKey: strategicInitiativeData!.key,
+        })
+        if (response.error) throw response.error
 
-          messageApi.success('Strategic initiative updated successfully.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors, {
-              fieldFor: rangeErrorsOn('dateRange'),
-            })
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              (isApiError(apiError) ? apiError.detail : undefined) ??
-                'An error occurred while updating the strategic initiative. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Strategic initiative updated successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
       errorMessage:
         'An error occurred while updating the strategic initiative. Please try again.',
+      fieldFor: rangeErrorsOn('dateRange'),
       permission: 'Permissions.StrategicInitiatives.Update',
     })
 
@@ -134,13 +113,11 @@ const EditStrategicInitiativeForm = ({
 
   useEffect(() => {
     if (error || employeeOptionsError) {
-      console.error(error || employeeOptionsError)
       messageApi.error(
-        toApiError(error).detail ||
-          (isApiError(employeeOptionsError)
-            ? employeeOptionsError.detail
-            : undefined) ||
+        apiErrorMessage(
+          error || employeeOptionsError,
           'An error occurred while loading form data.',
+        ),
       )
     }
   }, [employeeOptionsError, error, messageApi])

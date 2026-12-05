@@ -19,7 +19,7 @@ import type { ColumnDef } from '@/src/components/common/wayd-grid-core'
 import { useMemo, useState } from 'react'
 import AddScoringModelOutputForm from './add-scoring-model-output-form'
 import EditScoringModelOutputForm from './edit-scoring-model-output-form'
-import { isApiError, type ApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 
 export interface ScoringModelOutputsListProps {
   scoringModel: ScoringModelDetailsDto
@@ -135,17 +135,15 @@ const ScoringModelOutputsList = ({
               scoringModelId: scoringModel.id,
               outputId: output.id,
             })
-            if (response.error) {
-              throw response.error
-            }
+            if (response.error) throw response.error
             messageApi.success('Output deleted successfully.')
           } catch (error) {
-            const apiError: ApiError = isApiError(error) ? error : {}
             messageApi.error(
-              apiError.detail ??
+              apiErrorMessage(
+                error,
                 'An unexpected error occurred while deleting the output.',
+              ),
             )
-            console.log(error)
           }
         },
       })
@@ -171,15 +169,11 @@ const ScoringModelOutputsList = ({
           scoringModelId: scoringModel.id,
           orderedOutputIds: ordered.map((o) => o.id),
         })
-        if (response.error) {
-          throw response.error
-        }
+        if (response.error) throw response.error
       } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
         messageApi.error(
-          apiError.detail ?? 'An error occurred while reordering outputs.',
+          apiErrorMessage(error, 'An error occurred while reordering outputs.'),
         )
-        console.error(error)
       }
     }
 

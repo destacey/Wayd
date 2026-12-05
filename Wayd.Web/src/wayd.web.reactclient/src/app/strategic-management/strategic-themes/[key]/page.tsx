@@ -20,7 +20,7 @@ import {
 import { MenuProps, Tag } from 'antd'
 import { notFound, useRouter, useSearchParams } from 'next/navigation'
 import StrategicThemeDetailsLoading from './loading'
-import { use, useEffect, useState } from 'react'
+import { use, useState } from 'react'
 import type { ItemType } from 'antd/es/menu/interface'
 import {
   ChangeStrategicThemeStateForm,
@@ -76,13 +76,8 @@ const StrategicThemeDetailsPage = (props: {
   const {
     data: strategicThemeData,
     isLoading,
-    error,
     refetch: refetchStrategicTheme,
   } = useGetStrategicThemeQuery(stKey)
-
-  useEffect(() => {
-    error && console.error(error)
-  }, [error])
 
   // The active section lives in the URL, owned by RecordLayout. Read here only
   // to hold the activity query back until its section is open.

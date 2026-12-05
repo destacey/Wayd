@@ -14,7 +14,7 @@ import {
   useGetParentTaskOptionsQuery,
   useGetTaskStatusOptionsQuery,
 } from '@/src/store/features/ppm/project-tasks-api'
-import { toFormErrors, rangeErrorsOn, toApiError } from '@/src/utils'
+import { rangeErrorsOn } from '@/src/utils'
 import { useGetProjectPlanTreeQuery } from '@/src/store/features/ppm/projects-api'
 import {
   DatePicker,
@@ -107,44 +107,24 @@ const CreateProjectTaskForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<CreateProjectTaskFormValues>({
-      onSubmit: async (values: CreateProjectTaskFormValues, form) => {
-        try {
-          const request = mapToRequestValues(values)
-          const response = await createProjectTask({
-            projectIdOrKey,
-            request,
-          })
-          if (response.error) throw response.error
+      onSubmit: async (values: CreateProjectTaskFormValues) => {
+        const request = mapToRequestValues(values)
+        const response = await createProjectTask({
+          projectIdOrKey,
+          request,
+        })
+        if (response.error) throw response.error
 
-          messageApi.success(
-            'Task created successfully. Task key: ' + response.data!.key,
-          )
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors, {
-              fieldFor: rangeErrorsOn(
-                'plannedRange',
-                'plannedStart',
-                'plannedEnd',
-              ),
-            })
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while creating the project task. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success(
+          'Task created successfully. Task key: ' + response.data!.key,
+        )
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
       errorMessage:
         'An error occurred while creating the task. Please try again.',
+      fieldFor: rangeErrorsOn('plannedRange', 'plannedStart', 'plannedEnd'),
       permission: 'Permissions.Projects.Update',
     })
 

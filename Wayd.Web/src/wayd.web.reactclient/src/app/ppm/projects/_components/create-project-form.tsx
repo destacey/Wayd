@@ -20,12 +20,7 @@ import {
 } from '@/src/store/features/ppm/portfolios-api'
 import { useCreateProjectMutation } from '@/src/store/features/ppm/projects-api'
 import { useGetStrategicThemeOptionsQuery } from '@/src/store/features/strategic-management/strategic-themes-api'
-import {
-  toFormErrors,
-  isApiError,
-  rangeErrorsOn,
-  toApiError,
-} from '@/src/utils'
+import { apiErrorMessage, rangeErrorsOn } from '@/src/utils'
 import { projectHelpText } from './project-help-text'
 import {
   Card,
@@ -126,37 +121,21 @@ const CreateProjectForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<CreateProjectFormValues>({
-      onSubmit: async (values: CreateProjectFormValues, form) => {
-        try {
-          const request = mapToRequestValues(values)
-          const response = await createProject(request)
-          if (response.error) throw response.error
+      onSubmit: async (values: CreateProjectFormValues) => {
+        const request = mapToRequestValues(values)
+        const response = await createProject(request)
+        if (response.error) throw response.error
 
-          messageApi.success(
-            'Project created successfully. Project key: ' + response.data!.key,
-          )
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors, {
-              fieldFor: rangeErrorsOn('dateRange'),
-            })
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              (isApiError(apiError) ? apiError.detail : undefined) ??
-                'An error occurred while creating the project. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success(
+          'Project created successfully. Project key: ' + response.data!.key,
+        )
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
       errorMessage:
         'An error occurred while creating the project. Please try again.',
+      fieldFor: rangeErrorsOn('dateRange'),
       permission: 'Permissions.Projects.Create',
     })
 
@@ -180,10 +159,11 @@ const CreateProjectForm = ({
       strategicThemeOptionsError ??
       lifecycleOptionsError
     if (firstError) {
-      console.error(firstError)
       messageApi.error(
-        (isApiError(firstError) ? firstError.detail : undefined) ??
+        apiErrorMessage(
+          firstError,
           'An error occurred while loading form data. Please try again.',
+        ),
       )
     }
   }, [

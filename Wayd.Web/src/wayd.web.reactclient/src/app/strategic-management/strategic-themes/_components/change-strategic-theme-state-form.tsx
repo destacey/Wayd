@@ -8,7 +8,6 @@ import {
   useArchiveStrategicThemeMutation,
 } from '@/src/store/features/strategic-management/strategic-themes-api'
 import { Modal, Space } from 'antd'
-import { isApiError, type ApiError } from '@/src/utils'
 
 export enum StrategicThemeStateAction {
   Activate = 'Activate',
@@ -35,37 +34,23 @@ const ChangeStrategicThemeStateForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        let response = null
-        if (stateAction === StrategicThemeStateAction.Activate) {
-          response = await activateStrategicThemeMutation({
-            id: strategicTheme.id,
-            cacheKey: strategicTheme.key,
-          })
-        } else if (stateAction === StrategicThemeStateAction.Archive) {
-          response = await archiveStrategicThemeMutation({
-            id: strategicTheme.id,
-            cacheKey: strategicTheme.key,
-          })
-        }
-
-        if (response?.error) {
-          throw response.error
-        }
-
-        messageApi.success(
-          `Successfully ${stateAction}d Strategic Theme.`,
-        )
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          apiError.detail ??
-            `An unexpected error occurred while ${stateAction}ing the strategic theme.`,
-        )
-        console.error(error)
-        return false
+      let response = null
+      if (stateAction === StrategicThemeStateAction.Activate) {
+        response = await activateStrategicThemeMutation({
+          id: strategicTheme.id,
+          cacheKey: strategicTheme.key,
+        })
+      } else if (stateAction === StrategicThemeStateAction.Archive) {
+        response = await archiveStrategicThemeMutation({
+          id: strategicTheme.id,
+          cacheKey: strategicTheme.key,
+        })
       }
+
+      if (response?.error) throw response.error
+
+      messageApi.success(`Successfully ${stateAction}d Strategic Theme.`)
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

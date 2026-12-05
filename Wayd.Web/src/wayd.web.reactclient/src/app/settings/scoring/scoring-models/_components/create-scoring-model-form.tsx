@@ -3,7 +3,6 @@
 import { useMessage } from '@/src/components/contexts/messaging'
 import { CreateScoringModelRequest } from '@/src/services/api/wayd.schemas'
 import { useCreateScoringModelMutation } from '@/src/store/features/scoring/scoring-models-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Form, Input, Modal } from 'antd'
 import { useModalForm } from '@/src/hooks'
 
@@ -39,31 +38,14 @@ const CreateScoringModelForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<CreateScoringModelFormValues>({
-      onSubmit: async (values: CreateScoringModelFormValues, form) => {
-        try {
-          const request = mapToRequestValues(values)
-          const response = await createScoringModel(request)
-          if (response.error) {
-            throw response.error
-          }
-          messageApi.success(
-            'Scoring Model created successfully. Key: ' + response.data,
-          )
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while creating the scoring model. Please try again.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values: CreateScoringModelFormValues) => {
+        const request = mapToRequestValues(values)
+        const response = await createScoringModel(request)
+        if (response.error) throw response.error
+        messageApi.success(
+          'Scoring Model created successfully. Key: ' + response.data,
+        )
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

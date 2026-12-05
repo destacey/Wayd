@@ -1,4 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit'
+import type { ApiResponseError } from '@/src/services/api-fetch'
 import {
   JsonPatchOperationType,
   ProjectStatus,
@@ -73,10 +74,13 @@ describe('projectsApi', () => {
       expect(patchProjectStage).toHaveBeenCalledWith('p-1', 's-1', operations)
     })
 
-    it('returns a validation failure as status and data, where the form reads its errors', async () => {
+    it('returns what the client threw, where the form reads its errors', async () => {
       // Arrange
-      const problem = {
+      const problem: ApiResponseError = {
+        kind: 'api-response',
         status: 422,
+        url: '/api/ppm/projects/p-1/stages/s-1',
+        headers: {},
         errors: { Progress: ['Progress must be between 0 and 100.'] },
       }
       patchProjectStage.mockRejectedValue(problem)
@@ -93,7 +97,7 @@ describe('projectsApi', () => {
       )
 
       // Assert
-      expect(result.error).toEqual({ status: 422, data: problem })
+      expect(result.error).toBe(problem)
     })
   })
 

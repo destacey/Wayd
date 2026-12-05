@@ -10,11 +10,10 @@ import {
   useCreateProjectDeliverableMutation,
   useUpdateProjectDeliverableMutation,
 } from '@/src/store/features/ppm/project-deliverables-api'
-import { toApiError, toFormErrors } from '@/src/utils'
 import { parseCalendarDate, toCalendarDate } from '@/src/utils/calendar-date'
 import { DatePicker, Form, Input, Modal } from 'antd'
 import { Dayjs } from 'dayjs'
-import { deliverableErrorMessage } from './project-deliverable-errors'
+import { staleDeliverableMessage } from './project-deliverable-errors'
 
 const { Item } = Form
 const { TextArea } = Input
@@ -65,7 +64,7 @@ const ProjectDeliverableForm = ({
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<ProjectDeliverableFormValues>({
       permission: 'Permissions.Projects.Update',
-      onSubmit: async (values, form) => {
+      onSubmit: async (values) => {
         const request = {
           name: values.name.trim(),
           description: values.description?.trim() || undefined,
@@ -90,13 +89,9 @@ const ProjectDeliverableForm = ({
           }
           return true
         } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(deliverableErrorMessage(apiError, failure))
-          }
+          const stale = staleDeliverableMessage(error)
+          if (!stale) throw error
+          messageApi.error(stale)
           return false
         }
       },

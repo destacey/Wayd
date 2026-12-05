@@ -7,7 +7,7 @@ import { useMessage } from '@/src/components/contexts/messaging'
 import { authorizePage } from '@/src/components/hoc'
 import { useDocumentTitle } from '@/src/hooks/use-document-title'
 import { useGetProjectLifecycleQuery } from '@/src/store/features/ppm/project-lifecycles-api'
-import { isApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 import type { ItemType } from 'antd/es/menu/interface'
 import { notFound, useRouter } from 'next/navigation'
 import { use, useEffect, useState } from 'react'
@@ -61,10 +61,11 @@ const ProjectLifecycleDetailsPage = (props: {
   useEffect(() => {
     if (error) {
       messageApi.error(
-        (isApiError(error) ? error.detail : undefined) ??
+        apiErrorMessage(
+          error,
           'An error occurred while loading project lifecycle details',
+        ),
       )
-      console.error(error)
     }
   }, [error, messageApi])
 

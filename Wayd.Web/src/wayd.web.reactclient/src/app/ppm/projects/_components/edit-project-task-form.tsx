@@ -13,7 +13,7 @@ import {
   useGetParentTaskOptionsQuery,
   useUpdateProjectTaskMutation,
 } from '@/src/store/features/ppm/project-tasks-api'
-import { toFormErrors, rangeErrorsOn, toApiError } from '@/src/utils'
+import { rangeErrorsOn } from '@/src/utils'
 import { useGetProjectPlanTreeQuery } from '@/src/store/features/ppm/projects-api'
 import {
   DatePicker,
@@ -129,48 +129,28 @@ const EditProjectTaskForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditProjectTaskFormValues>({
-      onSubmit: async (values: EditProjectTaskFormValues, form) => {
+      onSubmit: async (values: EditProjectTaskFormValues) => {
         if (!taskData) {
           messageApi.error('Task data is not loaded.')
           return false
         }
 
-        try {
-          const request = mapToRequestValues(values, taskData.id)
-          const response = await updateProjectTask({
-            projectIdOrKey,
-            request,
-            cacheKey: taskIdOrKey,
-          })
-          if (response.error) throw response.error
+        const request = mapToRequestValues(values, taskData.id)
+        const response = await updateProjectTask({
+          projectIdOrKey,
+          request,
+          cacheKey: taskIdOrKey,
+        })
+        if (response.error) throw response.error
 
-          messageApi.success('Task updated successfully.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors, {
-              fieldFor: rangeErrorsOn(
-                'plannedRange',
-                'plannedStart',
-                'plannedEnd',
-              ),
-            })
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while update the project task. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Task updated successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
       errorMessage:
         'An error occurred while updating the task. Please try again.',
+      fieldFor: rangeErrorsOn('plannedRange', 'plannedStart', 'plannedEnd'),
       permission: 'Permissions.Projects.Update',
     })
 

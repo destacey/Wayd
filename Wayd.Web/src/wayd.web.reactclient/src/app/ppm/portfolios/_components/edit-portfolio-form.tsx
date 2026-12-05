@@ -10,7 +10,7 @@ import {
   useGetPortfolioQuery,
   useUpdatePortfolioMutation,
 } from '@/src/store/features/ppm/portfolios-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 import { Form, Input, Modal } from 'antd'
 import type { BaseOptionType } from 'antd/es/select'
 import { useEffect } from 'react'
@@ -64,31 +64,16 @@ const EditPortfolioForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<UpdatePortfolioFormValues>({
-      onSubmit: async (values: UpdatePortfolioFormValues, form) => {
-        try {
-          const request = mapToRequestValues(values, portfolioData!.id)
-          const response = await updatePortfolio({
-            request,
-            cacheKey: portfolioData!.key,
-          })
-          if (response.error) throw response.error
+      onSubmit: async (values: UpdatePortfolioFormValues) => {
+        const request = mapToRequestValues(values, portfolioData!.id)
+        const response = await updatePortfolio({
+          request,
+          cacheKey: portfolioData!.key,
+        })
+        if (response.error) throw response.error
 
-          messageApi.success('Portfolio updated successfully.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              (isApiError(apiError) ? apiError.detail : undefined) ??
-                'An error occurred while updating the Portfolio. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Portfolio updated successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
@@ -139,8 +124,10 @@ const EditPortfolioForm = ({
   useEffect(() => {
     if (error) {
       messageApi.error(
-        (isApiError(error) ? error.detail : undefined) ??
+        apiErrorMessage(
+          error,
           'An error occurred while loading the Portfolio. Please try again.',
+        ),
       )
     }
   }, [error, messageApi])

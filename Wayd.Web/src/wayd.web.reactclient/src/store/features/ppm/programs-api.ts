@@ -24,6 +24,7 @@ import {
   ProjectStatus,
 } from '@/src/services/api/wayd.schemas'
 import { QueryTags } from '../query-tags'
+import { fromApi, unlessRefused } from '../from-api'
 import { ppmActivityTag } from './ppm-activity-tags'
 import type { BaseOptionType } from 'antd/es/select'
 import { StatusOptionModel } from '@/src/components/types'
@@ -34,163 +35,86 @@ export const programsApi = apiSlice.injectEndpoints({
       ProgramListDto[],
       { status?: ProgramStatus[]; portfolioId?: string } | undefined
     >({
-      queryFn: async (request = undefined) => {
-        try {
-          const data = await programsGetPrograms({
+      queryFn: (request = undefined) =>
+        fromApi(() =>
+          programsGetPrograms({
             status:
               (request?.status?.length ?? 0) > 0 ? request!.status : undefined,
             portfolioId: request?.portfolioId,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: () => [{ type: QueryTags.Program, id: 'LIST' }],
     }),
     getProgram: builder.query<ProgramDetailsDto, number>({
-      queryFn: async (key) => {
-        try {
-          const data = await programsGetProgram(key.toString())
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (key) => fromApi(() => programsGetProgram(key.toString())),
       providesTags: (result, error, arg) => [
         { type: QueryTags.Program, id: arg },
       ],
     }),
     createProgram: builder.mutation<ObjectIdAndKey, CreateProgramRequest>({
-      queryFn: async (request) => {
-        try {
-          const data = await programsCreate(request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [
-          { type: QueryTags.Program, id: 'LIST' },
-          { type: QueryTags.PortfolioPrograms, id: 'LIST' },
-        ]
-      },
+      queryFn: (request) => fromApi(() => programsCreate(request)),
+      invalidatesTags: unlessRefused((result, arg) => [
+        { type: QueryTags.Program, id: 'LIST' },
+        { type: QueryTags.PortfolioPrograms, id: 'LIST' },
+      ]),
     }),
     updateProgram: builder.mutation<
       void,
       { request: UpdateProgramRequest; cacheKey: number }
     >({
-      queryFn: async ({ request }) => {
-        try {
-          const data = await programsUpdate(request.id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { request, cacheKey }) => {
-        return [
-          { type: QueryTags.Program, id: 'LIST' },
-          { type: QueryTags.Program, id: cacheKey },
-          { type: QueryTags.PortfolioPrograms, id: 'LIST' },
-          ppmActivityTag(request.id),
-        ]
-      },
+      queryFn: ({ request }) =>
+        fromApi(() => programsUpdate(request.id, request)),
+      invalidatesTags: unlessRefused((result, { request, cacheKey }) => [
+        { type: QueryTags.Program, id: 'LIST' },
+        { type: QueryTags.Program, id: cacheKey },
+        { type: QueryTags.PortfolioPrograms, id: 'LIST' },
+        ppmActivityTag(request.id),
+      ]),
     }),
     activateProgram: builder.mutation<void, { id: string; cacheKey: number }>({
-      queryFn: async ({ id }) => {
-        try {
-          const data = await programsActivate(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { id, cacheKey }) => {
-        return [
-          { type: QueryTags.Program, id: 'LIST' },
-          { type: QueryTags.Program, id: cacheKey },
-          { type: QueryTags.PortfolioPrograms, id: 'LIST' },
-          ppmActivityTag(id),
-        ]
-      },
+      queryFn: ({ id }) => fromApi(() => programsActivate(id)),
+      invalidatesTags: unlessRefused((result, { id, cacheKey }) => [
+        { type: QueryTags.Program, id: 'LIST' },
+        { type: QueryTags.Program, id: cacheKey },
+        { type: QueryTags.PortfolioPrograms, id: 'LIST' },
+        ppmActivityTag(id),
+      ]),
     }),
     completeProgram: builder.mutation<void, { id: string; cacheKey: number }>({
-      queryFn: async ({ id }) => {
-        try {
-          const data = await programsComplete(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { id, cacheKey }) => {
-        return [
-          { type: QueryTags.Program, id: 'LIST' },
-          { type: QueryTags.Program, id: cacheKey },
-          { type: QueryTags.PortfolioPrograms, id: 'LIST' },
-          ppmActivityTag(id),
-        ]
-      },
+      queryFn: ({ id }) => fromApi(() => programsComplete(id)),
+      invalidatesTags: unlessRefused((result, { id, cacheKey }) => [
+        { type: QueryTags.Program, id: 'LIST' },
+        { type: QueryTags.Program, id: cacheKey },
+        { type: QueryTags.PortfolioPrograms, id: 'LIST' },
+        ppmActivityTag(id),
+      ]),
     }),
     cancelProgram: builder.mutation<void, { id: string; cacheKey: number }>({
-      queryFn: async ({ id }) => {
-        try {
-          const data = await programsCancel(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { id, cacheKey }) => {
-        return [
-          { type: QueryTags.Program, id: 'LIST' },
-          { type: QueryTags.Program, id: cacheKey },
-          { type: QueryTags.PortfolioPrograms, id: 'LIST' },
-          ppmActivityTag(id),
-        ]
-      },
+      queryFn: ({ id }) => fromApi(() => programsCancel(id)),
+      invalidatesTags: unlessRefused((result, { id, cacheKey }) => [
+        { type: QueryTags.Program, id: 'LIST' },
+        { type: QueryTags.Program, id: cacheKey },
+        { type: QueryTags.PortfolioPrograms, id: 'LIST' },
+        ppmActivityTag(id),
+      ]),
     }),
     deleteProgram: builder.mutation<void, string>({
-      queryFn: async (id) => {
-        try {
-          const data = await programsDelete(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => {
-        return [
-          { type: QueryTags.Program, id: 'LIST' },
-          { type: QueryTags.PortfolioPrograms, id: 'LIST' },
-        ]
-      },
+      queryFn: (id) => fromApi(() => programsDelete(id)),
+      invalidatesTags: unlessRefused([
+        { type: QueryTags.Program, id: 'LIST' },
+        { type: QueryTags.PortfolioPrograms, id: 'LIST' },
+      ]),
     }),
     getProgramProjects: builder.query<
       ProjectListDto[],
       { programIdOrKey: string; status?: ProjectStatus[] }
     >({
-      queryFn: async ({ programIdOrKey, status }) => {
-        try {
-          const data = await programsGetProjects(programIdOrKey, {
+      queryFn: ({ programIdOrKey, status }) =>
+        fromApi(() =>
+          programsGetProjects(programIdOrKey, {
             status: (status?.length ?? 0) > 0 ? status : undefined,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: (result, error, { programIdOrKey }) => [
         { type: QueryTags.ProgramProjects, id: 'LIST' },
         { type: QueryTags.ProgramProjects, id: programIdOrKey },
@@ -200,8 +124,8 @@ export const programsApi = apiSlice.injectEndpoints({
       StatusOptionModel<ProgramStatus>[],
       void
     >({
-      queryFn: async () => {
-        try {
+      queryFn: () =>
+        fromApi(async () => {
           const statuses = await programsGetProgramStatuses()
 
           const data: StatusOptionModel<ProgramStatus>[] = statuses
@@ -211,19 +135,14 @@ export const programsApi = apiSlice.injectEndpoints({
               label: s.name,
               lifecycleCategory: s.lifecycleCategory,
             }))
-
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          return data
+        }),
       providesTags: () => [QueryTags.ProgramStatusOptions],
     }),
 
     getProgramOptions: builder.query<BaseOptionType[], void>({
-      queryFn: async () => {
-        try {
+      queryFn: () =>
+        fromApi(async () => {
           const programs = await programsGetPrograms()
 
           const data: BaseOptionType[] = programs
@@ -232,31 +151,21 @@ export const programsApi = apiSlice.injectEndpoints({
               label: program.name,
               value: program.id,
             }))
-
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          return data
+        }),
     }),
 
     getProgramActivities: builder.query<
       PagedResponseOfActivityLogDto,
       { idOrKey: string | number; page?: number; pageSize?: number }
     >({
-      queryFn: async ({ idOrKey, page, pageSize }) => {
-        try {
-          const data = await programsGetActivities(String(idOrKey), {
+      queryFn: ({ idOrKey, page, pageSize }) =>
+        fromApi(() =>
+          programsGetActivities(String(idOrKey), {
             page: page,
             pageSize: pageSize,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: (result, error, { idOrKey }) => [
         { type: QueryTags.ActivityLog, id: String(idOrKey) },
       ],

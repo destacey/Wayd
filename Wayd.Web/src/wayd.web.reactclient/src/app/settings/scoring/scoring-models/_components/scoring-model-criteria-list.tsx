@@ -19,7 +19,7 @@ import type { ColumnDef } from '@/src/components/common/wayd-grid-core'
 import { useMemo, useState } from 'react'
 import AddScoringModelCriterionForm from './add-scoring-model-criterion-form'
 import EditScoringModelCriterionForm from './edit-scoring-model-criterion-form'
-import { isApiError, type ApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 
 const { Text } = Typography
 
@@ -136,17 +136,15 @@ const ScoringModelCriteriaList = ({
               scoringModelId: scoringModel.id,
               criterionId: criterion.id,
             })
-            if (response.error) {
-              throw response.error
-            }
+            if (response.error) throw response.error
             messageApi.success('Criterion deleted successfully.')
           } catch (error) {
-            const apiError: ApiError = isApiError(error) ? error : {}
             messageApi.error(
-              apiError.detail ??
+              apiErrorMessage(
+                error,
                 'An unexpected error occurred while deleting the criterion.',
+              ),
             )
-            console.log(error)
           }
         },
       })
@@ -172,15 +170,14 @@ const ScoringModelCriteriaList = ({
           scoringModelId: scoringModel.id,
           orderedCriterionIds: ordered.map((c) => c.id),
         })
-        if (response.error) {
-          throw response.error
-        }
+        if (response.error) throw response.error
       } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
         messageApi.error(
-          apiError.detail ?? 'An error occurred while reordering criteria.',
+          apiErrorMessage(
+            error,
+            'An error occurred while reordering criteria.',
+          ),
         )
-        console.error(error)
       }
     }
 

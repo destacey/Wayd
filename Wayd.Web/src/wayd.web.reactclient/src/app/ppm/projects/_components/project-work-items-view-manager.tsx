@@ -10,7 +10,7 @@ import ProjectWorkItemsTreeGrid from './project-work-items-tree-grid'
 import WorkItemsGrid from '@/src/components/common/work/work-items-grid'
 import { useMessage } from '@/src/components/contexts/messaging'
 import { useRemoveProjectWorkItemsMutation } from '@/src/store/features/ppm/projects-api'
-import { toApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 
 type WorkItemsView = 'Tree' | 'List'
 
@@ -74,8 +74,10 @@ const ProjectWorkItemsViewManager = (
           messageApi.success(`${workItem.key} removed from the project.`)
         } catch (error) {
           messageApi.error(
-            toApiError(error).detail ??
+            apiErrorMessage(
+              error,
               'Failed to remove the work item from the project.',
+            ),
           )
         }
       },

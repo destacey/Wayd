@@ -10,6 +10,7 @@ import {
 } from '@/src/services/api/expenditure-categories'
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
+import { fromApi, unlessRefused } from '../from-api'
 import {
   CreateExpenditureCategoryRequest,
   ExpenditureCategoryDetailsDto,
@@ -22,15 +23,8 @@ export const expenditureCategoriesApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getExpenditureCategories: builder.query<ExpenditureCategoryListDto[], void>(
       {
-        queryFn: async () => {
-          try {
-            const data = await expenditureCategoriesGetExpenditureCategories()
-            return { data }
-          } catch (error) {
-            console.error('API Error:', error)
-            return { error }
-          }
-        },
+        queryFn: () =>
+          fromApi(() => expenditureCategoriesGetExpenditureCategories()),
         providesTags: () => [
           { type: QueryTags.ExpenditureCategory, id: 'LIST' },
         ],
@@ -40,15 +34,8 @@ export const expenditureCategoriesApi = apiSlice.injectEndpoints({
       ExpenditureCategoryDetailsDto,
       number
     >({
-      queryFn: async (id) => {
-        try {
-          const data = await expenditureCategoriesGetExpenditureCategory(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (id) =>
+        fromApi(() => expenditureCategoriesGetExpenditureCategory(id)),
       providesTags: (result, error, arg) => [
         { type: QueryTags.ExpenditureCategory, id: arg },
       ],
@@ -57,93 +44,48 @@ export const expenditureCategoriesApi = apiSlice.injectEndpoints({
       number,
       CreateExpenditureCategoryRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await expenditureCategoriesCreate(request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => {
-        return [{ type: QueryTags.ExpenditureCategory, id: 'LIST' }]
-      },
+      queryFn: (request) => fromApi(() => expenditureCategoriesCreate(request)),
+      invalidatesTags: unlessRefused([
+        { type: QueryTags.ExpenditureCategory, id: 'LIST' },
+      ]),
     }),
     updateExpenditureCategory: builder.mutation<
       void,
       UpdateExpenditureCategoryRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await expenditureCategoriesUpdate(request.id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [
-          { type: QueryTags.ExpenditureCategory, id: 'LIST' },
-          { type: QueryTags.ExpenditureCategory, id: arg.id },
-        ]
-      },
+      queryFn: (request) =>
+        fromApi(() => expenditureCategoriesUpdate(request.id, request)),
+      invalidatesTags: unlessRefused((result, arg) => [
+        { type: QueryTags.ExpenditureCategory, id: 'LIST' },
+        { type: QueryTags.ExpenditureCategory, id: arg.id },
+      ]),
     }),
     activateExpenditureCategory: builder.mutation<void, number>({
-      queryFn: async (id) => {
-        try {
-          const data = await expenditureCategoriesActivate(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [
-          { type: QueryTags.ExpenditureCategory, id: 'LIST' },
-          { type: QueryTags.ExpenditureCategory, id: arg },
-        ]
-      },
+      queryFn: (id) => fromApi(() => expenditureCategoriesActivate(id)),
+      invalidatesTags: unlessRefused((result, arg) => [
+        { type: QueryTags.ExpenditureCategory, id: 'LIST' },
+        { type: QueryTags.ExpenditureCategory, id: arg },
+      ]),
     }),
     archiveExpenditureCategory: builder.mutation<void, number>({
-      queryFn: async (id) => {
-        try {
-          const data = await expenditureCategoriesArchive(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [
-          { type: QueryTags.ExpenditureCategory, id: 'LIST' },
-          { type: QueryTags.ExpenditureCategory, id: arg },
-        ]
-      },
+      queryFn: (id) => fromApi(() => expenditureCategoriesArchive(id)),
+      invalidatesTags: unlessRefused((result, arg) => [
+        { type: QueryTags.ExpenditureCategory, id: 'LIST' },
+        { type: QueryTags.ExpenditureCategory, id: arg },
+      ]),
     }),
     deleteExpenditureCategory: builder.mutation<void, number>({
-      queryFn: async (id) => {
-        try {
-          const data = await expenditureCategoriesDelete(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => {
-        return [{ type: QueryTags.ExpenditureCategory, id: 'LIST' }]
-      },
+      queryFn: (id) => fromApi(() => expenditureCategoriesDelete(id)),
+      invalidatesTags: unlessRefused([
+        { type: QueryTags.ExpenditureCategory, id: 'LIST' },
+      ]),
     }),
     getExpenditureCategoryOptions: builder.query<
       BaseOptionType[],
       boolean | undefined
     >({
-      queryFn: async (includeArchived = false) => {
-        try {
+      queryFn: (includeArchived = false) =>
+        fromApi(async () => {
           const categories =
             await expenditureCategoriesGetExpenditureCategoryOptions({
               includeArchived: includeArchived,
@@ -155,13 +97,8 @@ export const expenditureCategoriesApi = apiSlice.injectEndpoints({
               label: category.name,
               value: category.id,
             }))
-
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          return data
+        }),
     }),
   }),
 })

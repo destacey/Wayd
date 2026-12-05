@@ -8,7 +8,6 @@ import {
 } from '@/src/store/features/ppm/project-lifecycles-api'
 import { Modal, Space } from 'antd'
 import { useConfirmModal } from '@/src/hooks'
-import { isApiError, type ApiError } from '@/src/utils'
 
 export enum ProjectLifecycleStateAction {
   Activate = 'Activate',
@@ -44,32 +43,20 @@ const ChangeProjectLifecycleStateForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        let response = null
-        if (stateAction === ProjectLifecycleStateAction.Activate) {
-          response = await activateProjectLifecycleMutation(lifecycle.id)
-        } else if (stateAction === ProjectLifecycleStateAction.Archive) {
-          response = await archiveProjectLifecycleMutation(lifecycle.id)
-        }
-
-        if (response?.error) {
-          throw response.error
-        }
-
-        const pastTense = stateAction === ProjectLifecycleStateAction.Activate ? 'activated' : 'archived'
-        messageApi.success(
-          `Successfully ${pastTense} project lifecycle.`,
-        )
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          apiError.detail ??
-            `An unexpected error occurred while ${gerund} the project lifecycle.`,
-        )
-        console.log(error)
-        return false
+      let response = null
+      if (stateAction === ProjectLifecycleStateAction.Activate) {
+        response = await activateProjectLifecycleMutation(lifecycle.id)
+      } else if (stateAction === ProjectLifecycleStateAction.Archive) {
+        response = await archiveProjectLifecycleMutation(lifecycle.id)
       }
+
+      if (response?.error) throw response.error
+
+      const pastTense = stateAction === ProjectLifecycleStateAction.Activate ? 'activated' : 'archived'
+      messageApi.success(
+        `Successfully ${pastTense} project lifecycle.`,
+      )
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

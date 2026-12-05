@@ -5,7 +5,6 @@ import { useDebounce, useModalForm } from '@/src/hooks'
 import { WorkItemListDto, WorkTypeTier } from '@/src/services/api/wayd.schemas'
 import { useAddProjectWorkItemsMutation } from '@/src/store/features/ppm/projects-api'
 import { useSearchWorkItemsQuery } from '@/src/store/features/work-management/workspace-api'
-import { toApiError, toFormErrors } from '@/src/utils'
 import { Alert, Flex, Form, Modal, Select, Typography } from 'antd'
 import { useState } from 'react'
 
@@ -68,30 +67,17 @@ const AddProjectWorkItemsForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<AddProjectWorkItemsFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          await addProjectWorkItems({
-            projectId,
-            workItemIds: values.workItemIds,
-          }).unwrap()
-          messageApi.success(
-            values.workItemIds.length === 1
-              ? 'Work item added to the project.'
-              : `${values.workItemIds.length} work items added to the project.`,
-          )
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ?? 'Failed to add the work items to the project.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values) => {
+        await addProjectWorkItems({
+          projectId,
+          workItemIds: values.workItemIds,
+        }).unwrap()
+        messageApi.success(
+          values.workItemIds.length === 1
+            ? 'Work item added to the project.'
+            : `${values.workItemIds.length} work items added to the project.`,
+        )
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

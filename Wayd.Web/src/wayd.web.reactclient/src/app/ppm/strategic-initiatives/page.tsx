@@ -53,7 +53,6 @@ const StrategicInitiativesPage: FC = () => {
 
   useEffect(() => {
     if (error) {
-      console.error(error)
       messageApi.error('Failed to load strategic initiatives.')
     }
   }, [error, messageApi])

@@ -8,9 +8,8 @@ import {
   useChangeProjectDeliverableStatusMutation,
   useGetProjectDeliverableStatusOptionsQuery,
 } from '@/src/store/features/ppm/project-deliverables-api'
-import { toApiError, toFormErrors } from '@/src/utils'
 import { Alert, Form, Input, Modal, Select } from 'antd'
-import { deliverableErrorMessage } from './project-deliverable-errors'
+import { staleDeliverableMessage } from './project-deliverable-errors'
 
 const { Item } = Form
 const { TextArea } = Input
@@ -59,7 +58,7 @@ const ChangeProjectDeliverableStatusForm = ({
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<ChangeStatusFormValues>({
       permission: 'Permissions.Projects.Update',
-      onSubmit: async (values, form) => {
+      onSubmit: async (values) => {
         try {
           await changeStatus({
             projectId,
@@ -73,15 +72,9 @@ const ChangeProjectDeliverableStatusForm = ({
           messageApi.success('Status changed.')
           return true
         } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              deliverableErrorMessage(apiError, 'Failed to change the status.'),
-            )
-          }
+          const stale = staleDeliverableMessage(error)
+          if (!stale) throw error
+          messageApi.error(stale)
           return false
         }
       },

@@ -5,7 +5,6 @@ import { ScoringModelDetailsDto } from '@/src/services/api/wayd.schemas'
 import { useDeleteScoringModelMutation } from '@/src/store/features/scoring/scoring-models-api'
 import { Modal } from 'antd'
 import { useConfirmModal } from '@/src/hooks'
-import { isApiError, type ApiError } from '@/src/utils'
 
 export interface DeleteScoringModelFormProps {
   scoringModel: ScoringModelDetailsDto
@@ -24,22 +23,10 @@ const DeleteScoringModelForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const response = await deleteScoringModel(scoringModel.id)
-        if (response.error) {
-          throw response.error
-        }
-        messageApi.success('Successfully deleted scoring model.')
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          apiError.detail ??
-            'An unexpected error occurred while deleting the scoring model.',
-        )
-        console.log(error)
-        return false
-      }
+      const response = await deleteScoringModel(scoringModel.id)
+      if (response.error) throw response.error
+      messageApi.success('Successfully deleted scoring model.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

@@ -16,7 +16,6 @@ import {
 import type { ColumnDef } from '@/src/components/common/wayd-grid-core'
 import { Checkbox, Flex, Modal } from 'antd'
 import { useMemo, useState } from 'react'
-import { isApiError, type ApiError } from '@/src/utils'
 
 export interface ManageStrategicInitiativeProjectsFormProps {
   strategicInitiativeId: string
@@ -100,26 +99,16 @@ const ManageStrategicInitiativeProjectsForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const request: ManageStrategicInitiativeProjectsRequest = {
-          id: strategicInitiativeId,
-          projectIds: targetProjects.map((item) => item.id),
-        }
-
-        const response = await manageProjects(request)
-        if (response.error) throw response.error
-
-        messageApi.success('Projects updated successfully.')
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          apiError.detail ??
-            'An error occurred while updating the projects. Please try again.',
-        )
-        console.error(error)
-        return false
+      const request: ManageStrategicInitiativeProjectsRequest = {
+        id: strategicInitiativeId,
+        projectIds: targetProjects.map((item) => item.id),
       }
+
+      const response = await manageProjects(request)
+      if (response.error) throw response.error
+
+      messageApi.success('Projects updated successfully.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

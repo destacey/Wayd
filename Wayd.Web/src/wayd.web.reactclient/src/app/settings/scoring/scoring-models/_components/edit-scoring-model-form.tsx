@@ -6,7 +6,7 @@ import {
   useGetScoringModelQuery,
   useUpdateScoringModelMutation,
 } from '@/src/store/features/scoring/scoring-models-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 import { Form, Input, Modal } from 'antd'
 import { useEffect } from 'react'
 import { useModalForm } from '@/src/hooks'
@@ -48,32 +48,15 @@ const EditScoringModelForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<UpdateScoringModelFormValues>({
-      onSubmit: async (values: UpdateScoringModelFormValues, form) => {
-        try {
-          const request = mapToRequestValues(values)
-          const response = await updateScoringModel({
-            id: scoringModelData!.id,
-            ...request,
-          })
-          if (response.error) {
-            throw response.error
-          }
-          messageApi.success('Scoring Model updated successfully.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              (isApiError(apiError) ? apiError.detail : undefined) ??
-                'An error occurred while updating the scoring model. Please try again.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values: UpdateScoringModelFormValues) => {
+        const request = mapToRequestValues(values)
+        const response = await updateScoringModel({
+          id: scoringModelData!.id,
+          ...request,
+        })
+        if (response.error) throw response.error
+        messageApi.success('Scoring Model updated successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
@@ -93,8 +76,10 @@ const EditScoringModelForm = ({
   useEffect(() => {
     if (error) {
       messageApi.error(
-        (isApiError(error) ? error.detail : undefined) ??
+        apiErrorMessage(
+          error,
           'An error occurred while loading the scoring model. Please try again.',
+        ),
       )
     }
   }, [error, messageApi])

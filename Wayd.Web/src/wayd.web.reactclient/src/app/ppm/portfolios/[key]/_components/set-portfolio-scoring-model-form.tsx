@@ -7,7 +7,6 @@ import {
   useAssignPortfolioScoringModelMutation,
   useClearPortfolioScoringModelMutation,
 } from '@/src/store/features/ppm/portfolios-api'
-import { toFormErrors, toApiError } from '@/src/utils'
 import { useModalForm } from '@/src/hooks'
 import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
 import { Form, Modal, Select, Typography } from 'antd'
@@ -56,40 +55,28 @@ const SetPortfolioScoringModelForm = ({
 
   const { form, isOpen, isSaving, handleOk, handleCancel } =
     useModalForm<SetPortfolioScoringModelFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          const newModelId = values.scoringModelId ?? undefined
-          const response = newModelId
-            ? await assignModel({
-                id: portfolioId,
-                scoringModelId: newModelId,
-                cacheKey: portfolioKey,
-              })
-            : await clearModel({ id: portfolioId, cacheKey: portfolioKey })
-          if (response.error) throw response.error
+      onSubmit: async (values) => {
+        const newModelId = values.scoringModelId ?? undefined
+        const response = newModelId
+          ? await assignModel({
+              id: portfolioId,
+              scoringModelId: newModelId,
+              cacheKey: portfolioKey,
+            })
+          : await clearModel({ id: portfolioId, cacheKey: portfolioKey })
+        if (response.error) throw response.error
 
-          messageApi.success(
-            newModelId
-              ? 'Scoring model assigned. Projects in this portfolio can now be scored.'
-              : 'Scoring disabled for this portfolio.',
-          )
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while updating the scoring model.',
-            )
-          }
-          return false
-        }
+        messageApi.success(
+          newModelId
+            ? 'Scoring model assigned. Projects in this portfolio can now be scored.'
+            : 'Scoring disabled for this portfolio.',
+        )
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
+      errorMessage:
+        'An error occurred while updating the scoring model. Please try again.',
       permission: 'Permissions.ProjectPortfolios.Update',
     })
 

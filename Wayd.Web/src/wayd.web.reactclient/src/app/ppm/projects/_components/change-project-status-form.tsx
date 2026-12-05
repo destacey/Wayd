@@ -10,7 +10,6 @@ import {
   useCompleteProjectMutation,
 } from '@/src/store/features/ppm/projects-api'
 import { Alert, Modal, Space } from 'antd'
-import { isApiError, type ApiError } from '@/src/utils'
 
 export enum ProjectStatusAction {
   Approve = 'Approve',
@@ -82,34 +81,24 @@ const ChangeProjectStatusForm = ({
         return false
       }
 
-      try {
-        const request = { id: project.id, cacheKey: project.key }
-        let response = null
-        if (statusAction === ProjectStatusAction.Approve) {
-          response = await approveProjectMutation(request)
-        } else if (statusAction === ProjectStatusAction.Activate) {
-          response = await activateProjectMutation(request)
-        } else if (statusAction === ProjectStatusAction.Complete) {
-          response = await completeProjectMutation(request)
-        } else if (statusAction === ProjectStatusAction.Cancel) {
-          response = await cancelProjectMutation(request)
-        }
-
-        if (response?.error) throw response.error
-
-        messageApi.success(
-          `Successfully ${statusActionToPastTense(statusAction)} Project.`,
-        )
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          apiError.detail ??
-            `An unexpected error occurred while ${statusActionToPresentTense(statusAction)} the project.`,
-        )
-        console.log(error)
-        return false
+      const request = { id: project.id, cacheKey: project.key }
+      let response = null
+      if (statusAction === ProjectStatusAction.Approve) {
+        response = await approveProjectMutation(request)
+      } else if (statusAction === ProjectStatusAction.Activate) {
+        response = await activateProjectMutation(request)
+      } else if (statusAction === ProjectStatusAction.Complete) {
+        response = await completeProjectMutation(request)
+      } else if (statusAction === ProjectStatusAction.Cancel) {
+        response = await cancelProjectMutation(request)
       }
+
+      if (response?.error) throw response.error
+
+      messageApi.success(
+        `Successfully ${statusActionToPastTense(statusAction)} Project.`,
+      )
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

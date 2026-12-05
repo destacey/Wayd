@@ -12,7 +12,6 @@ import {
 } from '@/src/store/features/common/kpis-api'
 import { toApiError, toFormErrors } from '@/src/utils'
 import { Form, Input, InputNumber, Modal, Typography } from 'antd'
-import { useEffect } from 'react'
 import { describeMeasurementTime, formatKpiValue } from './kpi-format'
 
 const { Item } = Form
@@ -29,6 +28,16 @@ export interface KpiCorrectionFormProps {
   onFormComplete: () => void
   onFormCancel: () => void
 }
+
+/**
+ * The value a correction starts from: two decimals, as the grid shows it, for
+ * a value of 1 or more; three significant digits below that, so a small value
+ * never starts as 0 and is overwritten by saving only a note.
+ */
+export const correctionStartValue = (value: number) =>
+  Math.abs(value) >= 1
+    ? Math.round(value * 100) / 100
+    : Number(value.toPrecision(3))
 
 interface KpiCorrectionFormValues {
   value: number
@@ -86,14 +95,6 @@ const KpiCorrectionForm = ({
         'An error occurred while correcting the measurement. Please try again.',
     })
 
-  useEffect(() => {
-    form.setFieldsValue({
-      // Starts from the value as the grid shows it, not a computed median's full precision.
-      value: Math.round(measurement.value * 100) / 100,
-      note: measurement.note ?? undefined,
-    })
-  }, [measurement, form])
-
   return (
     <Modal
       title="Correct Computed Value"
@@ -111,6 +112,12 @@ const KpiCorrectionForm = ({
         size="small"
         layout="vertical"
         name="kpi-correction-form"
+        // Read once when the dialog opens, so a refetch of the KPI behind it
+        // never resets what the person is typing.
+        initialValues={{
+          value: correctionStartValue(measurement.value),
+          note: measurement.note ?? undefined,
+        }}
       >
         <Item>
           <Text>

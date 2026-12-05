@@ -87,6 +87,25 @@ public sealed class GetKpiQueryHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ShouldStillReadTheKpi_WhenTheMetricCannotSayWhenItsDataChanged()
+    {
+        // Arrange
+        var now = _harness.DateTimeProvider.Now;
+        var kpi = _harness.AddMetricKpi(new LocalDate(2026, 2, 16));
+        kpi.RecordComputedMeasurement(new LocalDate(2026, 11, 1), new KpiComputedValue(6, 4), KpiMeasurementState.Final, new LocalDate(2026, 11, 2), EventActor.System, now);
+        _harness.Metric.ThrowsFor(_harness.SubjectId);
+
+        // Act
+        var result = await CreateHandler().Handle(new GetKpiQuery(KpiTestHarness.Gadget.Key, _harness.SubjectId, kpi.Id), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        var measurement = result.Value!.Measurements.Should().ContainSingle().Subject;
+        measurement.DataChangedAt.Should().BeNull();
+        measurement.PossiblyStale.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task Handle_ShouldNotAskTheMetric_AboutAValueEnteredByHand()
     {
         // Arrange

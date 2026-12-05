@@ -8,7 +8,8 @@ import {
 import { asCalendarDate } from '@/src/utils/calendar-date'
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import KpiCorrectionForm from './kpi-correction-form'
+import type { ReactElement } from 'react'
+import KpiCorrectionForm, { correctionStartValue } from './kpi-correction-form'
 
 vi.mock('@/src/components/contexts/messaging', () => ({
   useMessage: () => ({ error: vi.fn(), success: vi.fn() }),
@@ -143,5 +144,54 @@ describe('KpiCorrectionForm', () => {
     expect(screen.getByRole('spinbutton', { name: /Value/ })).toHaveValue(
       '3.77',
     )
+  })
+
+  it("keeps the person's input when the KPI behind the dialog is read again", async () => {
+    // Arrange
+    const props = {
+      target,
+      measurementWindow: {
+        kind: KpiWindowKind.Cumulative,
+        anchorDate: asCalendarDate('2026-02-16'),
+      },
+      suffix: 'days',
+      onFormComplete: vi.fn(),
+      onFormCancel: vi.fn(),
+    }
+    let rerender: (ui: ReactElement) => void = () => {}
+    await act(async () => {
+      ;({ rerender } = render(
+        <KpiCorrectionForm {...props} measurement={computed} />,
+      ))
+    })
+    const value = screen.getByRole('spinbutton', { name: /Value/ })
+    await userEvent.clear(value)
+    await userEvent.type(value, '3')
+
+    // Act
+    await act(async () =>
+      rerender(<KpiCorrectionForm {...props} measurement={{ ...computed }} />),
+    )
+
+    // Assert
+    expect(screen.getByRole('spinbutton', { name: /Value/ })).toHaveValue('3')
+  })
+})
+
+describe('correctionStartValue', () => {
+  it('rounds a value of 1 or more to two decimals, as the grid shows it', () => {
+    // Act
+    const start = correctionStartValue(3.772759664351852)
+
+    // Assert
+    expect(start).toBe(3.77)
+  })
+
+  it('keeps three significant digits of a small value, so it never starts as 0', () => {
+    // Act
+    const start = correctionStartValue(0.0012345)
+
+    // Assert
+    expect(start).toBe(0.00123)
   })
 })

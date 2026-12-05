@@ -15,7 +15,7 @@ import {
 import { toApiError, toFormErrors } from '@/src/utils'
 import { parseCalendarDate } from '@/src/utils/calendar-date'
 import { Form, Modal, Radio, Typography } from 'antd'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { describeSnapshotRun } from './kpi-backfill-form'
 import { describeWindow } from './kpi-format'
 import KpiMetricSourceFields, {
@@ -118,18 +118,14 @@ const KpiSourceForm = ({
       ? kpi.metric.weekday
       : IsoDayOfWeek.Sunday
 
-  useEffect(() => {
-    form.setFieldsValue(
-      kpi.metric
-        ? {
-            source: 'metric',
-            metricCode: kpi.metric.metricCode,
-            frequency: kpi.metric.frequency,
-            weekday: initialWeekday,
-          }
-        : { ...defaultMetricSourceValues, source: 'manual' },
-    )
-  }, [kpi, form, initialWeekday])
+  const initialValues: Partial<KpiSourceFormValues> = kpi.metric
+    ? {
+        source: 'metric',
+        metricCode: kpi.metric.metricCode,
+        frequency: kpi.metric.frequency,
+        weekday: initialWeekday,
+      }
+    : { ...defaultMetricSourceValues, source: 'manual' }
 
   /** Whether the values differ from the KPI's source as it stands, so saving would do something. */
   const differsFromKpi = (values: Partial<KpiSourceFormValues>) => {
@@ -162,6 +158,9 @@ const KpiSourceForm = ({
         size="small"
         layout="vertical"
         name="kpi-source-form"
+        // Read once when the dialog opens, so a refetch of the KPI behind it
+        // never resets the person's choices.
+        initialValues={initialValues}
         onValuesChange={(_, values) => setIsChanged(differsFromKpi(values))}
       >
         <Form.Item

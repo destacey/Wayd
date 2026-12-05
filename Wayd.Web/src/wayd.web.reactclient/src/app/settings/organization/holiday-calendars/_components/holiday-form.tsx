@@ -7,13 +7,7 @@ import {
   useAddHolidayMutation,
   useChangeHolidayMutation,
 } from '@/src/store/features/organization/holiday-calendars-api'
-import {
-  isApiError,
-  parseCalendarDate,
-  toCalendarDate,
-  toFormErrors,
-  type ApiError,
-} from '@/src/utils'
+import { parseCalendarDate, toCalendarDate } from '@/src/utils'
 import { DatePicker, Form, Input, Modal } from 'antd'
 import { type Dayjs } from 'dayjs'
 import { useEffect } from 'react'
@@ -47,34 +41,21 @@ const HolidayForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<FormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          const request = {
-            date: toCalendarDate(values.date),
-            name: values.name,
-          }
-          const response = isEdit
-            ? await changeHoliday({
-                calendarId,
-                holidayId: holiday.id,
-                request,
-              })
-            : await addHoliday({ calendarId, request })
-          if (response.error) throw response.error
-          messageApi.success(isEdit ? 'Holiday updated.' : 'Holiday added.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ?? 'An error occurred while saving the holiday.',
-            )
-          }
-          return false
+      onSubmit: async (values) => {
+        const request = {
+          date: toCalendarDate(values.date),
+          name: values.name,
         }
+        const response = isEdit
+          ? await changeHoliday({
+              calendarId,
+              holidayId: holiday.id,
+              request,
+            })
+          : await addHoliday({ calendarId, request })
+        if (response.error) throw response.error
+        messageApi.success(isEdit ? 'Holiday updated.' : 'Holiday added.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

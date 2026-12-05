@@ -18,7 +18,7 @@ import {
   useGetHolidayCalendarQuery,
   useLazyGetHolidayCalendarActivitiesQuery,
 } from '@/src/store/features/organization/holiday-calendars-api'
-import { isApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 import { Button, Flex, Tag } from 'antd'
 import type { ItemType } from 'antd/es/menu/interface'
 import { notFound, useRouter, useSearchParams } from 'next/navigation'
@@ -87,10 +87,11 @@ const HolidayCalendarDetailsPage = (props: {
   useEffect(() => {
     if (error) {
       messageApi.error(
-        (isApiError(error) ? error.detail : undefined) ??
+        apiErrorMessage(
+          error,
           'An error occurred while loading the holiday calendar.',
+        ),
       )
-      console.error(error)
     }
   }, [error, messageApi])
 

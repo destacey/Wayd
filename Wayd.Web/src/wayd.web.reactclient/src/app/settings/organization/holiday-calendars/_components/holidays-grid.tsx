@@ -8,7 +8,7 @@ import type { ColumnDef } from '@/src/components/common/wayd-grid-core'
 import { useMessage } from '@/src/components/contexts/messaging'
 import { HolidayDto } from '@/src/services/api/wayd.schemas'
 import { useRemoveHolidayMutation } from '@/src/store/features/organization/holiday-calendars-api'
-import { formatCalendarDate, isApiError } from '@/src/utils'
+import { apiErrorMessage, formatCalendarDate } from '@/src/utils'
 import { Modal } from 'antd'
 import { useMemo, useState } from 'react'
 import HolidayForm from './holiday-form'
@@ -45,9 +45,7 @@ const HolidaysGrid = ({
           })
           if (response.error) {
             messageApi.error(
-              (isApiError(response.error)
-                ? response.error.detail
-                : undefined) ?? 'Failed to remove the holiday.',
+              apiErrorMessage(response.error, 'Failed to remove the holiday.'),
             )
           } else {
             messageApi.success('Holiday removed.')

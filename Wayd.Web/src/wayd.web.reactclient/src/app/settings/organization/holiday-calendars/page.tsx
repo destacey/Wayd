@@ -12,7 +12,7 @@ import { authorizePage } from '@/src/components/hoc'
 import { useDocumentTitle } from '@/src/hooks'
 import { HolidayCalendarListDto } from '@/src/services/api/wayd.schemas'
 import { useGetHolidayCalendarsQuery } from '@/src/store/features/organization/holiday-calendars-api'
-import { isApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 import { Alert, Button, Tag } from 'antd'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -44,10 +44,11 @@ const HolidayCalendarsPage = () => {
   useEffect(() => {
     if (error) {
       messageApi.error(
-        (isApiError(error) ? error.detail : undefined) ??
+        apiErrorMessage(
+          error,
           'An error occurred while loading holiday calendars.',
+        ),
       )
-      console.error(error)
     }
   }, [error, messageApi])
 

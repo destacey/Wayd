@@ -6,12 +6,19 @@ import DeleteStrategicThemeForm from './delete-strategic-theme-form'
 
 const mockSuccess = vi.fn()
 const mockError = vi.fn()
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ success: mockSuccess, error: mockError }),
+// Only the toasts the component shows; the rest of the message API is unused.
+vi.mock(import('@/src/components/contexts/messaging'), () => ({
+  useMessage: (() => ({
+    success: mockSuccess,
+    error: mockError,
+  })) as unknown as typeof import('@/src/components/contexts/messaging').useMessage,
 }))
 
-vi.mock('@/src/components/contexts/auth', () => ({
-  default: () => ({ hasPermissionClaim: () => true }),
+// Only the permission check the hook makes; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), () => ({
+  default: (() => ({
+    hasPermissionClaim: () => true,
+  })) as unknown as typeof import('@/src/components/contexts/auth').default,
 }))
 
 const mockDelete = vi.fn()

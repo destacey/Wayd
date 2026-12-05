@@ -6,14 +6,20 @@ import CreateProjectForm from './create-project-form'
 
 const mockSuccess = vi.fn()
 const mockError = vi.fn()
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ success: mockSuccess, error: mockError }),
+// Only the toasts the component shows; the rest of the message API is unused.
+vi.mock(import('@/src/components/contexts/messaging'), () => ({
+  useMessage: (() => ({
+    success: mockSuccess,
+    error: mockError,
+  })) as unknown as typeof import('@/src/components/contexts/messaging').useMessage,
 }))
 
-vi.mock('@/src/components/common/markdown', () => ({
-  MarkdownEditor: () => null,
+// The editor renders nothing; these tests submit values directly.
+vi.mock(import('@/src/components/common/markdown'), () => ({
+  MarkdownEditor: (() =>
+    null) as unknown as typeof import('@/src/components/common/markdown').MarkdownEditor,
 }))
-vi.mock('@/src/components/common/organizations', () => ({
+vi.mock(import('@/src/components/common/organizations'), () => ({
   EmployeeSelect: () => null,
 }))
 

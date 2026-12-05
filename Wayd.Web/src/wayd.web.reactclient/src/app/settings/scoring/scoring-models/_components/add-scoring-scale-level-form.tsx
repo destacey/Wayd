@@ -3,7 +3,6 @@
 import { useMessage } from '@/src/components/contexts/messaging'
 import { ScoringScaleLevelRequest } from '@/src/services/api/wayd.schemas'
 import { useAddScoringScaleLevelMutation } from '@/src/store/features/scoring/scoring-models-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Form, Input, InputNumber, Modal } from 'antd'
 import { useModalForm } from '@/src/hooks'
 
@@ -33,36 +32,19 @@ const AddScoringScaleLevelForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<AddScoringScaleLevelFormValues>({
-      onSubmit: async (values: AddScoringScaleLevelFormValues, form) => {
-        try {
-          const response = await addScoringScaleLevel({
-            scoringModelId,
-            scaleId,
-            label: values.label,
-            value: values.value,
-          } as {
-            scoringModelId: string
-            scaleId: string
-          } & ScoringScaleLevelRequest)
-          if (response.error) {
-            throw response.error
-          }
-          messageApi.success('Rating level added successfully.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while adding the rating level. Please try again.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values: AddScoringScaleLevelFormValues) => {
+        const response = await addScoringScaleLevel({
+          scoringModelId,
+          scaleId,
+          label: values.label,
+          value: values.value,
+        } as {
+          scoringModelId: string
+          scaleId: string
+        } & ScoringScaleLevelRequest)
+        if (response.error) throw response.error
+        messageApi.success('Rating level added successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

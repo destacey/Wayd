@@ -3,7 +3,6 @@
 import { useMessage } from '@/src/components/contexts/messaging'
 import { ScoringModelOutputRequest } from '@/src/services/api/wayd.schemas'
 import { useAddScoringModelOutputMutation } from '@/src/store/features/scoring/scoring-models-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Checkbox, Form, Input, Modal, Typography } from 'antd'
 import { useModalForm } from '@/src/hooks'
 
@@ -50,32 +49,15 @@ const AddScoringModelOutputForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<AddScoringModelOutputFormValues>({
-      onSubmit: async (values: AddScoringModelOutputFormValues, form) => {
-        try {
-          const request = mapToRequestValues(values)
-          const response = await addScoringModelOutput({
-            scoringModelId,
-            ...request,
-          })
-          if (response.error) {
-            throw response.error
-          }
-          messageApi.success('Output added successfully.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while adding the output. Please try again.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values: AddScoringModelOutputFormValues) => {
+        const request = mapToRequestValues(values)
+        const response = await addScoringModelOutput({
+          scoringModelId,
+          ...request,
+        })
+        if (response.error) throw response.error
+        messageApi.success('Output added successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

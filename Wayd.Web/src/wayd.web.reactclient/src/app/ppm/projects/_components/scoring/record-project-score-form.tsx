@@ -8,7 +8,12 @@ import {
 } from '@/src/services/api/wayd.schemas'
 import { useEvaluateScoringModelMutation } from '@/src/store/features/scoring/scoring-models-api'
 import { useRecordProjectScoreMutation } from '@/src/store/features/ppm/project-scores-api'
-import { errorsByField, toApiError } from '@/src/utils'
+import {
+  apiErrorMessage,
+  errorsByField,
+  formErrorFeedback,
+  toApiError,
+} from '@/src/utils'
 import {
   Alert,
   Card,
@@ -148,11 +153,12 @@ const RecordProjectScoreForm = ({
       setPreview(response.data ?? null)
       setPreviewError(null)
     } catch (error) {
-      const apiError = toApiError(error)
       setPreview(null)
       setPreviewError(
-        apiError.detail ??
+        apiErrorMessage(
+          error,
           'Unable to preview the score. Check the entered values and try again.',
+        ),
       )
     } finally {
       setIsPreviewing(false)
@@ -192,7 +198,12 @@ const RecordProjectScoreForm = ({
         messageApi.error('Correct the validation error(s) to continue.')
       } else {
         messageApi.error(
-          apiError.detail ?? 'An error occurred while recording the score.',
+          // No form field holds a rating, so a 422 naming none shows its messages.
+          formErrorFeedback(
+            error,
+            'An error occurred while recording the score.',
+            { fieldNames: [] },
+          ).message,
         )
       }
     }

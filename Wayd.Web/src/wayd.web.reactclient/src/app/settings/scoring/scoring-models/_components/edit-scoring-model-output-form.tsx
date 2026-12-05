@@ -6,7 +6,6 @@ import {
   ScoringModelOutputRequest,
 } from '@/src/services/api/wayd.schemas'
 import { useUpdateScoringModelOutputMutation } from '@/src/store/features/scoring/scoring-models-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Checkbox, Form, Input, Modal, Typography } from 'antd'
 import { useEffect } from 'react'
 import { useModalForm } from '@/src/hooks'
@@ -54,33 +53,16 @@ const EditScoringModelOutputForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<UpdateScoringModelOutputFormValues>({
-      onSubmit: async (values: UpdateScoringModelOutputFormValues, form) => {
-        try {
-          const request = mapToRequestValues(values)
-          const response = await updateScoringModelOutput({
-            scoringModelId,
-            outputId: output.id,
-            ...request,
-          })
-          if (response.error) {
-            throw response.error
-          }
-          messageApi.success('Output updated successfully.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while updating the output. Please try again.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values: UpdateScoringModelOutputFormValues) => {
+        const request = mapToRequestValues(values)
+        const response = await updateScoringModelOutput({
+          scoringModelId,
+          outputId: output.id,
+          ...request,
+        })
+        if (response.error) throw response.error
+        messageApi.success('Output updated successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

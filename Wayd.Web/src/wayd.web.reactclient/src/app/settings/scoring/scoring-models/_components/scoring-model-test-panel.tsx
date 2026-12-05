@@ -6,7 +6,7 @@ import {
   ScoringModelEvaluationDto,
 } from '@/src/services/api/wayd.schemas'
 import { useEvaluateScoringModelMutation } from '@/src/store/features/scoring/scoring-models-api'
-import { isApiError, type ApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 import {
   Alert,
   Button,
@@ -69,16 +69,15 @@ const ScoringModelTestPanel = ({ scoringModel }: ScoringModelTestPanelProps) => 
           value: values[c.id] as number,
         })),
       })
-      if (response.error) {
-        throw response.error
-      }
+      if (response.error) throw response.error
       setResult(response.data ?? null)
     } catch (error) {
-      const apiError: ApiError = isApiError(error) ? error : {}
       setResult(null)
       messageApi.error(
-        apiError.detail ??
+        apiErrorMessage(
+          error,
           'An error occurred while evaluating the scoring model. Please try again.',
+        ),
       )
     }
   }

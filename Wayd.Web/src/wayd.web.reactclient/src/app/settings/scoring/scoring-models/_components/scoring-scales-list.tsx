@@ -23,7 +23,7 @@ import AddScoringScaleForm from './add-scoring-scale-form'
 import EditScoringScaleForm from './edit-scoring-scale-form'
 import AddScoringScaleLevelForm from './add-scoring-scale-level-form'
 import EditScoringScaleLevelForm from './edit-scoring-scale-level-form'
-import { isApiError, type ApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 
 const { Text } = Typography
 
@@ -73,15 +73,14 @@ const ScoringScalesList = ({
             scoringModelId: scoringModel.id,
             scaleId: scale.id,
           })
-          if (response.error) {
-            throw response.error
-          }
+          if (response.error) throw response.error
           messageApi.success('Scale deleted successfully.')
         } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
           messageApi.error(
-            apiError.detail ??
+            apiErrorMessage(
+              error,
               'An unexpected error occurred while deleting the scale.',
+            ),
           )
         }
       },
@@ -105,15 +104,14 @@ const ScoringScalesList = ({
               scaleId: scale.id,
               levelId: level.id,
             })
-            if (response.error) {
-              throw response.error
-            }
+            if (response.error) throw response.error
             messageApi.success('Rating level deleted successfully.')
           } catch (error) {
-            const apiError: ApiError = isApiError(error) ? error : {}
             messageApi.error(
-              apiError.detail ??
+              apiErrorMessage(
+                error,
                 'An unexpected error occurred while deleting the rating level.',
+              ),
             )
           }
         },
@@ -137,14 +135,13 @@ const ScoringScalesList = ({
           scaleId: scale.id,
           orderedLevelIds: ordered.map((l) => l.id),
         })
-        if (response.error) {
-          throw response.error
-        }
+        if (response.error) throw response.error
       } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
         messageApi.error(
-          apiError.detail ??
+          apiErrorMessage(
+            error,
             'An error occurred while reordering rating levels.',
+          ),
         )
       }
     }

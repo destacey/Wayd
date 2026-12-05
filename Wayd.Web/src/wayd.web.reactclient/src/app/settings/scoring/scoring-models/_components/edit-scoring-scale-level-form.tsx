@@ -6,7 +6,6 @@ import {
   ScoringScaleLevelRequest,
 } from '@/src/services/api/wayd.schemas'
 import { useUpdateScoringScaleLevelMutation } from '@/src/store/features/scoring/scoring-models-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Form, Input, InputNumber, Modal } from 'antd'
 import { useEffect } from 'react'
 import { useModalForm } from '@/src/hooks'
@@ -39,38 +38,21 @@ const EditScoringScaleLevelForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditScoringScaleLevelFormValues>({
-      onSubmit: async (values: EditScoringScaleLevelFormValues, form) => {
-        try {
-          const response = await updateScoringScaleLevel({
-            scoringModelId,
-            scaleId,
-            levelId: level.id,
-            label: values.label,
-            value: values.value,
-          } as {
-            scoringModelId: string
-            scaleId: string
-            levelId: string
-          } & ScoringScaleLevelRequest)
-          if (response.error) {
-            throw response.error
-          }
-          messageApi.success('Rating level updated successfully.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while updating the rating level. Please try again.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values: EditScoringScaleLevelFormValues) => {
+        const response = await updateScoringScaleLevel({
+          scoringModelId,
+          scaleId,
+          levelId: level.id,
+          label: values.label,
+          value: values.value,
+        } as {
+          scoringModelId: string
+          scaleId: string
+          levelId: string
+        } & ScoringScaleLevelRequest)
+        if (response.error) throw response.error
+        messageApi.success('Rating level updated successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

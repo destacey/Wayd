@@ -6,7 +6,6 @@ import {
   ScoringScaleDto,
 } from '@/src/services/api/wayd.schemas'
 import { useAddScoringModelCriterionMutation } from '@/src/store/features/scoring/scoring-models-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Form, Input, InputNumber, Modal, Select } from 'antd'
 import { useModalForm } from '@/src/hooks'
 
@@ -52,32 +51,15 @@ const AddScoringModelCriterionForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<AddScoringModelCriterionFormValues>({
-      onSubmit: async (values: AddScoringModelCriterionFormValues, form) => {
-        try {
-          const request = mapToRequestValues(values)
-          const response = await addScoringModelCriterion({
-            scoringModelId,
-            ...request,
-          })
-          if (response.error) {
-            throw response.error
-          }
-          messageApi.success('Criterion added successfully.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while adding the criterion. Please try again.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values: AddScoringModelCriterionFormValues) => {
+        const request = mapToRequestValues(values)
+        const response = await addScoringModelCriterion({
+          scoringModelId,
+          ...request,
+        })
+        if (response.error) throw response.error
+        messageApi.success('Criterion added successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

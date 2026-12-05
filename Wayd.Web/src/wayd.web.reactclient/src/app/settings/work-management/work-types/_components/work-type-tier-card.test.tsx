@@ -76,10 +76,16 @@ const level = (id: number, name: string, order: number) =>
     tier: { id: WorkTypeTier.Portfolio, name: 'Portfolio' },
   }) as WorkTypeLevelDto
 
-const levels = [level(1, 'Epic', 1), level(2, 'Feature', 2)]
+const levels = [
+  level(1, 'Epic', 1),
+  level(2, 'Feature', 2),
+  level(3, 'Theme', 3),
+]
 
 const shownOrder = () =>
-  screen.getAllByText(/^(Epic|Feature)$/).map((element) => element.textContent)
+  screen
+    .getAllByText(/^(Epic|Feature|Theme)$/)
+    .map((element) => element.textContent)
 
 const renderCard = () =>
   render(
@@ -107,7 +113,7 @@ describe('WorkTypeTierCard', () => {
 
     // Assert
     expect(mockUpdateOrder).toHaveBeenCalledWith({ levels: { 2: 1, 1: 2 } })
-    expect(shownOrder()).toEqual(['Feature', 'Epic'])
+    expect(shownOrder()).toEqual(['Feature', 'Epic', 'Theme'])
     expect(mockError).not.toHaveBeenCalled()
   })
 
@@ -139,7 +145,35 @@ describe('WorkTypeTierCard', () => {
 
       // Assert
       expect(mockError).toHaveBeenCalledWith(shown)
-      expect(shownOrder()).toEqual(['Epic', 'Feature'])
+      expect(shownOrder()).toEqual(['Epic', 'Feature', 'Theme'])
     },
   )
+
+  it('keeps a later drag when an earlier reorder fails', async () => {
+    // Arrange
+    let rejectFirst!: (error: unknown) => void
+    mockUpdateOrder
+      .mockReturnValueOnce({
+        unwrap: () =>
+          new Promise((_, reject) => {
+            rejectFirst = reject
+          }),
+      })
+      .mockReturnValueOnce({ unwrap: () => Promise.resolve(null) })
+    renderCard()
+    // The first save stays pending while the second drag ends.
+    await act(async () => {
+      void mockDndRendered.mock.lastCall![0].onDragEnd({
+        active: { id: 1 },
+        over: { id: 2 },
+      })
+    })
+    await dragEnd(3, 2)
+
+    // Act
+    await act(async () => rejectFirst(problem(500)))
+
+    // Assert
+    expect(shownOrder()).toEqual(['Theme', 'Feature', 'Epic'])
+  })
 })

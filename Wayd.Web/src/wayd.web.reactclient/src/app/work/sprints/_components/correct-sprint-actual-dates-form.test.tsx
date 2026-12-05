@@ -245,11 +245,11 @@ describe('CorrectSprintActualDatesForm', () => {
       'An unexpected error occurred while correcting the actual dates.',
     ],
     [
-      "a 422 naming no date shows the form's message",
+      'a 422 naming no date shows its own messages',
       problem(422, 'One or more validation errors occurred.', {
         Sprints: ['Sprints must not be empty.'],
       }),
-      'An unexpected error occurred while correcting the actual dates.',
+      'Sprints must not be empty.',
     ],
   ])('stays open when the correction fails: %s', async (_, error, shown) => {
     // Arrange

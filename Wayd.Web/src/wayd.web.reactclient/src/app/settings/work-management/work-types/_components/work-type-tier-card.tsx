@@ -117,8 +117,11 @@ const WorkTypeTierCard = (props: WorkTypeTierCardProps) => {
         levels: changedLevelsDictionary,
       }).unwrap()
     } catch (error) {
-      // A refused reorder refetches nothing, so put back the order shown before the drag.
-      setOrderedLevels(orderedLevels)
+      // A refused reorder refetches nothing, so put back the order shown
+      // before the drag, unless a later drag or a refetch has replaced it.
+      setOrderedLevels((current) =>
+        current === updatedLevels ? orderedLevels : current,
+      )
       messageApi.error(
         apiErrorMessage(error, 'Failed to reorder the work type levels.'),
       )

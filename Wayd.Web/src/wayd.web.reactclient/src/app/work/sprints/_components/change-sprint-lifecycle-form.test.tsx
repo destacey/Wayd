@@ -223,11 +223,11 @@ describe('ChangeSprintLifecycleForm', () => {
       'An unexpected error occurred while completing the sprint.',
     ],
     [
-      "a 422 naming no moment shows the form's message",
+      'a 422 naming no moment shows its own messages',
       problem(422, 'One or more validation errors occurred.', {
         Id: ['Id is required.'],
       }),
-      'An unexpected error occurred while completing the sprint.',
+      'Id is required.',
     ],
   ])('stays open when the change fails: %s', async (_, error, shown) => {
     // Arrange

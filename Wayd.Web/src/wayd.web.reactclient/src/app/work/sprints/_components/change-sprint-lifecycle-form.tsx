@@ -16,6 +16,7 @@ import {
   formatCalendarDate,
   pickerTimeZoneNote,
   sprintActiveDays,
+  formErrorFeedback,
   toApiResponseError,
   VALIDATION_FAILED_MESSAGE,
 } from '@/src/utils'
@@ -145,8 +146,9 @@ const ChangeSprintLifecycleForm = ({
         messageApi.success(`Successfully ${pastTense[action]} sprint.`)
         return true
       } catch (error) {
-        // The moment is held in state, which the hook cannot mark: a 422 on
-        // it is shown here, and every other failure is left to the hook.
+        // The moment is held in state, which the hook cannot mark: a 422 is
+        // shown here, on the moment when it names it, and every other failure
+        // is left to the hook.
         const response = toApiResponseError(error)
         const errors =
           response?.status === 422 && response.errors
@@ -156,9 +158,15 @@ const ChangeSprintLifecycleForm = ({
                   : undefined,
               ).moment
             : undefined
-        if (!errors) throw error
-        setMomentErrors(errors)
-        messageApi.error(VALIDATION_FAILED_MESSAGE)
+        if (response?.status !== 422) throw error
+        if (errors) {
+          setMomentErrors(errors)
+          messageApi.error(VALIDATION_FAILED_MESSAGE)
+        } else {
+          messageApi.error(
+            formErrorFeedback(error, errorMessage, { fieldNames: [] }).message,
+          )
+        }
         return false
       }
     },

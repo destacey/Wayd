@@ -9,6 +9,7 @@ import {
 import { useCorrectSprintActualDatesMutation } from '@/src/store/features/work-management/sprints-api'
 import {
   errorsByField,
+  formErrorFeedback,
   pickerTimeZoneNote,
   toApiResponseError,
   VALIDATION_FAILED_MESSAGE,
@@ -142,8 +143,9 @@ const CorrectSprintActualDatesForm = ({
         messageApi.success('Successfully corrected the actual dates.')
         return true
       } catch (error) {
-        // The dates are held in state, which the hook cannot mark: a 422 on
-        // them is shown here, and every other failure is left to the hook.
+        // The dates are held in state, which the hook cannot mark: a 422 is
+        // shown here, on the dates it names, and every other failure is left
+        // to the hook.
         const response = toApiResponseError(error)
         // `sprints[i]` is the i-th sprint sent, which is the i-th changed one.
         const errors =
@@ -156,7 +158,13 @@ const CorrectSprintActualDatesForm = ({
                 return sent ? `${sent.id}.${match![2]}` : undefined
               })
             : {}
-        if (Object.keys(errors).length === 0) throw error
+        if (response?.status !== 422) throw error
+        if (Object.keys(errors).length === 0) {
+          messageApi.error(
+            formErrorFeedback(error, errorMessage, { fieldNames: [] }).message,
+          )
+          return false
+        }
         setServerErrors(
           Object.fromEntries(
             Object.entries(errors).map(([name, e]) => [name, e.join(' ')]),

@@ -10,7 +10,7 @@ import {
   useGetVisibilityOptionsQuery,
 } from '@/src/store/features/planning/roadmaps-api'
 import useAuth from '@/src/components/contexts/auth'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 import { Form, Input, Modal, Radio } from 'antd'
 import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
@@ -63,34 +63,19 @@ const CopyRoadmapForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<CopyRoadmapFormValues>({
-      onSubmit: async (values: CopyRoadmapFormValues, form) => {
-        try {
-          const request = mapToRequestValues(values, sourceRoadmapId)
-          const response = await copyRoadmap(request)
-          if (response.error) throw response.error
+      onSubmit: async (values: CopyRoadmapFormValues) => {
+        const request = mapToRequestValues(values, sourceRoadmapId)
+        const response = await copyRoadmap(request)
+        if (response.error) throw response.error
 
-          messageApi.success(
-            `Roadmap copied successfully. Roadmap key ${response.data!.key}`,
-          )
+        messageApi.success(
+          `Roadmap copied successfully. Roadmap key ${response.data!.key}`,
+        )
 
-          // Navigate to the new roadmap
-          router.push(`/planning/roadmaps/${response.data!.key}`)
+        // Navigate to the new roadmap
+        router.push(`/planning/roadmaps/${response.data!.key}`)
 
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              (isApiError(apiError) ? apiError.detail : undefined) ??
-                'An error occurred while copying the roadmap. Please try again.',
-            )
-          }
-          return false
-        }
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
@@ -113,16 +98,18 @@ const CopyRoadmapForm = ({
   useEffect(() => {
     if (error) {
       messageApi.error(
-        (isApiError(error) ? error.detail : undefined) ??
+        apiErrorMessage(
+          error,
           'An error occurred while loading visibility options. Please try again.',
+        ),
       )
     }
     if (employeeOptionsError) {
       messageApi.error(
-        (isApiError(employeeOptionsError)
-          ? employeeOptionsError.supportMessage
-          : undefined) ??
+        apiErrorMessage(
+          employeeOptionsError,
           'An error occurred while loading employee options. Please try again.',
+        ),
       )
     }
   }, [employeeOptionsError, error, messageApi])

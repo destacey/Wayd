@@ -27,10 +27,9 @@ import { useMessage } from '@/src/components/contexts/messaging'
 import {
   CalendarDate,
   formatCalendarDate,
-  isApiError,
+  apiErrorMessage,
   parseCalendarDate,
   toCalendarDate,
-  type ApiError,
 } from '@/src/utils'
 import RoadmapColorLegend from './roadmap-color-legend'
 import { itemDatesRequest } from './roadmap-item-dates'
@@ -239,10 +238,11 @@ const RoadmapTimeline: FC<RoadmapTimelineProps> = (props) => {
       )
       if ('error' in response && response.error) throw response.error
     } catch (error) {
-      const apiError: ApiError = isApiError(error) ? error : {}
       messageApi.error(
-        apiError.detail ??
+        apiErrorMessage(
+          error,
           'An error occurred while updating the roadmap item. Please try again.',
+        ),
       )
     } finally {
       setUpdatingId(null)

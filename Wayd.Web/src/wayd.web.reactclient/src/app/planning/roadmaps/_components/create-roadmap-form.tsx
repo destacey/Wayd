@@ -11,12 +11,7 @@ import {
   useGetVisibilityOptionsQuery,
 } from '@/src/store/features/planning/roadmaps-api'
 import useAuth from '@/src/components/contexts/auth'
-import {
-  toFormErrors,
-  isApiError,
-  rangeErrorsOn,
-  toApiError,
-} from '@/src/utils'
+import { apiErrorMessage, rangeErrorsOn } from '@/src/utils'
 import { DatePicker, Form, Input, Modal, Radio } from 'antd'
 import { useEffect } from 'react'
 import { toCalendarDate } from '@/src/utils/calendar-date'
@@ -68,37 +63,21 @@ const CreateRoadmapForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<CreateRoadmapFormValues>({
-      onSubmit: async (values: CreateRoadmapFormValues, form) => {
-        try {
-          const request = mapToRequestValues(values)
-          const response = await createRoadmap(request)
-          if (response.error) throw response.error
+      onSubmit: async (values: CreateRoadmapFormValues) => {
+        const request = mapToRequestValues(values)
+        const response = await createRoadmap(request)
+        if (response.error) throw response.error
 
-          messageApi.success(
-            `Roadmap created successfully. Roadmap key ${response.data!.key}`,
-          )
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors, {
-              fieldFor: rangeErrorsOn('range'),
-            })
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              (isApiError(apiError) ? apiError.detail : undefined) ??
-                'An error occurred while creating the roadmap. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success(
+          `Roadmap created successfully. Roadmap key ${response.data!.key}`,
+        )
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
       errorMessage:
         'An error occurred while creating the roadmap. Please try again.',
+      fieldFor: rangeErrorsOn('range'),
       permission: 'Permissions.Roadmaps.Create',
     })
 
@@ -116,16 +95,18 @@ const CreateRoadmapForm = ({
   useEffect(() => {
     if (error) {
       messageApi.error(
-        toApiError(error).detail ??
+        apiErrorMessage(
+          error,
           'An error occurred while loading visibility options. Please try again.',
+        ),
       )
     }
     if (employeeOptionsError) {
       messageApi.error(
-        (isApiError(employeeOptionsError)
-          ? employeeOptionsError.supportMessage
-          : undefined) ??
+        apiErrorMessage(
+          employeeOptionsError,
           'An error occurred while loading employee options. Please try again.',
+        ),
       )
     }
   }, [employeeOptionsError, error, messageApi])

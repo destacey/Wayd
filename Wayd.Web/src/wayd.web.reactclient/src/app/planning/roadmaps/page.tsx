@@ -14,6 +14,7 @@ import {
   RoadmapsGrid,
 } from './_components'
 import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 import { useLinkedEmployee } from '@/src/hooks'
 
 const DEFAULT_STATES = [RoadmapState.Active]
@@ -39,8 +40,7 @@ const RoadmapsPage: FC = () => {
 
   useEffect(() => {
     if (error) {
-      console.error(error)
-      messageApi.error('Failed to load roadmaps.')
+      messageApi.error(apiErrorMessage(error, 'Failed to load roadmaps.'))
     }
   }, [error, messageApi])
 

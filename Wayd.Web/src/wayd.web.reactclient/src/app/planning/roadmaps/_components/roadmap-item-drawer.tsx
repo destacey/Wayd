@@ -17,7 +17,7 @@ import {
 import { FC, useEffect, useState } from 'react'
 import { getDrawerWidthPixels } from '@/src/utils/window-utils'
 import { useMessage } from '@/src/components/contexts/messaging'
-import { isApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 
 interface RoadmapItemDrawerProps {
   roadmapId: string
@@ -49,8 +49,10 @@ const RoadmapItemDrawer: FC<RoadmapItemDrawerProps> = (
   useEffect(() => {
     if (error) {
       messageApi.error(
-        (isApiError(error) ? error.detail : undefined) ??
+        apiErrorMessage(
+          error,
           'An error occurred while loading roadmap item data. Please try again.',
+        ),
       )
     }
   }, [error, messageApi])

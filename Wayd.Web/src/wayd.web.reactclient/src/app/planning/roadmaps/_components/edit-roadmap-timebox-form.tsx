@@ -10,12 +10,7 @@ import {
   useGetRoadmapItemQuery,
   useUpdateRoadmapItemMutation,
 } from '@/src/store/features/planning/roadmaps-api'
-import {
-  toFormErrors,
-  isApiError,
-  rangeErrorsOn,
-  toApiError,
-} from '@/src/utils'
+import { apiErrorMessage, rangeErrorsOn } from '@/src/utils'
 import { Alert, DatePicker, Form, Input, Modal, TreeSelect } from 'antd'
 import { useEffect } from 'react'
 import dayjs from 'dayjs'
@@ -92,35 +87,19 @@ const EditRoadmapTimeboxForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditRoadmapTimeboxFormValues>({
-      onSubmit: async (values: EditRoadmapTimeboxFormValues, form) => {
-        try {
-          const request = mapToRequestValues(values, timeboxId, roadmapId)
-          const response = await updateRoadmapTimebox(request)
-          if (response.error) throw response.error
+      onSubmit: async (values: EditRoadmapTimeboxFormValues) => {
+        const request = mapToRequestValues(values, timeboxId, roadmapId)
+        const response = await updateRoadmapTimebox(request)
+        if (response.error) throw response.error
 
-          messageApi.success('Roadmap Timebox updated successfully.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors, {
-              fieldFor: rangeErrorsOn('range'),
-            })
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              (isApiError(apiError) ? apiError.detail : undefined) ??
-                'An error occurred while updating the roadmap timebox. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Roadmap Timebox updated successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
       errorMessage:
         'An error occurred while updating the roadmap timebox. Please try again.',
+      fieldFor: rangeErrorsOn('range'),
       permission: 'Permissions.Roadmaps.View',
     })
 
@@ -156,18 +135,18 @@ const EditRoadmapTimeboxForm = ({
   useEffect(() => {
     if (timeboxDataError) {
       messageApi.error(
-        (isApiError(timeboxDataError)
-          ? timeboxDataError.supportMessage
-          : undefined) ??
+        apiErrorMessage(
+          timeboxDataError,
           'An error occurred while loading roadmap timebox. Please try again.',
+        ),
       )
     }
     if (activitiesError) {
       messageApi.error(
-        (isApiError(activitiesError)
-          ? activitiesError.supportMessage
-          : undefined) ??
+        apiErrorMessage(
+          activitiesError,
           'An error occurred while loading roadmap activities. Please try again.',
+        ),
       )
     }
   }, [activitiesError, timeboxDataError, messageApi])

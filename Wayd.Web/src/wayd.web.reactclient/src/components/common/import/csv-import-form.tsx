@@ -354,7 +354,7 @@ const CsvImportForm = ({
               type="info"
               showIcon
               title="All or nothing"
-              description={`The file applies as one unit: if any row is rejected, nothing is created. Up to ${definition.maxRows.toLocaleString()} rows.${preflightCapNote}`}
+              description={`The file applies as one unit: if any row is rejected, nothing is applied. Up to ${definition.maxRows.toLocaleString()} rows.${preflightCapNote}`}
               style={{ marginBottom: 16 }}
             />
           ) : definition.atomicity === ImportAtomicity.PerGroup ? (

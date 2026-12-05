@@ -1,3 +1,4 @@
+import type { ApiResponseError } from '@/src/services/api-response-error'
 import { render, screen } from '@testing-library/react'
 import { WorkItemForecastDto } from '@/src/services/api/wayd.schemas'
 import CompletionForecast from './completion-forecast'
@@ -64,6 +65,19 @@ const createForecast = (
     issues: [],
     ...overrides,
   }) as unknown as WorkItemForecastDto
+
+const problem = (
+  status: number,
+  detail?: string,
+  errors?: Record<string, string[]>,
+): ApiResponseError => ({
+  kind: 'api-response',
+  status,
+  url: '/api/forecast',
+  headers: {},
+  detail,
+  errors,
+})
 
 describe('CompletionForecast', () => {
   it('shows the date at each confidence level', () => {
@@ -280,5 +294,32 @@ describe('CompletionForecast', () => {
     render(<CompletionForecast isLoading={false} error={new Error('boom')} />)
 
     expect(screen.getByText('Unable to load the forecast.')).toBeInTheDocument()
+  })
+  it.each([
+    [
+      'a refused option shows its 422 messages',
+      problem(422, 'One or more validation errors occurred.', {
+        'Options.LookbackDays': [
+          'The history window must be between 30 and 365 days.',
+        ],
+      }),
+      'The history window must be between 30 and 365 days.',
+    ],
+    [
+      'a 400 shows its detail',
+      problem(400, 'The team has no completed work.'),
+      'The team has no completed work.',
+    ],
+    [
+      'a server failure shows the fallback',
+      problem(500, 'NullReferenceException'),
+      'Unable to load the forecast.',
+    ],
+  ])('%s', (_, error, expected) => {
+    // Arrange / Act
+    render(<CompletionForecast isLoading={false} error={error} />)
+
+    // Assert
+    expect(screen.getByText(expected)).toBeInTheDocument()
   })
 })

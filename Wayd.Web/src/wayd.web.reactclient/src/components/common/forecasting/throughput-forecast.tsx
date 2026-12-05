@@ -1,6 +1,7 @@
 'use client'
 
 import { TeamThroughputForecastDto } from '@/src/services/api/wayd.schemas'
+import { formErrorFeedback } from '@/src/utils'
 import { Alert, Flex, Skeleton, Typography } from 'antd'
 import { FC } from 'react'
 import { ChartCard, METRIC_CARD_FLEX, MetricCard } from '../metrics'
@@ -31,7 +32,12 @@ const ThroughputForecast: FC<ThroughputForecastProps> = ({
   }
 
   if (error || !forecast) {
-    return <Alert type="error" title="Unable to load the forecast." showIcon />
+    // A refused option, such as the history window, is named by the 422's
+    // own messages; its detail is boilerplate.
+    const message = formErrorFeedback(error, 'Unable to load the forecast.', {
+      fieldNames: [],
+    }).message
+    return <Alert type="error" title={message} showIcon />
   }
 
   const history = (

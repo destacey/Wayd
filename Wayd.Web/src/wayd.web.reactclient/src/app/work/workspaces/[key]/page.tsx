@@ -15,6 +15,8 @@ import { Suspense, use, useEffect } from 'react'
 import WorkspaceDetailsLoading from './loading'
 import WorkspaceFacts from './_components/workspace-facts'
 import dynamic from 'next/dynamic'
+import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 
 const WorkItemsGrid = dynamic(
   () => import('@/src/components/common/work/work-items-grid'),
@@ -40,13 +42,21 @@ const WorkspaceDetailsPage = (props: { params: Promise<{ key: string }> }) => {
 
   const workItemsQuery = useGetWorkItemsQuery(workspaceKey)
 
-  useEffect(() => {
-    workItemsQuery.error && console.error(workItemsQuery.error)
-  }, [workItemsQuery.error])
+  const messageApi = useMessage()
 
   useEffect(() => {
-    error && console.error(error)
-  }, [error])
+    if (workItemsQuery.error) {
+      messageApi.error(
+        apiErrorMessage(workItemsQuery.error, 'Failed to load the work items.'),
+      )
+    }
+  }, [workItemsQuery.error, messageApi])
+
+  useEffect(() => {
+    if (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to load the workspace.'))
+    }
+  }, [error, messageApi])
 
   if (isLoading) {
     return <WorkspaceDetailsLoading />

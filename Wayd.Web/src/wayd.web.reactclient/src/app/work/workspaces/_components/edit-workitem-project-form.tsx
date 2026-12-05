@@ -7,7 +7,7 @@ import {
   useGetWorkItemProjectInfoQuery,
   useUpdateWorkItemProjectMutation,
 } from '@/src/store/features/work-management/workspace-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 import { Form, Modal, Select, Space, Typography } from 'antd'
 import { useEffect } from 'react'
 import { useModalForm } from '@/src/hooks'
@@ -60,36 +60,21 @@ const EditWorkItemProjectForm = (props: EditWorkItemProjectFormProps) => {
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditWorkItemProjectFormValues>({
-      onSubmit: async (values: EditWorkItemProjectFormValues, form) => {
-        try {
-          const request = mapToRequestValues(values, props.workItemId)
+      onSubmit: async (values: EditWorkItemProjectFormValues) => {
+        const request = mapToRequestValues(values, props.workItemId)
 
-          const response = await updateWorkItemProject({
-            workspaceId: props.workspaceId,
-            request: request,
-            cacheKey: props.workItemKey,
-          })
+        const response = await updateWorkItemProject({
+          workspaceId: props.workspaceId,
+          request: request,
+          cacheKey: props.workItemKey,
+        })
 
-          if (response.error) {
-            throw response.error
-          }
-
-          messageApi.success('Work item project updated successfully.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while updating the work item. Please try again.',
-            )
-          }
-          return false
+        if (response.error) {
+          throw response.error
         }
+
+        messageApi.success('Work item project updated successfully.')
+        return true
       },
       onComplete: props.onFormComplete,
       onCancel: props.onFormCancel,
@@ -111,13 +96,11 @@ const EditWorkItemProjectForm = (props: EditWorkItemProjectFormProps) => {
 
   useEffect(() => {
     if (error || projectOptionsError) {
-      console.error(error ?? projectOptionsError)
       messageApi.error(
-        (isApiError(error) ? error.detail : undefined) ??
-          (isApiError(projectOptionsError)
-            ? projectOptionsError.detail
-            : undefined) ??
+        apiErrorMessage(
+          error ?? projectOptionsError,
           'An error occurred while loading form data. Please try again.',
+        ),
       )
     }
   }, [error, messageApi, projectOptionsError])

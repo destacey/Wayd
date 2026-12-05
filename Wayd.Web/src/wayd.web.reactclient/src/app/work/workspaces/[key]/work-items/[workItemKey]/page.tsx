@@ -24,6 +24,8 @@ import type { ItemType } from 'antd/es/menu/interface'
 import EditWorkItemProjectForm from '@/src/app/work/workspaces/_components/edit-workitem-project-form'
 import { WorkItemDetailsDto } from '@/src/services/api/wayd.schemas'
 import { WorkTypeTier } from '@/src/components/types'
+import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 
 enum WorkItemSections {
   Overview = 'overview',
@@ -105,10 +107,13 @@ const WorkItemDetailsPage = (props: {
     { skip: !workItemData },
   )
 
+  const messageApi = useMessage()
+
   useEffect(() => {
-    // TODO: this isn't getting called on hook error
-    error && console.error(error)
-  }, [error])
+    if (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to load the work item.'))
+    }
+  }, [error, messageApi])
 
   if (isLoading) {
     return <WorkItemDetailsLoading />

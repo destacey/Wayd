@@ -68,6 +68,7 @@ Time away lowers an employee's availability to every team they are allocated to,
 | Find employees, resolve names to ids                  | `Employees_GetList`                                                     |
 | One employee's details                                | `Employees_GetEmployee` (UUID or key)                                   |
 | Direct reports                                        | `Employees_GetDirectReports`                                            |
+| Who changed an employee, and from what to what        | `Employees_GetActivities` (UUID or key; newest first, paged)            |
 | Teams an employee belongs to                          | `Employees_GetTeamMemberships`                                          |
 | Work items assigned to an employee                    | `Employees_GetWorkItems` (backlog-level items; filter by status category or done window) |
 | An employee's cycle time over a date range            | `Employees_GetCycleTimeWorkItems` (done items with `cycleTime` in days; `from`/`to` are whole days in the system time zone, both or neither; `timeZone` says which) |

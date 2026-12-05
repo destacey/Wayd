@@ -61,6 +61,7 @@ What the definitions do not say:
 - **Deployments, products, and incidents have no natural key.** After a partial run, resubmit **only the rejected rows** (for products, the rejected trees); the whole file again records everything that already went in a second time.
 - **Project tasks and project stages group by the project**, not the row: one bad task keeps out that project's whole breakdown and leaves every other project alone.
 - **A row refused with `Not applied: …` was not wrong itself.** It was kept out by another row in its group, which the message names by import id — fix that row.
+- **`employee-numbers` changes employees already in Wayd**, synced ones included, rather than creating any. Each row finds one employee by `CurrentEmployeeNumber`, `Email` or both and gives its `NewEmployeeNumber`. A new number another employee holds is refused even when the file renumbers that employee too, so a swap takes two files. A row whose employee already has the number passes unchanged, so the same file can be applied again. Apply it just before switching the people connection to a source that matches by number: until then the current source's sync writes its own numbers back.
 
 ---
 

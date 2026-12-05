@@ -2,7 +2,7 @@ import { toInstant } from '@/src/utils/instant'
 import type { BaseOptionType } from 'antd/es/select'
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
-import { fromApi } from '../from-api'
+import { fromApi, unlessRefused } from '../from-api'
 import {
   employeesDelete,
   employeesGetActivities,
@@ -25,35 +25,22 @@ import type { CalendarDate } from '@/src/utils'
 export const employeeApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getEmployees: builder.query<EmployeeListDto[], boolean | undefined>({
-      queryFn: async (includeInactive) => {
-        try {
+      queryFn: (includeInactive) =>
+        fromApi(async () => {
           const employees = await employeesGetList({
             includeInactive: includeInactive,
           })
-          const data = employees.sort((a, b) =>
+          return employees.sort((a, b) =>
             a.displayName.localeCompare(b.displayName),
           )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+        }),
       providesTags: () => [
         QueryTags.Employee,
         { type: QueryTags.Employee, id: 'LIST' },
       ],
     }),
     getEmployee: builder.query<EmployeeDetailsDto, number>({
-      queryFn: async (key) => {
-        try {
-          const data = await employeesGetEmployee(key.toString())
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (key) => fromApi(() => employeesGetEmployee(key.toString())),
       providesTags: (result, error, arg) => [
         { type: QueryTags.Employee, id: arg },
       ],
@@ -62,29 +49,14 @@ export const employeeApi = apiSlice.injectEndpoints({
     // getEmployee, for callers holding a Guid — SignalR presence and the
     // navigation DTOs carry ids rather than keys.
     getEmployeeById: builder.query<EmployeeDetailsDto, string>({
-      queryFn: async (id) => {
-        try {
-          const data = await employeesGetEmployee(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (id) => fromApi(() => employeesGetEmployee(id)),
       providesTags: (result, error, arg) => [
         { type: QueryTags.Employee, id: arg },
       ],
     }),
     getDirectReports: builder.query<EmployeeListDto[], string>({
-      queryFn: async (employeeId) => {
-        try {
-          const data = await employeesGetDirectReports(employeeId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (employeeId) =>
+        fromApi(() => employeesGetDirectReports(employeeId)),
       // Tagged against the manager's own record: a reporting-line change
       // invalidates the employee it was made on, which refreshes this list.
       providesTags: (result, error, arg) => [
@@ -102,19 +74,14 @@ export const employeeApi = apiSlice.injectEndpoints({
         doneTo?: string | null
       }
     >({
-      queryFn: async ({ employeeId, statusCategories, doneFrom, doneTo }) => {
-        try {
-          const data = await employeesGetEmployeeWorkItems(employeeId, {
+      queryFn: ({ employeeId, statusCategories, doneFrom, doneTo }) =>
+        fromApi(() =>
+          employeesGetEmployeeWorkItems(employeeId, {
             statusCategories: statusCategories ?? undefined,
             doneFrom: doneFrom ? toInstant(new Date(doneFrom)) : undefined,
             doneTo: doneTo ? toInstant(new Date(doneTo)) : undefined,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: (result, error, arg) => [
         QueryTags.EmployeeWorkItems,
         {
@@ -133,18 +100,10 @@ export const employeeApi = apiSlice.injectEndpoints({
         to?: CalendarDate
       }
     >({
-      queryFn: async ({ employeeId, from, to }) => {
-        try {
-          const data = await employeesGetEmployeeCycleTimeWorkItems(
-            employeeId,
-            { from, to },
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ employeeId, from, to }) =>
+        fromApi(() =>
+          employeesGetEmployeeCycleTimeWorkItems(employeeId, { from, to }),
+        ),
       providesTags: (result, error, arg) => [
         QueryTags.EmployeeWorkItems,
         {
@@ -154,8 +113,8 @@ export const employeeApi = apiSlice.injectEndpoints({
       ],
     }),
     getEmployeeOptions: builder.query<BaseOptionType[], boolean | undefined>({
-      queryFn: async (includeInactive) => {
-        try {
+      queryFn: (includeInactive) =>
+        fromApi(async () => {
           const employees = await employeesGetList({
             includeInactive: includeInactive,
           })
@@ -167,25 +126,15 @@ export const employeeApi = apiSlice.injectEndpoints({
                 : `${employee.displayName} (Inactive)`,
               value: employee.id,
             }))
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          return data
+        }),
       providesTags: () => [QueryTags.EmployeeOption],
     }),
     deleteEmployee: builder.mutation<void, string>({
-      queryFn: async (employeeId) => {
-        try {
-          const data = await employeesDelete(employeeId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: [{ type: QueryTags.Employee, id: 'LIST' }],
+      queryFn: (employeeId) => fromApi(() => employeesDelete(employeeId)),
+      invalidatesTags: unlessRefused([
+        { type: QueryTags.Employee, id: 'LIST' },
+      ]),
     }),
     getEmployeeActivities: builder.query<
       PagedResponseOfActivityLogDto,

@@ -6,7 +6,7 @@ import useAuth from '@/src/components/contexts/auth'
 import { useLocalStorageState } from '@/src/hooks'
 import { useMessage } from '@/src/components/contexts/messaging'
 import { TeamDayOffDto } from '@/src/services/api/wayd.schemas'
-import { CalendarDate, isApiError, type ApiError } from '@/src/utils'
+import { apiErrorMessage, CalendarDate, formErrorFeedback } from '@/src/utils'
 import { useChangeEmployeeAllocationsMutation } from '@/src/store/features/organization/employee-allocations-api'
 import {
   CapacityTeamType,
@@ -127,15 +127,18 @@ const TeamCapacityPlan = ({
     for (const { employeeId, request } of requests) {
       const response = await changeAllocations({ employeeId, request })
       if (response.error) {
-        const apiError: ApiError = isApiError(response.error)
-          ? response.error
-          : {}
         failed.push({
           employeeId,
           name:
             rows.find((r) => r.employee.id === employeeId)?.employee.name ??
             employeeId,
-          reason: apiError.detail ?? 'The changes could not be saved.',
+          // Edits are held in state, not form fields: a 422's messages are
+          // shown beside the person instead.
+          reason: formErrorFeedback(
+            response.error,
+            'The changes could not be saved.',
+            { fieldNames: [] },
+          ).message,
         })
       }
     }
@@ -165,7 +168,7 @@ const TeamCapacityPlan = ({
         type="error"
         showIcon
         title="The team's capacity could not be loaded for these dates."
-        description={isApiError(error) ? error.detail : undefined}
+        description={apiErrorMessage(error, '') || undefined}
       />
     )
   }

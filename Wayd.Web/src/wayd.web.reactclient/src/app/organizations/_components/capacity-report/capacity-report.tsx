@@ -43,7 +43,7 @@ import {
   todayCalendarDate,
   toCalendarDate,
 } from '@/src/utils'
-import { isApiError } from '@/src/utils/problem-details'
+import { toApiResponseError } from '@/src/utils/problem-details'
 import {
   CapacityCadence,
   CapacityRange,
@@ -74,7 +74,7 @@ type IntervalChoice = 'none' | CapacityReportInterval
 
 /** The API's validation messages, when the request was rejected as invalid. */
 const validationMessages = (error: unknown): string[] =>
-  isApiError(error) && error.errors ? Object.values(error.errors).flat() : []
+  Object.values(toApiResponseError(error)?.errors ?? {}).flat()
 
 export interface CapacityReportProps {
   teamId: string

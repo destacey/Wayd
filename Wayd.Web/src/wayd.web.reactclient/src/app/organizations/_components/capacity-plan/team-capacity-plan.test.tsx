@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { TeamCapacityPlanDto } from '@/src/services/api/wayd.schemas'
+import type { ApiResponseError } from '@/src/services/api-response-error'
 import TeamCapacityPlan from './team-capacity-plan'
 import { asCalendarDate } from '@/src/utils/calendar-date'
 
@@ -233,7 +234,13 @@ describe('TeamCapacityPlan', () => {
 
   it('keeps the edits of a person whose changes were refused, with why', async () => {
     mockChangeAllocations.mockResolvedValue({
-      error: { detail: 'The employee would be 120% allocated on Feb 1, 2027.' },
+      error: {
+        kind: 'api-response',
+        status: 400,
+        url: '/api/organization/employees/e-1/allocations',
+        headers: {},
+        detail: 'The employee would be 120% allocated on Feb 1, 2027.',
+      } satisfies ApiResponseError,
     })
     renderPlan()
 
@@ -253,6 +260,34 @@ describe('TeamCapacityPlan', () => {
     ).toBeInTheDocument()
     expect(firstWeek).toHaveValue('100')
     expect(mockSuccess).not.toHaveBeenCalled()
+  })
+
+  it("keeps a server error's detail out of the reason", async () => {
+    mockChangeAllocations.mockResolvedValue({
+      error: {
+        kind: 'api-response',
+        status: 500,
+        url: '/api/organization/employees/e-1/allocations',
+        headers: {},
+        detail: 'NullReferenceException',
+      } satisfies ApiResponseError,
+    })
+    renderPlan()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Plan' }))
+    const firstWeek = screen.getByRole('spinbutton', {
+      name: /Week of Feb 1 – Feb 7/,
+    })
+    await userEvent.clear(firstWeek)
+    await userEvent.type(firstWeek, '100')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(
+      await screen.findByText(
+        'Ada Lovelace: The changes could not be saved.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/NullReferenceException/)).not.toBeInTheDocument()
   })
 
   it('ends a new allocation with the plan for a non-member and leaves a member open-ended', async () => {

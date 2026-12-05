@@ -6,7 +6,7 @@ import { WaydGrid } from '@/src/components/common/wayd-grid'
 import type { ColumnDef } from '@/src/components/common/wayd-grid-core'
 import useAuth from '@/src/components/contexts/auth'
 import { useMessage } from '@/src/components/contexts/messaging'
-import { formatCalendarDate, isApiError, type ApiError } from '@/src/utils'
+import { apiErrorMessage, formatCalendarDate } from '@/src/utils'
 import {
   EmployeeTimeAwayDto,
   EmployeeTimeAwayEntryDto,
@@ -81,10 +81,9 @@ const EmployeeTimeAway = ({
   const remove = async (entry: EmployeeTimeAwayEntryDto) => {
     const response = await removeTimeAway({ employeeId, timeAwayId: entry.id })
     if (response.error) {
-      const apiError: ApiError = isApiError(response.error)
-        ? response.error
-        : {}
-      messageApi.error(apiError.detail ?? 'Failed to remove the time away.')
+      messageApi.error(
+        apiErrorMessage(response.error, 'Failed to remove the time away.'),
+      )
       return
     }
     messageApi.success('Time away removed.')

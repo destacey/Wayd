@@ -8,9 +8,7 @@ import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
 import {
   parseCalendarDate,
   toCalendarDate,
-  toFormErrors,
   type CalendarDate,
-  toApiError,
 } from '@/src/utils'
 import { useGetTeamOptionsQuery } from '@/src/store/features/organizations/team-api'
 import { useGetTeamMemberRolesQuery } from '@/src/store/features/organization/team-member-roles-api'
@@ -99,40 +97,28 @@ const MoveAllocationForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<FormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          const source = sources[values.from]
-          const response = await moveAllocation({
-            employeeId,
-            request: {
-              fromTeamId: source.teamId,
-              fromRoleId: source.roleId,
-              toTeamId: values.toTeamId,
-              toRoleId: values.toRoleId,
-              start: toCalendarDate(values.start),
-              end: values.end ? toCalendarDate(values.end) : undefined,
-              percent: values.percent,
-            },
-          })
-          if (response.error) throw response.error
-          messageApi.success('Allocation moved.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(
-              toFormErrors(apiError.errors, { fieldFor: fieldForError }),
-            )
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(apiError.detail ?? 'Failed to move the allocation.')
-          }
-          return false
-        }
+      onSubmit: async (values) => {
+        const source = sources[values.from]
+        const response = await moveAllocation({
+          employeeId,
+          request: {
+            fromTeamId: source.teamId,
+            fromRoleId: source.roleId,
+            toTeamId: values.toTeamId,
+            toRoleId: values.toRoleId,
+            start: toCalendarDate(values.start),
+            end: values.end ? toCalendarDate(values.end) : undefined,
+            percent: values.percent,
+          },
+        })
+        if (response.error) throw response.error
+        messageApi.success('Allocation moved.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
       errorMessage: 'Failed to move the allocation.',
+      fieldFor: fieldForError,
       permission: 'Permissions.Teams.Update',
     })
 

@@ -10,6 +10,7 @@ import {
 } from '@/src/services/api/wayd.schemas'
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
+import { fromApi, unlessRefused } from '../from-api'
 
 export type { EmployeeAllocationDto }
 
@@ -19,15 +20,8 @@ export const employeeAllocationsApi = apiSlice.injectEndpoints({
       EmployeeAllocationDto[],
       { employeeId: string }
     >({
-      queryFn: async ({ employeeId }) => {
-        try {
-          const data = await employeesGetAllocations(employeeId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ employeeId }) =>
+        fromApi(() => employeesGetAllocations(employeeId)),
       providesTags: (result, error, arg) => [
         { type: QueryTags.EmployeeAllocation, id: arg.employeeId },
       ],
@@ -37,50 +31,36 @@ export const employeeAllocationsApi = apiSlice.injectEndpoints({
       void,
       { employeeId: string; request: ChangeEmployeeAllocationsRequest }
     >({
-      queryFn: async ({ employeeId, request }) => {
-        try {
-          const data = await employeesChangeAllocations(employeeId, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ employeeId, request }) =>
+        fromApi(() => employeesChangeAllocations(employeeId, request)),
       // A team's capacity is made of its people's allocations, and one change
       // can touch several teams, so every team's capacity is refetched. So is
       // every sprint's burn and scope: the ideal line is weighed by who is
       // allocated.
-      invalidatesTags: (result, error, arg) => [
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.EmployeeAllocation, id: arg.employeeId },
         QueryTags.TeamCapacity,
         QueryTags.SprintBurn,
         QueryTags.SprintScope,
-      ],
+      ]),
     }),
 
     moveEmployeeAllocation: builder.mutation<
       void,
       { employeeId: string; request: MoveEmployeeAllocationRequest }
     >({
-      queryFn: async ({ employeeId, request }) => {
-        try {
-          const data = await employeesMoveAllocation(employeeId, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ employeeId, request }) =>
+        fromApi(() => employeesMoveAllocation(employeeId, request)),
       // A team's capacity is made of its people's allocations, and one change
       // can touch several teams, so every team's capacity is refetched. So is
       // every sprint's burn and scope: the ideal line is weighed by who is
       // allocated.
-      invalidatesTags: (result, error, arg) => [
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.EmployeeAllocation, id: arg.employeeId },
         QueryTags.TeamCapacity,
         QueryTags.SprintBurn,
         QueryTags.SprintScope,
-      ],
+      ]),
     }),
   }),
 })

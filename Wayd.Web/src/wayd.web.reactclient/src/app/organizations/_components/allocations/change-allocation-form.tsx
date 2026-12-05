@@ -7,9 +7,7 @@ import { useModalForm } from '@/src/hooks'
 import {
   parseCalendarDate,
   toCalendarDate,
-  toFormErrors,
   type CalendarDate,
-  toApiError,
 } from '@/src/utils'
 import { useGetEmployeeOptionsQuery } from '@/src/store/features/organizations/employee-api'
 import { useGetTeamOptionsQuery } from '@/src/store/features/organizations/team-api'
@@ -129,38 +127,24 @@ const ChangeAllocationForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<FormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          const response = await changeAllocations({
-            employeeId: employeeId ?? values.employeeId!,
-            request: {
-              changes: changesFor(allocation, {
-                ...values,
-                teamId: team?.id ?? values.teamId,
-              }),
-            },
-          })
-          if (response.error) throw response.error
-          messageApi.success('Allocation saved.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(
-              toFormErrors(apiError.errors, {
-                fieldFor: fieldForError,
-              }),
-            )
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(apiError.detail ?? 'Failed to save the allocation.')
-          }
-          return false
-        }
+      onSubmit: async (values) => {
+        const response = await changeAllocations({
+          employeeId: employeeId ?? values.employeeId!,
+          request: {
+            changes: changesFor(allocation, {
+              ...values,
+              teamId: team?.id ?? values.teamId,
+            }),
+          },
+        })
+        if (response.error) throw response.error
+        messageApi.success('Allocation saved.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
       errorMessage: 'Failed to save the allocation.',
+      fieldFor: fieldForError,
       permission: 'Permissions.Teams.Update',
     })
 

@@ -7,8 +7,7 @@ import { useMessage } from '@/src/components/contexts/messaging'
 import {
   CalendarDate,
   formatCalendarDate,
-  isApiError,
-  type ApiError,
+  formErrorFeedback,
 } from '@/src/utils'
 import { useChangeEmployeeAllocationsMutation } from '@/src/store/features/organization/employee-allocations-api'
 import {
@@ -79,14 +78,17 @@ const Proposal = ({
     for (const request of requests) {
       const response = await changeAllocations(request)
       if (response.error) {
-        const apiError: ApiError = isApiError(response.error)
-          ? response.error
-          : {}
         const person = rows.find((r) => r.employee.id === request.employeeId)
         failed.push({
           employeeId: request.employeeId,
           name: person?.employee.name ?? request.employeeId,
-          reason: apiError.detail ?? 'The allocation could not be saved.',
+          // Percents are held in state, not form fields: a 422's messages
+          // are shown beside the person instead.
+          reason: formErrorFeedback(
+            response.error,
+            'The allocation could not be saved.',
+            { fieldNames: [] },
+          ).message,
         })
       }
     }

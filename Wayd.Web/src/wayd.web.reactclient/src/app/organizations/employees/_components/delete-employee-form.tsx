@@ -28,16 +28,9 @@ const DeleteEmployeeForm = ({
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
       if (!employeeData) return false
-      try {
-        await deleteEmployeeMutation(employeeData.id)
-        messageApi.success('Successfully deleted Employee.')
-        return true
-      } catch (error) {
-        messageApi.error(
-          'An unexpected error occurred while deleting the employee.',
-        )
-        return false
-      }
+      await deleteEmployeeMutation(employeeData.id).unwrap()
+      messageApi.success('Successfully deleted Employee.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

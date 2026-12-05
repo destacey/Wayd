@@ -17,6 +17,7 @@ import {
 } from '@/src/services/api/wayd.schemas'
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
+import { fromApi, unlessRefused } from '../from-api'
 
 export type { EmployeeTimeAwayDto, EmployeeTimeAwayEntryDto }
 
@@ -36,30 +37,15 @@ export const employeeTimeAwayApi = apiSlice.injectEndpoints({
       EmployeeTimeAwayDto,
       { employeeId: string }
     >({
-      queryFn: async ({ employeeId }) => {
-        try {
-          const data = await employeesGetTimeAway(employeeId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ employeeId }) =>
+        fromApi(() => employeesGetTimeAway(employeeId)),
       providesTags: (result, error, arg) => [
         { type: QueryTags.EmployeeTimeAway, id: arg.employeeId },
       ],
     }),
 
     getTimeAwayReasons: builder.query<TimeAwayReasonDto[], void>({
-      queryFn: async () => {
-        try {
-          const data = await employeesGetTimeAwayReasons()
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: () => fromApi(() => employeesGetTimeAwayReasons()),
       // The list only changes with a server release.
       keepUnusedDataFor: 60 * 60,
     }),
@@ -68,16 +54,11 @@ export const employeeTimeAwayApi = apiSlice.injectEndpoints({
       string,
       { employeeId: string; request: EmployeeTimeAwayRequest }
     >({
-      queryFn: async ({ employeeId, request }) => {
-        try {
-          const data = await employeesRecordTimeAway(employeeId, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => invalidatedBy(arg.employeeId),
+      queryFn: ({ employeeId, request }) =>
+        fromApi(() => employeesRecordTimeAway(employeeId, request)),
+      invalidatesTags: unlessRefused((result, arg) =>
+        invalidatedBy(arg.employeeId),
+      ),
     }),
 
     changeEmployeeTimeAway: builder.mutation<
@@ -88,72 +69,46 @@ export const employeeTimeAwayApi = apiSlice.injectEndpoints({
         request: EmployeeTimeAwayRequest
       }
     >({
-      queryFn: async ({ employeeId, timeAwayId, request }) => {
-        try {
-          const data = await employeesChangeTimeAway(
-            employeeId,
-            timeAwayId,
-            request,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => invalidatedBy(arg.employeeId),
+      queryFn: ({ employeeId, timeAwayId, request }) =>
+        fromApi(() => employeesChangeTimeAway(employeeId, timeAwayId, request)),
+      invalidatesTags: unlessRefused((result, arg) =>
+        invalidatedBy(arg.employeeId),
+      ),
     }),
 
     removeEmployeeTimeAway: builder.mutation<
       void,
       { employeeId: string; timeAwayId: string }
     >({
-      queryFn: async ({ employeeId, timeAwayId }) => {
-        try {
-          const data = await employeesRemoveTimeAway(employeeId, timeAwayId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => invalidatedBy(arg.employeeId),
+      queryFn: ({ employeeId, timeAwayId }) =>
+        fromApi(() => employeesRemoveTimeAway(employeeId, timeAwayId)),
+      invalidatesTags: unlessRefused((result, arg) =>
+        invalidatedBy(arg.employeeId),
+      ),
     }),
 
     changeEmployeeHolidayCalendar: builder.mutation<
       void,
       { employeeId: string; request: ChangeEmployeeHolidayCalendarRequest }
     >({
-      queryFn: async ({ employeeId, request }) => {
-        try {
-          const data = await employeesChangeHolidayCalendar(employeeId, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ employeeId, request }) =>
+        fromApi(() => employeesChangeHolidayCalendar(employeeId, request)),
       // A calendar's detail page counts the employees who take it.
-      invalidatesTags: (result, error, arg) => [
+      invalidatesTags: unlessRefused((result, arg) => [
         ...invalidatedBy(arg.employeeId),
         QueryTags.HolidayCalendar,
-      ],
+      ]),
     }),
 
     changeEmployeeWorkingDayHours: builder.mutation<
       void,
       { employeeId: string; request: ChangeEmployeeWorkingDayHoursRequest }
     >({
-      queryFn: async ({ employeeId, request }) => {
-        try {
-          const data = await employeesChangeWorkingDayHours(employeeId, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => invalidatedBy(arg.employeeId),
+      queryFn: ({ employeeId, request }) =>
+        fromApi(() => employeesChangeWorkingDayHours(employeeId, request)),
+      invalidatesTags: unlessRefused((result, arg) =>
+        invalidatedBy(arg.employeeId),
+      ),
     }),
   }),
 })

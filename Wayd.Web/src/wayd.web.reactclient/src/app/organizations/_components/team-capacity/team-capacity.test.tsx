@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { calendarDaysBetween, todayCalendarDate } from '@/src/utils'
+import type { ApiResponseError } from '@/src/services/api-response-error'
 import TeamCapacity from './team-capacity'
 import { asCalendarDate } from '@/src/utils/calendar-date'
 
@@ -365,9 +366,12 @@ describe('TeamCapacity', () => {
     mockStaleCapacity = capacity()
     mockCapacity = undefined
     mockError = {
+      kind: 'api-response',
       status: 400,
+      url: '/api/organization/teams/team-1/capacity',
+      headers: {},
       detail: 'The date range cannot be longer than 731 days.',
-    }
+    } satisfies ApiResponseError
 
     renderSection()
 
@@ -553,7 +557,13 @@ describe('TeamCapacity', () => {
 
     it('shows the reason when the rollup fails to load', () => {
       mockRollup = undefined
-      mockRollupError = { detail: 'The date range is too long.' }
+      mockRollupError = {
+        kind: 'api-response',
+        status: 400,
+        url: '/api/organization/teams-of-teams/team-1/capacity/rollup',
+        headers: {},
+        detail: 'The date range is too long.',
+      } satisfies ApiResponseError
 
       renderTeamOfTeamsSection()
 

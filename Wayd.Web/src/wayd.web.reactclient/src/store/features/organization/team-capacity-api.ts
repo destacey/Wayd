@@ -36,6 +36,7 @@ import {
 import { CalendarDate, teamDayOffParam } from '@/src/utils'
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
+import { fromApi } from '../from-api'
 
 export { CapacityReportInterval }
 
@@ -85,18 +86,13 @@ export const teamCapacityApi = apiSlice.injectEndpoints({
         to: CalendarDate
       }
     >({
-      queryFn: async ({ teamId, teamType, from, to }) => {
-        try {
-          const data = await endpointsFor(teamType).getCapacity(teamId, {
+      queryFn: ({ teamId, teamType, from, to }) =>
+        fromApi(() =>
+          endpointsFor(teamType).getCapacity(teamId, {
             from,
             to,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: (result, error, arg) => [
         { type: QueryTags.TeamCapacity, id: arg.teamId },
       ],
@@ -113,25 +109,19 @@ export const teamCapacityApi = apiSlice.injectEndpoints({
         daysOff?: TeamDayOffDto[]
       }
     >({
-      queryFn: async ({ teamId, teamType, from, to, daysOff }) => {
-        try {
-          const data =
-            teamType === 'Team'
-              ? await teamsGetCapacityPlan(teamId, {
-                  from: from,
-                  to: to,
-                  daysOff: daysOff?.map(teamDayOffParam),
-                })
-              : await teamsOfTeamsGetCapacityPlan(teamId, {
-                  from: from,
-                  to: to,
-                })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ teamId, teamType, from, to, daysOff }) =>
+        fromApi(async () => {
+          return teamType === 'Team'
+            ? await teamsGetCapacityPlan(teamId, {
+                from: from,
+                to: to,
+                daysOff: daysOff?.map(teamDayOffParam),
+              })
+            : await teamsOfTeamsGetCapacityPlan(teamId, {
+                from: from,
+                to: to,
+              })
+        }),
       providesTags: (result, error, arg) => [
         { type: QueryTags.TeamCapacity, id: arg.teamId },
       ],
@@ -141,18 +131,13 @@ export const teamCapacityApi = apiSlice.injectEndpoints({
       TeamCapacityRollupDto,
       { teamId: string; from: CalendarDate; to: CalendarDate }
     >({
-      queryFn: async ({ teamId, from, to }) => {
-        try {
-          const data = await teamsOfTeamsGetCapacityRollup(teamId, {
+      queryFn: ({ teamId, from, to }) =>
+        fromApi(() =>
+          teamsOfTeamsGetCapacityRollup(teamId, {
             from: from,
             to: to,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       // The rollup is made of the allocations of every team beneath this one
       // and of which teams those are, so a change to either refetches it.
       providesTags: (result, error, arg) => [
@@ -171,19 +156,14 @@ export const teamCapacityApi = apiSlice.injectEndpoints({
         interval?: CapacityReportInterval
       }
     >({
-      queryFn: async ({ teamId, teamType, from, to, interval }) => {
-        try {
-          const data = await endpointsFor(teamType).getCapacityReport(teamId, {
+      queryFn: ({ teamId, teamType, from, to, interval }) =>
+        fromApi(() =>
+          endpointsFor(teamType).getCapacityReport(teamId, {
             from,
             to,
             interval,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       // A team of teams' report is made of the allocations of every team
       // beneath it and of which teams those are, so a change to either
       // refetches it.
@@ -197,20 +177,12 @@ export const teamCapacityApi = apiSlice.injectEndpoints({
       TeamAllocationProposalDto,
       { teamId: string; teamType: CapacityTeamType; from: CalendarDate }
     >({
-      queryFn: async ({ teamId, teamType, from }) => {
-        try {
-          const data = await endpointsFor(teamType).getAllocationProposal(
-            teamId,
-            {
-              from,
-            },
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ teamId, teamType, from }) =>
+        fromApi(() =>
+          endpointsFor(teamType).getAllocationProposal(teamId, {
+            from,
+          }),
+        ),
       providesTags: (result, error, arg) => [
         { type: QueryTags.TeamCapacity, id: arg.teamId },
       ],

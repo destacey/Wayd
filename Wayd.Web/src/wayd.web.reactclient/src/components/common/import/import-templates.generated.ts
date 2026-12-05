@@ -266,6 +266,49 @@ export const importTemplates = {
       },
     ],
   },
+  'employee-numbers': {
+    module: 'organization',
+    description:
+      'Each row finds one employee already in Wayd by `CurrentEmployeeNumber`, `Email` (any work address), or both, and gives its `NewEmployeeNumber`. Employees not in the file are untouched, and synced employees are changed too: the number is the one field an admin may change on them. The file applies whole or not at all: a row fails when it finds no employee, when its number and email name different employees, when another row changes the same employee or gives the same new number, when another employee already has the new number (even one the file renumbers), or when the number was blocked by removing an invalid employee. A row whose employee already has the new number passes and changes nothing, so a file can be submitted again.',
+    files: [
+      {
+        field: 'file',
+        required: true,
+        columns: [
+          {
+            name: 'ImportId',
+            type: 'text',
+            required: false,
+            description:
+              "The caller's own key for this row, unique within the file (case-insensitively). Results are reported against it. Leave a cell blank and the row is known by its position instead, but the column itself must be in the file.",
+          },
+          {
+            name: 'CurrentEmployeeNumber',
+            type: 'text',
+            required: false,
+            description:
+              'The number the employee has now. Needed when `Email` is blank.',
+            maxLength: 256,
+          },
+          {
+            name: 'Email',
+            type: 'text',
+            required: false,
+            description:
+              'Any work address the employee is known by. Needed when `CurrentEmployeeNumber` is blank.',
+          },
+          {
+            name: 'NewEmployeeNumber',
+            type: 'text',
+            required: true,
+            description:
+              'The number the employee is to have, at most 64 characters. No other employee may have it, and no two rows may give the same one. An employee that already has it is left unchanged.',
+            maxLength: 64,
+          },
+        ],
+      },
+    ],
+  },
   employees: {
     module: 'organization',
     files: [

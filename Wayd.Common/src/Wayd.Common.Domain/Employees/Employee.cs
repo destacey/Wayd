@@ -390,6 +390,38 @@ public sealed class Employee : BaseSoftDeletableEntity, IActivatable<EmployeeAct
     }
 
     /// <summary>
+    /// Corrects the employee's number, whoever writes the rest of the record. It is the one field an admin may
+    /// change on a synced employee: replacing a generated number with the real one is what lets a people source
+    /// that matches by number find the employee. A managed employee's external reference moves with it.
+    /// </summary>
+    /// <param name="employeeNumber">The new employee number.</param>
+    /// <param name="actor">Who made the change, for the event.</param>
+    /// <param name="timestamp">The timestamp of the change.</param>
+    /// <returns>Success, including when the employee already has the number, or the reason it cannot be used.</returns>
+    public Result ChangeEmployeeNumber(string employeeNumber, EventActor actor, Instant timestamp)
+    {
+        if (string.IsNullOrWhiteSpace(employeeNumber))
+            return Result.Failure("The employee number is required.");
+
+        var trimmed = employeeNumber.Trim();
+        if (IsManaged && trimmed.Length > ExternalReferenceMaxLength)
+            return Result.Failure($"The employee number is longer than the {ExternalReferenceMaxLength} characters a people sync can manage.");
+
+        var previous = EmployeeNumber;
+        EmployeeNumber = trimmed;
+
+        if (string.Equals(previous, EmployeeNumber, StringComparison.Ordinal))
+            return Result.Success();
+
+        if (IsManaged)
+            OwnershipInfo = OwnershipInfo.CreateExternalOwned(OwnershipInfo.Connector!.Value, OwnershipInfo.SystemId, EmployeeNumber);
+
+        AddDomainEvent(new EmployeeNumberChangedEvent(Id, previous, EmployeeNumber, actor, timestamp));
+
+        return Result.Success();
+    }
+
+    /// <summary>
     /// The longest employee number or system id an external reference can hold. A managed employee's number is its
     /// external id, and both reference columns are this long, so a longer value would fail the save it is in.
     /// </summary>

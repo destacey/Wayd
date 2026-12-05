@@ -5,6 +5,7 @@ using Wayd.Common.Domain.FeatureManagement;
 using Wayd.Organization.Application.EmployeeCapacities.Commands;
 using Wayd.Organization.Application.EmployeeCapacities.Dtos;
 using Wayd.Organization.Application.EmployeeCapacities.Queries;
+using Wayd.Common.Application.Activities.Dtos;
 using Wayd.Common.Application.Employees.Commands;
 using Wayd.Common.Application.Employees.Dtos;
 using Wayd.Common.Application.Employees.Imports;
@@ -66,6 +67,25 @@ public class EmployeesController(
             : NotFound();
     }
 
+    [HttpGet("{idOrKey}/activities")]
+    [MustHavePermission(ApplicationAction.View, ApplicationResource.Employees)]
+    [EndpointSummary(
+        "Get an employee's activity history, newest first: the record's creation, detail and work address changes, manager changes, employee number changes, activation and deactivation, a Wayd-owned record being taken over by a people sync or a synced one adopted by Wayd, and changes to allocations, time away, holiday calendar and working day hours.")]
+    [EndpointDescription(
+        "Takes the employee's UUID `id` or integer `key`. Each entry has a `category` (Created, Updated, ScheduleChanged, StatusChanged, StateChanged, Health, Removed, Baseline), an `actorKind` (User, System, Import, Sync, Anonymous) with the acting `employee` when there is one, a `timestamp`, a one-line `summary`, and a `payload`: the event's fields as a JSON string. A change carries both ends, the value before and after. People in a payload are employee ids, not user ids. Time away entries carry the dates and percentage, never the reason. A Baseline entry marks where tracking began for a record that already existed, holding what it looked like then; nothing before it was recorded. Paged: the response carries `totalCount` and `hasNextPage`. Returns 404 when no employee has the id or key.")]
+    [McpTool("Employees_GetActivities", "Get employee activity history")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<PagedResponse<ActivityLogDto>>> GetActivities(string idOrKey, [FromQuery] int page = PageRequest.FirstPage, [FromQuery] int pageSize = PageSizes.Default, CancellationToken cancellationToken = default)
+    {
+        var result = await _dispatcher.Send(new GetEmployeeActivitiesQuery(new IdOrKey(idOrKey), new PageRequest(page, pageSize)), cancellationToken);
+
+        return result.Value is not null
+            ? Ok(result.Value)
+            : NotFound();
+    }
+
     [HttpPost]
     [MustHavePermission(ApplicationAction.Create, ApplicationResource.Employees)]
     [EndpointSummary("Create an employee.")]
@@ -116,6 +136,54 @@ public class EmployeesController(
             }
 
             var result = await _dispatcher.Send(new ImportEmployeesCommand(rows, submissionGroupId, validateOnly), cancellationToken);
+
+            return result.IsSuccess
+                ? await responder.Respond(this, result.Value, cancellationToken)
+                : BadRequest(result.ToBadRequestObject(HttpContext));
+        }
+        catch (CsvFileException ex)
+        {
+            return BadRequest(ProblemDetailsExtensions.ForBadRequest(ex.Message, HttpContext));
+        }
+    }
+
+    [HttpPost("import-numbers")]
+    [MustHavePermission(ApplicationAction.Import, ApplicationResource.Employees)]
+    [EndpointSummary("Change employee numbers from a csv file. Returns the run — 200 once it has finished, 202 while it is still queued or running.")]
+    [EndpointDescription(
+        "Each row finds one employee already in Wayd by `CurrentEmployeeNumber`, `Email` (any work address), or both, and gives its `NewEmployeeNumber`. Employees not in the file are untouched, and synced employees are changed too: the number is the one field an admin may change on them. The file applies whole or not at all: a row fails when it finds no employee, when its number and email name different employees, when another row changes the same employee or gives the same new number, when another employee already has the new number (even one the file renumbers), or when the number was blocked by removing an invalid employee. A row whose employee already has the new number passes and changes nothing, so a file can be submitted again.")]
+    [ProducesResponseType(typeof(ImportProcessDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ImportProcessDto), StatusCodes.Status202Accepted)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    [CsvImport(EmployeeNumberImportDefinition.ImportKey)]
+    public async Task<ActionResult> ImportNumbers([FromForm, CsvRows(typeof(ImportEmployeeNumberRequest))] IFormFile file, [FromQuery] Guid? submissionGroupId, [FromQuery] bool validateOnly, [FromServices] ImportSubmissionResponder responder, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var importedRows = _csvService.ReadCsv<ImportEmployeeNumberRequest>(file.OpenReadStream());
+
+            List<SubmittedImportRow<ImportEmployeeNumberChangeDto>> rows = [];
+            var validator = new ImportEmployeeNumberRequestValidator();
+            var rowNumber = 0;
+            foreach (var row in importedRows)
+            {
+                rowNumber++;
+                var validationResults = await validator.ValidateAsync(row, cancellationToken);
+                if (!validationResults.IsValid)
+                {
+                    // Named by position: the row's numbers and email are personal data.
+                    foreach (var error in validationResults.Errors)
+                        ModelState.AddModelError(error.PropertyName, $"{error.ErrorMessage} (Row: {rowNumber})");
+
+                    return UnprocessableEntity(ProblemDetailsExtensions.ForValidationErrors(ModelState, HttpContext));
+                }
+
+                rows.Add(new SubmittedImportRow<ImportEmployeeNumberChangeDto>(
+                    row.ImportId, row.ToImportEmployeeNumberChangeDto()));
+            }
+
+            var result = await _dispatcher.Send(new ImportEmployeeNumbersCommand(rows, submissionGroupId, validateOnly), cancellationToken);
 
             return result.IsSuccess
                 ? await responder.Respond(this, result.Value, cancellationToken)

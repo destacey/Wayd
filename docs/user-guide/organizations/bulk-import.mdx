@@ -1,6 +1,6 @@
 ---
 title: Bulk Import
-description: Loading employees, teams, the team hierarchy, team staffing, and KPIs on teams, projects, programs, portfolios and strategic initiatives with their history and checkpoint plans into Wayd from CSV via the import API.
+description: Loading employees, correcting employee numbers, teams, the team hierarchy, team staffing, and KPIs on teams, projects, programs, portfolios and strategic initiatives with their history and checkpoint plans into Wayd from CSV via the import API.
 sidebar_position: 2
 audience: [user, agent]
 ---
@@ -53,7 +53,8 @@ A few rules apply to every import:
   team name or code that is already taken — fails the **entire import**, and nothing is saved; the
   run shows each rejected row and why. The employee import instead rejects the offending row (a duplicate
   employee number or email, say) and keeps the rest, so a run can finish **partially succeeded**; the run
-  shows which rows were rejected and why, and they can be retried once fixed. See [Limits](#limits).
+  shows which rows were rejected and why, and they can be retried once fixed. The
+  [employee numbers import](#employee-numbers-import) is all-or-nothing too. See [Limits](#limits).
 - **`ImportId` is yours, and its cells may be blank.** Any value you like — a row number, a key from
   whatever system the file came out of — provided it is unique within the one file, compared
   case-insensitively. Row outcomes are reported against it, and leaving it blank uses the row's position
@@ -102,7 +103,7 @@ Employees
 
 | Import | Permission |
 |---|---|
-| Employees | Import Employees |
+| Employees · Employee numbers | Import Employees |
 | Teams | Import Teams and Teams of Teams |
 | Team staffing · Team hierarchy | Manage Team Memberships |
 | KPIs | Administer KPIs |
@@ -112,6 +113,7 @@ Employees
 | Import | Rows per file | Applied |
 |---|---|---|
 | Employees | 50,000 | Row by row |
+| Employee numbers | 10,000 | All-or-nothing |
 | Teams | 10,000 | All-or-nothing |
 | Team hierarchy | 10,000 | All-or-nothing |
 | Team staffing | 10,000 | All-or-nothing |
@@ -189,6 +191,50 @@ loaded into Wayd.
 An imported employee is owned by Wayd, so a people sync leaves its addresses alone. If a people sync later
 takes the employee over, it owns the addresses from then on: each sync replaces them with exactly what the
 source reports, so an address added by import is removed unless the source reports it too.
+:::
+
+## Employee numbers import
+
+`POST /api/organization/employees/import-numbers`
+
+Changes the employee numbers of people already in Wayd. Use it before connecting a people source that
+[matches employees by employee number](./index.mdx#synced-and-wayd-owned-employees), such as an HR system, when the numbers
+in Wayd are not the ones that source holds. A directory with no employee numbers, for example, leaves each
+employee with a generated identifier instead; this import replaces those with the real numbers, so the new
+source finds every employee by number rather than creating a second copy of each person.
+
+The file lists changes, not employees: anyone not in it is left alone. It works on synced employees too —
+the employee number is the one field an admin may change on a record a people sync manages, and the
+employee stays with the sync that manages it.
+
+| Column | Required | Notes |
+|---|---|---|
+| `ImportId` | Yes (column) | Your key for the row, unique within the file. A blank cell is known by its position. |
+| `CurrentEmployeeNumber` | Conditional | The number the employee has now. Give this, `Email`, or both. |
+| `Email` | Conditional | Any work address the employee is known by, primary or additional. Give both columns and they must name the same employee. |
+| `NewEmployeeNumber` | Yes | The number the employee is to have. Max 64 chars. |
+
+Numbers and addresses are matched case-insensitively. The file applies whole or not at all: if any row is
+rejected, no employee changes, and the run lists every rejected row with its reason. A row is rejected when:
+
+- no employee has its `CurrentEmployeeNumber` or `Email`, or the two name different employees;
+- another row in the file changes the same employee;
+- another row in the file gives the same `NewEmployeeNumber`;
+- another employee already has the `NewEmployeeNumber` — even one the same file renumbers, so two employees
+  cannot swap numbers in one file. Move one of them to a temporary number in a first file, then finish in a
+  second;
+- the `NewEmployeeNumber` is blocked, because it belonged to a synced record removed as not a real employee
+  (such as a shared mailbox), and the people sync skips it.
+
+A row whose employee already has the new number passes and changes nothing, so a file can be submitted
+again safely. Each change is recorded in the employee's activity, with who made it and the old and new
+numbers.
+
+:::warning[Run it just before switching source]
+A people sync updates the employees it manages from its source. If the current source still sends the old
+number, its next sync finds the employee by email and writes the old number back. Import the new numbers
+just before switching the people connection to the new source, or once the current source itself sends the
+new numbers.
 :::
 
 ## Teams import

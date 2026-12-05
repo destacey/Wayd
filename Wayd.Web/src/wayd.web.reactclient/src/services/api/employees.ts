@@ -15,14 +15,18 @@ import type {
   EmployeeListDto,
   EmployeeTimeAwayDto,
   EmployeeTimeAwayRequest,
+  EmployeesGetActivitiesParams,
   EmployeesGetEmployeeCycleTimeWorkItemsParams,
   EmployeesGetEmployeeWorkItemsParams,
   EmployeesGetListParams,
   EmployeesImportBody,
+  EmployeesImportNumbersBody,
+  EmployeesImportNumbersParams,
   EmployeesImportParams,
   ImportProcessDto,
   MoveEmployeeAllocationRequest,
   ObjectIdAndKey,
+  PagedResponseOfActivityLogDto,
   TeamMemberDto,
   TimeAwayReasonDto,
   UpdateEmployeeRequest,
@@ -131,6 +135,39 @@ export const employeesGetEmployee = async (idOrKey: string, options?: Parameters
 );}
 
 
+export const getEmployeesGetActivitiesUrl = (idOrKey: string,
+    params?: EmployeesGetActivitiesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/organization/employees/${encodeURIComponent(String(idOrKey))}/activities?${stringifiedParams}` : `/api/organization/employees/${encodeURIComponent(String(idOrKey))}/activities`
+}
+
+/**
+ * Takes the employee's UUID `id` or integer `key`. Each entry has a `category` (Created, Updated, ScheduleChanged, StatusChanged, StateChanged, Health, Removed, Baseline), an `actorKind` (User, System, Import, Sync, Anonymous) with the acting `employee` when there is one, a `timestamp`, a one-line `summary`, and a `payload`: the event's fields as a JSON string. A change carries both ends, the value before and after. People in a payload are employee ids, not user ids. Time away entries carry the dates and percentage, never the reason. A Baseline entry marks where tracking began for a record that already existed, holding what it looked like then; nothing before it was recorded. Paged: the response carries `totalCount` and `hasNextPage`. Returns 404 when no employee has the id or key.
+ * @summary Get an employee's activity history, newest first: the record's creation, detail and work address changes, manager changes, employee number changes, activation and deactivation, a Wayd-owned record being taken over by a people sync or a synced one adopted by Wayd, and changes to allocations, time away, holiday calendar and working day hours.
+ */
+export const employeesGetActivities = async (idOrKey: string,
+    params?: EmployeesGetActivitiesParams, options?: Parameters<typeof apiFetch>[1]): Promise<PagedResponseOfActivityLogDto> => {
+
+  return apiFetch<PagedResponseOfActivityLogDto>(getEmployeesGetActivitiesUrl(idOrKey,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
 export const getEmployeesImportUrl = (params?: EmployeesImportParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -155,6 +192,40 @@ export const employeesImport = async (employeesImportBody: EmployeesImportBody,
 formData.append(`file`, employeesImportBody.file);
 
   return apiFetch<ImportProcessDto>(getEmployeesImportUrl(params),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+export const getEmployeesImportNumbersUrl = (params?: EmployeesImportNumbersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/organization/employees/import-numbers?${stringifiedParams}` : `/api/organization/employees/import-numbers`
+}
+
+/**
+ * Each row finds one employee already in Wayd by `CurrentEmployeeNumber`, `Email` (any work address), or both, and gives its `NewEmployeeNumber`. Employees not in the file are untouched, and synced employees are changed too: the number is the one field an admin may change on them. The file applies whole or not at all: a row fails when it finds no employee, when its number and email name different employees, when another row changes the same employee or gives the same new number, when another employee already has the new number (even one the file renumbers), or when the number was blocked by removing an invalid employee. A row whose employee already has the new number passes and changes nothing, so a file can be submitted again.
+ * @summary Change employee numbers from a csv file. Returns the run — 200 once it has finished, 202 while it is still queued or running.
+ */
+export const employeesImportNumbers = async (employeesImportNumbersBody: EmployeesImportNumbersBody,
+    params?: EmployeesImportNumbersParams, options?: Parameters<typeof apiFetch>[1]): Promise<ImportProcessDto> => {
+    const formData = new FormData();
+formData.append(`file`, employeesImportNumbersBody.file);
+
+  return apiFetch<ImportProcessDto>(getEmployeesImportNumbersUrl(params),
   {
     ...options,
     method: 'POST'

@@ -5,11 +5,26 @@ import { MenuProps, Spin } from 'antd'
 import { useDocumentTitle } from '@/src/hooks/use-document-title'
 import { useFeatureFlag } from '@/src/hooks'
 import { authorizePage } from '@/src/components/hoc'
-import { notFound, usePathname, useRouter } from 'next/navigation'
+import {
+  notFound,
+  usePathname,
+  useRouter,
+  useSearchParams,
+} from 'next/navigation'
 import { InactiveTag, PageActions } from '@/src/components/common'
+import {
+  ACTIVITY_LOG_PAGE_SIZE,
+  ActivityLogExportButton,
+  ActivityLogTimeline,
+  useActivityLog,
+} from '@/src/components/common/activities'
 import { RecordLayout, RecordSection } from '@/src/components/common/record'
 import { personInitials } from '@/src/components/common/record-initials'
-import { useGetEmployeeQuery } from '@/src/store/features/organizations/employee-api'
+import {
+  useGetEmployeeActivitiesQuery,
+  useGetEmployeeQuery,
+  useLazyGetEmployeeActivitiesQuery,
+} from '@/src/store/features/organizations/employee-api'
 import EmployeeDetailsLoading from './loading'
 import { useMessage } from '@/src/components/contexts/messaging'
 import useAuth from '@/src/components/contexts/auth'
@@ -36,6 +51,7 @@ enum EmployeeTabs {
   Capacity = 'capacity',
   WorkItems = 'work-items',
   CycleTimeReport = 'cycle-time-report',
+  Activities = 'activities',
 }
 
 const EmployeeDetailsPage = (props: { params: Promise<{ key: string }> }) => {
@@ -62,6 +78,29 @@ const EmployeeDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     isLoading,
     error,
   } = useGetEmployeeQuery(employeeKey)
+
+  // The active section lives in the URL (?section=), owned by RecordLayout.
+  // Read here only so the activity loads on its first visit, not with the page.
+  const searchParams = useSearchParams()
+  const activitiesQueryEnabled =
+    searchParams.get('section') === EmployeeTabs.Activities
+
+  const activitiesQuery = useGetEmployeeActivitiesQuery(
+    {
+      idOrKey: employeeData?.id ?? '',
+      page: 1,
+      pageSize: ACTIVITY_LOG_PAGE_SIZE,
+    },
+    { skip: !employeeData?.id || !activitiesQueryEnabled },
+  )
+  const [fetchActivityLogPage] = useLazyGetEmployeeActivitiesQuery()
+
+  const activityLog = useActivityLog({
+    idOrKey: employeeData?.id,
+    query: activitiesQuery,
+    fetchPage: fetchActivityLogPage,
+    exportFilename: `employee-${employeeData?.key ?? key}-activity`,
+  })
 
   useDocumentTitle(
     employeeData?.displayName
@@ -95,6 +134,8 @@ const EmployeeDetailsPage = (props: { params: Promise<{ key: string }> }) => {
         return <EmployeeWorkItems employeeId={employeeData!.id} />
       case EmployeeTabs.CycleTimeReport:
         return <EmployeeCycleTimeReport employeeId={employeeData!.id} />
+      case EmployeeTabs.Activities:
+        return <ActivityLogTimeline {...activityLog.timelineProps} />
       default:
         return null
     }
@@ -109,6 +150,7 @@ const EmployeeDetailsPage = (props: { params: Promise<{ key: string }> }) => {
       ? [{ id: EmployeeTabs.Capacity, label: 'Capacity' }]
       : []),
     { id: EmployeeTabs.WorkItems, label: 'Assigned Work Items' },
+    { id: EmployeeTabs.Activities, label: 'Activity' },
   ]
 
   // Reports are permanent entries in the rail's Reports group rather than
@@ -187,6 +229,11 @@ const EmployeeDetailsPage = (props: { params: Promise<{ key: string }> }) => {
           actions: <PageActions actionItems={actionsMenuItems} />,
         }}
         facts={<EmployeeFacts employee={employeeData} />}
+        sectionActions={
+          activitiesQueryEnabled ? (
+            <ActivityLogExportButton activityLog={activityLog} />
+          ) : undefined
+        }
       >
         {(section) => renderSectionContent(section as EmployeeTabs)}
       </RecordLayout>

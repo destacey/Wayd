@@ -657,6 +657,108 @@ public sealed class EmployeeTests
         employee.DomainEvents.Should().BeEmpty();
     }
 
+    [Fact]
+    public void ChangeEmployeeNumber_ShouldChangeTheNumber_AndRaiseNumberChangedWithBothEnds()
+    {
+        // Arrange
+        var employee = new EmployeeFaker().WithEmployeeNumber("GEN-0001").Generate();
+
+        // Act
+        var result = employee.ChangeEmployeeNumber("  E-4471 ", EventActor.System, _now);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        employee.EmployeeNumber.Should().Be("E-4471");
+        employee.IsManaged.Should().BeFalse();
+
+        var changed = employee.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<EmployeeNumberChangedEvent>().Subject;
+        changed.Id.Should().Be(employee.Id);
+        changed.PreviousEmployeeNumber.Should().Be("GEN-0001");
+        changed.EmployeeNumber.Should().Be("E-4471");
+        changed.Timestamp.Should().Be(_now);
+    }
+
+    [Fact]
+    public void ChangeEmployeeNumber_ShouldMoveTheExternalReference_WhenASyncManagesTheEmployee()
+    {
+        // Arrange
+        var employee = CreateSettledEmployee();
+
+        // Act
+        var result = employee.ChangeEmployeeNumber("W-100", EventActor.System, _now);
+
+        // Assert — the sync's external id is the number, so it follows; the system stays the same
+        result.IsSuccess.Should().BeTrue();
+        employee.EmployeeNumber.Should().Be("W-100");
+        employee.OwnershipInfo.ExternalId.Should().Be("W-100");
+        employee.IsManagedBy(SyncConnector, SyncSystemId).Should().BeTrue();
+        employee.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<EmployeeNumberChangedEvent>()
+            .Which.PreviousEmployeeNumber.Should().Be(SettledNumber);
+    }
+
+    [Fact]
+    public void ChangeEmployeeNumber_ShouldRaiseNothing_WhenTheEmployeeAlreadyHasTheNumber()
+    {
+        // Arrange
+        var employee = CreateSettledEmployee();
+
+        // Act — padded, as a CSV cell may be
+        var result = employee.ChangeEmployeeNumber($" {SettledNumber} ", EventActor.System, _now);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        employee.EmployeeNumber.Should().Be(SettledNumber);
+        employee.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ChangeEmployeeNumber_ShouldApply_WhenOnlyTheCasingChanges()
+    {
+        // Arrange
+        var employee = new EmployeeFaker().WithEmployeeNumber("e-4471").Generate();
+
+        // Act
+        var result = employee.ChangeEmployeeNumber("E-4471", EventActor.System, _now);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        employee.EmployeeNumber.Should().Be("E-4471");
+        employee.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<EmployeeNumberChangedEvent>();
+    }
+
+    [Fact]
+    public void ChangeEmployeeNumber_ShouldFail_WhenASyncManagedNumberIsLongerThanItsExternalReferenceCanHold()
+    {
+        // Arrange
+        var employee = CreateSettledEmployee();
+
+        // Act
+        var result = employee.ChangeEmployeeNumber(new string('9', Employee.ExternalReferenceMaxLength + 1), EventActor.System, _now);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        employee.EmployeeNumber.Should().Be(SettledNumber);
+        employee.OwnershipInfo.ExternalId.Should().Be(SettledNumber);
+        employee.DomainEvents.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void ChangeEmployeeNumber_ShouldFail_WhenTheNumberIsBlank(string employeeNumber)
+    {
+        // Arrange
+        var employee = new EmployeeFaker().WithEmployeeNumber("E-4471").Generate();
+
+        // Act
+        var result = employee.ChangeEmployeeNumber(employeeNumber, EventActor.System, _now);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        employee.EmployeeNumber.Should().Be("E-4471");
+        employee.DomainEvents.Should().BeEmpty();
+    }
+
     [Theory]
     [InlineData(2027, 3, 30, false)]
     [InlineData(2027, 3, 31, false)]

@@ -151,6 +151,7 @@ public class FakeWaydDbContext : IWaydDbContext, IStatusWorkflowDbContext, INoti
     public void AddWaydUser(User user) => _waydUsers.Add(user);
 
     public void AddEmployee(Employee employee) => _employees.Add(employee);
+    public void AddExternalEmployeeBlacklistItem(ExternalEmployeeBlacklistItem item) => _externalEmployeeBlacklistItems.Add(item);
     public void AddFeatureFlag(FeatureFlag flag) => _featureFlags.Add(flag);
     public void AddFollow(Follow follow) => _follows.Add(follow);
     public void AddNotification(Notification notification) => _notifications.Add(notification);

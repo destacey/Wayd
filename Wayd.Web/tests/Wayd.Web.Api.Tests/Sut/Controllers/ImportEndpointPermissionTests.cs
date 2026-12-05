@@ -52,6 +52,7 @@ public sealed class ImportEndpointPermissionTests
     private static readonly (Type Controller, string Method, Type Definition)[] _endpoints =
     [
         (typeof(EmployeesController), nameof(EmployeesController.Import), typeof(EmployeeImportDefinition)),
+        (typeof(EmployeesController), nameof(EmployeesController.ImportNumbers), typeof(EmployeeNumberImportDefinition)),
         (typeof(TeamsController), nameof(TeamsController.Import), typeof(TeamImportDefinition)),
         (typeof(TeamsController), nameof(TeamsController.ImportMembers), typeof(TeamMemberImportDefinition)),
         (typeof(TeamsController), nameof(TeamsController.ImportTeamMemberships), typeof(TeamMembershipImportDefinition)),

@@ -9,7 +9,10 @@ import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
 import { deploymentEnvironmentsImport } from '@/src/services/api/deployment-environments'
 import { deploymentsImport } from '@/src/services/api/deployments'
-import { employeesImport } from '@/src/services/api/employees'
+import {
+  employeesImport,
+  employeesImportNumbers,
+} from '@/src/services/api/employees'
 import {
   importsApply,
   importsCancel,
@@ -90,6 +93,7 @@ type ImportedRecordTag = QueryTags | { type: QueryTags; id: string }
  */
 const IMPORTED_RECORD_TAGS: Record<ImportKey, ImportedRecordTag[]> = {
   employees: [QueryTags.Employee, QueryTags.EmployeeOption],
+  'employee-numbers': [QueryTags.Employee, QueryTags.ActivityLog],
   teams: [QueryTags.Team, QueryTags.TeamOptions],
   'team-members': [QueryTags.TeamMembership, QueryTags.Team],
   'team-memberships': [QueryTags.TeamMembership, QueryTags.Team],
@@ -178,6 +182,11 @@ const SUBMITTERS: Record<
 > = {
   employees: ({ file }, validateOnly) =>
     employeesImport({ file: required(file) }, { validateOnly: validateOnly }),
+  'employee-numbers': ({ file }, validateOnly) =>
+    employeesImportNumbers(
+      { file: required(file) },
+      { validateOnly: validateOnly },
+    ),
   teams: ({ file }, validateOnly) =>
     teamsImport({ file: required(file) }, { validateOnly: validateOnly }),
   'team-members': ({ file }, validateOnly) =>

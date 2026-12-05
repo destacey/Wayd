@@ -38770,6 +38770,81 @@
         ]
       }
     },
+    "/api/organization/employees/{idOrKey}/activities": {
+      "get": {
+        "tags": [
+          "Employees"
+        ],
+        "summary": "Get an employee's activity history, newest first: the record's creation, detail and work address changes, manager changes, employee number changes, activation and deactivation, a Wayd-owned record being taken over by a people sync or a synced one adopted by Wayd, and changes to allocations, time away, holiday calendar and working day hours.",
+        "description": "Takes the employee's UUID `id` or integer `key`. Each entry has a `category` (Created, Updated, ScheduleChanged, StatusChanged, StateChanged, Health, Removed, Baseline), an `actorKind` (User, System, Import, Sync, Anonymous) with the acting `employee` when there is one, a `timestamp`, a one-line `summary`, and a `payload`: the event's fields as a JSON string. A change carries both ends, the value before and after. People in a payload are employee ids, not user ids. Time away entries carry the dates and percentage, never the reason. A Baseline entry marks where tracking began for a record that already existed, holding what it looked like then; nothing before it was recorded. Paged: the response carries `totalCount` and `hasNextPage`. Returns 404 when no employee has the id or key.",
+        "operationId": "Employees_GetActivities",
+        "parameters": [
+          {
+            "name": "idOrKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResponseOfActivityLogDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
     "/api/organization/employees/import": {
       "post": {
         "tags": [
@@ -38870,6 +38945,113 @@
               "field": "file",
               "label": null,
               "schema": "ImportEmployeeRequest",
+              "required": true
+            }
+          ]
+        }
+      }
+    },
+    "/api/organization/employees/import-numbers": {
+      "post": {
+        "tags": [
+          "Employees"
+        ],
+        "summary": "Change employee numbers from a csv file. Returns the run — 200 once it has finished, 202 while it is still queued or running.",
+        "description": "Each row finds one employee already in Wayd by `CurrentEmployeeNumber`, `Email` (any work address), or both, and gives its `NewEmployeeNumber`. Employees not in the file are untouched, and synced employees are changed too: the number is the one field an admin may change on them. The file applies whole or not at all: a row fails when it finds no employee, when its number and email name different employees, when another row changes the same employee or gives the same new number, when another employee already has the new number (even one the file renumbers), or when the number was blocked by removing an invalid employee. A row whose employee already has the new number passes and changes nothing, so a file can be submitted again.",
+        "operationId": "Employees_ImportNumbers",
+        "parameters": [
+          {
+            "name": "submissionGroupId",
+            "in": "query",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ],
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "validateOnly",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "file"
+                ],
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportProcessDto"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportProcessDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ],
+        "x-wayd-import": {
+          "key": "employee-numbers",
+          "files": [
+            {
+              "field": "file",
+              "label": null,
+              "schema": "ImportEmployeeNumberRequest",
               "required": true
             }
           ]
@@ -68078,6 +68260,48 @@
         },
         "additionalProperties": false,
         "description": "A single CSV row for the deployment import.\nExactly one of `VersionId` and `PackageId` is set, both by id. The\nenvironment is named, because names are unique. A build number is never resolved to a version: the\nrow says which version it deployed and carries the build as its `ArtifactId`.\nThere is no status column. A row with no `Outcome` is still in flight; one with an\noutcome is walked through the same transitions a person would record, with the real timestamps\nsupplied here. A rollback is recorded as a success first, so it needs both the time it completed\nand the time it was reverted.\nTimestamps are instants, and each must carry its offset (see `OffsetTimestamp`)."
+      },
+      "ImportEmployeeNumberRequest": {
+        "required": [
+          "newEmployeeNumber"
+        ],
+        "type": "object",
+        "properties": {
+          "importId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The caller's own key for this row, unique within the file (case-insensitively). Results are\nreported against it. Leave a cell blank and the row is known by its position instead, but the column\nitself must be in the file.",
+            "x-csv-column": "ImportId"
+          },
+          "currentEmployeeNumber": {
+            "maxLength": 256,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The number the employee has now. Needed when `Email` is blank.",
+            "x-csv-column": "CurrentEmployeeNumber"
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Any work address the employee is known by. Needed when `CurrentEmployeeNumber` is blank.",
+            "x-csv-column": "Email"
+          },
+          "newEmployeeNumber": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string",
+            "description": "The number the employee is to have, at most 64 characters. No other employee may have it, and no two rows\nmay give the same one. An employee that already has it is left unchanged.",
+            "x-csv-column": "NewEmployeeNumber"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A single CSV row for the employee number import: one employee already in Wayd, and the number it is to have.\nThe employee is found by `CurrentEmployeeNumber`, by `Email`, or by both, which must then name the\nsame employee."
       },
       "ImportEmployeeRequest": {
         "required": [

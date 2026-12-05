@@ -2,8 +2,10 @@ import { toInstant } from '@/src/utils/instant'
 import type { BaseOptionType } from 'antd/es/select'
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
+import { fromApi } from '../from-api'
 import {
   employeesDelete,
+  employeesGetActivities,
   employeesGetDirectReports,
   employeesGetEmployee,
   employeesGetEmployeeCycleTimeWorkItems,
@@ -14,6 +16,7 @@ import {
   CycleTimeWorkItemsDto,
   EmployeeDetailsDto,
   EmployeeListDto,
+  PagedResponseOfActivityLogDto,
   WorkItemListDto,
   StatusCategory,
 } from '@/src/services/api/wayd.schemas'
@@ -184,6 +187,18 @@ export const employeeApi = apiSlice.injectEndpoints({
       },
       invalidatesTags: [{ type: QueryTags.Employee, id: 'LIST' }],
     }),
+    getEmployeeActivities: builder.query<
+      PagedResponseOfActivityLogDto,
+      { idOrKey: string | number; page?: number; pageSize?: number }
+    >({
+      queryFn: ({ idOrKey, page, pageSize }) =>
+        fromApi(() =>
+          employeesGetActivities(String(idOrKey), { page, pageSize }),
+        ),
+      providesTags: (result, error, { idOrKey }) => [
+        { type: QueryTags.ActivityLog, id: String(idOrKey) },
+      ],
+    }),
   }),
 })
 
@@ -196,4 +211,6 @@ export const {
   useGetEmployeeCycleTimeWorkItemsQuery,
   useGetEmployeeOptionsQuery,
   useDeleteEmployeeMutation,
+  useGetEmployeeActivitiesQuery,
+  useLazyGetEmployeeActivitiesQuery,
 } = employeeApi

@@ -13,10 +13,14 @@ Before setting up Wayd for local development, ensure you have the following inst
 
 | Software | Version | Purpose |
 |----------|---------|---------|
-| .NET SDK | 10.0+ | Backend API and services |
+| .NET SDK | 10.0 | Backend API and services |
 | Node.js | 26+ (LTS) | Frontend build and development |
 | SQL Server | 2019+ (container, or LocalDB on Windows) | Database |
 | Git | Latest | Source control |
+
+`global.json` pins the build to the newest .NET 10 SDK installed, so a machine that also has a newer
+SDK still builds with 10. An SDK from 11 on makes Aspire build the projects with MSBuild's multithreaded
+`-mt` switch, which fails here with *"MSB3202: The project file ... was not found."*
 
 ## Restore Local Tools
 

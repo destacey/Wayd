@@ -175,6 +175,7 @@ describe('EditPokerSessionForm', () => {
           visibility,
           ...changed,
         },
+        // The form never reads the form instance it is handed.
         {} as Parameters<typeof onSubmit>[1],
       )
       await expect(result).rejects.toBe(invalid)

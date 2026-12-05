@@ -94,6 +94,7 @@ describe('CreatePlanningIntervalForm', () => {
         iterationWeeks: 2,
         iterationPrefix: 'Sprint',
       },
+      // The form never reads the form instance it is handed.
       {} as Parameters<typeof onSubmit>[1],
     )
 

@@ -1160,8 +1160,9 @@ export const storyMapsApi = apiSlice.injectEndpoints({
       queryFn: ({ storyMapId, request }) =>
         fromApi(() => storyMapsAddPersona(storyMapId, request)),
       // Insert the persona into the cached map up front so the chip appears instantly, then swap the
-      // temporary entry for the server's real one when the request resolves (the invalidatesTags
-      // refetch below still reconciles against any concurrent SignalR edits). Roll back on failure.
+      // temporary entry for the server's real one when the request resolves (unless the server
+      // refused it, the invalidatesTags refetch reconciles concurrent SignalR edits). Roll back on
+      // failure.
       onQueryStarted: async (
         { storyMapKey, request },
         { dispatch, queryFulfilled },
@@ -1225,7 +1226,7 @@ export const storyMapsApi = apiSlice.injectEndpoints({
       queryFn: ({ storyMapId, personaId, request }) =>
         fromApi(() => storyMapsUpdatePersona(storyMapId, personaId, request)),
       // Patch the persona in the cached map up front so the edit shows immediately. Roll back on
-      // failure; the invalidatesTags refetch reconciles against any concurrent SignalR edits.
+      // failure; unless the server refused it, the invalidatesTags refetch reconciles concurrent edits.
       onQueryStarted: async (
         { storyMapKey, personaId, request },
         { dispatch, queryFulfilled },
@@ -1262,7 +1263,7 @@ export const storyMapsApi = apiSlice.injectEndpoints({
       queryFn: ({ storyMapId, personaId }) =>
         fromApi(() => storyMapsDeletePersona(storyMapId, personaId)),
       // Remove the persona from the cached map (and strip its tag from every node) up front. Roll
-      // back on failure; the invalidatesTags refetch reconciles the authoritative graph.
+      // back on failure; unless the server refused it, the invalidatesTags refetch reconciles the graph.
       onQueryStarted: async (
         { storyMapKey, personaId },
         { dispatch, queryFulfilled },

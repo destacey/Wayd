@@ -110,6 +110,7 @@ describe('CreateRoadmapForm', () => {
         ownerIds: ['e-1'],
         visibilityId: 1,
       },
+      // The form never reads the form instance it is handed.
       {} as Parameters<typeof onSubmit>[1],
     )
 

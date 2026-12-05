@@ -783,7 +783,7 @@ describe('RoadmapItemsGrid cell editing', () => {
       expect(announcements()).not.toContain('Indented.')
     })
 
-    it('reports a refused move with a fallback when the server gives no reason', async () => {
+    it('reports a failed move with the fallback, not the detail of a 500', async () => {
       // Arrange
       mockPlaceActivity.mockReturnValue(
         rejected(refused(500, 'SqlException: Timeout expired.')),

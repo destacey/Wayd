@@ -20,6 +20,10 @@ import {
   markUnreachable,
   RateLimitPause,
 } from './request-failures'
+import type { ApiResponseError } from './api-response-error'
+
+export { isApiResponseError } from './api-response-error'
+export type { ApiResponseError } from './api-response-error'
 
 const apiUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? ''
 
@@ -27,35 +31,6 @@ const REQUEST_TIMEOUT_MS = 30_000
 
 /** A `.` or `..` path segment, which fetch resolves before sending. */
 const DOT_SEGMENT = /(^|\/)\.{1,2}(\/|$)/
-
-/**
- * What the generated functions throw for a response outside 2xx: the
- * response's problem details with its status, so `error.status`,
- * `error.detail` and `error.errors` read the same way whether or not the
- * endpoint documents that status. A body that is not an object (plain text,
- * or none) becomes `detail` when it has any text.
- *
- * It is a plain object rather than an `Error` because RTK Query keeps it in
- * the store, whose serializability check rejects class instances.
- */
-export interface ApiResponseError {
-  kind: 'api-response'
-  status: number
-  /** The request path, without the API base URL. */
-  url: string
-  /** Response headers, names lowercased. */
-  headers: Record<string, string>
-  detail?: string
-  title?: string
-  errors?: { [key: string]: string[] }
-  [key: string]: unknown
-}
-
-/** True for an error a generated function threw for a non-2xx response. */
-export const isApiResponseError = (error: unknown): error is ApiResponseError =>
-  typeof error === 'object' &&
-  error !== null &&
-  (error as { kind?: unknown }).kind === 'api-response'
 
 const readBody = async (response: Response): Promise<unknown> => {
   // An image (an attachment) is bytes; reading it as text would corrupt it.
@@ -159,9 +134,19 @@ const request = async <T>(
 ): Promise<T> => {
   if (credentials !== 'session') {
     const token = credentials === 'stored-token' ? getAuthToken() : null
-    const { response, body } = await send(url, init, token, false)
-    if (!response.ok) throw toResponseError(url, response, body)
-    return body as T
+    let sent: SendResult
+    try {
+      sent = await send(url, init, token, false)
+    } catch (error) {
+      logFailedRequest({ error, url })
+      throw error
+    }
+    if (!sent.response.ok) {
+      const error = toResponseError(url, sent.response, sent.body)
+      logFailedRequest({ error, url, status: error.status })
+      throw error
+    }
+    return sent.body as T
   }
 
   installBrowserTraceCapture()
@@ -204,6 +189,7 @@ const recoverFromUnauthorized = async (
   if (!refresh) {
     // No tokens to refresh with: the caller was already unauthenticated.
     // Keep storage so the remember-me preference survives.
+    logFailedRequest({ error: unauthorizedError, url, status: 401 })
     redirectToLoginWithReturnUrl()
     throw unauthorizedError
   }

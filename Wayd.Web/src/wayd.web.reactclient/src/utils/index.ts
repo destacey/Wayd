@@ -56,11 +56,17 @@ export { formatDuration, formatMilliseconds } from './duration'
 
 export {
   default as toFormErrors,
+  apiErrorMessage,
   errorsByField,
+  formErrorFeedback,
   isApiError,
   rangeErrorsOn,
   toApiError,
+  toApiResponseError,
+  VALIDATION_FAILED_MESSAGE,
   type ApiError,
+  type FormErrorFeedback,
+  type FormErrorFeedbackOptions,
   type ToFormErrorsOptions,
 } from './problem-details'
 export { getDrawerWidthPixels, navigateWithFullReload } from './window-utils'

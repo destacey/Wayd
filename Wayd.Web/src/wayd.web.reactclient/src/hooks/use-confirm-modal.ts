@@ -3,11 +3,17 @@
 import { useEffect, useRef, useState } from 'react'
 import useAuth from '@/src/components/contexts/auth'
 import { useMessage } from '@/src/components/contexts/messaging'
+import { isLoggedRequestFailure } from '@/src/services/request-failures'
+import { apiErrorMessage } from '@/src/utils/problem-details'
 
 export interface UseConfirmModalOptions {
   /**
-   * Called when the user clicks OK. Perform the mutation here.
-   * Return `true` to close the modal on success, or `false` to keep it open.
+   * Called when the user clicks OK. Perform the mutation here and throw what
+   * it failed with (`.unwrap()`, or `throw response.error`). Return `true` to
+   * close the modal on success, or `false` to keep it open.
+   *
+   * A thrown 400 or 409 shows its `detail`; anything else shows
+   * `errorMessage`.
    */
   onSubmit: () => Promise<boolean>
 
@@ -17,7 +23,10 @@ export interface UseConfirmModalOptions {
   /** Called when the user cancels the modal. */
   onCancel: () => void
 
-  /** Fallback error message shown when an unhandled error occurs in onSubmit. */
+  /**
+   * The toast for a failure that is not a 400 or 409 with a `detail`: a 5xx, a
+   * network failure, a bug in `onSubmit`.
+   */
   errorMessage?: string
 
   /**
@@ -73,8 +82,10 @@ function useConfirmModal({
         onComplete()
       }
     } catch (error) {
-      console.error('handleOk error', error)
-      messageApi.error(errorMessage)
+      if (!isLoggedRequestFailure(error)) {
+        console.error('handleOk error', error)
+      }
+      messageApi.error(apiErrorMessage(error, errorMessage))
     } finally {
       setIsSaving(false)
     }

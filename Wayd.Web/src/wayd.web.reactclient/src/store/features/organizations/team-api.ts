@@ -31,6 +31,8 @@ import {
 } from '@/src/app/organizations/types'
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
+import { fromApi, unlessRefused } from '../from-api'
+import { toApiResponseError } from '@/src/utils/problem-details'
 import {
   teamsAddTeamMembership,
   teamsCreate,
@@ -155,25 +157,29 @@ const operatingModelDependentTags = [
   QueryTags.PlanningIntervalIterationMetrics,
 ] as const
 
+/**
+ * A `.catch` for a read whose 404 means the record does not exist rather than
+ * a failure: resolves to null, and rethrows anything else.
+ */
+const nullWhenNotFound = (error: unknown): null => {
+  if (toApiResponseError(error)?.status === 404) return null
+  throw error
+}
+
 export const teamApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getTeams: builder.query<TeamListItem[], boolean>({
-      queryFn: async (includeInactive) => {
-        try {
+      queryFn: (includeInactive) =>
+        fromApi(async () => {
           const [teams, teamsOfTeams] = await Promise.all([
             teamsGetList({ includeInactive: includeInactive }),
             teamsOfTeamsGetList({ includeInactive: includeInactive }),
           ])
-          const data = [
+          return [
             ...(teams as TeamListItem[]),
             ...(teamsOfTeams as TeamListItem[]),
           ]
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+        }),
       providesTags: (result, error, includeInactive) => {
         const tags = [
           { type: QueryTags.Team, id: `LIST-${includeInactive}` },
@@ -189,17 +195,11 @@ export const teamApi = apiSlice.injectEndpoints({
     }),
 
     deactivateTeam: builder.mutation<null, DeactivateTeamRequest>({
-      queryFn: async (request) => {
-        try {
+      queryFn: (request) =>
+        fromApi(async () => {
           await teamsDeactivate(request.id, request)
-          // The API answers 204 with no body; RTK Query rejects undefined as a result.
-          return { data: null }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, request) => [
+        }),
+      invalidatesTags: unlessRefused((result, request) => [
         // Invalidate the team list queries (both includeInactive true and false)
         { type: QueryTags.Team, id: 'LIST-true' },
         { type: QueryTags.Team, id: 'LIST-false' },
@@ -210,22 +210,16 @@ export const teamApi = apiSlice.injectEndpoints({
         { type: QueryTags.TeamOptions, id: 'TEAM_OF_TEAMS-true' },
         { type: QueryTags.TeamOptions, id: 'TEAM_OF_TEAMS-false' },
         { type: QueryTags.ActivityLog, id: request.id },
-      ],
+      ]),
     }),
 
     deactivateTeamOfTeams: builder.mutation<null, DeactivateTeamOfTeamsRequest>(
       {
-        queryFn: async (request) => {
-          try {
+        queryFn: (request) =>
+          fromApi(async () => {
             await teamsOfTeamsDeactivate(request.id, request)
-            // The API answers 204 with no body; RTK Query rejects undefined as a result.
-            return { data: null }
-          } catch (error) {
-            console.error('API Error:', error)
-            return { error }
-          }
-        },
-        invalidatesTags: (result, error, request) => [
+          }),
+        invalidatesTags: unlessRefused((result, request) => [
           // Invalidate the team list queries (both includeInactive true and false)
           { type: QueryTags.Team, id: 'LIST-true' },
           { type: QueryTags.Team, id: 'LIST-false' },
@@ -236,13 +230,13 @@ export const teamApi = apiSlice.injectEndpoints({
           { type: QueryTags.TeamOptions, id: 'TEAM_OF_TEAMS-true' },
           { type: QueryTags.TeamOptions, id: 'TEAM_OF_TEAMS-false' },
           { type: QueryTags.ActivityLog, id: request.id },
-        ],
+        ]),
       },
     ),
 
     getTeamOptions: builder.query<BaseOptionType[], boolean>({
-      queryFn: async (includeInactive) => {
-        try {
+      queryFn: (includeInactive) =>
+        fromApi(async () => {
           const [teams, teamsOfTeams] = await Promise.all([
             teamsGetList({ includeInactive: includeInactive }),
             teamsOfTeamsGetList({ includeInactive: includeInactive }),
@@ -257,12 +251,8 @@ export const teamApi = apiSlice.injectEndpoints({
               label: team.name,
               value: team.id,
             }))
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          return data
+        }),
       providesTags: (result, error, includeInactive) => {
         const tags = [
           { type: QueryTags.TeamOptions, id: `OPTIONS-${includeInactive}` },
@@ -281,15 +271,8 @@ export const teamApi = apiSlice.injectEndpoints({
     }),
 
     getTeamBacklog: builder.query<WorkItemBacklogItemDto[], string>({
-      queryFn: async (idOrCode: string) => {
-        try {
-          const data = await teamsGetTeamBacklog(idOrCode)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (idOrCode: string) =>
+        fromApi(() => teamsGetTeamBacklog(idOrCode)),
       providesTags: (result, error, arg) => [
         QueryTags.TeamBacklog,
         { type: QueryTags.TeamBacklog, id: arg },
@@ -300,8 +283,8 @@ export const teamApi = apiSlice.injectEndpoints({
       TeamWorkDistributionDto,
       GetTeamWorkDistributionRequest
     >({
-      queryFn: async (request) => {
-        try {
+      queryFn: (request) =>
+        fromApi(async () => {
           const params = {
             From: request.from,
             To: request.to,
@@ -310,19 +293,13 @@ export const teamApi = apiSlice.injectEndpoints({
             Unestimated: request.unestimated,
             ThemeCounting: request.themeCounting,
           }
-          const data =
-            request.teamType === 'team-of-teams'
-              ? await teamsOfTeamsGetWorkDistribution(
-                  request.teamIdOrCode,
-                  params,
-                )
-              : await teamsGetTeamWorkDistribution(request.teamIdOrCode, params)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          return request.teamType === 'team-of-teams'
+            ? await teamsOfTeamsGetWorkDistribution(
+                request.teamIdOrCode,
+                params,
+              )
+            : await teamsGetTeamWorkDistribution(request.teamIdOrCode, params)
+        }),
       // Built from synced work items, so it goes stale whenever the backlog does.
       providesTags: (result, error, arg) => [
         QueryTags.TeamBacklog,
@@ -334,9 +311,9 @@ export const teamApi = apiSlice.injectEndpoints({
       TeamBacklogHealthDto,
       GetTeamBacklogHealthRequest
     >({
-      queryFn: async ({ teamIdOrCode, lookbackDays, thresholds = {} }) => {
-        try {
-          const data = await teamsGetTeamBacklogHealth(teamIdOrCode, {
+      queryFn: ({ teamIdOrCode, lookbackDays, thresholds = {} }) =>
+        fromApi(() =>
+          teamsGetTeamBacklogHealth(teamIdOrCode, {
             LookbackDays: lookbackDays,
             StaleDays: thresholds.staleDays,
             OldProposedDays: thresholds.oldProposedDays,
@@ -353,13 +330,8 @@ export const teamApi = apiSlice.injectEndpoints({
             NetFlowUnhealthy: thresholds.netFlowUnhealthy,
             WipLoadAtRisk: thresholds.wipLoadAtRisk,
             WipLoadUnhealthy: thresholds.wipLoadUnhealthy,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       // Graded from the backlog, so it goes stale whenever the backlog does.
       providesTags: (result, error, arg) => [
         QueryTags.TeamBacklog,
@@ -377,18 +349,13 @@ export const teamApi = apiSlice.injectEndpoints({
         to?: CalendarDate
       }
     >({
-      queryFn: async ({ idOrCode, from, to }) => {
-        try {
-          const data = await teamsGetTeamCycleTimeWorkItems(idOrCode, {
+      queryFn: ({ idOrCode, from, to }) =>
+        fromApi(() =>
+          teamsGetTeamCycleTimeWorkItems(idOrCode, {
             from,
             to,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: (result, error, arg) => [
         QueryTags.TeamWorkItems,
         {
@@ -399,15 +366,7 @@ export const teamApi = apiSlice.injectEndpoints({
     }),
 
     getTeamDependencies: builder.query<DependencyDto[], string>({
-      queryFn: async (id: string) => {
-        try {
-          const data = await teamsGetTeamDependencies(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (id: string) => fromApi(() => teamsGetTeamDependencies(id)),
       providesTags: (result, error, arg) => [
         QueryTags.TeamDependency,
         { type: QueryTags.TeamDependency, id: arg },
@@ -415,15 +374,7 @@ export const teamApi = apiSlice.injectEndpoints({
     }),
 
     getTeamSprints: builder.query<SprintListDto[], string>({
-      queryFn: async (teamId: string) => {
-        try {
-          const data = await teamsGetSprints(teamId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (teamId: string) => fromApi(() => teamsGetSprints(teamId)),
       providesTags: (result, error, arg) => [
         QueryTags.TeamSprint,
         { type: QueryTags.TeamSprint, id: arg },
@@ -434,17 +385,12 @@ export const teamApi = apiSlice.injectEndpoints({
       TeamSprintMetricsDto,
       { teamId: string; sprintWindow?: number }
     >({
-      queryFn: async ({ teamId, sprintWindow }) => {
-        try {
-          const data = await teamsGetSprintMetrics(teamId, {
+      queryFn: ({ teamId, sprintWindow }) =>
+        fromApi(() =>
+          teamsGetSprintMetrics(teamId, {
             sprintWindow: sprintWindow,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       // A sprint's dates, type or scope changing changes which sprints count and what they report.
       providesTags: (result, error, arg) => [
         QueryTags.TeamSprint,
@@ -465,17 +411,12 @@ export const teamApi = apiSlice.injectEndpoints({
       TeamCadenceMetricsDto,
       { teamId: string; periodWindow?: number }
     >({
-      queryFn: async ({ teamId, periodWindow }) => {
-        try {
-          const data = await teamsGetCadenceMetrics(teamId, {
+      queryFn: ({ teamId, periodWindow }) =>
+        fromApi(() =>
+          teamsGetCadenceMetrics(teamId, {
             periodWindow: periodWindow,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: (result, error, arg) => [
         // The operating models set the cadence, zone and unit each period is measured in.
         { type: QueryTags.TeamOperatingModel, id: arg.teamId },
@@ -485,27 +426,17 @@ export const teamApi = apiSlice.injectEndpoints({
     }),
 
     getActiveSprint: builder.query<SprintDetailsDto | null, string>({
-      queryFn: async (id: string) => {
-        try {
-          const data = await teamsGetActiveSprint(id)
-          return { data }
-        } catch (error: any) {
-          // 404 is the API's answer for a team with no sprint in progress.
-          if (error?.status === 404) {
-            return { data: null }
-          }
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      // 404 is the API's answer for a team with no sprint in progress.
+      queryFn: (id: string) =>
+        fromApi(() => teamsGetActiveSprint(id).catch(nullWhenNotFound)),
       providesTags: (result, error, arg) => [
         { type: QueryTags.ActiveSprint, id: arg },
       ],
     }),
 
     getTeamSprintOptions: builder.query<BaseOptionType[], string>({
-      queryFn: async (teamId: string) => {
-        try {
+      queryFn: (teamId: string) =>
+        fromApi(async () => {
           const sprints = await teamsGetSprints(teamId)
 
           const data: BaseOptionType[] = sprints
@@ -515,12 +446,8 @@ export const teamApi = apiSlice.injectEndpoints({
               value: team.id,
             }))
 
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          return data
+        }),
       providesTags: (result, error, arg) => [
         QueryTags.TeamSprintOption,
         { type: QueryTags.TeamSprintOption, id: arg },
@@ -531,18 +458,13 @@ export const teamApi = apiSlice.injectEndpoints({
       FunctionalOrganizationChartDto,
       string | null | undefined
     >({
-      queryFn: async (asOfDate: string) => {
-        try {
+      queryFn: (asOfDate: string) =>
+        fromApi(async () => {
           const date = asOfDate ? toInstant(new Date(asOfDate)) : undefined
-          const data = await teamsGetFunctionalOrganizationChart({
+          return await teamsGetFunctionalOrganizationChart({
             asOfDate: date,
           })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+        }),
       providesTags: (result, error, arg) => [
         {
           type: QueryTags.FunctionalOrganizationChart,
@@ -553,8 +475,8 @@ export const teamApi = apiSlice.injectEndpoints({
 
     // TEAM OF TEAMS OPTIONS
     getTeamOfTeamsOptions: builder.query<OptionModel[], boolean>({
-      queryFn: async (includeInactive = false) => {
-        try {
+      queryFn: (includeInactive = false) =>
+        fromApi(async () => {
           const teams = await teamsOfTeamsGetList({
             includeInactive: includeInactive,
           })
@@ -564,12 +486,8 @@ export const teamApi = apiSlice.injectEndpoints({
               value: t.id,
               label: t.isActive ? t.name : `${t.name} (Inactive)`,
             }))
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          return data
+        }),
       providesTags: (result, error, includeInactive) => {
         const tags = [
           {
@@ -592,15 +510,7 @@ export const teamApi = apiSlice.injectEndpoints({
       TeamMembershipDto[],
       { teamId: string; enabled?: boolean }
     >({
-      queryFn: async ({ teamId }) => {
-        try {
-          const data = await teamsGetTeamMemberships(teamId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ teamId }) => fromApi(() => teamsGetTeamMemberships(teamId)),
       providesTags: (result, error, { teamId }) => [
         { type: QueryTags.TeamMembership, id: teamId },
         { type: QueryTags.TeamMembership, id: 'LIST' },
@@ -611,15 +521,8 @@ export const teamApi = apiSlice.injectEndpoints({
       TeamMembershipDto[],
       { teamId: string; enabled?: boolean }
     >({
-      queryFn: async ({ teamId }) => {
-        try {
-          const data = await teamsOfTeamsGetTeamMemberships(teamId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ teamId }) =>
+        fromApi(() => teamsOfTeamsGetTeamMemberships(teamId)),
       providesTags: (result, error, { teamId }) => [
         { type: QueryTags.TeamMembership, id: teamId },
         { type: QueryTags.TeamMembership, id: 'LIST' },
@@ -631,8 +534,8 @@ export const teamApi = apiSlice.injectEndpoints({
       null,
       { membership: AddTeamMembershipRequest; teamType: TeamTypeName }
     >({
-      queryFn: async ({ membership, teamType }) => {
-        try {
+      queryFn: ({ membership, teamType }) =>
+        fromApi(async () => {
           if (teamType === 'Team') {
             await teamsAddTeamMembership(membership.teamId, membership)
           } else if (teamType === 'Team of Teams') {
@@ -640,20 +543,14 @@ export const teamApi = apiSlice.injectEndpoints({
           } else {
             throw new Error(`Invalid team type: ${teamType}`)
           }
-          // The API answers 204 with no body; RTK Query rejects undefined as a result.
-          return { data: null }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { membership }) => [
+        }),
+      invalidatesTags: unlessRefused((result, { membership }) => [
         { type: QueryTags.TeamMembership, id: membership.teamId },
         { type: QueryTags.TeamMembership, id: membership.parentTeamId },
         { type: QueryTags.TeamMembership, id: 'LIST' },
         { type: QueryTags.ActivityLog, id: membership.teamId },
         { type: QueryTags.ActivityLog, id: membership.parentTeamId },
-      ],
+      ]),
     }),
 
     updateTeamMembership: builder.mutation<
@@ -664,8 +561,8 @@ export const teamApi = apiSlice.injectEndpoints({
         teamType: TeamTypeName
       }
     >({
-      queryFn: async ({ membership, teamType }) => {
-        try {
+      queryFn: ({ membership, teamType }) =>
+        fromApi(async () => {
           if (teamType === 'Team') {
             await teamsUpdateTeamMembership(
               membership.teamId,
@@ -681,20 +578,14 @@ export const teamApi = apiSlice.injectEndpoints({
           } else {
             throw new Error(`Invalid team type: ${teamType}`)
           }
-          // The API answers 204 with no body; RTK Query rejects undefined as a result.
-          return { data: null }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { membership, parentTeamId }) => [
+        }),
+      invalidatesTags: unlessRefused((result, { membership, parentTeamId }) => [
         { type: QueryTags.TeamMembership, id: membership.teamId },
         { type: QueryTags.TeamMembership, id: parentTeamId },
         { type: QueryTags.TeamMembership, id: 'LIST' },
         { type: QueryTags.ActivityLog, id: membership.teamId },
         { type: QueryTags.ActivityLog, id: parentTeamId },
-      ],
+      ]),
     }),
 
     deleteTeamMembership: builder.mutation<
@@ -706,8 +597,8 @@ export const teamApi = apiSlice.injectEndpoints({
         teamType: TeamTypeName
       }
     >({
-      queryFn: async ({ teamMembershipId, teamId, teamType }) => {
-        try {
+      queryFn: ({ teamMembershipId, teamId, teamType }) =>
+        fromApi(async () => {
           if (teamType === 'Team') {
             await teamsRemoveTeamMembership(teamId, teamMembershipId)
           } else if (teamType === 'Team of Teams') {
@@ -715,20 +606,14 @@ export const teamApi = apiSlice.injectEndpoints({
           } else {
             throw new Error(`Invalid team type: ${teamType}`)
           }
-          // The API answers 204 with no body; RTK Query rejects undefined as a result.
-          return { data: null }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { teamId, parentTeamId }) => [
+        }),
+      invalidatesTags: unlessRefused((result, { teamId, parentTeamId }) => [
         { type: QueryTags.TeamMembership, id: teamId },
         { type: QueryTags.TeamMembership, id: parentTeamId },
         { type: QueryTags.TeamMembership, id: 'LIST' },
         { type: QueryTags.ActivityLog, id: teamId },
         { type: QueryTags.ActivityLog, id: parentTeamId },
-      ],
+      ]),
     }),
 
     // TEAM RISKS
@@ -736,15 +621,8 @@ export const teamApi = apiSlice.injectEndpoints({
       RiskListDto[],
       { id: string; includeClosed?: boolean; enabled?: boolean }
     >({
-      queryFn: async ({ id, includeClosed = false }) => {
-        try {
-          const data = await teamsGetRisks(id, { includeClosed: includeClosed })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ id, includeClosed = false }) =>
+        fromApi(() => teamsGetRisks(id, { includeClosed: includeClosed })),
       providesTags: (result, error, { id, includeClosed }) => [
         { type: QueryTags.TeamRisk, id: `${id}-${includeClosed}` },
         { type: QueryTags.TeamRisk, id: 'LIST' },
@@ -755,17 +633,12 @@ export const teamApi = apiSlice.injectEndpoints({
       RiskListDto[],
       { id: string; includeClosed?: boolean; enabled?: boolean }
     >({
-      queryFn: async ({ id, includeClosed = false }) => {
-        try {
-          const data = await teamsOfTeamsGetRisks(id, {
+      queryFn: ({ id, includeClosed = false }) =>
+        fromApi(() =>
+          teamsOfTeamsGetRisks(id, {
             includeClosed: includeClosed,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: (result, error, { id, includeClosed }) => [
         { type: QueryTags.TeamRisk, id: `${id}-${includeClosed}` },
         { type: QueryTags.TeamRisk, id: 'LIST' },
@@ -773,15 +646,7 @@ export const teamApi = apiSlice.injectEndpoints({
     }),
 
     getTeamOfTeamsDependencies: builder.query<DependencyDto[], string>({
-      queryFn: async (id) => {
-        try {
-          const data = await teamsOfTeamsGetDependencies(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (id) => fromApi(() => teamsOfTeamsGetDependencies(id)),
       providesTags: (result, error, arg) => [
         QueryTags.TeamDependency,
         { type: QueryTags.TeamDependency, id: arg },
@@ -792,24 +657,18 @@ export const teamApi = apiSlice.injectEndpoints({
       TeamDependencyAnalysisDto,
       GetTeamDependencyAnalysisRequest
     >({
-      queryFn: async ({ teamType, teamIdOrCode, from, to }) => {
-        try {
-          const data =
-            teamType === 'team-of-teams'
-              ? await teamsOfTeamsGetDependencyAnalysis(teamIdOrCode, {
-                  From: from,
-                  To: to,
-                })
-              : await teamsGetDependencyAnalysis(teamIdOrCode, {
-                  From: from,
-                  To: to,
-                })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ teamType, teamIdOrCode, from, to }) =>
+        fromApi(async () => {
+          return teamType === 'team-of-teams'
+            ? await teamsOfTeamsGetDependencyAnalysis(teamIdOrCode, {
+                From: from,
+                To: to,
+              })
+            : await teamsGetDependencyAnalysis(teamIdOrCode, {
+                From: from,
+                To: to,
+              })
+        }),
       // Built from synced dependencies and work items, so it goes stale with either. Tagged by type only:
       // the request names the team by code, and an id-scoped invalidation would name it by its id.
       providesTags: [QueryTags.TeamDependency, QueryTags.TeamBacklog],
@@ -820,19 +679,14 @@ export const teamApi = apiSlice.injectEndpoints({
       OperatingModelDefaultsDto,
       { teamId: string; teamType: TeamTypeName; startDate: string }
     >({
-      queryFn: async ({ teamId, teamType, startDate }) => {
-        try {
+      queryFn: ({ teamId, teamType, startDate }) =>
+        fromApi(async () => {
           const getDefaults =
             teamType === 'Team'
               ? teamsGetOperatingModelDefaults
               : teamsOfTeamsGetOperatingModelDefaults
-          const data = await getDefaults(teamId, { startDate })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          return await getDefaults(teamId, { startDate })
+        }),
       // The zone comes from the parent's operating model through the team's
       // membership, or else the system time zone in the general settings; the
       // grace period comes from the scheduling settings.
@@ -848,19 +702,13 @@ export const teamApi = apiSlice.injectEndpoints({
       TeamOperatingModelDetailsDto | null,
       { teamId: string; operatingModelId: string }
     >({
-      queryFn: async ({ teamId, operatingModelId }) => {
-        try {
-          const data = await teamsGetOperatingModel(teamId, operatingModelId)
-          return { data }
-        } catch (error: any) {
-          // Return null for 404 (no operating model defined)
-          if (error?.status === 404) {
-            return { data: null }
-          }
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      // 404 is the API's answer for a team with no operating model defined.
+      queryFn: ({ teamId, operatingModelId }) =>
+        fromApi(() =>
+          teamsGetOperatingModel(teamId, operatingModelId).catch(
+            nullWhenNotFound,
+          ),
+        ),
       providesTags: (result, error, { teamId, operatingModelId }) => [
         { type: QueryTags.TeamOperatingModel, id: teamId },
         { type: QueryTags.TeamOperatingModel, id: operatingModelId },
@@ -871,21 +719,13 @@ export const teamApi = apiSlice.injectEndpoints({
       TeamOperatingModelDetailsDto | null,
       { teamId: string; asOfDate?: CalendarDate }
     >({
-      queryFn: async ({ teamId, asOfDate }) => {
-        try {
-          const data = await teamsGetOperatingModelAsOf(teamId, {
+      // 404 is the API's answer for a team with no operating model in force.
+      queryFn: ({ teamId, asOfDate }) =>
+        fromApi(() =>
+          teamsGetOperatingModelAsOf(teamId, {
             asOfDate: asOfDateParam(asOfDate),
-          })
-          return { data }
-        } catch (error: any) {
-          // Return null for 404 (no operating model defined)
-          if (error?.status === 404) {
-            return { data: null }
-          }
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }).catch(nullWhenNotFound),
+        ),
       providesTags: (result, error, { teamId }) => [
         { type: QueryTags.TeamOperatingModel, id: teamId },
       ],
@@ -895,30 +735,14 @@ export const teamApi = apiSlice.injectEndpoints({
       TeamOperatingModelDetailsDto[],
       string
     >({
-      queryFn: async (teamId) => {
-        try {
-          const data = await teamsGetOperatingModels(teamId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (teamId) => fromApi(() => teamsGetOperatingModels(teamId)),
       providesTags: (result, error, teamId) => [
         { type: QueryTags.TeamOperatingModel, id: `${teamId}-history` },
       ],
     }),
 
     getTeamHasEverBeenScrum: builder.query<boolean, string>({
-      queryFn: async (teamId) => {
-        try {
-          const data = await teamsHasEverBeenScrum(teamId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (teamId) => fromApi(() => teamsHasEverBeenScrum(teamId)),
       providesTags: (result, error, teamId) => [
         { type: QueryTags.TeamOperatingModel, id: `${teamId}-scrum` },
       ],
@@ -928,22 +752,15 @@ export const teamApi = apiSlice.injectEndpoints({
       string,
       { teamId: string; request: SetTeamOperatingModelRequest }
     >({
-      queryFn: async ({ teamId, request }) => {
-        try {
-          const data = await teamsSetOperatingModel(teamId, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { teamId }) => [
+      queryFn: ({ teamId, request }) =>
+        fromApi(() => teamsSetOperatingModel(teamId, request)),
+      invalidatesTags: unlessRefused((result, { teamId }) => [
         { type: QueryTags.TeamOperatingModel, id: teamId },
         { type: QueryTags.TeamOperatingModel, id: `${teamId}-history` },
         { type: QueryTags.TeamOperatingModel, id: `${teamId}-scrum` },
         { type: QueryTags.ActivityLog, id: teamId },
         ...operatingModelDependentTags,
-      ],
+      ]),
     }),
 
     updateTeamOperatingModel: builder.mutation<
@@ -954,46 +771,34 @@ export const teamApi = apiSlice.injectEndpoints({
         request: UpdateTeamOperatingModelRequest
       }
     >({
-      queryFn: async ({ teamId, operatingModelId, request }) => {
-        try {
+      queryFn: ({ teamId, operatingModelId, request }) =>
+        fromApi(async () => {
           await teamsUpdateOperatingModel(teamId, operatingModelId, request)
-          // The API answers 204 with no body; RTK Query rejects undefined as a result.
-          return { data: null }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { teamId }) => [
+        }),
+      invalidatesTags: unlessRefused((result, { teamId }) => [
         { type: QueryTags.TeamOperatingModel, id: teamId },
         { type: QueryTags.TeamOperatingModel, id: `${teamId}-history` },
         { type: QueryTags.TeamOperatingModel, id: `${teamId}-scrum` },
         { type: QueryTags.ActivityLog, id: teamId },
         ...operatingModelDependentTags,
-      ],
+      ]),
     }),
 
     deleteTeamOperatingModel: builder.mutation<
       null,
       { teamId: string; operatingModelId: string }
     >({
-      queryFn: async ({ teamId, operatingModelId }) => {
-        try {
+      queryFn: ({ teamId, operatingModelId }) =>
+        fromApi(async () => {
           await teamsDeleteOperatingModel(teamId, operatingModelId)
-          // The API answers 204 with no body; RTK Query rejects undefined as a result.
-          return { data: null }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { teamId }) => [
+        }),
+      invalidatesTags: unlessRefused((result, { teamId }) => [
         { type: QueryTags.TeamOperatingModel, id: teamId },
         { type: QueryTags.TeamOperatingModel, id: `${teamId}-history` },
         { type: QueryTags.TeamOperatingModel, id: `${teamId}-scrum` },
         { type: QueryTags.ActivityLog, id: teamId },
         ...operatingModelDependentTags,
-      ],
+      ]),
     }),
 
     // TEAM OF TEAMS OPERATING MODELS
@@ -1001,15 +806,8 @@ export const teamApi = apiSlice.injectEndpoints({
       TeamOfTeamsOperatingModelDetailsDto[],
       string
     >({
-      queryFn: async (teamId) => {
-        try {
-          const data = await teamsOfTeamsGetOperatingModels(teamId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (teamId) =>
+        fromApi(() => teamsOfTeamsGetOperatingModels(teamId)),
       providesTags: (result, error, teamId) => [
         { type: QueryTags.TeamOperatingModel, id: `${teamId}-history` },
       ],
@@ -1019,18 +817,8 @@ export const teamApi = apiSlice.injectEndpoints({
       TeamOfTeamsOperatingModelDetailsDto,
       { teamId: string; operatingModelId: string }
     >({
-      queryFn: async ({ teamId, operatingModelId }) => {
-        try {
-          const data = await teamsOfTeamsGetOperatingModel(
-            teamId,
-            operatingModelId,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ teamId, operatingModelId }) =>
+        fromApi(() => teamsOfTeamsGetOperatingModel(teamId, operatingModelId)),
       providesTags: (result, error, { teamId, operatingModelId }) => [
         { type: QueryTags.TeamOperatingModel, id: teamId },
         { type: QueryTags.TeamOperatingModel, id: operatingModelId },
@@ -1041,21 +829,14 @@ export const teamApi = apiSlice.injectEndpoints({
       string,
       { teamId: string; request: SetTeamOfTeamsOperatingModelRequest }
     >({
-      queryFn: async ({ teamId, request }) => {
-        try {
-          const data = await teamsOfTeamsSetOperatingModel(teamId, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { teamId }) => [
+      queryFn: ({ teamId, request }) =>
+        fromApi(() => teamsOfTeamsSetOperatingModel(teamId, request)),
+      invalidatesTags: unlessRefused((result, { teamId }) => [
         { type: QueryTags.TeamOperatingModel, id: teamId },
         { type: QueryTags.TeamOperatingModel, id: `${teamId}-history` },
         { type: QueryTags.TeamOperatingModel, id: 'defaults' },
         { type: QueryTags.ActivityLog, id: teamId },
-      ],
+      ]),
     }),
 
     updateTeamOfTeamsOperatingModel: builder.mutation<
@@ -1066,75 +847,47 @@ export const teamApi = apiSlice.injectEndpoints({
         request: UpdateTeamOfTeamsOperatingModelRequest
       }
     >({
-      queryFn: async ({ teamId, operatingModelId, request }) => {
-        try {
+      queryFn: ({ teamId, operatingModelId, request }) =>
+        fromApi(async () => {
           await teamsOfTeamsUpdateOperatingModel(
             teamId,
             operatingModelId,
             request,
           )
-          // The API answers 204 with no body; RTK Query rejects undefined as a result.
-          return { data: null }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { teamId }) => [
+        }),
+      invalidatesTags: unlessRefused((result, { teamId }) => [
         { type: QueryTags.TeamOperatingModel, id: teamId },
         { type: QueryTags.TeamOperatingModel, id: `${teamId}-history` },
         { type: QueryTags.TeamOperatingModel, id: 'defaults' },
         { type: QueryTags.ActivityLog, id: teamId },
-      ],
+      ]),
     }),
 
     deleteTeamOfTeamsOperatingModel: builder.mutation<
       null,
       { teamId: string; operatingModelId: string }
     >({
-      queryFn: async ({ teamId, operatingModelId }) => {
-        try {
+      queryFn: ({ teamId, operatingModelId }) =>
+        fromApi(async () => {
           await teamsOfTeamsDeleteOperatingModel(teamId, operatingModelId)
-          // The API answers 204 with no body; RTK Query rejects undefined as a result.
-          return { data: null }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { teamId }) => [
+        }),
+      invalidatesTags: unlessRefused((result, { teamId }) => [
         { type: QueryTags.TeamOperatingModel, id: teamId },
         { type: QueryTags.TeamOperatingModel, id: `${teamId}-history` },
         { type: QueryTags.TeamOperatingModel, id: 'defaults' },
         { type: QueryTags.ActivityLog, id: teamId },
-      ],
+      ]),
     }),
 
     getTeamDetails: builder.query<TeamDetailsDto, number>({
-      queryFn: async (key) => {
-        try {
-          const data = await teamsGetById(key)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (key) => fromApi(() => teamsGetById(key)),
       providesTags: (result, error, key) => [
         { type: QueryTags.Team, id: String(key) },
       ],
     }),
 
     getTeamOfTeamsDetails: builder.query<TeamOfTeamsDetailsDto, number>({
-      queryFn: async (key) => {
-        try {
-          const data = await teamsOfTeamsGetById(key)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (key) => fromApi(() => teamsOfTeamsGetById(key)),
       providesTags: (result, error, key) => [
         { type: QueryTags.Team, id: String(key) },
       ],
@@ -1144,55 +897,41 @@ export const teamApi = apiSlice.injectEndpoints({
       TeamDetailsDto | TeamOfTeamsDetailsDto,
       CreateTeamFormValues
     >({
-      queryFn: async (newTeam) => {
-        try {
+      queryFn: (newTeam) =>
+        fromApi(async () => {
           const request = {
             ...newTeam,
             activeDate: toCalendarDate(newTeam.activeDate),
           }
-          const data =
-            newTeam.type === 'Team'
-              ? await teamsGetById((await teamsCreate(request)).key)
-              : await teamsOfTeamsGetById(
-                  (await teamsOfTeamsCreate(request)).key,
-                )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: [
+          return newTeam.type === 'Team'
+            ? await teamsGetById((await teamsCreate(request)).key)
+            : await teamsOfTeamsGetById((await teamsOfTeamsCreate(request)).key)
+        }),
+      invalidatesTags: unlessRefused([
         { type: QueryTags.Team, id: 'LIST-true' },
         { type: QueryTags.Team, id: 'LIST-false' },
         { type: QueryTags.TeamOptions, id: 'OPTIONS-true' },
         { type: QueryTags.TeamOptions, id: 'OPTIONS-false' },
         { type: QueryTags.TeamOptions, id: 'TEAM_OF_TEAMS-true' },
         { type: QueryTags.TeamOptions, id: 'TEAM_OF_TEAMS-false' },
-      ],
+      ]),
     }),
 
     updateTeam: builder.mutation<
       TeamDetailsDto | TeamOfTeamsDetailsDto,
       EditTeamFormValues
     >({
-      queryFn: async (team) => {
-        try {
-          const data =
-            team.type === 'Team'
-              ? await teamsUpdate(team.id, team).then(() =>
-                  teamsGetById(team.key),
-                )
-              : await teamsOfTeamsUpdate(team.id, team).then(() =>
-                  teamsOfTeamsGetById(team.key),
-                )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, team) => [
+      queryFn: (team) =>
+        fromApi(async () => {
+          return team.type === 'Team'
+            ? await teamsUpdate(team.id, team).then(() =>
+                teamsGetById(team.key),
+              )
+            : await teamsOfTeamsUpdate(team.id, team).then(() =>
+                teamsOfTeamsGetById(team.key),
+              )
+        }),
+      invalidatesTags: unlessRefused((result, team) => [
         { type: QueryTags.Team, id: String(team.key) },
         { type: QueryTags.Team, id: 'LIST-true' },
         { type: QueryTags.Team, id: 'LIST-false' },
@@ -1202,25 +941,20 @@ export const teamApi = apiSlice.injectEndpoints({
         { type: QueryTags.TeamOptions, id: 'TEAM_OF_TEAMS-false' },
         { type: QueryTags.ActivityLog, id: team.id },
         { type: QueryTags.ActivityLog, id: String(team.key) },
-      ],
+      ]),
     }),
 
     getTeamOperatingModelsForTeams: builder.query<
       TeamOperatingModelDetailsDto[],
       { teamIds: string[]; asOfDate?: CalendarDate }
     >({
-      queryFn: async ({ teamIds, asOfDate }) => {
-        try {
-          const data = await teamsGetOperatingModelsForTeams({
+      queryFn: ({ teamIds, asOfDate }) =>
+        fromApi(() =>
+          teamsGetOperatingModelsForTeams({
             teamIds: teamIds,
             asOfDate: asOfDateParam(asOfDate),
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: (result, error, { teamIds }) => {
         const tags = [
           {
@@ -1240,18 +974,13 @@ export const teamApi = apiSlice.injectEndpoints({
       PagedResponseOfActivityLogDto,
       { idOrKey: string | number; page?: number; pageSize?: number }
     >({
-      queryFn: async ({ idOrKey, page, pageSize }) => {
-        try {
-          const data = await teamsGetActivities(String(idOrKey), {
+      queryFn: ({ idOrKey, page, pageSize }) =>
+        fromApi(() =>
+          teamsGetActivities(String(idOrKey), {
             page: page,
             pageSize: pageSize,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: (result, error, { idOrKey }) => [
         { type: QueryTags.ActivityLog, id: String(idOrKey) },
       ],
@@ -1261,18 +990,13 @@ export const teamApi = apiSlice.injectEndpoints({
       PagedResponseOfActivityLogDto,
       { idOrKey: string | number; page?: number; pageSize?: number }
     >({
-      queryFn: async ({ idOrKey, page, pageSize }) => {
-        try {
-          const data = await teamsOfTeamsGetActivities(String(idOrKey), {
+      queryFn: ({ idOrKey, page, pageSize }) =>
+        fromApi(() =>
+          teamsOfTeamsGetActivities(String(idOrKey), {
             page: page,
             pageSize: pageSize,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: (result, error, { idOrKey }) => [
         { type: QueryTags.ActivityLog, id: String(idOrKey) },
       ],

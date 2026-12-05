@@ -2,12 +2,13 @@
 
 import { MenuProps, Spin } from 'antd'
 import dynamic from 'next/dynamic'
-import { createElement, use, useEffect, useState } from 'react'
+import { createElement, use, useState } from 'react'
 import RisksGrid, {
   RisksGridProps,
 } from '@/src/components/common/planning/risks-grid'
 import { useDocumentTitle } from '@/src/hooks/use-document-title'
 import { useFeatureFlag } from '@/src/hooks'
+import { toApiResponseError } from '@/src/utils/problem-details'
 import { KpiSubjectTypes } from '@/src/store/features/common/kpis-api'
 import {
   EditTeamForm,
@@ -142,7 +143,7 @@ const TeamOfTeamsDetailsPage = (props: {
     error,
     refetch: refetchTeam,
   } = useGetTeamOfTeamsDetailsQuery(teamKey)
-  const teamNotFound = (error as any)?.status === 404
+  const teamNotFound = toApiResponseError(error)?.status === 404
   const pathname = usePathname()
   const router = useRouter()
 
@@ -357,10 +358,6 @@ const TeamOfTeamsDetailsPage = (props: {
         return null
     }
   }
-
-  useEffect(() => {
-    error && console.error(error)
-  }, [error])
 
   const sections: RecordSection[] = [
     { id: TeamOfTeamsTabs.Overview, label: 'Overview' },

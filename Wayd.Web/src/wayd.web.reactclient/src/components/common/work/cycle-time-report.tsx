@@ -16,7 +16,7 @@ import { useGetTeamCycleTimeWorkItemsQuery } from '@/src/store/features/organiza
 import { useGetEmployeeCycleTimeWorkItemsQuery } from '@/src/store/features/organizations/employee-api'
 import { WorkItemListDto } from '@/src/services/api/wayd.schemas'
 import { useDebounce } from '@/src/hooks'
-import { errorDetail } from '@/src/utils/problem-details'
+import { apiErrorMessage } from '@/src/utils/problem-details'
 import {
   CalendarDate,
   parseCalendarDate,
@@ -239,7 +239,7 @@ const CycleTimeReportContent: FC<CycleTimeReportContentProps> = ({
         <Alert
           type="error"
           showIcon
-          title={errorDetail(error) ?? 'Error loading work items'}
+          title={apiErrorMessage(error, 'Error loading work items')}
         />
       ) : (
         <>

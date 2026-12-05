@@ -5,7 +5,6 @@ import {
   TeamOfTeamsDetailsDto,
 } from '@/src/services/api/wayd.schemas'
 import { useDeactivateTeamOfTeamsMutation } from '@/src/store/features/organizations/team-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { DatePicker, Form, Modal } from 'antd'
 import { useMessage } from '@/src/components/contexts/messaging'
 import { useModalForm } from '@/src/hooks'
@@ -46,28 +45,13 @@ const DeactivateTeamOfTeamsForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<DeactivateTeamFormValues>({
-      onSubmit: async (values: DeactivateTeamFormValues, form) => {
-        try {
-          const request = mapToRequestValues(team.id, values.inactiveDate)
-          const response = await deactivateTeam(request)
-          if (response.error) throw response.error
+      onSubmit: async (values: DeactivateTeamFormValues) => {
+        const request = mapToRequestValues(team.id, values.inactiveDate)
+        const response = await deactivateTeam(request)
+        if (response.error) throw response.error
 
-          messageApi.success('Team deactivated successfully')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while deactivating the team. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Team deactivated successfully')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

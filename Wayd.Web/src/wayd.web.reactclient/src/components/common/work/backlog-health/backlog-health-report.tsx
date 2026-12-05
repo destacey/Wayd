@@ -20,7 +20,7 @@ import {
 } from '@/src/services/api/wayd.schemas'
 import { useGetTeamBacklogHealthQuery } from '@/src/store/features/organizations/team-api'
 import { formatCalendarDate } from '@/src/utils/calendar-date'
-import { isApiError } from '@/src/utils/problem-details'
+import { toApiResponseError } from '@/src/utils/problem-details'
 import { sizingMethodMeasure } from '@/src/utils/sizing-method'
 import { healthCheckTagColor } from '../../health-check/health-check-utils'
 import { METRIC_CARD_FLEX, MetricCard } from '../../metrics'
@@ -96,7 +96,7 @@ export interface BacklogHealthReportViewProps {
 
 /** The API's validation messages, when the request was rejected as invalid. */
 const validationMessages = (error: unknown): string[] =>
-  isApiError(error) && error.errors ? Object.values(error.errors).flat() : []
+  Object.values(toApiResponseError(error)?.errors ?? {}).flat()
 
 export const BacklogHealthReportView: FC<BacklogHealthReportViewProps> = ({
   health,

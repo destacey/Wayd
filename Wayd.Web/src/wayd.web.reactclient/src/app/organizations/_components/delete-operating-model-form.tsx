@@ -7,7 +7,6 @@ import {
   CalendarDate,
   compareCalendarDates,
   formatCalendarDate,
-  isApiError,
 } from '@/src/utils'
 
 const { Item } = Descriptions
@@ -54,18 +53,9 @@ const DeleteOperatingModelForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        await deleteOperatingModel()
-        messageApi.success('Successfully deleted operating model.')
-        return true
-      } catch (error) {
-        messageApi.error(
-          (isApiError(error) ? error.detail : undefined) ??
-            'An unexpected error occurred while deleting the operating model.',
-        )
-        console.error(error)
-        return false
-      }
+      await deleteOperatingModel()
+      messageApi.success('Successfully deleted operating model.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

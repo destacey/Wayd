@@ -41,18 +41,10 @@ const DeleteTeamMembershipForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const request = mapToRequestValues(membership, teamType)
-        await deleteTeamMembershipMutation(request).unwrap()
-        messageApi.success('Successfully deleted team membership.')
-        return true
-      } catch (error) {
-        messageApi.error(
-          'An unexpected error occurred while deleting the team membership.',
-        )
-        console.log(error)
-        return false
-      }
+      const request = mapToRequestValues(membership, teamType)
+      await deleteTeamMembershipMutation(request).unwrap()
+      messageApi.success('Successfully deleted team membership.')
+      return true
     },
     onComplete: onFormSave,
     onCancel: onFormCancel,

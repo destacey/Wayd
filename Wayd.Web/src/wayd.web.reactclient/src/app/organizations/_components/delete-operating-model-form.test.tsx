@@ -4,6 +4,7 @@ import DeleteOperatingModelForm, {
   findReinstatedModel,
 } from './delete-operating-model-form'
 import { asCalendarDate } from '@/src/utils/calendar-date'
+import type { ApiResponseError } from '@/src/services/api-response-error'
 
 // Mock window.getComputedStyle for Ant Design Modal
 Object.defineProperty(window, 'getComputedStyle', {
@@ -103,9 +104,12 @@ describe('DeleteOperatingModelForm', () => {
 
   it('keeps the modal open and shows the API error when the delete fails', async () => {
     const deleteOperatingModel = vi.fn().mockRejectedValue({
+      kind: 'api-response',
       status: 400,
+      url: '/api/organization/teams/team-1/operating-models/model-1',
+      headers: {},
       detail: 'Cannot remove the last operating model.',
-    })
+    } satisfies ApiResponseError)
     const onFormComplete = vi.fn()
     render(
       <DeleteOperatingModelForm

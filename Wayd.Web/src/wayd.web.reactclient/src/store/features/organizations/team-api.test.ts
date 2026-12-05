@@ -1,8 +1,11 @@
 import { configureStore } from '@reduxjs/toolkit'
 import { apiSlice } from '../apiSlice'
 import { teamApi } from './team-api'
+import type { ApiResponseError } from '@/src/services/api-response-error'
 
 const getActiveSprint = vi.fn()
+const getOperatingModel = vi.fn()
+const getOperatingModelAsOf = vi.fn()
 const addTeamOfTeamsMembership = vi.fn()
 const updateTeamOfTeamsMembership = vi.fn()
 const removeTeamOfTeamsMembership = vi.fn()
@@ -10,6 +13,9 @@ const removeTeamOfTeamsMembership = vi.fn()
 vi.mock(import('@/src/services/api/teams'), async (importOriginal) => ({
   ...(await importOriginal()),
   teamsGetActiveSprint: (...args: unknown[]) => getActiveSprint(...args),
+  teamsGetOperatingModel: (...args: unknown[]) => getOperatingModel(...args),
+  teamsGetOperatingModelAsOf: (...args: unknown[]) =>
+    getOperatingModelAsOf(...args),
 }))
 
 vi.mock(
@@ -25,6 +31,14 @@ vi.mock(
   }),
 )
 
+const problem = (status: number, detail?: string): ApiResponseError => ({
+  kind: 'api-response',
+  status,
+  url: '/api/organization/teams',
+  headers: {},
+  detail,
+})
+
 const createStore = () =>
   configureStore({
     reducer: { [apiSlice.reducerPath]: apiSlice.reducer },
@@ -34,6 +48,8 @@ const createStore = () =>
 describe('teamApi', () => {
   beforeEach(() => {
     getActiveSprint.mockReset()
+    getOperatingModel.mockReset()
+    getOperatingModelAsOf.mockReset()
     addTeamOfTeamsMembership.mockReset()
     updateTeamOfTeamsMembership.mockReset()
     removeTeamOfTeamsMembership.mockReset()
@@ -64,7 +80,7 @@ describe('teamApi', () => {
 
     it('reads a 404 as the team having no active sprint', async () => {
       // Arrange
-      getActiveSprint.mockRejectedValue({ status: 404, title: 'Not Found' })
+      getActiveSprint.mockRejectedValue(problem(404))
       const store = createStore()
 
       // Act
@@ -79,8 +95,8 @@ describe('teamApi', () => {
 
     it('keeps any other failure as an error', async () => {
       // Arrange
-      const problem = { status: 500, title: 'Internal Server Error' }
-      getActiveSprint.mockRejectedValue(problem)
+      const failure = problem(500)
+      getActiveSprint.mockRejectedValue(failure)
       const store = createStore()
 
       // Act
@@ -90,7 +106,83 @@ describe('teamApi', () => {
 
       // Assert
       expect(result.data).toBeUndefined()
-      expect(result.error).toEqual(problem)
+      expect(result.error).toEqual(failure)
+    })
+  })
+
+  describe('getTeamOperatingModel', () => {
+    it('reads a 404 as the team having no operating model', async () => {
+      // Arrange
+      getOperatingModel.mockRejectedValue(problem(404))
+      const store = createStore()
+
+      // Act
+      const result = await store.dispatch(
+        teamApi.endpoints.getTeamOperatingModel.initiate({
+          teamId: 'team-1',
+          operatingModelId: 'model-1',
+        }),
+      )
+
+      // Assert
+      expect(result.error).toBeUndefined()
+      expect(result.data).toBeNull()
+    })
+
+    it('keeps any other failure as an error', async () => {
+      // Arrange
+      const failure = problem(500)
+      getOperatingModel.mockRejectedValue(failure)
+      const store = createStore()
+
+      // Act
+      const result = await store.dispatch(
+        teamApi.endpoints.getTeamOperatingModel.initiate({
+          teamId: 'team-1',
+          operatingModelId: 'model-1',
+        }),
+      )
+
+      // Assert
+      expect(result.data).toBeUndefined()
+      expect(result.error).toEqual(failure)
+    })
+  })
+
+  describe('getTeamOperatingModelAsOf', () => {
+    it('reads a 404 as the team having no operating model in force', async () => {
+      // Arrange
+      getOperatingModelAsOf.mockRejectedValue(problem(404))
+      const store = createStore()
+
+      // Act
+      const result = await store.dispatch(
+        teamApi.endpoints.getTeamOperatingModelAsOf.initiate({
+          teamId: 'team-1',
+        }),
+      )
+
+      // Assert
+      expect(result.error).toBeUndefined()
+      expect(result.data).toBeNull()
+    })
+
+    it('keeps any other failure as an error', async () => {
+      // Arrange
+      const failure = problem(503)
+      getOperatingModelAsOf.mockRejectedValue(failure)
+      const store = createStore()
+
+      // Act
+      const result = await store.dispatch(
+        teamApi.endpoints.getTeamOperatingModelAsOf.initiate({
+          teamId: 'team-1',
+        }),
+      )
+
+      // Assert
+      expect(result.data).toBeUndefined()
+      expect(result.error).toEqual(failure)
     })
   })
 
@@ -180,8 +272,8 @@ describe('teamApi', () => {
 
     it('keeps a refused membership as an error', async () => {
       // Arrange
-      const problem = { status: 400, detail: 'circular reference' }
-      addTeamOfTeamsMembership.mockRejectedValue(problem)
+      const failure = problem(400, 'circular reference')
+      addTeamOfTeamsMembership.mockRejectedValue(failure)
       const store = createStore()
 
       // Act
@@ -199,7 +291,7 @@ describe('teamApi', () => {
 
       // Assert
       expect(result.data).toBeUndefined()
-      expect(result.error).toEqual(problem)
+      expect(result.error).toEqual(failure)
     })
   })
 })

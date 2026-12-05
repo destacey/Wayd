@@ -24,7 +24,7 @@ import {
 } from '@/src/services/api/wayd.schemas'
 import { useGetTeamWorkDistributionQuery } from '@/src/store/features/organizations/team-api'
 import { parseCalendarDate, todayInZone } from '@/src/utils/calendar-date'
-import { isApiError } from '@/src/utils/problem-details'
+import { toApiResponseError } from '@/src/utils/problem-details'
 import { METRIC_CARD_FLEX, MetricCard } from '../../metrics'
 import WaydTooltip from '../../wayd-tooltip'
 import WaydEmpty from '../../wayd-empty'
@@ -103,7 +103,7 @@ const rangePresets = (
 
 /** The API's validation messages, when the request was rejected as invalid. */
 const validationMessages = (error: unknown): string[] =>
-  isApiError(error) && error.errors ? Object.values(error.errors).flat() : []
+  Object.values(toApiResponseError(error)?.errors ?? {}).flat()
 
 export interface WorkDistributionSettings {
   range: [Dayjs, Dayjs]

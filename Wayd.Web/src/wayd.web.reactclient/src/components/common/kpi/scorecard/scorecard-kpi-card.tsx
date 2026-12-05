@@ -3,7 +3,11 @@
 import { Line } from '@/src/components/common/charts'
 import useTheme from '@/src/components/contexts/theme'
 import { useChartRemountOnResize } from '@/src/hooks'
-import { KpiSummaryDto, KpiWindowKind } from '@/src/services/api/wayd.schemas'
+import {
+  KpiSnapshotFrequency,
+  KpiSummaryDto,
+  KpiWindowKind,
+} from '@/src/services/api/wayd.schemas'
 import { parseCalendarDate } from '@/src/utils/calendar-date'
 import { instantTime } from '@/src/utils/instant'
 import { Card, Flex, Typography } from 'antd'
@@ -87,9 +91,19 @@ const ScorecardKpiCard: FC<ScorecardKpiCardProps> = ({ kpi, onOpen }) => {
 
         <Flex vertical gap={0}>
           <Text type="secondary" style={{ fontSize: 12 }}>
-            {kpi.window.kind === KpiWindowKind.PerPeriod
-              ? headline.label
-              : `${headline.label} · ${describeWindow(kpi.window)}`}
+            {[
+              headline.label,
+              kpi.window.kind === KpiWindowKind.PerPeriod
+                ? null
+                : describeWindow(kpi.window),
+              kpi.metric
+                ? kpi.metric.frequency === KpiSnapshotFrequency.Monthly
+                  ? 'computed monthly'
+                  : 'computed weekly'
+                : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </Text>
           <Flex align="baseline" gap={8} wrap>
             <Text style={{ fontSize: 22, fontWeight: 600, lineHeight: 1.2 }}>

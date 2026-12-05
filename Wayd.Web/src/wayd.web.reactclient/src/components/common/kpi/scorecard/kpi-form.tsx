@@ -5,6 +5,7 @@ import { useModalForm } from '@/src/hooks'
 import {
   KpiAtRiskKind,
   KpiExpressedAs,
+  KpiMetricDto,
   KpiRollingUnit,
   KpiSummaryDto,
   KpiTargetDirection,
@@ -16,6 +17,7 @@ import {
   KpiSubject,
   useAddKpiMutation,
   useGetKpiCategoriesQuery,
+  useGetKpiMetricsQuery,
   useUpdateKpiMutation,
 } from '@/src/store/features/common/kpis-api'
 import { toApiError, toFormErrors } from '@/src/utils'
@@ -32,7 +34,15 @@ import {
   Select,
 } from 'antd'
 import { Dayjs } from 'dayjs'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { describeSchedule } from './kpi-format'
+import KpiMetricSourceFields, {
+  defaultMetricSourceValues,
+  KpiMetricSourceValues,
+  metricErrorsOnField,
+  toBackfillFrom,
+  toMetricSourceRequest,
+} from './kpi-metric-source-fields'
 
 const { Item } = Form
 
@@ -47,7 +57,7 @@ const errorsOnField = (key: string) => {
   if (/(^|\.)window\.anchorDate$/i.test(key)) return 'windowAnchorDate'
   if (/(^|\.)window\.rolling(Count|Unit)$/i.test(key))
     return 'windowRollingCount'
-  return undefined
+  return metricErrorsOnField(key)
 }
 const { TextArea } = Input
 const { RangePicker } = DatePicker
@@ -60,7 +70,16 @@ export interface KpiFormProps {
   onFormCancel: () => void
 }
 
-interface KpiFormValues {
+type KpiSourceChoice = 'manual' | 'metric'
+
+/** The windows a metric can be measured over, before one is chosen. */
+const metricWindowKinds: KpiWindowKind[] = [
+  KpiWindowKind.Cumulative,
+  KpiWindowKind.Rolling,
+]
+
+interface KpiFormValues extends KpiMetricSourceValues {
+  source?: KpiSourceChoice
   name: string
   description?: string
   categoryId?: string
@@ -134,7 +153,18 @@ const KpiForm = ({
   const { data: categories = [] } = useGetKpiCategoriesQuery({
     includeInactive: isEdit,
   })
+  const {
+    data: metrics = [],
+    isLoading: metricsLoading,
+    isError: metricsFailed,
+    refetch: refetchMetrics,
+  } = useGetKpiMetricsQuery(subject.subjectType, { skip: isEdit })
+  // Offered while the list loads or after it failed, so a retry can fill it;
+  // hidden once it is known that no metric measures this kind of record.
+  const offersMetrics = metricsLoading || metricsFailed || metrics.length > 0
   const [addKpi] = useAddKpiMutation()
+  // Set once the person picks a direction, so choosing a metric leaves it alone.
+  const [directionChosen, setDirectionChosen] = useState(false)
   const [updateKpi] = useUpdateKpiMutation()
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
@@ -190,6 +220,7 @@ const KpiForm = ({
           values.windowKind === KpiWindowKind.PerPeriod
             ? (values.rollingAverageOf ?? undefined)
             : undefined
+        const computed = !kpi && values.source === 'metric'
 
         try {
           const request = {
@@ -203,7 +234,16 @@ const KpiForm = ({
             await updateKpi({ ...subject, kpiId: kpi.id, request }).unwrap()
             messageApi.success('KPI updated.')
           } else {
-            await addKpi({ ...subject, request }).unwrap()
+            await addKpi({
+              ...subject,
+              request: computed
+                ? {
+                    ...request,
+                    metric: toMetricSourceRequest(values),
+                    backfillFrom: toBackfillFrom(values),
+                  }
+                : request,
+            }).unwrap()
             messageApi.success('KPI added.')
           }
           return true
@@ -231,6 +271,8 @@ const KpiForm = ({
   useEffect(() => {
     if (!kpi) {
       form.setFieldsValue({
+        ...defaultMetricSourceValues,
+        source: 'manual',
         expressedAs: KpiExpressedAs.Value,
         direction: KpiTargetDirection.Increase,
         targetKind: KpiTargetKind.Absolute,
@@ -271,7 +313,59 @@ const KpiForm = ({
 
   const targetKind = Form.useWatch('targetKind', form)
   const atRiskKind = Form.useWatch('atRiskKind', form)
-  const windowKind = Form.useWatch('windowKind', form)
+
+  /** The windows a KPI from these choices may take: any for hand entry. */
+  const allowedWindowsFor = (
+    source: KpiSourceChoice | undefined,
+    metricCode: string | undefined,
+  ) =>
+    !isEdit && source === 'metric'
+      ? (metrics.find((m) => m.code === metricCode)?.supportedWindows ??
+        metricWindowKinds)
+      : undefined
+
+  // Offers the metric's unit, direction and window, which the person may
+  // still change; a window it cannot be measured over is replaced.
+  // A suffix or direction the person already chose is kept.
+  const applyMetric = (metric: KpiMetricDto | undefined) => {
+    if (!metric) return
+    const keepWindow = metric.supportedWindows.includes(
+      form.getFieldValue('windowKind'),
+    )
+    const window = metric.defaultWindow
+    const suffix: string | undefined = form.getFieldValue('suffix')
+    form.setFieldsValue({
+      ...(metric.unit && !suffix?.trim() ? { suffix: metric.unit } : {}),
+      ...(directionChosen ? {} : { direction: metric.direction }),
+      ...(keepWindow
+        ? {}
+        : {
+            windowKind: window.kind,
+            windowAnchorDate: window.anchorDate
+              ? parseCalendarDate(window.anchorDate)
+              : null,
+            windowRollingCount: window.rollingCount,
+          }),
+    })
+  }
+
+  // Returning to a metric chosen earlier offers its window again, since the
+  // window may have changed while the KPI was entered by hand.
+  const onSourceChange = (choice: KpiSourceChoice) => {
+    if (choice !== 'metric') return
+    const retained = metrics.find(
+      (m) => m.code === form.getFieldValue('metricCode'),
+    )
+    if (retained) {
+      applyMetric(retained)
+      return
+    }
+    if (!metricWindowKinds.includes(form.getFieldValue('windowKind')))
+      form.setFieldsValue({
+        windowKind: KpiWindowKind.Rolling,
+        windowRollingCount: 90,
+      })
+  }
 
   // The window is fixed once the KPI has measurements: they were recorded under it.
   const windowLocked = isEdit && kpi.recentValues.length > 0
@@ -349,10 +443,74 @@ const KpiForm = ({
         </Item>
 
         <Divider titlePlacement="start" plain>
+          Source
+        </Divider>
+        {isEdit ? (
+          <Item
+            label="Values"
+            extra="Change it from the KPI's actions menu, with Change Source."
+          >
+            {kpi.metric
+              ? `Computed from ${kpi.metric.metricName} (${describeSchedule(kpi.metric)})`
+              : 'Entered by hand'}
+          </Item>
+        ) : !offersMetrics ? (
+          <Item
+            label="Values"
+            extra="No metric measures this kind of record yet, so its values are recorded by hand."
+          >
+            Entered by hand
+          </Item>
+        ) : (
+          <>
+            <Item label="Values" name="source">
+              <Radio.Group
+                onChange={(e) => onSourceChange(e.target.value)}
+                options={[
+                  { value: 'manual', label: 'Entered by hand' },
+                  { value: 'metric', label: 'Computed by Wayd from a metric' },
+                ]}
+              />
+            </Item>
+            {/* shouldUpdate rather than Form.useWatch: a watch on an item that
+                mounts later, such as the metric list, reads a stale value. */}
+            <Item
+              noStyle
+              shouldUpdate={(prev, next) =>
+                prev.source !== next.source ||
+                prev.windowKind !== next.windowKind ||
+                prev.windowAnchorDate !== next.windowAnchorDate
+              }
+            >
+              {({ getFieldValue }) => {
+                if (getFieldValue('source') !== 'metric') return null
+                // A cumulative KPI's history starts no earlier than its anchor.
+                const anchor: Dayjs | null | undefined =
+                  getFieldValue('windowKind') === KpiWindowKind.Cumulative
+                    ? getFieldValue('windowAnchorDate')
+                    : undefined
+                return (
+                  <KpiMetricSourceFields
+                    metrics={metrics}
+                    isLoading={metricsLoading}
+                    loadFailed={metricsFailed}
+                    onRetry={refetchMetrics}
+                    onMetricChange={applyMetric}
+                    earliestBackfill={anchor ?? undefined}
+                    metricExtra="Choosing one offers its unit and direction, which you can change."
+                  />
+                )
+              }}
+            </Item>
+          </>
+        )}
+
+        <Divider titlePlacement="start" plain>
           Goal
         </Divider>
         <Item label="Direction" name="direction" rules={[{ required: true }]}>
           <Radio.Group
+            onChange={() => setDirectionChosen(true)}
             options={[
               { value: KpiTargetDirection.Increase, label: 'Higher is better' },
               { value: KpiTargetDirection.Decrease, label: 'Lower is better' },
@@ -427,66 +585,98 @@ const KpiForm = ({
           Measurements
         </Divider>
         <Item
-          label="Each value covers"
-          name="windowKind"
-          rules={[{ required: true }]}
-          extra={
-            windowLocked
-              ? 'Fixed now that the KPI has measurements. Close it and add a new one to measure differently.'
-              : 'Cannot change once the KPI has measurements.'
+          noStyle
+          shouldUpdate={(prev, next) =>
+            prev.source !== next.source ||
+            prev.metricCode !== next.metricCode ||
+            prev.windowKind !== next.windowKind
           }
         >
-          <Select options={windowOptions} disabled={windowLocked} />
+          {({ getFieldValue }) => {
+            const windowKind: KpiWindowKind | undefined =
+              getFieldValue('windowKind')
+            const allowedWindows = allowedWindowsFor(
+              getFieldValue('source'),
+              getFieldValue('metricCode'),
+            )
+            return (
+              <>
+                <Item
+                  label="Each value covers"
+                  name="windowKind"
+                  rules={[{ required: true }]}
+                  extra={
+                    windowLocked
+                      ? 'Fixed now that the KPI has measurements. Close it and add a new one to measure differently.'
+                      : 'Cannot change once the KPI has measurements.'
+                  }
+                >
+                  <Select
+                    options={
+                      allowedWindows
+                        ? windowOptions.filter((o) =>
+                            allowedWindows.includes(o.value),
+                          )
+                        : windowOptions
+                    }
+                    disabled={windowLocked}
+                  />
+                </Item>
+                {windowKind === KpiWindowKind.Cumulative && (
+                  <Item
+                    label="Counting from"
+                    name="windowAnchorDate"
+                    rules={[
+                      { required: true, message: 'A start date is required' },
+                    ]}
+                  >
+                    <DatePicker
+                      style={{ width: '100%' }}
+                      format="MMM D, YYYY"
+                      disabled={windowLocked}
+                    />
+                  </Item>
+                )}
+                {windowKind === KpiWindowKind.Rolling && (
+                  <Item
+                    label="Over the last"
+                    name="windowRollingCount"
+                    rules={[
+                      { required: true, message: 'How many days is required' },
+                      { type: 'number', min: 1, max: 3660 },
+                    ]}
+                  >
+                    <InputNumber
+                      style={{ width: '100%' }}
+                      min={1}
+                      max={3660}
+                      precision={0}
+                      suffix="days"
+                      disabled={windowLocked}
+                    />
+                  </Item>
+                )}
+                {windowKind === KpiWindowKind.PerPeriod && (
+                  <Item
+                    label="Read as a rolling average of"
+                    name="rollingAverageOf"
+                    rules={[{ type: 'number', min: 2, max: 12 }]}
+                    extra="Leave blank to read the latest value. For values that add up per period, such as velocity over the last 7 sprints."
+                  >
+                    <InputNumber
+                      style={{ width: '100%' }}
+                      min={2}
+                      max={12}
+                      precision={0}
+                      suffix="values"
+                      placeholder="Latest value"
+                    />
+                  </Item>
+                )}
+              </>
+            )
+          }}
         </Item>
-        {windowKind === KpiWindowKind.Cumulative && (
-          <Item
-            label="Counting from"
-            name="windowAnchorDate"
-            rules={[{ required: true, message: 'A start date is required' }]}
-          >
-            <DatePicker
-              style={{ width: '100%' }}
-              format="MMM D, YYYY"
-              disabled={windowLocked}
-            />
-          </Item>
-        )}
-        {windowKind === KpiWindowKind.Rolling && (
-          <Item
-            label="Over the last"
-            name="windowRollingCount"
-            rules={[
-              { required: true, message: 'How many days is required' },
-              { type: 'number', min: 1, max: 3660 },
-            ]}
-          >
-            <InputNumber
-              style={{ width: '100%' }}
-              min={1}
-              max={3660}
-              precision={0}
-              suffix="days"
-              disabled={windowLocked}
-            />
-          </Item>
-        )}
-        {windowKind === KpiWindowKind.PerPeriod && (
-          <Item
-            label="Read as a rolling average of"
-            name="rollingAverageOf"
-            rules={[{ type: 'number', min: 2, max: 12 }]}
-            extra="Leave blank to read the latest value. For values that add up per period, such as velocity over the last 7 sprints."
-          >
-            <InputNumber
-              style={{ width: '100%' }}
-              min={2}
-              max={12}
-              precision={0}
-              suffix="values"
-              placeholder="Latest value"
-            />
-          </Item>
-        )}
       </Form>
     </Modal>
   )

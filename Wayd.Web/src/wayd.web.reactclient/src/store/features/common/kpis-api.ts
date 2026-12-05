@@ -9,27 +9,40 @@ import {
 } from '@/src/services/api/kpi-categories'
 import {
   kpisAddKpi,
+  kpisBackfill,
   kpisChangeCheckpointPlan,
   kpisChangeMeasurement,
+  kpisChangeSource,
   kpisClose,
+  kpisCorrectMeasurement,
   kpisGetClosed,
   kpisGetKpi,
+  kpisGetMetrics,
   kpisGetScorecard,
+  kpisRecalculateKpi,
+  kpisRecalculateMeasurement,
   kpisRecordMeasurement,
   kpisRemove,
   kpisRemoveMeasurement,
   kpisReopen,
   kpisReorder,
+  kpisResetMeasurement,
   kpisUpdateKpi,
 } from '@/src/services/api/kpis'
 import {
+  BackfillKpiRequest,
+  ChangeKpiSourceRequest,
+  CorrectKpiMeasurementRequest,
   KpiCategoryDto,
   KpiCategoryRequest,
   KpiCheckpointPlanRequest,
   KpiDetailsDto,
   KpiMeasurementRequest,
+  KpiMetricDto,
+  KpiRecalculation,
   KpiRequest,
   KpiScorecardDto,
+  KpiSnapshotRun,
   KpiSummaryDto,
   ObjectIdAndKey,
 } from '@/src/services/api/wayd.schemas'
@@ -91,6 +104,16 @@ const kpiWriteTags = (target: KpiTarget) => [
   kpiTag(target.kpiId),
 ]
 
+/**
+ * What a recalculation refreshes: the KPI and its scorecard once values were
+ * replaced, and nothing while a final value waits for confirmation, since
+ * nothing changed.
+ */
+export const recalculationInvalidates = (
+  result: KpiRecalculation | undefined,
+  target: KpiTarget,
+) => (result?.applied ? kpiWriteTags(target) : [])
+
 const run = async <T>(call: () => Promise<T>) => {
   try {
     return { data: await call() }
@@ -123,6 +146,11 @@ export const kpisApi = apiSlice.injectEndpoints({
       queryFn: ({ subjectType, subjectId }) =>
         run(() => kpisGetClosed(subjectType, subjectId)),
       providesTags: (result, error, args) => [scorecardTag(args)],
+    }),
+
+    // The registry is fixed at startup, so the list never needs refreshing.
+    getKpiMetrics: builder.query<KpiMetricDto[], KpiSubjectType>({
+      queryFn: (subjectType) => run(() => kpisGetMetrics(subjectType)),
     }),
 
     getKpi: builder.query<KpiDetailsDto, KpiTarget>({
@@ -218,6 +246,74 @@ export const kpisApi = apiSlice.injectEndpoints({
       invalidatesTags: (result, error, args) => kpiWriteTags(args),
     }),
 
+    correctKpiMeasurement: builder.mutation<
+      null,
+      KpiMeasurementTarget & { request: CorrectKpiMeasurementRequest }
+    >({
+      queryFn: ({ subjectType, subjectId, kpiId, measurementId, request }) =>
+        runVoid(() =>
+          kpisCorrectMeasurement(
+            subjectType,
+            subjectId,
+            kpiId,
+            measurementId,
+            request,
+          ),
+        ),
+      invalidatesTags: (result, error, args) => kpiWriteTags(args),
+    }),
+
+    resetKpiMeasurement: builder.mutation<null, KpiMeasurementTarget>({
+      queryFn: ({ subjectType, subjectId, kpiId, measurementId }) =>
+        runVoid(() =>
+          kpisResetMeasurement(subjectType, subjectId, kpiId, measurementId),
+        ),
+      invalidatesTags: (result, error, args) => kpiWriteTags(args),
+    }),
+
+    // One measurement when measurementId is given, else every computed value.
+    // Unconfirmed, it changes nothing when a final value would change: the
+    // result lists what would, for the caller to confirm.
+    recalculateKpi: builder.mutation<
+      KpiRecalculation,
+      KpiTarget & { measurementId?: string; confirm: boolean }
+    >({
+      queryFn: ({ subjectType, subjectId, kpiId, measurementId, confirm }) =>
+        run(() =>
+          measurementId
+            ? kpisRecalculateMeasurement(
+                subjectType,
+                subjectId,
+                kpiId,
+                measurementId,
+                { confirm },
+              )
+            : kpisRecalculateKpi(subjectType, subjectId, kpiId, { confirm }),
+        ),
+      invalidatesTags: (result, error, args) =>
+        recalculationInvalidates(result, args),
+    }),
+
+    // Without a metric, the KPI returns to hand entry and keeps what Wayd
+    // computed as history.
+    changeKpiSource: builder.mutation<
+      KpiSnapshotRun,
+      KpiTarget & { request: ChangeKpiSourceRequest }
+    >({
+      queryFn: ({ subjectType, subjectId, kpiId, request }) =>
+        run(() => kpisChangeSource(subjectType, subjectId, kpiId, request)),
+      invalidatesTags: (result, error, args) => kpiWriteTags(args),
+    }),
+
+    backfillKpi: builder.mutation<
+      KpiSnapshotRun,
+      KpiTarget & { request: BackfillKpiRequest }
+    >({
+      queryFn: ({ subjectType, subjectId, kpiId, request }) =>
+        run(() => kpisBackfill(subjectType, subjectId, kpiId, request)),
+      invalidatesTags: (result, error, args) => kpiWriteTags(args),
+    }),
+
     // The plan changes how the scorecard reads the KPI's health.
     changeKpiCheckpointPlan: builder.mutation<
       null,
@@ -282,6 +378,7 @@ export const {
   useGetKpiScorecardQuery,
   useGetClosedKpisQuery,
   useGetKpiQuery,
+  useGetKpiMetricsQuery,
   useAddKpiMutation,
   useUpdateKpiMutation,
   useCloseKpiMutation,
@@ -292,6 +389,11 @@ export const {
   useChangeKpiMeasurementMutation,
   useRemoveKpiMeasurementMutation,
   useChangeKpiCheckpointPlanMutation,
+  useCorrectKpiMeasurementMutation,
+  useResetKpiMeasurementMutation,
+  useRecalculateKpiMutation,
+  useBackfillKpiMutation,
+  useChangeKpiSourceMutation,
   useGetKpiCategoriesQuery,
   useCreateKpiCategoryMutation,
   useUpdateKpiCategoryMutation,

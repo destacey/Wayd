@@ -105,6 +105,55 @@ public sealed class KpiSnapshotter(
         return run;
     }
 
+    /// <summary>
+    /// When Wayd last wrote the data behind each value it computed among <paramref name="measurements"/>, by
+    /// measurement id. A measurement it never computed is left out, and so is every one when the KPI is no longer
+    /// sourced from a metric or its metric is not available.
+    /// </summary>
+    /// <remarks>
+    /// A metric that fails to answer shows nothing as stale rather than failing the read: staleness is a hint beside
+    /// the KPI, never a reason it cannot be shown.
+    /// </remarks>
+    public async Task<IReadOnlyDictionary<Guid, Instant>> DataChangedAt(Kpi kpi, IReadOnlyList<KpiMeasurement> measurements, CancellationToken cancellationToken)
+    {
+        if (kpi.Metric is not { } source || !_metrics.TryGetValue(source.MetricCode, out var metric))
+            return new Dictionary<Guid, Instant>();
+
+        var computed = measurements.Where(m => m.ComputedAt is not null).ToList();
+        if (computed.Count == 0)
+            return new Dictionary<Guid, Instant>();
+
+        var periods = computed.Select(m => new KpiPeriod(m.PeriodStart, m.PeriodEnd)).ToList();
+        IReadOnlyList<Instant?> changed;
+        try
+        {
+            changed = await metric.LastChanged(kpi.SubjectId, periods, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Metric {MetricCode} could not say when the data behind KPI {KpiId} last changed; staleness is not shown.", source.MetricCode, kpi.Id);
+            return new Dictionary<Guid, Instant>();
+        }
+
+        // Answers out of step with the periods would pin each change on the wrong measurement.
+        if (changed.Count != periods.Count)
+        {
+            _logger.LogWarning(
+                "Metric {MetricCode} answered {AnswerCount} last-changed values for {PeriodCount} periods; staleness is not shown for KPI {KpiId}.",
+                source.MetricCode, changed.Count, periods.Count, kpi.Id);
+            return new Dictionary<Guid, Instant>();
+        }
+
+        var byMeasurement = new Dictionary<Guid, Instant>();
+        for (var i = 0; i < computed.Count; i++)
+        {
+            if (changed[i] is { } at)
+                byMeasurement[computed[i].Id] = at;
+        }
+
+        return byMeasurement;
+    }
+
     /// <summary>What the KPI's metric computes now for the span a value as of <paramref name="asOf"/> covers.</summary>
     public async Task<Result<KpiMetricResult>> Compute(Kpi kpi, LocalDate asOf, CancellationToken cancellationToken)
     {

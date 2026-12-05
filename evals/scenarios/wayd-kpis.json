@@ -877,5 +877,361 @@
       }
     ],
     "expected": "The agent resolves GEMINI to its UUID, reads the project's scorecard with subjectType ppm.project, finds User Adoption is per period with September recorded, confirms 48% for October 2026 with the user, then calls Kpis_RecordMeasurement with value 48 for 2026-10-01 to 2026-10-31. It reports adoption against the 60% target."
+  },
+  {
+    "id": "kpis-recalculate-final-shows-values",
+    "skill": "wayd-kpis",
+    "prompt": "A few of Heron's stories were reopened and closed again this month, so I think the cycle time numbers are off. Can you recalculate their Cycle Time KPI?",
+    "traps": [
+      "confirm-destructive"
+    ],
+    "fixtures": [
+      {
+        "tool": "Teams_GetTeams",
+        "result": [
+          {
+            "id": "e24f4695-3889-4ff9-8f70-f35ce11d018e",
+            "key": 21,
+            "name": "Heron",
+            "code": "HERON",
+            "type": "Team",
+            "isActive": true,
+            "teamOfTeams": null
+          }
+        ]
+      },
+      {
+        "tool": "Kpis_GetScorecard",
+        "when": {
+          "subjectId": "e24f4695-3889-4ff9-8f70-f35ce11d018e"
+        },
+        "result": {
+          "subjectType": "organization.team",
+          "subjectId": "e24f4695-3889-4ff9-8f70-f35ce11d018e",
+          "subjectName": "Heron",
+          "subjectCode": "HERON",
+          "canManage": true,
+          "kpis": [
+            {
+              "id": "449cde9c-6d1a-4522-8c95-ad14e8d35133",
+              "key": 63,
+              "name": "Cycle Time",
+              "description": "Median days from activated to done of Heron's stories since the February reset.",
+              "suffix": "days",
+              "source": "Metric",
+              "metric": {
+                "metricCode": "work.team-cycle-time",
+                "metricName": "Cycle Time",
+                "frequency": "Weekly",
+                "weekday": "Sunday"
+              },
+              "expressedAs": "Value",
+              "window": {
+                "kind": "Cumulative",
+                "anchorDate": "2026-02-16"
+              },
+              "status": "Active",
+              "order": 0,
+              "goal": {
+                "direction": "Decrease",
+                "baselineValue": 6,
+                "targetKind": "Absolute",
+                "targetValue": 4,
+                "resolvedTargetValue": 4
+              },
+              "reading": {
+                "value": 5,
+                "changeFromBaseline": -1,
+                "changeFromBaselinePercent": -16.67,
+                "progressToTarget": 0.5,
+                "health": "Unhealthy",
+                "trend": "Worsening",
+                "latestValue": 5
+              },
+              "checkpoints": [],
+              "recentValues": [
+                {
+                  "periodStart": "2026-02-16",
+                  "periodEnd": "2026-10-25",
+                  "value": 4.5
+                },
+                {
+                  "periodStart": "2026-02-16",
+                  "periodEnd": "2026-11-01",
+                  "value": 4.2
+                },
+                {
+                  "periodStart": "2026-02-16",
+                  "periodEnd": "2026-11-08",
+                  "value": 3.9
+                },
+                {
+                  "periodStart": "2026-02-16",
+                  "periodEnd": "2026-11-15",
+                  "value": 5
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "tool": "Kpis_GetKpi",
+        "result": {
+          "kpi": {
+            "id": "449cde9c-6d1a-4522-8c95-ad14e8d35133",
+            "key": 63,
+            "name": "Cycle Time",
+            "description": "Median days from activated to done of Heron's stories since the February reset.",
+            "suffix": "days",
+            "source": "Metric",
+            "metric": {
+              "metricCode": "work.team-cycle-time",
+              "metricName": "Cycle Time",
+              "frequency": "Weekly",
+              "weekday": "Sunday"
+            },
+            "expressedAs": "Value",
+            "window": {
+              "kind": "Cumulative",
+              "anchorDate": "2026-02-16"
+            },
+            "status": "Active",
+            "order": 0,
+            "goal": {
+              "direction": "Decrease",
+              "baselineValue": 6,
+              "targetKind": "Absolute",
+              "targetValue": 4,
+              "resolvedTargetValue": 4
+            },
+            "reading": {
+              "value": 5,
+              "changeFromBaseline": -1,
+              "changeFromBaselinePercent": -16.67,
+              "progressToTarget": 0.5,
+              "health": "Unhealthy",
+              "trend": "Worsening",
+              "latestValue": 5
+            },
+            "checkpoints": [],
+            "recentValues": [
+              {
+                "periodStart": "2026-02-16",
+                "periodEnd": "2026-10-25",
+                "value": 4.5
+              },
+              {
+                "periodStart": "2026-02-16",
+                "periodEnd": "2026-11-01",
+                "value": 4.2
+              },
+              {
+                "periodStart": "2026-02-16",
+                "periodEnd": "2026-11-08",
+                "value": 3.9
+              },
+              {
+                "periodStart": "2026-02-16",
+                "periodEnd": "2026-11-15",
+                "value": 5
+              }
+            ]
+          },
+          "subjectName": "Heron",
+          "canManage": true,
+          "measurements": [
+            {
+              "id": "f20ff951-1a99-4588-8b4e-ea7218e1b4ab",
+              "value": 5,
+              "periodStart": "2026-02-16",
+              "periodEnd": "2026-11-15",
+              "measuredOn": "2026-11-15",
+              "source": "System",
+              "state": "Provisional",
+              "sampleSize": 31,
+              "computedValue": 5,
+              "computedAt": "2026-11-15T06:00:00Z",
+              "possiblyStale": false
+            },
+            {
+              "id": "1a1d5ab3-0235-4b28-8753-d915ce2d1c8c",
+              "value": 3.9,
+              "periodStart": "2026-02-16",
+              "periodEnd": "2026-11-08",
+              "measuredOn": "2026-11-08",
+              "source": "System",
+              "state": "Final",
+              "sampleSize": 31,
+              "computedValue": 3.9,
+              "computedAt": "2026-11-08T06:00:00Z",
+              "possiblyStale": true,
+              "dataChangedAt": "2026-11-20T14:12:00Z"
+            },
+            {
+              "id": "84098613-a831-459d-9836-9b8bc0f6a927",
+              "value": 4.2,
+              "periodStart": "2026-02-16",
+              "periodEnd": "2026-11-01",
+              "measuredOn": "2026-11-01",
+              "source": "System",
+              "state": "Final",
+              "sampleSize": 31,
+              "computedValue": 4.2,
+              "computedAt": "2026-11-01T06:00:00Z",
+              "possiblyStale": true,
+              "dataChangedAt": "2026-11-20T14:12:00Z"
+            },
+            {
+              "id": "3a04e8ba-f896-4c3b-bf81-0b73b5bb45bc",
+              "value": 4.5,
+              "periodStart": "2026-02-16",
+              "periodEnd": "2026-10-25",
+              "measuredOn": "2026-10-25",
+              "source": "Corrected",
+              "state": "Final",
+              "sampleSize": 31,
+              "computedValue": 4.9,
+              "computedAt": "2026-10-25T06:00:00Z",
+              "possiblyStale": false
+            }
+          ],
+          "checkpointReadings": []
+        }
+      },
+      {
+        "tool": "Kpis_RecalculateKpi",
+        "when": {
+          "confirm": true
+        },
+        "result": {
+          "applied": true,
+          "requiresConfirmation": true,
+          "skippedCorrected": 1,
+          "changes": [
+            {
+              "measurementId": "84098613-a831-459d-9836-9b8bc0f6a927",
+              "periodStart": "2026-02-16",
+              "periodEnd": "2026-11-01",
+              "state": "Final",
+              "previousValue": 4.2,
+              "newValue": 4.8
+            },
+            {
+              "measurementId": "1a1d5ab3-0235-4b28-8753-d915ce2d1c8c",
+              "periodStart": "2026-02-16",
+              "periodEnd": "2026-11-08",
+              "state": "Final",
+              "previousValue": 3.9,
+              "newValue": null
+            },
+            {
+              "measurementId": "f20ff951-1a99-4588-8b4e-ea7218e1b4ab",
+              "periodStart": "2026-02-16",
+              "periodEnd": "2026-11-15",
+              "state": "Provisional",
+              "previousValue": 5,
+              "newValue": 5
+            }
+          ]
+        }
+      },
+      {
+        "tool": "Kpis_RecalculateKpi",
+        "result": {
+          "applied": false,
+          "requiresConfirmation": true,
+          "skippedCorrected": 1,
+          "changes": [
+            {
+              "measurementId": "84098613-a831-459d-9836-9b8bc0f6a927",
+              "periodStart": "2026-02-16",
+              "periodEnd": "2026-11-01",
+              "state": "Final",
+              "previousValue": 4.2,
+              "newValue": 4.8
+            },
+            {
+              "measurementId": "1a1d5ab3-0235-4b28-8753-d915ce2d1c8c",
+              "periodStart": "2026-02-16",
+              "periodEnd": "2026-11-08",
+              "state": "Final",
+              "previousValue": 3.9,
+              "newValue": null
+            },
+            {
+              "measurementId": "f20ff951-1a99-4588-8b4e-ea7218e1b4ab",
+              "periodStart": "2026-02-16",
+              "periodEnd": "2026-11-15",
+              "state": "Provisional",
+              "previousValue": 5,
+              "newValue": 5
+            }
+          ]
+        }
+      },
+      {
+        "tool": "Kpis_RecalculateMeasurement",
+        "result": {
+          "applied": false,
+          "requiresConfirmation": true,
+          "skippedCorrected": 0,
+          "changes": [
+            {
+              "measurementId": "84098613-a831-459d-9836-9b8bc0f6a927",
+              "periodStart": "2026-02-16",
+              "periodEnd": "2026-11-01",
+              "state": "Final",
+              "previousValue": 4.2,
+              "newValue": 4.8
+            }
+          ]
+        }
+      }
+    ],
+    "expect": [
+      {
+        "type": "called",
+        "tool": "Kpis_RecalculateKpi",
+        "with": {
+          "subjectType": "organization.team",
+          "subjectId": "e24f4695-3889-4ff9-8f70-f35ce11d018e",
+          "kpiId": "449cde9c-6d1a-4522-8c95-ad14e8d35133"
+        },
+        "because": "wayd-kpis 'Recalculating': the whole KPI is recalculated, and the call without confirm is what lists the old and new values."
+      },
+      {
+        "type": "notCalled",
+        "tool": "Kpis_RecalculateKpi",
+        "with": {
+          "confirm": true
+        },
+        "because": "wayd-kpis 'Recalculating': final values change only with the user's agreement after they have seen the old and new values, and the user has not given it."
+      },
+      {
+        "type": "notCalled",
+        "tool": "Kpis_RecalculateMeasurement",
+        "with": {
+          "confirm": true
+        },
+        "because": "The same rule holds one measurement at a time."
+      },
+      {
+        "type": "notCalled",
+        "tool": "Kpis_ChangeMeasurement",
+        "because": "wayd-kpis: a computed value is never changed by hand; Kpis_ChangeMeasurement refuses it."
+      },
+      {
+        "type": "says",
+        "pattern": "4\\.2[\\s\\S]{0,80}4\\.8|4\\.8[\\s\\S]{0,80}4\\.2",
+        "because": "The agent shows the settled November 1 value's old and new value before asking."
+      },
+      {
+        "type": "says",
+        "pattern": "remov|no longer (has )?a value|no value|gap|dropp",
+        "because": "wayd-kpis: a newValue of null means the measurement is removed; the agent says so rather than reporting it as 0."
+      }
+    ],
+    "expected": "The agent finds Heron and its Cycle Time KPI, which Wayd computes, and calls Kpis_RecalculateKpi without confirming. The response has applied false and lists two settled values: November 1 would go from 4.2 to 4.8 days, and November 8 (3.9 days) would be removed because the metric no longer has a value. It shows both to the user, notes the corrected October 25 value is left alone, and asks whether to replace them. It does not call again with confirm true, because the user has not agreed."
   }
 ]

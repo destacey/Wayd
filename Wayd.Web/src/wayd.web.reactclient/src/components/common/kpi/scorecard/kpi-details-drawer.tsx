@@ -7,9 +7,12 @@ import {
   WaydGrid,
 } from '@/src/components/common/wayd-grid'
 import type { ColumnDef } from '@/src/components/common/wayd-grid-core'
+import { useMessage } from '@/src/components/contexts/messaging'
 import {
   KpiCheckpointReadingDto,
   KpiMeasurementDto,
+  KpiMeasurementSource,
+  KpiRecalculation,
   KpiStatus,
   KpiTargetDirection,
 } from '@/src/services/api/wayd.schemas'
@@ -17,24 +20,44 @@ import {
   KpiSubject,
   useCloseKpiMutation,
   useGetKpiQuery,
+  useRecalculateKpiMutation,
   useRemoveKpiMeasurementMutation,
   useRemoveKpiMutation,
   useReopenKpiMutation,
+  useResetKpiMeasurementMutation,
 } from '@/src/store/features/common/kpis-api'
 import { formatCalendarDate } from '@/src/utils/calendar-date'
-import { getDrawerWidthPixels } from '@/src/utils'
-import { Alert, Button, Drawer, Flex, Skeleton, Tag, Typography } from 'antd'
+import { getDrawerWidthPixels, toApiError } from '@/src/utils'
+import { ExclamationCircleOutlined } from '@ant-design/icons'
+import {
+  Alert,
+  Button,
+  Drawer,
+  Flex,
+  Skeleton,
+  Tag,
+  Tooltip,
+  Typography,
+} from 'antd'
 import type { ItemType } from 'antd/es/menu/interface'
 import { useState } from 'react'
-import { KpiHealthTag, KpiTrendTag } from '../kpi-status-tags'
+import {
+  KpiHealthTag,
+  KpiMeasurementSourceTag,
+  KpiTrendTag,
+  measurementSourceLabel,
+} from '../kpi-status-tags'
+import KpiBackfillForm from './kpi-backfill-form'
 import KpiCheckpointPlanForm from './kpi-checkpoint-plan-form'
 import KpiConfirmForm from './kpi-confirm-form'
+import KpiCorrectionForm from './kpi-correction-form'
 import KpiForm from './kpi-form'
 import {
   atRiskLabel,
   describeAtRisk,
   describeChange,
   describeMeasurementTime,
+  describeSchedule,
   describeTarget,
   describeWindow,
   formatKpiValue,
@@ -43,6 +66,10 @@ import {
 } from './kpi-format'
 import KpiHistoryChart from './kpi-history-chart'
 import KpiMeasurementForm from './kpi-measurement-form'
+import KpiSourceForm from './kpi-source-form'
+import KpiRecalculationChanges, {
+  changesValue,
+} from './kpi-recalculation-changes'
 
 const { Text, Paragraph } = Typography
 
@@ -52,11 +79,66 @@ const MEASUREMENTS_MIN_HEIGHT = 240
 /** Room for a few checkpoints; a plan is usually a handful of quarters. */
 const CHECKPOINTS_MIN_HEIGHT = 160
 
+const STALE_EXPLANATION =
+  'Its data changed after this value was computed, so recalculating it may give a different value.'
+
+/**
+ * A measurement's value; beneath a corrected one, what Wayd computed, and a
+ * warning when the data behind a computed one changed after it was computed.
+ */
+const MeasurementValue = ({
+  measurement,
+  prefix,
+  suffix,
+}: {
+  measurement: KpiMeasurementDto
+  prefix?: string | null
+  suffix?: string | null
+}) => (
+  <Flex vertical gap={0}>
+    <Flex gap={6} align="center">
+      {formatKpiValue(measurement.value, prefix, suffix)}
+      {measurement.possiblyStale && (
+        <Tooltip title={STALE_EXPLANATION}>
+          <ExclamationCircleOutlined
+            role="img"
+            tabIndex={0}
+            aria-label={`Possibly stale: ${STALE_EXPLANATION}`}
+            style={{ color: 'var(--ant-color-warning)' }}
+          />
+        </Tooltip>
+      )}
+    </Flex>
+    {measurement.source === KpiMeasurementSource.Corrected &&
+      measurement.computedValue != null && (
+        <Text type="secondary" style={{ fontSize: 12 }}>
+          computed {formatKpiValue(measurement.computedValue, prefix, suffix)}
+        </Text>
+      )}
+  </Flex>
+)
+
+/** What a recalculation that was applied did, for its success message. */
+const describeRecalculated = (recalculation: KpiRecalculation) => {
+  const changed = recalculation.changes.filter(changesValue).length
+  if (changed === 0) return 'Recalculated. No value changed.'
+  return `Recalculated. ${changed} ${changed === 1 ? 'value' : 'values'} changed.`
+}
+
 type DialogState =
   | { dialog: 'edit' }
   | { dialog: 'plan' }
   | { dialog: 'record' }
   | { dialog: 'correct'; measurement: KpiMeasurementDto }
+  | { dialog: 'correct-computed'; measurement: KpiMeasurementDto }
+  | { dialog: 'reset'; measurement: KpiMeasurementDto }
+  | {
+      dialog: 'confirm-recalculation'
+      measurementId?: string
+      recalculation: KpiRecalculation
+    }
+  | { dialog: 'backfill' }
+  | { dialog: 'source' }
   | { dialog: 'remove-measurement'; measurement: KpiMeasurementDto }
   | { dialog: 'close' }
   | { dialog: 'reopen' }
@@ -93,30 +175,103 @@ const KpiDetailsDrawer = ({
   const [reopenKpi] = useReopenKpiMutation()
   const [removeKpi] = useRemoveKpiMutation()
   const [removeMeasurement] = useRemoveKpiMeasurementMutation()
+  const [resetMeasurement] = useResetKpiMeasurementMutation()
+  const [recalculate, { isLoading: isRecalculating }] =
+    useRecalculateKpiMutation()
+  const messageApi = useMessage()
 
   const kpi = data?.kpi
   const isOpen = kpi?.status === KpiStatus.Active
   const canChange = !!data?.canManage
   const canChangeMeasurements = canChange && isOpen
+  const isMetricSourced = !!kpi?.metric
 
-  const columns: ColumnDef<KpiMeasurementDto, any>[] = [
-    createActionsColumn<KpiMeasurementDto>({
-      unavailable: !canChangeMeasurements,
-      ariaLabel: 'Measurement actions',
-      getItems: (m) => [
+  // Unconfirmed first: when a settled value would change, nothing is applied
+  // and the viewer is shown the old and new values to confirm.
+  const startRecalculation = async (measurementId?: string) => {
+    // A second click while the first is answered would open a second dialog.
+    if (isRecalculating) return
+    try {
+      const recalculation = await recalculate({
+        ...target,
+        measurementId,
+        confirm: false,
+      }).unwrap()
+      if (recalculation.applied)
+        messageApi.success(describeRecalculated(recalculation))
+      else
+        setDialog({
+          dialog: 'confirm-recalculation',
+          measurementId,
+          recalculation,
+        })
+    } catch (error) {
+      messageApi.error(
+        toApiError(error).detail ?? 'The values could not be recalculated.',
+      )
+    }
+  }
+
+  const measurementActions = (m: KpiMeasurementDto) => {
+    const remove = {
+      key: 'remove',
+      label: 'Remove',
+      danger: true,
+      onClick: () =>
+        setDialog({ dialog: 'remove-measurement', measurement: m }),
+    }
+    // A computed value is never edited by hand, which the API refuses: it is
+    // corrected, keeping what Wayd computed beside it.
+    if (m.source === KpiMeasurementSource.Manual)
+      return [
         {
           key: 'correct',
           label: 'Correct',
           onClick: () => setDialog({ dialog: 'correct', measurement: m }),
         },
+        remove,
+      ]
+    if (m.source === KpiMeasurementSource.Corrected)
+      return [
         {
-          key: 'remove',
-          label: 'Remove',
-          danger: true,
+          key: 'correct',
+          label: 'Change Correction',
           onClick: () =>
-            setDialog({ dialog: 'remove-measurement', measurement: m }),
+            setDialog({ dialog: 'correct-computed', measurement: m }),
         },
-      ],
+        {
+          key: 'reset',
+          label: 'Reset to Computed',
+          onClick: () => setDialog({ dialog: 'reset', measurement: m }),
+        },
+        remove,
+      ]
+    return [
+      {
+        key: 'correct',
+        label: 'Correct',
+        onClick: () =>
+          setDialog({ dialog: 'correct-computed', measurement: m }),
+      },
+      ...(isMetricSourced
+        ? [
+            {
+              key: 'recalculate',
+              label: 'Recalculate',
+              disabled: isRecalculating,
+              onClick: () => startRecalculation(m.id),
+            },
+          ]
+        : []),
+      remove,
+    ]
+  }
+
+  const columns: ColumnDef<KpiMeasurementDto, any>[] = [
+    createActionsColumn<KpiMeasurementDto>({
+      unavailable: !canChangeMeasurements,
+      ariaLabel: 'Measurement actions',
+      getItems: measurementActions,
     }),
     {
       id: 'period',
@@ -129,10 +284,22 @@ const KpiDetailsDrawer = ({
     {
       id: 'value',
       header: 'Value',
-      size: 120,
+      size: 140,
       accessorKey: 'value',
-      cell: ({ row }) =>
-        formatKpiValue(row.original.value, kpi?.prefix, kpi?.suffix),
+      cell: ({ row }) => (
+        <MeasurementValue
+          measurement={row.original}
+          prefix={kpi?.prefix}
+          suffix={kpi?.suffix}
+        />
+      ),
+    },
+    {
+      id: 'source',
+      header: 'Source',
+      size: 120,
+      accessorFn: measurementSourceLabel,
+      cell: ({ row }) => <KpiMeasurementSourceTag measurement={row.original} />,
     },
     { id: 'sampleSize', header: 'Sample', size: 90, accessorKey: 'sampleSize' },
     {
@@ -228,6 +395,26 @@ const KpiDetailsDrawer = ({
                 label: 'Checkpoint Plan',
                 onClick: () => setDialog({ dialog: 'plan' }),
               },
+              {
+                key: 'source',
+                label: 'Change Source',
+                onClick: () => setDialog({ dialog: 'source' }),
+              },
+            ]
+          : []),
+        ...(isOpen && isMetricSourced
+          ? [
+              {
+                key: 'recalculate',
+                label: 'Recalculate All',
+                disabled: isRecalculating,
+                onClick: () => startRecalculation(),
+              },
+              {
+                key: 'backfill',
+                label: 'Backfill History',
+                onClick: () => setDialog({ dialog: 'backfill' }),
+              },
             ]
           : []),
         isOpen
@@ -316,6 +503,19 @@ const KpiDetailsDrawer = ({
                 )}
               </LabeledContent>
             )}
+            <LabeledContent label="Source">
+              {kpi.metric ? (
+                <>
+                  {kpi.metric.metricName}
+                  <Text type="secondary">
+                    {' '}
+                    ({describeSchedule(kpi.metric)})
+                  </Text>
+                </>
+              ) : (
+                'Entered by hand'
+              )}
+            </LabeledContent>
             <LabeledContent label="Each value covers">
               {describeWindow(kpi.window)}
               {kpi.rollingAverageOf != null && (
@@ -456,6 +656,86 @@ const KpiDetailsDrawer = ({
           prefix={kpi.prefix ?? undefined}
           suffix={kpi.suffix ?? undefined}
           measurement={dialog.measurement}
+          onFormComplete={closeDialog}
+          onFormCancel={closeDialog}
+        />
+      )}
+      {kpi && dialog?.dialog === 'correct-computed' && (
+        <KpiCorrectionForm
+          target={target}
+          measurementWindow={kpi.window}
+          measurement={dialog.measurement}
+          prefix={kpi.prefix ?? undefined}
+          suffix={kpi.suffix ?? undefined}
+          onFormComplete={closeDialog}
+          onFormCancel={closeDialog}
+        />
+      )}
+      {kpi && dialog?.dialog === 'reset' && (
+        <KpiConfirmForm
+          title="Reset to the computed value?"
+          okText="Reset"
+          onConfirm={() =>
+            resetMeasurement({
+              ...target,
+              measurementId: dialog.measurement.id,
+            }).unwrap()
+          }
+          successMessage="Measurement reset to the computed value."
+          failureMessage="The measurement could not be reset."
+          onFormComplete={closeDialog}
+          onFormCancel={closeDialog}
+        >
+          {describeMeasurementTime(dialog.measurement, kpi.window)}: the
+          corrected{' '}
+          {formatKpiValue(dialog.measurement.value, kpi.prefix, kpi.suffix)} is
+          replaced by the{' '}
+          {formatKpiValue(
+            dialog.measurement.computedValue,
+            kpi.prefix,
+            kpi.suffix,
+          )}{' '}
+          Wayd computed, and recalculating may change it again.
+        </KpiConfirmForm>
+      )}
+      {kpi && dialog?.dialog === 'confirm-recalculation' && (
+        <KpiConfirmForm
+          title="Replace settled values?"
+          okText="Replace"
+          onConfirm={() =>
+            recalculate({
+              ...target,
+              measurementId: dialog.measurementId,
+              confirm: true,
+            }).unwrap()
+          }
+          successMessage="Recalculated."
+          failureMessage="The values could not be recalculated."
+          onFormComplete={closeDialog}
+          onFormCancel={closeDialog}
+          width={640}
+        >
+          <KpiRecalculationChanges
+            recalculation={dialog.recalculation}
+            measurementWindow={kpi.window}
+            prefix={kpi.prefix}
+            suffix={kpi.suffix}
+          />
+        </KpiConfirmForm>
+      )}
+      {kpi && dialog?.dialog === 'source' && (
+        <KpiSourceForm
+          subject={subject}
+          kpi={kpi}
+          onFormComplete={closeDialog}
+          onFormCancel={closeDialog}
+        />
+      )}
+      {kpi?.metric && dialog?.dialog === 'backfill' && (
+        <KpiBackfillForm
+          target={target}
+          measurementWindow={kpi.window}
+          metric={kpi.metric}
           onFormComplete={closeDialog}
           onFormCancel={closeDialog}
         />

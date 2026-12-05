@@ -75,6 +75,7 @@ A KPI's `source` is `Manual` or `Metric`. A metric-sourced KPI names its `metric
 - **A computed value is corrected, not changed.** `Kpis_CorrectMeasurement` records the user's value in its place, keeping the computed one beside it; `Kpis_ResetMeasurement` puts the computed one back. `Kpis_ChangeMeasurement` refuses a computed value.
 - **Recalculating.** `Kpis_RecalculateMeasurement` (one value) and `Kpis_RecalculateKpi` (every `System` value) compute again from today's data; corrected and hand-entered values are left alone. When a `Final` value would change, call first with `confirm` false: the response lists each old and new value with `applied` false. Show them to the user, and only with their agreement call again with `confirm` true. A value whose `newValue` is null is removed: the metric no longer has one.
 - **`Kpis_ChangeSource` without `metric`** returns the KPI to hand entry; what Wayd computed stays as history.
+- **Possibly stale.** In `Kpis_GetKpi`, a computed measurement with `possiblyStale` true was computed before the data behind it last changed in Wayd (`dataChangedAt`). Say so when quoting it, and offer to recalculate it rather than treating it as wrong.
 
 ## Checkpoint plans
 

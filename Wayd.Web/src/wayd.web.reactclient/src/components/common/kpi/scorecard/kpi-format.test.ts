@@ -1,7 +1,9 @@
 import {
+  IsoDayOfWeek,
   KpiAtRiskKind,
   KpiExpressedAs,
   KpiGoalDto,
+  KpiSnapshotFrequency,
   KpiSource,
   KpiStatus,
   KpiSummaryDto,
@@ -14,6 +16,7 @@ import {
   atRiskLabel,
   describeAtRisk,
   describeChange,
+  describeSchedule,
   describeTarget,
   formatKpiValue,
   kpiHeadline,
@@ -191,5 +194,46 @@ describe('describeAtRisk', () => {
     expect(describeAtRisk(atRisk, undefined, 'days')).toBe(
       '60% of the way to target (17 days)',
     )
+  })
+})
+
+describe('describeSchedule', () => {
+  const metric = {
+    metricCode: 'work.team-cycle-time',
+    metricName: 'Team cycle time',
+  }
+
+  it('names the weekday a weekly value is taken as of', () => {
+    // Act
+    const text = describeSchedule({
+      ...metric,
+      frequency: KpiSnapshotFrequency.Weekly,
+      weekday: IsoDayOfWeek.Friday,
+    })
+
+    // Assert
+    expect(text).toBe('Weekly, as of Friday')
+  })
+
+  it('reads a weekly schedule with no weekday as Sunday', () => {
+    // Act
+    const text = describeSchedule({
+      ...metric,
+      frequency: KpiSnapshotFrequency.Weekly,
+    })
+
+    // Assert
+    expect(text).toBe('Weekly, as of Sunday')
+  })
+
+  it('takes a monthly value as of the last day', () => {
+    // Act
+    const text = describeSchedule({
+      ...metric,
+      frequency: KpiSnapshotFrequency.Monthly,
+    })
+
+    // Assert
+    expect(text).toBe('Monthly, as of the last day')
   })
 })

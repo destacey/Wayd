@@ -29,6 +29,21 @@ public interface IKpiMetric
     /// <param name="period">The days to measure, counted in the record's own time zone.</param>
     /// <param name="cancellationToken">Cancels the computation.</param>
     Task<KpiMetricResult> Measure(Guid subjectId, KpiPeriod period, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The latest moment Wayd wrote any of the data a value over each of <paramref name="periods"/> is computed from,
+    /// one per period in the order given; null for a period with no such data or when the metric cannot tell.
+    /// </summary>
+    /// <remarks>
+    /// A value computed before this moment may no longer be what the metric would compute, so it is shown as possibly
+    /// stale. The answer should be cheap for many periods at once: it is read every time a KPI's history is opened.
+    /// Without an implementation the metric cannot tell, and nothing it computed is ever shown as stale.
+    /// </remarks>
+    /// <param name="subjectId">The record, of one of the descriptor's subject types.</param>
+    /// <param name="periods">The spans of the values asked about, counted in the record's own time zone.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    Task<IReadOnlyList<Instant?>> LastChanged(Guid subjectId, IReadOnlyList<KpiPeriod> periods, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Instant?>>(new Instant?[periods.Count]);
 }
 
 /// <summary>

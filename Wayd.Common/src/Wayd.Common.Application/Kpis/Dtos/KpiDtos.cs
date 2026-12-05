@@ -283,6 +283,18 @@ public sealed record KpiMeasurementDto
     /// <summary>When Wayd last computed it.</summary>
     public Instant? ComputedAt { get; init; }
 
+    /// <summary>
+    /// When Wayd last wrote the data the computed value is worked out from, such as a synced work item; null for a
+    /// value entered by hand, or when the metric cannot tell.
+    /// </summary>
+    public Instant? DataChangedAt { get; init; }
+
+    /// <summary>
+    /// Whether that data changed after Wayd computed the value, so recalculating it may give a different value. Never
+    /// true for a corrected value, which recalculation leaves alone.
+    /// </summary>
+    public bool PossiblyStale { get; init; }
+
     /// <summary>The measurement, naming whoever took it from those given.</summary>
     public static KpiMeasurementDto From(KpiMeasurement measurement, IReadOnlyDictionary<Guid, EmployeeNavigationDto> employees) => new()
     {

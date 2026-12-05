@@ -1,9 +1,12 @@
 import {
+  IsoDayOfWeek,
   KpiAtRiskKind,
   KpiExpressedAs,
   KpiGoalDto,
   KpiMeasurementDto,
   KpiMeasurementWindowDto,
+  KpiMetricSourceDto,
+  KpiSnapshotFrequency,
   KpiSummaryDto,
   KpiTargetDirection,
   KpiTargetKind,
@@ -176,6 +179,20 @@ export function describeMeasurementTime(
   )
     return `As of ${formatCalendarDate(measurement.periodEnd)}`
   return `${formatCalendarDate(measurement.periodStart)} – ${formatCalendarDate(measurement.periodEnd)}`
+}
+
+/**
+ * When a metric-sourced KPI takes its values: "Weekly, as of Sunday" or
+ * "Monthly, as of the last day".
+ */
+export function describeSchedule(metric: KpiMetricSourceDto): string {
+  if (metric.frequency === KpiSnapshotFrequency.Monthly)
+    return 'Monthly, as of the last day'
+  const weekday =
+    metric.weekday && metric.weekday !== IsoDayOfWeek.None
+      ? metric.weekday
+      : IsoDayOfWeek.Sunday
+  return `Weekly, as of ${weekday}`
 }
 
 /** The at-risk threshold as entered, or null when there is none. */

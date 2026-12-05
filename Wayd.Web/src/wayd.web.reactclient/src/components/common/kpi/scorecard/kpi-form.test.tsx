@@ -1,6 +1,11 @@
 import type { UseModalFormOptions } from '@/src/hooks'
 import {
+  IsoDayOfWeek,
   KpiExpressedAs,
+  KpiMetricDto,
+  KpiMetricKind,
+  KpiRollingUnit,
+  KpiSnapshotFrequency,
   KpiSource,
   KpiStatus,
   KpiSummaryDto,
@@ -10,8 +15,16 @@ import {
   KpiWindowKind,
 } from '@/src/services/api/wayd.schemas'
 import { asCalendarDate } from '@/src/utils/calendar-date'
-import { act, render, screen } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ReactElement } from 'react'
 import KpiForm from './kpi-form'
 
 vi.mock('@/src/components/contexts/messaging', () => ({
@@ -48,7 +61,46 @@ vi.mock('@/src/store/features/common/kpis-api', () => ({
   useAddKpiMutation: () => [mockAdd],
   useUpdateKpiMutation: () => [mockUpdate],
   useGetKpiCategoriesQuery: () => ({ data: [] }),
+  useGetKpiMetricsQuery: () => mockMetricsQuery(),
 }))
+
+const mockRefetchMetrics = vi.fn()
+const mockMetricsQuery = vi.fn()
+const metricsLoaded = () => ({
+  data: [cycleTime],
+  isLoading: false,
+  isError: false,
+  refetch: mockRefetchMetrics,
+})
+
+const cycleTime: KpiMetricDto = {
+  code: 'work.team-cycle-time',
+  name: 'Team cycle time',
+  description: 'Median days from activated to done.',
+  unit: 'days',
+  direction: KpiTargetDirection.Decrease,
+  kind: KpiMetricKind.Duration,
+  supportedWindows: [KpiWindowKind.Cumulative, KpiWindowKind.Rolling],
+  defaultWindow: {
+    kind: KpiWindowKind.Rolling,
+    rollingCount: 90,
+    rollingUnit: KpiRollingUnit.Days,
+  },
+}
+
+/** Opens the Select labelled `label` and returns its dropdown. */
+const openSelect = async (label: RegExp) => {
+  const input = screen.getByRole('combobox', { name: label })
+  await userEvent.click(input)
+  const listboxId = input.getAttribute('aria-controls')!
+  return await waitFor(() => {
+    const el = document
+      .getElementById(listboxId)
+      ?.closest('.ant-select-dropdown') as HTMLElement | null
+    if (!el) throw new Error('no dropdown')
+    return el
+  })
+}
 
 const subject = {
   subjectType: 'organization.team' as const,
@@ -96,6 +148,8 @@ describe('KpiForm', () => {
   beforeEach(() => {
     mockAdd.mockReset()
     mockUpdate.mockReset()
+    mockMetricsQuery.mockReset()
+    mockMetricsQuery.mockImplementation(metricsLoaded)
     mockAdd.mockReturnValue({ unwrap: () => Promise.resolve({ id: 'new' }) })
     mockUpdate.mockReturnValue({ unwrap: () => Promise.resolve() })
   })
@@ -205,5 +259,269 @@ describe('KpiForm', () => {
       await screen.findByText('A KPI name can be at most 128 characters.'),
     ).toBeInTheDocument()
     expect(onFormComplete).not.toHaveBeenCalled()
+  })
+
+  it('adds a KPI computed from a metric, offering its unit, direction and window', async () => {
+    // Arrange
+    await renderForm()
+    await userEvent.type(
+      screen.getByRole('textbox', { name: /Name/ }),
+      'Cycle time',
+    )
+    fireEvent.click(
+      screen.getByRole('radio', { name: 'Computed by Wayd from a metric' }),
+    )
+    const metrics = await openSelect(/Metric/)
+    await userEvent.click(within(metrics).getByTitle('Team cycle time'))
+    await userEvent.type(
+      screen.getByRole('spinbutton', { name: /Target value/ }),
+      '5',
+    )
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+    // Assert
+    expect(mockAdd).toHaveBeenCalledTimes(1)
+    const { request } = mockAdd.mock.calls[0][0]
+    expect(request.suffix).toBe('days')
+    expect(request.target.direction).toBe(KpiTargetDirection.Decrease)
+    expect(request.window).toEqual({
+      kind: KpiWindowKind.Rolling,
+      anchorDate: undefined,
+      rollingCount: 90,
+      rollingUnit: KpiRollingUnit.Days,
+    })
+    expect(request.metric).toEqual({
+      metricCode: 'work.team-cycle-time',
+      frequency: KpiSnapshotFrequency.Weekly,
+      weekday: IsoDayOfWeek.Sunday,
+    })
+    expect(request.backfillFrom).toBeUndefined()
+  })
+
+  it('offers only the windows a metric can be measured over', async () => {
+    // Arrange
+    await renderForm()
+    fireEvent.click(
+      screen.getByRole('radio', { name: 'Computed by Wayd from a metric' }),
+    )
+
+    // Act
+    const windows = await openSelect(/Each value covers/)
+
+    // Assert
+    expect(within(windows).queryAllByText(/^Per period/)).toHaveLength(0)
+    expect(within(windows).getAllByText(/^Cumulative/).length).toBeGreaterThan(
+      0,
+    )
+    expect(within(windows).getAllByText(/^Rolling/).length).toBeGreaterThan(0)
+  })
+
+  it('sends no metric for a KPI entered by hand', async () => {
+    // Arrange
+    await renderForm()
+    await userEvent.type(screen.getByRole('textbox', { name: /Name/ }), 'NPS')
+    await userEvent.type(
+      screen.getByRole('spinbutton', { name: /Target value/ }),
+      '40',
+    )
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+    // Assert
+    const { request } = mockAdd.mock.calls[0][0]
+    expect(request.metric).toBeUndefined()
+    expect(request.backfillFrom).toBeUndefined()
+  })
+
+  it("shows an existing KPI's source without letting the edit change it", async () => {
+    // Act
+    await renderForm({
+      ...kpi,
+      source: KpiSource.Metric,
+      metric: {
+        metricCode: 'work.team-cycle-time',
+        metricName: 'Team cycle time',
+        frequency: KpiSnapshotFrequency.Monthly,
+      },
+    })
+
+    // Assert
+    expect(
+      screen.getByText(
+        'Computed from Team cycle time (Monthly, as of the last day)',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('radio', { name: 'Computed by Wayd from a metric' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('keeps a suffix and direction the person already chose when a metric is picked', async () => {
+    // Arrange
+    await renderForm()
+    await userEvent.type(screen.getByRole('textbox', { name: /Name/ }), 'Lead')
+    await userEvent.type(screen.getByRole('textbox', { name: /Suffix/ }), 'hrs')
+    fireEvent.click(screen.getByRole('radio', { name: 'Lower is better' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Higher is better' }))
+    fireEvent.click(
+      screen.getByRole('radio', { name: 'Computed by Wayd from a metric' }),
+    )
+    const metrics = await openSelect(/Metric/)
+    await userEvent.click(within(metrics).getByTitle('Team cycle time'))
+    await userEvent.type(
+      screen.getByRole('spinbutton', { name: /Target value/ }),
+      '5',
+    )
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+    // Assert
+    const { request } = mockAdd.mock.calls[0][0]
+    expect(request.suffix).toBe('hrs')
+    expect(request.target.direction).toBe(KpiTargetDirection.Increase)
+  })
+
+  it('sends the weekday and history start the person chose', async () => {
+    // Arrange
+    await renderForm()
+    await userEvent.type(
+      screen.getByRole('textbox', { name: /Name/ }),
+      'Cycle time',
+    )
+    fireEvent.click(
+      screen.getByRole('radio', { name: 'Computed by Wayd from a metric' }),
+    )
+    const metrics = await openSelect(/Metric/)
+    await userEvent.click(within(metrics).getByTitle('Team cycle time'))
+    const weekdays = await openSelect(/As of/)
+    await userEvent.click(within(weekdays).getByTitle('Wednesday'))
+    const from = screen.getByRole('textbox', { name: /Compute history from/ })
+    await userEvent.click(from)
+    await userEvent.type(from, 'Mar 1, 2026{enter}')
+    await userEvent.type(
+      screen.getByRole('spinbutton', { name: /Target value/ }),
+      '5',
+    )
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+    // Assert
+    const { request } = mockAdd.mock.calls[0][0]
+    expect(request.metric).toEqual({
+      metricCode: 'work.team-cycle-time',
+      frequency: KpiSnapshotFrequency.Weekly,
+      weekday: IsoDayOfWeek.Wednesday,
+    })
+    expect(request.backfillFrom).toBe('2026-03-01')
+  })
+
+  it("marks the metric field when the server refuses the KPI's metric", async () => {
+    // Arrange
+    mockAdd.mockReturnValue({
+      unwrap: () =>
+        Promise.reject({
+          status: 422,
+          errors: {
+            'Metric.MetricCode': ['That metric does not measure teams.'],
+          },
+        }),
+    })
+    await renderForm()
+    await userEvent.type(
+      screen.getByRole('textbox', { name: /Name/ }),
+      'Cycle time',
+    )
+    fireEvent.click(
+      screen.getByRole('radio', { name: 'Computed by Wayd from a metric' }),
+    )
+    const metrics = await openSelect(/Metric/)
+    await userEvent.click(within(metrics).getByTitle('Team cycle time'))
+    await userEvent.type(
+      screen.getByRole('spinbutton', { name: /Target value/ }),
+      '5',
+    )
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+    // Assert
+    expect(
+      await screen.findByText('That metric does not measure teams.'),
+    ).toBeInTheDocument()
+  })
+
+  it('offers no metric when none measures this kind of record', async () => {
+    // Arrange
+    mockMetricsQuery.mockImplementation(() => ({
+      ...metricsLoaded(),
+      data: [],
+    }))
+
+    // Act
+    await renderForm()
+
+    // Assert
+    expect(
+      screen.queryByRole('radio', { name: 'Computed by Wayd from a metric' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByText(/No metric measures this kind of record yet/),
+    ).toBeInTheDocument()
+  })
+
+  it('says when the metrics could not be loaded, rather than that none exist', async () => {
+    // Arrange
+    mockMetricsQuery.mockImplementation(() => ({
+      ...metricsLoaded(),
+      data: undefined,
+      isError: true,
+    }))
+    await renderForm()
+    fireEvent.click(
+      screen.getByRole('radio', { name: 'Computed by Wayd from a metric' }),
+    )
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    // Assert
+    expect(
+      screen.getByText('The metrics could not be loaded.'),
+    ).toBeInTheDocument()
+    expect(mockRefetchMetrics).toHaveBeenCalled()
+  })
+
+  it('lists the metrics that arrive after the form opens', async () => {
+    // Arrange
+    mockMetricsQuery.mockImplementation(() => ({
+      ...metricsLoaded(),
+      data: undefined,
+      isLoading: true,
+    }))
+    const props = {
+      subject,
+      onFormComplete: vi.fn(),
+      onFormCancel: vi.fn(),
+    }
+    let rerender: (ui: ReactElement) => void = () => {}
+    await act(async () => {
+      ;({ rerender } = render(<KpiForm {...props} />))
+    })
+    fireEvent.click(
+      screen.getByRole('radio', { name: 'Computed by Wayd from a metric' }),
+    )
+
+    // Act
+    mockMetricsQuery.mockImplementation(metricsLoaded)
+    await act(async () => rerender(<KpiForm {...props} />))
+    const metrics = await openSelect(/Metric/)
+
+    // Assert
+    expect(within(metrics).getByTitle('Team cycle time')).toBeInTheDocument()
   })
 })

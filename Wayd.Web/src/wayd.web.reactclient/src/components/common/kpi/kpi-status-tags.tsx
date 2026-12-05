@@ -1,6 +1,12 @@
 'use client'
 
-import { KpiHealth, KpiTrend } from '@/src/services/api/wayd.schemas'
+import {
+  KpiHealth,
+  KpiMeasurementDto,
+  KpiMeasurementSource,
+  KpiMeasurementState,
+  KpiTrend,
+} from '@/src/services/api/wayd.schemas'
 import {
   ArrowDownOutlined,
   ArrowUpOutlined,
@@ -9,7 +15,7 @@ import {
   ExclamationCircleOutlined,
   MinusOutlined,
 } from '@ant-design/icons'
-import { Tag } from 'antd'
+import { Tag, Tooltip } from 'antd'
 import { FC } from 'react'
 
 /**
@@ -63,5 +69,48 @@ export const KpiTrendTag: FC<{ trend: KpiTrend | null | undefined }> = ({
     <Tag icon={<MinusOutlined />} color="default">
       Stable
     </Tag>
+  )
+}
+
+/** The word a measurement's source tag shows: Manual, Provisional, Final or Corrected. */
+export const measurementSourceLabel = (
+  measurement: Pick<KpiMeasurementDto, 'source' | 'state'>,
+) => {
+  if (measurement.source === KpiMeasurementSource.Manual) return 'Manual'
+  if (measurement.source === KpiMeasurementSource.Corrected) return 'Corrected'
+  return measurement.state === KpiMeasurementState.Final
+    ? 'Final'
+    : 'Provisional'
+}
+
+/**
+ * How a measurement's value came about: entered by hand, computed by Wayd and
+ * still provisional or final, or computed and then corrected by a person.
+ */
+export const KpiMeasurementSourceTag: FC<{
+  measurement: Pick<KpiMeasurementDto, 'source' | 'state'>
+}> = ({ measurement }) => {
+  if (measurement.source === KpiMeasurementSource.Manual)
+    return (
+      <Tooltip title="Entered by hand.">
+        <Tag>Manual</Tag>
+      </Tooltip>
+    )
+  if (measurement.source === KpiMeasurementSource.Corrected)
+    return (
+      <Tooltip title="Computed by Wayd, then corrected by a person. Reset it to go back to the computed value.">
+        <Tag color="warning">Corrected</Tag>
+      </Tooltip>
+    )
+  if (measurement.state === KpiMeasurementState.Final)
+    return (
+      <Tooltip title="Computed by Wayd and settled. It changes only when someone recalculates it.">
+        <Tag color="success">Final</Tag>
+      </Tooltip>
+    )
+  return (
+    <Tooltip title="Computed by Wayd. It is computed again once the settle period has passed, then made final.">
+      <Tag color="processing">Provisional</Tag>
+    </Tooltip>
   )
 }

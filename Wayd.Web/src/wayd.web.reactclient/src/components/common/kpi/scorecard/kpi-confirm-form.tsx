@@ -11,6 +11,8 @@ export interface KpiConfirmFormProps {
   children: ReactNode
   okText: string
   danger?: boolean
+  /** Wider than the default for a dialog that lists what it changes. */
+  width?: number
   /** The change to make on OK; it throws on failure, as an unwrapped mutation does. */
   onConfirm: () => Promise<unknown>
   successMessage: string
@@ -29,6 +31,7 @@ const KpiConfirmForm = ({
   children,
   okText,
   danger = false,
+  width,
   onConfirm,
   successMessage,
   failureMessage,
@@ -64,6 +67,7 @@ const KpiConfirmForm = ({
       onCancel={handleCancel}
       keyboard={false}
       destroyOnHidden
+      width={width}
     >
       {children}
     </Modal>

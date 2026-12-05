@@ -4,8 +4,10 @@ import {
   GeneralSettingsDto,
   PagedResponseOfActivityLogDto,
   SchedulingSettingsDto,
+  KpiMetricsSettingsDto,
   SprintMetricsSettingsDto,
   UpdateGeneralSettingsRequest,
+  UpdateKpiMetricsSettingsRequest,
   UpdateProductTagSettingsRequest,
   UpdateSchedulingSettingsRequest,
   UpdateSprintMetricsSettingsRequest,
@@ -13,12 +15,15 @@ import {
 import {
   systemSettingsGetGeneralSettings,
   systemSettingsGetGeneralSettingsActivities,
+  systemSettingsGetKpiMetricsSettings,
+  systemSettingsGetKpiMetricsSettingsActivities,
   systemSettingsGetProductTagSettingsActivities,
   systemSettingsGetSchedulingSettings,
   systemSettingsGetSchedulingSettingsActivities,
   systemSettingsGetSprintMetricsSettings,
   systemSettingsGetSprintMetricsSettingsActivities,
   systemSettingsUpdateGeneralSettings,
+  systemSettingsUpdateKpiMetricsSettings,
   systemSettingsUpdateProductTagSettings,
   systemSettingsUpdateSchedulingSettings,
   systemSettingsUpdateSprintMetricsSettings,
@@ -34,6 +39,9 @@ export const SCHEDULING_SETTINGS_ACTIVITY_ID = 'system-settings-scheduling'
 /** The Activity tag id for the sprint metrics section. */
 export const SPRINT_METRICS_SETTINGS_ACTIVITY_ID =
   'system-settings-sprint-metrics'
+
+/** The Activity tag id for the KPI metrics section. */
+export const KPI_METRICS_SETTINGS_ACTIVITY_ID = 'system-settings-kpi-metrics'
 
 /** The Activity tag id for the product tags section. */
 export const PRODUCT_TAG_SETTINGS_ACTIVITY_ID = 'system-settings-product-tags'
@@ -219,6 +227,63 @@ export const systemSettingsApi = apiSlice.injectEndpoints({
         },
       ],
     }),
+    getKpiMetricsSettings: builder.query<KpiMetricsSettingsDto, void>({
+      queryFn: async () => {
+        try {
+          const data = await systemSettingsGetKpiMetricsSettings()
+          return { data }
+        } catch (error) {
+          console.error('API Error:', error)
+          return {
+            error:
+              error ?? new Error('Unknown error loading KPI metrics settings'),
+          }
+        }
+      },
+      providesTags: [{ type: QueryTags.SystemSettings, id: 'kpi-metrics' }],
+    }),
+    updateKpiMetricsSettings: builder.mutation<
+      void,
+      UpdateKpiMetricsSettingsRequest
+    >({
+      queryFn: async (request) => {
+        try {
+          await systemSettingsUpdateKpiMetricsSettings(request)
+          return { data: null as unknown as void }
+        } catch (error) {
+          console.error('API Error:', error)
+          return {
+            error:
+              error ?? new Error('Unknown error updating KPI metrics settings'),
+          }
+        }
+      },
+      invalidatesTags: [
+        { type: QueryTags.SystemSettings, id: 'kpi-metrics' },
+        { type: QueryTags.ActivityLog, id: KPI_METRICS_SETTINGS_ACTIVITY_ID },
+      ],
+    }),
+    // Takes the shared activity-log argument so useActivityLog can page it; the id is fixed.
+    getKpiMetricsSettingsActivities: builder.query<
+      PagedResponseOfActivityLogDto,
+      ActivityLogQueryArg
+    >({
+      queryFn: async ({ page, pageSize }) => {
+        try {
+          const data = await systemSettingsGetKpiMetricsSettingsActivities({
+            page: page,
+            pageSize: pageSize,
+          })
+          return { data }
+        } catch (error) {
+          console.error('API Error:', error)
+          return { error }
+        }
+      },
+      providesTags: [
+        { type: QueryTags.ActivityLog, id: KPI_METRICS_SETTINGS_ACTIVITY_ID },
+      ],
+    }),
     updateProductTagSettings: builder.mutation<
       void,
       UpdateProductTagSettingsRequest
@@ -273,6 +338,10 @@ export const {
   useUpdateSprintMetricsSettingsMutation,
   useGetSprintMetricsSettingsActivitiesQuery,
   useLazyGetSprintMetricsSettingsActivitiesQuery,
+  useGetKpiMetricsSettingsQuery,
+  useUpdateKpiMetricsSettingsMutation,
+  useGetKpiMetricsSettingsActivitiesQuery,
+  useLazyGetKpiMetricsSettingsActivitiesQuery,
   useGetSchedulingSettingsQuery,
   useUpdateSchedulingSettingsMutation,
   useGetSchedulingSettingsActivitiesQuery,

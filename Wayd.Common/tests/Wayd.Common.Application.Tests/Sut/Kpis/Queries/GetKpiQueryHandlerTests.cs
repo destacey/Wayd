@@ -16,7 +16,112 @@ public sealed class GetKpiQueryHandlerTests
     private readonly KpiTestHarness _harness = new();
     private readonly EmployeeFaker _employeeFaker = new();
 
-    private GetKpiQueryHandler CreateHandler() => new(_harness.Resolver(), _harness.DbContext);
+    private GetKpiQueryHandler CreateHandler() => new(_harness.Resolver(), _harness.DbContext, _harness.Snapshotter());
+
+    [Fact]
+    public async Task Handle_ShouldMarkAComputedValue_PossiblyStale_WhenItsDataChangedAfterItWasComputed()
+    {
+        // Arrange
+        var now = _harness.DateTimeProvider.Now;
+        var kpi = _harness.AddMetricKpi(new LocalDate(2026, 2, 16));
+        var stale = kpi.RecordComputedMeasurement(new LocalDate(2026, 11, 1), new KpiComputedValue(6, 4), KpiMeasurementState.Final, new LocalDate(2026, 11, 2), EventActor.System, now).Value;
+        var current = kpi.RecordComputedMeasurement(new LocalDate(2026, 11, 8), new KpiComputedValue(5, 4), KpiMeasurementState.Provisional, new LocalDate(2026, 11, 9), EventActor.System, now).Value;
+        var unknown = kpi.RecordComputedMeasurement(new LocalDate(2026, 11, 15), new KpiComputedValue(4, 4), KpiMeasurementState.Provisional, new LocalDate(2026, 11, 16), EventActor.System, now).Value;
+        _harness.Metric
+            .ChangedAt(new LocalDate(2026, 11, 1), now.Plus(Duration.FromHours(1)))
+            .ChangedAt(new LocalDate(2026, 11, 8), now.Minus(Duration.FromDays(1)));
+
+        // Act
+        var result = await CreateHandler().Handle(new GetKpiQuery(KpiTestHarness.Gadget.Key, _harness.SubjectId, kpi.Id), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        var byId = result.Value!.Measurements.ToDictionary(m => m.Id);
+        byId[stale.Id].DataChangedAt.Should().Be(now.Plus(Duration.FromHours(1)));
+        byId[stale.Id].PossiblyStale.Should().BeTrue();
+        byId[current.Id].DataChangedAt.Should().Be(now.Minus(Duration.FromDays(1)));
+        byId[current.Id].PossiblyStale.Should().BeFalse();
+        byId[unknown.Id].DataChangedAt.Should().BeNull();
+        byId[unknown.Id].PossiblyStale.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldNeverMarkACorrectedValue_PossiblyStale()
+    {
+        // Arrange
+        var now = _harness.DateTimeProvider.Now;
+        var kpi = _harness.AddMetricKpi(new LocalDate(2026, 2, 16));
+        var corrected = kpi.RecordComputedMeasurement(new LocalDate(2026, 11, 1), new KpiComputedValue(6, 4), KpiMeasurementState.Final, new LocalDate(2026, 11, 2), EventActor.System, now).Value;
+        kpi.CorrectMeasurement(corrected.Id, 5, "Two items mis-sized.", _harness.EmployeeId, EventActor.System, now);
+        _harness.Metric.ChangedAt(new LocalDate(2026, 11, 1), now.Plus(Duration.FromHours(1)));
+
+        // Act
+        var result = await CreateHandler().Handle(new GetKpiQuery(KpiTestHarness.Gadget.Key, _harness.SubjectId, kpi.Id), TestContext.Current.CancellationToken);
+
+        // Assert
+        var measurement = result.Value!.Measurements.Should().ContainSingle().Subject;
+        measurement.Source.Should().Be(KpiMeasurementSource.Corrected);
+        measurement.DataChangedAt.Should().Be(now.Plus(Duration.FromHours(1)));
+        measurement.PossiblyStale.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldShowNothingStale_WhenTheMetricAnswersForTheWrongNumberOfPeriods()
+    {
+        // Arrange
+        var now = _harness.DateTimeProvider.Now;
+        var kpi = _harness.AddMetricKpi(new LocalDate(2026, 2, 16));
+        kpi.RecordComputedMeasurement(new LocalDate(2026, 11, 1), new KpiComputedValue(6, 4), KpiMeasurementState.Final, new LocalDate(2026, 11, 2), EventActor.System, now);
+        kpi.RecordComputedMeasurement(new LocalDate(2026, 11, 8), new KpiComputedValue(5, 4), KpiMeasurementState.Provisional, new LocalDate(2026, 11, 9), EventActor.System, now);
+        _harness.Metric
+            .ChangedAt(new LocalDate(2026, 11, 1), now.Plus(Duration.FromHours(1)))
+            .ChangedAt(new LocalDate(2026, 11, 8), now.Plus(Duration.FromHours(1)));
+        _harness.Metric.AnswersOneShort = true;
+
+        // Act
+        var result = await CreateHandler().Handle(new GetKpiQuery(KpiTestHarness.Gadget.Key, _harness.SubjectId, kpi.Id), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Value!.Measurements.Should().HaveCount(2)
+            .And.OnlyContain(m => m.DataChangedAt == null && !m.PossiblyStale);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldStillReadTheKpi_WhenTheMetricCannotSayWhenItsDataChanged()
+    {
+        // Arrange
+        var now = _harness.DateTimeProvider.Now;
+        var kpi = _harness.AddMetricKpi(new LocalDate(2026, 2, 16));
+        kpi.RecordComputedMeasurement(new LocalDate(2026, 11, 1), new KpiComputedValue(6, 4), KpiMeasurementState.Final, new LocalDate(2026, 11, 2), EventActor.System, now);
+        _harness.Metric.ThrowsFor(_harness.SubjectId);
+
+        // Act
+        var result = await CreateHandler().Handle(new GetKpiQuery(KpiTestHarness.Gadget.Key, _harness.SubjectId, kpi.Id), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        var measurement = result.Value!.Measurements.Should().ContainSingle().Subject;
+        measurement.DataChangedAt.Should().BeNull();
+        measurement.PossiblyStale.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldNotAskTheMetric_AboutAValueEnteredByHand()
+    {
+        // Arrange
+        var now = _harness.DateTimeProvider.Now;
+        var kpi = _harness.AddMetricKpi(new LocalDate(2026, 2, 16));
+        kpi.AddMeasurement(KpiTestHarness.AsOf(7, new LocalDate(2026, 11, 1)), KpiTestHarness.Zone, EventActor.System, now);
+        _harness.Metric.ChangedAt(new LocalDate(2026, 11, 1), now.Plus(Duration.FromHours(1)));
+
+        // Act
+        var result = await CreateHandler().Handle(new GetKpiQuery(KpiTestHarness.Gadget.Key, _harness.SubjectId, kpi.Id), TestContext.Current.CancellationToken);
+
+        // Assert
+        var measurement = result.Value!.Measurements.Should().ContainSingle().Subject;
+        measurement.DataChangedAt.Should().BeNull();
+        measurement.PossiblyStale.Should().BeFalse();
+    }
 
     [Fact]
     public async Task Handle_ShouldListEveryMeasurementNewestFirst_NamingWhoTookIt()

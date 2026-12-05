@@ -20,7 +20,7 @@ The Administration area provides tools for configuring Wayd, managing users, con
 | **Demand Management** | Channels, Request Tags (with the `demand-management` flag) |
 | **PPM** | Expenditure Categories, Project Lifecycles, Scoring Models |
 | **Work Management** | Work Types, Work Processes |
-| **System** | General, Scheduling, Sprint Metrics, Feature Flags, Status Workflows, Connections, Imports, Background Jobs, Messaging |
+| **System** | General, Scheduling, Sprint Metrics, KPI Metrics (with the `kpis` flag), Feature Flags, Status Workflows, Connections, Imports, Background Jobs, Messaging |
 
 The menu shows only the pages your permissions open, and hides a group with none; the filter box above it narrows the list. On a phone or tablet the side menu is replaced by a bar at the top of the page naming where you are, such as **Access › Users**; select it to open the menu. Opening **Settings** takes you to the first page you can use.
 
@@ -303,6 +303,16 @@ Navigate to **Settings > System > Sprint Metrics** to set:
 The window is the same for every team, so their figures compare. It is read, not copied: changing it changes every team's figures the next time they are read.
 
 Every change is recorded in the page's **Activity** section, with who made it and the value before and after.
+
+### KPI Metrics
+
+Shown when the `kpis` feature flag is on. Navigate to **Settings > System > KPI Metrics** to set:
+
+- **Settle period (days)** — how many days after its snapshot day a value Wayd computed for a [metric-sourced KPI](../organizations/scorecards.mdx#values-wayd-computes) stays provisional before it is recalculated once, to take in data synced late, and made final (default 14; 2 to 90).
+
+The period is the same for every metric-sourced KPI and applies from the next snapshot run, which is hourly. Values already final stay final.
+
+Viewing the page needs `Permissions.SystemSettings.View`, and saving it `Permissions.SystemSettings.Update`. Every change is recorded in the page's **Activity** section, with who made it and the value before and after.
 
 ## Organization Settings
 

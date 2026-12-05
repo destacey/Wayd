@@ -9,6 +9,12 @@ const getOperatingModelAsOf = vi.fn()
 const addTeamOfTeamsMembership = vi.fn()
 const updateTeamOfTeamsMembership = vi.fn()
 const removeTeamOfTeamsMembership = vi.fn()
+const getTeamOfTeamsMemberships = vi.fn()
+const getTeamList = vi.fn()
+const getTeamOfTeamsList = vi.fn()
+const createTeam = vi.fn()
+const updateTeam = vi.fn()
+const getTeamById = vi.fn()
 
 vi.mock(import('@/src/services/api/teams'), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -16,6 +22,10 @@ vi.mock(import('@/src/services/api/teams'), async (importOriginal) => ({
   teamsGetOperatingModel: (...args: unknown[]) => getOperatingModel(...args),
   teamsGetOperatingModelAsOf: (...args: unknown[]) =>
     getOperatingModelAsOf(...args),
+  teamsGetList: (...args: unknown[]) => getTeamList(...args),
+  teamsCreate: (...args: unknown[]) => createTeam(...args),
+  teamsUpdate: (...args: unknown[]) => updateTeam(...args),
+  teamsGetById: (...args: unknown[]) => getTeamById(...args),
 }))
 
 vi.mock(
@@ -28,6 +38,9 @@ vi.mock(
       updateTeamOfTeamsMembership(...args),
     teamsOfTeamsRemoveTeamMembership: (...args: unknown[]) =>
       removeTeamOfTeamsMembership(...args),
+    teamsOfTeamsGetTeamMemberships: (...args: unknown[]) =>
+      getTeamOfTeamsMemberships(...args),
+    teamsOfTeamsGetList: (...args: unknown[]) => getTeamOfTeamsList(...args),
   }),
 )
 
@@ -45,6 +58,9 @@ const createStore = () =>
     middleware: (getDefault) => getDefault().concat(apiSlice.middleware),
   })
 
+/** Lets an invalidation's refetch start before the test counts calls. */
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
+
 describe('teamApi', () => {
   beforeEach(() => {
     getActiveSprint.mockReset()
@@ -53,6 +69,12 @@ describe('teamApi', () => {
     addTeamOfTeamsMembership.mockReset()
     updateTeamOfTeamsMembership.mockReset()
     removeTeamOfTeamsMembership.mockReset()
+    getTeamOfTeamsMemberships.mockReset().mockResolvedValue([])
+    getTeamList.mockReset().mockResolvedValue([])
+    getTeamOfTeamsList.mockReset().mockResolvedValue([])
+    createTeam.mockReset()
+    updateTeam.mockReset()
+    getTeamById.mockReset()
   })
 
   describe('getActiveSprint', () => {
@@ -285,5 +307,89 @@ describe('teamApi', () => {
       expect(result.data).toBeUndefined()
       expect(result.error).toEqual(failure)
     })
+
+    it.each([
+      ['refetches the memberships after a change', undefined, 1],
+      ['refetches nothing after a refusal', problem(422), 0],
+    ])('%s', async (_, failure, refetches) => {
+      // Arrange
+      if (failure) addTeamOfTeamsMembership.mockRejectedValue(failure)
+      else addTeamOfTeamsMembership.mockResolvedValue(undefined)
+      const store = createStore()
+      await store.dispatch(
+        teamApi.endpoints.getTeamOfTeamsMemberships.initiate({
+          teamId: 'team-1',
+        }),
+      )
+      getTeamOfTeamsMemberships.mockClear()
+
+      // Act
+      await store.dispatch(
+        teamApi.endpoints.createTeamMembership.initiate({
+          membership: {
+            teamId: 'team-1',
+            parentTeamId: 'parent-1',
+          } as Parameters<
+            typeof teamApi.endpoints.createTeamMembership.initiate
+          >[0]['membership'],
+          teamType: 'Team of Teams',
+        }),
+      )
+      await flush()
+
+      // Assert
+      expect(getTeamOfTeamsMemberships).toHaveBeenCalledTimes(refetches)
+    })
+  })
+
+  describe('team changes', () => {
+    type Store = ReturnType<typeof createStore>
+
+    it.each<[string, (store: Store) => PromiseLike<unknown>]>([
+      [
+        'created',
+        (store) => {
+          createTeam.mockResolvedValue({ id: 'team-2', key: 2 })
+          return store.dispatch(
+            teamApi.endpoints.createTeam.initiate({
+              type: 'Team',
+              name: 'Atlas',
+              code: 'ATL',
+            } as Parameters<typeof teamApi.endpoints.createTeam.initiate>[0]),
+          )
+        },
+      ],
+      [
+        'updated',
+        (store) => {
+          updateTeam.mockResolvedValue(undefined)
+          return store.dispatch(
+            teamApi.endpoints.updateTeam.initiate({
+              type: 'Team',
+              id: 'team-2',
+              key: 2,
+              name: 'Atlas',
+            } as Parameters<typeof teamApi.endpoints.updateTeam.initiate>[0]),
+          )
+        },
+      ],
+    ])(
+      'refetches the team list when a team is %s but reading it back is refused',
+      async (_, change) => {
+        // Arrange
+        getTeamById.mockRejectedValue(problem(403))
+        const store = createStore()
+        await store.dispatch(teamApi.endpoints.getTeams.initiate(false))
+        getTeamList.mockClear()
+
+        // Act
+        const result = await change(store)
+        await flush()
+
+        // Assert
+        expect(result).toHaveProperty('error')
+        expect(getTeamList).toHaveBeenCalledTimes(1)
+      },
+    )
   })
 })

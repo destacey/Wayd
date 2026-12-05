@@ -907,14 +907,15 @@ export const teamApi = apiSlice.injectEndpoints({
             ? await teamsGetById((await teamsCreate(request)).key)
             : await teamsOfTeamsGetById((await teamsOfTeamsCreate(request)).key)
         }),
-      invalidatesTags: unlessRefused([
+      // Not unlessRefused: a refused read after a saved create would skip the refresh.
+      invalidatesTags: [
         { type: QueryTags.Team, id: 'LIST-true' },
         { type: QueryTags.Team, id: 'LIST-false' },
         { type: QueryTags.TeamOptions, id: 'OPTIONS-true' },
         { type: QueryTags.TeamOptions, id: 'OPTIONS-false' },
         { type: QueryTags.TeamOptions, id: 'TEAM_OF_TEAMS-true' },
         { type: QueryTags.TeamOptions, id: 'TEAM_OF_TEAMS-false' },
-      ]),
+      ],
     }),
 
     updateTeam: builder.mutation<
@@ -929,7 +930,8 @@ export const teamApi = apiSlice.injectEndpoints({
                 teamsOfTeamsGetById(team.key),
               ),
         ),
-      invalidatesTags: unlessRefused((result, team) => [
+      // Not unlessRefused: a refused read after a saved update would skip the refresh.
+      invalidatesTags: (result, error, team) => [
         { type: QueryTags.Team, id: String(team.key) },
         { type: QueryTags.Team, id: 'LIST-true' },
         { type: QueryTags.Team, id: 'LIST-false' },
@@ -939,7 +941,7 @@ export const teamApi = apiSlice.injectEndpoints({
         { type: QueryTags.TeamOptions, id: 'TEAM_OF_TEAMS-false' },
         { type: QueryTags.ActivityLog, id: team.id },
         { type: QueryTags.ActivityLog, id: String(team.key) },
-      ]),
+      ],
     }),
 
     getTeamOperatingModelsForTeams: builder.query<

@@ -24,6 +24,13 @@ vi.mock('next/dynamic', () => {
   }
 })
 
+const mockUseGetEmployeeActivitiesQuery = vi.hoisted(() =>
+  vi.fn((_arg: unknown, _options: { skip: boolean }) => ({
+    currentData: undefined,
+    isLoading: false,
+  })),
+)
+
 // The page renders RecordLayout, which reads the section from the URL and
 // navigates with router.replace — so the route is the thing to assert on.
 let mockSearchParams = new URLSearchParams()
@@ -133,6 +140,15 @@ vi.mock('@/src/store/features/organizations/employee-api', () => ({
     data: [],
     isLoading: false,
   })),
+  useGetEmployeeActivitiesQuery: mockUseGetEmployeeActivitiesQuery,
+  useLazyGetEmployeeActivitiesQuery: () => [vi.fn()],
+}))
+
+vi.mock('@/src/components/common/activities', () => ({
+  ACTIVITY_LOG_PAGE_SIZE: 50,
+  ActivityLogExportButton: () => <button type="button">Export</button>,
+  ActivityLogTimeline: () => <div data-testid="activity-log-timeline" />,
+  useActivityLog: () => ({ timelineProps: {} }),
 }))
 
 vi.mock('@/src/store/features/organization/team-members-api', () => ({
@@ -253,5 +269,71 @@ describe('EmployeeDetailsPage', () => {
     expect(screen.getByText(employee.employeeNumber)).toBeInTheDocument()
     // ...and no Details section duplicates them in the rail beside it.
     expect(screen.queryByRole('tab', { name: /Details/ })).toBeNull()
+  })
+
+  it('loads the activity only once its section is open', async () => {
+    // Arrange
+    mockSearchParams = new URLSearchParams()
+    mockUseGetEmployeeActivitiesQuery.mockClear()
+    const params = Promise.resolve({ key: '42' }) as Promise<{
+      key: string
+    }> & {
+      status: string
+      value: { key: string }
+    }
+    params.status = 'fulfilled'
+    params.value = { key: '42' }
+
+    // Act
+    await act(async () =>
+      render(
+        <Suspense fallback={<div>Loading employee page</div>}>
+          <EmployeeDetailsPage params={params} />
+        </Suspense>,
+      ),
+    )
+
+    // Assert
+    expect(
+      await screen.findByRole('tab', { name: /Activity/ }),
+    ).toBeInTheDocument()
+    expect(screen.queryByTestId('activity-log-timeline')).toBeNull()
+    expect(mockUseGetEmployeeActivitiesQuery).toHaveBeenLastCalledWith(
+      expect.objectContaining({ idOrKey: employee.id }),
+      { skip: true },
+    )
+  })
+
+  it('renders the activity timeline and its export when the URL selects it', async () => {
+    // Arrange
+    mockSearchParams = new URLSearchParams('section=activities')
+    mockUseGetEmployeeActivitiesQuery.mockClear()
+    const params = Promise.resolve({ key: '42' }) as Promise<{
+      key: string
+    }> & {
+      status: string
+      value: { key: string }
+    }
+    params.status = 'fulfilled'
+    params.value = { key: '42' }
+
+    // Act
+    await act(async () =>
+      render(
+        <Suspense fallback={<div>Loading employee page</div>}>
+          <EmployeeDetailsPage params={params} />
+        </Suspense>,
+      ),
+    )
+
+    // Assert
+    expect(
+      await screen.findByTestId('activity-log-timeline'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Export' })).toBeInTheDocument()
+    expect(mockUseGetEmployeeActivitiesQuery).toHaveBeenLastCalledWith(
+      expect.objectContaining({ idOrKey: employee.id }),
+      { skip: false },
+    )
   })
 })

@@ -5,6 +5,7 @@ import {
   PokerRoundPublicationOutcome,
 } from '@/src/services/api/wayd.schemas'
 import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 import { useAddPokerRoundMutation } from '@/src/store/features/planning/poker-sessions-api'
 import {
   CheckCircleOutlined,
@@ -63,8 +64,8 @@ const SessionTimeline: FC<SessionTimelineProps> = ({
       })
       if (response.error) throw response.error
       setNewRoundLabel('')
-    } catch {
-      messageApi.error('Failed to add round.')
+    } catch (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to add round.'))
     }
   }
 

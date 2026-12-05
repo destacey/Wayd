@@ -27,6 +27,7 @@ import {
 } from '@/src/services/api/poker-sessions'
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
+import { fromApi, unlessRefused } from '../from-api'
 import {
   AddPokerRoundRequest,
   CreatePokerSessionRequest,
@@ -56,15 +57,8 @@ export const pokerSessionsApi = apiSlice.injectEndpoints({
       PokerSessionListDto[],
       PokerSessionStatus | undefined
     >({
-      queryFn: async (status) => {
-        try {
-          const data = await pokerSessionsGetList({ status: status })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (status) =>
+        fromApi(() => pokerSessionsGetList({ status: status })),
       providesTags: () => [{ type: QueryTags.PokerSession, id: 'LIST' }],
     }),
 
@@ -73,31 +67,19 @@ export const pokerSessionsApi = apiSlice.injectEndpoints({
       PokerSessionListDto[],
       { hostKind: PokerSessionHostKind; hostId: string }
     >({
-      queryFn: async ({ hostKind, hostId }) => {
-        try {
-          const data = await pokerSessionsGetList({
+      queryFn: ({ hostKind, hostId }) =>
+        fromApi(() =>
+          pokerSessionsGetList({
             hostKind: hostKind,
             hostId: hostId,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: () => [{ type: QueryTags.PokerSession, id: 'LIST' }],
     }),
 
     getPokerSession: builder.query<PokerSessionDetailsDto, string>({
-      queryFn: async (idOrKey: string) => {
-        try {
-          const data = await pokerSessionsGetSession(idOrKey)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (idOrKey: string) =>
+        fromApi(() => pokerSessionsGetSession(idOrKey)),
       providesTags: (result) => [
         { type: QueryTags.PokerSession, id: result?.key },
         { type: QueryTags.PokerSessionRound, id: result?.key },
@@ -108,139 +90,84 @@ export const pokerSessionsApi = apiSlice.injectEndpoints({
       ObjectIdAndKey,
       CreatePokerSessionRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await pokerSessionsCreate(request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [{ type: QueryTags.PokerSession, id: 'LIST' }],
+      queryFn: (request) => fromApi(() => pokerSessionsCreate(request)),
+      invalidatesTags: unlessRefused([
+        { type: QueryTags.PokerSession, id: 'LIST' },
+      ]),
     }),
 
     updatePokerSession: builder.mutation<
       void,
       { id: string; key: number; request: UpdatePokerSessionRequest }
     >({
-      queryFn: async ({ id, request }) => {
-        try {
-          const data = await pokerSessionsUpdate(id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+      queryFn: ({ id, request }) =>
+        fromApi(() => pokerSessionsUpdate(id, request)),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.PokerSession, id: 'LIST' },
         { type: QueryTags.PokerSession, id: arg.key },
         { type: QueryTags.PokerSessionRound, id: arg.key },
-      ],
+      ]),
     }),
 
     deletePokerSession: builder.mutation<void, string>({
-      queryFn: async (id) => {
-        try {
-          const data = await pokerSessionsDelete(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [{ type: QueryTags.PokerSession, id: 'LIST' }],
+      queryFn: (id) => fromApi(() => pokerSessionsDelete(id)),
+      invalidatesTags: unlessRefused([
+        { type: QueryTags.PokerSession, id: 'LIST' },
+      ]),
     }),
 
     completePokerSession: builder.mutation<void, { id: string; key: number }>({
-      queryFn: async ({ id }) => {
-        try {
-          const data = await pokerSessionsComplete(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+      queryFn: ({ id }) => fromApi(() => pokerSessionsComplete(id)),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.PokerSession, id: 'LIST' },
         { type: QueryTags.PokerSession, id: arg.key },
-      ],
+      ]),
     }),
 
     addPokerRound: builder.mutation<
       PokerRoundDto,
       { sessionId: string; sessionKey: number; request: AddPokerRoundRequest }
     >({
-      queryFn: async ({ sessionId, request }) => {
-        try {
-          const data = await pokerSessionsAddRound(sessionId, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+      queryFn: ({ sessionId, request }) =>
+        fromApi(() => pokerSessionsAddRound(sessionId, request)),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.PokerSession, id: arg.sessionKey },
         { type: QueryTags.PokerSessionRound, id: arg.sessionKey },
-      ],
+      ]),
     }),
 
     removePokerRound: builder.mutation<
       void,
       { sessionId: string; roundId: string; sessionKey: number }
     >({
-      queryFn: async ({ sessionId, roundId }) => {
-        try {
-          const data = await pokerSessionsRemoveRound(sessionId, roundId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+      queryFn: ({ sessionId, roundId }) =>
+        fromApi(() => pokerSessionsRemoveRound(sessionId, roundId)),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.PokerSession, id: arg.sessionKey },
         { type: QueryTags.PokerSessionRound, id: arg.sessionKey },
-      ],
+      ]),
     }),
 
     revealPokerRound: builder.mutation<
       void,
       { sessionId: string; roundId: string; sessionKey: number }
     >({
-      queryFn: async ({ sessionId, roundId }) => {
-        try {
-          const data = await pokerSessionsRevealRound(sessionId, roundId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+      queryFn: ({ sessionId, roundId }) =>
+        fromApi(() => pokerSessionsRevealRound(sessionId, roundId)),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.PokerSessionRound, id: arg.sessionKey },
-      ],
+      ]),
     }),
 
     resetPokerRound: builder.mutation<
       void,
       { sessionId: string; roundId: string; sessionKey: number }
     >({
-      queryFn: async ({ sessionId, roundId }) => {
-        try {
-          const data = await pokerSessionsResetRound(sessionId, roundId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+      queryFn: ({ sessionId, roundId }) =>
+        fromApi(() => pokerSessionsResetRound(sessionId, roundId)),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.PokerSessionRound, id: arg.sessionKey },
-      ],
+      ]),
     }),
 
     setPokerRoundConsensus: builder.mutation<
@@ -252,22 +179,11 @@ export const pokerSessionsApi = apiSlice.injectEndpoints({
         request: SetConsensusRequest
       }
     >({
-      queryFn: async ({ sessionId, roundId, request }) => {
-        try {
-          const data = await pokerSessionsSetConsensus(
-            sessionId,
-            roundId,
-            request,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+      queryFn: ({ sessionId, roundId, request }) =>
+        fromApi(() => pokerSessionsSetConsensus(sessionId, roundId, request)),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.PokerSessionRound, id: arg.sessionKey },
-      ],
+      ]),
     }),
 
     /**
@@ -279,25 +195,20 @@ export const pokerSessionsApi = apiSlice.injectEndpoints({
       PokerRoundDto[],
       { sessionId: string; sessionKey: number; roundId?: string }
     >({
-      queryFn: async ({ sessionId, roundId }) => {
-        try {
-          const data = roundId
+      queryFn: ({ sessionId, roundId }) =>
+        fromApi(async () =>
+          roundId
             ? [await pokerSessionsPublishRound(sessionId, roundId)]
-            : await pokerSessionsPublishRounds(sessionId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+            : await pokerSessionsPublishRounds(sessionId),
+        ),
       // A published round changes its request's estimate, and with it the
       // desk's unestimated count.
-      invalidatesTags: () => [
+      invalidatesTags: unlessRefused([
         QueryTags.PokerSessionRound,
         QueryTags.IntakeRequest,
         QueryTags.IntakeRequestEstimate,
         QueryTags.IntakeDesk,
-      ],
+      ]),
     }),
 
     submitPokerVote: builder.mutation<
@@ -309,40 +220,22 @@ export const pokerSessionsApi = apiSlice.injectEndpoints({
         request: SubmitVoteRequest
       }
     >({
-      queryFn: async ({ sessionId, roundId, request }) => {
-        try {
-          const data = await pokerSessionsSubmitVote(
-            sessionId,
-            roundId,
-            request,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+      queryFn: ({ sessionId, roundId, request }) =>
+        fromApi(() => pokerSessionsSubmitVote(sessionId, roundId, request)),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.PokerSessionRound, id: arg.sessionKey },
-      ],
+      ]),
     }),
 
     withdrawPokerVote: builder.mutation<
       void,
       { sessionId: string; roundId: string; sessionKey: number }
     >({
-      queryFn: async ({ sessionId, roundId }) => {
-        try {
-          const data = await pokerSessionsWithdrawVote(sessionId, roundId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+      queryFn: ({ sessionId, roundId }) =>
+        fromApi(() => pokerSessionsWithdrawVote(sessionId, roundId)),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.PokerSessionRound, id: arg.sessionKey },
-      ],
+      ]),
     }),
 
     updatePokerRoundLabel: builder.mutation<
@@ -354,22 +247,13 @@ export const pokerSessionsApi = apiSlice.injectEndpoints({
         request: UpdatePokerRoundLabelRequest
       }
     >({
-      queryFn: async ({ sessionId, roundId, request }) => {
-        try {
-          const data = await pokerSessionsUpdateRoundLabel(
-            sessionId,
-            roundId,
-            request,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+      queryFn: ({ sessionId, roundId, request }) =>
+        fromApi(() =>
+          pokerSessionsUpdateRoundLabel(sessionId, roundId, request),
+        ),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.PokerSessionRound, id: arg.sessionKey },
-      ],
+      ]),
     }),
 
     updatePokerRoundDescription: builder.mutation<
@@ -381,22 +265,13 @@ export const pokerSessionsApi = apiSlice.injectEndpoints({
         request: UpdatePokerRoundDescriptionRequest
       }
     >({
-      queryFn: async ({ sessionId, roundId, request }) => {
-        try {
-          const data = await pokerSessionsUpdateRoundDescription(
-            sessionId,
-            roundId,
-            request,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+      queryFn: ({ sessionId, roundId, request }) =>
+        fromApi(() =>
+          pokerSessionsUpdateRoundDescription(sessionId, roundId, request),
+        ),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.PokerSessionRound, id: arg.sessionKey },
-      ],
+      ]),
     }),
 
     focusPokerRound: builder.mutation<
@@ -408,17 +283,12 @@ export const pokerSessionsApi = apiSlice.injectEndpoints({
         roundId: string | undefined
       }
     >({
-      queryFn: async ({ sessionId, roundId }) => {
-        try {
-          const data = await pokerSessionsFocusRound(sessionId, {
+      queryFn: ({ sessionId, roundId }) =>
+        fromApi(() =>
+          pokerSessionsFocusRound(sessionId, {
             roundId,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       // The facilitator's own screen moves at once. The refetch that follows
       // settles it against any older read of the session still in flight,
       // which would otherwise put the previous round back.
@@ -438,27 +308,17 @@ export const pokerSessionsApi = apiSlice.injectEndpoints({
           patches.forEach((patch) => patch.undo())
         }
       },
-      invalidatesTags: (result, error, arg) => [
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.PokerSessionRound, id: arg.sessionKey },
-      ],
+      ]),
     }),
 
     getPokerSessionInvitedTeamMembers: builder.query<
       EmployeeNavigationDto[],
       { sessionId: string; teamId: string }
     >({
-      queryFn: async ({ sessionId, teamId }) => {
-        try {
-          const data = await pokerSessionsGetInvitedTeamMembers(
-            sessionId,
-            teamId,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ sessionId, teamId }) =>
+        fromApi(() => pokerSessionsGetInvitedTeamMembers(sessionId, teamId)),
       // The session mutations invalidate this tag, so a changed invite refetches.
       providesTags: () => [{ type: QueryTags.PokerSession, id: 'LIST' }],
     }),
@@ -467,104 +327,77 @@ export const pokerSessionsApi = apiSlice.injectEndpoints({
       void,
       { id: string; key: number; visibility: Visibility }
     >({
-      queryFn: async ({ id, visibility }) => {
-        try {
-          const data = await pokerSessionsSetVisibility(id, {
+      queryFn: ({ id, visibility }) =>
+        fromApi(() =>
+          pokerSessionsSetVisibility(id, {
             visibility,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+          }),
+        ),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.PokerSession, id: 'LIST' },
         { type: QueryTags.PokerSession, id: arg.key },
-      ],
+      ]),
     }),
 
     setPokerSessionFacilitators: builder.mutation<
       void,
       { id: string; key: number; employeeIds: string[] }
     >({
-      queryFn: async ({ id, employeeIds }) => {
-        try {
-          const data = await pokerSessionsSetFacilitators(id, {
+      queryFn: ({ id, employeeIds }) =>
+        fromApi(() =>
+          pokerSessionsSetFacilitators(id, {
             employeeIds,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+          }),
+        ),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.PokerSession, id: 'LIST' },
         { type: QueryTags.PokerSession, id: arg.key },
-      ],
+      ]),
     }),
 
     setPokerSessionInvitees: builder.mutation<
       void,
       { id: string; key: number; employeeIds: string[]; teamIds: string[] }
     >({
-      queryFn: async ({ id, employeeIds, teamIds }) => {
-        try {
-          const data = await pokerSessionsSetInvitees(id, {
+      queryFn: ({ id, employeeIds, teamIds }) =>
+        fromApi(() =>
+          pokerSessionsSetInvitees(id, {
             employeeIds,
             teamIds,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+          }),
+        ),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.PokerSession, id: 'LIST' },
         { type: QueryTags.PokerSession, id: arg.key },
-      ],
+      ]),
     }),
 
     joinPokerSession: builder.mutation<
       PokerSessionMemberDto,
       { id: string; key: number; isVoting?: boolean }
     >({
-      queryFn: async ({ id, isVoting = true }) => {
-        try {
-          const data = await pokerSessionsJoin(id, { isVoting })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+      queryFn: ({ id, isVoting = true }) =>
+        fromApi(() => pokerSessionsJoin(id, { isVoting })),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.PokerSession, id: 'LIST' },
         { type: QueryTags.PokerSession, id: arg.key },
-      ],
+      ]),
     }),
 
     setPokerSessionVoting: builder.mutation<
       PokerSessionMemberDto,
       { id: string; key: number; isVoting: boolean }
     >({
-      queryFn: async ({ id, isVoting }) => {
-        try {
-          const data = await pokerSessionsSetVoting(id, {
+      queryFn: ({ id, isVoting }) =>
+        fromApi(() =>
+          pokerSessionsSetVoting(id, {
             isVoting,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+          }),
+        ),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.PokerSession, id: 'LIST' },
         { type: QueryTags.PokerSession, id: arg.key },
-      ],
+      ]),
     }),
   }),
 })

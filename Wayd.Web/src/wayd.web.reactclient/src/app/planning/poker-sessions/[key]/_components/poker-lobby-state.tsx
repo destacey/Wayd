@@ -1,6 +1,7 @@
 'use client'
 
 import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 import { useAddPokerRoundMutation } from '@/src/store/features/planning/poker-sessions-api'
 import { PlusOutlined } from '@ant-design/icons'
 import { Button, Flex, Input, Typography } from 'antd'
@@ -35,8 +36,8 @@ const PokerLobbyState: FC<PokerLobbyStateProps> = ({
       })
       if (response.error) throw response.error
       setLabel('')
-    } catch {
-      messageApi.error('Failed to add round.')
+    } catch (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to add round.'))
     }
   }
 

@@ -2,6 +2,7 @@
 
 import { PokerRoundDto } from '@/src/services/api/wayd.schemas'
 import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 import { useUpdatePokerRoundLabelMutation } from '@/src/store/features/planning/poker-sessions-api'
 import EntityLink from '@/src/components/common/entity-link'
 import RecordKey from '@/src/components/common/record-key'
@@ -48,8 +49,8 @@ const RoundLabelHeader: FC<RoundLabelHeaderProps> = ({
         request: { label: label || undefined },
       })
       if (response.error) throw response.error
-    } catch {
-      messageApi.error('Failed to update round label.')
+    } catch (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to update round label.'))
     }
   }
 

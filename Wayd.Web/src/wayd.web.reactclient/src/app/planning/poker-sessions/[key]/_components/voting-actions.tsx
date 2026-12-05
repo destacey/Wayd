@@ -2,6 +2,7 @@
 
 import { PokerRoundDto } from '@/src/services/api/wayd.schemas'
 import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 import {
   useRevealPokerRoundMutation,
   useResetPokerRoundMutation,
@@ -48,8 +49,8 @@ const VotingActions: FC<VotingActionsProps> = ({
         sessionKey,
       })
       if (response.error) throw response.error
-    } catch {
-      messageApi.error('Failed to reveal votes.')
+    } catch (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to reveal votes.'))
     }
   }
 
@@ -61,8 +62,8 @@ const VotingActions: FC<VotingActionsProps> = ({
         sessionKey,
       })
       if (response.error) throw response.error
-    } catch {
-      messageApi.error('Failed to reset round.')
+    } catch (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to reset round.'))
     }
   }
 
@@ -77,8 +78,8 @@ const VotingActions: FC<VotingActionsProps> = ({
       if (response.error) throw response.error
       messageApi.success('Consensus set.')
       onConsensusSet?.()
-    } catch {
-      messageApi.error('Failed to set consensus.')
+    } catch (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to set consensus.'))
     }
   }
 

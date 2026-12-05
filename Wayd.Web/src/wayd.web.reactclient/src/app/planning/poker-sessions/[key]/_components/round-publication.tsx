@@ -6,7 +6,7 @@ import {
   PokerRoundPublicationOutcome,
 } from '@/src/services/api/wayd.schemas'
 import { usePublishPokerRoundsMutation } from '@/src/store/features/planning/poker-sessions-api'
-import { toApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 import { Alert, Button, Flex, Tag, Typography } from 'antd'
 import dayjs from 'dayjs'
 import { FC } from 'react'
@@ -71,7 +71,7 @@ const RoundPublication: FC<RoundPublicationProps> = ({
       }
     } catch (error) {
       messageApi.error(
-        toApiError(error).detail ?? 'Failed to publish the estimate.',
+        apiErrorMessage(error, 'Failed to publish the estimate.'),
       )
     }
   }

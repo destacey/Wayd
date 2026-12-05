@@ -1,6 +1,7 @@
 import type { Mock } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ApiResponseError } from '@/src/services/api-fetch'
 import {
   PokerRoundDto,
   PokerRoundPublicationOutcome,
@@ -92,6 +93,38 @@ describe('RoundPublication', () => {
     expect(mockMessage.success).toHaveBeenCalledWith(
       'Request 42 is estimated at M.',
     )
+  })
+
+  it.each([
+    [
+      'a 409 shows its detail',
+      {
+        kind: 'api-response',
+        status: 409,
+        url: '/api/planning/poker-sessions/session-1/publish',
+        headers: {},
+        detail: 'The round was reopened before it could be published.',
+      } satisfies ApiResponseError,
+      'The round was reopened before it could be published.',
+    ],
+    [
+      "a network failure shows the component's message",
+      new TypeError('Failed to fetch'),
+      'Failed to publish the estimate.',
+    ],
+  ])('reports a failed publish: %s', async (_, error, shown) => {
+    // Arrange
+    mockPublish.mockReturnValue({ unwrap: () => Promise.reject(error) })
+    render(<RoundPublication {...props} round={round()} />)
+
+    // Act
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Publish to request 42' }),
+    )
+
+    // Assert
+    expect(mockMessage.error).toHaveBeenCalledWith(shown)
+    expect(mockMessage.success).not.toHaveBeenCalled()
   })
 
   it('warns with the reason when the request’s desk refuses the estimate', async () => {

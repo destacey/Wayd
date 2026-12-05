@@ -11,6 +11,7 @@ import {
 import EditPokerSessionForm from '@/src/app/planning/poker-sessions/[key]/_components/edit-poker-session-form'
 import useAuth from '@/src/components/contexts/auth'
 import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 import { Button } from 'antd'
 import { authorizePage, requireFeatureFlag } from '@/src/components/hoc'
 import { ControlItemSwitch } from '@/src/components/common/control-items-menu'
@@ -88,8 +89,8 @@ const PokerSessionsPage = () => {
       })
       if (response.error) throw response.error
       messageApi.success('Session completed.')
-    } catch {
-      messageApi.error('Failed to complete session.')
+    } catch (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to complete session.'))
     }
   }
 

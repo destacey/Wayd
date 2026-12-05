@@ -7,7 +7,6 @@ import {
   EstimationScaleDto,
   Visibility,
 } from '@/src/services/api/wayd.schemas'
-import { toApiError, toFormErrors } from '@/src/utils'
 import { useMessage } from '@/src/components/contexts/messaging'
 import useTheme from '@/src/components/contexts/theme'
 import { useCreatePokerSessionMutation } from '@/src/store/features/planning/poker-sessions-api'
@@ -92,41 +91,26 @@ const CreatePokerSessionForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<CreatePokerSessionFormValues>({
-      onSubmit: async (values: CreatePokerSessionFormValues, form) => {
-        try {
-          const request: CreatePokerSessionRequest = {
-            name: values.name,
-            estimationScaleId: values.estimationScaleId,
-            visibility: values.visibility,
-            // The creator is always the first facilitator.
-            facilitatorIds: (values.facilitatorIds ?? []).filter(
-              (id) => id !== currentEmployeeId,
-            ),
-            ...(values.visibility === Visibility.Private && {
-              invitedEmployeeIds: values.invitedEmployeeIds ?? [],
-              invitedTeamIds: values.invitedTeamIds ?? [],
-            }),
-          }
-          const response = await createPokerSession(request)
-          if (response.error) {
-            throw response.error
-          }
-          messageApi.success('Successfully created poker session.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while creating the poker session. Please try again.',
-            )
-            console.error(error)
-          }
-          return false
+      onSubmit: async (values: CreatePokerSessionFormValues) => {
+        const request: CreatePokerSessionRequest = {
+          name: values.name,
+          estimationScaleId: values.estimationScaleId,
+          visibility: values.visibility,
+          // The creator is always the first facilitator.
+          facilitatorIds: (values.facilitatorIds ?? []).filter(
+            (id) => id !== currentEmployeeId,
+          ),
+          ...(values.visibility === Visibility.Private && {
+            invitedEmployeeIds: values.invitedEmployeeIds ?? [],
+            invitedTeamIds: values.invitedTeamIds ?? [],
+          }),
         }
+        const response = await createPokerSession(request)
+        if (response.error) {
+          throw response.error
+        }
+        messageApi.success('Successfully created poker session.')
+        return true
       },
       onComplete: onFormCreate,
       onCancel: onFormCancel,

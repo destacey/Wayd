@@ -2,6 +2,7 @@
 
 import { PokerRoundDto } from '@/src/services/api/wayd.schemas'
 import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 import { useResetPokerRoundMutation } from '@/src/store/features/planning/poker-sessions-api'
 import { Button, Flex, Tag, Typography } from 'antd'
 import { FC } from 'react'
@@ -48,8 +49,8 @@ const PokerReviewView: FC<PokerReviewViewProps> = ({
         sessionKey,
       })
       if (response.error) throw response.error
-    } catch {
-      messageApi.error('Failed to reset round.')
+    } catch (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to reset round.'))
     }
   }
 

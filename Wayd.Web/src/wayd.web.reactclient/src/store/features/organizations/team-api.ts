@@ -22,6 +22,7 @@ import {
   SetTeamOfTeamsOperatingModelRequest,
   UpdateTeamOfTeamsOperatingModelRequest,
   TeamOfTeamsOperatingModelDetailsDto,
+  ObjectIdAndKey,
 } from '@/src/services/api/wayd.schemas'
 import {
   CreateTeamFormValues,
@@ -893,45 +894,39 @@ export const teamApi = apiSlice.injectEndpoints({
       ],
     }),
 
-    createTeam: builder.mutation<
-      TeamDetailsDto | TeamOfTeamsDetailsDto,
-      CreateTeamFormValues
-    >({
+    // Returns only what the write returns: reading the team back could fail
+    // after the save, and would then report a saved team as a failure.
+    createTeam: builder.mutation<ObjectIdAndKey, CreateTeamFormValues>({
       queryFn: (newTeam) =>
-        fromApi(async () => {
+        fromApi(() => {
           const request = {
             ...newTeam,
             activeDate: toCalendarDate(newTeam.activeDate),
           }
           return newTeam.type === 'Team'
-            ? await teamsGetById((await teamsCreate(request)).key)
-            : await teamsOfTeamsGetById((await teamsOfTeamsCreate(request)).key)
+            ? teamsCreate(request)
+            : teamsOfTeamsCreate(request)
         }),
-      // Not unlessRefused: a refused read after a saved create would skip the refresh.
-      invalidatesTags: [
+      invalidatesTags: unlessRefused([
         { type: QueryTags.Team, id: 'LIST-true' },
         { type: QueryTags.Team, id: 'LIST-false' },
         { type: QueryTags.TeamOptions, id: 'OPTIONS-true' },
         { type: QueryTags.TeamOptions, id: 'OPTIONS-false' },
         { type: QueryTags.TeamOptions, id: 'TEAM_OF_TEAMS-true' },
         { type: QueryTags.TeamOptions, id: 'TEAM_OF_TEAMS-false' },
-      ],
+      ]),
     }),
 
-    updateTeam: builder.mutation<
-      TeamDetailsDto | TeamOfTeamsDetailsDto,
-      EditTeamFormValues
-    >({
+    // The details page refetches through the Team tag; reading the team back
+    // here could fail after the save and report a saved team as a failure.
+    updateTeam: builder.mutation<null, EditTeamFormValues>({
       queryFn: (team) =>
         fromApi(() =>
           team.type === 'Team'
-            ? teamsUpdate(team.id, team).then(() => teamsGetById(team.key))
-            : teamsOfTeamsUpdate(team.id, team).then(() =>
-                teamsOfTeamsGetById(team.key),
-              ),
+            ? teamsUpdate(team.id, team)
+            : teamsOfTeamsUpdate(team.id, team),
         ),
-      // Not unlessRefused: a refused read after a saved update would skip the refresh.
-      invalidatesTags: (result, error, team) => [
+      invalidatesTags: unlessRefused((result, team) => [
         { type: QueryTags.Team, id: String(team.key) },
         { type: QueryTags.Team, id: 'LIST-true' },
         { type: QueryTags.Team, id: 'LIST-false' },
@@ -941,7 +936,7 @@ export const teamApi = apiSlice.injectEndpoints({
         { type: QueryTags.TeamOptions, id: 'TEAM_OF_TEAMS-false' },
         { type: QueryTags.ActivityLog, id: team.id },
         { type: QueryTags.ActivityLog, id: String(team.key) },
-      ],
+      ]),
     }),
 
     getTeamOperatingModelsForTeams: builder.query<

@@ -8,7 +8,6 @@ import {
 } from '@/src/store/features/ppm/expenditure-categories-api'
 import { Modal, Space } from 'antd'
 import { useConfirmModal } from '@/src/hooks'
-import { isApiError, type ApiError } from '@/src/utils'
 
 export enum ExpenditureCategoryStateAction {
   Activate = 'Activate',
@@ -44,31 +43,19 @@ const ChangeExpenditureCategoryStateForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        let response = null
-        if (stateAction === ExpenditureCategoryStateAction.Activate) {
-          response = await activateExpenditureCategoryMutation(expenditureCategory.id)
-        } else if (stateAction === ExpenditureCategoryStateAction.Archive) {
-          response = await archiveExpenditureCategoryMutation(expenditureCategory.id)
-        }
-
-        if (response?.error) {
-          throw response.error
-        }
-
-        messageApi.success(
-          `Successfully ${stateAction}d expenditure category.`,
-        )
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          apiError.detail ??
-            `An unexpected error occurred while ${gerund} the expenditure category.`,
-        )
-        console.log(error)
-        return false
+      let response = null
+      if (stateAction === ExpenditureCategoryStateAction.Activate) {
+        response = await activateExpenditureCategoryMutation(expenditureCategory.id)
+      } else if (stateAction === ExpenditureCategoryStateAction.Archive) {
+        response = await archiveExpenditureCategoryMutation(expenditureCategory.id)
       }
+
+      if (response?.error) throw response.error
+
+      messageApi.success(
+        `Successfully ${stateAction}d expenditure category.`,
+      )
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

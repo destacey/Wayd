@@ -147,8 +147,9 @@ describe('workProcessApi', () => {
       else deactivateWorkProcess.mockResolvedValue(null)
       getWorkProcess.mockResolvedValue(workProcess)
       const store = createStore()
+      // The page reads it by key; the change names it by id.
       await store.dispatch(
-        workProcessApi.endpoints.getWorkProcess.initiate('wp-1'),
+        workProcessApi.endpoints.getWorkProcess.initiate('7'),
       )
       getWorkProcess.mockClear()
 

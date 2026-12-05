@@ -52,8 +52,10 @@ export const workProcessApi = apiSlice.injectEndpoints({
       // process that no longer exists.
       queryFn: (idOrKey: string) =>
         fromApi(() => workProcessesGet(idOrKey).catch(nullWhenNotFound)),
+      // Read by key, but changed by id: both tags let a change refresh it.
       providesTags: (result, error, arg) => [
-        { type: QueryTags.WorkProcess, id: arg }, // typically arg is the key
+        { type: QueryTags.WorkProcess, id: arg },
+        ...(result ? [{ type: QueryTags.WorkProcess, id: result.id }] : []),
       ],
     }),
     changeWorkProcessIsActive: builder.mutation<

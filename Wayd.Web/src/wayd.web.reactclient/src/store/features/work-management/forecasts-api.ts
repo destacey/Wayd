@@ -8,6 +8,7 @@ import {
 } from '@/src/services/api/wayd.schemas'
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
+import { fromApi } from '../from-api'
 
 /** Per-request forecast choices; omitted ones take the API's defaults. */
 export interface ForecastOptionsRequest {
@@ -54,9 +55,9 @@ export const forecastsApi = apiSlice.injectEndpoints({
       GetWorkItemForecastRequest
     >({
       keepUnusedDataFor: FORECAST_CACHE_SECONDS,
-      queryFn: async (request) => {
-        try {
-          const data = await workspacesGetWorkItemForecast(
+      queryFn: (request) =>
+        fromApi(() =>
+          workspacesGetWorkItemForecast(
             request.workspaceIdOrKey,
             request.workItemKey,
             {
@@ -65,13 +66,8 @@ export const forecastsApi = apiSlice.injectEndpoints({
               ignoreDependencies: request.ignoreDependencies,
               startedWorkFirst: request.startedWorkFirst,
             },
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          ),
+        ),
       providesTags: (result, error, arg) => [
         {
           type: QueryTags.Forecast,
@@ -84,9 +80,9 @@ export const forecastsApi = apiSlice.injectEndpoints({
       GetObjectiveForecastRequest
     >({
       keepUnusedDataFor: FORECAST_CACHE_SECONDS,
-      queryFn: async (request) => {
-        try {
-          const data = await planningIntervalsGetObjectiveForecast(
+      queryFn: (request) =>
+        fromApi(() =>
+          planningIntervalsGetObjectiveForecast(
             request.planningIntervalIdOrKey,
             request.objectiveIdOrKey,
             {
@@ -95,13 +91,8 @@ export const forecastsApi = apiSlice.injectEndpoints({
               ignoreDependencies: request.ignoreDependencies,
               startedWorkFirst: request.startedWorkFirst,
             },
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          ),
+        ),
       providesTags: (result, error, arg) => [
         {
           type: QueryTags.Forecast,
@@ -114,23 +105,15 @@ export const forecastsApi = apiSlice.injectEndpoints({
       GetProjectForecastRequest
     >({
       keepUnusedDataFor: FORECAST_CACHE_SECONDS,
-      queryFn: async (request) => {
-        try {
-          const data = await projectsGetProjectForecast(
-            request.projectIdOrKey,
-            {
-              targetDate: request.targetDate,
-              lookbackDays: request.lookbackDays,
-              ignoreDependencies: request.ignoreDependencies,
-              startedWorkFirst: request.startedWorkFirst,
-            },
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (request) =>
+        fromApi(() =>
+          projectsGetProjectForecast(request.projectIdOrKey, {
+            targetDate: request.targetDate,
+            lookbackDays: request.lookbackDays,
+            ignoreDependencies: request.ignoreDependencies,
+            startedWorkFirst: request.startedWorkFirst,
+          }),
+        ),
       providesTags: (result, error, arg) => [
         {
           type: QueryTags.Forecast,
@@ -143,24 +126,14 @@ export const forecastsApi = apiSlice.injectEndpoints({
       GetTeamThroughputForecastRequest
     >({
       keepUnusedDataFor: FORECAST_CACHE_SECONDS,
-      queryFn: async ({
-        teamIdOrCode,
-        targetDate,
-        lookbackDays,
-        startedWorkFirst,
-      }) => {
-        try {
-          const data = await teamsGetTeamThroughputForecast(teamIdOrCode, {
+      queryFn: ({ teamIdOrCode, targetDate, lookbackDays, startedWorkFirst }) =>
+        fromApi(() =>
+          teamsGetTeamThroughputForecast(teamIdOrCode, {
             targetDate: targetDate,
             lookbackDays: lookbackDays,
             startedWorkFirst: startedWorkFirst,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: (result, error, arg) => [
         {
           type: QueryTags.Forecast,

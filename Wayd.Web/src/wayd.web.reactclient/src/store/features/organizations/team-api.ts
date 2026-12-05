@@ -31,8 +31,7 @@ import {
 } from '@/src/app/organizations/types'
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
-import { fromApi, unlessRefused } from '../from-api'
-import { toApiResponseError } from '@/src/utils/problem-details'
+import { fromApi, nullWhenNotFound, unlessRefused } from '../from-api'
 import {
   teamsAddTeamMembership,
   teamsCreate,
@@ -156,15 +155,6 @@ const operatingModelDependentTags = [
   QueryTags.SprintMetrics,
   QueryTags.PlanningIntervalIterationMetrics,
 ] as const
-
-/**
- * A `.catch` for a read whose 404 means the record does not exist rather than
- * a failure: resolves to null, and rethrows anything else.
- */
-const nullWhenNotFound = (error: unknown): null => {
-  if (toApiResponseError(error)?.status === 404) return null
-  throw error
-}
 
 export const teamApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({

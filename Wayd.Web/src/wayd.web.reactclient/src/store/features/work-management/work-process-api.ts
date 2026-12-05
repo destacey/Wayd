@@ -14,6 +14,7 @@ import {
 } from '@/src/services/api/wayd.schemas'
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
+import { fromApi, nullWhenNotFound, unlessRefused } from '../from-api'
 
 // function providesList<R extends { id: string | number }[], T extends string>(
 //   resultsWithIds: R | undefined,
@@ -35,15 +36,8 @@ export interface ChangeWorkProcessIsActiveMutationRequest {
 export const workProcessApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getWorkProcesses: builder.query<WorkProcessListDto[], boolean>({
-      queryFn: async (includeInactive) => {
-        try {
-          const data = await workProcessesGetList({ includeInactive })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (includeInactive) =>
+        fromApi(() => workProcessesGetList({ includeInactive })),
       // TODO: why is the id on the model optional
       //providesTags: (result, error, arg) => providesList(result, QueryTags.WorkProcess),
       providesTags: (result) => [
@@ -53,21 +47,11 @@ export const workProcessApi = apiSlice.injectEndpoints({
       ],
     }),
     getWorkProcess: builder.query<WorkProcessDto | null, string>({
-      queryFn: async (idOrKey: string) => {
-        try {
-          const data = await workProcessesGet(idOrKey)
-          return { data }
-        } catch (error: any) {
-          // Return null for 404 so callers can render their own empty/not-found
-          // state without polluting the console. Happens when an AzDO connection
-          // still references a Wayd.Work.WorkProcess that no longer exists.
-          if (error?.status === 404) {
-            return { data: null }
-          }
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      // A 404 reads as null so callers render their own not-found state. It
+      // happens when an Azure DevOps connection still references a work
+      // process that no longer exists.
+      queryFn: (idOrKey: string) =>
+        fromApi(() => workProcessesGet(idOrKey).catch(nullWhenNotFound)),
       providesTags: (result, error, arg) => [
         { type: QueryTags.WorkProcess, id: arg }, // typically arg is the key
       ],
@@ -76,36 +60,22 @@ export const workProcessApi = apiSlice.injectEndpoints({
       null,
       ChangeWorkProcessIsActiveMutationRequest
     >({
-      queryFn: async ({ id, isActive }) => {
-        try {
-          if (isActive) {
-            await workProcessesActivate(id)
-          } else {
-            await workProcessesDeactivate(id)
-          }
-          return { data: null }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [{ type: QueryTags.WorkProcess, id: arg.id }]
-      },
+      queryFn: ({ id, isActive }) =>
+        fromApi(() =>
+          isActive ? workProcessesActivate(id) : workProcessesDeactivate(id),
+        ),
+      invalidatesTags: unlessRefused((result, arg) => [
+        { type: QueryTags.WorkProcess, id: arg.id },
+      ]),
     }),
     getWorkProcessSchemes: builder.query<WorkProcessSchemeDto[], string>({
-      queryFn: async (workProcessId: string) => {
-        try {
+      queryFn: (workProcessId: string) =>
+        fromApi(async () => {
           const data = await workProcessesGetSchemes(workProcessId)
-
-          data.sort((a, b) => a.workType.name.localeCompare(b.workType.name))
-
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          return data.sort((a, b) =>
+            a.workType.name.localeCompare(b.workType.name),
+          )
+        }),
       providesTags: (result, error, arg) => [
         { type: QueryTags.WorkProcessScheme, id: arg },
         ...(result?.map(({ id }) => ({
@@ -119,18 +89,13 @@ export const workProcessApi = apiSlice.injectEndpoints({
       PagedResponseOfActivityLogDto,
       { idOrKey: string | number; page?: number; pageSize?: number }
     >({
-      queryFn: async ({ idOrKey, page, pageSize }) => {
-        try {
-          const data = await workProcessesGetActivities(String(idOrKey), {
+      queryFn: ({ idOrKey, page, pageSize }) =>
+        fromApi(() =>
+          workProcessesGetActivities(String(idOrKey), {
             page: page,
             pageSize: pageSize,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: (result, error, { idOrKey }) => [
         { type: QueryTags.ActivityLog, id: String(idOrKey) },
       ],

@@ -50,6 +50,19 @@ export const fromApi = async <T>(
 }
 
 /**
+ * A `.catch` for a read whose 404 means the record does not exist rather than
+ * a failure: resolves to null, and rethrows anything else.
+ *
+ * ```ts
+ * queryFn: (id) => fromApi(() => widgetsGet(id).catch(nullWhenNotFound)),
+ * ```
+ */
+export const nullWhenNotFound = (error: unknown): null => {
+  if (toApiResponseError(error)?.status === 404) return null
+  throw error
+}
+
+/**
  * Statuses that mean the server refused the request before changing
  * anything: invalid input, a broken rule, no access, a rate limit.
  */

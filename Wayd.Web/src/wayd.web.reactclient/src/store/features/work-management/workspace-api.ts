@@ -12,6 +12,7 @@ import {
 } from '@/src/services/api/workspaces'
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
+import { fromApi, unlessRefused } from '../from-api'
 import {
   ScopedDependencyDto,
   UpdateWorkItemProjectRequest,
@@ -60,17 +61,12 @@ export interface GetMetricsRequest {
 export const workspaceApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getWorkspaces: builder.query<WorkspaceListDto[], boolean>({
-      queryFn: async (includeInactive) => {
-        try {
-          const data = await workspacesGetList({
+      queryFn: (includeInactive) =>
+        fromApi(() =>
+          workspacesGetList({
             includeInactive: includeInactive,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: (result) => [
         QueryTags.Workspace,
         ...(result?.map(({ key }) => ({ type: QueryTags.Workspace, key })) ??
@@ -78,29 +74,14 @@ export const workspaceApi = apiSlice.injectEndpoints({
       ],
     }),
     getWorkspace: builder.query<WorkspaceDto, string>({
-      queryFn: async (idOrKey: string) => {
-        try {
-          const data = await workspacesGet(idOrKey)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (idOrKey: string) => fromApi(() => workspacesGet(idOrKey)),
       providesTags: (result, error, arg) => [
         { type: QueryTags.Workspace, id: arg }, // typically arg is the key
       ],
     }),
     getWorkItems: builder.query<WorkItemListDto[], string>({
-      queryFn: async (idOrKey: string) => {
-        try {
-          const data = await workspacesGetWorkItems(idOrKey)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (idOrKey: string) =>
+        fromApi(() => workspacesGetWorkItems(idOrKey)),
       providesTags: (result) => [
         QueryTags.WorkItem,
         ...(result?.map(({ key }) => ({ type: QueryTags.WorkItem, key })) ??
@@ -108,18 +89,10 @@ export const workspaceApi = apiSlice.injectEndpoints({
       ],
     }),
     getWorkItem: builder.query<WorkItemDetailsDto, GetWorkItemRequest>({
-      queryFn: async (request: GetWorkItemRequest) => {
-        try {
-          const data = await workspacesGetWorkItem(
-            request.idOrKey,
-            request.workItemKey,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (request: GetWorkItemRequest) =>
+        fromApi(() =>
+          workspacesGetWorkItem(request.idOrKey, request.workItemKey),
+        ),
       providesTags: (result, error, arg) => [
         { type: QueryTags.WorkItem, id: arg.workItemKey }, // typically arg is the key
       ],
@@ -128,18 +101,13 @@ export const workspaceApi = apiSlice.injectEndpoints({
       WorkItemProjectInfoDto,
       GetWorkItemRequest
     >({
-      queryFn: async (request: GetWorkItemRequest) => {
-        try {
-          const data = await workspacesGetWorkItemProjectInfo(
+      queryFn: (request: GetWorkItemRequest) =>
+        fromApi(() =>
+          workspacesGetWorkItemProjectInfo(
             request.idOrKey,
             request.workItemKey,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          ),
+        ),
       providesTags: (result, error, arg) => [
         { type: QueryTags.WorkItem, id: arg.workItemKey }, // typically arg is the key
       ],
@@ -152,43 +120,30 @@ export const workspaceApi = apiSlice.injectEndpoints({
         cacheKey: string
       }
     >({
-      queryFn: async ({ workspaceId, request }) => {
-        try {
-          const data = await workspacesUpdateWorkItemProject(
+      queryFn: ({ workspaceId, request }) =>
+        fromApi(() =>
+          workspacesUpdateWorkItemProject(
             workspaceId,
             request.workItemId,
             request,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+          ),
+        ),
+      invalidatesTags: unlessRefused((result, arg) => [
         // TODO: there are a few more tags that need to be invalidated here
         { type: QueryTags.WorkItem, id: arg.cacheKey },
         { type: QueryTags.WorkItemChildren, id: arg.cacheKey },
         // Both the project it left and the one it joined, which the request does not name.
         ...projectLinkTags,
-      ],
+      ]),
     }),
     getChildWorkItems: builder.query<
       WorkItemListDto[],
       GetChildWorkItemsRequest
     >({
-      queryFn: async (request: GetChildWorkItemsRequest) => {
-        try {
-          const data = await workspacesGetChildWorkItems(
-            request.idOrKey,
-            request.workItemKey,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (request: GetChildWorkItemsRequest) =>
+        fromApi(() =>
+          workspacesGetChildWorkItems(request.idOrKey, request.workItemKey),
+        ),
       providesTags: (result) => [
         QueryTags.WorkItemChildren,
         ...(result?.map(({ key }) => ({
@@ -201,18 +156,10 @@ export const workspaceApi = apiSlice.injectEndpoints({
       ScopedDependencyDto[],
       { workspaceIdOrKey: string; workItemKey: string }
     >({
-      queryFn: async ({ workspaceIdOrKey, workItemKey }) => {
-        try {
-          const data = await workspacesGetWorkItemDependencies(
-            workspaceIdOrKey,
-            workItemKey,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ workspaceIdOrKey, workItemKey }) =>
+        fromApi(() =>
+          workspacesGetWorkItemDependencies(workspaceIdOrKey, workItemKey),
+        ),
       providesTags: (result, error, { workItemKey }) => [
         QueryTags.WorkItemDependency,
         // Use workItemKey instead of id for cache invalidation
@@ -226,18 +173,10 @@ export const workspaceApi = apiSlice.injectEndpoints({
       WorkItemProgressDailyRollupDto[],
       GetMetricsRequest
     >({
-      queryFn: async (request: GetMetricsRequest) => {
-        try {
-          const data = await workspacesGetMetrics(
-            request.idOrKey,
-            request.workItemKey,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (request: GetMetricsRequest) =>
+        fromApi(() =>
+          workspacesGetMetrics(request.idOrKey, request.workItemKey),
+        ),
       providesTags: (result, error, arg) => [
         { type: QueryTags.WorkItemMetrics, id: arg.workItemKey },
       ],
@@ -246,20 +185,16 @@ export const workspaceApi = apiSlice.injectEndpoints({
       WorkItemListDto[],
       string | SearchWorkItemsArgs
     >({
-      queryFn: async (arg) => {
+      queryFn: (arg) => {
         const { query, tier } =
           typeof arg === 'string' ? { query: arg, tier: undefined } : arg
-        try {
-          const data = await workspacesSearchWorkItems({
+        return fromApi(() =>
+          workspacesSearchWorkItems({
             query: query,
             top: 50,
             tier: tier,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
+          }),
+        )
       },
       providesTags: (result) => [
         QueryTags.WorkItemSearch,

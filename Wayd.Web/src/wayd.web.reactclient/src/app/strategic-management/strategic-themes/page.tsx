@@ -43,10 +43,7 @@ const StrategicThemesPage: FC = () => {
   })
 
   useEffect(() => {
-    if (error) {
-      console.error(error)
-      messageApi.error('Failed to load strategic themes.')
-    }
+    if (error) messageApi.error('Failed to load strategic themes.')
   }, [error, messageApi])
 
   const handleStateChange = (states: StrategicThemeState[]) => {

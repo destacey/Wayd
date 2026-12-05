@@ -5,7 +5,6 @@ import { useConfirmModal } from '@/src/hooks'
 import { StrategicThemeDetailsDto } from '@/src/services/api/wayd.schemas'
 import { useDeleteStrategicThemeMutation } from '@/src/store/features/strategic-management/strategic-themes-api'
 import { Modal } from 'antd'
-import { isApiError, type ApiError } from '@/src/utils'
 
 export interface DeleteStrategicThemeFormProps {
   strategicTheme: StrategicThemeDetailsDto
@@ -24,25 +23,13 @@ const DeleteStrategicThemeForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const response = await deleteStrategicThemeMutation({
-          strategicThemeId: strategicTheme.id,
-          cacheKey: strategicTheme.key,
-        })
-        if (response.error) {
-          throw response.error
-        }
-        messageApi.success('Successfully deleted Strategic Theme.')
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          apiError.detail ??
-            'An unexpected error occurred while deleting the strategic theme.',
-        )
-        console.error(error)
-        return false
-      }
+      const response = await deleteStrategicThemeMutation({
+        strategicThemeId: strategicTheme.id,
+        cacheKey: strategicTheme.key,
+      })
+      if (response.error) throw response.error
+      messageApi.success('Successfully deleted Strategic Theme.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

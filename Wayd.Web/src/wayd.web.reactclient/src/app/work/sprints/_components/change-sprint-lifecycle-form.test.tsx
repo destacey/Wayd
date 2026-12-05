@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ApiResponseError } from '@/src/services/api-response-error'
 import {
   SprintDetailsDto,
   SprintType,
@@ -17,32 +18,49 @@ const reopenSprint = vi.fn()
 const errorMessage = vi.fn()
 const successMessage = vi.fn()
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: errorMessage, success: successMessage }),
+// Only the toasts the component shows; the rest of the message API is unused.
+vi.mock(import('@/src/components/contexts/messaging'), () => ({
+  useMessage: (() => ({
+    error: errorMessage,
+    success: successMessage,
+  })) as unknown as typeof import('@/src/components/contexts/messaging').useMessage,
 }))
 
-// Not spread from the real barrel: it re-exports store-bound hooks. The stand-in
-// keeps the hook's contract — OK submits, and a successful submit completes.
-vi.mock('@/src/hooks', () => ({
-  useConfirmModal: (options: {
-    onSubmit: () => Promise<boolean>
-    onComplete: () => void
-    onCancel: () => void
-  }) => ({
-    isOpen: true,
-    isSaving: false,
-    handleOk: async () => {
-      if (await options.onSubmit()) options.onComplete()
-    },
-    handleCancel: options.onCancel,
+// Only the permission check the hook makes; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), () => ({
+  default: (() => ({
+    hasPermissionClaim: () => true,
+  })) as unknown as typeof import('@/src/components/contexts/auth').default,
+}))
+
+vi.mock(
+  import('@/src/store/features/work-management/sprints-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    useStartSprintMutation: (() => [
+      startSprint,
+    ]) as unknown as typeof import('@/src/store/features/work-management/sprints-api').useStartSprintMutation,
+    useCompleteSprintMutation: (() => [
+      completeSprint,
+    ]) as unknown as typeof import('@/src/store/features/work-management/sprints-api').useCompleteSprintMutation,
+    useReopenSprintMutation: (() => [
+      reopenSprint,
+    ]) as unknown as typeof import('@/src/store/features/work-management/sprints-api').useReopenSprintMutation,
   }),
-}))
+)
 
-vi.mock('@/src/store/features/work-management/sprints-api', () => ({
-  useStartSprintMutation: () => [startSprint],
-  useCompleteSprintMutation: () => [completeSprint],
-  useReopenSprintMutation: () => [reopenSprint],
-}))
+const problem = (
+  status: number,
+  detail?: string,
+  errors?: Record<string, string[]>,
+): ApiResponseError => ({
+  kind: 'api-response',
+  status,
+  url: '/api/work/sprints/sprint-2/start',
+  headers: {},
+  detail,
+  errors,
+})
 
 /** A window from `fromHours` to `toHours` relative to now. */
 function window(fromHours: number, toHours?: number) {
@@ -188,12 +206,33 @@ describe('ChangeSprintLifecycleForm', () => {
     expect(reopenSprint).toHaveBeenCalledWith({ id: 'sprint-2', key: 202 })
   })
 
-  it('shows the refusal the API gives and stays open', async () => {
+  it.each([
+    [
+      'a 400 shows its detail',
+      problem(400, 'The sprint has not started.'),
+      'The sprint has not started.',
+    ],
+    [
+      'a 409 shows its detail',
+      problem(409, 'The sprint was completed by someone else.'),
+      'The sprint was completed by someone else.',
+    ],
+    [
+      "a 500 shows the form's message",
+      problem(500, 'NullReferenceException'),
+      'An unexpected error occurred while completing the sprint.',
+    ],
+    [
+      "a 422 naming no moment shows the form's message",
+      problem(422, 'One or more validation errors occurred.', {
+        Id: ['Id is required.'],
+      }),
+      'An unexpected error occurred while completing the sprint.',
+    ],
+  ])('stays open when the change fails: %s', async (_, error, shown) => {
     // Arrange
     const onFormComplete = vi.fn()
-    completeSprint.mockResolvedValue({
-      error: { status: 400, detail: 'The sprint has not started.' },
-    })
+    completeSprint.mockResolvedValue({ error })
     renderForm(
       SprintLifecycleAction.Complete,
       { completeWindow: window(-24) },
@@ -201,12 +240,13 @@ describe('ChangeSprintLifecycleForm', () => {
     )
 
     // Act
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Complete Sprint' }),
+    await act(() =>
+      userEvent.click(screen.getByRole('button', { name: 'Complete Sprint' })),
     )
 
     // Assert
-    expect(errorMessage).toHaveBeenCalledWith('The sprint has not started.')
+    expect(errorMessage).toHaveBeenCalledWith(shown)
+    expect(successMessage).not.toHaveBeenCalled()
     expect(onFormComplete).not.toHaveBeenCalled()
   })
 
@@ -264,15 +304,16 @@ describe('ChangeSprintLifecycleForm', () => {
   it("marks the moment when the API's validation names it", async () => {
     // Arrange
     startSprint.mockResolvedValue({
-      error: {
-        status: 422,
-        errors: { StartedAt: ['Started must be within the start window.'] },
-      },
+      error: problem(422, 'One or more validation errors occurred.', {
+        StartedAt: ['Started must be within the start window.'],
+      }),
     })
     renderForm(SprintLifecycleAction.Start)
 
     // Act
-    await userEvent.click(screen.getByRole('button', { name: 'Start Sprint' }))
+    await act(() =>
+      userEvent.click(screen.getByRole('button', { name: 'Start Sprint' })),
+    )
 
     // Assert
     expect(errorMessage).toHaveBeenCalledWith(

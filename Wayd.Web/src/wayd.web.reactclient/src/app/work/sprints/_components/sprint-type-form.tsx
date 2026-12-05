@@ -10,7 +10,7 @@ import {
   useGetSprintTypesQuery,
   useSetSprintTypeMutation,
 } from '@/src/store/features/work-management/sprints-api'
-import { isApiError, type ApiError } from '@/src/utils'
+import { formErrorFeedback } from '@/src/utils'
 import { Flex, Modal, Radio, Typography } from 'antd'
 import { useState } from 'react'
 
@@ -56,9 +56,16 @@ const SprintTypeForm = ({
       messageApi.success('Sprint type saved.')
       onFormComplete()
     } catch (error) {
-      const apiError: ApiError = isApiError(error) ? error : {}
+      // The type is held in state, with no field to mark: a 422 shows its own
+      // messages.
       messageApi.error(
-        apiError.detail ?? 'An error occurred while saving the sprint type.',
+        formErrorFeedback(
+          error,
+          'An error occurred while saving the sprint type.',
+          {
+            fieldNames: [],
+          },
+        ).message,
       )
     }
   }

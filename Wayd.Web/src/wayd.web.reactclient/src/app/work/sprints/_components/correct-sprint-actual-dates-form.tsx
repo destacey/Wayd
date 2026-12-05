@@ -7,7 +7,12 @@ import {
   SprintListDto,
 } from '@/src/services/api/wayd.schemas'
 import { useCorrectSprintActualDatesMutation } from '@/src/store/features/work-management/sprints-api'
-import { errorsByField, pickerTimeZoneNote, toApiError } from '@/src/utils'
+import {
+  errorsByField,
+  pickerTimeZoneNote,
+  toApiResponseError,
+  VALIDATION_FAILED_MESSAGE,
+} from '@/src/utils'
 import { disabledTimeAfter } from './past-moment'
 import { DatePicker, Flex, Form, Modal, Space, Typography } from 'antd'
 import dayjs, { Dayjs } from 'dayjs'
@@ -137,27 +142,27 @@ const CorrectSprintActualDatesForm = ({
         messageApi.success('Successfully corrected the actual dates.')
         return true
       } catch (error) {
-        const apiError = toApiError(error)
+        // The dates are held in state, which the hook cannot mark: a 422 on
+        // them is shown here, and every other failure is left to the hook.
+        const response = toApiResponseError(error)
         // `sprints[i]` is the i-th sprint sent, which is the i-th changed one.
-        const errors = apiError.errors
-          ? errorsByField(apiError.errors, (key) => {
-              const match = /^sprints\[(\d+)\]\.(started|completed)$/.exec(
-                key,
-              )
-              const sent = match ? changed[Number(match[1])] : undefined
-              return sent ? `${sent.id}.${match![2]}` : undefined
-            })
-          : {}
-        if (apiError.status === 422 && Object.keys(errors).length > 0) {
-          setServerErrors(
-            Object.fromEntries(
-              Object.entries(errors).map(([name, e]) => [name, e.join(' ')]),
-            ),
-          )
-          messageApi.error('Correct the validation error(s) to continue.')
-        } else {
-          messageApi.error(apiError.detail ?? errorMessage)
-        }
+        const errors =
+          response?.status === 422 && response.errors
+            ? errorsByField(response.errors, (key) => {
+                const match = /^sprints\[(\d+)\]\.(started|completed)$/.exec(
+                  key,
+                )
+                const sent = match ? changed[Number(match[1])] : undefined
+                return sent ? `${sent.id}.${match![2]}` : undefined
+              })
+            : {}
+        if (Object.keys(errors).length === 0) throw error
+        setServerErrors(
+          Object.fromEntries(
+            Object.entries(errors).map(([name, e]) => [name, e.join(' ')]),
+          ),
+        )
+        messageApi.error(VALIDATION_FAILED_MESSAGE)
         return false
       }
     },

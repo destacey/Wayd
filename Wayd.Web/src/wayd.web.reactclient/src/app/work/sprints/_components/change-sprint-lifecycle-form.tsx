@@ -16,7 +16,8 @@ import {
   formatCalendarDate,
   pickerTimeZoneNote,
   sprintActiveDays,
-  toApiError,
+  toApiResponseError,
+  VALIDATION_FAILED_MESSAGE,
 } from '@/src/utils'
 import { disabledTimeAfter } from './past-moment'
 import { Alert, DatePicker, Form, Modal, Space } from 'antd'
@@ -144,20 +145,20 @@ const ChangeSprintLifecycleForm = ({
         messageApi.success(`Successfully ${pastTense[action]} sprint.`)
         return true
       } catch (error) {
-        const apiError = toApiError(error)
-        const errors = apiError.errors
-          ? errorsByField(apiError.errors, (key) =>
-              key === 'startedAt' || key === 'completedAt'
-                ? 'moment'
-                : undefined,
-            ).moment
-          : undefined
-        if (apiError.status === 422 && errors) {
-          setMomentErrors(errors)
-          messageApi.error('Correct the validation error(s) to continue.')
-        } else {
-          messageApi.error(apiError.detail ?? errorMessage)
-        }
+        // The moment is held in state, which the hook cannot mark: a 422 on
+        // it is shown here, and every other failure is left to the hook.
+        const response = toApiResponseError(error)
+        const errors =
+          response?.status === 422 && response.errors
+            ? errorsByField(response.errors, (key) =>
+                key === 'startedAt' || key === 'completedAt'
+                  ? 'moment'
+                  : undefined,
+              ).moment
+            : undefined
+        if (!errors) throw error
+        setMomentErrors(errors)
+        messageApi.error(VALIDATION_FAILED_MESSAGE)
         return false
       }
     },

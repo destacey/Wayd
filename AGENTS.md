@@ -97,9 +97,6 @@ dotnet tool restore
 # Build the entire solution
 dotnet build Wayd.slnx
 
-# Build a specific project
-dotnet build "Wayd.Web/src/Wayd.Web.Api/Wayd.Web.Api.csproj"
-
 # Run all tests (both halves; the Testcontainers suites need Docker running)
 dotnet test Wayd.slnx
 
@@ -111,9 +108,6 @@ dotnet test Wayd.slnx
 
 # Categories: Unit / Integration (*.IntegrationTests); Requires=Docker on Testcontainers suites
 dotnet test "<project>" --filter "Category=Unit"
-
-# Run tests for a specific project
-dotnet test "Wayd.Services/Wayd.Work/tests/Wayd.Work.Application.Tests/Wayd.Work.Application.Tests.csproj"
 
 # Filter within ONE project: under Microsoft.Testing.Platform a module that runs
 # zero tests fails (exit 8), so a solution-wide filter fails every other project
@@ -143,10 +137,6 @@ npm run lint:deprecations  # List uses of @deprecated APIs (type-aware, slower)
 npm test        # Run tests
 ```
 
-### Skill Evaluation
-
-See [evals/README.md](evals/README.md).
-
 ### .NET Aspire (Recommended for Local Development)
 
 ```bash
@@ -173,15 +163,7 @@ docker compose down     # Tear down
 
 ### Clean Architecture Layers
 
-```text
-Domain (innermost, zero dependencies)
-  ↑
-Application (depends on Domain only)
-  ↑
-Infrastructure (depends on Application & Domain)
-  ↑
-Web API (depends on all layers)
-```
+Domain (no dependencies) ← Application ← Infrastructure ← Web API; each layer depends only on those inside it.
 
 Architecture tests in `Wayd.ArchitectureTests` enforce these dependency rules.
 

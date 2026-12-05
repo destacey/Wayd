@@ -23,7 +23,7 @@ import {
 } from '@/src/components/common/control-items-menu'
 import type { ItemType } from 'antd/es/menu/interface'
 import { useMessage } from '@/src/components/contexts/messaging'
-import { isApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 import CreateTeamMemberRoleForm from './_components/create-team-member-role-form'
 import EditTeamMemberRoleForm from './_components/edit-team-member-role-form'
 import DeleteTeamMemberRoleForm from './_components/delete-team-member-role-form'
@@ -60,10 +60,11 @@ const TeamMemberRolesPage = () => {
   useEffect(() => {
     if (error) {
       messageApi.error(
-        (isApiError(error) ? error.detail : undefined) ??
+        apiErrorMessage(
+          error,
           'An error occurred while loading team member roles.',
+        ),
       )
-      console.error(error)
     }
   }, [error, messageApi])
 
@@ -84,9 +85,10 @@ const TeamMemberRolesPage = () => {
               const response = await deactivateRole(role.id)
               if (response.error) {
                 messageApi.error(
-                  (isApiError(response.error)
-                    ? response.error.detail
-                    : undefined) ?? 'Failed to deactivate role.',
+                  apiErrorMessage(
+                    response.error,
+                    'Failed to deactivate role.',
+                  ),
                 )
               } else {
                 messageApi.success(`"${role.name}" deactivated.`)
@@ -101,9 +103,7 @@ const TeamMemberRolesPage = () => {
               const response = await activateRole(role.id)
               if (response.error) {
                 messageApi.error(
-                  (isApiError(response.error)
-                    ? response.error.detail
-                    : undefined) ?? 'Failed to activate role.',
+                  apiErrorMessage(response.error, 'Failed to activate role.'),
                 )
               } else {
                 messageApi.success(`"${role.name}" activated.`)

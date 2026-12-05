@@ -18,145 +18,98 @@ import {
 } from '@/src/services/api/wayd.schemas'
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
+import { fromApi, unlessRefused } from '../from-api'
 
 export type { TeamMemberDto }
 
 export const teamMembersApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getTeamMembers: builder.query<TeamMemberDto[], { teamId: string }>({
-      queryFn: async ({ teamId }) => {
-        try {
-          const data = await teamsGetMembers(teamId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ teamId }) => fromApi(() => teamsGetMembers(teamId)),
       providesTags: (result, error, arg) => [
         { type: QueryTags.TeamMembership, id: `MEMBERS-${arg.teamId}` },
       ],
     }),
 
-    addTeamMember: builder.mutation<void, { teamId: string; request: AddTeamMemberRequest }>({
-      queryFn: async ({ teamId, request }) => {
-        try {
-          const data = await teamsAddMember(teamId, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+    addTeamMember: builder.mutation<
+      void,
+      { teamId: string; request: AddTeamMemberRequest }
+    >({
+      queryFn: ({ teamId, request }) =>
+        fromApi(() => teamsAddMember(teamId, request)),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.TeamMembership, id: `MEMBERS-${arg.teamId}` },
-      ],
+      ]),
     }),
 
-    updateTeamMember: builder.mutation<void, { teamId: string; employeeId: string; request: UpdateTeamMemberRequest }>({
-      queryFn: async ({ teamId, employeeId, request }) => {
-        try {
-          const data = await teamsUpdateMember(teamId, employeeId, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+    updateTeamMember: builder.mutation<
+      void,
+      { teamId: string; employeeId: string; request: UpdateTeamMemberRequest }
+    >({
+      queryFn: ({ teamId, employeeId, request }) =>
+        fromApi(() => teamsUpdateMember(teamId, employeeId, request)),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.TeamMembership, id: `MEMBERS-${arg.teamId}` },
-      ],
+      ]),
     }),
 
-    removeTeamMember: builder.mutation<void, { teamId: string; employeeId: string }>({
-      queryFn: async ({ teamId, employeeId }) => {
-        try {
-          const data = await teamsRemoveMember(teamId, employeeId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+    removeTeamMember: builder.mutation<
+      void,
+      { teamId: string; employeeId: string }
+    >({
+      queryFn: ({ teamId, employeeId }) =>
+        fromApi(() => teamsRemoveMember(teamId, employeeId)),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.TeamMembership, id: `MEMBERS-${arg.teamId}` },
-      ],
+      ]),
     }),
 
     getTeamOfTeamsMembers: builder.query<TeamMemberDto[], { teamId: string }>({
-      queryFn: async ({ teamId }) => {
-        try {
-          const data = await teamsOfTeamsGetMembers(teamId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ teamId }) => fromApi(() => teamsOfTeamsGetMembers(teamId)),
       providesTags: (result, error, arg) => [
         { type: QueryTags.TeamMembership, id: `MEMBERS-${arg.teamId}` },
       ],
     }),
 
-    addTeamOfTeamsMember: builder.mutation<void, { teamId: string; request: AddTeamMemberRequest }>({
-      queryFn: async ({ teamId, request }) => {
-        try {
-          const data = await teamsOfTeamsAddMember(teamId, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+    addTeamOfTeamsMember: builder.mutation<
+      void,
+      { teamId: string; request: AddTeamMemberRequest }
+    >({
+      queryFn: ({ teamId, request }) =>
+        fromApi(() => teamsOfTeamsAddMember(teamId, request)),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.TeamMembership, id: `MEMBERS-${arg.teamId}` },
-      ],
+      ]),
     }),
 
-    updateTeamOfTeamsMember: builder.mutation<void, { teamId: string; employeeId: string; request: UpdateTeamMemberRequest }>({
-      queryFn: async ({ teamId, employeeId, request }) => {
-        try {
-          const data = await teamsOfTeamsUpdateMember(
-            teamId,
-            employeeId,
-            request,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+    updateTeamOfTeamsMember: builder.mutation<
+      void,
+      { teamId: string; employeeId: string; request: UpdateTeamMemberRequest }
+    >({
+      queryFn: ({ teamId, employeeId, request }) =>
+        fromApi(() => teamsOfTeamsUpdateMember(teamId, employeeId, request)),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.TeamMembership, id: `MEMBERS-${arg.teamId}` },
-      ],
+      ]),
     }),
 
-    removeTeamOfTeamsMember: builder.mutation<void, { teamId: string; employeeId: string }>({
-      queryFn: async ({ teamId, employeeId }) => {
-        try {
-          const data = await teamsOfTeamsRemoveMember(teamId, employeeId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+    removeTeamOfTeamsMember: builder.mutation<
+      void,
+      { teamId: string; employeeId: string }
+    >({
+      queryFn: ({ teamId, employeeId }) =>
+        fromApi(() => teamsOfTeamsRemoveMember(teamId, employeeId)),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.TeamMembership, id: `MEMBERS-${arg.teamId}` },
-      ],
+      ]),
     }),
 
-    getEmployeeTeamMemberships: builder.query<TeamMemberDto[], { employeeId: string }>({
-      queryFn: async ({ employeeId }) => {
-        try {
-          const data = await employeesGetTeamMemberships(employeeId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+    getEmployeeTeamMemberships: builder.query<
+      TeamMemberDto[],
+      { employeeId: string }
+    >({
+      queryFn: ({ employeeId }) =>
+        fromApi(() => employeesGetTeamMemberships(employeeId)),
       providesTags: (result, error, arg) => [
         { type: QueryTags.TeamMembership, id: `EMP-TEAMS-${arg.employeeId}` },
       ],

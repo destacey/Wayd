@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ApiResponseError } from '@/src/services/api-response-error'
 import RemoveTeamMemberForm from './remove-team-member-form'
 import { asCalendarDate } from '@/src/utils/calendar-date'
 
@@ -12,33 +13,67 @@ Object.defineProperty(window, 'getComputedStyle', {
 
 const mockMessageSuccess = vi.fn()
 const mockMessageError = vi.fn()
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({
+// Only the toasts the component shows; the rest of the message API is unused.
+vi.mock(import('@/src/components/contexts/messaging'), () => ({
+  useMessage: (() => ({
     success: mockMessageSuccess,
     error: mockMessageError,
-  }),
+  })) as unknown as typeof import('@/src/components/contexts/messaging').useMessage,
+}))
+
+// Only the permission check the hook makes; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), () => ({
+  default: (() => ({
+    hasPermissionClaim: () => true,
+  })) as unknown as typeof import('@/src/components/contexts/auth').default,
 }))
 
 let mockCapacityEnabled = true
-vi.mock('@/src/hooks', () => ({
+vi.mock(import('@/src/hooks'), async (importOriginal) => ({
+  ...(await importOriginal()),
   useFeatureFlag: () => ({ isEnabled: mockCapacityEnabled, isLoading: false }),
 }))
 
 const mockRemoveTeamMember = vi.fn()
-vi.mock('@/src/store/features/organization/team-members-api', () => ({
-  useRemoveTeamMemberMutation: () => [mockRemoveTeamMember],
-  useRemoveTeamOfTeamsMemberMutation: () => [vi.fn()],
-}))
+vi.mock(
+  import('@/src/store/features/organization/team-members-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    useRemoveTeamMemberMutation: (() => [
+      mockRemoveTeamMember,
+    ]) as unknown as typeof import('@/src/store/features/organization/team-members-api').useRemoveTeamMemberMutation,
+    useRemoveTeamOfTeamsMemberMutation: (() => [
+      vi.fn(),
+    ]) as unknown as typeof import('@/src/store/features/organization/team-members-api').useRemoveTeamOfTeamsMemberMutation,
+  }),
+)
 
 const mockChangeAllocations = vi.fn()
 let mockAllocations: unknown[] = []
-vi.mock('@/src/store/features/organization/employee-allocations-api', () => ({
-  useGetEmployeeAllocationsQuery: (
-    _arg: unknown,
-    options: { skip?: boolean },
-  ) => ({ data: options?.skip ? undefined : mockAllocations }),
-  useChangeEmployeeAllocationsMutation: () => [mockChangeAllocations],
-}))
+vi.mock(
+  import('@/src/store/features/organization/employee-allocations-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    // The allocations as data only; the rest of the query result is unused.
+    useGetEmployeeAllocationsQuery: ((
+      _arg: unknown,
+      options: { skip?: boolean },
+    ) => ({
+      data: options?.skip ? undefined : mockAllocations,
+    })) as unknown as typeof import('@/src/store/features/organization/employee-allocations-api').useGetEmployeeAllocationsQuery,
+    useChangeEmployeeAllocationsMutation: (() => [
+      mockChangeAllocations,
+    ]) as unknown as typeof import('@/src/store/features/organization/employee-allocations-api').useChangeEmployeeAllocationsMutation,
+  }),
+)
+
+const refused = (status: number, detail: string): ApiResponseError => ({
+  kind: 'api-response',
+  status,
+  url: '/api/organization/teams/team-1/members/employee-1',
+  headers: {},
+  detail,
+})
 
 const member = {
   employee: { id: 'employee-1', key: 1, name: 'Ada Lovelace' },
@@ -148,17 +183,39 @@ describe('RemoveTeamMemberForm', () => {
   it('leaves the member in place when their allocation cannot be ended', async () => {
     mockAllocations = [allocation()]
     mockChangeAllocations.mockResolvedValue({
-      error: { detail: 'Only members of a team can change its allocations.' },
+      error: refused(400, 'Only members of a team can change its allocations.'),
     })
     const onFormComplete = vi.fn()
     renderForm(onFormComplete)
 
     await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
 
-    await waitFor(() => expect(mockMessageError).toHaveBeenCalled())
+    await waitFor(() =>
+      expect(mockMessageError).toHaveBeenCalledWith(
+        'Only members of a team can change its allocations.',
+      ),
+    )
     expect(mockRemoveTeamMember).not.toHaveBeenCalled()
     expect(onFormComplete).not.toHaveBeenCalled()
   })
+
+  it.each([
+    ['a 409 shows its detail', refused(409, 'The member was already removed.'), 'The member was already removed.'],
+    ["a 500 shows the form's message", refused(500, 'NullReferenceException'), 'Failed to remove team member.'],
+  ])(
+    'stays open instead of claiming success when the removal fails: %s',
+    async (_, error, shown) => {
+      mockRemoveTeamMember.mockResolvedValue({ error })
+      const onFormComplete = vi.fn()
+      renderForm(onFormComplete)
+
+      await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
+
+      await waitFor(() => expect(mockMessageError).toHaveBeenCalledWith(shown))
+      expect(mockMessageSuccess).not.toHaveBeenCalled()
+      expect(onFormComplete).not.toHaveBeenCalled()
+    },
+  )
 
   it('leaves the allocation in place when the option is turned off', async () => {
     mockAllocations = [allocation()]

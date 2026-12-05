@@ -3,7 +3,6 @@
 import { Form, Modal, Select } from 'antd'
 import { useMessage } from '@/src/components/contexts/messaging'
 import { useModalForm } from '@/src/hooks'
-import { toFormErrors, toApiError } from '@/src/utils'
 import { useGetTeamMemberRolesQuery } from '@/src/store/features/organization/team-member-roles-api'
 import {
   TeamMemberDto,
@@ -34,26 +33,15 @@ const EditTeamMemberForm = ({ teamId, teamType, member, onFormComplete, onFormCa
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<FormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          const response = await updateMember({
-            teamId,
-            employeeId: member.employee.id,
-            request: { roleIds: values.roleIds },
-          })
-          if (response.error) throw response.error
-          messageApi.success('Team member updated.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(apiError.detail ?? 'Failed to update team member.')
-          }
-          return false
-        }
+      onSubmit: async (values) => {
+        const response = await updateMember({
+          teamId,
+          employeeId: member.employee.id,
+          request: { roleIds: values.roleIds },
+        })
+        if (response.error) throw response.error
+        messageApi.success('Team member updated.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

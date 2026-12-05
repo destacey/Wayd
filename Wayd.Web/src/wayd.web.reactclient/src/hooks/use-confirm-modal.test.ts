@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { renderHook, act } from '@testing-library/react'
+import type { ApiResponseError } from '../services/api-response-error'
 import useConfirmModal from './use-confirm-modal'
 
 // Mock dependencies
@@ -18,6 +19,17 @@ vi.mock('../components/contexts/auth', () => ({
     hasPermissionClaim: mockHasPermissionClaim,
   }),
 }))
+
+const refused = (
+  status: number,
+  problem: Partial<ApiResponseError> = {},
+): ApiResponseError => ({
+  kind: 'api-response',
+  status,
+  url: '/api/things/1',
+  headers: {},
+  ...problem,
+})
 
 const createDefaultOptions = (overrides = {}) => ({
   onSubmit: vi.fn().mockResolvedValue(true),
@@ -270,6 +282,81 @@ describe('useConfirmModal', () => {
       expect(mockMessageError).toHaveBeenCalledWith(
         'Failed to delete the item.',
       )
+    })
+  })
+
+  describe('failed submit', () => {
+    const submitFailingWith = async (error: unknown) => {
+      const { result } = renderHook(() =>
+        useConfirmModal(
+          createDefaultOptions({
+            onSubmit: vi.fn().mockRejectedValue(error),
+            errorMessage: 'Failed to delete the item.',
+          }),
+        ),
+      )
+      await act(async () => {
+        await result.current.handleOk()
+      })
+    }
+
+    it.each([400, 409])(
+      "shows a %i's detail instead of the modal's message",
+      async (status) => {
+        // Arrange
+        const error = refused(status, {
+          detail: 'The team has members and cannot be deleted.',
+        })
+
+        // Act
+        await submitFailingWith(error)
+
+        // Assert
+        expect(mockMessageError).toHaveBeenCalledWith(
+          'The team has members and cannot be deleted.',
+        )
+      },
+    )
+
+    it.each([
+      ['a 422', refused(422, { errors: { Id: ['Id is required.'] } })],
+      ['a 500', refused(500, { detail: 'Object reference not set.' })],
+    ])("shows the modal's message for %s", async (_case, error) => {
+      // Arrange / Act
+      await submitFailingWith(error)
+
+      // Assert
+      expect(mockMessageError).toHaveBeenCalledWith(
+        'Failed to delete the item.',
+      )
+    })
+
+    it('reads and does not log a refusal a slice wrapped as status and data', async () => {
+      // Arrange
+      const consoleError = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => {})
+      const error = { status: 400, data: refused(400, { detail: 'No.' }) }
+
+      // Act
+      await submitFailingWith(error)
+
+      // Assert
+      expect(mockMessageError).toHaveBeenCalledWith('No.')
+      expect(consoleError).not.toHaveBeenCalled()
+    })
+
+    it('leaves logging a refused response to the transport', async () => {
+      // Arrange
+      const consoleError = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => {})
+
+      // Act
+      await submitFailingWith(refused(400, { detail: 'No.' }))
+
+      // Assert
+      expect(consoleError).not.toHaveBeenCalled()
     })
   })
 

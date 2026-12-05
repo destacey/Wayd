@@ -371,6 +371,11 @@ describe('apiFetch', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1)
     expect(navigateWithFullReload).toHaveBeenCalledWith('/login')
     expect(localStorage.getItem('wayd.local.rememberMe')).toBe('true')
+    expect(console.warn).toHaveBeenCalledWith(
+      'API refused the request:',
+      401,
+      '/api/ppm/projects',
+    )
   })
 
   it('refreshes before sending when the token is about to expire', async () => {
@@ -431,6 +436,52 @@ describe('anonymousApiFetch', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1)
     expect(authorization(0)).toBeNull()
     expect(navigateWithFullReload).not.toHaveBeenCalled()
+  })
+
+  it('logs a refused response as a warning, as a signed-in call does', async () => {
+    // Arrange
+    fetchSpy.mockResolvedValue(json({ detail: 'Wrong password.' }, 401))
+
+    // Act
+    await caught(anonymousApiFetch('/api/auth/login', { method: 'POST' }))
+
+    // Assert
+    expect(console.warn).toHaveBeenCalledWith(
+      'API refused the request:',
+      401,
+      '/api/auth/login',
+    )
+    expect(console.error).not.toHaveBeenCalled()
+  })
+
+  it('logs a server error', async () => {
+    // Arrange
+    fetchSpy.mockResolvedValue(json({ detail: 'Boom.' }, 500))
+
+    // Act
+    await caught(anonymousApiFetch('/api/auth/providers', {}))
+
+    // Assert
+    expect(console.error).toHaveBeenCalledWith(
+      'API Error:',
+      500,
+      'Boom.',
+      '/api/auth/providers',
+    )
+  })
+
+  it('logs an unreachable server as a warning', async () => {
+    // Arrange
+    fetchSpy.mockRejectedValue(new TypeError('Failed to fetch'))
+
+    // Act
+    await caught(anonymousApiFetch('/api/auth/providers', {}))
+
+    // Assert
+    expect(console.warn).toHaveBeenCalledWith(
+      'API unreachable:',
+      '/api/auth/providers',
+    )
   })
 })
 

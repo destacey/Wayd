@@ -1,4 +1,4 @@
-import { toApiError } from '@/src/utils/problem-details'
+import { toApiError, toApiResponseError } from '@/src/utils/problem-details'
 
 const unreachable = new WeakSet<object>()
 
@@ -30,6 +30,16 @@ export function isNetworkError(error: unknown): boolean {
 }
 
 /**
+ * True for a failure `apiFetch` has already logged: a refused response (bare,
+ * or wrapped by a slice as `{ status, data }`) or no response at all. Code
+ * above the transport logs only what this rejects, such as a bug in the code
+ * making the call.
+ */
+export function isLoggedRequestFailure(error: unknown): boolean {
+  return toApiResponseError(error) !== undefined || isNetworkError(error)
+}
+
+/**
  * Logs a failed API request at the level its cause deserves. Only server
  * errors and unexplained failures are `console.error`, which Next's dev
  * overlay reports as a crash.
@@ -38,8 +48,8 @@ export function isNetworkError(error: unknown): boolean {
  * one offline blip into dozens of identical entries. A 4xx is a warning too,
  * because only the caller knows whether it is a failure: a form shows its 400
  * or 422, a 404 can mean "nothing there" (a team with no active sprint), and a
- * 429 passes once its wait does. Each endpoint's queryFn logs a real failure
- * with its own context.
+ * 429 passes once its wait does. This is the only place a failed request is
+ * logged: `fromApi` and the form hooks leave it to this.
  */
 export function logFailedRequest({
   error,

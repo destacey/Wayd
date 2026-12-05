@@ -5,17 +5,23 @@ import { Form } from 'antd'
 import type { FormInstance } from 'antd'
 import useAuth from '@/src/components/contexts/auth'
 import { useMessage } from '@/src/components/contexts/messaging'
+import { isLoggedRequestFailure } from '@/src/services/request-failures'
+import {
+  formErrorFeedback,
+  type ToFormErrorsOptions,
+} from '@/src/utils/problem-details'
 
 export interface UseModalFormOptions<TValues> {
   /**
    * Called when the user clicks OK and client-side form validation passes.
-   * Perform the API mutation here. Return `true` to close the modal on
-   * success, or `false` to keep it open (e.g. after applying server-side
-   * validation errors to the form).
+   * Perform the API mutation here and throw what it failed with
+   * (`.unwrap()`, or `throw response.error`). Return `true` to close the
+   * modal on success, or `false` to keep it open.
    *
-   * The form instance is passed as the second argument so `onSubmit` can
-   * call `form.setFields()` for server-side validation errors without
-   * needing to reference the `form` variable before it is declared.
+   * A thrown 422 marks the fields it names (or, naming none of the form's
+   * fields, shows its messages) and a thrown 400 or 409 shows its `detail`;
+   * anything else shows `errorMessage`. The form instance is passed
+   * as the second argument for a form that has more to set.
    */
   onSubmit: (values: TValues, form: FormInstance<TValues>) => Promise<boolean>
 
@@ -25,8 +31,17 @@ export interface UseModalFormOptions<TValues> {
   /** Called when the user cancels the modal. */
   onCancel: () => void
 
-  /** Fallback error message shown when an unhandled error occurs in onSubmit. */
+  /**
+   * The toast for a failure that is neither a 422 nor a 400 or 409 with a
+   * `detail`: a 5xx, a network failure, a bug in `onSubmit`.
+   */
   errorMessage?: string
+
+  /**
+   * Places a 422's error on a field named differently from its request
+   * property, such as a range picker; see `toFormErrors`.
+   */
+  fieldFor?: ToFormErrorsOptions['fieldFor']
 
   /**
    * Optional permission claim string (e.g. `'Permissions.Roadmaps.Create'`).
@@ -74,6 +89,7 @@ function useModalForm<TValues = Record<string, unknown>>({
   onComplete,
   onCancel,
   errorMessage = 'An unexpected error occurred. Please try again.',
+  fieldFor,
   permission,
 }: UseModalFormOptions<TValues>): UseModalFormReturn<TValues> {
   const [form] = Form.useForm<TValues>()
@@ -83,19 +99,14 @@ function useModalForm<TValues = Record<string, unknown>>({
 
   // Permission gate
   const { hasPermissionClaim } = useAuth()
-  const permissionAllowed = permission
-    ? hasPermissionClaim(permission)
-    : true
+  const permissionAllowed = permission ? hasPermissionClaim(permission) : true
   const permissionDeniedRef = useRef(false)
   const isOpen = permissionAllowed
 
   useEffect(() => {
-    if (!permission || permissionAllowed || permissionDeniedRef.current)
-      return
+    if (!permission || permissionAllowed || permissionDeniedRef.current) return
     permissionDeniedRef.current = true
-    messageApi.error(
-      'You do not have permission to perform this action.',
-    )
+    messageApi.error('You do not have permission to perform this action.')
     onCancel()
   }, [permission, permissionAllowed, messageApi, onCancel])
 
@@ -154,8 +165,15 @@ function useModalForm<TValues = Record<string, unknown>>({
       ) {
         return
       }
-      console.error('handleOk error', errorInfo)
-      messageApi.error(errorMessage)
+      if (!isLoggedRequestFailure(errorInfo)) {
+        console.error('handleOk error', errorInfo)
+      }
+      const { fields, message } = formErrorFeedback(errorInfo, errorMessage, {
+        fieldFor,
+        fieldNames: form.getFieldsError().map((field) => field.name),
+      })
+      if (fields.length > 0) form.setFields(fields)
+      messageApi.error(message)
     } finally {
       setIsSaving(false)
     }

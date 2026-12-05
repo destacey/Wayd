@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
 import { renderHook, act } from '@testing-library/react'
+import type { ApiResponseError } from '../services/api-response-error'
+import { markUnreachable } from '../services/request-failures'
+import { rangeErrorsOn } from '../utils/problem-details'
 import useModalForm from './use-modal-form'
 
 // Mock dependencies
@@ -23,6 +26,12 @@ vi.mock('../components/contexts/auth', () => ({
 const mockValidateFields = vi.fn()
 const mockResetFields = vi.fn()
 const mockSetFields = vi.fn()
+// The fields the form has registered, as antd reports them.
+const mockGetFieldsError = vi.fn(() => [
+  { name: ['name'], errors: [], warnings: [] },
+  { name: ['value'], errors: [], warnings: [] },
+  { name: ['dates'], errors: [], warnings: [] },
+])
 
 vi.mock('antd', () => ({
   Form: {
@@ -31,6 +40,7 @@ vi.mock('antd', () => ({
         validateFields: mockValidateFields,
         resetFields: mockResetFields,
         setFields: mockSetFields,
+        getFieldsError: mockGetFieldsError,
       },
     ],
     useWatch: () => undefined,
@@ -41,6 +51,17 @@ interface TestFormValues {
   name: string
   value: number
 }
+
+const refused = (
+  status: number,
+  problem: Partial<ApiResponseError> = {},
+): ApiResponseError => ({
+  kind: 'api-response',
+  status,
+  url: '/api/things',
+  headers: {},
+  ...problem,
+})
 
 const createDefaultOptions = (overrides = {}) => ({
   onSubmit: vi.fn().mockResolvedValue(true),
@@ -438,6 +459,174 @@ describe('useModalForm', () => {
       })
 
       expect(result.current.isSaving).toBe(false)
+    })
+  })
+
+  describe('failed submit', () => {
+    beforeEach(() => {
+      vi.clearAllMocks()
+      mockValidateFields.mockResolvedValue({ name: 'test', value: 1 })
+    })
+
+    const submitFailingWith = async (error: unknown, overrides = {}) => {
+      const onSubmit = vi.fn().mockRejectedValue(error)
+      const onComplete = vi.fn()
+      const { result } = renderHook(() =>
+        useModalForm<TestFormValues>(
+          createDefaultOptions({
+            onSubmit,
+            onComplete,
+            errorMessage: 'Failed to save the item.',
+            ...overrides,
+          }),
+        ),
+      )
+      await act(async () => {
+        await result.current.handleOk()
+      })
+      return { onComplete }
+    }
+
+    it('marks the fields a 422 names and shows the validation toast', async () => {
+      // Arrange
+      const error = refused(422, {
+        detail: 'One or more validation errors occurred.',
+        errors: { Name: ['Name is required.'] },
+      })
+
+      // Act
+      const { onComplete } = await submitFailingWith(error)
+
+      // Assert
+      expect(mockSetFields).toHaveBeenCalledTimes(1)
+      expect(mockSetFields.mock.calls[0][0]).toContainEqual({
+        name: 'name',
+        errors: ['Name is required.'],
+      })
+      expect(mockMessageError).toHaveBeenCalledWith(
+        'Correct the validation error(s) to continue.',
+      )
+      expect(onComplete).not.toHaveBeenCalled()
+      expect(mockResetFields).not.toHaveBeenCalled()
+    })
+
+    it('places a 422 error through fieldFor', async () => {
+      // Arrange
+      const error = refused(422, {
+        errors: { End: ['End must follow Start.'] },
+      })
+
+      // Act
+      await submitFailingWith(error, { fieldFor: rangeErrorsOn('dates') })
+
+      // Assert
+      expect(mockSetFields).toHaveBeenCalledWith([
+        { name: 'dates', errors: ['End must follow Start.'] },
+      ])
+    })
+
+    it("shows a 400's detail instead of the form's message", async () => {
+      // Arrange
+      const error = refused(400, { detail: 'The roadmap is archived.' })
+
+      // Act
+      await submitFailingWith(error)
+
+      // Assert
+      expect(mockMessageError).toHaveBeenCalledWith('The roadmap is archived.')
+      expect(mockSetFields).not.toHaveBeenCalled()
+    })
+
+    it("shows a 409's detail instead of the form's message", async () => {
+      // Arrange
+      const error = refused(409, {
+        detail: 'The roadmap was changed by someone else.',
+      })
+
+      // Act
+      await submitFailingWith(error)
+
+      // Assert
+      expect(mockMessageError).toHaveBeenCalledWith(
+        'The roadmap was changed by someone else.',
+      )
+    })
+
+    it("shows a 422's own messages when it names none of the form's fields", async () => {
+      // Arrange
+      const error = refused(422, {
+        errors: { Id: ['The id does not match the route.'] },
+      })
+
+      // Act
+      await submitFailingWith(error)
+
+      // Assert
+      expect(mockSetFields).not.toHaveBeenCalled()
+      expect(mockMessageError).toHaveBeenCalledWith(
+        'The id does not match the route.',
+      )
+    })
+
+    it('reads and does not log a refusal a slice wrapped as status and data', async () => {
+      // Arrange
+      const consoleError = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => {})
+      const error = {
+        status: 400,
+        data: refused(400, { detail: 'The roadmap is archived.' }),
+      }
+
+      // Act
+      await submitFailingWith(error)
+
+      // Assert
+      expect(mockMessageError).toHaveBeenCalledWith('The roadmap is archived.')
+      expect(consoleError).not.toHaveBeenCalled()
+    })
+
+    it("shows the form's message for a 5xx", async () => {
+      // Arrange
+      const error = refused(500, { detail: 'Object reference not set.' })
+
+      // Act
+      await submitFailingWith(error)
+
+      // Assert
+      expect(mockMessageError).toHaveBeenCalledWith('Failed to save the item.')
+      expect(mockSetFields).not.toHaveBeenCalled()
+    })
+
+    it('leaves logging a refused response or a network failure to the transport', async () => {
+      // Arrange
+      const consoleError = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => {})
+
+      // Act
+      await submitFailingWith(refused(400, { detail: 'No.' }))
+      await submitFailingWith(markUnreachable(new TypeError('Failed to fetch')))
+
+      // Assert
+      expect(consoleError).not.toHaveBeenCalled()
+    })
+
+    it('logs an error the transport never saw, such as a bug in onSubmit', async () => {
+      // Arrange
+      const consoleError = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => {})
+      const bug = new TypeError(
+        "Cannot read properties of undefined (reading 'id')",
+      )
+
+      // Act
+      await submitFailingWith(bug)
+
+      // Assert
+      expect(consoleError).toHaveBeenCalledWith('handleOk error', bug)
+      expect(mockMessageError).toHaveBeenCalledWith('Failed to save the item.')
     })
   })
 

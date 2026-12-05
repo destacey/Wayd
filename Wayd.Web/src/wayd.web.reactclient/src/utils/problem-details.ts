@@ -1,4 +1,8 @@
 import { FieldData, NamePath } from '@rc-component/form/lib/interface'
+import {
+  isApiResponseError,
+  type ApiResponseError,
+} from '@/src/services/api-response-error'
 
 export interface ApiError {
   status?: number
@@ -9,7 +13,9 @@ export interface ApiError {
 }
 
 export const isApiError = (error: unknown): error is ApiError =>
-  typeof error === 'object' && error !== null && ('status' in error || 'detail' in error || 'errors' in error)
+  typeof error === 'object' &&
+  error !== null &&
+  ('status' in error || 'detail' in error || 'errors' in error)
 
 /**
  * Reads any error a client call can throw as an {@link ApiError}. A failed
@@ -152,5 +158,96 @@ export const rangeErrorsOn =
   (field: string, startKey = 'start', endKey = 'end') =>
   (key: string): NamePath | undefined =>
     key === startKey || key === endKey ? field : undefined
+
+/**
+ * The failed response an error carries: the error itself when a generated
+ * function threw it, or its `data` when a slice wrapped it with `toHttpError`.
+ * Undefined for anything that is not a response, such as a network failure or
+ * a bug in the calling code.
+ */
+export const toApiResponseError = (
+  error: unknown,
+): ApiResponseError | undefined => {
+  if (isApiResponseError(error)) return error
+  const data = (error as { data?: unknown } | null)?.data
+  return isApiResponseError(data) ? data : undefined
+}
+
+/** The toast for a submit whose 422 has been put on the form's fields. */
+export const VALIDATION_FAILED_MESSAGE =
+  'Correct the validation error(s) to continue.'
+
+/**
+ * Statuses whose `detail` the API writes for the person acting: a broken
+ * business rule (400) or a conflict with the record's current state (409),
+ * each the rule's own sentence ("The end date must be after the start date").
+ */
+const USER_FACING_STATUSES = new Set([400, 409])
+
+/**
+ * The message to show for a failed action: the `detail` of a 400 or 409 (see
+ * {@link USER_FACING_STATUSES}); otherwise `fallback`. Other statuses keep the
+ * fallback because their `detail` is not written for the user (a 404, a 500)
+ * or belongs on fields (a 422).
+ */
+export const apiErrorMessage = (error: unknown, fallback: string): string => {
+  const response = toApiResponseError(error)
+  return response?.detail && USER_FACING_STATUSES.has(response.status)
+    ? response.detail
+    : fallback
+}
+
+/** What a form shows for a failed submit: see {@link formErrorFeedback}. */
+export interface FormErrorFeedback {
+  /** Errors for `form.setFields`; empty unless the API rejected fields. */
+  fields: FieldData[]
+  /** The toast to show. */
+  message: string
+}
+
+export interface FormErrorFeedbackOptions extends ToFormErrorsOptions {
+  /**
+   * The names of the fields the form has, as
+   * `form.getFieldsError().map((field) => field.name)` gives them. When
+   * given, only errors for these fields are returned, and a 422 naming none
+   * of them shows its own messages instead of asking the user to correct
+   * fields nothing marks.
+   */
+  fieldNames?: NamePath[]
+}
+
+const namePathKey = (name: NamePath): string =>
+  JSON.stringify(Array.isArray(name) ? name : [name])
+
+/**
+ * What a form shows for a failed submit. A 422 naming fields marks those
+ * fields (through {@link toFormErrors}, so `fieldFor` places a field named
+ * differently from its request property) with a short toast; anything else
+ * is a toast of {@link apiErrorMessage}.
+ *
+ * `useModalForm` applies this itself; a form outside it calls this from its
+ * own catch.
+ */
+export const formErrorFeedback = (
+  error: unknown,
+  fallback: string,
+  options?: FormErrorFeedbackOptions,
+): FormErrorFeedback => {
+  const response = toApiResponseError(error)
+  const errors = response?.status === 422 ? response.errors : undefined
+  if (!errors || Object.keys(errors).length === 0) {
+    return { fields: [], message: apiErrorMessage(error, fallback) }
+  }
+
+  let fields = toFormErrors(errors, options)
+  if (options?.fieldNames) {
+    const known = new Set(options.fieldNames.map(namePathKey))
+    fields = fields.filter((field) => known.has(namePathKey(field.name)))
+  }
+  if (fields.length > 0) return { fields, message: VALIDATION_FAILED_MESSAGE }
+
+  const messages = [...new Set(Object.values(errors).flat())]
+  return { fields: [], message: messages.join(' ') || fallback }
+}
 
 export default toFormErrors

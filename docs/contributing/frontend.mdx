@@ -54,19 +54,41 @@ wayd.web.reactclient/
 **Always call the generated functions in `src/services/api/`**, from an RTK Query slice in `src/store/features/`:
 
 ```typescript
-import { projectDeliverablesGetDeliverables } from '@/src/services/api/project-deliverables'
+import {
+  projectDeliverablesGetDeliverables,
+  projectDeliverablesUpdateDeliverable,
+} from '@/src/services/api/project-deliverables'
 import { ProjectDeliverableDto } from '@/src/services/api/wayd.schemas'
+import { fromApi, unlessRefused } from '../from-api'
 
 getProjectDeliverables: builder.query<ProjectDeliverableDto[], string>({
-  queryFn: async (projectId) => {
-    try {
-      return { data: await projectDeliverablesGetDeliverables(projectId) }
-    } catch (error) {
-      return { error }
-    }
-  },
+  queryFn: (projectId) =>
+    fromApi(() => projectDeliverablesGetDeliverables(projectId)),
+}),
+updateProjectDeliverable: builder.mutation<null, UpdateDeliverableArgs>({
+  queryFn: ({ projectId, deliverableId, request }) =>
+    fromApi(() =>
+      projectDeliverablesUpdateDeliverable(projectId, deliverableId, request),
+    ),
+  invalidatesTags: unlessRefused((result, { projectId }) => [
+    { type: QueryTags.ProjectDeliverable, id: projectId },
+  ]),
 }),
 ```
+
+`fromApi` and `unlessRefused` live in `src/store/features/from-api.ts`. `fromApi` returns the call's result
+as `data`, or what it threw as `error`, and logs nothing: `apiFetch` has already logged the failure at the
+level its status deserves (a 4xx as a warning), and only the caller knows whether a 404 means "nothing there".
+Never add a `console.error` around a call. A call returning `Promise<void>` resolves to `null` and fits a
+`builder.mutation<null, …>` or `builder.mutation<void, …>` alike.
+
+`unlessRefused` skips invalidation when the server refused the mutation outright — a 400, 401, 403, 422 or
+429, which changed nothing. Any other failure still invalidates, because the cache may be stale: a request
+that timed out may have been committed, a 404 or 409 means the record changed under the user, and a 5xx says
+nothing about what was saved. Use it for `invalidatesTags` only, never `providesTags`.
+
+Most slices still wrap each call in its own `try`/`catch`; they move to these helpers one area at a time
+([#1629](https://github.com/destacey/Wayd/issues/1629)). Write new endpoints with the helpers.
 
 [Orval](https://orval.dev) generates the client from the API's OpenAPI document (`orval.config.ts`). Each
 controller tag is a file (`projects.ts`, `project-deliverables.ts`) and every model is in `wayd.schemas.ts`.
@@ -98,9 +120,9 @@ The sign-in, refresh, setup and provider endpoints send no token, and logout sen
 `orval.config.ts` names them under `operations`, with the `anonymousApiFetch` or `logoutApiFetch` mutator. A
 new endpoint called without a session needs an entry there, or its 401 (a wrong password, say) triggers a refresh and a redirect to the sign-in page instead of reaching the caller.
 
-A slice returns what was thrown as its `error`. One whose callers read `error.data` wraps it first with
-`toHttpError(error)` (`src/store/features/http-error.ts`), which gives a thrown response the `{ status, data }`
-shape.
+A slice returns what was thrown as its `error`. A few older slices still wrap it with `toHttpError(error)`
+(`src/store/features/http-error.ts`) as `{ status, data }`; `toApiResponseError` reads either shape, and new
+code never wraps.
 
 ### Dates and instants
 
@@ -152,35 +174,55 @@ that day (``toInstant(new Date(`${date}T00:00:00Z`))``), not the viewer's midnig
 
 **Every form marks the fields the API's validation names.** A request that fails validation returns 422
 with an `errors` object keyed by request property (`{ "End": ["..."] }`). Put each message on its field
-so the person sees exactly what to fix, and show a short toast as well. Any other failure — a 400 from a
-domain rule, which belongs to no single field — shows its `detail` in the toast.
+so the person sees exactly what to fix, and show a short toast as well. A 400 is a business rule the
+server reports for the caller ("The end date must be after the start date"), and a 409 a conflict with the
+record's current state, so their `detail` is the toast. Anything else — a 403, a 404, a 5xx, a network
+failure — shows the form's own message.
+
+**`useModalForm` and `useConfirmModal` do this for you.** Let `onSubmit` throw what the mutation failed
+with (`.unwrap()`, or `throw response.error`) and give the hook the form's `errorMessage`:
 
 ```typescript
-} catch (error) {
-  const apiError = toApiError(error)
-  if (apiError.status === 422 && apiError.errors) {
-    form.setFields(toFormErrors(apiError.errors))
-    messageApi.error('Correct the validation error(s) to continue.')
-  } else {
-    messageApi.error(apiError.detail ?? 'Failed to save the widget.')
-  }
-  return false
-}
+const { form, handleOk } = useModalForm<FormValues>({
+  onSubmit: async (values) => {
+    await updateWidget(toRequest(values)).unwrap()
+    messageApi.success('Widget saved.')
+    return true
+  },
+  errorMessage: 'Failed to save the widget.',
+  fieldFor: rangeErrorsOn('dates'),
+  onComplete,
+  onCancel,
+})
 ```
 
-`useModalForm` passes the form instance to `onSubmit` as its second argument for this.
+`useModalForm` marks a 422's fields and shows `Correct the validation error(s) to continue.`. A 422 that
+names none of the form's fields — a property taken from the route, say — shows its own messages instead,
+so the person is never asked to correct fields nothing marks. `useConfirmModal`, having no fields, shows a
+422 as its `errorMessage`. Both show the `detail` of a 400 or 409, and neither logs a refused response or a
+network failure, which `apiFetch` already logged.
 
-**Read the error with `toApiError`.** A failed response throws its problem details with its status, whether
-or not the endpoint documents that status, so `toApiError(error).errors` holds a 422's field errors. Anything
-that is not an error response, such as a network failure, reads as `{}`, so the form falls back to its own
-message. For an error from an RTK Query hook, which may be wrapped as `{ status, data }`, `errorDetail(error)`
-reads the `detail` either way.
+Do not catch the error in `onSubmit` to handle a 422, 400 or 409 yourself, except in two kinds of form that
+the hooks cannot serve:
+
+- **values held in component state** rather than antd fields, which put a 422's messages on their own
+  items through `errorsByField` (below);
+- **a `useConfirmModal` form with fields**, such as one that corrects a sprint's dates: the hook has no form
+  instance to mark, so the form handles its 422 with `formErrorFeedback` and rethrows the rest.
+
+A form outside these hooks gets the same mapping from `formErrorFeedback(error, fallback, { fieldFor,
+fieldNames })` (`src/utils/problem-details.ts`), which returns the `fields` for `form.setFields` and the
+toast `message`. Pass `fieldNames: form.getFieldsError().map((field) => field.name)` so a 422 naming no
+field of the form falls back to its own messages;
+`apiErrorMessage(error, fallback)` is the message alone. Both read the error through
+`toApiResponseError`, which returns the failed response's `status`, `detail` and `errors` whether or not
+the endpoint documents that status, and `undefined` for anything that is not a response.
 
 `toFormErrors` matches a key to a field of the same name, whatever its casing. When a field is named
 differently from the request property it sets, pass `fieldFor` to say where the error goes:
 
 - **A date range picker** holding a required start and end sends two properties from one field. Use
-  `rangeErrorsOn`: `toFormErrors(apiError.errors, { fieldFor: rangeErrorsOn('dates') })`, or
+  `rangeErrorsOn`: `fieldFor: rangeErrorsOn('dates')`, or
   `rangeErrorsOn('plannedRange', 'plannedStart', 'plannedEnd')` for other property names.
 - **A list of rows** (`iterations[2].end`) returns a name path to that row's field, such as
   `['iterations', 2, 'dates']`.

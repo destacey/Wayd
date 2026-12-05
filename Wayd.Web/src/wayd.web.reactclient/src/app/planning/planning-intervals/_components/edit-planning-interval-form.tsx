@@ -3,7 +3,6 @@
 import { Form, Input, Modal, Switch } from 'antd'
 import { useEffect } from 'react'
 import { UpdatePlanningIntervalRequest } from '@/src/services/api/wayd.schemas'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { MarkdownEditor } from '@/src/components/common/markdown'
 import { useMessage } from '@/src/components/contexts/messaging'
 import {
@@ -50,32 +49,17 @@ const EditPlanningIntervalForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditPlanningIntervalFormValues>({
-      onSubmit: async (values: EditPlanningIntervalFormValues, form) => {
-        try {
-          const request = mapToRequestValues(values)
-          const response = await updatePlanningInterval({
-            request,
-            cacheKey: planningIntervalKey,
-          })
-          if (response.error) {
-            throw response.error
-          }
-          messageApi.success('Planning interval updated successfully.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              'An error occurred while updating the planning interval.',
-            )
-            console.error(error)
-          }
-          return false
+      onSubmit: async (values: EditPlanningIntervalFormValues) => {
+        const request = mapToRequestValues(values)
+        const response = await updatePlanningInterval({
+          request,
+          cacheKey: planningIntervalKey,
+        })
+        if (response.error) {
+          throw response.error
         }
+        messageApi.success('Planning interval updated successfully.')
+        return true
       },
       onComplete: onFormUpdate,
       onCancel: onFormCancel,

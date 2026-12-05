@@ -4,6 +4,8 @@ import { Modal } from 'antd'
 import { useEffect } from 'react'
 import WorkItemsCumulativeFlowChart from './work-items-cumulative-flow-chart'
 import { useGetObjectiveWorkItemMetricsQuery } from '@/src/store/features/planning/planning-interval-api'
+import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 
 export interface WorkItemsDashboardModalProps {
   showDashboard: boolean
@@ -16,17 +18,23 @@ const WorkItemsDashboardModal = (props: WorkItemsDashboardModalProps) => {
   const {
     data: workItemsData,
     isLoading,
-    isError,
+    error,
   } = useGetObjectiveWorkItemMetricsQuery({
     planningIntervalKey: props.planningIntervalKey.toString(),
     objectiveKey: props.objectiveKey.toString(),
   })
+  const messageApi = useMessage()
 
   useEffect(() => {
-    if (isError) {
-      console.error('Error fetching objective work item metrics', isError)
+    if (error) {
+      messageApi.error(
+        apiErrorMessage(
+          error,
+          'An error occurred while loading the work item metrics.',
+        ),
+      )
     }
-  }, [isError])
+  }, [error, messageApi])
 
   return (
     <>

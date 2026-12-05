@@ -8,7 +8,7 @@ import PlanningIntervalObjectiveWorkItemsCard from '@/src/app/planning/planning-
 import { MarkdownRenderer } from '@/src/components/common/markdown'
 import { FC, useEffect, useState } from 'react'
 import { EditPlanningIntervalObjectiveForm } from '.'
-import { getDrawerWidthPixels, isApiError} from '@/src/utils'
+import { apiErrorMessage, getDrawerWidthPixels } from '@/src/utils'
 import { useMessage } from '@/src/components/contexts/messaging'
 
 const { Item: DescriptionsItem } = Descriptions
@@ -44,8 +44,10 @@ const PlanningIntervalObjectiveDetailsDrawer: FC<
   useEffect(() => {
     if (error) {
       messageApi.error(
-        (isApiError(error) ? error.detail : undefined) ??
+        apiErrorMessage(
+          error,
           'An error occurred while loading objective data. Please try again.',
+        ),
       )
     }
   }, [error, messageApi])

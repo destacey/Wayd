@@ -68,6 +68,7 @@ import {
   planningIntervalsUpdateObjectivesOrder,
 } from '@/src/services/api/planning-intervals'
 import { QueryTags } from '../query-tags'
+import { fromApi, unlessRefused } from '../from-api'
 import { OptionModel } from '@/src/components/types'
 
 // Every cached view of a sprint, whose type a mapping or an iteration's
@@ -81,29 +82,12 @@ const sprintTypeTags = [
 export const planningIntervalApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getPlanningIntervals: builder.query<PlanningIntervalListDto[], void>({
-      queryFn: async () => {
-        try {
-          const data = await planningIntervalsGetList()
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: () => fromApi(() => planningIntervalsGetList()),
       providesTags: () => [{ type: QueryTags.PlanningInterval, id: 'LIST' }],
     }),
     getPlanningInterval: builder.query<PlanningIntervalDetailsDto, number>({
-      queryFn: async (idOrKey) => {
-        try {
-          const data = await planningIntervalsGetPlanningInterval(
-            idOrKey.toString(),
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (idOrKey) =>
+        fromApi(() => planningIntervalsGetPlanningInterval(idOrKey.toString())),
       providesTags: (result, error, arg) => [
         { type: QueryTags.PlanningInterval, id: arg }, // typically arg is the key
       ],
@@ -112,79 +96,46 @@ export const planningIntervalApi = apiSlice.injectEndpoints({
       ObjectIdAndKey,
       CreatePlanningIntervalRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await planningIntervalsCreate(request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => {
-        return [{ type: QueryTags.PlanningInterval, id: 'LIST' }]
-      },
+      queryFn: (request) => fromApi(() => planningIntervalsCreate(request)),
+      invalidatesTags: unlessRefused([
+        { type: QueryTags.PlanningInterval, id: 'LIST' },
+      ]),
     }),
     updatePlanningInterval: builder.mutation<
       void,
       { request: UpdatePlanningIntervalRequest; cacheKey: number }
     >({
-      queryFn: async ({ request }) => {
-        try {
-          const data = await planningIntervalsUpdate(request.id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [
-          { type: QueryTags.PlanningInterval, id: 'LIST' },
-          { type: QueryTags.PlanningInterval, id: arg.cacheKey },
-          { type: QueryTags.ActivityLog, id: arg.request.id },
-        ]
-      },
+      queryFn: ({ request }) =>
+        fromApi(() => planningIntervalsUpdate(request.id, request)),
+      invalidatesTags: unlessRefused((result, arg) => [
+        { type: QueryTags.PlanningInterval, id: 'LIST' },
+        { type: QueryTags.PlanningInterval, id: arg.cacheKey },
+        { type: QueryTags.ActivityLog, id: arg.request.id },
+      ]),
     }),
     updatePlanningIntervalDates: builder.mutation<
       void,
       { request: ManagePlanningIntervalDatesRequest; cacheKey: number }
     >({
-      queryFn: async ({ request }) => {
-        try {
-          const data = await planningIntervalsManageDates(request.id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [
-          { type: QueryTags.PlanningInterval, id: 'LIST' },
-          { type: QueryTags.PlanningInterval, id: arg.cacheKey },
-          { type: QueryTags.PlanningIntervalCalendar, id: arg.cacheKey },
-          { type: QueryTags.PlanningIntervalIteration, id: arg.cacheKey },
-          { type: QueryTags.ActivityLog, id: arg.request.id },
-          // A mapped sprint's type follows its iteration's category, and
-          // removing an iteration unmaps its sprints.
-          ...sprintTypeTags,
-        ]
-      },
+      queryFn: ({ request }) =>
+        fromApi(() => planningIntervalsManageDates(request.id, request)),
+      invalidatesTags: unlessRefused((result, arg) => [
+        { type: QueryTags.PlanningInterval, id: 'LIST' },
+        { type: QueryTags.PlanningInterval, id: arg.cacheKey },
+        { type: QueryTags.PlanningIntervalCalendar, id: arg.cacheKey },
+        { type: QueryTags.PlanningIntervalIteration, id: arg.cacheKey },
+        { type: QueryTags.ActivityLog, id: arg.request.id },
+        // A mapped sprint's type follows its iteration's category, and
+        // removing an iteration unmaps its sprints.
+        ...sprintTypeTags,
+      ]),
     }),
     getPlanningIntervalCalendar: builder.query<
       PlanningIntervalCalendarDto,
       number
     >({
-      queryFn: async (key) => {
-        try {
-          const data = await planningIntervalsGetCalendar(key.toString())
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (key) =>
+        fromApi(() => planningIntervalsGetCalendar(key.toString())),
       providesTags: (result, error, arg) => [
         { type: QueryTags.PlanningIntervalCalendar, id: arg }, // typically arg is the key
       ],
@@ -193,15 +144,8 @@ export const planningIntervalApi = apiSlice.injectEndpoints({
       PlanningIntervalPredictabilityDto,
       number
     >({
-      queryFn: async (key) => {
-        try {
-          const data = await planningIntervalsGetPredictability(key.toString())
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (key) =>
+        fromApi(() => planningIntervalsGetPredictability(key.toString())),
       providesTags: (result, error, arg) => [
         { type: QueryTags.PlanningIntervalPredictability, id: arg }, // typically arg is the key
       ],
@@ -210,15 +154,8 @@ export const planningIntervalApi = apiSlice.injectEndpoints({
       PlanningIntervalCapacityDto,
       number
     >({
-      queryFn: async (key) => {
-        try {
-          const data = await planningIntervalsGetCapacity(key.toString())
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (key) =>
+        fromApi(() => planningIntervalsGetCapacity(key.toString())),
       // Read from the PI's dates, iterations and teams, and from the teams'
       // allocations, time away and sprint days off, whose changes invalidate
       // the PI's tag or every team capacity tag.
@@ -232,15 +169,8 @@ export const planningIntervalApi = apiSlice.injectEndpoints({
       PlanningIntervalMetricsResponse,
       number
     >({
-      queryFn: async (key) => {
-        try {
-          const data = await planningIntervalsGetMetrics(key.toString())
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (key) =>
+        fromApi(() => planningIntervalsGetMetrics(key.toString())),
       providesTags: (result, error, arg) => [
         { type: QueryTags.PlanningIntervalMetrics, id: arg },
       ],
@@ -249,15 +179,8 @@ export const planningIntervalApi = apiSlice.injectEndpoints({
       PlanningIntervalIterationListDto[],
       number
     >({
-      queryFn: async (key) => {
-        try {
-          const data = await planningIntervalsGetIterations(key.toString())
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (key) =>
+        fromApi(() => planningIntervalsGetIterations(key.toString())),
       providesTags: (result, error, arg) => [
         { type: QueryTags.PlanningIntervalIteration, id: arg }, // typically arg is the key
       ],
@@ -266,18 +189,13 @@ export const planningIntervalApi = apiSlice.injectEndpoints({
       PlanningIntervalIterationDetailsDto,
       { planningIntervalKey: number; iterationKey: number }
     >({
-      queryFn: async ({ planningIntervalKey, iterationKey }) => {
-        try {
-          const data = await planningIntervalsGetIteration(
+      queryFn: ({ planningIntervalKey, iterationKey }) =>
+        fromApi(() =>
+          planningIntervalsGetIteration(
             planningIntervalKey.toString(),
             iterationKey.toString(),
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          ),
+        ),
       providesTags: (result, error, arg) => [
         {
           type: QueryTags.PlanningIntervalIteration,
@@ -289,17 +207,12 @@ export const planningIntervalApi = apiSlice.injectEndpoints({
       PlanningIntervalIterationSprintsDto[],
       { idOrKey: string; iterationId?: string }
     >({
-      queryFn: async ({ idOrKey, iterationId }) => {
-        try {
-          const data = await planningIntervalsGetIterationSprints(idOrKey, {
+      queryFn: ({ idOrKey, iterationId }) =>
+        fromApi(() =>
+          planningIntervalsGetIterationSprints(idOrKey, {
             iterationId: iterationId,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: (result, error, arg) => [
         {
           type: QueryTags.PlanningIntervalIterationSprints,
@@ -313,18 +226,13 @@ export const planningIntervalApi = apiSlice.injectEndpoints({
       PlanningIntervalIterationMetricsResponse,
       { planningIntervalKey: number; iterationKey: number }
     >({
-      queryFn: async ({ planningIntervalKey, iterationKey }) => {
-        try {
-          const data = await planningIntervalsGetIterationMetrics(
+      queryFn: ({ planningIntervalKey, iterationKey }) =>
+        fromApi(() =>
+          planningIntervalsGetIterationMetrics(
             planningIntervalKey.toString(),
             iterationKey.toString(),
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          ),
+        ),
       providesTags: (result, error, arg) => [
         {
           type: QueryTags.PlanningIntervalIterationMetrics,
@@ -333,33 +241,19 @@ export const planningIntervalApi = apiSlice.injectEndpoints({
       ],
     }),
     getPlanningIntervalBacklog: builder.query<SprintBacklogItemDto[], number>({
-      queryFn: async (planningIntervalKey) => {
-        try {
-          const data = await planningIntervalsGetBacklog(
-            planningIntervalKey.toString(),
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (planningIntervalKey) =>
+        fromApi(() =>
+          planningIntervalsGetBacklog(planningIntervalKey.toString()),
+        ),
       providesTags: (result, error, arg) => [
         { type: QueryTags.PlanningIntervalBacklog, id: arg },
       ],
     }),
     getPlanningIntervalDependencies: builder.query<DependencyDto[], number>({
-      queryFn: async (planningIntervalKey) => {
-        try {
-          const data = await planningIntervalsGetDependencies(
-            planningIntervalKey.toString(),
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (planningIntervalKey) =>
+        fromApi(() =>
+          planningIntervalsGetDependencies(planningIntervalKey.toString()),
+        ),
       providesTags: (result, error, arg) => [
         QueryTags.PlanningIntervalDependencies,
         { type: QueryTags.PlanningIntervalDependencies, id: arg },
@@ -369,18 +263,13 @@ export const planningIntervalApi = apiSlice.injectEndpoints({
       SprintBacklogItemDto[],
       { planningIntervalKey: number; iterationKey: number }
     >({
-      queryFn: async ({ planningIntervalKey, iterationKey }) => {
-        try {
-          const data = await planningIntervalsGetIterationBacklog(
+      queryFn: ({ planningIntervalKey, iterationKey }) =>
+        fromApi(() =>
+          planningIntervalsGetIterationBacklog(
             planningIntervalKey.toString(),
             iterationKey.toString(),
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          ),
+        ),
       providesTags: (result, error, arg) => [
         {
           type: QueryTags.PlanningIntervalIterationBacklog,
@@ -392,8 +281,8 @@ export const planningIntervalApi = apiSlice.injectEndpoints({
       OptionModel<number>[],
       void
     >({
-      queryFn: async () => {
-        try {
+      queryFn: () =>
+        fromApi(async () => {
           const categories = await planningIntervalsGetIterationCategories()
 
           const data: OptionModel<number>[] = categories
@@ -403,12 +292,8 @@ export const planningIntervalApi = apiSlice.injectEndpoints({
               value: t.id,
             }))
 
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          return data
+        }),
 
       providesTags: () => [
         { type: QueryTags.PlanningIntervalIterationTypeOptions, id: 'LIST' },
@@ -418,15 +303,8 @@ export const planningIntervalApi = apiSlice.injectEndpoints({
       PlanningIntervalTeamResponse[],
       number
     >({
-      queryFn: async (key) => {
-        try {
-          const data = await planningIntervalsGetTeams(key.toString())
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (key) =>
+        fromApi(() => planningIntervalsGetTeams(key.toString())),
       providesTags: (result, error, arg) => [
         { type: QueryTags.PlanningIntervalTeam, id: arg }, // typically arg is the key
       ],
@@ -435,18 +313,13 @@ export const planningIntervalApi = apiSlice.injectEndpoints({
       number | null,
       { planningIntervalKey: number; teamId: string }
     >({
-      queryFn: async ({ planningIntervalKey, teamId }) => {
-        try {
-          const data = await planningIntervalsGetTeamPredictability(
+      queryFn: ({ planningIntervalKey, teamId }) =>
+        fromApi(() =>
+          planningIntervalsGetTeamPredictability(
             planningIntervalKey.toString(),
             teamId,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          ),
+        ),
       providesTags: (result, error, arg) => [
         {
           type: QueryTags.PlanningIntervalTeamPredictability,
@@ -463,20 +336,11 @@ export const planningIntervalApi = apiSlice.injectEndpoints({
         cacheKey: number
       }
     >({
-      queryFn: async ({ planningIntervalId, teamId, request }) => {
-        try {
-          const data = await planningIntervalsMapTeamSprints(
-            planningIntervalId,
-            teamId,
-            request,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+      queryFn: ({ planningIntervalId, teamId, request }) =>
+        fromApi(() =>
+          planningIntervalsMapTeamSprints(planningIntervalId, teamId, request),
+        ),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.PlanningInterval, id: arg.cacheKey },
         { type: QueryTags.PlanningIntervalIteration, id: arg.cacheKey },
         { type: QueryTags.PlanningIntervalTeam, id: arg.cacheKey },
@@ -484,7 +348,7 @@ export const planningIntervalApi = apiSlice.injectEndpoints({
         { type: QueryTags.ActivityLog, id: arg.planningIntervalId },
         // A mapped sprint's type follows its iteration's category.
         ...sprintTypeTags,
-      ],
+      ]),
     }),
     getPlanningIntervalObjectives: builder.query<
       PlanningIntervalObjectiveListDto[],
@@ -493,18 +357,13 @@ export const planningIntervalApi = apiSlice.injectEndpoints({
         teamId?: string
       }
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await planningIntervalsGetObjectives(
+      queryFn: (request) =>
+        fromApi(() =>
+          planningIntervalsGetObjectives(
             request.planningIntervalKey.toString(),
             { teamId: request.teamId },
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          ),
+        ),
       providesTags: (result) => [
         { type: QueryTags.PlanningIntervalObjective, id: 'LIST' },
         ...(result ?? []).map(({ key }) => ({
@@ -517,18 +376,13 @@ export const planningIntervalApi = apiSlice.injectEndpoints({
       PlanningIntervalObjectiveDetailsDto,
       { planningIntervalKey: string; objectiveKey: string }
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await planningIntervalsGetObjective(
+      queryFn: (request) =>
+        fromApi(() =>
+          planningIntervalsGetObjective(
             request.planningIntervalKey,
             request.objectiveKey,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          ),
+        ),
       providesTags: (result, error, arg) => [
         { type: QueryTags.PlanningIntervalObjective, id: arg.objectiveKey },
       ],
@@ -540,32 +394,22 @@ export const planningIntervalApi = apiSlice.injectEndpoints({
         planningIntervalKey: number
       }
     >({
-      queryFn: async ({ request }) => {
-        try {
-          const data = await planningIntervalsCreateObjective(
-            request.planningIntervalId,
-            request,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [
-          { type: QueryTags.PlanningIntervalObjective, id: 'LIST' },
-          {
-            type: QueryTags.PlanningIntervalPredictability,
-            id: arg.planningIntervalKey,
-          },
-          {
-            type: QueryTags.PlanningIntervalTeamPredictability,
-            id: `${arg.planningIntervalKey}:${arg.request.teamId}`,
-          },
-          ...(result ? [{ type: QueryTags.ActivityLog, id: result.id }] : []),
-        ]
-      },
+      queryFn: ({ request }) =>
+        fromApi(() =>
+          planningIntervalsCreateObjective(request.planningIntervalId, request),
+        ),
+      invalidatesTags: unlessRefused((result, arg) => [
+        { type: QueryTags.PlanningIntervalObjective, id: 'LIST' },
+        {
+          type: QueryTags.PlanningIntervalPredictability,
+          id: arg.planningIntervalKey,
+        },
+        {
+          type: QueryTags.PlanningIntervalTeamPredictability,
+          id: `${arg.planningIntervalKey}:${arg.request.teamId}`,
+        },
+        ...(result ? [{ type: QueryTags.ActivityLog, id: result.id }] : []),
+      ]),
     }),
     updatePlanningIntervalObjective: builder.mutation<
       void,
@@ -576,60 +420,46 @@ export const planningIntervalApi = apiSlice.injectEndpoints({
         teamId: string
       }
     >({
-      queryFn: async ({ request }) => {
-        try {
-          const data = await planningIntervalsUpdateObjective(
+      queryFn: ({ request }) =>
+        fromApi(() =>
+          planningIntervalsUpdateObjective(
             request.planningIntervalId,
             request.objectiveId,
             request,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [
-          { type: QueryTags.PlanningIntervalObjective, id: 'LIST' },
-          { type: QueryTags.PlanningIntervalObjective, id: arg.objectiveKey },
-          {
-            type: QueryTags.PlanningIntervalPredictability,
-            id: arg.planningIntervalKey,
-          },
-          {
-            type: QueryTags.PlanningIntervalTeamPredictability,
-            id: `${arg.planningIntervalKey}:${arg.teamId}`,
-          },
-          { type: QueryTags.ActivityLog, id: arg.request.objectiveId },
-        ]
-      },
+          ),
+        ),
+      invalidatesTags: unlessRefused((result, arg) => [
+        { type: QueryTags.PlanningIntervalObjective, id: 'LIST' },
+        { type: QueryTags.PlanningIntervalObjective, id: arg.objectiveKey },
+        {
+          type: QueryTags.PlanningIntervalPredictability,
+          id: arg.planningIntervalKey,
+        },
+        {
+          type: QueryTags.PlanningIntervalTeamPredictability,
+          id: `${arg.planningIntervalKey}:${arg.teamId}`,
+        },
+        { type: QueryTags.ActivityLog, id: arg.request.objectiveId },
+      ]),
     }),
     updateObjectivesOrder: builder.mutation<
       void,
       UpdatePlanningIntervalObjectivesOrderRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await planningIntervalsUpdateObjectivesOrder(
+      queryFn: (request) =>
+        fromApi(() =>
+          planningIntervalsUpdateObjectivesOrder(
             request.planningIntervalId,
             request,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [
-          { type: QueryTags.PlanningIntervalObjective },
-          ...Object.keys(arg.objectives).map((objectiveId) => ({
-            type: QueryTags.ActivityLog,
-            id: objectiveId,
-          })),
-        ]
-      },
+          ),
+        ),
+      invalidatesTags: unlessRefused((result, arg) => [
+        { type: QueryTags.PlanningIntervalObjective },
+        ...Object.keys(arg.objectives).map((objectiveId) => ({
+          type: QueryTags.ActivityLog,
+          id: objectiveId,
+        })),
+      ]),
     }),
     deletePlanningIntervalObjective: builder.mutation<
       void,
@@ -641,33 +471,23 @@ export const planningIntervalApi = apiSlice.injectEndpoints({
         teamId: string
       }
     >({
-      queryFn: async ({ planningIntervalId, objectiveId }) => {
-        try {
-          const data = await planningIntervalsDeleteObjective(
-            planningIntervalId,
-            objectiveId,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [
-          { type: QueryTags.PlanningIntervalObjective, id: 'LIST' },
-          { type: QueryTags.PlanningIntervalObjective, id: arg.objectiveKey },
-          {
-            type: QueryTags.PlanningIntervalPredictability,
-            id: arg.planningIntervalKey,
-          },
-          {
-            type: QueryTags.PlanningIntervalTeamPredictability,
-            id: `${arg.planningIntervalKey}:${arg.teamId}`,
-          },
-          { type: QueryTags.ActivityLog, id: arg.objectiveId },
-        ]
-      },
+      queryFn: ({ planningIntervalId, objectiveId }) =>
+        fromApi(() =>
+          planningIntervalsDeleteObjective(planningIntervalId, objectiveId),
+        ),
+      invalidatesTags: unlessRefused((result, arg) => [
+        { type: QueryTags.PlanningIntervalObjective, id: 'LIST' },
+        { type: QueryTags.PlanningIntervalObjective, id: arg.objectiveKey },
+        {
+          type: QueryTags.PlanningIntervalPredictability,
+          id: arg.planningIntervalKey,
+        },
+        {
+          type: QueryTags.PlanningIntervalTeamPredictability,
+          id: `${arg.planningIntervalKey}:${arg.teamId}`,
+        },
+        { type: QueryTags.ActivityLog, id: arg.objectiveId },
+      ]),
     }),
     getObjectiveWorkItems: builder.query<
       WorkItemsSummaryDto,
@@ -676,18 +496,13 @@ export const planningIntervalApi = apiSlice.injectEndpoints({
         objectiveKey: string
       }
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await planningIntervalsGetObjectiveWorkItems(
+      queryFn: (request) =>
+        fromApi(() =>
+          planningIntervalsGetObjectiveWorkItems(
             request.planningIntervalKey,
             request.objectiveKey,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          ),
+        ),
       providesTags: (result, error, arg) => [
         {
           type: QueryTags.PlanningIntervalObjectiveWorkItemsSummary,
@@ -702,18 +517,13 @@ export const planningIntervalApi = apiSlice.injectEndpoints({
         objectiveKey: string
       }
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await planningIntervalsGetObjectiveWorkItemMetrics(
+      queryFn: (request) =>
+        fromApi(() =>
+          planningIntervalsGetObjectiveWorkItemMetrics(
             request.planningIntervalKey,
             request.objectiveKey,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          ),
+        ),
       providesTags: (result, error, arg) => [
         {
           type: QueryTags.PlanningIntervalObjectiveWorkItemMetric,
@@ -728,58 +538,38 @@ export const planningIntervalApi = apiSlice.injectEndpoints({
         cacheKey: string
       }
     >({
-      queryFn: async ({ request }) => {
-        try {
-          const data = await planningIntervalsManageObjectiveWorkItems(
+      queryFn: ({ request }) =>
+        fromApi(() =>
+          planningIntervalsManageObjectiveWorkItems(
             request.planningIntervalId,
             request.objectiveId,
             request,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [
-          {
-            type: QueryTags.PlanningIntervalObjectiveWorkItemsSummary,
-            id: arg.cacheKey,
-          },
-        ]
-      },
+          ),
+        ),
+      invalidatesTags: unlessRefused((result, arg) => [
+        {
+          type: QueryTags.PlanningIntervalObjectiveWorkItemsSummary,
+          id: arg.cacheKey,
+        },
+      ]),
     }),
     getPlanningIntervalObjectivesHealthReport: builder.query<
       PlanningIntervalObjectiveHealthCheckDto[],
       { planningIntervalKey: number; teamId?: string }
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await planningIntervalsGetObjectivesHealthReport(
+      queryFn: (request) =>
+        fromApi(() =>
+          planningIntervalsGetObjectivesHealthReport(
             request.planningIntervalKey.toString(),
             { teamId: request.teamId },
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          ),
+        ),
     }),
     getPlanningIntervalObjectiveStatuses: builder.query<
       PlanningIntervalObjectiveStatusDto[],
       void
     >({
-      queryFn: async () => {
-        try {
-          const data = await planningIntervalsGetObjectiveStatuses()
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: () => fromApi(() => planningIntervalsGetObjectiveStatuses()),
       providesTags: (result, error, arg) => [
         {
           type: QueryTags.PlanningIntervalObjectiveStatus,
@@ -791,8 +581,8 @@ export const planningIntervalApi = apiSlice.injectEndpoints({
       OptionModel<number>[],
       void
     >({
-      queryFn: async () => {
-        try {
+      queryFn: () =>
+        fromApi(async () => {
           const types = await planningIntervalsGetObjectiveStatuses()
 
           const data: OptionModel<number>[] = types
@@ -802,12 +592,8 @@ export const planningIntervalApi = apiSlice.injectEndpoints({
               value: t.id,
             }))
 
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          return data
+        }),
 
       providesTags: () => [
         { type: QueryTags.PlanningIntervalObjectiveStatusOptions, id: 'LIST' },
@@ -821,18 +607,13 @@ export const planningIntervalApi = apiSlice.injectEndpoints({
         teamId?: string
       }
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await planningIntervalsGetRisks(
-            request.planningIntervalKey.toString(),
-            { includeClosed: request.includeClosed, teamId: request.teamId },
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (request) =>
+        fromApi(() =>
+          planningIntervalsGetRisks(request.planningIntervalKey.toString(), {
+            includeClosed: request.includeClosed,
+            teamId: request.teamId,
+          }),
+        ),
       providesTags: (result, error, arg) => [
         {
           type: QueryTags.PlanningIntervalRisk,
@@ -846,18 +627,13 @@ export const planningIntervalApi = apiSlice.injectEndpoints({
       PagedResponseOfActivityLogDto,
       { idOrKey: string | number; page?: number; pageSize?: number }
     >({
-      queryFn: async ({ idOrKey, page, pageSize }) => {
-        try {
-          const data = await planningIntervalsGetActivities(String(idOrKey), {
+      queryFn: ({ idOrKey, page, pageSize }) =>
+        fromApi(() =>
+          planningIntervalsGetActivities(String(idOrKey), {
             page: page,
             pageSize: pageSize,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: (result, error, { idOrKey }) => [
         { type: QueryTags.ActivityLog, id: String(idOrKey) },
       ],
@@ -871,24 +647,19 @@ export const planningIntervalApi = apiSlice.injectEndpoints({
         pageSize?: number
       }
     >({
-      queryFn: async ({
+      queryFn: ({
         planningIntervalIdOrKey,
         objectiveIdOrKey,
         page,
         pageSize,
-      }) => {
-        try {
-          const data = await planningIntervalsGetObjectiveActivities(
+      }) =>
+        fromApi(() =>
+          planningIntervalsGetObjectiveActivities(
             String(planningIntervalIdOrKey),
             String(objectiveIdOrKey),
             { page: page, pageSize: pageSize },
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          ),
+        ),
       providesTags: (result, error, { objectiveIdOrKey }) => [
         { type: QueryTags.ActivityLog, id: String(objectiveIdOrKey) },
       ],

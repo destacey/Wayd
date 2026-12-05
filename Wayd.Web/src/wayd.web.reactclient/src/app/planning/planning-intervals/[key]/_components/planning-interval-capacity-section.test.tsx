@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ApiResponseError } from '@/src/services/api-fetch'
 import {
   PlanningIntervalCapacityDto,
   PlanningIntervalTeamCapacityDto,
@@ -27,11 +28,12 @@ vi.mock('@/src/components/contexts/auth', () => ({
 }))
 
 let mockCapacity: PlanningIntervalCapacityDto | undefined
+let mockCapacityError: unknown
 vi.mock('@/src/store/features/planning/planning-interval-api', () => ({
   useGetPlanningIntervalCapacityQuery: () => ({
     data: mockCapacity,
     isFetching: false,
-    error: undefined,
+    error: mockCapacityError,
   }),
 }))
 
@@ -119,6 +121,7 @@ describe('PlanningIntervalCapacitySection', () => {
     vi.clearAllMocks()
     mockPermissions = ['Permissions.Teams.View']
     mockCapacity = capacity
+    mockCapacityError = undefined
   })
 
   it('shows each team against the iterations, with the IP iteration marked', () => {
@@ -179,4 +182,33 @@ describe('PlanningIntervalCapacitySection', () => {
       screen.queryByRole('button', { name: /Open the plan/ }),
     ).not.toBeInTheDocument()
   })
+
+  it.each([
+    [400, 'The planning interval has no iterations.', true],
+    [500, 'SqlException: Timeout expired.', false],
+  ])(
+    'shows a %i load failure, with its detail only when written for the user',
+    (status, detail, detailShown) => {
+      // Arrange
+      mockCapacity = undefined
+      mockCapacityError = {
+        kind: 'api-response',
+        status,
+        url: '/api/planning/planning-intervals/7/capacity',
+        headers: {},
+        detail,
+      } satisfies ApiResponseError
+
+      // Act
+      render(<PlanningIntervalCapacitySection planningIntervalKey={7} />)
+
+      // Assert
+      expect(
+        screen.getByText(
+          "The planning interval's capacity could not be loaded.",
+        ),
+      ).toBeInTheDocument()
+      expect(screen.queryByText(detail) !== null).toBe(detailShown)
+    },
+  )
 })

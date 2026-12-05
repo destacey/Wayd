@@ -111,38 +111,30 @@ const ConfigureTeamSprintMappingsForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const iterationSprintMappings: { [key: string]: string } = {}
-        mappings.forEach((m) => {
-          if (m.sprintId) {
-            iterationSprintMappings[m.iterationId] = m.sprintId
-          }
-        })
-
-        const request: MapPlanningIntervalSprintsRequest = {
-          id: planningIntervalId,
-          teamId: teamId,
-          iterationSprintMappings,
+      const iterationSprintMappings: { [key: string]: string } = {}
+      mappings.forEach((m) => {
+        if (m.sprintId) {
+          iterationSprintMappings[m.iterationId] = m.sprintId
         }
+      })
 
-        await mapTeamSprints({
-          planningIntervalId,
-          teamId,
-          request,
-          cacheKey: planningIntervalKey,
-        }).unwrap()
-
-        messageApi.success(
-          `Successfully updated sprint mappings for ${teamName}.`,
-        )
-        return true
-      } catch (error) {
-        console.error('Error saving sprint mappings:', error)
-        messageApi.error(
-          'An error occurred while saving sprint mappings. Please try again.',
-        )
-        return false
+      const request: MapPlanningIntervalSprintsRequest = {
+        id: planningIntervalId,
+        teamId: teamId,
+        iterationSprintMappings,
       }
+
+      await mapTeamSprints({
+        planningIntervalId,
+        teamId,
+        request,
+        cacheKey: planningIntervalKey,
+      }).unwrap()
+
+      messageApi.success(
+        `Successfully updated sprint mappings for ${teamName}.`,
+      )
+      return true
     },
     onComplete: onFormSave,
     onCancel: onFormCancel,

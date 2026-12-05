@@ -6066,6 +6066,39 @@ export interface ImportDeploymentRequest {
 }
 
 /**
+ * A single CSV row for the employee number import: one employee already in Wayd, and the number it is to have.
+ * The employee is found by `CurrentEmployeeNumber`, by `Email`, or by both, which must then name the
+ * same employee.
+ */
+export interface ImportEmployeeNumberRequest {
+  /**
+     * The caller's own key for this row, unique within the file (case-insensitively). Results are
+     * reported against it. Leave a cell blank and the row is known by its position instead, but the column
+     * itself must be in the file.
+     * @nullable
+     */
+  importId?: string | null;
+  /**
+     * The number the employee has now. Needed when `Email` is blank.
+     * @maxLength 256
+     * @nullable
+     */
+  currentEmployeeNumber?: string | null;
+  /**
+     * Any work address the employee is known by. Needed when `CurrentEmployeeNumber` is blank.
+     * @nullable
+     */
+  email?: string | null;
+  /**
+     * The number the employee is to have, at most 64 characters. No other employee may have it, and no two rows
+     * may give the same one. An employee that already has it is left unchanged.
+     * @minLength 1
+     * @maxLength 64
+     */
+  newEmployeeNumber: string;
+}
+
+/**
  * A single CSV row for the employee import. References the row's manager by employee number so an entire
  * management tree can be imported at once; linkage is resolved server-side after all rows are created.
  */
@@ -21426,12 +21459,26 @@ export type EmployeesGetListParams = {
   includeInactive?: boolean;
 };
 
+export type EmployeesGetActivitiesParams = {
+  page?: number;
+  pageSize?: number;
+};
+
 export type EmployeesImportParams = {
   submissionGroupId?: string;
   validateOnly?: boolean;
 };
 
 export type EmployeesImportBody = {
+  file: Blob | File;
+};
+
+export type EmployeesImportNumbersParams = {
+  submissionGroupId?: string;
+  validateOnly?: boolean;
+};
+
+export type EmployeesImportNumbersBody = {
   file: Blob | File;
 };
 

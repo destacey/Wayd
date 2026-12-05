@@ -658,17 +658,17 @@ export const teamApi = apiSlice.injectEndpoints({
       GetTeamDependencyAnalysisRequest
     >({
       queryFn: ({ teamType, teamIdOrCode, from, to }) =>
-        fromApi(async () => {
-          return teamType === 'team-of-teams'
-            ? await teamsOfTeamsGetDependencyAnalysis(teamIdOrCode, {
+        fromApi(() =>
+          teamType === 'team-of-teams'
+            ? teamsOfTeamsGetDependencyAnalysis(teamIdOrCode, {
                 From: from,
                 To: to,
               })
-            : await teamsGetDependencyAnalysis(teamIdOrCode, {
+            : teamsGetDependencyAnalysis(teamIdOrCode, {
                 From: from,
                 To: to,
-              })
-        }),
+              }),
+        ),
       // Built from synced dependencies and work items, so it goes stale with either. Tagged by type only:
       // the request names the team by code, and an id-scoped invalidation would name it by its id.
       providesTags: [QueryTags.TeamDependency, QueryTags.TeamBacklog],
@@ -922,15 +922,13 @@ export const teamApi = apiSlice.injectEndpoints({
       EditTeamFormValues
     >({
       queryFn: (team) =>
-        fromApi(async () => {
-          return team.type === 'Team'
-            ? await teamsUpdate(team.id, team).then(() =>
-                teamsGetById(team.key),
-              )
-            : await teamsOfTeamsUpdate(team.id, team).then(() =>
+        fromApi(() =>
+          team.type === 'Team'
+            ? teamsUpdate(team.id, team).then(() => teamsGetById(team.key))
+            : teamsOfTeamsUpdate(team.id, team).then(() =>
                 teamsOfTeamsGetById(team.key),
-              )
-        }),
+              ),
+        ),
       invalidatesTags: unlessRefused((result, team) => [
         { type: QueryTags.Team, id: String(team.key) },
         { type: QueryTags.Team, id: 'LIST-true' },

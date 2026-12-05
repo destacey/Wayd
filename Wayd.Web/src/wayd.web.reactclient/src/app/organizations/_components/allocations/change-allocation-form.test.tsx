@@ -10,9 +10,17 @@ import type { ApiResponseError } from '@/src/services/api-response-error'
 import type { UseModalFormOptions } from '@/src/hooks'
 import { formErrorFeedback } from '@/src/utils'
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: vi.fn(), success: vi.fn() }),
-}))
+// Only the toasts the component shows; the rest of the message API is unused.
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    useMessage: (() => ({
+      error: vi.fn(),
+      success: vi.fn(),
+    })) as unknown as typeof import('@/src/components/contexts/messaging').useMessage,
+  }),
+)
 
 let formInstance: FormInstance | undefined
 let captured: UseModalFormOptions<Record<string, unknown>> | undefined
@@ -39,22 +47,50 @@ vi.mock(import('@/src/hooks'), async () => {
   }
 })
 
-vi.mock('@/src/store/features/organizations/team-api', () => ({
-  useGetTeamOptionsQuery: () => ({ data: [] }),
-}))
+// Option lists as data only; the rest of each query result is unused.
+vi.mock(
+  import('@/src/store/features/organizations/team-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    useGetTeamOptionsQuery: (() => ({
+      data: [],
+    })) as unknown as typeof import('@/src/store/features/organizations/team-api').useGetTeamOptionsQuery,
+  }),
+)
 
-vi.mock('@/src/store/features/organization/team-member-roles-api', () => ({
-  useGetTeamMemberRolesQuery: () => ({ data: [] }),
-}))
+// Roles as data only; the rest of the query result is unused.
+vi.mock(
+  import('@/src/store/features/organization/team-member-roles-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    useGetTeamMemberRolesQuery: (() => ({
+      data: [],
+    })) as unknown as typeof import('@/src/store/features/organization/team-member-roles-api').useGetTeamMemberRolesQuery,
+  }),
+)
 
-vi.mock('@/src/store/features/organizations/employee-api', () => ({
-  useGetEmployeeOptionsQuery: () => ({ data: [] }),
-}))
+// Employee options as data only; the rest of the query result is unused.
+vi.mock(
+  import('@/src/store/features/organizations/employee-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    useGetEmployeeOptionsQuery: (() => ({
+      data: [],
+    })) as unknown as typeof import('@/src/store/features/organizations/employee-api').useGetEmployeeOptionsQuery,
+  }),
+)
 
 const mockChange = vi.fn()
-vi.mock('@/src/store/features/organization/employee-allocations-api', () => ({
-  useChangeEmployeeAllocationsMutation: () => [mockChange],
-}))
+// The mutation trigger only; its result state is unused.
+vi.mock(
+  import('@/src/store/features/organization/employee-allocations-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    useChangeEmployeeAllocationsMutation: (() => [
+      mockChange,
+    ]) as unknown as typeof import('@/src/store/features/organization/employee-allocations-api').useChangeEmployeeAllocationsMutation,
+  }),
+)
 
 const invalid: ApiResponseError = {
   kind: 'api-response',

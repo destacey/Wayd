@@ -27,11 +27,12 @@ vi.mock('@/src/components/contexts/messaging', () => ({
 }))
 
 let mockPlan: TeamCapacityPlanDto | undefined
+let mockPlanError: unknown
 const mockPlanArgs = vi.fn()
 vi.mock('@/src/store/features/organization/team-capacity-api', () => ({
   useGetTeamCapacityPlanQuery: (arg: unknown) => {
     mockPlanArgs(arg)
-    return { currentData: mockPlan, isFetching: false, error: undefined }
+    return { currentData: mockPlan, isFetching: false, error: mockPlanError }
   },
 }))
 
@@ -148,6 +149,7 @@ describe('TeamCapacityPlan', () => {
     vi.clearAllMocks()
     mockPermissions = ['Permissions.Teams.Update']
     mockPlan = plan()
+    mockPlanError = undefined
     mockMembers = [{ employee: { id: 'member-1' } }]
     mockChangeAllocations.mockResolvedValue({ data: undefined })
   })
@@ -262,7 +264,52 @@ describe('TeamCapacityPlan', () => {
     expect(mockSuccess).not.toHaveBeenCalled()
   })
 
+  it.each([
+    [
+      "a 422's messages",
+      {
+        kind: 'api-response',
+        status: 422,
+        url: '/api/organization/teams/team-1/capacity-plan',
+        headers: {},
+        detail: 'See the errors property for details.',
+        errors: { To: ['The date range cannot be longer than 731 days.'] },
+      } satisfies ApiResponseError,
+      'The date range cannot be longer than 731 days.',
+    ],
+    [
+      "a 400's detail",
+      {
+        kind: 'api-response',
+        status: 400,
+        url: '/api/organization/teams/team-1/capacity-plan',
+        headers: {},
+        detail: 'The team is not active on these dates.',
+      } satisfies ApiResponseError,
+      'The team is not active on these dates.',
+    ],
+  ])('says why the plan could not be loaded: %s', (_, error, shown) => {
+    // Arrange
+    mockPlan = undefined
+    mockPlanError = error
+
+    // Act
+    renderPlan()
+
+    // Assert
+    expect(
+      screen.getByText(
+        "The team's capacity could not be loaded for these dates.",
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByText(shown)).toBeInTheDocument()
+    expect(
+      screen.queryByText('See the errors property for details.'),
+    ).not.toBeInTheDocument()
+  })
+
   it("keeps a server error's detail out of the reason", async () => {
+    // Arrange
     mockChangeAllocations.mockResolvedValue({
       error: {
         kind: 'api-response',
@@ -280,8 +327,11 @@ describe('TeamCapacityPlan', () => {
     })
     await userEvent.clear(firstWeek)
     await userEvent.type(firstWeek, '100')
+
+    // Act
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
+    // Assert
     expect(
       await screen.findByText(
         'Ada Lovelace: The changes could not be saved.',

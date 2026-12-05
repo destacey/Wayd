@@ -243,16 +243,19 @@ describe('InitializeAllocationsForm', () => {
       'Ada Lovelace: The allocation could not be saved.',
     ],
   ])('shows %s beside the person', async (_, error, shown) => {
+    // Arrange
     mockChangeAllocations
       .mockResolvedValueOnce({ error })
       .mockResolvedValue({ data: undefined })
     renderForm()
-
     const save = await screen.findByRole('button', { name: 'Save' })
+
+    // Act
     await act(async () => {
       fireEvent.click(save)
     })
 
+    // Assert
     expect(await screen.findByText(shown)).toBeInTheDocument()
   })
 

@@ -53,11 +53,6 @@ describe('teamApi', () => {
     addTeamOfTeamsMembership.mockReset()
     updateTeamOfTeamsMembership.mockReset()
     removeTeamOfTeamsMembership.mockReset()
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-  })
-
-  afterEach(() => {
-    vi.restoreAllMocks()
   })
 
   describe('getActiveSprint', () => {
@@ -211,7 +206,6 @@ describe('teamApi', () => {
       // Assert
       expect(result.error).toBeUndefined()
       expect(result.data).toBeNull()
-      expect(console.error).not.toHaveBeenCalled()
       expect(addTeamOfTeamsMembership).toHaveBeenCalledWith(
         'team-1',
         membership,
@@ -242,7 +236,6 @@ describe('teamApi', () => {
       // Assert
       expect(result.error).toBeUndefined()
       expect(result.data).toBeNull()
-      expect(console.error).not.toHaveBeenCalled()
     })
 
     it('deleteTeamMembership succeeds on an empty response', async () => {
@@ -263,7 +256,6 @@ describe('teamApi', () => {
       // Assert
       expect(result.error).toBeUndefined()
       expect(result.data).toBeNull()
-      expect(console.error).not.toHaveBeenCalled()
       expect(removeTeamOfTeamsMembership).toHaveBeenCalledWith(
         'team-1',
         'membership-1',

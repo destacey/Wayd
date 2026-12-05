@@ -205,12 +205,15 @@ describe('RemoveTeamMemberForm', () => {
   ])(
     'stays open instead of claiming success when the removal fails: %s',
     async (_, error, shown) => {
+      // Arrange
       mockRemoveTeamMember.mockResolvedValue({ error })
       const onFormComplete = vi.fn()
       renderForm(onFormComplete)
 
+      // Act
       await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
 
+      // Assert
       await waitFor(() => expect(mockMessageError).toHaveBeenCalledWith(shown))
       expect(mockMessageSuccess).not.toHaveBeenCalled()
       expect(onFormComplete).not.toHaveBeenCalled()

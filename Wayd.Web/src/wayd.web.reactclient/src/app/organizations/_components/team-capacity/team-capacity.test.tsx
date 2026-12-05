@@ -367,10 +367,11 @@ describe('TeamCapacity', () => {
     mockCapacity = undefined
     mockError = {
       kind: 'api-response',
-      status: 400,
+      status: 422,
       url: '/api/organization/teams/team-1/capacity',
       headers: {},
-      detail: 'The date range cannot be longer than 731 days.',
+      detail: 'See the errors property for details.',
+      errors: { To: ['The date range cannot be longer than 731 days.'] },
     } satisfies ApiResponseError
 
     renderSection()
@@ -559,10 +560,11 @@ describe('TeamCapacity', () => {
       mockRollup = undefined
       mockRollupError = {
         kind: 'api-response',
-        status: 400,
+        status: 422,
         url: '/api/organization/teams-of-teams/team-1/capacity/rollup',
         headers: {},
-        detail: 'The date range is too long.',
+        detail: 'See the errors property for details.',
+        errors: { To: ['The date range is too long.'] },
       } satisfies ApiResponseError
 
       renderTeamOfTeamsSection()

@@ -110,18 +110,18 @@ export const teamCapacityApi = apiSlice.injectEndpoints({
       }
     >({
       queryFn: ({ teamId, teamType, from, to, daysOff }) =>
-        fromApi(async () => {
-          return teamType === 'Team'
-            ? await teamsGetCapacityPlan(teamId, {
+        fromApi(() =>
+          teamType === 'Team'
+            ? teamsGetCapacityPlan(teamId, {
                 from: from,
                 to: to,
                 daysOff: daysOff?.map(teamDayOffParam),
               })
-            : await teamsOfTeamsGetCapacityPlan(teamId, {
+            : teamsOfTeamsGetCapacityPlan(teamId, {
                 from: from,
                 to: to,
-              })
-        }),
+              }),
+        ),
       providesTags: (result, error, arg) => [
         { type: QueryTags.TeamCapacity, id: arg.teamId },
       ],

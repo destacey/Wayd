@@ -6,7 +6,7 @@ import useAuth from '@/src/components/contexts/auth'
 import { useLocalStorageState } from '@/src/hooks'
 import { useMessage } from '@/src/components/contexts/messaging'
 import { TeamDayOffDto } from '@/src/services/api/wayd.schemas'
-import { apiErrorMessage, CalendarDate, formErrorFeedback } from '@/src/utils'
+import { CalendarDate, formErrorFeedback } from '@/src/utils'
 import { useChangeEmployeeAllocationsMutation } from '@/src/store/features/organization/employee-allocations-api'
 import {
   CapacityTeamType,
@@ -168,7 +168,10 @@ const TeamCapacityPlan = ({
         type="error"
         showIcon
         title="The team's capacity could not be loaded for these dates."
-        description={apiErrorMessage(error, '') || undefined}
+        description={
+          // A range the API rejects is a 422, whose messages say why.
+          formErrorFeedback(error, '', { fieldNames: [] }).message || undefined
+        }
       />
     )
   }

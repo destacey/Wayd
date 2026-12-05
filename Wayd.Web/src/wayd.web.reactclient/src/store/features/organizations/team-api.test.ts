@@ -345,50 +345,107 @@ describe('teamApi', () => {
   describe('team changes', () => {
     type Store = ReturnType<typeof createStore>
 
-    it.each<[string, (store: Store) => PromiseLike<unknown>]>([
+    const create = (store: Store) =>
+      store.dispatch(
+        teamApi.endpoints.createTeam.initiate({
+          type: 'Team',
+          name: 'Atlas',
+          code: 'ATL',
+        } as Parameters<typeof teamApi.endpoints.createTeam.initiate>[0]),
+      )
+
+    const update = (store: Store) =>
+      store.dispatch(
+        teamApi.endpoints.updateTeam.initiate({
+          type: 'Team',
+          id: 'team-2',
+          key: 2,
+          name: 'Atlas',
+        } as Parameters<typeof teamApi.endpoints.updateTeam.initiate>[0]),
+      )
+
+    it('returns what the create returned, without reading the team back', async () => {
+      // Arrange
+      createTeam.mockResolvedValue({ id: 'team-2', key: 2 })
+      getTeamById.mockRejectedValue(problem(403))
+      const store = createStore()
+
+      // Act
+      const result = await create(store)
+
+      // Assert
+      expect(result).toEqual({ data: { id: 'team-2', key: 2 } })
+      expect(getTeamById).not.toHaveBeenCalled()
+    })
+
+    it('succeeds on an update without reading the team back', async () => {
+      // Arrange
+      updateTeam.mockResolvedValue(undefined)
+      getTeamById.mockRejectedValue(problem(403))
+      const store = createStore()
+
+      // Act
+      const result = await update(store)
+
+      // Assert
+      expect(result).toEqual({ data: null })
+      expect(getTeamById).not.toHaveBeenCalled()
+    })
+
+    it.each<
+      [string, () => void, (store: Store) => PromiseLike<unknown>, number]
+    >([
       [
-        'created',
-        (store) => {
-          createTeam.mockResolvedValue({ id: 'team-2', key: 2 })
-          return store.dispatch(
-            teamApi.endpoints.createTeam.initiate({
-              type: 'Team',
-              name: 'Atlas',
-              code: 'ATL',
-            } as Parameters<typeof teamApi.endpoints.createTeam.initiate>[0]),
-          )
-        },
+        'a create is saved',
+        () => createTeam.mockResolvedValue({ id: 'team-2', key: 2 }),
+        create,
+        1,
       ],
       [
-        'updated',
-        (store) => {
-          updateTeam.mockResolvedValue(undefined)
-          return store.dispatch(
-            teamApi.endpoints.updateTeam.initiate({
-              type: 'Team',
-              id: 'team-2',
-              key: 2,
-              name: 'Atlas',
-            } as Parameters<typeof teamApi.endpoints.updateTeam.initiate>[0]),
-          )
-        },
+        'an update is saved',
+        () => updateTeam.mockResolvedValue(undefined),
+        update,
+        1,
+      ],
+      [
+        'a create fails with a 500',
+        () => createTeam.mockRejectedValue(problem(500)),
+        create,
+        1,
+      ],
+      [
+        'a create fails on the network',
+        () => createTeam.mockRejectedValue(new TypeError('Failed to fetch')),
+        create,
+        1,
+      ],
+      [
+        'a create is refused',
+        () => createTeam.mockRejectedValue(problem(422)),
+        create,
+        0,
+      ],
+      [
+        'an update is refused',
+        () => updateTeam.mockRejectedValue(problem(403)),
+        update,
+        0,
       ],
     ])(
-      'refetches the team list when a team is %s but reading it back is refused',
-      async (_, change) => {
+      'refetches the team list only when it may have changed: %s',
+      async (_, arrangeWrite, change, refetches) => {
         // Arrange
-        getTeamById.mockRejectedValue(problem(403))
+        arrangeWrite()
         const store = createStore()
         await store.dispatch(teamApi.endpoints.getTeams.initiate(false))
         getTeamList.mockClear()
 
         // Act
-        const result = await change(store)
+        await change(store)
         await flush()
 
         // Assert
-        expect(result).toHaveProperty('error')
-        expect(getTeamList).toHaveBeenCalledTimes(1)
+        expect(getTeamList).toHaveBeenCalledTimes(refetches)
       },
     )
   })

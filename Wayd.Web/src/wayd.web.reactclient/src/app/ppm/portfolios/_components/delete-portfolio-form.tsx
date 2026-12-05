@@ -5,7 +5,6 @@ import { useConfirmModal } from '@/src/hooks'
 import { ProjectPortfolioDetailsDto } from '@/src/services/api/wayd.schemas'
 import { useDeletePortfolioMutation } from '@/src/store/features/ppm/portfolios-api'
 import { Modal } from 'antd'
-import { isApiError, type ApiError } from '@/src/utils'
 
 export interface DeletePortfolioFormProps {
   portfolio: ProjectPortfolioDetailsDto
@@ -24,25 +23,15 @@ const DeletePortfolioForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const response = await deletePortfolioMutation({
-          portfolioId: portfolio.id,
-          cacheKey: portfolio.key,
-        })
-        if (response.error) throw response.error
+      const response = await deletePortfolioMutation({
+        portfolioId: portfolio.id,
+        cacheKey: portfolio.key,
+      })
+      if (response.error) throw response.error
 
-        // TODO: not working because the parent page is gone
-        messageApi.success('Successfully deleted Portfolio.')
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          apiError.detail ??
-            'An unexpected error occurred while deleting the portfolio.',
-        )
-        console.log(error)
-        return false
-      }
+      // TODO: not working because the parent page is gone
+      messageApi.success('Successfully deleted Portfolio.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

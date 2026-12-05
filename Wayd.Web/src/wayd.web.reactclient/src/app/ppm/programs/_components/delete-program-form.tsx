@@ -5,7 +5,6 @@ import { useConfirmModal } from '@/src/hooks'
 import { ProgramDetailsDto } from '@/src/services/api/wayd.schemas'
 import { useDeleteProgramMutation } from '@/src/store/features/ppm/programs-api'
 import { Modal } from 'antd'
-import { isApiError, type ApiError } from '@/src/utils'
 
 export interface DeleteProgramFormProps {
   program: ProgramDetailsDto
@@ -24,21 +23,11 @@ const DeleteProgramForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const response = await deleteProgramMutation(program.id)
-        if (response.error) throw response.error
+      const response = await deleteProgramMutation(program.id)
+      if (response.error) throw response.error
 
-        messageApi.success('Successfully deleted Program.')
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          apiError.detail ??
-            'An unexpected error occurred while deleting the program.',
-        )
-        console.log(error)
-        return false
-      }
+      messageApi.success('Successfully deleted Program.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

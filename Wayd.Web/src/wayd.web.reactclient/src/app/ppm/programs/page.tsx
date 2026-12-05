@@ -41,7 +41,6 @@ const ProgramsPage: FC = () => {
 
   useEffect(() => {
     if (error) {
-      console.error(error)
       messageApi.error('Failed to load programs.')
     }
   }, [error, messageApi])

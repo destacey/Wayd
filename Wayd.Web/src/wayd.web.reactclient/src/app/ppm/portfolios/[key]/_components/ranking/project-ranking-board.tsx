@@ -20,7 +20,7 @@ import {
 } from '@/src/services/api/wayd.schemas'
 import { useGetProjectScoringContextQuery } from '@/src/store/features/ppm/project-scores-api'
 import { useMovePortfolioProjectRanksMutation } from '@/src/store/features/ppm/portfolios-api'
-import { getSortedNameList, isApiError } from '@/src/utils'
+import { apiErrorMessage, getSortedNameList } from '@/src/utils'
 import {
   HolderOutlined,
   LoadingOutlined,
@@ -232,8 +232,7 @@ const ProjectRankingBoard = ({
       // Revert the optimistic drag by re-reading the server order.
       refetch()
       messageApi.error(
-        (isApiError(error) ? error.detail : undefined) ??
-          'An error occurred while reordering projects.',
+        apiErrorMessage(error, 'An error occurred while reordering projects.'),
       )
     }
   }

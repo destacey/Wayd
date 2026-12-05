@@ -9,7 +9,7 @@ import { useGetEmployeeOptionsQuery } from '@/src/store/features/organizations/e
 import { useGetPortfolioOptionsQuery } from '@/src/store/features/ppm/portfolios-api'
 import { useCreateProgramMutation } from '@/src/store/features/ppm/programs-api'
 import { useGetStrategicThemeOptionsQuery } from '@/src/store/features/strategic-management/strategic-themes-api'
-import { toFormErrors, rangeErrorsOn, toApiError } from '@/src/utils'
+import { rangeErrorsOn } from '@/src/utils'
 import { DatePicker, Form, Input, Modal, Select } from 'antd'
 import dayjs from 'dayjs'
 import { toCalendarDate } from '@/src/utils/calendar-date'
@@ -71,37 +71,21 @@ const CreateProgramForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<CreateProgramFormValues>({
-      onSubmit: async (values: CreateProgramFormValues, form) => {
-        try {
-          const request = mapToRequestValues(values)
-          const response = await createProgram(request)
-          if (response.error) throw response.error
+      onSubmit: async (values: CreateProgramFormValues) => {
+        const request = mapToRequestValues(values)
+        const response = await createProgram(request)
+        if (response.error) throw response.error
 
-          messageApi.success(
-            'Program created successfully. Program key: ' + response.data!.key,
-          )
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors, {
-              fieldFor: rangeErrorsOn('dateRange'),
-            })
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while creating the program. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success(
+          'Program created successfully. Program key: ' + response.data!.key,
+        )
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
       errorMessage:
         'An error occurred while creating the program. Please try again.',
+      fieldFor: rangeErrorsOn('dateRange'),
       permission: 'Permissions.Programs.Create',
     })
 

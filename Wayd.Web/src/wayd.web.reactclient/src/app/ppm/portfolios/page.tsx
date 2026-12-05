@@ -54,7 +54,6 @@ const PortfoliosPage: FC = () => {
 
   useEffect(() => {
     if (error) {
-      console.error(error)
       messageApi.error('Failed to load portfolios.')
     }
   }, [error, messageApi])

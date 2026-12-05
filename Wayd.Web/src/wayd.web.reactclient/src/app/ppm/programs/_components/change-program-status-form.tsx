@@ -9,7 +9,6 @@ import {
   useCompleteProgramMutation,
 } from '@/src/store/features/ppm/programs-api'
 import { Alert, Modal, Space } from 'antd'
-import { isApiError, type ApiError } from '@/src/utils'
 
 export enum ProgramStatusAction {
   Activate = 'Activate',
@@ -75,32 +74,22 @@ const ChangeProgramStatusForm = ({
         return false
       }
 
-      try {
-        const request = { id: program.id, cacheKey: program.key }
-        let response = null
-        if (statusAction === ProgramStatusAction.Activate) {
-          response = await activateProgramMutation(request)
-        } else if (statusAction === ProgramStatusAction.Complete) {
-          response = await completeProgramMutation(request)
-        } else if (statusAction === ProgramStatusAction.Cancel) {
-          response = await cancelProgramMutation(request)
-        }
-
-        if (response?.error) throw response.error
-
-        messageApi.success(
-          `Successfully ${statusActionToPastTense(statusAction)} Program.`,
-        )
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          apiError.detail ??
-            `An unexpected error occurred while ${statusActionToPresentTense(statusAction)} the program.`,
-        )
-        console.log(error)
-        return false
+      const request = { id: program.id, cacheKey: program.key }
+      let response = null
+      if (statusAction === ProgramStatusAction.Activate) {
+        response = await activateProgramMutation(request)
+      } else if (statusAction === ProgramStatusAction.Complete) {
+        response = await completeProgramMutation(request)
+      } else if (statusAction === ProgramStatusAction.Cancel) {
+        response = await cancelProgramMutation(request)
       }
+
+      if (response?.error) throw response.error
+
+      messageApi.success(
+        `Successfully ${statusActionToPastTense(statusAction)} Program.`,
+      )
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

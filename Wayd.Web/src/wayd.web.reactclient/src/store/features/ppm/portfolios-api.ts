@@ -38,6 +38,7 @@ import {
   StrategicInitiativeStatus,
 } from '@/src/services/api/wayd.schemas'
 import { QueryTags } from '../query-tags'
+import { fromApi, unlessRefused } from '../from-api'
 import { ppmActivityTag } from './ppm-activity-tags'
 import type { BaseOptionType } from 'antd/es/select'
 import { OptionModel } from '@/src/components/types'
@@ -48,230 +49,126 @@ export const portfoliosApi = apiSlice.injectEndpoints({
       ProjectPortfolioListDto[],
       ProjectPortfolioStatus[] | undefined
     >({
-      queryFn: async (portfolioState = undefined) => {
-        try {
-          const data = await portfoliosGetPortfolios({ status: portfolioState })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (portfolioState = undefined) =>
+        fromApi(() => portfoliosGetPortfolios({ status: portfolioState })),
       providesTags: () => [{ type: QueryTags.Portfolio, id: 'LIST' }],
     }),
     getPortfolio: builder.query<ProjectPortfolioDetailsDto, number>({
-      queryFn: async (key) => {
-        try {
-          const data = await portfoliosGetPortfolio(key.toString())
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (key) => fromApi(() => portfoliosGetPortfolio(key.toString())),
       providesTags: (result, error, arg) => [
         { type: QueryTags.Portfolio, id: arg },
       ],
     }),
     createPortfolio: builder.mutation<ObjectIdAndKey, CreatePortfolioRequest>({
-      queryFn: async (request) => {
-        try {
-          const data = await portfoliosCreate(request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [{ type: QueryTags.Portfolio, id: 'LIST' }]
-      },
+      queryFn: (request) => fromApi(() => portfoliosCreate(request)),
+      invalidatesTags: unlessRefused([
+        { type: QueryTags.Portfolio, id: 'LIST' },
+      ]),
     }),
     updatePortfolio: builder.mutation<
       void,
       { request: UpdatePortfolioRequest; cacheKey: number }
     >({
-      queryFn: async ({ request, cacheKey }) => {
-        try {
-          const data = await portfoliosUpdate(request.id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { request, cacheKey }) => {
-        return [
-          { type: QueryTags.Portfolio, id: 'LIST' },
-          { type: QueryTags.Portfolio, id: cacheKey },
-          ppmActivityTag(request.id),
-        ]
-      },
+      queryFn: ({ request, cacheKey }) =>
+        fromApi(() => portfoliosUpdate(request.id, request)),
+      invalidatesTags: unlessRefused((result, { request, cacheKey }) => [
+        { type: QueryTags.Portfolio, id: 'LIST' },
+        { type: QueryTags.Portfolio, id: cacheKey },
+        ppmActivityTag(request.id),
+      ]),
     }),
     activatePortfolio: builder.mutation<void, { id: string; cacheKey: number }>(
       {
-        queryFn: async ({ id }) => {
-          try {
-            const data = await portfoliosActivate(id)
-            return { data }
-          } catch (error) {
-            console.error('API Error:', error)
-            return { error }
-          }
-        },
-        invalidatesTags: (result, error, { id, cacheKey }) => {
-          return [
-            { type: QueryTags.Portfolio, id: 'LIST' },
-            { type: QueryTags.Portfolio, id: cacheKey },
-            ppmActivityTag(id),
-          ]
-        },
+        queryFn: ({ id }) => fromApi(() => portfoliosActivate(id)),
+        invalidatesTags: unlessRefused((result, { id, cacheKey }) => [
+          { type: QueryTags.Portfolio, id: 'LIST' },
+          { type: QueryTags.Portfolio, id: cacheKey },
+          ppmActivityTag(id),
+        ]),
       },
     ),
     closePortfolio: builder.mutation<void, { id: string; cacheKey: number }>({
-      queryFn: async ({ id }) => {
-        try {
-          const data = await portfoliosClose(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { id, cacheKey }) => {
-        return [
-          { type: QueryTags.Portfolio, id: 'LIST' },
-          { type: QueryTags.Portfolio, id: cacheKey },
-          ppmActivityTag(id),
-        ]
-      },
+      queryFn: ({ id }) => fromApi(() => portfoliosClose(id)),
+      invalidatesTags: unlessRefused((result, { id, cacheKey }) => [
+        { type: QueryTags.Portfolio, id: 'LIST' },
+        { type: QueryTags.Portfolio, id: cacheKey },
+        ppmActivityTag(id),
+      ]),
     }),
     archivePortfolio: builder.mutation<void, { id: string; cacheKey: number }>({
-      queryFn: async ({ id }) => {
-        try {
-          const data = await portfoliosArchive(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { id, cacheKey }) => {
-        return [
-          { type: QueryTags.Portfolio, id: 'LIST' },
-          { type: QueryTags.Portfolio, id: cacheKey },
-          ppmActivityTag(id),
-        ]
-      },
+      queryFn: ({ id }) => fromApi(() => portfoliosArchive(id)),
+      invalidatesTags: unlessRefused((result, { id, cacheKey }) => [
+        { type: QueryTags.Portfolio, id: 'LIST' },
+        { type: QueryTags.Portfolio, id: cacheKey },
+        ppmActivityTag(id),
+      ]),
     }),
     deletePortfolio: builder.mutation<
       void,
       { portfolioId: string; cacheKey: number }
     >({
-      queryFn: async ({ portfolioId }) => {
-        try {
-          const data = await portfoliosDelete(portfolioId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { cacheKey }) => {
-        return [{ type: QueryTags.Portfolio, id: 'LIST' }]
-      },
+      queryFn: ({ portfolioId }) =>
+        fromApi(() => portfoliosDelete(portfolioId)),
+      invalidatesTags: unlessRefused([
+        { type: QueryTags.Portfolio, id: 'LIST' },
+      ]),
     }),
     assignPortfolioScoringModel: builder.mutation<
       void,
       { id: string; scoringModelId: string; cacheKey: number }
     >({
-      queryFn: async ({ id, scoringModelId }) => {
-        try {
-          const data = await portfoliosAssignScoringModel(id, {
+      queryFn: ({ id, scoringModelId }) =>
+        fromApi(() =>
+          portfoliosAssignScoringModel(id, {
             scoringModelId,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { cacheKey, id }) => [
+          }),
+        ),
+      invalidatesTags: unlessRefused((result, { cacheKey, id }) => [
         { type: QueryTags.Portfolio, id: cacheKey },
         ppmActivityTag(id),
         { type: QueryTags.PortfolioRankingScoreboard, id: 'LIST' },
         { type: QueryTags.PortfolioRankingScoreboard, id },
-      ],
+      ]),
     }),
     clearPortfolioScoringModel: builder.mutation<
       void,
       { id: string; cacheKey: number }
     >({
-      queryFn: async ({ id }) => {
-        try {
-          const data = await portfoliosClearScoringModel(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { cacheKey, id }) => [
+      queryFn: ({ id }) => fromApi(() => portfoliosClearScoringModel(id)),
+      invalidatesTags: unlessRefused((result, { cacheKey, id }) => [
         { type: QueryTags.Portfolio, id: cacheKey },
         ppmActivityTag(id),
         { type: QueryTags.PortfolioRankingScoreboard, id: 'LIST' },
         { type: QueryTags.PortfolioRankingScoreboard, id },
-      ],
+      ]),
     }),
     movePortfolioProjectRanks: builder.mutation<
       void,
       { id: string; request: MoveProjectRanksRequest; portfolioIdOrKey: string }
     >({
-      queryFn: async ({ id, request }) => {
-        try {
-          const data = await portfoliosMoveProjectRanks(id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { portfolioIdOrKey }) => [
+      queryFn: ({ id, request }) =>
+        fromApi(() => portfoliosMoveProjectRanks(id, request)),
+      invalidatesTags: unlessRefused((result, { portfolioIdOrKey }) => [
         { type: QueryTags.PortfolioProjects, id: 'LIST' },
         { type: QueryTags.PortfolioProjects, id: portfolioIdOrKey },
-      ],
+      ]),
     }),
     rebalancePortfolioProjectRanks: builder.mutation<
       void,
       { id: string; portfolioIdOrKey: string }
     >({
-      queryFn: async ({ id }) => {
-        try {
-          const data = await portfoliosRebalanceProjectRanks(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { portfolioIdOrKey }) => [
+      queryFn: ({ id }) => fromApi(() => portfoliosRebalanceProjectRanks(id)),
+      invalidatesTags: unlessRefused((result, { portfolioIdOrKey }) => [
         { type: QueryTags.PortfolioProjects, id: 'LIST' },
         { type: QueryTags.PortfolioProjects, id: portfolioIdOrKey },
-      ],
+      ]),
     }),
     getPortfolioRankingScoreboard: builder.query<
       PortfolioRankingScoreboardDto,
       string
     >({
-      queryFn: async (portfolioId) => {
-        try {
-          const data = await portfoliosGetRankingScoreboard(portfolioId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (portfolioId) =>
+        fromApi(() => portfoliosGetRankingScoreboard(portfolioId)),
       providesTags: (result, error, portfolioId) => [
         { type: QueryTags.PortfolioRankingScoreboard, id: 'LIST' },
         { type: QueryTags.PortfolioRankingScoreboard, id: portfolioId },
@@ -281,17 +178,12 @@ export const portfoliosApi = apiSlice.injectEndpoints({
       ProgramListDto[],
       { portfolioIdOrKey: string; status?: ProgramStatus[] }
     >({
-      queryFn: async ({ portfolioIdOrKey, status }) => {
-        try {
-          const data = await portfoliosGetPrograms(portfolioIdOrKey, {
+      queryFn: ({ portfolioIdOrKey, status }) =>
+        fromApi(() =>
+          portfoliosGetPrograms(portfolioIdOrKey, {
             status: (status?.length ?? 0) > 0 ? status : undefined,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: (result, error, { portfolioIdOrKey }) => [
         { type: QueryTags.PortfolioPrograms, id: 'LIST' },
         { type: QueryTags.PortfolioPrograms, id: portfolioIdOrKey },
@@ -301,17 +193,12 @@ export const portfoliosApi = apiSlice.injectEndpoints({
       ProjectListDto[],
       { portfolioIdOrKey: string; status?: ProjectStatus[] }
     >({
-      queryFn: async ({ portfolioIdOrKey, status }) => {
-        try {
-          const data = await portfoliosGetProjects(portfolioIdOrKey, {
+      queryFn: ({ portfolioIdOrKey, status }) =>
+        fromApi(() =>
+          portfoliosGetProjects(portfolioIdOrKey, {
             status: status,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: (result, error, { portfolioIdOrKey }) => [
         { type: QueryTags.PortfolioProjects, id: 'LIST' },
         { type: QueryTags.PortfolioProjects, id: portfolioIdOrKey },
@@ -321,18 +208,12 @@ export const portfoliosApi = apiSlice.injectEndpoints({
       StrategicInitiativeListDto[],
       { portfolioIdOrKey: string; status?: StrategicInitiativeStatus[] }
     >({
-      queryFn: async ({ portfolioIdOrKey, status }) => {
-        try {
-          const data = await portfoliosGetStrategicInitiatives(
-            portfolioIdOrKey,
-            { status: (status?.length ?? 0) > 0 ? status : undefined },
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ portfolioIdOrKey, status }) =>
+        fromApi(() =>
+          portfoliosGetStrategicInitiatives(portfolioIdOrKey, {
+            status: (status?.length ?? 0) > 0 ? status : undefined,
+          }),
+        ),
       providesTags: (result, error, { portfolioIdOrKey }) => [
         { type: QueryTags.PortfolioStrategicInitiatives, id: 'LIST' },
         { type: QueryTags.PortfolioStrategicInitiatives, id: portfolioIdOrKey },
@@ -342,8 +223,8 @@ export const portfoliosApi = apiSlice.injectEndpoints({
       OptionModel<ProjectPortfolioStatus>[],
       void
     >({
-      queryFn: async () => {
-        try {
+      queryFn: () =>
+        fromApi(async () => {
           const statuses = await portfoliosGetPortfolioStatuses()
 
           const data: OptionModel<ProjectPortfolioStatus>[] = statuses
@@ -352,19 +233,14 @@ export const portfoliosApi = apiSlice.injectEndpoints({
               value: s.code,
               label: s.name,
             }))
-
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          return data
+        }),
       providesTags: () => [QueryTags.PortfolioStatusOptions],
     }),
 
     getPortfolioOptions: builder.query<BaseOptionType[], void>({
-      queryFn: async () => {
-        try {
+      queryFn: () =>
+        fromApi(async () => {
           const portfolios = await portfoliosGetPortfolioOptions()
 
           const data: BaseOptionType[] = portfolios
@@ -373,17 +249,12 @@ export const portfoliosApi = apiSlice.injectEndpoints({
               label: category.name,
               value: category.id,
             }))
-
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          return data
+        }),
     }),
     getPortfolioProgramOptions: builder.query<BaseOptionType[], string>({
-      queryFn: async (portfolioIdOrKey) => {
-        try {
+      queryFn: (portfolioIdOrKey) =>
+        fromApi(async () => {
           // TODO: hard coding status for now.  Need status values from the client.
           const programs = await portfoliosGetPrograms(portfolioIdOrKey, {
             status: [ProgramStatus.Active],
@@ -395,13 +266,8 @@ export const portfoliosApi = apiSlice.injectEndpoints({
               label: category.name,
               value: category.id,
             }))
-
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          return data
+        }),
       providesTags: (result, error, arg) => [
         { type: QueryTags.PortfolioPrograms, id: 'LIST' },
         { type: QueryTags.PortfolioPrograms, id: arg },
@@ -412,18 +278,13 @@ export const portfoliosApi = apiSlice.injectEndpoints({
       PagedResponseOfActivityLogDto,
       { idOrKey: string | number; page?: number; pageSize?: number }
     >({
-      queryFn: async ({ idOrKey, page, pageSize }) => {
-        try {
-          const data = await portfoliosGetActivities(String(idOrKey), {
+      queryFn: ({ idOrKey, page, pageSize }) =>
+        fromApi(() =>
+          portfoliosGetActivities(String(idOrKey), {
             page: page,
             pageSize: pageSize,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: (result, error, { idOrKey }) => [
         { type: QueryTags.ActivityLog, id: String(idOrKey) },
       ],

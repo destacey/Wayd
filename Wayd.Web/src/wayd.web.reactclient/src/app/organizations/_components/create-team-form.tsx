@@ -16,7 +16,10 @@ interface ModalCreateTeamFormProps {
   onClose: (success: boolean) => void
 }
 
-export const ModalCreateTeamForm = ({ open, onClose }: ModalCreateTeamFormProps) => {
+export const ModalCreateTeamForm = ({
+  open,
+  onClose,
+}: ModalCreateTeamFormProps) => {
   const [form] = Form.useForm<CreateTeamFormValues>()
   const formValues = Form.useWatch([], form)
   const [isValid, setIsValid] = useState(false)
@@ -47,6 +50,7 @@ export const ModalCreateTeamForm = ({ open, onClose }: ModalCreateTeamFormProps)
       const values = await form.validateFields()
       const result = await createTeam(values)
       if (!('error' in result)) {
+        messageApi.success('Team created.')
         form.resetFields()
         reset()
         onClose(true)
@@ -116,7 +120,11 @@ export const ModalCreateTeamForm = ({ open, onClose }: ModalCreateTeamFormProps)
             maxLength={1024}
           />
         </Item>
-        <Item name="activeDate" label="Active Date" rules={[{ required: true }]}>
+        <Item
+          name="activeDate"
+          label="Active Date"
+          rules={[{ required: true }]}
+        >
           <DatePicker />
         </Item>
       </Form>

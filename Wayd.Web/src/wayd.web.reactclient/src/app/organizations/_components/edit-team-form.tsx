@@ -63,6 +63,7 @@ const EditTeamForm = ({ team, open, onClose }: EditTeamFormProps) => {
       const values = await form.validateFields()
       const result = await updateTeam(values)
       if (!('error' in result)) {
+        messageApi.success('Team saved.')
         form.resetFields()
         reset()
         onClose(true)

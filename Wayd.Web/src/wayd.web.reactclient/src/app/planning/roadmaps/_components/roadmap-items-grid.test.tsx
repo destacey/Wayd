@@ -51,6 +51,7 @@ vi.mock(import('@/src/components/common/timeline'), async (importOriginal) => ({
 }))
 
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import type { ApiResponseError } from '@/src/services/api-fetch'
 import type { RoadmapItemListDto } from '@/src/services/api/wayd.schemas'
 import RoadmapItemsGrid from './roadmap-items-grid'
 import { asCalendarDate } from '@/src/utils/calendar-date'
@@ -89,6 +90,19 @@ const resolved = (value?: unknown) => ({
   unwrap: () => Promise.resolve(value),
 })
 const rejected = (error: unknown) => ({ unwrap: () => Promise.reject(error) })
+
+const refused = (status: number, detail?: string): ApiResponseError => ({
+  kind: 'api-response',
+  status,
+  url: '/api/planning/roadmaps/roadmap-1/items',
+  headers: {},
+  detail,
+})
+
+const invalid = (errors: Record<string, string[]>): ApiResponseError => ({
+  ...refused(422),
+  errors,
+})
 
 const renderGrid = ({
   items = ITEMS,
@@ -226,10 +240,7 @@ describe('RoadmapItemsGrid cell editing', () => {
   it("places a milestone's Date error on its Start cell", async () => {
     // Arrange — the server reports the date while the name is saved
     mockPatch.mockReturnValue(
-      rejected({
-        status: 422,
-        data: { status: 422, errors: { Date: ['Date is out of range.'] } },
-      }),
+      rejected(invalid({ Date: ['Date is out of range.'] })),
     )
     renderGrid()
     editText(2, 'name', 'Launch day')
@@ -247,12 +258,7 @@ describe('RoadmapItemsGrid cell editing', () => {
 
   it('places a field error on the cell it names', async () => {
     // Arrange
-    mockPatch.mockReturnValue(
-      rejected({
-        status: 422,
-        data: { status: 422, errors: { Name: ['Name is taken.'] } },
-      }),
-    )
+    mockPatch.mockReturnValue(rejected(invalid({ Name: ['Name is taken.'] })))
     renderGrid()
     editText(0, 'name', 'Beta')
 
@@ -762,9 +768,7 @@ describe('RoadmapItemsGrid cell editing', () => {
 
     it('reports a move the server refuses once, and leaves the row', async () => {
       // Arrange
-      mockPlaceActivity.mockReturnValue(
-        rejected({ status: 400, data: { detail: 'Not allowed.' } }),
-      )
+      mockPlaceActivity.mockReturnValue(rejected(refused(400, 'Not allowed.')))
       const { refreshRoadmapItems } = renderGrid({ items: TREE })
       focus(cellAt(ROW.a2, 'name'))
 
@@ -779,9 +783,11 @@ describe('RoadmapItemsGrid cell editing', () => {
       expect(announcements()).not.toContain('Indented.')
     })
 
-    it('reports a refused move with a fallback when the server gives no reason', async () => {
+    it('reports a failed move with the fallback, not the detail of a 500', async () => {
       // Arrange
-      mockPlaceActivity.mockReturnValue(rejected({ status: 500 }))
+      mockPlaceActivity.mockReturnValue(
+        rejected(refused(500, 'SqlException: Timeout expired.')),
+      )
       renderGrid({ items: TREE })
       focus(cellAt(ROW.a2, 'name'))
 

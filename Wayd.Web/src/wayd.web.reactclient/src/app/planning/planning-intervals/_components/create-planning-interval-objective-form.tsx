@@ -3,7 +3,6 @@
 import { DatePicker, Form, Input, Modal, Select, Switch } from 'antd'
 import { useEffect } from 'react'
 import { CreatePlanningIntervalObjectiveRequest } from '@/src/services/api/wayd.schemas'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import dayjs, { type Dayjs } from 'dayjs'
 import type { RangePickerProps } from 'antd/es/date-picker'
 import { MarkdownEditor } from '@/src/components/common/markdown'
@@ -80,36 +79,17 @@ const CreatePlanningIntervalObjectiveForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<CreatePlanningIntervalObjectiveFormValues>({
-      onSubmit: async (
-        values: CreatePlanningIntervalObjectiveFormValues,
-        form,
-      ) => {
-        try {
-          const request = mapToRequestValues(values, order)
-          const response = await createObjective({
-            request,
-            planningIntervalKey: planningIntervalData!.key,
-          })
-          if (response.error) {
-            throw response.error
-          }
-          messageApi.success('Successfully created PI objective.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An unexpected error occurred while creating the PI objective.',
-            )
-            console.error(error)
-          }
-          return false
+      onSubmit: async (values: CreatePlanningIntervalObjectiveFormValues) => {
+        const request = mapToRequestValues(values, order)
+        const response = await createObjective({
+          request,
+          planningIntervalKey: planningIntervalData!.key,
+        })
+        if (response.error) {
+          throw response.error
         }
+        messageApi.success('Successfully created PI objective.')
+        return true
       },
       onComplete: onFormCreate,
       onCancel: onFormCancel,

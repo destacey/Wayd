@@ -110,11 +110,6 @@ const TeamObjectivesListCard = ({
 
     // TODO: show error message not working
     messageApi.error('Error updating objectives order.  Resetting order...')
-
-    console.error(
-      'Error updating objectives order:',
-      updateObjectivesOrderError,
-    )
   }, [messageApi, updateObjectivesOrderError])
 
   const refresh = () => {

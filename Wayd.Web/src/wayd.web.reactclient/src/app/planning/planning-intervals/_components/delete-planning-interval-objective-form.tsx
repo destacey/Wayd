@@ -5,7 +5,6 @@ import { useConfirmModal } from '@/src/hooks'
 import { PlanningIntervalObjectiveDetailsDto } from '@/src/services/api/wayd.schemas'
 import { useDeletePlanningIntervalObjectiveMutation } from '@/src/store/features/planning/planning-interval-api'
 import { Modal } from 'antd'
-import { isApiError, type ApiError } from '@/src/utils'
 
 export interface DeletePlanningIntervalObjectiveFormProps {
   objective: PlanningIntervalObjectiveDetailsDto
@@ -24,28 +23,18 @@ const DeletePlanningIntervalObjectiveForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const response = await deleteObjective({
-          planningIntervalId: objective.planningInterval.id,
-          planningIntervalKey: objective.planningInterval.key,
-          objectiveId: objective.id,
-          objectiveKey: objective.key,
-          teamId: objective.team.id,
-        })
-        if (response.error) {
-          throw response.error
-        }
-        messageApi.success('Successfully deleted PI objective.')
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          apiError.detail ??
-            'An unexpected error occurred while deleting the objective.',
-        )
-        console.error(error)
-        return false
+      const response = await deleteObjective({
+        planningIntervalId: objective.planningInterval.id,
+        planningIntervalKey: objective.planningInterval.key,
+        objectiveId: objective.id,
+        objectiveKey: objective.key,
+        teamId: objective.team.id,
+      })
+      if (response.error) {
+        throw response.error
       }
+      messageApi.success('Successfully deleted PI objective.')
+      return true
     },
     onComplete: onFormSave,
     onCancel: onFormCancel,

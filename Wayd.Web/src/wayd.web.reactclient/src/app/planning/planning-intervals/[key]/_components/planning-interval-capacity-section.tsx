@@ -10,7 +10,7 @@ import {
   PlanningIntervalTeamCapacityDto,
 } from '@/src/services/api/wayd.schemas'
 import { useGetPlanningIntervalCapacityQuery } from '@/src/store/features/planning/planning-interval-api'
-import { formatCalendarDate, isApiError } from '@/src/utils'
+import { apiErrorMessage, formatCalendarDate } from '@/src/utils'
 import { formatPersonDays } from '@/src/app/organizations/_components/team-capacity/team-capacity-data'
 import TeamCapacityPlan from '@/src/app/organizations/_components/capacity-plan/team-capacity-plan'
 import type { TeamTypeName } from '@/src/app/organizations/types'
@@ -92,7 +92,7 @@ const PlanningIntervalCapacitySection = ({
         type="error"
         showIcon
         title="The planning interval's capacity could not be loaded."
-        description={isApiError(error) ? error.detail : undefined}
+        description={apiErrorMessage(error, '') || undefined}
       />
     )
   }

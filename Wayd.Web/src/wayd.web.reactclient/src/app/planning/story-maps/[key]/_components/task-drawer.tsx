@@ -7,6 +7,7 @@ import {
 } from '@/src/services/api/wayd.schemas'
 import { LabeledContent } from '@/src/components/common/content'
 import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 import { getDrawerWidthPixels } from '@/src/utils'
 import { isTempId } from '@/src/store/features/planning/story-map-patches'
 import {
@@ -209,7 +210,11 @@ const TaskDrawerBody: FC<TaskDrawerBodyProps> = ({
     setNewItemName('')
     addChecklistItem({ ...common, request: { name } })
       .unwrap()
-      .catch(() => messageApi.error('Failed to add checklist item.'))
+      .catch((error) =>
+        messageApi.error(
+          apiErrorMessage(error, 'Failed to add checklist item.'),
+        ),
+      )
   }
 
   const handleItemKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -233,7 +238,9 @@ const TaskDrawerBody: FC<TaskDrawerBodyProps> = ({
     setIsLinking(false)
     linkWorkItem({ ...common, request: { workItemId } })
       .unwrap()
-      .catch(() => messageApi.error('Failed to link work item.'))
+      .catch((error) =>
+        messageApi.error(apiErrorMessage(error, 'Failed to link work item.')),
+      )
   }
 
   const orderedChecklist = [...task.checklist].sort((a, b) => a.order - b.order)
@@ -282,8 +289,10 @@ const TaskDrawerBody: FC<TaskDrawerBodyProps> = ({
                 onClick={() =>
                   unlinkWorkItem(common)
                     .unwrap()
-                    .catch(() =>
-                      messageApi.error('Failed to unlink work item.'),
+                    .catch((error) =>
+                      messageApi.error(
+                        apiErrorMessage(error, 'Failed to unlink work item.'),
+                      ),
                     )
                 }
               />
@@ -402,8 +411,13 @@ const TaskDrawerBody: FC<TaskDrawerBodyProps> = ({
                       request: { isChecked: e.target.checked },
                     })
                       .unwrap()
-                      .catch(() =>
-                        messageApi.error('Failed to update checklist item.'),
+                      .catch((error) =>
+                        messageApi.error(
+                          apiErrorMessage(
+                            error,
+                            'Failed to update checklist item.',
+                          ),
+                        ),
                       )
                   }
                 />
@@ -430,9 +444,12 @@ const TaskDrawerBody: FC<TaskDrawerBodyProps> = ({
                                 request: { name: next },
                               })
                                 .unwrap()
-                                .catch(() =>
+                                .catch((error) =>
                                   messageApi.error(
-                                    'Failed to rename checklist item.',
+                                    apiErrorMessage(
+                                      error,
+                                      'Failed to rename checklist item.',
+                                    ),
                                   ),
                                 )
                             },
@@ -454,8 +471,13 @@ const TaskDrawerBody: FC<TaskDrawerBodyProps> = ({
                     onClick={() =>
                       removeChecklistItem({ ...common, itemId: item.id })
                         .unwrap()
-                        .catch(() =>
-                          messageApi.error('Failed to delete checklist item.'),
+                        .catch((error) =>
+                          messageApi.error(
+                            apiErrorMessage(
+                              error,
+                              'Failed to delete checklist item.',
+                            ),
+                          ),
                         )
                     }
                   />

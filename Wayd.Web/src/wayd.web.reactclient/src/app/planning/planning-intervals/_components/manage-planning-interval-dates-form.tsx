@@ -12,12 +12,7 @@ import {
 } from 'antd'
 import { useEffect } from 'react'
 import { ManagePlanningIntervalDatesRequest } from '@/src/services/api/wayd.schemas'
-import {
-  parseCalendarDate,
-  toCalendarDate,
-  toFormErrors,
-  toApiError,
-} from '@/src/utils'
+import { parseCalendarDate, toCalendarDate } from '@/src/utils'
 import { type Dayjs } from 'dayjs'
 import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons'
 import { useMessage } from '@/src/components/contexts/messaging'
@@ -100,40 +95,23 @@ const ManagePlanningIntervalDatesForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<ManagePlanningIntervalDatesFormValues>({
-      onSubmit: async (values: ManagePlanningIntervalDatesFormValues, form) => {
-        try {
-          const request = mapToRequestValues(values, id)
-          const response = await managePlanningIntervalDates({
-            request,
-            cacheKey: planningIntervalKey,
-          })
-          if (response.error) {
-            throw response.error
-          }
-          messageApi.success('Planning interval dates updated successfully.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors, {
-              fieldFor: fieldForError,
-            })
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while updating the planning interval dates.',
-            )
-            console.error(error)
-          }
-          return false
+      onSubmit: async (values: ManagePlanningIntervalDatesFormValues) => {
+        const request = mapToRequestValues(values, id)
+        const response = await managePlanningIntervalDates({
+          request,
+          cacheKey: planningIntervalKey,
+        })
+        if (response.error) {
+          throw response.error
         }
+        messageApi.success('Planning interval dates updated successfully.')
+        return true
       },
       onComplete: onFormSave,
       onCancel: onFormCancel,
       errorMessage:
         'An error occurred while updating the planning interval dates.',
+      fieldFor: fieldForError,
       permission: 'Permissions.PlanningIntervals.Update',
     })
 

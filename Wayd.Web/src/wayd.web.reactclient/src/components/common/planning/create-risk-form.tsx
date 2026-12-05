@@ -3,7 +3,6 @@
 import { DatePicker, Form, Input, Modal, Radio, Select } from 'antd'
 import { useEffect } from 'react'
 import { CreateRiskRequest } from '@/src/services/api/wayd.schemas'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { type Dayjs } from 'dayjs'
 import { MarkdownEditor } from '../markdown'
 import {
@@ -69,25 +68,14 @@ const CreateRiskForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<CreateRiskFormValues>({
-      onSubmit: async (values: CreateRiskFormValues, form) => {
-        try {
-          const request = mapToRequestValues(values)
-          const response = await createRisk(request)
-          if (response.error) {
-            throw response.error
-          }
-
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-          } else {
-            throw error
-          }
-          return false
+      onSubmit: async (values: CreateRiskFormValues) => {
+        const request = mapToRequestValues(values)
+        const response = await createRisk(request)
+        if (response.error) {
+          throw response.error
         }
+
+        return true
       },
       onComplete: onFormCreate,
       onCancel: onFormCancel,

@@ -1,5 +1,6 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { Dropdown } from 'antd'
+import type { ApiResponseError } from '@/src/services/api-fetch'
 import { EstimationScaleDto } from '@/src/services/api/wayd.schemas'
 import useEstimationScaleActions from './use-estimation-scale-actions'
 import { asInstant } from '@/src/utils/instant'
@@ -178,21 +179,41 @@ describe('useEstimationScaleActions', () => {
       expect(mockSuccess).toHaveBeenCalled()
     })
 
-    it('reports a failed toggle and does not claim success', async () => {
-      // Arrange
-      mockSetActiveStatus.mockResolvedValue({ error: new Error('nope') })
-      const onChanged = vi.fn()
-      render(<Harness estimationScale={scale()} onChanged={onChanged} />)
-      openMenu()
+    it.each([
+      [
+        'a 400 shows its detail',
+        {
+          kind: 'api-response',
+          status: 400,
+          url: '/api/planning/estimation-scales/scale-3/active-status',
+          headers: {},
+          detail: 'The default scale cannot be deactivated.',
+        } satisfies ApiResponseError,
+        'The default scale cannot be deactivated.',
+      ],
+      [
+        "a network failure shows the action's message",
+        new TypeError('Failed to fetch'),
+        'An error occurred while updating the estimation scale status.',
+      ],
+    ])(
+      'reports a failed toggle and does not claim success: %s',
+      async (_, error, shown) => {
+        // Arrange
+        mockSetActiveStatus.mockResolvedValue({ error })
+        const onChanged = vi.fn()
+        render(<Harness estimationScale={scale()} onChanged={onChanged} />)
+        openMenu()
 
-      // Act
-      fireEvent.click(screen.getByText('Deactivate'))
+        // Act
+        fireEvent.click(screen.getByText('Deactivate'))
 
-      // Assert
-      await waitFor(() => expect(mockError).toHaveBeenCalled())
-      expect(mockSuccess).not.toHaveBeenCalled()
-      expect(onChanged).not.toHaveBeenCalled()
-    })
+        // Assert
+        await waitFor(() => expect(mockError).toHaveBeenCalledWith(shown))
+        expect(mockSuccess).not.toHaveBeenCalled()
+        expect(onChanged).not.toHaveBeenCalled()
+      },
+    )
   })
 
   describe('dialogs', () => {

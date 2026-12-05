@@ -18,6 +18,7 @@ import {
   PlanningIntervalTeamResponse,
 } from '@/src/services/api/wayd.schemas'
 import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 
 export interface ManagePlanningIntervalTeamsFormProps {
   id: string
@@ -95,23 +96,17 @@ const ManagePlanningIntervalTeamsForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const request: ManagePlanningIntervalTeamsRequest = {
-          id: id,
-          teamIds: targetKeys,
-        }
-        await planningIntervalsManageTeams(id, request)
-        dispatch(
-          apiSlice.util.invalidateTags([{ type: QueryTags.ActivityLog, id }]),
-        )
-
-        messageApi.success(`Successfully updated PI teams.`)
-        return true
-      } catch (error) {
-        messageApi.error(`An unexpected error occurred while saving.`)
-        console.error(error)
-        return false
+      const request: ManagePlanningIntervalTeamsRequest = {
+        id: id,
+        teamIds: targetKeys,
       }
+      await planningIntervalsManageTeams(id, request)
+      dispatch(
+        apiSlice.util.invalidateTags([{ type: QueryTags.ActivityLog, id }]),
+      )
+
+      messageApi.success(`Successfully updated PI teams.`)
+      return true
     },
     onComplete: onFormSave,
     onCancel: onFormCancel,
@@ -138,9 +133,11 @@ const ManagePlanningIntervalTeamsForm = ({
       } catch (error) {
         if (!cancelled) {
           messageApi.error(
-            `An unexpected error occurred while retrieving PI teams.`,
+            apiErrorMessage(
+              error,
+              `An unexpected error occurred while retrieving PI teams.`,
+            ),
           )
-          console.error(error)
         }
       }
       if (!cancelled) {

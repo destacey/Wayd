@@ -44,6 +44,7 @@ import {
 } from '@/src/services/api/story-maps'
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
+import { fromApi, unlessRefused } from '../from-api'
 import {
   AddChecklistItemRequest,
   AddGoalRequest,
@@ -92,95 +93,53 @@ import {
 export const storyMapsApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getStoryMaps: builder.query<StoryMapListDto[], boolean | undefined>({
-      queryFn: async (includeArchived) => {
-        try {
-          const data = await storyMapsGetList({
+      queryFn: (includeArchived) =>
+        fromApi(() =>
+          storyMapsGetList({
             includeArchived: includeArchived,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: () => [{ type: QueryTags.StoryMapList, id: 'LIST' }],
     }),
 
     getStoryMap: builder.query<StoryMapDetailsDto, string>({
-      queryFn: async (idOrKey: string) => {
-        try {
-          const data = await storyMapsGet(idOrKey)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (idOrKey: string) => fromApi(() => storyMapsGet(idOrKey)),
       providesTags: (result) => [{ type: QueryTags.StoryMap, id: result?.id }],
     }),
 
     createStoryMap: builder.mutation<ObjectIdAndKey, CreateStoryMapRequest>({
-      queryFn: async (request) => {
-        try {
-          const data = await storyMapsCreate(request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [{ type: QueryTags.StoryMapList, id: 'LIST' }],
+      queryFn: (request) => fromApi(() => storyMapsCreate(request)),
+      invalidatesTags: unlessRefused([
+        { type: QueryTags.StoryMapList, id: 'LIST' },
+      ]),
     }),
 
     updateStoryMap: builder.mutation<
       null,
       { id: string; request: UpdateStoryMapRequest }
     >({
-      queryFn: async ({ id, request }) => {
-        try {
-          await storyMapsUpdate(id, request)
-          // RTK Query requires a defined `data` value; a void endpoint returns null, not undefined.
-          return { data: null }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (_r, _e, { id }) => [
+      queryFn: ({ id, request }) => fromApi(() => storyMapsUpdate(id, request)),
+      invalidatesTags: unlessRefused((_r, { id }) => [
         { type: QueryTags.StoryMap, id },
         { type: QueryTags.StoryMapList, id: 'LIST' },
-      ],
+      ]),
     }),
 
     archiveStoryMap: builder.mutation<null, { id: string }>({
-      queryFn: async ({ id }) => {
-        try {
-          await storyMapsArchive(id)
-          return { data: null }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (_r, _e, { id }) => [
+      queryFn: ({ id }) => fromApi(() => storyMapsArchive(id)),
+      invalidatesTags: unlessRefused((_r, { id }) => [
         { type: QueryTags.StoryMap, id },
         { type: QueryTags.StoryMapList, id: 'LIST' },
-      ],
+      ]),
     }),
 
     deleteStoryMap: builder.mutation<null, { id: string }>({
-      queryFn: async ({ id }) => {
-        try {
-          await storyMapsDelete(id)
-          return { data: null }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ id }) => fromApi(() => storyMapsDelete(id)),
       // Only the list. Invalidating the single-map tag would make the detail page — still mounted
       // and subscribed while it navigates away — refetch the map that was just deleted and 404.
-      invalidatesTags: () => [{ type: QueryTags.StoryMapList, id: 'LIST' }],
+      invalidatesTags: unlessRefused([
+        { type: QueryTags.StoryMapList, id: 'LIST' },
+      ]),
     }),
 
     // ---- Access: owners, editors, visibility and who can edit. Each changes
@@ -190,15 +149,8 @@ export const storyMapsApi = apiSlice.injectEndpoints({
       EmployeeNavigationDto[],
       { storyMapId: string; teamId: string }
     >({
-      queryFn: async ({ storyMapId, teamId }) => {
-        try {
-          const data = await storyMapsGetEditorTeamMembers(storyMapId, teamId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ storyMapId, teamId }) =>
+        fromApi(() => storyMapsGetEditorTeamMembers(storyMapId, teamId)),
       // Not the map's own tag, which every board edit invalidates: only a change of editors, here
       // or (through MapUpdated) by someone else, can change who a team brings in.
       providesTags: (_r, _e, { storyMapId }) => [
@@ -210,77 +162,49 @@ export const storyMapsApi = apiSlice.injectEndpoints({
       null,
       { id: string; employeeIds: string[] }
     >({
-      queryFn: async ({ id, employeeIds }) => {
-        try {
-          await storyMapsSetOwners(id, { employeeIds })
-          return { data: null }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (_r, _e, { id }) => [
+      queryFn: ({ id, employeeIds }) =>
+        fromApi(() => storyMapsSetOwners(id, { employeeIds })),
+      invalidatesTags: unlessRefused((_r, { id }) => [
         { type: QueryTags.StoryMap, id },
         { type: QueryTags.StoryMapList, id: 'LIST' },
-      ],
+      ]),
     }),
 
     setStoryMapEditors: builder.mutation<
       null,
       { id: string; employeeIds: string[]; teamIds: string[] }
     >({
-      queryFn: async ({ id, employeeIds, teamIds }) => {
-        try {
-          await storyMapsSetEditors(id, { employeeIds, teamIds })
-          return { data: null }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (_r, _e, { id }) => [
+      queryFn: ({ id, employeeIds, teamIds }) =>
+        fromApi(() => storyMapsSetEditors(id, { employeeIds, teamIds })),
+      invalidatesTags: unlessRefused((_r, { id }) => [
         { type: QueryTags.StoryMap, id },
         { type: QueryTags.StoryMapList, id: 'LIST' },
         { type: QueryTags.StoryMapEditorTeamMembers, id },
-      ],
+      ]),
     }),
 
     setStoryMapVisibility: builder.mutation<
       null,
       { id: string; visibility: Visibility }
     >({
-      queryFn: async ({ id, visibility }) => {
-        try {
-          await storyMapsSetVisibility(id, { visibility })
-          return { data: null }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (_r, _e, { id }) => [
+      queryFn: ({ id, visibility }) =>
+        fromApi(() => storyMapsSetVisibility(id, { visibility })),
+      invalidatesTags: unlessRefused((_r, { id }) => [
         { type: QueryTags.StoryMap, id },
         { type: QueryTags.StoryMapList, id: 'LIST' },
-      ],
+      ]),
     }),
 
     setStoryMapEditAccess: builder.mutation<
       null,
       { id: string; editAccess: StoryMapEditAccess }
     >({
-      queryFn: async ({ id, editAccess }) => {
-        try {
-          await storyMapsSetEditAccess(id, { editAccess })
-          return { data: null }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (_r, _e, { id }) => [
+      queryFn: ({ id, editAccess }) =>
+        fromApi(() => storyMapsSetEditAccess(id, { editAccess })),
+      invalidatesTags: unlessRefused((_r, { id }) => [
         { type: QueryTags.StoryMap, id },
         { type: QueryTags.StoryMapList, id: 'LIST' },
-      ],
+      ]),
     }),
 
     // ---- Structural mutations (invalidate the single map; SignalR keeps other
@@ -290,51 +214,33 @@ export const storyMapsApi = apiSlice.injectEndpoints({
       StoryMapGoalDto,
       { storyMapId: string; request: AddGoalRequest }
     >({
-      queryFn: async ({ storyMapId, request }) => {
-        try {
-          const data = await storyMapsAddGoal(storyMapId, request)
-          return { data }
-        } catch (error) {
-          return { error }
-        }
-      },
-      invalidatesTags: (_r, _e, { storyMapId }) => [
+      queryFn: ({ storyMapId, request }) =>
+        fromApi(() => storyMapsAddGoal(storyMapId, request)),
+      invalidatesTags: unlessRefused((_r, { storyMapId }) => [
         { type: QueryTags.StoryMap, id: storyMapId },
-      ],
+      ]),
     }),
 
     addStep: builder.mutation<
       StoryMapStepDto,
       { storyMapId: string; request: AddStepRequest }
     >({
-      queryFn: async ({ storyMapId, request }) => {
-        try {
-          const data = await storyMapsAddStep(storyMapId, request)
-          return { data }
-        } catch (error) {
-          return { error }
-        }
-      },
-      invalidatesTags: (_r, _e, { storyMapId }) => [
+      queryFn: ({ storyMapId, request }) =>
+        fromApi(() => storyMapsAddStep(storyMapId, request)),
+      invalidatesTags: unlessRefused((_r, { storyMapId }) => [
         { type: QueryTags.StoryMap, id: storyMapId },
-      ],
+      ]),
     }),
 
     addTask: builder.mutation<
       StoryMapTaskDto,
       { storyMapId: string; request: AddTaskRequest }
     >({
-      queryFn: async ({ storyMapId, request }) => {
-        try {
-          const data = await storyMapsAddTask(storyMapId, request)
-          return { data }
-        } catch (error) {
-          return { error }
-        }
-      },
-      invalidatesTags: (_r, _e, { storyMapId }) => [
+      queryFn: ({ storyMapId, request }) =>
+        fromApi(() => storyMapsAddTask(storyMapId, request)),
+      invalidatesTags: unlessRefused((_r, { storyMapId }) => [
         { type: QueryTags.StoryMap, id: storyMapId },
-      ],
+      ]),
     }),
 
     renameGoal: builder.mutation<
@@ -346,14 +252,8 @@ export const storyMapsApi = apiSlice.injectEndpoints({
         request: RenameGoalRequest
       }
     >({
-      queryFn: async ({ storyMapId, goalId, request }) => {
-        try {
-          await storyMapsRenameGoal(storyMapId, goalId, request)
-          return { data: null }
-        } catch (error) {
-          return { error }
-        }
-      },
+      queryFn: ({ storyMapId, goalId, request }) =>
+        fromApi(() => storyMapsRenameGoal(storyMapId, goalId, request)),
       // Patch the goal name in the cache up front so the rename shows instantly. Roll back on error.
       onQueryStarted: async (
         { storyMapKey, goalId, request },
@@ -375,23 +275,17 @@ export const storyMapsApi = apiSlice.injectEndpoints({
           patchResult.undo()
         }
       },
-      invalidatesTags: (_r, _e, { storyMapId }) => [
+      invalidatesTags: unlessRefused((_r, { storyMapId }) => [
         { type: QueryTags.StoryMap, id: storyMapId },
-      ],
+      ]),
     }),
 
     deleteGoal: builder.mutation<
       null,
       { storyMapId: string; storyMapKey: string; goalId: string }
     >({
-      queryFn: async ({ storyMapId, goalId }) => {
-        try {
-          await storyMapsDeleteGoal(storyMapId, goalId)
-          return { data: null }
-        } catch (error) {
-          return { error }
-        }
-      },
+      queryFn: ({ storyMapId, goalId }) =>
+        fromApi(() => storyMapsDeleteGoal(storyMapId, goalId)),
       onQueryStarted: async (
         { storyMapKey, goalId },
         { dispatch, queryFulfilled },
@@ -411,9 +305,9 @@ export const storyMapsApi = apiSlice.injectEndpoints({
           patchResult.undo()
         }
       },
-      invalidatesTags: (_r, _e, { storyMapId }) => [
+      invalidatesTags: unlessRefused((_r, { storyMapId }) => [
         { type: QueryTags.StoryMap, id: storyMapId },
-      ],
+      ]),
     }),
 
     reorderGoal: builder.mutation<
@@ -425,16 +319,12 @@ export const storyMapsApi = apiSlice.injectEndpoints({
         newOrder: number
       }
     >({
-      queryFn: async ({ storyMapId, goalId, newOrder }) => {
-        try {
-          await storyMapsReorderGoal(storyMapId, goalId, {
+      queryFn: ({ storyMapId, goalId, newOrder }) =>
+        fromApi(() =>
+          storyMapsReorderGoal(storyMapId, goalId, {
             newOrder,
-          })
-          return { data: null }
-        } catch (error) {
-          return { error }
-        }
-      },
+          }),
+        ),
       // Move and renumber contiguously so the board re-lays-out instantly; roll back on failure.
       onQueryStarted: async (
         { storyMapKey, goalId, newOrder },
@@ -455,9 +345,9 @@ export const storyMapsApi = apiSlice.injectEndpoints({
           patchResult.undo()
         }
       },
-      invalidatesTags: (_r, _e, { storyMapId }) => [
+      invalidatesTags: unlessRefused((_r, { storyMapId }) => [
         { type: QueryTags.StoryMap, id: storyMapId },
-      ],
+      ]),
     }),
 
     reorderStep: builder.mutation<
@@ -469,16 +359,12 @@ export const storyMapsApi = apiSlice.injectEndpoints({
         newOrder: number
       }
     >({
-      queryFn: async ({ storyMapId, stepId, newOrder }) => {
-        try {
-          await storyMapsReorderStep(storyMapId, stepId, {
+      queryFn: ({ storyMapId, stepId, newOrder }) =>
+        fromApi(() =>
+          storyMapsReorderStep(storyMapId, stepId, {
             newOrder,
-          })
-          return { data: null }
-        } catch (error) {
-          return { error }
-        }
-      },
+          }),
+        ),
       onQueryStarted: async (
         { storyMapKey, stepId, newOrder },
         { dispatch, queryFulfilled },
@@ -501,9 +387,9 @@ export const storyMapsApi = apiSlice.injectEndpoints({
           patchResult.undo()
         }
       },
-      invalidatesTags: (_r, _e, { storyMapId }) => [
+      invalidatesTags: unlessRefused((_r, { storyMapId }) => [
         { type: QueryTags.StoryMap, id: storyMapId },
-      ],
+      ]),
     }),
 
     moveStep: builder.mutation<
@@ -515,14 +401,8 @@ export const storyMapsApi = apiSlice.injectEndpoints({
         request: MoveStepRequest
       }
     >({
-      queryFn: async ({ storyMapId, stepId, request }) => {
-        try {
-          await storyMapsMoveStep(storyMapId, stepId, request)
-          return { data: null }
-        } catch (error) {
-          return { error }
-        }
-      },
+      queryFn: ({ storyMapId, stepId, request }) =>
+        fromApi(() => storyMapsMoveStep(storyMapId, stepId, request)),
       // Re-parent the step, then renumber both goals — the one it left and the one it joined.
       onQueryStarted: async (
         { storyMapKey, stepId, request },
@@ -541,9 +421,9 @@ export const storyMapsApi = apiSlice.injectEndpoints({
           patchResult.undo()
         }
       },
-      invalidatesTags: (_r, _e, { storyMapId }) => [
+      invalidatesTags: unlessRefused((_r, { storyMapId }) => [
         { type: QueryTags.StoryMap, id: storyMapId },
-      ],
+      ]),
     }),
 
     reorderSwimLane: builder.mutation<
@@ -555,16 +435,12 @@ export const storyMapsApi = apiSlice.injectEndpoints({
         newOrder: number
       }
     >({
-      queryFn: async ({ storyMapId, swimLaneId, newOrder }) => {
-        try {
-          await storyMapsReorderSwimLane(storyMapId, swimLaneId, {
+      queryFn: ({ storyMapId, swimLaneId, newOrder }) =>
+        fromApi(() =>
+          storyMapsReorderSwimLane(storyMapId, swimLaneId, {
             newOrder,
-          })
-          return { data: null }
-        } catch (error) {
-          return { error }
-        }
-      },
+          }),
+        ),
       onQueryStarted: async (
         { storyMapKey, swimLaneId, newOrder },
         { dispatch, queryFulfilled },
@@ -584,9 +460,9 @@ export const storyMapsApi = apiSlice.injectEndpoints({
           patchResult.undo()
         }
       },
-      invalidatesTags: (_r, _e, { storyMapId }) => [
+      invalidatesTags: unlessRefused((_r, { storyMapId }) => [
         { type: QueryTags.StoryMap, id: storyMapId },
-      ],
+      ]),
     }),
 
     moveTask: builder.mutation<
@@ -598,14 +474,8 @@ export const storyMapsApi = apiSlice.injectEndpoints({
         request: MoveTaskRequest
       }
     >({
-      queryFn: async ({ storyMapId, taskId, request }) => {
-        try {
-          await storyMapsMoveTask(storyMapId, taskId, request)
-          return { data: null }
-        } catch (error) {
-          return { error }
-        }
-      },
+      queryFn: ({ storyMapId, taskId, request }) =>
+        fromApi(() => storyMapsMoveTask(storyMapId, taskId, request)),
       // There is no reorder endpoint for tasks — a same-cell reorder is a move whose step and lane
       // are unchanged. Order is scoped to a cell, so both the old and new cells are renumbered.
       onQueryStarted: async (
@@ -625,9 +495,9 @@ export const storyMapsApi = apiSlice.injectEndpoints({
           patchResult.undo()
         }
       },
-      invalidatesTags: (_r, _e, { storyMapId }) => [
+      invalidatesTags: unlessRefused((_r, { storyMapId }) => [
         { type: QueryTags.StoryMap, id: storyMapId },
-      ],
+      ]),
     }),
 
     renameStep: builder.mutation<
@@ -639,14 +509,8 @@ export const storyMapsApi = apiSlice.injectEndpoints({
         request: RenameStepRequest
       }
     >({
-      queryFn: async ({ storyMapId, stepId, request }) => {
-        try {
-          await storyMapsRenameStep(storyMapId, stepId, request)
-          return { data: null }
-        } catch (error) {
-          return { error }
-        }
-      },
+      queryFn: ({ storyMapId, stepId, request }) =>
+        fromApi(() => storyMapsRenameStep(storyMapId, stepId, request)),
       onQueryStarted: async (
         { storyMapKey, stepId, request },
         { dispatch, queryFulfilled },
@@ -672,23 +536,17 @@ export const storyMapsApi = apiSlice.injectEndpoints({
           patchResult.undo()
         }
       },
-      invalidatesTags: (_r, _e, { storyMapId }) => [
+      invalidatesTags: unlessRefused((_r, { storyMapId }) => [
         { type: QueryTags.StoryMap, id: storyMapId },
-      ],
+      ]),
     }),
 
     deleteStep: builder.mutation<
       null,
       { storyMapId: string; storyMapKey: string; stepId: string }
     >({
-      queryFn: async ({ storyMapId, stepId }) => {
-        try {
-          await storyMapsDeleteStep(storyMapId, stepId)
-          return { data: null }
-        } catch (error) {
-          return { error }
-        }
-      },
+      queryFn: ({ storyMapId, stepId }) =>
+        fromApi(() => storyMapsDeleteStep(storyMapId, stepId)),
       onQueryStarted: async (
         { storyMapKey, stepId },
         { dispatch, queryFulfilled },
@@ -710,9 +568,9 @@ export const storyMapsApi = apiSlice.injectEndpoints({
           patchResult.undo()
         }
       },
-      invalidatesTags: (_r, _e, { storyMapId }) => [
+      invalidatesTags: unlessRefused((_r, { storyMapId }) => [
         { type: QueryTags.StoryMap, id: storyMapId },
-      ],
+      ]),
     }),
 
     // Title and description have a mutation each rather than sharing the combined updateTask
@@ -729,14 +587,8 @@ export const storyMapsApi = apiSlice.injectEndpoints({
         request: RenameTaskRequest
       }
     >({
-      queryFn: async ({ storyMapId, taskId, request }) => {
-        try {
-          await storyMapsRenameTask(storyMapId, taskId, request)
-          return { data: null }
-        } catch (error) {
-          return { error }
-        }
-      },
+      queryFn: ({ storyMapId, taskId, request }) =>
+        fromApi(() => storyMapsRenameTask(storyMapId, taskId, request)),
       onQueryStarted: async (
         { storyMapKey, taskId, request },
         { dispatch, queryFulfilled },
@@ -757,9 +609,9 @@ export const storyMapsApi = apiSlice.injectEndpoints({
           patchResult.undo()
         }
       },
-      invalidatesTags: (_r, _e, { storyMapId }) => [
+      invalidatesTags: unlessRefused((_r, { storyMapId }) => [
         { type: QueryTags.StoryMap, id: storyMapId },
-      ],
+      ]),
     }),
 
     setTaskDescription: builder.mutation<
@@ -771,14 +623,8 @@ export const storyMapsApi = apiSlice.injectEndpoints({
         request: SetTaskDescriptionRequest
       }
     >({
-      queryFn: async ({ storyMapId, taskId, request }) => {
-        try {
-          await storyMapsSetTaskDescription(storyMapId, taskId, request)
-          return { data: null }
-        } catch (error) {
-          return { error }
-        }
-      },
+      queryFn: ({ storyMapId, taskId, request }) =>
+        fromApi(() => storyMapsSetTaskDescription(storyMapId, taskId, request)),
       onQueryStarted: async (
         { storyMapKey, taskId, request },
         { dispatch, queryFulfilled },
@@ -799,23 +645,17 @@ export const storyMapsApi = apiSlice.injectEndpoints({
           patchResult.undo()
         }
       },
-      invalidatesTags: (_r, _e, { storyMapId }) => [
+      invalidatesTags: unlessRefused((_r, { storyMapId }) => [
         { type: QueryTags.StoryMap, id: storyMapId },
-      ],
+      ]),
     }),
 
     deleteTask: builder.mutation<
       null,
       { storyMapId: string; storyMapKey: string; taskId: string }
     >({
-      queryFn: async ({ storyMapId, taskId }) => {
-        try {
-          await storyMapsDeleteTask(storyMapId, taskId)
-          return { data: null }
-        } catch (error) {
-          return { error }
-        }
-      },
+      queryFn: ({ storyMapId, taskId }) =>
+        fromApi(() => storyMapsDeleteTask(storyMapId, taskId)),
       onQueryStarted: async (
         { storyMapKey, taskId },
         { dispatch, queryFulfilled },
@@ -839,9 +679,9 @@ export const storyMapsApi = apiSlice.injectEndpoints({
           patchResult.undo()
         }
       },
-      invalidatesTags: (_r, _e, { storyMapId }) => [
+      invalidatesTags: unlessRefused((_r, { storyMapId }) => [
         { type: QueryTags.StoryMap, id: storyMapId },
-      ],
+      ]),
     }),
 
     setStepPersonas: builder.mutation<
@@ -853,14 +693,8 @@ export const storyMapsApi = apiSlice.injectEndpoints({
         request: SetStepPersonasRequest
       }
     >({
-      queryFn: async ({ storyMapId, stepId, request }) => {
-        try {
-          await storyMapsSetStepPersonas(storyMapId, stepId, request)
-          return { data: null }
-        } catch (error) {
-          return { error }
-        }
-      },
+      queryFn: ({ storyMapId, stepId, request }) =>
+        fromApi(() => storyMapsSetStepPersonas(storyMapId, stepId, request)),
       // Retag up front so the dot fills on click without waiting for the round trip.
       onQueryStarted: async (
         { storyMapKey, stepId, request },
@@ -887,9 +721,9 @@ export const storyMapsApi = apiSlice.injectEndpoints({
           patchResult.undo()
         }
       },
-      invalidatesTags: (_r, _e, { storyMapId }) => [
+      invalidatesTags: unlessRefused((_r, { storyMapId }) => [
         { type: QueryTags.StoryMap, id: storyMapId },
-      ],
+      ]),
     }),
 
     setTaskPersonas: builder.mutation<
@@ -901,14 +735,8 @@ export const storyMapsApi = apiSlice.injectEndpoints({
         request: SetTaskPersonasRequest
       }
     >({
-      queryFn: async ({ storyMapId, taskId, request }) => {
-        try {
-          await storyMapsSetTaskPersonas(storyMapId, taskId, request)
-          return { data: null }
-        } catch (error) {
-          return { error }
-        }
-      },
+      queryFn: ({ storyMapId, taskId, request }) =>
+        fromApi(() => storyMapsSetTaskPersonas(storyMapId, taskId, request)),
       onQueryStarted: async (
         { storyMapKey, taskId, request },
         { dispatch, queryFulfilled },
@@ -936,26 +764,20 @@ export const storyMapsApi = apiSlice.injectEndpoints({
           patchResult.undo()
         }
       },
-      invalidatesTags: (_r, _e, { storyMapId }) => [
+      invalidatesTags: unlessRefused((_r, { storyMapId }) => [
         { type: QueryTags.StoryMap, id: storyMapId },
-      ],
+      ]),
     }),
 
     addSwimLane: builder.mutation<
       StoryMapSwimLaneDto,
       { storyMapId: string; request: AddSwimLaneRequest }
     >({
-      queryFn: async ({ storyMapId, request }) => {
-        try {
-          const data = await storyMapsAddSwimLane(storyMapId, request)
-          return { data }
-        } catch (error) {
-          return { error }
-        }
-      },
-      invalidatesTags: (_r, _e, { storyMapId }) => [
+      queryFn: ({ storyMapId, request }) =>
+        fromApi(() => storyMapsAddSwimLane(storyMapId, request)),
+      invalidatesTags: unlessRefused((_r, { storyMapId }) => [
         { type: QueryTags.StoryMap, id: storyMapId },
-      ],
+      ]),
     }),
 
     renameSwimLane: builder.mutation<
@@ -967,14 +789,8 @@ export const storyMapsApi = apiSlice.injectEndpoints({
         request: RenameSwimLaneRequest
       }
     >({
-      queryFn: async ({ storyMapId, swimLaneId, request }) => {
-        try {
-          await storyMapsRenameSwimLane(storyMapId, swimLaneId, request)
-          return { data: null }
-        } catch (error) {
-          return { error }
-        }
-      },
+      queryFn: ({ storyMapId, swimLaneId, request }) =>
+        fromApi(() => storyMapsRenameSwimLane(storyMapId, swimLaneId, request)),
       onQueryStarted: async (
         { storyMapKey, swimLaneId, request },
         { dispatch, queryFulfilled },
@@ -995,9 +811,9 @@ export const storyMapsApi = apiSlice.injectEndpoints({
           patchResult.undo()
         }
       },
-      invalidatesTags: (_r, _e, { storyMapId }) => [
+      invalidatesTags: unlessRefused((_r, { storyMapId }) => [
         { type: QueryTags.StoryMap, id: storyMapId },
-      ],
+      ]),
     }),
 
     setSwimLaneDates: builder.mutation<
@@ -1009,14 +825,10 @@ export const storyMapsApi = apiSlice.injectEndpoints({
         request: SetSwimLaneDatesRequest
       }
     >({
-      queryFn: async ({ storyMapId, swimLaneId, request }) => {
-        try {
-          await storyMapsSetSwimLaneDates(storyMapId, swimLaneId, request)
-          return { data: null }
-        } catch (error) {
-          return { error }
-        }
-      },
+      queryFn: ({ storyMapId, swimLaneId, request }) =>
+        fromApi(() =>
+          storyMapsSetSwimLaneDates(storyMapId, swimLaneId, request),
+        ),
       // Both dates are independently optional — clearing one sends undefined for it.
       onQueryStarted: async (
         { storyMapKey, swimLaneId, request },
@@ -1041,24 +853,18 @@ export const storyMapsApi = apiSlice.injectEndpoints({
           patchResult.undo()
         }
       },
-      invalidatesTags: (_r, _e, { storyMapId }) => [
+      invalidatesTags: unlessRefused((_r, { storyMapId }) => [
         { type: QueryTags.StoryMap, id: storyMapId },
-      ],
+      ]),
     }),
 
     removeSwimLane: builder.mutation<
       number,
       { storyMapId: string; storyMapKey: string; swimLaneId: string }
     >({
-      queryFn: async ({ storyMapId, swimLaneId }) => {
-        try {
-          // Returns the number of tasks reassigned to the default lane.
-          const data = await storyMapsRemoveSwimLane(storyMapId, swimLaneId)
-          return { data }
-        } catch (error) {
-          return { error }
-        }
-      },
+      // Returns the number of tasks reassigned to the default lane.
+      queryFn: ({ storyMapId, swimLaneId }) =>
+        fromApi(() => storyMapsRemoveSwimLane(storyMapId, swimLaneId)),
       // Mirror what the domain does server-side — the lane goes, its tasks move to the default lane
       // — so the row disappears without its tasks flickering away with it.
       onQueryStarted: async (
@@ -1078,9 +884,9 @@ export const storyMapsApi = apiSlice.injectEndpoints({
           patchResult.undo()
         }
       },
-      invalidatesTags: (_r, _e, { storyMapId }) => [
+      invalidatesTags: unlessRefused((_r, { storyMapId }) => [
         { type: QueryTags.StoryMap, id: storyMapId },
-      ],
+      ]),
     }),
 
     // ---- Task checklist. The task's `checklist` array and its two denormalized counts are patched
@@ -1095,18 +901,8 @@ export const storyMapsApi = apiSlice.injectEndpoints({
         request: AddChecklistItemRequest
       }
     >({
-      queryFn: async ({ storyMapId, taskId, request }) => {
-        try {
-          const data = await storyMapsAddChecklistItem(
-            storyMapId,
-            taskId,
-            request,
-          )
-          return { data }
-        } catch (error) {
-          return { error }
-        }
-      },
+      queryFn: ({ storyMapId, taskId, request }) =>
+        fromApi(() => storyMapsAddChecklistItem(storyMapId, taskId, request)),
       // Insert under a temporary id so the row appears as soon as the user presses Enter, then swap
       // in the server's real id — checking or deleting the row before it resolves would otherwise
       // send a temp id the server has never seen.
@@ -1155,9 +951,9 @@ export const storyMapsApi = apiSlice.injectEndpoints({
           patchResult.undo()
         }
       },
-      invalidatesTags: (_r, _e, { storyMapId }) => [
+      invalidatesTags: unlessRefused((_r, { storyMapId }) => [
         { type: QueryTags.StoryMap, id: storyMapId },
-      ],
+      ]),
     }),
 
     renameChecklistItem: builder.mutation<
@@ -1170,19 +966,10 @@ export const storyMapsApi = apiSlice.injectEndpoints({
         request: RenameChecklistItemRequest
       }
     >({
-      queryFn: async ({ storyMapId, taskId, itemId, request }) => {
-        try {
-          await storyMapsRenameChecklistItem(
-            storyMapId,
-            taskId,
-            itemId,
-            request,
-          )
-          return { data: null }
-        } catch (error) {
-          return { error }
-        }
-      },
+      queryFn: ({ storyMapId, taskId, itemId, request }) =>
+        fromApi(() =>
+          storyMapsRenameChecklistItem(storyMapId, taskId, itemId, request),
+        ),
       onQueryStarted: async (
         { storyMapKey, taskId, itemId, request },
         { dispatch, queryFulfilled },
@@ -1205,9 +992,9 @@ export const storyMapsApi = apiSlice.injectEndpoints({
           patchResult.undo()
         }
       },
-      invalidatesTags: (_r, _e, { storyMapId }) => [
+      invalidatesTags: unlessRefused((_r, { storyMapId }) => [
         { type: QueryTags.StoryMap, id: storyMapId },
-      ],
+      ]),
     }),
 
     setChecklistItemChecked: builder.mutation<
@@ -1220,19 +1007,10 @@ export const storyMapsApi = apiSlice.injectEndpoints({
         request: SetChecklistItemCheckedRequest
       }
     >({
-      queryFn: async ({ storyMapId, taskId, itemId, request }) => {
-        try {
-          await storyMapsSetChecklistItemChecked(
-            storyMapId,
-            taskId,
-            itemId,
-            request,
-          )
-          return { data: null }
-        } catch (error) {
-          return { error }
-        }
-      },
+      queryFn: ({ storyMapId, taskId, itemId, request }) =>
+        fromApi(() =>
+          storyMapsSetChecklistItemChecked(storyMapId, taskId, itemId, request),
+        ),
       // The checkbox must fill on click, not a round trip later.
       onQueryStarted: async (
         { storyMapKey, taskId, itemId, request },
@@ -1257,9 +1035,9 @@ export const storyMapsApi = apiSlice.injectEndpoints({
           patchResult.undo()
         }
       },
-      invalidatesTags: (_r, _e, { storyMapId }) => [
+      invalidatesTags: unlessRefused((_r, { storyMapId }) => [
         { type: QueryTags.StoryMap, id: storyMapId },
-      ],
+      ]),
     }),
 
     removeChecklistItem: builder.mutation<
@@ -1271,14 +1049,8 @@ export const storyMapsApi = apiSlice.injectEndpoints({
         itemId: string
       }
     >({
-      queryFn: async ({ storyMapId, taskId, itemId }) => {
-        try {
-          await storyMapsRemoveChecklistItem(storyMapId, taskId, itemId)
-          return { data: null }
-        } catch (error) {
-          return { error }
-        }
-      },
+      queryFn: ({ storyMapId, taskId, itemId }) =>
+        fromApi(() => storyMapsRemoveChecklistItem(storyMapId, taskId, itemId)),
       onQueryStarted: async (
         { storyMapKey, taskId, itemId },
         { dispatch, queryFulfilled },
@@ -1307,9 +1079,9 @@ export const storyMapsApi = apiSlice.injectEndpoints({
           patchResult.undo()
         }
       },
-      invalidatesTags: (_r, _e, { storyMapId }) => [
+      invalidatesTags: unlessRefused((_r, { storyMapId }) => [
         { type: QueryTags.StoryMap, id: storyMapId },
-      ],
+      ]),
     }),
 
     // ---- Linked work item ----
@@ -1323,14 +1095,8 @@ export const storyMapsApi = apiSlice.injectEndpoints({
         request: LinkWorkItemRequest
       }
     >({
-      queryFn: async ({ storyMapId, taskId, request }) => {
-        try {
-          await storyMapsLinkWorkItem(storyMapId, taskId, request)
-          return { data: null }
-        } catch (error) {
-          return { error }
-        }
-      },
+      queryFn: ({ storyMapId, taskId, request }) =>
+        fromApi(() => storyMapsLinkWorkItem(storyMapId, taskId, request)),
       onQueryStarted: async (
         { storyMapKey, taskId, request },
         { dispatch, queryFulfilled },
@@ -1351,23 +1117,17 @@ export const storyMapsApi = apiSlice.injectEndpoints({
           patchResult.undo()
         }
       },
-      invalidatesTags: (_r, _e, { storyMapId }) => [
+      invalidatesTags: unlessRefused((_r, { storyMapId }) => [
         { type: QueryTags.StoryMap, id: storyMapId },
-      ],
+      ]),
     }),
 
     unlinkWorkItem: builder.mutation<
       null,
       { storyMapId: string; storyMapKey: string; taskId: string }
     >({
-      queryFn: async ({ storyMapId, taskId }) => {
-        try {
-          await storyMapsUnlinkWorkItem(storyMapId, taskId)
-          return { data: null }
-        } catch (error) {
-          return { error }
-        }
-      },
+      queryFn: ({ storyMapId, taskId }) =>
+        fromApi(() => storyMapsUnlinkWorkItem(storyMapId, taskId)),
       onQueryStarted: async (
         { storyMapKey, taskId },
         { dispatch, queryFulfilled },
@@ -1388,26 +1148,21 @@ export const storyMapsApi = apiSlice.injectEndpoints({
           patchResult.undo()
         }
       },
-      invalidatesTags: (_r, _e, { storyMapId }) => [
+      invalidatesTags: unlessRefused((_r, { storyMapId }) => [
         { type: QueryTags.StoryMap, id: storyMapId },
-      ],
+      ]),
     }),
 
     addPersona: builder.mutation<
       StoryMapPersonaDto,
       { storyMapId: string; storyMapKey: string; request: AddPersonaRequest }
     >({
-      queryFn: async ({ storyMapId, request }) => {
-        try {
-          const data = await storyMapsAddPersona(storyMapId, request)
-          return { data }
-        } catch (error) {
-          return { error }
-        }
-      },
+      queryFn: ({ storyMapId, request }) =>
+        fromApi(() => storyMapsAddPersona(storyMapId, request)),
       // Insert the persona into the cached map up front so the chip appears instantly, then swap the
-      // temporary entry for the server's real one when the request resolves (the invalidatesTags
-      // refetch below still reconciles against any concurrent SignalR edits). Roll back on failure.
+      // temporary entry for the server's real one when the request resolves (unless the server
+      // refused it, the invalidatesTags refetch reconciles concurrent SignalR edits). Roll back on
+      // failure.
       onQueryStarted: async (
         { storyMapKey, request },
         { dispatch, queryFulfilled },
@@ -1454,9 +1209,9 @@ export const storyMapsApi = apiSlice.injectEndpoints({
           patchResult.undo()
         }
       },
-      invalidatesTags: (_r, _e, { storyMapId }) => [
+      invalidatesTags: unlessRefused((_r, { storyMapId }) => [
         { type: QueryTags.StoryMap, id: storyMapId },
-      ],
+      ]),
     }),
 
     updatePersona: builder.mutation<
@@ -1468,17 +1223,10 @@ export const storyMapsApi = apiSlice.injectEndpoints({
         request: UpdatePersonaRequest
       }
     >({
-      queryFn: async ({ storyMapId, personaId, request }) => {
-        try {
-          await storyMapsUpdatePersona(storyMapId, personaId, request)
-          // RTK Query requires a defined `data` value; a void endpoint returns null, not undefined.
-          return { data: null }
-        } catch (error) {
-          return { error }
-        }
-      },
+      queryFn: ({ storyMapId, personaId, request }) =>
+        fromApi(() => storyMapsUpdatePersona(storyMapId, personaId, request)),
       // Patch the persona in the cached map up front so the edit shows immediately. Roll back on
-      // failure; the invalidatesTags refetch reconciles against any concurrent SignalR edits.
+      // failure; unless the server refused it, the invalidatesTags refetch reconciles concurrent edits.
       onQueryStarted: async (
         { storyMapKey, personaId, request },
         { dispatch, queryFulfilled },
@@ -1503,25 +1251,19 @@ export const storyMapsApi = apiSlice.injectEndpoints({
           patchResult.undo()
         }
       },
-      invalidatesTags: (_r, _e, { storyMapId }) => [
+      invalidatesTags: unlessRefused((_r, { storyMapId }) => [
         { type: QueryTags.StoryMap, id: storyMapId },
-      ],
+      ]),
     }),
 
     deletePersona: builder.mutation<
       number,
       { storyMapId: string; storyMapKey: string; personaId: string }
     >({
-      queryFn: async ({ storyMapId, personaId }) => {
-        try {
-          const data = await storyMapsDeletePersona(storyMapId, personaId)
-          return { data }
-        } catch (error) {
-          return { error }
-        }
-      },
+      queryFn: ({ storyMapId, personaId }) =>
+        fromApi(() => storyMapsDeletePersona(storyMapId, personaId)),
       // Remove the persona from the cached map (and strip its tag from every node) up front. Roll
-      // back on failure; the invalidatesTags refetch reconciles the authoritative graph.
+      // back on failure; unless the server refused it, the invalidatesTags refetch reconciles the graph.
       onQueryStarted: async (
         { storyMapKey, personaId },
         { dispatch, queryFulfilled },
@@ -1552,9 +1294,9 @@ export const storyMapsApi = apiSlice.injectEndpoints({
           patchResult.undo()
         }
       },
-      invalidatesTags: (_r, _e, { storyMapId }) => [
+      invalidatesTags: unlessRefused((_r, { storyMapId }) => [
         { type: QueryTags.StoryMap, id: storyMapId },
-      ],
+      ]),
     }),
 
     reorderPersona: builder.mutation<
@@ -1566,17 +1308,12 @@ export const storyMapsApi = apiSlice.injectEndpoints({
         newOrder: number
       }
     >({
-      queryFn: async ({ storyMapId, personaId, newOrder }) => {
-        try {
-          await storyMapsReorderPersona(storyMapId, personaId, {
+      queryFn: ({ storyMapId, personaId, newOrder }) =>
+        fromApi(() =>
+          storyMapsReorderPersona(storyMapId, personaId, {
             newOrder,
-          })
-          // RTK Query requires a defined `data` value; a void endpoint returns null, not undefined.
-          return { data: null }
-        } catch (error) {
-          return { error }
-        }
-      },
+          }),
+        ),
       // Move the persona to its new position and renumber contiguously in the cache so the filter
       // bar and manage list reflect the new order instantly. Roll back on failure.
       onQueryStarted: async (
@@ -1598,9 +1335,9 @@ export const storyMapsApi = apiSlice.injectEndpoints({
           patchResult.undo()
         }
       },
-      invalidatesTags: (_r, _e, { storyMapId }) => [
+      invalidatesTags: unlessRefused((_r, { storyMapId }) => [
         { type: QueryTags.StoryMap, id: storyMapId },
-      ],
+      ]),
     }),
   }),
 })

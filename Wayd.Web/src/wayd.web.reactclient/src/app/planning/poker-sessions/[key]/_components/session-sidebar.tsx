@@ -6,7 +6,7 @@ import {
   PokerSessionDetailsDto,
 } from '@/src/services/api/wayd.schemas'
 import { usePublishPokerRoundsMutation } from '@/src/store/features/planning/poker-sessions-api'
-import { toApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 import { Button, Divider, Flex } from 'antd'
 import { FC } from 'react'
 import AddDeskRequestsButton, { hostDeskId } from './add-desk-requests-button'
@@ -66,7 +66,7 @@ const SessionSidebar: FC<SessionSidebarProps> = ({
       }
     } catch (error) {
       messageApi.error(
-        toApiError(error).detail ?? 'Failed to publish the estimates.',
+        apiErrorMessage(error, 'Failed to publish the estimates.'),
       )
     }
   }

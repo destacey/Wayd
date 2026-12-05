@@ -8,12 +8,7 @@ import {
   useCreateRoadmapItemMutation,
   useGetRoadmapActivitiesQuery,
 } from '@/src/store/features/planning/roadmaps-api'
-import {
-  toFormErrors,
-  isApiError,
-  rangeErrorsOn,
-  toApiError,
-} from '@/src/utils'
+import { apiErrorMessage, rangeErrorsOn } from '@/src/utils'
 import { Alert, DatePicker, Form, Input, Modal, TreeSelect } from 'antd'
 import { useEffect } from 'react'
 import {
@@ -70,35 +65,19 @@ const CreateRoadmapTimeboxForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<CreateRoadmapTimeboxFormValues>({
-      onSubmit: async (values: CreateRoadmapTimeboxFormValues, form) => {
-        try {
-          const request = mapToRequestValues(values, roadmapId)
-          const response = await createRoadmapTimebox(request)
-          if (response.error) throw response.error
+      onSubmit: async (values: CreateRoadmapTimeboxFormValues) => {
+        const request = mapToRequestValues(values, roadmapId)
+        const response = await createRoadmapTimebox(request)
+        if (response.error) throw response.error
 
-          messageApi.success('Roadmap Timebox created successfully.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors, {
-              fieldFor: rangeErrorsOn('range'),
-            })
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              (isApiError(apiError) ? apiError.detail : undefined) ??
-                'An error occurred while creating the roadmap timebox. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Roadmap Timebox created successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
       errorMessage:
         'An error occurred while creating the roadmap timebox. Please try again.',
+      fieldFor: rangeErrorsOn('range'),
       permission: 'Permissions.Roadmaps.View',
     })
 
@@ -114,10 +93,10 @@ const CreateRoadmapTimeboxForm = ({
   useEffect(() => {
     if (activitiesError) {
       messageApi.error(
-        (isApiError(activitiesError)
-          ? activitiesError.supportMessage
-          : undefined) ??
+        apiErrorMessage(
+          activitiesError,
           'An error occurred while loading roadmap activities. Please try again.',
+        ),
       )
     }
   }, [activitiesError, messageApi])

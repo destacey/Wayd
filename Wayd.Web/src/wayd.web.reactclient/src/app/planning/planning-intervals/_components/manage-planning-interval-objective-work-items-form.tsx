@@ -19,7 +19,6 @@ import { createCsvColumn } from '@/src/components/common/wayd-grid'
 import WaydGridTransfer from '@/src/components/common/wayd-grid-transfer'
 import { useMessage } from '@/src/components/contexts/messaging'
 import { workItemKeyComparator } from '@/src/components/common/work'
-import { isApiError, type ApiError } from '@/src/utils'
 
 const { Text } = Typography
 
@@ -153,26 +152,17 @@ const ManagePlanningIntervalObjectiveWorkItemsForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const request: ManagePlanningIntervalObjectiveWorkItemsRequest = {
-          planningIntervalId: objectiveData?.planningInterval.id ?? '',
-          objectiveId: objectiveData?.id ?? '',
-          workItemIds: targetWorkItems.map((item) => item.id),
-        }
-        await manageObjectiveWorkItems({
-          request,
-          cacheKey: objectiveKey.toString(),
-        })
-        messageApi.success('Successfully updated objective work items.')
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          `Failed to update objective work items. Error: ${apiError.detail}`,
-        )
-        console.error(error)
-        return false
+      const request: ManagePlanningIntervalObjectiveWorkItemsRequest = {
+        planningIntervalId: objectiveData?.planningInterval.id ?? '',
+        objectiveId: objectiveData?.id ?? '',
+        workItemIds: targetWorkItems.map((item) => item.id),
       }
+      await manageObjectiveWorkItems({
+        request,
+        cacheKey: objectiveKey.toString(),
+      }).unwrap()
+      messageApi.success('Successfully updated objective work items.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

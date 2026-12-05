@@ -30,8 +30,7 @@ import {
   useUpdateRoadmapActivityPlacementMutation,
   useUpdateRoadmapItemDatesMutation,
 } from '@/src/store/features/planning/roadmaps-api'
-import { isApiError, type ApiError } from '@/src/utils'
-import { errorDetail } from '@/src/utils/problem-details'
+import { apiErrorMessage } from '@/src/utils'
 import { FC, ReactNode, useCallback, useMemo, useRef, useState } from 'react'
 import EditRoadmapActivityForm from './edit-roadmap-activity-form'
 import DeleteRoadmapItemForm from './delete-roadmap-item-form'
@@ -232,10 +231,11 @@ const RoadmapItemsGrid: FC<RoadmapItemsGridProps> = ({
         )
         if ('error' in response && response.error) throw response.error
       } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
         messageApi.error(
-          apiError.detail ??
+          apiErrorMessage(
+            error,
             'An error occurred while updating the roadmap item. Please try again.',
+          ),
         )
       }
     },
@@ -338,8 +338,10 @@ const RoadmapItemsGrid: FC<RoadmapItemsGridProps> = ({
         }).unwrap()
       } catch (error) {
         throw new Error(
-          errorDetail(error) ||
+          apiErrorMessage(
+            error,
             'Failed to reorganize activity. Please try again.',
+          ),
         )
       }
       await refreshRoadmapItems()

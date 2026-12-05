@@ -28,7 +28,7 @@ import {
 } from '@/src/services/api/wayd.schemas'
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
-import { toHttpError } from '../http-error'
+import { fromApi, unlessRefused } from '../from-api'
 import {
   roadmapsActivate,
   roadmapsArchive,
@@ -97,60 +97,31 @@ export const roadmapApi = apiSlice.injectEndpoints({
       RoadmapListDto[],
       { state?: RoadmapState[]; ownedByMe?: boolean } | undefined
     >({
-      queryFn: async (request = undefined) => {
-        try {
-          const data = await roadmapsGetRoadmaps({
+      queryFn: (request = undefined) =>
+        fromApi(() =>
+          roadmapsGetRoadmaps({
             state:
               (request?.state?.length ?? 0) > 0 ? request!.state : undefined,
             ownedByMe: request?.ownedByMe,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: () => [{ type: QueryTags.Roadmap, id: 'LIST' }],
     }),
     getRoadmap: builder.query<RoadmapDetailsDto, string>({
-      queryFn: async (idOrKey: string) => {
-        try {
-          const data = await roadmapsGetRoadmap(idOrKey)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (idOrKey: string) => fromApi(() => roadmapsGetRoadmap(idOrKey)),
       providesTags: (result) => [{ type: QueryTags.Roadmap, id: result?.key }],
     }),
     createRoadmap: builder.mutation<ObjectIdAndKey, CreateRoadmapRequest>({
-      queryFn: async (request) => {
-        try {
-          const data = await roadmapsCreate(request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [{ type: QueryTags.Roadmap, id: 'LIST' }]
-      },
+      queryFn: (request) => fromApi(() => roadmapsCreate(request)),
+      invalidatesTags: unlessRefused((result, arg) => [
+        { type: QueryTags.Roadmap, id: 'LIST' },
+      ]),
     }),
     copyRoadmap: builder.mutation<ObjectIdAndKey, CopyRoadmapRequest>({
-      queryFn: async (request) => {
-        try {
-          const data = await roadmapsCopy(request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [{ type: QueryTags.Roadmap, id: 'LIST' }]
-      },
+      queryFn: (request) => fromApi(() => roadmapsCopy(request)),
+      invalidatesTags: unlessRefused((result, arg) => [
+        { type: QueryTags.Roadmap, id: 'LIST' },
+      ]),
     }),
     updateRoadmap: builder.mutation<
       void,
@@ -159,24 +130,14 @@ export const roadmapApi = apiSlice.injectEndpoints({
         cacheKey: number
       }
     >({
-      queryFn: async (mutationRequest) => {
-        try {
-          const data = await roadmapsUpdate(
-            mutationRequest.request.id,
-            mutationRequest.request,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [
-          { type: QueryTags.Roadmap, id: 'LIST' },
-          { type: QueryTags.Roadmap, id: arg.cacheKey },
-        ]
-      },
+      queryFn: (mutationRequest) =>
+        fromApi(() =>
+          roadmapsUpdate(mutationRequest.request.id, mutationRequest.request),
+        ),
+      invalidatesTags: unlessRefused((result, arg) => [
+        { type: QueryTags.Roadmap, id: 'LIST' },
+        { type: QueryTags.Roadmap, id: arg.cacheKey },
+      ]),
     }),
     updateRoadmapColors: builder.mutation<
       void,
@@ -186,44 +147,22 @@ export const roadmapApi = apiSlice.injectEndpoints({
         cacheKey: number
       }
     >({
-      queryFn: async ({ roadmapId, request }) => {
-        try {
-          const data = await roadmapsUpdateColors(roadmapId, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { cacheKey }) => [
+      queryFn: ({ roadmapId, request }) =>
+        fromApi(() => roadmapsUpdateColors(roadmapId, request)),
+      invalidatesTags: unlessRefused((result, { cacheKey }) => [
         { type: QueryTags.Roadmap, id: 'LIST' },
         { type: QueryTags.Roadmap, id: cacheKey },
-      ],
+      ]),
     }),
     deleteRoadmap: builder.mutation<void, string>({
-      queryFn: async (roadmapId) => {
-        try {
-          const data = await roadmapsDelete(roadmapId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [{ type: QueryTags.Roadmap, id: 'LIST' }]
-      },
+      queryFn: (roadmapId) => fromApi(() => roadmapsDelete(roadmapId)),
+      invalidatesTags: unlessRefused((result, arg) => [
+        { type: QueryTags.Roadmap, id: 'LIST' },
+      ]),
     }),
     getRoadmapItems: builder.query<RoadmapItemListDto[], string>({
-      queryFn: async (roadmapId: string) => {
-        try {
-          const data = await roadmapsGetItems(roadmapId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (roadmapId: string) =>
+        fromApi(() => roadmapsGetItems(roadmapId)),
       providesTags: (result, error, arg) => [
         { type: QueryTags.RoadmapItem, id: arg },
       ],
@@ -232,29 +171,15 @@ export const roadmapApi = apiSlice.injectEndpoints({
       RoadmapItemDetailsDto,
       { roadmapId: string; itemId: string }
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await roadmapsGetItem(request.roadmapId, request.itemId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (request) =>
+        fromApi(() => roadmapsGetItem(request.roadmapId, request.itemId)),
       providesTags: (result, error, arg) => [
         { type: QueryTags.RoadmapItem, id: arg.itemId },
       ],
     }),
     getRoadmapActivities: builder.query<RoadmapActivityListDto[], string>({
-      queryFn: async (roadmapId: string) => {
-        try {
-          const data = await roadmapsGetActivities(roadmapId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (roadmapId: string) =>
+        fromApi(() => roadmapsGetActivities(roadmapId)),
       providesTags: (result, error, arg) => [
         { type: QueryTags.RoadmapItem, id: arg },
       ],
@@ -265,18 +190,11 @@ export const roadmapApi = apiSlice.injectEndpoints({
       | CreateRoadmapMilestoneRequest
       | CreateRoadmapTimeboxRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await roadmapsCreateItem(request.roadmapId, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [{ type: QueryTags.RoadmapItem, id: arg.roadmapId }]
-      },
+      queryFn: (request) =>
+        fromApi(() => roadmapsCreateItem(request.roadmapId, request)),
+      invalidatesTags: unlessRefused((result, arg) => [
+        { type: QueryTags.RoadmapItem, id: arg.roadmapId },
+      ]),
     }),
     updateRoadmapItem: builder.mutation<
       void,
@@ -284,25 +202,18 @@ export const roadmapApi = apiSlice.injectEndpoints({
       | UpdateRoadmapMilestoneRequest
       | UpdateRoadmapTimeboxRequest
     >({
-      queryFn: async (mutationRequest) => {
-        try {
-          const data = await roadmapsUpdateItem(
+      queryFn: (mutationRequest) =>
+        fromApi(() =>
+          roadmapsUpdateItem(
             mutationRequest.roadmapId,
             mutationRequest.itemId,
             mutationRequest,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [
-          { type: QueryTags.RoadmapItem, id: arg.roadmapId },
-          { type: QueryTags.RoadmapItem, id: arg.itemId },
-        ]
-      },
+          ),
+        ),
+      invalidatesTags: unlessRefused((result, arg) => [
+        { type: QueryTags.RoadmapItem, id: arg.roadmapId },
+        { type: QueryTags.RoadmapItem, id: arg.itemId },
+      ]),
     }),
     patchRoadmapItem: builder.mutation<
       void,
@@ -312,36 +223,14 @@ export const roadmapApi = apiSlice.injectEndpoints({
         patchOperations: JsonPatchOperation[]
       }
     >({
-      queryFn: async ({ roadmapId, itemId, patchOperations }) => {
-        try {
-          const data = await roadmapsPatchRoadmapItem(
-            roadmapId,
-            itemId,
-            patchOperations,
-          )
-          return { data }
-        } catch (error: any) {
-          const httpError = toHttpError(error)
-          if (httpError) return { error: httpError }
-          console.error('API Error:', error)
-          return {
-            error: {
-              status: 'FETCH_ERROR',
-              data: {
-                detail:
-                  error?.message ??
-                  'An error occurred while updating the roadmap item.',
-              },
-            },
-          }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [
-          { type: QueryTags.RoadmapItem, id: arg.roadmapId },
-          { type: QueryTags.RoadmapItem, id: arg.itemId },
-        ]
-      },
+      queryFn: ({ roadmapId, itemId, patchOperations }) =>
+        fromApi(() =>
+          roadmapsPatchRoadmapItem(roadmapId, itemId, patchOperations),
+        ),
+      invalidatesTags: unlessRefused((result, arg) => [
+        { type: QueryTags.RoadmapItem, id: arg.roadmapId },
+        { type: QueryTags.RoadmapItem, id: arg.itemId },
+      ]),
     }),
     updateRoadmapItemDates: builder.mutation<
       void,
@@ -349,19 +238,14 @@ export const roadmapApi = apiSlice.injectEndpoints({
       | UpdateRoadmapMilestoneDatesRequest
       | UpdateRoadmapTimeboxDatesRequest
     >({
-      queryFn: async (mutationRequest) => {
-        try {
-          const data = await roadmapsUpdateItemDates(
+      queryFn: (mutationRequest) =>
+        fromApi(() =>
+          roadmapsUpdateItemDates(
             mutationRequest.roadmapId,
             mutationRequest.itemId,
             mutationRequest,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          ),
+        ),
       // Patch the getRoadmapItems cache up front so consumers (e.g. the timeline)
       // see the new dates immediately, before the refetch lands. Otherwise the
       // dragged item visibly snaps back to its original position and then to the
@@ -382,12 +266,10 @@ export const roadmapApi = apiSlice.injectEndpoints({
           patchResult.undo()
         }
       },
-      invalidatesTags: (result, error, arg) => {
-        return [
-          { type: QueryTags.RoadmapItem, id: arg.roadmapId },
-          { type: QueryTags.RoadmapItem, id: arg.itemId },
-        ]
-      },
+      invalidatesTags: unlessRefused((result, arg) => [
+        { type: QueryTags.RoadmapItem, id: arg.roadmapId },
+        { type: QueryTags.RoadmapItem, id: arg.itemId },
+      ]),
     }),
     updateRoadmapActivityPlacement: builder.mutation<
       void,
@@ -395,25 +277,18 @@ export const roadmapApi = apiSlice.injectEndpoints({
         request: UpdateRoadmapActivityPlacementRequest
       }
     >({
-      queryFn: async (mutationRequest) => {
-        try {
-          const data = await roadmapsUpdateActivityPlacement(
+      queryFn: (mutationRequest) =>
+        fromApi(() =>
+          roadmapsUpdateActivityPlacement(
             mutationRequest.request.roadmapId,
             mutationRequest.request.itemId,
             mutationRequest.request,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [
-          { type: QueryTags.RoadmapItem, id: arg.request.roadmapId },
-          { type: QueryTags.RoadmapItem, id: arg.request.itemId },
-        ]
-      },
+          ),
+        ),
+      invalidatesTags: unlessRefused((result, arg) => [
+        { type: QueryTags.RoadmapItem, id: arg.request.roadmapId },
+        { type: QueryTags.RoadmapItem, id: arg.request.itemId },
+      ]),
     }),
     deleteRoadmapItem: builder.mutation<
       void,
@@ -422,58 +297,30 @@ export const roadmapApi = apiSlice.injectEndpoints({
         itemId: string
       }
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await roadmapsDeleteItem(
-            request.roadmapId,
-            request.itemId,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [
-          { type: QueryTags.RoadmapItem, id: arg.roadmapId },
-          { type: QueryTags.RoadmapItem, id: arg.itemId },
-        ]
-      },
+      queryFn: (request) =>
+        fromApi(() => roadmapsDeleteItem(request.roadmapId, request.itemId)),
+      invalidatesTags: unlessRefused((result, arg) => [
+        { type: QueryTags.RoadmapItem, id: arg.roadmapId },
+        { type: QueryTags.RoadmapItem, id: arg.itemId },
+      ]),
     }),
     archiveRoadmap: builder.mutation<void, { id: string; cacheKey: number }>({
-      queryFn: async ({ id }) => {
-        try {
-          const data = await roadmapsArchive(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { cacheKey }) => [
+      queryFn: ({ id }) => fromApi(() => roadmapsArchive(id)),
+      invalidatesTags: unlessRefused((result, { cacheKey }) => [
         { type: QueryTags.Roadmap, id: 'LIST' },
         { type: QueryTags.Roadmap, id: cacheKey },
-      ],
+      ]),
     }),
     activateRoadmap: builder.mutation<void, { id: string; cacheKey: number }>({
-      queryFn: async ({ id }) => {
-        try {
-          const data = await roadmapsActivate(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { cacheKey }) => [
+      queryFn: ({ id }) => fromApi(() => roadmapsActivate(id)),
+      invalidatesTags: unlessRefused((result, { cacheKey }) => [
         { type: QueryTags.Roadmap, id: 'LIST' },
         { type: QueryTags.Roadmap, id: cacheKey },
-      ],
+      ]),
     }),
     getRoadmapStateOptions: builder.query<OptionModel<RoadmapState>[], void>({
-      queryFn: async () => {
-        try {
+      queryFn: () =>
+        fromApi(async () => {
           const states = await roadmapsGetStateOptions()
           const data: OptionModel<RoadmapState>[] = states
             .sort((a, b) => a.order - b.order)
@@ -481,17 +328,13 @@ export const roadmapApi = apiSlice.injectEndpoints({
               value: s.code,
               label: s.name,
             }))
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          return data
+        }),
       providesTags: () => [QueryTags.RoadmapState],
     }),
     getVisibilityOptions: builder.query<OptionModel<number>[], void>({
-      queryFn: async () => {
-        try {
+      queryFn: () =>
+        fromApi(async () => {
           const visibilities = await roadmapsGetVisibilityOptions()
           const data: OptionModel<number>[] = visibilities
             .sort((a, b) => a.order - b.order)
@@ -499,12 +342,8 @@ export const roadmapApi = apiSlice.injectEndpoints({
               value: s.id,
               label: s.name,
             }))
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          return data
+        }),
       providesTags: () => [QueryTags.RoadmapVisibility],
     }),
   }),

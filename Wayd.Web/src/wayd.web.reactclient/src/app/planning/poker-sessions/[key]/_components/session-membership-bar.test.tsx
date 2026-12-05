@@ -1,6 +1,7 @@
 import type { Mock } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ApiResponseError } from '@/src/services/api-fetch'
 import {
   PokerSessionDetailsDto,
   PokerSessionMemberDto,
@@ -64,7 +65,14 @@ describe('SessionMembershipBar', () => {
   })
 
   it('offers to join after a failed join, without retrying on its own', async () => {
-    mockJoin.mockResolvedValueOnce({ error: { status: 500 } })
+    mockJoin.mockResolvedValueOnce({
+      error: {
+        kind: 'api-response',
+        status: 500,
+        url: '/api/planning/poker-sessions/session-1/members',
+        headers: {},
+      } satisfies ApiResponseError,
+    })
     const { rerender } = render(
       <SessionMembershipBar session={session} member={undefined} canJoin />,
     )

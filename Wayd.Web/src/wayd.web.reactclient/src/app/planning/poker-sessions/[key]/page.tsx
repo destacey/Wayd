@@ -6,6 +6,7 @@ import { authorizePage, requireFeatureFlag } from '@/src/components/hoc'
 import useAuth from '@/src/components/contexts/auth'
 import useTheme from '@/src/components/contexts/theme'
 import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 import {
   useGetPokerSessionQuery,
   useCompletePokerSessionMutation,
@@ -142,8 +143,8 @@ const PokerSessionDetailPage: FC = () => {
       })
       if (response.error) throw response.error
       messageApi.success('Session completed.')
-    } catch {
-      messageApi.error('Failed to complete session.')
+    } catch (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to complete session.'))
     }
   }
 
@@ -159,8 +160,8 @@ const PokerSessionDetailPage: FC = () => {
       if (selectedRoundId === roundId) {
         setSelectedRoundId(undefined)
       }
-    } catch {
-      messageApi.error('Failed to remove round.')
+    } catch (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to remove round.'))
     }
   }
 
@@ -293,8 +294,8 @@ const PokerSessionDetailPage: FC = () => {
         })
         if (response.error) throw response.error
       }
-    } catch {
-      messageApi.error('Failed to submit vote.')
+    } catch (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to submit vote.'))
     }
   }
 

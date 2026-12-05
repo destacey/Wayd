@@ -4,7 +4,6 @@ import { useMessage } from '@/src/components/contexts/messaging'
 import { useConfirmModal } from '@/src/hooks'
 import { RoadmapDetailsDto } from '@/src/services/api/wayd.schemas'
 import { useUpdateRoadmapColorsMutation } from '@/src/store/features/planning/roadmaps-api'
-import { isApiError, type ApiError } from '@/src/utils'
 import { Modal } from 'antd'
 import { useState } from 'react'
 import RoadmapColorConfig, {
@@ -50,34 +49,24 @@ const ConfigureRoadmapColorsForm = ({
     onSubmit: async () => {
       if (!isValid) return false
 
-      try {
-        const response = await updateRoadmapColors({
+      const response = await updateRoadmapColors({
+        roadmapId: roadmap.id,
+        cacheKey: roadmap.key,
+        request: {
           roadmapId: roadmap.id,
-          cacheKey: roadmap.key,
-          request: {
-            roadmapId: roadmap.id,
-            colors: entries.map((e, index) => ({
-              color: e.color!,
-              name: e.name.trim(),
-              order: index + 1,
-              isDefault: e.isDefault,
-            })),
-          },
-        })
+          colors: entries.map((e, index) => ({
+            color: e.color!,
+            name: e.name.trim(),
+            order: index + 1,
+            isDefault: e.isDefault,
+          })),
+        },
+      })
 
-        if (response?.error) throw response.error
+      if (response?.error) throw response.error
 
-        messageApi.success('Roadmap colors updated successfully.')
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          apiError.detail ??
-            'An error occurred while updating the roadmap colors. Please try again.',
-        )
-        console.error(error)
-        return false
-      }
+      messageApi.success('Roadmap colors updated successfully.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

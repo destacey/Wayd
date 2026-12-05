@@ -2,6 +2,7 @@
 
 import { PokerRoundDto } from '@/src/services/api/wayd.schemas'
 import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 import { useUpdatePokerRoundDescriptionMutation } from '@/src/store/features/planning/poker-sessions-api'
 import { Input, Typography } from 'antd'
 import { FC } from 'react'
@@ -37,8 +38,10 @@ const RoundDescription: FC<RoundDescriptionProps> = ({
         request: { description: description || undefined },
       })
       if (response.error) throw response.error
-    } catch {
-      messageApi.error('Failed to update round description.')
+    } catch (error) {
+      messageApi.error(
+        apiErrorMessage(error, 'Failed to update round description.'),
+      )
     }
   }
 

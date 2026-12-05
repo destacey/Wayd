@@ -4,7 +4,6 @@ import { useMessage } from '@/src/components/contexts/messaging'
 import { useDeletePokerSessionMutation } from '@/src/store/features/planning/poker-sessions-api'
 import { Modal } from 'antd'
 import { useConfirmModal } from '@/src/hooks'
-import { isApiError, type ApiError } from '@/src/utils'
 
 export interface DeletePokerSessionFormProps {
   session: { id: string; key: number; name: string }
@@ -23,24 +22,17 @@ const DeletePokerSessionForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const response = await deletePokerSession(session.id)
-        if (response.error) {
-          throw response.error
-        }
-        messageApi.success('Successfully deleted poker session.')
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          apiError.detail ??
-            'An unexpected error occurred while deleting the poker session.',
-        )
-        return false
+      const response = await deletePokerSession(session.id)
+      if (response.error) {
+        throw response.error
       }
+      messageApi.success('Successfully deleted poker session.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,
+    errorMessage:
+      'An unexpected error occurred while deleting the poker session.',
     // The session decides who may delete it; the grid offers Delete only to those it allows.
     permission: 'Permissions.PokerSessions.View',
   })

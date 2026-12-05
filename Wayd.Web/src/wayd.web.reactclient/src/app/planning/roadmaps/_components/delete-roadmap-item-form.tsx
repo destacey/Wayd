@@ -1,6 +1,7 @@
 'use client'
 
 import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 import { useConfirmModal } from '@/src/hooks'
 import {
   useDeleteRoadmapItemMutation,
@@ -8,7 +9,6 @@ import {
 } from '@/src/store/features/planning/roadmaps-api'
 import { Modal } from 'antd'
 import { useEffect } from 'react'
-import { isApiError } from '@/src/utils'
 
 export interface DeleteRoadmapItemFormProps {
   roadmapId: string
@@ -39,20 +39,12 @@ const DeleteRoadmapItemForm = ({
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
       if (!itemData) return false
-      try {
-        await deleteRoadmapItemMutation({
-          roadmapId: itemData.roadmapId,
-          itemId: itemData.id,
-        })
-        messageApi.success('Successfully deleted Roadmap Item.')
-        return true
-      } catch (error) {
-        messageApi.error(
-          'An unexpected error occurred while deleting the roadmap item.',
-        )
-        console.log(error)
-        return false
-      }
+      await deleteRoadmapItemMutation({
+        roadmapId: itemData.roadmapId,
+        itemId: itemData.id,
+      }).unwrap()
+      messageApi.success('Successfully deleted Roadmap Item.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,
@@ -65,10 +57,10 @@ const DeleteRoadmapItemForm = ({
   useEffect(() => {
     if (itemDataError) {
       messageApi.error(
-        (isApiError(itemDataError)
-          ? itemDataError.supportMessage
-          : undefined) ??
+        apiErrorMessage(
+          itemDataError,
           'An error occurred while loading roadmap item. Please try again.',
+        ),
       )
     }
   }, [itemDataError, messageApi])

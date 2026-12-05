@@ -13,7 +13,6 @@ import {
 } from 'antd'
 import { useEffect } from 'react'
 import { UpdatePlanningIntervalObjectiveRequest } from '@/src/services/api/wayd.schemas'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import dayjs, { type Dayjs } from 'dayjs'
 import type { RangePickerProps } from 'antd/es/date-picker'
 import { MarkdownEditor } from '@/src/components/common/markdown'
@@ -102,37 +101,19 @@ const EditPlanningIntervalObjectiveForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditPlanningIntervalObjectiveFormValues>({
-      onSubmit: async (
-        values: EditPlanningIntervalObjectiveFormValues,
-        form,
-      ) => {
-        try {
-          const request = mapToRequestValues(
-            values,
-            objectiveKey,
-            planningIntervalKey,
-            objectiveData!.team.id,
-          )
-          const response = await updateObjective(request)
-          if (response.error) {
-            throw response.error
-          }
-          messageApi.success('PI objective updated successfully.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              'An unexpected error occurred while updating the PI objective.',
-            )
-            console.error(error)
-          }
-          return false
+      onSubmit: async (values: EditPlanningIntervalObjectiveFormValues) => {
+        const request = mapToRequestValues(
+          values,
+          objectiveKey,
+          planningIntervalKey,
+          objectiveData!.team.id,
+        )
+        const response = await updateObjective(request)
+        if (response.error) {
+          throw response.error
         }
+        messageApi.success('PI objective updated successfully.')
+        return true
       },
       onComplete: onFormSave,
       onCancel: onFormCancel,

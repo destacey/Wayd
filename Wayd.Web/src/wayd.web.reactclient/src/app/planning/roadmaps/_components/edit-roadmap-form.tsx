@@ -6,12 +6,7 @@ import {
   useGetVisibilityOptionsQuery,
   useGetRoadmapQuery,
 } from '@/src/store/features/planning/roadmaps-api'
-import {
-  toFormErrors,
-  isApiError,
-  rangeErrorsOn,
-  toApiError,
-} from '@/src/utils'
+import { apiErrorMessage, rangeErrorsOn } from '@/src/utils'
 import { DatePicker, Form, Input, Modal, Radio } from 'antd'
 import { useEffect } from 'react'
 import dayjs from 'dayjs'
@@ -79,38 +74,21 @@ const EditRoadmapForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditRoadmapFormValues>({
-      onSubmit: async (values: EditRoadmapFormValues, form) => {
-        try {
-          const request = mapToRequestValues(values, roadmapData!.id)
-          const response = await updateRoadmap({
-            request,
-            cacheKey: roadmapData!.key,
-          })
-          if (response.error) throw response.error
-          messageApi.success('Roadmap updated successfully.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          console.error('update error', error)
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors, {
-              fieldFor: rangeErrorsOn('range'),
-            })
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              (isApiError(apiError) ? apiError.detail : undefined) ??
-                'An error occurred while updating the roadmap. Please try again.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values: EditRoadmapFormValues) => {
+        const request = mapToRequestValues(values, roadmapData!.id)
+        const response = await updateRoadmap({
+          request,
+          cacheKey: roadmapData!.key,
+        })
+        if (response.error) throw response.error
+        messageApi.success('Roadmap updated successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
       errorMessage:
         'An error occurred while updating the roadmap. Please try again.',
+      fieldFor: rangeErrorsOn('range'),
       permission: 'Permissions.Roadmaps.View',
     })
 
@@ -130,24 +108,26 @@ const EditRoadmapForm = ({
   useEffect(() => {
     if (error) {
       messageApi.error(
-        toApiError(error).detail ??
+        apiErrorMessage(
+          error,
           'An error occurred while loading the roadmap. Please try again.',
+        ),
       )
     }
     if (visibilityError) {
       messageApi.error(
-        (isApiError(visibilityError)
-          ? visibilityError.supportMessage
-          : undefined) ??
+        apiErrorMessage(
+          visibilityError,
           'An error occurred while loading visibility options. Please try again.',
+        ),
       )
     }
     if (employeeOptionsError) {
       messageApi.error(
-        (isApiError(employeeOptionsError)
-          ? employeeOptionsError.supportMessage
-          : undefined) ??
+        apiErrorMessage(
+          employeeOptionsError,
           'An error occurred while loading employee options. Please try again.',
+        ),
       )
     }
   }, [employeeOptionsError, error, messageApi, visibilityError])

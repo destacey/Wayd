@@ -6,7 +6,6 @@ import {
   StoryMapEditAccess,
   Visibility,
 } from '@/src/services/api/wayd.schemas'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { useMessage } from '@/src/components/contexts/messaging'
 import useAuth from '@/src/components/contexts/auth'
 import { useCreateStoryMapMutation } from '@/src/store/features/planning/story-maps-api'
@@ -41,41 +40,24 @@ const CreateStoryMapForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<CreateStoryMapFormValues>({
-      onSubmit: async (values: CreateStoryMapFormValues, form) => {
-        try {
-          const request: CreateStoryMapRequest = {
-            name: values.name,
-            description: values.description,
-            visibility: values.visibility,
-            editAccess:
-              values.editAccess ?? StoryMapEditAccess.AnyoneWhoCanView,
-            ownerIds: (values.ownerIds ?? []).filter(
-              (id) => id !== currentEmployeeId,
-            ),
-            editorIds: values.editorIds ?? [],
-            editorTeamIds: values.editorTeamIds ?? [],
-          }
-          const response = await createStoryMap(request)
-          if (response.error) {
-            throw response.error
-          }
-          messageApi.success('Successfully created story map.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while creating the story map. Please try again.',
-            )
-            console.error(error)
-          }
-          return false
+      onSubmit: async (values: CreateStoryMapFormValues) => {
+        const request: CreateStoryMapRequest = {
+          name: values.name,
+          description: values.description,
+          visibility: values.visibility,
+          editAccess: values.editAccess ?? StoryMapEditAccess.AnyoneWhoCanView,
+          ownerIds: (values.ownerIds ?? []).filter(
+            (id) => id !== currentEmployeeId,
+          ),
+          editorIds: values.editorIds ?? [],
+          editorTeamIds: values.editorTeamIds ?? [],
         }
+        const response = await createStoryMap(request)
+        if (response.error) {
+          throw response.error
+        }
+        messageApi.success('Successfully created story map.')
+        return true
       },
       onComplete: onFormCreate,
       onCancel: onFormCancel,

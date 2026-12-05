@@ -1,4 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit'
+import type { ApiResponseError } from '@/src/services/api-fetch'
 import { JsonPatchOperationType } from '@/src/services/api/wayd.schemas'
 import { apiSlice } from '../apiSlice'
 import { roadmapApi } from './roadmaps-api'
@@ -52,10 +53,13 @@ describe('roadmapApi', () => {
       expect(patchRoadmapItem).toHaveBeenCalledWith('r-1', 'i-1', operations)
     })
 
-    it('returns a validation failure as status and data, where the grid reads its errors', async () => {
+    it('returns a validation failure as the response it failed with', async () => {
       // Arrange
-      const problem = {
+      const problem: ApiResponseError = {
+        kind: 'api-response',
         status: 422,
+        url: '/api/planning/roadmaps/r-1/items/i-1',
+        headers: {},
         errors: { End: ['End must be after Start.'] },
       }
       patchRoadmapItem.mockRejectedValue(problem)
@@ -65,7 +69,7 @@ describe('roadmapApi', () => {
       const result = await store.dispatch(patch())
 
       // Assert
-      expect(result.error).toEqual({ status: 422, data: problem })
+      expect(result.error).toBe(problem)
     })
   })
 })

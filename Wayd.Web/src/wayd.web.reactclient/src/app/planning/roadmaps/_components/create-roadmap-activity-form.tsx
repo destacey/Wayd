@@ -10,12 +10,7 @@ import {
   useGetRoadmapActivitiesQuery,
   useGetRoadmapQuery,
 } from '@/src/store/features/planning/roadmaps-api'
-import {
-  toFormErrors,
-  isApiError,
-  rangeErrorsOn,
-  toApiError,
-} from '@/src/utils'
+import { apiErrorMessage, rangeErrorsOn } from '@/src/utils'
 import { Alert, DatePicker, Form, Input, Modal, TreeSelect } from 'antd'
 import { useEffect } from 'react'
 import RoadmapColorPicker from './roadmap-color-picker'
@@ -76,35 +71,19 @@ const CreateRoadmapActivityForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<CreateRoadmapActivityFormValues>({
-      onSubmit: async (values: CreateRoadmapActivityFormValues, form) => {
-        try {
-          const request = mapToRequestValues(values, roadmapId)
-          const response = await createRoadmapActivity(request)
-          if (response.error) throw response.error
+      onSubmit: async (values: CreateRoadmapActivityFormValues) => {
+        const request = mapToRequestValues(values, roadmapId)
+        const response = await createRoadmapActivity(request)
+        if (response.error) throw response.error
 
-          messageApi.success('Roadmap Activity created successfully.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors, {
-              fieldFor: rangeErrorsOn('range'),
-            })
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              (isApiError(apiError) ? apiError.detail : undefined) ??
-                'An error occurred while creating the roadmap activity. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Roadmap Activity created successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
       errorMessage:
         'An error occurred while creating the roadmap activity. Please try again.',
+      fieldFor: rangeErrorsOn('range'),
       permission: 'Permissions.Roadmaps.View',
     })
 
@@ -120,10 +99,10 @@ const CreateRoadmapActivityForm = ({
   useEffect(() => {
     if (activitiesError) {
       messageApi.error(
-        (isApiError(activitiesError)
-          ? activitiesError.supportMessage
-          : undefined) ??
+        apiErrorMessage(
+          activitiesError,
           'An error occurred while loading roadmap activities. Please try again.',
+        ),
       )
     }
   }, [activitiesError, messageApi])

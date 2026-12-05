@@ -5,7 +5,6 @@ import { useConfirmModal } from '@/src/hooks'
 import { RiskDetailsDto } from '@/src/services/api/wayd.schemas'
 import { useDeleteRiskMutation } from '@/src/store/features/planning/risks-api'
 import { Modal } from 'antd'
-import { isApiError, type ApiError } from '@/src/utils'
 
 export interface DeleteRiskFormProps {
   risk: RiskDetailsDto
@@ -24,22 +23,12 @@ const DeleteRiskForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const response = await deleteRisk(risk.id)
-        if (response.error) {
-          throw response.error
-        }
-        messageApi.success('Successfully deleted risk.')
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          apiError.detail ??
-            'An unexpected error occurred while deleting the risk.',
-        )
-        console.error(error)
-        return false
+      const response = await deleteRisk(risk.id)
+      if (response.error) {
+        throw response.error
       }
+      messageApi.success('Successfully deleted risk.')
+      return true
     },
     onComplete: onFormSave,
     onCancel: onFormCancel,

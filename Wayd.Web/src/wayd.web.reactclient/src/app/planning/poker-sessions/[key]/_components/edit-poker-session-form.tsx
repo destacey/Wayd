@@ -7,7 +7,7 @@ import {
   EstimationScaleVersionDto,
   Visibility,
 } from '@/src/services/api/wayd.schemas'
-import { toApiError, toFormErrors } from '@/src/utils'
+import type { ToFormErrorsOptions } from '@/src/utils'
 import useAuth from '@/src/components/contexts/auth'
 import { useMessage } from '@/src/components/contexts/messaging'
 import useTheme from '@/src/components/contexts/theme'
@@ -129,103 +129,92 @@ const EditPokerSessionForm = ({
   // A completed session keeps its details, but who can see and run it can still change.
   const isActive = session?.status === 'Active'
 
+  // Each call validates its own request, so its errors name its own
+  // properties: the call in flight decides which field an error belongs on.
+  const callFieldFor = useRef<ToFormErrorsOptions['fieldFor']>(undefined)
+
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditPokerSessionFormValues>({
-      onSubmit: async (values: EditPokerSessionFormValues, form) => {
+      onSubmit: async (values: EditPokerSessionFormValues) => {
         if (!session) return false
-        // Each call validates its own request, so its errors name its own properties.
-        let fieldFor: ((key: string) => string | undefined) | undefined
-        try {
-          const target = { id: session.id, key: session.key }
-          const detailsChanged =
-            values.name !== session.name ||
-            values.estimationScaleId !== session.estimationScale?.id
-          if (isActive && detailsChanged) {
-            const request: UpdatePokerSessionRequest = {
-              name: values.name,
-              estimationScaleId: values.estimationScaleId,
-            }
-            const response = await updatePokerSession({ ...target, request })
-            if (response.error) throw response.error
+        callFieldFor.current = undefined
+        const target = { id: session.id, key: session.key }
+        const detailsChanged =
+          values.name !== session.name ||
+          values.estimationScaleId !== session.estimationScale?.id
+        if (isActive && detailsChanged) {
+          const request: UpdatePokerSessionRequest = {
+            name: values.name,
+            estimationScaleId: values.estimationScaleId,
           }
+          const response = await updatePokerSession({ ...target, request })
+          if (response.error) throw response.error
+        }
 
-          // Invites are edited only while private, and kept as they are otherwise.
-          if (values.visibility === Visibility.Private) {
-            const employeeIds = values.invitedEmployeeIds ?? []
-            const teamIds = values.invitedTeamIds ?? []
-            if (
-              !sameSet(
-                employeeIds,
-                session.invitedEmployees.map((e) => e.id),
-              ) ||
-              !sameSet(
-                teamIds,
-                session.invitedTeams.map((t) => t.id),
-              )
-            ) {
-              fieldFor = (key) =>
-                key.startsWith('employeeIds')
-                  ? 'invitedEmployeeIds'
-                  : key.startsWith('teamIds')
-                    ? 'invitedTeamIds'
-                    : undefined
-              const response = await setInvitees({
-                ...target,
-                employeeIds,
-                teamIds,
-              })
-              if (response.error) throw response.error
-            }
-          }
-
-          // After the invites, so the people invited above are let in when it turns private.
-          if (values.visibility !== session.visibility) {
-            fieldFor = undefined
-            const response = await setVisibility({
-              ...target,
-              visibility: values.visibility,
-            })
-            if (response.error) throw response.error
-          }
-
-          // Last: a facilitator who removes themselves can change nothing after it.
-          const facilitatorIds = values.facilitatorIds ?? []
+        // Invites are edited only while private, and kept as they are otherwise.
+        if (values.visibility === Visibility.Private) {
+          const employeeIds = values.invitedEmployeeIds ?? []
+          const teamIds = values.invitedTeamIds ?? []
           if (
             !sameSet(
-              facilitatorIds,
-              session.facilitators.map((f) => f.id),
+              employeeIds,
+              session.invitedEmployees.map((e) => e.id),
+            ) ||
+            !sameSet(
+              teamIds,
+              session.invitedTeams.map((t) => t.id),
             )
           ) {
-            fieldFor = (key) =>
-              key.startsWith('employeeIds') ? 'facilitatorIds' : undefined
-            const response = await setFacilitators({
+            callFieldFor.current = (key) =>
+              key.startsWith('employeeIds')
+                ? 'invitedEmployeeIds'
+                : key.startsWith('teamIds')
+                  ? 'invitedTeamIds'
+                  : undefined
+            const response = await setInvitees({
               ...target,
-              employeeIds: facilitatorIds,
+              employeeIds,
+              teamIds,
             })
             if (response.error) throw response.error
           }
-
-          messageApi.success('Successfully updated poker session.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors, { fieldFor }))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while updating the poker session. Please try again.',
-            )
-            console.error(error)
-          }
-          return false
         }
+
+        // After the invites, so the people invited above are let in when it turns private.
+        if (values.visibility !== session.visibility) {
+          callFieldFor.current = undefined
+          const response = await setVisibility({
+            ...target,
+            visibility: values.visibility,
+          })
+          if (response.error) throw response.error
+        }
+
+        // Last: a facilitator who removes themselves can change nothing after it.
+        const facilitatorIds = values.facilitatorIds ?? []
+        if (
+          !sameSet(
+            facilitatorIds,
+            session.facilitators.map((f) => f.id),
+          )
+        ) {
+          callFieldFor.current = (key) =>
+            key.startsWith('employeeIds') ? 'facilitatorIds' : undefined
+          const response = await setFacilitators({
+            ...target,
+            employeeIds: facilitatorIds,
+          })
+          if (response.error) throw response.error
+        }
+
+        messageApi.success('Successfully updated poker session.')
+        return true
       },
       onComplete: onFormUpdate,
       onCancel: onFormCancel,
       errorMessage:
         'An error occurred while updating the poker session. Please try again.',
+      fieldFor: (key) => callFieldFor.current?.(key),
       // The session decides who may edit it; the page offers Edit only to those it allows.
       permission: 'Permissions.PokerSessions.View',
     })

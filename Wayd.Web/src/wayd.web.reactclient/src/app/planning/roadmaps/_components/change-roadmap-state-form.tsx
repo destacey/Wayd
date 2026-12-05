@@ -8,7 +8,6 @@ import {
   useArchiveRoadmapMutation,
 } from '@/src/store/features/planning/roadmaps-api'
 import { Modal, Space } from 'antd'
-import { isApiError, type ApiError } from '@/src/utils'
 
 export enum RoadmapStateAction {
   Activate = 'Activate',
@@ -35,37 +34,25 @@ const ChangeRoadmapStateForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        let response = null
-        if (stateAction === RoadmapStateAction.Activate) {
-          response = await activateRoadmapMutation({
-            id: roadmap.id,
-            cacheKey: roadmap.key,
-          })
-        } else if (stateAction === RoadmapStateAction.Archive) {
-          response = await archiveRoadmapMutation({
-            id: roadmap.id,
-            cacheKey: roadmap.key,
-          })
-        }
-
-        if (response?.error) {
-          throw response.error
-        }
-
-        messageApi.success(
-          `Successfully ${stateAction.toLowerCase()}d Roadmap.`,
-        )
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          apiError.detail ??
-            `An unexpected error occurred while ${stateAction.toLowerCase()}ing the roadmap.`,
-        )
-        console.error(error)
-        return false
+      let response = null
+      if (stateAction === RoadmapStateAction.Activate) {
+        response = await activateRoadmapMutation({
+          id: roadmap.id,
+          cacheKey: roadmap.key,
+        })
+      } else if (stateAction === RoadmapStateAction.Archive) {
+        response = await archiveRoadmapMutation({
+          id: roadmap.id,
+          cacheKey: roadmap.key,
+        })
       }
+
+      if (response?.error) {
+        throw response.error
+      }
+
+      messageApi.success(`Successfully ${stateAction.toLowerCase()}d Roadmap.`)
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

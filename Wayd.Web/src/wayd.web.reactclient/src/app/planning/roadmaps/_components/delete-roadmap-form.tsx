@@ -23,18 +23,10 @@ const DeleteRoadmapForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        await deleteRoadmapMutation(roadmap.id)
-        // TODO: not working because the parent page is gone
-        messageApi.success('Successfully deleted Roadmap.')
-        return true
-      } catch (error) {
-        messageApi.error(
-          'An unexpected error occurred while deleting the roadmap.',
-        )
-        console.log(error)
-        return false
-      }
+      await deleteRoadmapMutation(roadmap.id).unwrap()
+      // TODO: not working because the parent page is gone
+      messageApi.success('Successfully deleted Roadmap.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

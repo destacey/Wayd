@@ -13,7 +13,6 @@ import {
   useGetProjectLifecyclesQuery,
 } from '@/src/store/features/ppm/project-lifecycles-api'
 import { useChangeProjectLifecycleMutation } from '@/src/store/features/ppm/projects-api'
-import { toFormErrors } from '@/src/utils'
 import {
   Card,
   Flex,
@@ -71,42 +70,27 @@ const ChangeProjectLifecycleForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<ChangeProjectLifecycleFormValues>({
-      onSubmit: async (values: ChangeProjectLifecycleFormValues, form) => {
-        try {
-          // Build stageMapping from the form's mapping fields
-          const stageMapping: Record<string, string> = {}
-          for (const stage of currentStages) {
-            const targetId = values.stageMapping?.[stage.id]
-            if (targetId) {
-              stageMapping[stage.id] = targetId
-            }
+      onSubmit: async (values: ChangeProjectLifecycleFormValues) => {
+        // Build stageMapping from the form's mapping fields
+        const stageMapping: Record<string, string> = {}
+        for (const stage of currentStages) {
+          const targetId = values.stageMapping?.[stage.id]
+          if (targetId) {
+            stageMapping[stage.id] = targetId
           }
-
-          const response = await changeProjectLifecycle({
-            projectId: project.id,
-            request: {
-              lifecycleId: values.lifecycleId,
-              stageMapping,
-            },
-          })
-          if (response.error) throw response.error
-
-          messageApi.success('Project lifecycle changed successfully.')
-          return true
-        } catch (error: any) {
-          if (error?.status === 422 && error?.errors) {
-            const formErrors = toFormErrors(error.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              error?.detail ??
-                error?.data?.detail ??
-                'An error occurred while changing the lifecycle. Please try again.',
-            )
-          }
-          return false
         }
+
+        const response = await changeProjectLifecycle({
+          projectId: project.id,
+          request: {
+            lifecycleId: values.lifecycleId,
+            stageMapping,
+          },
+        })
+        if (response.error) throw response.error
+
+        messageApi.success('Project lifecycle changed successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

@@ -5,7 +5,6 @@ import { useConfirmModal } from '@/src/hooks'
 import { ProjectDetailsDto } from '@/src/services/api/wayd.schemas'
 import { useDeleteProjectMutation } from '@/src/store/features/ppm/projects-api'
 import { Modal } from 'antd'
-import { isApiError, type ApiError } from '@/src/utils'
 
 export interface DeleteProjectFormProps {
   project: ProjectDetailsDto
@@ -24,21 +23,11 @@ const DeleteProjectForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const response = await deleteProjectMutation(project.id)
-        if (response.error) throw response.error
+      const response = await deleteProjectMutation(project.id)
+      if (response.error) throw response.error
 
-        messageApi.success('Successfully deleted Project.')
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          apiError.detail ??
-            'An unexpected error occurred while deleting the project.',
-        )
-        console.log(error)
-        return false
-      }
+      messageApi.success('Successfully deleted Project.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

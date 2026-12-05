@@ -1,3 +1,4 @@
+import type { ApiResponseError } from '@/src/services/api-fetch'
 import React from 'react'
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -74,6 +75,15 @@ const removeEpic = async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
 }
 
+/** A 400 as the client throws it. */
+const refused = (detail: string): ApiResponseError => ({
+  kind: 'api-response',
+  status: 400,
+  url: '/api/ppm/projects/p-1/work-items',
+  headers: {},
+  detail,
+})
+
 describe('ProjectWorkItemsViewManager', () => {
   beforeEach(() => {
     mockGridProps = {}
@@ -137,7 +147,7 @@ describe('ProjectWorkItemsViewManager', () => {
   it('shows the API error when the removal is refused', async () => {
     // Arrange
     mockRemove.mockReturnValue({
-      unwrap: () => Promise.reject({ status: 400, detail: 'Not linked.' }),
+      unwrap: () => Promise.reject(refused('Not linked.')),
     })
     renderManager(true)
 

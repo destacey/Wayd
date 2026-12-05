@@ -20,8 +20,8 @@ import useAuth from '@/src/components/contexts/auth'
 import { useMessage } from '@/src/components/contexts/messaging'
 import { useGetProjectQuery } from '@/src/store/features/ppm/projects-api'
 import {
+  apiErrorMessage,
   getDrawerWidthPixels,
-  isApiError,
   parseCalendarDate,
 } from '@/src/utils'
 import { Button, Divider, Drawer, Flex } from 'antd'
@@ -73,8 +73,10 @@ const ProjectDrawer: FC<ProjectDrawerProps> = ({
   useEffect(() => {
     if (error) {
       messageApi.error(
-        (isApiError(error) ? error.detail : undefined) ??
+        apiErrorMessage(
+          error,
           'An error occurred while loading project data. Please try again.',
+        ),
       )
     }
   }, [error, messageApi])

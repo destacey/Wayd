@@ -31,7 +31,6 @@ import {
   projectsUpdate,
 } from '@/src/services/api/projects'
 import { apiSlice } from '../apiSlice'
-import { toHttpError } from '../http-error'
 import {
   CreateProjectRequest,
   JsonPatchOperation,
@@ -56,6 +55,7 @@ import {
   PagedResponseOfActivityLogDto,
 } from '@/src/services/api/wayd.schemas'
 import { QueryTags } from '../query-tags'
+import { fromApi, unlessRefused } from '../from-api'
 import { projectLinkTags } from '../work-management/workspace-api'
 import { projectActivityTags } from './ppm-activity-tags'
 import { MY_DELIVERABLES } from './project-deliverables-api'
@@ -123,33 +123,20 @@ export const projectsApi = apiSlice.injectEndpoints({
       ProjectListDto[],
       GetProjectsRequest | undefined
     >({
-      queryFn: async (request = undefined) => {
-        try {
-          const data = await projectsGetProjects({
+      queryFn: (request = undefined) =>
+        fromApi(() =>
+          projectsGetProjects({
             status: request?.status,
             portfolioId: request?.portfolioId,
             role: request?.role,
             employeeId: request?.employeeId,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: () => [{ type: QueryTags.Project, id: 'LIST' }],
     }),
 
     getProject: builder.query<ProjectDetailsDto, string>({
-      queryFn: async (idOrKey) => {
-        try {
-          const data = await projectsGetProject(idOrKey)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (idOrKey) => fromApi(() => projectsGetProject(idOrKey)),
       // Tag by both the resolved GUID id and the original arg (key). The detail page fetches by key,
       // while mutations such as recording a score invalidate by id — without the id tag those would
       // never refetch, leaving denormalized fields (e.g. currentScore) stale.
@@ -160,250 +147,147 @@ export const projectsApi = apiSlice.injectEndpoints({
     }),
 
     createProject: builder.mutation<ObjectIdAndKey, CreateProjectRequest>({
-      queryFn: async (request) => {
-        try {
-          const data = await projectsCreate(request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [
-          { type: QueryTags.Project, id: 'LIST' },
-          { type: QueryTags.PortfolioProjects, id: 'LIST' },
-          { type: QueryTags.ProgramProjects, id: 'LIST' },
-        ]
-      },
+      queryFn: (request) => fromApi(() => projectsCreate(request)),
+      invalidatesTags: unlessRefused((result, arg) => [
+        { type: QueryTags.Project, id: 'LIST' },
+        { type: QueryTags.PortfolioProjects, id: 'LIST' },
+        { type: QueryTags.ProgramProjects, id: 'LIST' },
+      ]),
     }),
 
     updateProject: builder.mutation<
       void,
       { request: UpdateProjectRequest; cacheKey: string }
     >({
-      queryFn: async ({ request }) => {
-        try {
-          const data = await projectsUpdate(request.id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { request, cacheKey }) => {
-        return [
-          { type: QueryTags.Project, id: 'LIST' },
-          { type: QueryTags.Project, id: cacheKey },
-          { type: QueryTags.PortfolioProjects, id: 'LIST' },
-          { type: QueryTags.ProgramProjects, id: 'LIST' },
-          ...projectActivityTags(request.id),
-        ]
-      },
+      queryFn: ({ request }) =>
+        fromApi(() => projectsUpdate(request.id, request)),
+      invalidatesTags: unlessRefused((result, { request, cacheKey }) => [
+        { type: QueryTags.Project, id: 'LIST' },
+        { type: QueryTags.Project, id: cacheKey },
+        { type: QueryTags.PortfolioProjects, id: 'LIST' },
+        { type: QueryTags.ProgramProjects, id: 'LIST' },
+        ...projectActivityTags(request.id),
+      ]),
     }),
 
     changeProjectProgram: builder.mutation<
       void,
       { id: string; request: ChangeProjectProgramRequest; cacheKey: string }
     >({
-      queryFn: async ({ id, request }) => {
-        try {
-          const data = await projectsChangeProgram(id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { id, cacheKey }) => {
-        return [
-          { type: QueryTags.Project, id: 'LIST' },
-          { type: QueryTags.Project, id: cacheKey },
-          { type: QueryTags.PortfolioProjects, id: 'LIST' },
-          { type: QueryTags.ProgramProjects, id: 'LIST' },
-          ...projectActivityTags(id),
-        ]
-      },
+      queryFn: ({ id, request }) =>
+        fromApi(() => projectsChangeProgram(id, request)),
+      invalidatesTags: unlessRefused((result, { id, cacheKey }) => [
+        { type: QueryTags.Project, id: 'LIST' },
+        { type: QueryTags.Project, id: cacheKey },
+        { type: QueryTags.PortfolioProjects, id: 'LIST' },
+        { type: QueryTags.ProgramProjects, id: 'LIST' },
+        ...projectActivityTags(id),
+      ]),
     }),
 
     changeProjectKey: builder.mutation<
       void,
       { id: string; request: ChangeProjectKeyRequest }
     >({
-      queryFn: async ({ id, request }) => {
-        try {
-          const data = await projectsChangeKey(id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { id, request }) => {
-        if (error) return []
-        return [
-          { type: QueryTags.Project, id: 'LIST' },
-          // If any screens already cached the *new* key, ensure it's refreshed.
-          { type: QueryTags.Project, id: request.key },
-          ...projectActivityTags(id),
-          ...myProjectWorkTags,
-          { type: QueryTags.PortfolioProjects, id: 'LIST' },
-          { type: QueryTags.ProgramProjects, id: 'LIST' },
-        ]
-      },
+      queryFn: ({ id, request }) =>
+        fromApi(() => projectsChangeKey(id, request)),
+      invalidatesTags: unlessRefused((_result, { id, request }) => [
+        { type: QueryTags.Project, id: 'LIST' },
+        // If any screens already cached the *new* key, ensure it's refreshed.
+        { type: QueryTags.Project, id: request.key },
+        ...projectActivityTags(id),
+        ...myProjectWorkTags,
+        { type: QueryTags.PortfolioProjects, id: 'LIST' },
+        { type: QueryTags.ProgramProjects, id: 'LIST' },
+      ]),
     }),
 
     approveProject: builder.mutation<void, { id: string; cacheKey: string }>({
-      queryFn: async ({ id }) => {
-        try {
-          const data = await projectsApprove(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { id, cacheKey }) => {
-        return [
-          { type: QueryTags.Project, id: 'LIST' },
-          { type: QueryTags.Project, id: cacheKey },
-          { type: QueryTags.Project, id: `STATUS-HISTORY-${id}` },
-          { type: QueryTags.PortfolioProjects, id: 'LIST' },
-          { type: QueryTags.ProgramProjects, id: 'LIST' },
-          ...projectActivityTags(id),
-          ...myProjectWorkTags,
-        ]
-      },
+      queryFn: ({ id }) => fromApi(() => projectsApprove(id)),
+      invalidatesTags: unlessRefused((result, { id, cacheKey }) => [
+        { type: QueryTags.Project, id: 'LIST' },
+        { type: QueryTags.Project, id: cacheKey },
+        { type: QueryTags.Project, id: `STATUS-HISTORY-${id}` },
+        { type: QueryTags.PortfolioProjects, id: 'LIST' },
+        { type: QueryTags.ProgramProjects, id: 'LIST' },
+        ...projectActivityTags(id),
+        ...myProjectWorkTags,
+      ]),
     }),
 
     activateProject: builder.mutation<void, { id: string; cacheKey: string }>({
-      queryFn: async ({ id }) => {
-        try {
-          const data = await projectsActivate(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { id, cacheKey }) => {
-        return [
-          { type: QueryTags.Project, id: 'LIST' },
-          { type: QueryTags.Project, id: cacheKey },
-          { type: QueryTags.Project, id: `STATUS-HISTORY-${id}` },
-          { type: QueryTags.PortfolioProjects, id: 'LIST' },
-          { type: QueryTags.ProgramProjects, id: 'LIST' },
-          ...projectActivityTags(id),
-          ...myProjectWorkTags,
-        ]
-      },
+      queryFn: ({ id }) => fromApi(() => projectsActivate(id)),
+      invalidatesTags: unlessRefused((result, { id, cacheKey }) => [
+        { type: QueryTags.Project, id: 'LIST' },
+        { type: QueryTags.Project, id: cacheKey },
+        { type: QueryTags.Project, id: `STATUS-HISTORY-${id}` },
+        { type: QueryTags.PortfolioProjects, id: 'LIST' },
+        { type: QueryTags.ProgramProjects, id: 'LIST' },
+        ...projectActivityTags(id),
+        ...myProjectWorkTags,
+      ]),
     }),
 
     completeProject: builder.mutation<void, { id: string; cacheKey: string }>({
-      queryFn: async ({ id }) => {
-        try {
-          const data = await projectsComplete(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { id, cacheKey }) => {
-        return [
-          { type: QueryTags.Project, id: 'LIST' },
-          { type: QueryTags.Project, id: cacheKey },
-          { type: QueryTags.Project, id: `STATUS-HISTORY-${id}` },
-          { type: QueryTags.PortfolioProjects, id: 'LIST' },
-          { type: QueryTags.ProgramProjects, id: 'LIST' },
-          ...projectActivityTags(id),
-          ...myProjectWorkTags,
-        ]
-      },
+      queryFn: ({ id }) => fromApi(() => projectsComplete(id)),
+      invalidatesTags: unlessRefused((result, { id, cacheKey }) => [
+        { type: QueryTags.Project, id: 'LIST' },
+        { type: QueryTags.Project, id: cacheKey },
+        { type: QueryTags.Project, id: `STATUS-HISTORY-${id}` },
+        { type: QueryTags.PortfolioProjects, id: 'LIST' },
+        { type: QueryTags.ProgramProjects, id: 'LIST' },
+        ...projectActivityTags(id),
+        ...myProjectWorkTags,
+      ]),
     }),
 
     cancelProject: builder.mutation<void, { id: string; cacheKey: string }>({
-      queryFn: async ({ id }) => {
-        try {
-          const data = await projectsCancel(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { id, cacheKey }) => {
-        return [
-          { type: QueryTags.Project, id: 'LIST' },
-          { type: QueryTags.Project, id: cacheKey },
-          { type: QueryTags.Project, id: `STATUS-HISTORY-${id}` },
-          { type: QueryTags.PortfolioProjects, id: 'LIST' },
-          { type: QueryTags.ProgramProjects, id: 'LIST' },
-          ...projectActivityTags(id),
-          ...myProjectWorkTags,
-        ]
-      },
+      queryFn: ({ id }) => fromApi(() => projectsCancel(id)),
+      invalidatesTags: unlessRefused((result, { id, cacheKey }) => [
+        { type: QueryTags.Project, id: 'LIST' },
+        { type: QueryTags.Project, id: cacheKey },
+        { type: QueryTags.Project, id: `STATUS-HISTORY-${id}` },
+        { type: QueryTags.PortfolioProjects, id: 'LIST' },
+        { type: QueryTags.ProgramProjects, id: 'LIST' },
+        ...projectActivityTags(id),
+        ...myProjectWorkTags,
+      ]),
     }),
 
     revertProjectStatus: builder.mutation<
       void,
       { id: string; cacheKey: string; toStatus: ProjectStatus; reason: string }
     >({
-      queryFn: async ({ id, toStatus, reason }) => {
-        try {
-          const data = await projectsRevertStatus(id, {
+      queryFn: ({ id, toStatus, reason }) =>
+        fromApi(() =>
+          projectsRevertStatus(id, {
             toStatus,
             reason,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { id, cacheKey }) => {
-        return [
-          { type: QueryTags.Project, id: 'LIST' },
-          { type: QueryTags.Project, id: cacheKey },
-          { type: QueryTags.Project, id: `STATUS-HISTORY-${id}` },
-          { type: QueryTags.PortfolioProjects, id: 'LIST' },
-          { type: QueryTags.ProgramProjects, id: 'LIST' },
-          ...projectActivityTags(id),
-          ...myProjectWorkTags,
-        ]
-      },
+          }),
+        ),
+      invalidatesTags: unlessRefused((result, { id, cacheKey }) => [
+        { type: QueryTags.Project, id: 'LIST' },
+        { type: QueryTags.Project, id: cacheKey },
+        { type: QueryTags.Project, id: `STATUS-HISTORY-${id}` },
+        { type: QueryTags.PortfolioProjects, id: 'LIST' },
+        { type: QueryTags.ProgramProjects, id: 'LIST' },
+        ...projectActivityTags(id),
+        ...myProjectWorkTags,
+      ]),
     }),
 
     deleteProject: builder.mutation<void, string>({
-      queryFn: async (id) => {
-        try {
-          const data = await projectsDelete(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => {
-        return [
-          { type: QueryTags.Project, id: 'LIST' },
-          { type: QueryTags.PortfolioProjects, id: 'LIST' },
-          { type: QueryTags.ProgramProjects, id: 'LIST' },
-          ...myProjectWorkTags,
-        ]
-      },
+      queryFn: (id) => fromApi(() => projectsDelete(id)),
+      invalidatesTags: unlessRefused([
+        { type: QueryTags.Project, id: 'LIST' },
+        { type: QueryTags.PortfolioProjects, id: 'LIST' },
+        { type: QueryTags.ProgramProjects, id: 'LIST' },
+        ...myProjectWorkTags,
+      ]),
     }),
 
     getProjectWorkItems: builder.query<WorkItemListDto[], string>({
-      queryFn: async (id) => {
-        try {
-          const data = await projectsGetProjectWorkItems(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (id) => fromApi(() => projectsGetProjectWorkItems(id)),
       providesTags: (result, error, id) => [
         QueryTags.WorkItem,
         { type: QueryTags.ProjectWorkItems, id },
@@ -414,46 +298,36 @@ export const projectsApi = apiSlice.injectEndpoints({
       void,
       { projectId: string; workItemIds: string[] }
     >({
-      queryFn: async ({ projectId, workItemIds }) => {
-        try {
-          const data = await projectsAddWorkItems(projectId, {
+      queryFn: ({ projectId, workItemIds }) =>
+        fromApi(() =>
+          projectsAddWorkItems(projectId, {
             workItemIds,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       // A moved work item leaves another project's list too.
-      invalidatesTags: () => projectLinkTags,
+      invalidatesTags: unlessRefused(projectLinkTags),
     }),
 
     removeProjectWorkItems: builder.mutation<
       void,
       { projectId: string; workItemIds: string[] }
     >({
-      queryFn: async ({ projectId, workItemIds }) => {
-        try {
-          const data = await projectsRemoveWorkItems(projectId, {
+      queryFn: ({ projectId, workItemIds }) =>
+        fromApi(() =>
+          projectsRemoveWorkItems(projectId, {
             workItemIds,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       // The work items may fall back to their parent's project.
-      invalidatesTags: () => projectLinkTags,
+      invalidatesTags: unlessRefused(projectLinkTags),
     }),
 
     getProjectStatusOptions: builder.query<
       StatusOptionModel<ProjectStatus>[],
       void
     >({
-      queryFn: async () => {
-        try {
+      queryFn: () =>
+        fromApi(async () => {
           const statuses = await projectsGetProjectStatuses()
 
           const data: StatusOptionModel<ProjectStatus>[] = statuses
@@ -463,19 +337,14 @@ export const projectsApi = apiSlice.injectEndpoints({
               label: s.name,
               lifecycleCategory: s.lifecycleCategory,
             }))
-
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          return data
+        }),
       providesTags: () => [QueryTags.ProjectStatusOptions],
     }),
 
     getProjectOptions: builder.query<BaseOptionType[], void>({
-      queryFn: async () => {
-        try {
+      queryFn: () =>
+        fromApi(async () => {
           const portfolios = await projectsGetProjects()
 
           const data: BaseOptionType[] = portfolios
@@ -484,49 +353,27 @@ export const projectsApi = apiSlice.injectEndpoints({
               label: `${category.name} (${category.key})`,
               value: category.id,
             }))
-
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          return data
+        }),
     }),
 
     assignProjectLifecycle: builder.mutation<
       void,
       { id: string; request: AssignProjectLifecycleRequest; cacheKey: string }
     >({
-      queryFn: async ({ id, request }) => {
-        try {
-          const data = await projectsAssignLifecycle(id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { id, cacheKey }) => {
-        return [
-          { type: QueryTags.Project, id: 'LIST' },
-          { type: QueryTags.Project, id: cacheKey },
-          { type: QueryTags.PortfolioProjects, id: 'LIST' },
-          { type: QueryTags.ProgramProjects, id: 'LIST' },
-          ...projectActivityTags(id),
-        ]
-      },
+      queryFn: ({ id, request }) =>
+        fromApi(() => projectsAssignLifecycle(id, request)),
+      invalidatesTags: unlessRefused((result, { id, cacheKey }) => [
+        { type: QueryTags.Project, id: 'LIST' },
+        { type: QueryTags.Project, id: cacheKey },
+        { type: QueryTags.PortfolioProjects, id: 'LIST' },
+        { type: QueryTags.ProgramProjects, id: 'LIST' },
+        ...projectActivityTags(id),
+      ]),
     }),
 
     getProjectPlanTree: builder.query<ProjectPlanNodeDto[], string>({
-      queryFn: async (idOrKey) => {
-        try {
-          const data = await projectsGetProjectPlanTree(idOrKey)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (idOrKey) => fromApi(() => projectsGetProjectPlanTree(idOrKey)),
       providesTags: (result, error, arg) => [
         { type: QueryTags.ProjectPlanTree, id: arg },
       ],
@@ -536,15 +383,8 @@ export const projectsApi = apiSlice.injectEndpoints({
       ProjectStageDetailsDto,
       { projectId: string; stageId: string }
     >({
-      queryFn: async ({ projectId, stageId }) => {
-        try {
-          const data = await projectsGetProjectStage(projectId, stageId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ projectId, stageId }) =>
+        fromApi(() => projectsGetProjectStage(projectId, stageId)),
     }),
 
     patchProjectStage: builder.mutation<
@@ -556,23 +396,13 @@ export const projectsApi = apiSlice.injectEndpoints({
         patchOperations: JsonPatchOperation[]
       }
     >({
-      queryFn: async ({ projectId, stageId, patchOperations }) => {
-        try {
-          const data = await projectsPatchProjectStage(
-            projectId,
-            stageId,
-            patchOperations,
-          )
-          return { data }
-        } catch (error) {
-          const httpError = toHttpError(error)
-          if (httpError) return { error: httpError }
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { projectId, projectKey }) =>
+      queryFn: ({ projectId, stageId, patchOperations }) =>
+        fromApi(() =>
+          projectsPatchProjectStage(projectId, stageId, patchOperations),
+        ),
+      invalidatesTags: unlessRefused((result, { projectId, projectKey }) =>
         projectStageMutationTags(projectId, projectKey),
+      ),
     }),
 
     changeProjectLifecycle: builder.mutation<
@@ -585,40 +415,27 @@ export const projectsApi = apiSlice.injectEndpoints({
         }
       }
     >({
-      queryFn: async ({ projectId, request }) => {
-        try {
-          const data = await projectsChangeProjectLifecycle(
-            projectId,
-            request as any,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { projectId }) => [
+      queryFn: ({ projectId, request }) =>
+        fromApi(() =>
+          projectsChangeProjectLifecycle(projectId, request as any),
+        ),
+      invalidatesTags: unlessRefused((result, { projectId }) => [
         { type: QueryTags.Project },
         { type: QueryTags.ProjectPlanTree },
         ...projectActivityTags(projectId),
-      ],
+      ]),
     }),
 
     getProjectPlanSummary: builder.query<
       ProjectPlanSummaryDto,
       { projectKey: string; employeeId?: string }
     >({
-      queryFn: async ({ projectKey, employeeId }) => {
-        try {
-          const data = await projectsGetProjectPlanSummary(projectKey, {
+      queryFn: ({ projectKey, employeeId }) =>
+        fromApi(() =>
+          projectsGetProjectPlanSummary(projectKey, {
             employeeId: employeeId,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: (result, error, arg) => [
         { type: QueryTags.ProjectPlanTree, id: arg.projectKey },
       ],
@@ -634,8 +451,8 @@ export const projectsApi = apiSlice.injectEndpoints({
         allTasks?: boolean
       }
     >({
-      queryFn: async ({ projectIds, role, employeeId, allTasks }) => {
-        try {
+      queryFn: ({ projectIds, role, employeeId, allTasks }) =>
+        fromApi(async () => {
           const pages = await Promise.all(
             chunk(projectIds, PLAN_SUMMARIES_CHUNK_SIZE).map((ids) =>
               projectsGetProjectsPlanSummaries({
@@ -650,12 +467,8 @@ export const projectsApi = apiSlice.injectEndpoints({
             string,
             ProjectPlanSummaryDto
           >
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          return data
+        }),
       providesTags: (result, error, arg) => [
         ...arg.projectIds.map((id) => ({
           type: QueryTags.ProjectPlanTree as const,
@@ -668,17 +481,13 @@ export const projectsApi = apiSlice.injectEndpoints({
       MyProjectsSummaryDto,
       { status?: ProjectStatus[] } | void
     >({
-      queryFn: async (request = undefined) => {
-        try {
+      queryFn: (request = undefined) =>
+        fromApi(async () => {
           const status =
             request && 'status' in request ? request.status : undefined
           const data = await projectsGetMyProjectsSummary({ status: status })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          return data
+        }),
       providesTags: () => [{ type: QueryTags.Project, id: 'MY_SUMMARY' }],
     }),
 
@@ -690,19 +499,14 @@ export const projectsApi = apiSlice.injectEndpoints({
         employeeId?: string
       } | void
     >({
-      queryFn: async (request = undefined) => {
-        try {
-          const data = await projectsGetProjectsTaskMetrics({
+      queryFn: (request = undefined) =>
+        fromApi(() =>
+          projectsGetProjectsTaskMetrics({
             status: request?.status,
             role: request?.role,
             employeeId: request?.employeeId,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       // Shares the "my" tag: every mutation that moves a task already
       // invalidates it, and the metrics for another employee move on the
       // same edits.
@@ -713,18 +517,13 @@ export const projectsApi = apiSlice.injectEndpoints({
       ProjectsTaskMetricsDto,
       { status?: ProjectStatus[]; role?: ProjectMemberRole[] } | void
     >({
-      queryFn: async (request = undefined) => {
-        try {
-          const data = await projectsGetMyProjectsTaskMetrics({
+      queryFn: (request = undefined) =>
+        fromApi(() =>
+          projectsGetMyProjectsTaskMetrics({
             status: request?.status,
             role: request?.role,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: () => [{ type: QueryTags.Project, id: 'MY_TASK_METRICS' }],
     }),
 
@@ -732,46 +531,25 @@ export const projectsApi = apiSlice.injectEndpoints({
       MyProjectTaskDto[],
       { status?: ProjectStatus[] } | void
     >({
-      queryFn: async (request = undefined) => {
-        try {
-          const data = await projectsGetMyProjectTasks({
+      queryFn: (request = undefined) =>
+        fromApi(() =>
+          projectsGetMyProjectTasks({
             status: request?.status,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       // The metrics tag: every mutation that moves a task already invalidates it.
       providesTags: () => [{ type: QueryTags.Project, id: 'MY_TASK_METRICS' }],
     }),
 
     getProjectTeam: builder.query<ProjectTeamMemberDto[], string>({
-      queryFn: async (idOrKey) => {
-        try {
-          const data = await projectsGetProjectTeam(idOrKey)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (idOrKey) => fromApi(() => projectsGetProjectTeam(idOrKey)),
       providesTags: (_result, _error, idOrKey) => [
         { type: QueryTags.Project, id: `TEAM-${idOrKey}` },
       ],
     }),
 
     getProjectStatusHistory: builder.query<ProjectStatusHistoryDto[], string>({
-      queryFn: async (id) => {
-        try {
-          const data = await projectsGetStatusHistory(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (id) => fromApi(() => projectsGetStatusHistory(id)),
       providesTags: (_result, _error, id) => [
         { type: QueryTags.Project, id: `STATUS-HISTORY-${id}` },
       ],
@@ -781,18 +559,13 @@ export const projectsApi = apiSlice.injectEndpoints({
       PagedResponseOfActivityLogDto,
       { idOrKey: string | number; page?: number; pageSize?: number }
     >({
-      queryFn: async ({ idOrKey, page, pageSize }) => {
-        try {
-          const data = await projectsGetActivities(String(idOrKey), {
+      queryFn: ({ idOrKey, page, pageSize }) =>
+        fromApi(() =>
+          projectsGetActivities(String(idOrKey), {
             page: page,
             pageSize: pageSize,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: (result, error, { idOrKey }) => [
         { type: QueryTags.ActivityLog, id: String(idOrKey) },
       ],

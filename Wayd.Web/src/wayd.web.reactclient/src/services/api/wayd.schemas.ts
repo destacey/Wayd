@@ -849,6 +849,47 @@ export type AzureDevOpsConnectionListDto = Omit<ConnectionListDto, '$type'> & {
   $type: AzureDevOpsConnectionListDtoType;
 };
 
+export type Ownership = typeof Ownership[keyof typeof Ownership];
+
+
+export const Ownership = {
+  Owned: 'Owned',
+  Managed: 'Managed',
+  System: 'System',
+} as const;
+
+/**
+ * A connection that holds a Wayd workspace.
+ */
+export interface AzureDevOpsWorkspaceHolderDto {
+  id: string;
+  name: string;
+  /** Whether the connection was deleted; it no longer syncs the workspace. */
+  isDeleted: boolean;
+}
+
+/**
+ * A project the connection lists but has not set up, which already has a Wayd workspace from an earlier connection
+ * to the same organization. A managed one is taken over rather than set up again.
+ */
+export interface AzureDevOpsExistingWorkspaceDto {
+  /** The project's id in Azure DevOps. */
+  workspaceExternalId: string;
+  /** The Wayd workspace's id. */
+  workspaceId: string;
+  /** The Wayd workspace's key, which a take over keeps. */
+  workspaceKey: string;
+  /** The Wayd workspace's name. */
+  workspaceName: string;
+  /**
+     * Managed while a sync writes the workspace, and only then can it be taken over; Owned once an admin has
+     * released it to Wayd.
+     */
+  ownership: Ownership;
+  /** The connection that holds the workspace now, or null when none does. */
+  heldBy?: AzureDevOpsWorkspaceHolderDto | null;
+}
+
 export interface AzureOpenAIConnectionConfigurationDto {
   /** Azure OpenAI resource URL. */
   baseUrl: string;
@@ -4793,15 +4834,6 @@ export interface EmployeeEmailDto {
      */
   isPrimary: boolean;
 }
-
-export type Ownership = typeof Ownership[keyof typeof Ownership];
-
-
-export const Ownership = {
-  Owned: 'Owned',
-  Managed: 'Managed',
-  System: 'System',
-} as const;
 
 export interface EmployeeDetailsDto {
   /** The employee's unique identifier. */

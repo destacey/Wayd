@@ -52,6 +52,36 @@ public class AzureDevOpsConnectionsController(IDispatcher dispatcher) : Controll
         return result.IsSuccess ? NoContent() : BadRequest(result.ToBadRequestObject(HttpContext));
     }
 
+    [HttpGet("{id}/existing-workspaces")]
+    [MustHavePermission(ApplicationAction.View, ApplicationResource.Connections)]
+    [EndpointSummary("Get the connection's projects that already have a Wayd workspace.")]
+    [EndpointDescription("Lists the projects the connection has not set up whose Wayd workspace an earlier connection to the same organization created, each with the connection that holds it now. A managed one is taken over rather than set up again.")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<List<AzureDevOpsExistingWorkspaceDto>>> GetExistingWorkspaces(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var result = await _dispatcher.Send(new GetAzureDevOpsExistingWorkspacesQuery(id), cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : BadRequest(result.ToBadRequestObject(HttpContext));
+    }
+
+    [HttpPost("{id}/workspaces/{workspaceExternalId}/take-over")]
+    [MustHavePermission(ApplicationAction.Update, ApplicationResource.Connections)]
+    [EndpointSummary("Take over an Azure DevOps project's Wayd workspace from an earlier connection.")]
+    [EndpointDescription("Links the connection to the Wayd workspace an earlier connection to the same organization synced for the project, and removes it from that connection, in one step. The workspace keeps its id, key and work items, and the next sync carries on from where the earlier connection stopped. The project's work process is set up first when the connection does not have it yet.")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult> TakeOverWorkspace(
+        Guid id,
+        Guid workspaceExternalId,
+        [FromServices] IAzureDevOpsInitManager azureDevOpsInitManager,
+        CancellationToken cancellationToken)
+    {
+        var result = await azureDevOpsInitManager.TakeOverWorkspaceIntegration(id, workspaceExternalId, cancellationToken);
+        return result.IsSuccess ? NoContent() : BadRequest(result.ToBadRequestObject(HttpContext));
+    }
+
     [HttpPut("{id}/workspaces/{workspaceExternalId}/sync")]
     [MustHavePermission(ApplicationAction.Update, ApplicationResource.Connections)]
     [EndpointSummary("Turn syncing on or off for an Azure DevOps project.")]

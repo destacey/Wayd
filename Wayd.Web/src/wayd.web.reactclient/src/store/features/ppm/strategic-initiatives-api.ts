@@ -5,6 +5,7 @@ import {
 } from '@/src/services/api/wayd.schemas'
 import { apiSlice } from './../apiSlice'
 import { QueryTags } from '../query-tags'
+import { fromApi, unlessRefused } from '../from-api'
 import { ppmActivityTag } from './ppm-activity-tags'
 import {
   strategicInitiativesActivate,
@@ -37,36 +38,24 @@ export const strategicInitiativesApi = apiSlice.injectEndpoints({
       StrategicInitiativeListDto[],
       { status?: StrategicInitiativeStatus[]; portfolioId?: string } | undefined
     >({
-      queryFn: async (request = undefined) => {
-        try {
-          const data = await strategicInitiativesGetStrategicInitiatives({
+      queryFn: (request = undefined) =>
+        fromApi(() =>
+          strategicInitiativesGetStrategicInitiatives({
             status:
               (request?.status?.length ?? 0) > 0 ? request!.status : undefined,
             portfolioId: request?.portfolioId,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: () => [{ type: QueryTags.StrategicInitiative, id: 'LIST' }],
     }),
     getStrategicInitiative: builder.query<
       StrategicInitiativeDetailsDto,
       number
     >({
-      queryFn: async (key) => {
-        try {
-          const data = await strategicInitiativesGetStrategicInitiative(
-            key.toString(),
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (key) =>
+        fromApi(() =>
+          strategicInitiativesGetStrategicInitiative(key.toString()),
+        ),
       providesTags: (result, error, arg) => [
         { type: QueryTags.StrategicInitiative, id: arg },
       ],
@@ -75,155 +64,86 @@ export const strategicInitiativesApi = apiSlice.injectEndpoints({
       ObjectIdAndKey,
       CreateStrategicInitiativeRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await strategicInitiativesCreate(request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => {
-        return [
-          { type: QueryTags.StrategicInitiative, id: 'LIST' },
-          { type: QueryTags.PortfolioStrategicInitiatives, id: 'LIST' },
-        ]
-      },
+      queryFn: (request) => fromApi(() => strategicInitiativesCreate(request)),
+      invalidatesTags: unlessRefused([
+        { type: QueryTags.StrategicInitiative, id: 'LIST' },
+        { type: QueryTags.PortfolioStrategicInitiatives, id: 'LIST' },
+      ]),
     }),
     updateStrategicInitiative: builder.mutation<
       void,
       { request: UpdateStrategicInitiativeRequest; cacheKey: number }
     >({
-      queryFn: async ({ request, cacheKey }) => {
-        try {
-          const data = await strategicInitiativesUpdate(request.id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { request, cacheKey }) => {
-        return [
-          { type: QueryTags.StrategicInitiative, id: 'LIST' },
-          { type: QueryTags.StrategicInitiative, id: cacheKey },
-          { type: QueryTags.PortfolioStrategicInitiatives, id: 'LIST' },
-          ppmActivityTag(request.id),
-        ]
-      },
+      queryFn: ({ request, cacheKey }) =>
+        fromApi(() => strategicInitiativesUpdate(request.id, request)),
+      invalidatesTags: unlessRefused((result, { request, cacheKey }) => [
+        { type: QueryTags.StrategicInitiative, id: 'LIST' },
+        { type: QueryTags.StrategicInitiative, id: cacheKey },
+        { type: QueryTags.PortfolioStrategicInitiatives, id: 'LIST' },
+        ppmActivityTag(request.id),
+      ]),
     }),
     approveStrategicInitiative: builder.mutation<
       void,
       { id: string; cacheKey: number }
     >({
-      queryFn: async ({ id }) => {
-        try {
-          const data = await strategicInitiativesApprove(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { id, cacheKey }) => {
-        return [
-          { type: QueryTags.StrategicInitiative, id: 'LIST' },
-          { type: QueryTags.StrategicInitiative, id: cacheKey },
-          { type: QueryTags.PortfolioStrategicInitiatives, id: 'LIST' },
-          ppmActivityTag(id),
-        ]
-      },
+      queryFn: ({ id }) => fromApi(() => strategicInitiativesApprove(id)),
+      invalidatesTags: unlessRefused((result, { id, cacheKey }) => [
+        { type: QueryTags.StrategicInitiative, id: 'LIST' },
+        { type: QueryTags.StrategicInitiative, id: cacheKey },
+        { type: QueryTags.PortfolioStrategicInitiatives, id: 'LIST' },
+        ppmActivityTag(id),
+      ]),
     }),
     activateStrategicInitiative: builder.mutation<
       void,
       { id: string; cacheKey: number }
     >({
-      queryFn: async ({ id }) => {
-        try {
-          const data = await strategicInitiativesActivate(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { id, cacheKey }) => {
-        return [
-          { type: QueryTags.StrategicInitiative, id: 'LIST' },
-          { type: QueryTags.StrategicInitiative, id: cacheKey },
-          { type: QueryTags.PortfolioStrategicInitiatives, id: 'LIST' },
-          ppmActivityTag(id),
-        ]
-      },
+      queryFn: ({ id }) => fromApi(() => strategicInitiativesActivate(id)),
+      invalidatesTags: unlessRefused((result, { id, cacheKey }) => [
+        { type: QueryTags.StrategicInitiative, id: 'LIST' },
+        { type: QueryTags.StrategicInitiative, id: cacheKey },
+        { type: QueryTags.PortfolioStrategicInitiatives, id: 'LIST' },
+        ppmActivityTag(id),
+      ]),
     }),
     completeStrategicInitiative: builder.mutation<
       void,
       { id: string; cacheKey: number }
     >({
-      queryFn: async ({ id }) => {
-        try {
-          const data = await strategicInitiativesComplete(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { id, cacheKey }) => {
-        return [
-          { type: QueryTags.StrategicInitiative, id: 'LIST' },
-          { type: QueryTags.StrategicInitiative, id: cacheKey },
-          { type: QueryTags.PortfolioStrategicInitiatives, id: 'LIST' },
-          ppmActivityTag(id),
-        ]
-      },
+      queryFn: ({ id }) => fromApi(() => strategicInitiativesComplete(id)),
+      invalidatesTags: unlessRefused((result, { id, cacheKey }) => [
+        { type: QueryTags.StrategicInitiative, id: 'LIST' },
+        { type: QueryTags.StrategicInitiative, id: cacheKey },
+        { type: QueryTags.PortfolioStrategicInitiatives, id: 'LIST' },
+        ppmActivityTag(id),
+      ]),
     }),
     cancelStrategicInitiative: builder.mutation<
       void,
       { id: string; cacheKey: number }
     >({
-      queryFn: async ({ id }) => {
-        try {
-          const data = await strategicInitiativesCancel(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { id, cacheKey }) => {
-        return [
-          { type: QueryTags.StrategicInitiative, id: 'LIST' },
-          { type: QueryTags.StrategicInitiative, id: cacheKey },
-          { type: QueryTags.PortfolioStrategicInitiatives, id: 'LIST' },
-          ppmActivityTag(id),
-        ]
-      },
+      queryFn: ({ id }) => fromApi(() => strategicInitiativesCancel(id)),
+      invalidatesTags: unlessRefused((result, { id, cacheKey }) => [
+        { type: QueryTags.StrategicInitiative, id: 'LIST' },
+        { type: QueryTags.StrategicInitiative, id: cacheKey },
+        { type: QueryTags.PortfolioStrategicInitiatives, id: 'LIST' },
+        ppmActivityTag(id),
+      ]),
     }),
     deleteStrategicInitiative: builder.mutation<void, { id: string }>({
-      queryFn: async ({ id }) => {
-        try {
-          const data = await strategicInitiativesDelete(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => {
-        return [
-          { type: QueryTags.StrategicInitiative, id: 'LIST' },
-          { type: QueryTags.PortfolioStrategicInitiatives, id: 'LIST' },
-        ]
-      },
+      queryFn: ({ id }) => fromApi(() => strategicInitiativesDelete(id)),
+      invalidatesTags: unlessRefused([
+        { type: QueryTags.StrategicInitiative, id: 'LIST' },
+        { type: QueryTags.PortfolioStrategicInitiatives, id: 'LIST' },
+      ]),
     }),
     getStrategicInitiativeStatusOptions: builder.query<
       StatusOptionModel<StrategicInitiativeStatus>[],
       void
     >({
-      queryFn: async () => {
-        try {
+      queryFn: () =>
+        fromApi(async () => {
           const statuses =
             await strategicInitiativesGetStrategicInitiativeStatuses()
 
@@ -234,26 +154,14 @@ export const strategicInitiativesApi = apiSlice.injectEndpoints({
               label: s.name,
               lifecycleCategory: s.lifecycleCategory,
             }))
-
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          return data
+        }),
       providesTags: () => [QueryTags.StrategicInitiativeStatusOptions],
     }),
 
     getStrategicInitiativeProjects: builder.query<ProjectListDto[], string>({
-      queryFn: async (idOrKey) => {
-        try {
-          const data = await strategicInitiativesGetProjects(idOrKey)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (idOrKey) =>
+        fromApi(() => strategicInitiativesGetProjects(idOrKey)),
       providesTags: (result, error, arg) => [
         { type: QueryTags.StrategicInitiativeProject, id: 'LIST' },
         { type: QueryTags.StrategicInitiativeProject, id: arg },
@@ -263,40 +171,25 @@ export const strategicInitiativesApi = apiSlice.injectEndpoints({
       void,
       ManageStrategicInitiativeProjectsRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await strategicInitiativesManageProjects(
-            request.id,
-            request,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+      queryFn: (request) =>
+        fromApi(() => strategicInitiativesManageProjects(request.id, request)),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.StrategicInitiativeProject, id: 'LIST' },
         { type: QueryTags.StrategicInitiativeProject, id: arg.id },
         ppmActivityTag(arg.id),
-      ],
+      ]),
     }),
     getStrategicInitiativeActivities: builder.query<
       PagedResponseOfActivityLogDto,
       { idOrKey: string | number; page?: number; pageSize?: number }
     >({
-      queryFn: async ({ idOrKey, page, pageSize }) => {
-        try {
-          const data = await strategicInitiativesGetActivities(
-            String(idOrKey),
-            { page: page, pageSize: pageSize },
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ idOrKey, page, pageSize }) =>
+        fromApi(() =>
+          strategicInitiativesGetActivities(String(idOrKey), {
+            page: page,
+            pageSize: pageSize,
+          }),
+        ),
       providesTags: (result, error, { idOrKey }) => [
         { type: QueryTags.ActivityLog, id: String(idOrKey) },
       ],

@@ -14,8 +14,8 @@ import useAuth from '@/src/components/contexts/auth'
 import { useMessage } from '@/src/components/contexts/messaging'
 import { useGetStrategicInitiativeQuery } from '@/src/store/features/ppm/strategic-initiatives-api'
 import {
+  apiErrorMessage,
   getDrawerWidthPixels,
-  isApiError,
   parseCalendarDate,
 } from '@/src/utils'
 import { Divider, Drawer, Flex } from 'antd'
@@ -61,8 +61,10 @@ const StrategicInitiativeDrawer: FC<StrategicInitiativeDrawerProps> = ({
   useEffect(() => {
     if (error) {
       messageApi.error(
-        (isApiError(error) ? error.detail : undefined) ??
+        apiErrorMessage(
+          error,
           'An error occurred while loading strategic initiative data. Please try again.',
+        ),
       )
     }
   }, [error, messageApi])

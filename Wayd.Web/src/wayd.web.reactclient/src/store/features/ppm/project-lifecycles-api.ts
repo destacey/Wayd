@@ -13,6 +13,7 @@ import {
 } from '@/src/services/api/project-lifecycles'
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
+import { fromApi, unlessRefused } from '../from-api'
 import {
   CreateProjectLifecycleRequest,
   ProjectLifecycleDetailsDto,
@@ -28,31 +29,17 @@ export const projectLifecyclesApi = apiSlice.injectEndpoints({
       ProjectLifecycleListDto[],
       ProjectLifecycleState | null | undefined
     >({
-      queryFn: async (state) => {
-        try {
-          const data = await projectLifecyclesGetProjectLifecycles({
+      queryFn: (state) =>
+        fromApi(() =>
+          projectLifecyclesGetProjectLifecycles({
             state: state ?? undefined,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      providesTags: () => [
-        { type: QueryTags.ProjectLifecycle },
-      ],
+          }),
+        ),
+      providesTags: () => [{ type: QueryTags.ProjectLifecycle }],
     }),
     getProjectLifecycle: builder.query<ProjectLifecycleDetailsDto, string>({
-      queryFn: async (idOrKey) => {
-        try {
-          const data = await projectLifecyclesGetProjectLifecycle(idOrKey)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (idOrKey) =>
+        fromApi(() => projectLifecyclesGetProjectLifecycle(idOrKey)),
       providesTags: (result, error, arg) => [
         { type: QueryTags.ProjectLifecycle, id: arg },
       ],
@@ -61,158 +48,79 @@ export const projectLifecyclesApi = apiSlice.injectEndpoints({
       string,
       CreateProjectLifecycleRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await projectLifecyclesCreate(request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => {
-        return [{ type: QueryTags.ProjectLifecycle, id: 'LIST' }]
-      },
+      queryFn: (request) => fromApi(() => projectLifecyclesCreate(request)),
+      invalidatesTags: unlessRefused([
+        { type: QueryTags.ProjectLifecycle, id: 'LIST' },
+      ]),
     }),
     updateProjectLifecycle: builder.mutation<
       void,
       { id: string } & UpdateProjectLifecycleRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await projectLifecyclesUpdate(request.id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [
-          { type: QueryTags.ProjectLifecycle, id: 'LIST' },
-          { type: QueryTags.ProjectLifecycle, id: arg.id },
-        ]
-      },
+      queryFn: (request) =>
+        fromApi(() => projectLifecyclesUpdate(request.id, request)),
+      invalidatesTags: unlessRefused((result, arg) => [
+        { type: QueryTags.ProjectLifecycle, id: 'LIST' },
+        { type: QueryTags.ProjectLifecycle, id: arg.id },
+      ]),
     }),
     deleteProjectLifecycle: builder.mutation<void, string>({
-      queryFn: async (id) => {
-        try {
-          const data = await projectLifecyclesDelete(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => {
-        return [{ type: QueryTags.ProjectLifecycle, id: 'LIST' }]
-      },
+      queryFn: (id) => fromApi(() => projectLifecyclesDelete(id)),
+      invalidatesTags: unlessRefused([
+        { type: QueryTags.ProjectLifecycle, id: 'LIST' },
+      ]),
     }),
     activateProjectLifecycle: builder.mutation<void, string>({
-      queryFn: async (id) => {
-        try {
-          const data = await projectLifecyclesActivate(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [
-          { type: QueryTags.ProjectLifecycle, id: 'LIST' },
-          { type: QueryTags.ProjectLifecycle, id: arg },
-        ]
-      },
+      queryFn: (id) => fromApi(() => projectLifecyclesActivate(id)),
+      invalidatesTags: unlessRefused((result, arg) => [
+        { type: QueryTags.ProjectLifecycle, id: 'LIST' },
+        { type: QueryTags.ProjectLifecycle, id: arg },
+      ]),
     }),
     archiveProjectLifecycle: builder.mutation<void, string>({
-      queryFn: async (id) => {
-        try {
-          const data = await projectLifecyclesArchive(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [
-          { type: QueryTags.ProjectLifecycle, id: 'LIST' },
-          { type: QueryTags.ProjectLifecycle, id: arg },
-        ]
-      },
+      queryFn: (id) => fromApi(() => projectLifecyclesArchive(id)),
+      invalidatesTags: unlessRefused((result, arg) => [
+        { type: QueryTags.ProjectLifecycle, id: 'LIST' },
+        { type: QueryTags.ProjectLifecycle, id: arg },
+      ]),
     }),
     addProjectLifecycleStage: builder.mutation<
       string,
       { lifecycleId: string } & ProjectLifecycleStageRequest
     >({
-      queryFn: async ({ lifecycleId, ...request }) => {
-        try {
-          const data = await projectLifecyclesAddStage(lifecycleId, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [
-        { type: QueryTags.ProjectLifecycle },
-      ],
+      queryFn: ({ lifecycleId, ...request }) =>
+        fromApi(() => projectLifecyclesAddStage(lifecycleId, request)),
+      invalidatesTags: unlessRefused([{ type: QueryTags.ProjectLifecycle }]),
     }),
     updateProjectLifecycleStage: builder.mutation<
       void,
       { lifecycleId: string; stageId: string } & ProjectLifecycleStageRequest
     >({
-      queryFn: async ({ lifecycleId, stageId, ...request }) => {
-        try {
-          const data = await projectLifecyclesUpdateStage(
-            lifecycleId,
-            stageId,
-            request,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [{ type: QueryTags.ProjectLifecycle }],
+      queryFn: ({ lifecycleId, stageId, ...request }) =>
+        fromApi(() =>
+          projectLifecyclesUpdateStage(lifecycleId, stageId, request),
+        ),
+      invalidatesTags: unlessRefused([{ type: QueryTags.ProjectLifecycle }]),
     }),
     removeProjectLifecycleStage: builder.mutation<
       void,
       { lifecycleId: string; stageId: string }
     >({
-      queryFn: async ({ lifecycleId, stageId }) => {
-        try {
-          const data = await projectLifecyclesRemoveStage(lifecycleId, stageId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [
-        { type: QueryTags.ProjectLifecycle },
-      ],
+      queryFn: ({ lifecycleId, stageId }) =>
+        fromApi(() => projectLifecyclesRemoveStage(lifecycleId, stageId)),
+      invalidatesTags: unlessRefused([{ type: QueryTags.ProjectLifecycle }]),
     }),
     reorderProjectLifecycleStages: builder.mutation<
       void,
       { lifecycleId: string; orderedStageIds: string[] }
     >({
-      queryFn: async ({ lifecycleId, orderedStageIds }) => {
-        try {
-          const data = await projectLifecyclesReorderStages(lifecycleId, {
+      queryFn: ({ lifecycleId, orderedStageIds }) =>
+        fromApi(() =>
+          projectLifecyclesReorderStages(lifecycleId, {
             orderedStageIds,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [
-        { type: QueryTags.ProjectLifecycle },
-      ],
+          }),
+        ),
+      invalidatesTags: unlessRefused([{ type: QueryTags.ProjectLifecycle }]),
     }),
   }),
 })

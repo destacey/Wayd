@@ -19,7 +19,7 @@ import type { ColumnDef } from '@/src/components/common/wayd-grid-core'
 import { useMemo, useState } from 'react'
 import AddProjectLifecycleStageForm from './add-project-lifecycle-stage-form'
 import EditProjectLifecycleStageForm from './edit-project-lifecycle-stage-form'
-import { isApiError, type ApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 
 export interface ProjectLifecycleStagesListProps {
   lifecycle: ProjectLifecycleDetailsDto
@@ -120,17 +120,15 @@ const ProjectLifecycleStagesList = ({
               lifecycleId: lifecycle.id,
               stageId: stage.id,
             })
-            if (response.error) {
-              throw response.error
-            }
+            if (response.error) throw response.error
             messageApi.success('Stage deleted successfully.')
           } catch (error) {
-            const apiError: ApiError = isApiError(error) ? error : {}
             messageApi.error(
-              apiError.detail ??
+              apiErrorMessage(
+                error,
                 'An unexpected error occurred while deleting the stage.',
+              ),
             )
-            console.log(error)
           }
         },
       })
@@ -151,15 +149,11 @@ const ProjectLifecycleStagesList = ({
           lifecycleId: lifecycle.id,
           orderedStageIds: ordered.map((p) => p.id),
         })
-        if (response.error) {
-          throw response.error
-        }
+        if (response.error) throw response.error
       } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
         messageApi.error(
-          apiError.detail ?? 'An error occurred while reordering stages.',
+          apiErrorMessage(error, 'An error occurred while reordering stages.'),
         )
-        console.error(error)
       }
     }
 

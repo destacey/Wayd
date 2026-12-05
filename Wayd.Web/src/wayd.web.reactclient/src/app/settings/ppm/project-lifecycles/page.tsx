@@ -13,7 +13,7 @@ import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
 import CreateProjectLifecycleForm from './_components/create-project-lifecycle-form'
 import { useMessage } from '@/src/components/contexts/messaging'
-import { isApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 
 const ProjectLifecyclesPage = () => {
   useDocumentTitle('PPM - Project Lifecycles')
@@ -37,10 +37,11 @@ const ProjectLifecyclesPage = () => {
   useEffect(() => {
     if (error) {
       messageApi.error(
-        (isApiError(error) ? error.detail : undefined) ??
+        apiErrorMessage(
+          error,
           'An error occurred while loading project lifecycles',
+        ),
       )
-      console.error(error)
     }
   }, [error, messageApi])
 

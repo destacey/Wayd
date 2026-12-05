@@ -4,7 +4,6 @@ import { useMessage } from '@/src/components/contexts/messaging'
 import { useArchiveStoryMapMutation } from '@/src/store/features/planning/story-maps-api'
 import { Modal } from 'antd'
 import { useConfirmModal } from '@/src/hooks'
-import { isApiError, type ApiError } from '@/src/utils'
 
 export interface ArchiveStoryMapFormProps {
   storyMap: { id: string; key: number; name: string }
@@ -23,24 +22,16 @@ const ArchiveStoryMapForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const response = await archiveStoryMap({ id: storyMap.id })
-        if (response.error) {
-          throw response.error
-        }
-        messageApi.success('Successfully archived story map.')
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          apiError.detail ??
-            'An unexpected error occurred while archiving the story map.',
-        )
-        return false
+      const response = await archiveStoryMap({ id: storyMap.id })
+      if (response.error) {
+        throw response.error
       }
+      messageApi.success('Successfully archived story map.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,
+    errorMessage: 'An unexpected error occurred while archiving the story map.',
     // The map decides who may do this; the page offers it only to its owners.
     permission: 'Permissions.StoryMaps.View',
   })

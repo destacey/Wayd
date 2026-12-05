@@ -1,6 +1,7 @@
 import type { Mock } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ApiResponseError } from '@/src/services/api-fetch'
 import {
   StoryMapDetailsDto,
   StoryMapEditAccess,
@@ -131,4 +132,33 @@ describe('StoryMapAccessForm', () => {
 
     await waitFor(() => expect(calls).toEqual(['editAccess']))
   })
+
+  it.each([
+    ['editors', useSetStoryMapEditorsMutation, 'Select people who can edit'],
+    ['owners', useSetStoryMapOwnersMutation, 'Select one or more owners'],
+  ])(
+    "puts a refused %s list's employee errors on that list",
+    async (_, hook, placeholder) => {
+      // Arrange
+      const invalid: ApiResponseError = {
+        kind: 'api-response',
+        status: 422,
+        url: '/api/planning/story-maps/map-1',
+        headers: {},
+        errors: { 'EmployeeIds[1]': ['Employee new is not active.'] },
+      }
+      ;(hook as Mock).mockReturnValue([vi.fn(async () => ({ error: invalid }))])
+      renderForm()
+      await userEvent.click(screen.getByText(placeholder))
+
+      // Act
+      await save()
+
+      // Assert
+      const message = await screen.findByText('Employee new is not active.')
+      expect(
+        screen.getByText(placeholder).closest('.ant-form-item'),
+      ).toContainElement(message)
+    },
+  )
 })

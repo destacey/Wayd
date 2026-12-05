@@ -15,8 +15,8 @@ import { useMessage } from '@/src/components/contexts/messaging'
 import {
   nextUnusedPersonaColor,
   personaColorPalette,
-  toFormErrors,
-  toApiError,
+  apiErrorMessage,
+  formErrorFeedback,
 } from '@/src/utils'
 import { DeleteOutlined, HolderOutlined, PlusOutlined } from '@ant-design/icons'
 import {
@@ -312,8 +312,7 @@ const ManagePersonasForm: FC<ManagePersonasFormProps> = ({
         },
       }).unwrap()
     } catch (error) {
-      const apiError = toApiError(error)
-      messageApi.error(apiError.detail ?? 'Failed to update persona.')
+      messageApi.error(apiErrorMessage(error, 'Failed to update persona.'))
     }
   }
 
@@ -325,8 +324,7 @@ const ManagePersonasForm: FC<ManagePersonasFormProps> = ({
         personaId: persona.id,
       }).unwrap()
     } catch (error) {
-      const apiError = toApiError(error)
-      messageApi.error(apiError.detail ?? 'Failed to delete persona.')
+      messageApi.error(apiErrorMessage(error, 'Failed to delete persona.'))
     }
   }
 
@@ -346,8 +344,7 @@ const ManagePersonasForm: FC<ManagePersonasFormProps> = ({
         newOrder: newIndex,
       }).unwrap()
     } catch (error) {
-      const apiError = toApiError(error)
-      messageApi.error(apiError.detail ?? 'Failed to reorder persona.')
+      messageApi.error(apiErrorMessage(error, 'Failed to reorder persona.'))
     }
   }
 
@@ -385,13 +382,13 @@ const ManagePersonasForm: FC<ManagePersonasFormProps> = ({
       }).unwrap()
       cancelAdd()
     } catch (error) {
-      const apiError = toApiError(error)
-      if (apiError.status === 422 && apiError.errors) {
-        form.setFields(toFormErrors(apiError.errors))
-        messageApi.error('Correct the validation error(s) to continue.')
-      } else {
-        messageApi.error(apiError.detail ?? 'Failed to add persona.')
-      }
+      const { fields, message } = formErrorFeedback(
+        error,
+        'Failed to add persona.',
+        { fieldNames: form.getFieldsError().map((field) => field.name) },
+      )
+      if (fields.length > 0) form.setFields(fields)
+      messageApi.error(message)
     }
   }
 

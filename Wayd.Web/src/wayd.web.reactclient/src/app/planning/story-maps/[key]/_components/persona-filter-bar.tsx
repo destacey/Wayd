@@ -6,6 +6,7 @@ import {
 } from '@/src/services/api/wayd.schemas'
 import { useAddPersonaMutation } from '@/src/store/features/planning/story-maps-api'
 import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 import { nextUnusedPersonaColor } from '@/src/utils'
 import { PlusOutlined, SettingOutlined, TeamOutlined } from '@ant-design/icons'
 import { Button, Flex, Input, InputRef } from 'antd'
@@ -97,7 +98,9 @@ const PersonaFilterBar: FC<PersonaFilterBarProps> = ({
 
     addPersona({ storyMapId, storyMapKey, request: { name, color } })
       .unwrap()
-      .catch(() => messageApi.error('Failed to add persona.'))
+      .catch((error) =>
+        messageApi.error(apiErrorMessage(error, 'Failed to add persona.')),
+      )
   }
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {

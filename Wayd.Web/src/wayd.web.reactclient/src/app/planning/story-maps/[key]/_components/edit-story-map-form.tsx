@@ -2,7 +2,6 @@
 
 import { Form, Input, Modal } from 'antd'
 import { UpdateStoryMapRequest } from '@/src/services/api/wayd.schemas'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { useMessage } from '@/src/components/contexts/messaging'
 import {
   useGetStoryMapQuery,
@@ -37,33 +36,18 @@ const EditStoryMapForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditStoryMapFormValues>({
-      onSubmit: async (values: EditStoryMapFormValues, form) => {
+      onSubmit: async (values: EditStoryMapFormValues) => {
         if (!storyMap) return false
-        try {
-          const request: UpdateStoryMapRequest = {
-            name: values.name,
-            description: values.description,
-          }
-          const response = await updateStoryMap({ id: storyMap.id, request })
-          if (response.error) {
-            throw response.error
-          }
-          messageApi.success('Successfully updated story map.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              'An error occurred while updating the story map. Please try again.',
-            )
-            console.error(error)
-          }
-          return false
+        const request: UpdateStoryMapRequest = {
+          name: values.name,
+          description: values.description,
         }
+        const response = await updateStoryMap({ id: storyMap.id, request })
+        if (response.error) {
+          throw response.error
+        }
+        messageApi.success('Successfully updated story map.')
+        return true
       },
       onComplete: onFormUpdate,
       onCancel: onFormCancel,

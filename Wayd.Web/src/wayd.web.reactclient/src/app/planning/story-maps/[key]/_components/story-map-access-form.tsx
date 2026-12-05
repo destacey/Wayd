@@ -7,7 +7,7 @@ import {
   StoryMapEditAccess,
   Visibility,
 } from '@/src/services/api/wayd.schemas'
-import { toApiError, toFormErrors } from '@/src/utils'
+import type { ToFormErrorsOptions } from '@/src/utils'
 import useAuth from '@/src/components/contexts/auth'
 import { useMessage } from '@/src/components/contexts/messaging'
 import {
@@ -47,100 +47,89 @@ const StoryMapAccessForm = ({
   const [setVisibility] = useSetStoryMapVisibilityMutation()
   const [setEditAccess] = useSetStoryMapEditAccessMutation()
 
+  // Each call validates its own request, so its errors name its own
+  // properties: the call in flight decides which field an error belongs on.
+  const callFieldFor = useRef<ToFormErrorsOptions['fieldFor']>(undefined)
+
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<StoryMapAccessValues>({
-      onSubmit: async (values: StoryMapAccessValues, form) => {
-        // Each call validates its own request, so its errors name its own properties.
-        let fieldFor: ((key: string) => string | undefined) | undefined
-        try {
-          const editorIds = values.editorIds ?? []
-          const editorTeamIds = values.editorTeamIds ?? []
-          if (
-            !sameSet(
-              editorIds,
-              map.editors.map((e) => e.id),
-            ) ||
-            !sameSet(
-              editorTeamIds,
-              map.editorTeams.map((t) => t.id),
-            )
-          ) {
-            fieldFor = (key) =>
-              key.startsWith('employeeIds')
-                ? 'editorIds'
-                : key.startsWith('teamIds')
-                  ? 'editorTeamIds'
-                  : undefined
-            const response = await setEditors({
-              id: map.id,
-              employeeIds: editorIds,
-              teamIds: editorTeamIds,
-            })
-            if (response.error) throw response.error
-          }
-
-          // A private map keeps its edit access, which applies again if it turns public.
-          if (
-            values.visibility === Visibility.Public &&
-            values.editAccess &&
-            values.editAccess !== map.editAccess
-          ) {
-            fieldFor = undefined
-            const response = await setEditAccess({
-              id: map.id,
-              editAccess: values.editAccess,
-            })
-            if (response.error) throw response.error
-          }
-
-          // After the editors, so the people added above are let in when it turns private.
-          if (values.visibility !== map.visibility) {
-            fieldFor = undefined
-            const response = await setVisibility({
-              id: map.id,
-              visibility: values.visibility,
-            })
-            if (response.error) throw response.error
-          }
-
-          // Last: an owner who removes themselves can change nothing after it.
-          const ownerIds = values.ownerIds ?? []
-          if (
-            !sameSet(
-              ownerIds,
-              map.owners.map((o) => o.id),
-            )
-          ) {
-            fieldFor = (key) =>
-              key.startsWith('employeeIds') ? 'ownerIds' : undefined
-            const response = await setOwners({
-              id: map.id,
-              employeeIds: ownerIds,
-            })
-            if (response.error) throw response.error
-          }
-
-          messageApi.success('Successfully updated story map access.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors, { fieldFor }))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while updating the story map access. Please try again.',
-            )
-            console.error(error)
-          }
-          return false
+      onSubmit: async (values: StoryMapAccessValues) => {
+        callFieldFor.current = undefined
+        const editorIds = values.editorIds ?? []
+        const editorTeamIds = values.editorTeamIds ?? []
+        if (
+          !sameSet(
+            editorIds,
+            map.editors.map((e) => e.id),
+          ) ||
+          !sameSet(
+            editorTeamIds,
+            map.editorTeams.map((t) => t.id),
+          )
+        ) {
+          callFieldFor.current = (key) =>
+            key.startsWith('employeeIds')
+              ? 'editorIds'
+              : key.startsWith('teamIds')
+                ? 'editorTeamIds'
+                : undefined
+          const response = await setEditors({
+            id: map.id,
+            employeeIds: editorIds,
+            teamIds: editorTeamIds,
+          })
+          if (response.error) throw response.error
         }
+
+        // A private map keeps its edit access, which applies again if it turns public.
+        if (
+          values.visibility === Visibility.Public &&
+          values.editAccess &&
+          values.editAccess !== map.editAccess
+        ) {
+          callFieldFor.current = undefined
+          const response = await setEditAccess({
+            id: map.id,
+            editAccess: values.editAccess,
+          })
+          if (response.error) throw response.error
+        }
+
+        // After the editors, so the people added above are let in when it turns private.
+        if (values.visibility !== map.visibility) {
+          callFieldFor.current = undefined
+          const response = await setVisibility({
+            id: map.id,
+            visibility: values.visibility,
+          })
+          if (response.error) throw response.error
+        }
+
+        // Last: an owner who removes themselves can change nothing after it.
+        const ownerIds = values.ownerIds ?? []
+        if (
+          !sameSet(
+            ownerIds,
+            map.owners.map((o) => o.id),
+          )
+        ) {
+          callFieldFor.current = (key) =>
+            key.startsWith('employeeIds') ? 'ownerIds' : undefined
+          const response = await setOwners({
+            id: map.id,
+            employeeIds: ownerIds,
+          })
+          if (response.error) throw response.error
+        }
+
+        messageApi.success('Successfully updated story map access.')
+        return true
       },
       onComplete: onFormUpdate,
       onCancel: onFormCancel,
       errorMessage:
         'An error occurred while updating the story map access. Please try again.',
+      fieldFor: (key) => callFieldFor.current?.(key),
       // The map decides who may change its access; the page offers it only to its owners.
       permission: 'Permissions.StoryMaps.View',
     })

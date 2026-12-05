@@ -32,6 +32,7 @@ import {
   useSetTaskPersonasMutation,
 } from '@/src/store/features/planning/story-maps-api'
 import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 import { Button, Dropdown, Flex, Grid, Tag, Tour } from 'antd'
 import type { ItemType } from 'antd/es/menu/interface'
 import { PresenceAvatars, WaydTooltip } from '@/src/components/common'
@@ -244,8 +245,8 @@ const StoryMapDetailPage: FC = () => {
         request: { name: DEFAULT_GOAL_NAME },
       }).unwrap()
       setAutoEditId(goal.id)
-    } catch {
-      messageApi.error('Failed to add goal.')
+    } catch (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to add goal.'))
     }
   }
 
@@ -257,8 +258,8 @@ const StoryMapDetailPage: FC = () => {
         request: { goalId, name: DEFAULT_STEP_NAME },
       }).unwrap()
       setAutoEditId(step.id)
-    } catch {
-      messageApi.error('Failed to add step.')
+    } catch (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to add step.'))
     }
   }
 
@@ -276,8 +277,8 @@ const StoryMapDetailPage: FC = () => {
         },
       }).unwrap()
       setAutoEditId(task.id)
-    } catch {
-      messageApi.error('Failed to add task.')
+    } catch (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to add task.'))
     }
   }
 
@@ -289,8 +290,8 @@ const StoryMapDetailPage: FC = () => {
         request: { name: `Swim lane ${map.swimLanes.length + 1}` },
       }).unwrap()
       setAutoEditId(lane.id)
-    } catch {
-      messageApi.error('Failed to add swim lane.')
+    } catch (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to add swim lane.'))
     }
   }
 
@@ -303,8 +304,8 @@ const StoryMapDetailPage: FC = () => {
         swimLaneId,
         request: { name },
       }).unwrap()
-    } catch {
-      messageApi.error('Failed to rename swim lane.')
+    } catch (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to rename swim lane.'))
     }
   }
 
@@ -365,8 +366,10 @@ const StoryMapDetailPage: FC = () => {
           }).unwrap()
           break
       }
-    } catch {
-      messageApi.error(`Failed to move ${DROP_LABELS[drop.kind]}.`)
+    } catch (error) {
+      messageApi.error(
+        apiErrorMessage(error, `Failed to move ${DROP_LABELS[drop.kind]}.`),
+      )
     }
   }
 
@@ -383,8 +386,10 @@ const StoryMapDetailPage: FC = () => {
         swimLaneId,
         request: { startDate, endDate },
       }).unwrap()
-    } catch {
-      messageApi.error('Failed to update swim lane dates.')
+    } catch (error) {
+      messageApi.error(
+        apiErrorMessage(error, 'Failed to update swim lane dates.'),
+      )
     }
   }
 
@@ -404,8 +409,8 @@ const StoryMapDetailPage: FC = () => {
           } moved to the default lane.`,
         )
       }
-    } catch {
-      messageApi.error('Failed to delete swim lane.')
+    } catch (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to delete swim lane.'))
     }
   }
 
@@ -418,8 +423,8 @@ const StoryMapDetailPage: FC = () => {
         goalId,
         request: { name },
       }).unwrap()
-    } catch {
-      messageApi.error('Failed to rename goal.')
+    } catch (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to rename goal.'))
     }
   }
 
@@ -431,8 +436,8 @@ const StoryMapDetailPage: FC = () => {
         storyMapKey: key,
         goalId,
       }).unwrap()
-    } catch {
-      messageApi.error('Failed to delete goal.')
+    } catch (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to delete goal.'))
     }
   }
 
@@ -445,8 +450,8 @@ const StoryMapDetailPage: FC = () => {
         stepId,
         request: { name },
       }).unwrap()
-    } catch {
-      messageApi.error('Failed to rename step.')
+    } catch (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to rename step.'))
     }
   }
 
@@ -458,8 +463,8 @@ const StoryMapDetailPage: FC = () => {
         storyMapKey: key,
         stepId,
       }).unwrap()
-    } catch {
-      messageApi.error('Failed to delete step.')
+    } catch (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to delete step.'))
     }
   }
 
@@ -474,8 +479,8 @@ const StoryMapDetailPage: FC = () => {
         taskId,
         request: { title },
       }).unwrap()
-    } catch {
-      messageApi.error('Failed to rename task.')
+    } catch (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to rename task.'))
     }
   }
 
@@ -491,8 +496,10 @@ const StoryMapDetailPage: FC = () => {
         taskId,
         request: { description },
       }).unwrap()
-    } catch {
-      messageApi.error('Failed to update task description.')
+    } catch (error) {
+      messageApi.error(
+        apiErrorMessage(error, 'Failed to update task description.'),
+      )
     }
   }
 
@@ -504,8 +511,8 @@ const StoryMapDetailPage: FC = () => {
         storyMapKey: key,
         taskId,
       }).unwrap()
-    } catch {
-      messageApi.error('Failed to delete task.')
+    } catch (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to delete task.'))
     }
   }
 
@@ -534,8 +541,8 @@ const StoryMapDetailPage: FC = () => {
           newOrder: destinationCount,
         },
       }).unwrap()
-    } catch {
-      messageApi.error('Failed to move task.')
+    } catch (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to move task.'))
     }
   }
 
@@ -553,8 +560,10 @@ const StoryMapDetailPage: FC = () => {
         stepId,
         request: { personaIds: togglePersonaId(step.personaIds, personaId) },
       }).unwrap()
-    } catch {
-      messageApi.error('Failed to update step personas.')
+    } catch (error) {
+      messageApi.error(
+        apiErrorMessage(error, 'Failed to update step personas.'),
+      )
     }
   }
 
@@ -573,8 +582,10 @@ const StoryMapDetailPage: FC = () => {
         taskId,
         request: { personaIds: togglePersonaId(task.personaIds, personaId) },
       }).unwrap()
-    } catch {
-      messageApi.error('Failed to update task personas.')
+    } catch (error) {
+      messageApi.error(
+        apiErrorMessage(error, 'Failed to update task personas.'),
+      )
     }
   }
 

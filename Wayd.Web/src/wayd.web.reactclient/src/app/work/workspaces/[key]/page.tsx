@@ -9,14 +9,14 @@ import {
   useGetWorkItemsQuery,
   useGetWorkspaceQuery,
 } from '@/src/store/features/work-management/workspace-api'
-import { Spin } from 'antd'
+import { Button, Result, Spin } from 'antd'
 import { notFound } from 'next/navigation'
 import { Suspense, use, useEffect } from 'react'
 import WorkspaceDetailsLoading from './loading'
 import WorkspaceFacts from './_components/workspace-facts'
 import dynamic from 'next/dynamic'
 import { useMessage } from '@/src/components/contexts/messaging'
-import { apiErrorMessage } from '@/src/utils'
+import { apiErrorMessage, toApiResponseError } from '@/src/utils'
 
 const WorkItemsGrid = dynamic(
   () => import('@/src/components/common/work/work-items-grid'),
@@ -38,6 +38,7 @@ const WorkspaceDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     data: workspaceData,
     isLoading,
     error,
+    refetch,
   } = useGetWorkspaceQuery(workspaceKey)
 
   const workItemsQuery = useGetWorkItemsQuery(workspaceKey)
@@ -52,17 +53,25 @@ const WorkspaceDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     }
   }, [workItemsQuery.error, messageApi])
 
-  useEffect(() => {
-    if (error) {
-      messageApi.error(apiErrorMessage(error, 'Failed to load the workspace.'))
-    }
-  }, [error, messageApi])
-
   if (isLoading) {
     return <WorkspaceDetailsLoading />
   }
 
   if (!workspaceData) {
+    // Only a 404 means the workspace is not there; any other failure can be retried.
+    if (error && toApiResponseError(error)?.status !== 404) {
+      return (
+        <Result
+          status="error"
+          title="Failed to load the workspace"
+          extra={
+            <Button type="primary" onClick={() => refetch()}>
+              Retry
+            </Button>
+          }
+        />
+      )
+    }
     return notFound()
   }
 

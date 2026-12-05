@@ -21,6 +21,7 @@ import {
 } from '@/src/services/api/wayd.schemas'
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
+import { fromApi, unlessRefused } from '../from-api'
 import { projectActivityTags } from './ppm-activity-tags'
 
 /** The tag id of the caller's own open deliverables, across projects. */
@@ -60,29 +61,14 @@ const afterLinkChange = (projectId: string) => [
 export const projectDeliverablesApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getMyProjectDeliverables: builder.query<MyProjectDeliverableDto[], void>({
-      queryFn: async () => {
-        try {
-          const data = await projectsGetMyProjectDeliverables()
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: () => fromApi(() => projectsGetMyProjectDeliverables()),
       providesTags: () => [
         { type: QueryTags.ProjectDeliverable, id: MY_DELIVERABLES },
       ],
     }),
     getProjectDeliverables: builder.query<ProjectDeliverableDto[], string>({
-      queryFn: async (projectId) => {
-        try {
-          const data = await projectDeliverablesGetDeliverables(projectId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (projectId) =>
+        fromApi(() => projectDeliverablesGetDeliverables(projectId)),
       providesTags: (_result, _error, projectId) => [
         { type: QueryTags.ProjectDeliverable, id: projectId },
       ],
@@ -92,18 +78,10 @@ export const projectDeliverablesApi = apiSlice.injectEndpoints({
       StatusOptionDto[],
       ProjectDeliverableRef
     >({
-      queryFn: async ({ projectId, deliverableId }) => {
-        try {
-          const data = await projectDeliverablesGetStatusOptions(
-            projectId,
-            deliverableId,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ projectId, deliverableId }) =>
+        fromApi(() =>
+          projectDeliverablesGetStatusOptions(projectId, deliverableId),
+        ),
       providesTags: (_result, _error, { projectId }) => [
         { type: QueryTags.ProjectDeliverable, id: projectId },
       ],
@@ -113,18 +91,10 @@ export const projectDeliverablesApi = apiSlice.injectEndpoints({
       StatusTransitionDto[],
       ProjectDeliverableRef
     >({
-      queryFn: async ({ projectId, deliverableId }) => {
-        try {
-          const data = await projectDeliverablesGetStatusHistory(
-            projectId,
-            deliverableId,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ projectId, deliverableId }) =>
+        fromApi(() =>
+          projectDeliverablesGetStatusHistory(projectId, deliverableId),
+        ),
       providesTags: (_result, _error, { projectId }) => [
         { type: QueryTags.ProjectDeliverable, id: projectId },
       ],
@@ -134,41 +104,28 @@ export const projectDeliverablesApi = apiSlice.injectEndpoints({
       string,
       { projectId: string; request: CreateProjectDeliverableRequest }
     >({
-      queryFn: async ({ projectId, request }) => {
-        try {
-          const data = await projectDeliverablesCreateDeliverable(
-            projectId,
-            request,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (_result, _error, { projectId }) =>
+      queryFn: ({ projectId, request }) =>
+        fromApi(() => projectDeliverablesCreateDeliverable(projectId, request)),
+      invalidatesTags: unlessRefused((_result, { projectId }) =>
         afterChange(projectId),
+      ),
     }),
 
     updateProjectDeliverable: builder.mutation<
       null,
       ProjectDeliverableRef & { request: UpdateProjectDeliverableRequest }
     >({
-      queryFn: async ({ projectId, deliverableId, request }) => {
-        try {
-          await projectDeliverablesUpdateDeliverable(
+      queryFn: ({ projectId, deliverableId, request }) =>
+        fromApi(() =>
+          projectDeliverablesUpdateDeliverable(
             projectId,
             deliverableId,
             request,
-          )
-          return { data: null }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (_result, _error, { projectId }) =>
+          ),
+        ),
+      invalidatesTags: unlessRefused((_result, { projectId }) =>
         afterChange(projectId),
+      ),
     }),
 
     changeProjectDeliverableStatus: builder.mutation<
@@ -177,84 +134,61 @@ export const projectDeliverablesApi = apiSlice.injectEndpoints({
         request: ChangeProjectDeliverableStatusRequest
       }
     >({
-      queryFn: async ({ projectId, deliverableId, request }) => {
-        try {
-          await projectDeliverablesChangeStatus(
-            projectId,
-            deliverableId,
-            request,
-          )
-          return { data: null }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (_result, _error, { projectId }) =>
+      queryFn: ({ projectId, deliverableId, request }) =>
+        fromApi(() =>
+          projectDeliverablesChangeStatus(projectId, deliverableId, request),
+        ),
+      invalidatesTags: unlessRefused((_result, { projectId }) =>
         afterChange(projectId),
+      ),
     }),
 
     reorderProjectDeliverables: builder.mutation<
       null,
       { projectId: string; deliverableIds: string[]; expectedRevision: number }
     >({
-      queryFn: async ({ projectId, deliverableIds, expectedRevision }) => {
-        try {
-          await projectDeliverablesReorderDeliverables(projectId, {
+      queryFn: ({ projectId, deliverableIds, expectedRevision }) =>
+        fromApi(() =>
+          projectDeliverablesReorderDeliverables(projectId, {
             deliverableIds,
             expectedRevision,
-          })
-          return { data: null }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (_result, _error, { projectId }) =>
+          }),
+        ),
+      invalidatesTags: unlessRefused((_result, { projectId }) =>
         afterChange(projectId),
+      ),
     }),
 
     setProjectDeliverableTasks: builder.mutation<
       null,
       ProjectDeliverableRef & { taskIds: string[] }
     >({
-      queryFn: async ({ projectId, deliverableId, taskIds }) => {
-        try {
-          await projectDeliverablesSetDeliverableTasks(
-            projectId,
-            deliverableId,
-            { taskIds },
-          )
-          return { data: null }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (_result, _error, { projectId }) =>
+      queryFn: ({ projectId, deliverableId, taskIds }) =>
+        fromApi(() =>
+          projectDeliverablesSetDeliverableTasks(projectId, deliverableId, {
+            taskIds,
+          }),
+        ),
+      invalidatesTags: unlessRefused((_result, { projectId }) =>
         afterLinkChange(projectId),
+      ),
     }),
 
     deleteProjectDeliverable: builder.mutation<
       null,
       ProjectDeliverableRef & { expectedRevision: number }
     >({
-      queryFn: async ({ projectId, deliverableId, expectedRevision }) => {
-        try {
-          await projectDeliverablesDeleteDeliverable(projectId, deliverableId, {
+      queryFn: ({ projectId, deliverableId, expectedRevision }) =>
+        fromApi(() =>
+          projectDeliverablesDeleteDeliverable(projectId, deliverableId, {
             expectedRevision: expectedRevision,
-          })
-          return { data: null }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       // Deleting a deliverable unlinks the tasks that served it.
-      invalidatesTags: (_result, _error, { projectId }) => [
+      invalidatesTags: unlessRefused((_result, { projectId }) => [
         ...afterChange(projectId),
         ...afterLinkChange(projectId),
-      ],
+      ]),
     }),
   }),
 })

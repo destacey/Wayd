@@ -4,9 +4,8 @@ import { useMessage } from '@/src/components/contexts/messaging'
 import { useConfirmModal } from '@/src/hooks'
 import { ProjectDeliverableDto } from '@/src/services/api/wayd.schemas'
 import { useDeleteProjectDeliverableMutation } from '@/src/store/features/ppm/project-deliverables-api'
-import { toApiError } from '@/src/utils'
 import { Modal } from 'antd'
-import { deliverableErrorMessage } from './project-deliverable-errors'
+import { staleDeliverableMessage } from './project-deliverable-errors'
 
 export interface DeleteProjectDeliverableFormProps {
   projectId: string
@@ -41,12 +40,9 @@ const DeleteProjectDeliverableForm = ({
         messageApi.success('Deliverable deleted.')
         return true
       } catch (error) {
-        messageApi.error(
-          deliverableErrorMessage(
-            toApiError(error),
-            'Failed to delete the deliverable.',
-          ),
-        )
+        const stale = staleDeliverableMessage(error)
+        if (!stale) throw error
+        messageApi.error(stale)
         return false
       }
     },

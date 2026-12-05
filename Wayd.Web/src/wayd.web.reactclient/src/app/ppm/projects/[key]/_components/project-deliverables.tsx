@@ -6,7 +6,7 @@ import DeliverableProgress from '@/src/app/ppm/projects/_components/deliverable-
 import SetDeliverableTasksForm, {
   linkedTasks,
 } from '@/src/app/ppm/projects/_components/set-deliverable-tasks-form'
-import { deliverableErrorMessage } from '@/src/app/ppm/projects/_components/project-deliverable-errors'
+import { staleDeliverableMessage } from '@/src/app/ppm/projects/_components/project-deliverable-errors'
 import ProjectDeliverableForm from '@/src/app/ppm/projects/_components/project-deliverable-form'
 import {
   ListDetailLayout,
@@ -42,7 +42,7 @@ import {
 import { useGetProjectPlanTreeQuery } from '@/src/store/features/ppm/projects-api'
 import { useGetProjectIntakeRequestsQuery } from '@/src/store/features/demand-management/demand-management-api'
 import { requestHref } from '@/src/app/demand-management/_components/intake-requests-grid'
-import { toApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 import { formatCalendarDate } from '@/src/utils/calendar-date'
 import { Card, Flex, Switch, Tag, Typography } from 'antd'
 import type { ItemType } from 'antd/es/menu/interface'
@@ -254,10 +254,8 @@ const ProjectDeliverables = ({
       }).unwrap()
     } catch (error) {
       messageApi.error(
-        deliverableErrorMessage(
-          toApiError(error),
-          'Failed to reorder the deliverables.',
-        ),
+        staleDeliverableMessage(error) ??
+          apiErrorMessage(error, 'Failed to reorder the deliverables.'),
       )
       refetch()
     }

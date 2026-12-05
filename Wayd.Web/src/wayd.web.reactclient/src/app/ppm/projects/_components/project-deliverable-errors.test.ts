@@ -1,12 +1,21 @@
-import { deliverableErrorMessage } from './project-deliverable-errors'
+import type { ApiResponseError } from '@/src/services/api-fetch'
+import { staleDeliverableMessage } from './project-deliverable-errors'
 
-describe('deliverableErrorMessage', () => {
+const failed = (status: number, detail: string): ApiResponseError => ({
+  kind: 'api-response',
+  status,
+  url: '/api/ppm/projects/p-1/deliverables/d-1',
+  headers: {},
+  detail,
+})
+
+describe('staleDeliverableMessage', () => {
   it('says to reload when another change to the project saved first', () => {
     // Arrange
-    const error = { status: 409, detail: 'Revision mismatch.' }
+    const error = failed(409, 'Revision mismatch.')
 
     // Act
-    const message = deliverableErrorMessage(error, 'Failed.')
+    const message = staleDeliverableMessage(error)
 
     // Assert
     expect(message).toBe(
@@ -16,10 +25,10 @@ describe('deliverableErrorMessage', () => {
 
   it('says the deliverable is gone when it was not found', () => {
     // Arrange
-    const error = { status: 404, detail: 'Not found.' }
+    const error = failed(404, 'Not found.')
 
     // Act
-    const message = deliverableErrorMessage(error, 'Failed.')
+    const message = staleDeliverableMessage(error)
 
     // Assert
     expect(message).toBe(
@@ -27,25 +36,14 @@ describe('deliverableErrorMessage', () => {
     )
   })
 
-  it("repeats the server's detail for any other failure", () => {
+  it.each([400, 422, 500])('leaves a %i to the caller', (status) => {
     // Arrange
-    const error = { status: 400, detail: 'The project is closed.' }
+    const error = failed(status, 'The project is closed.')
 
     // Act
-    const message = deliverableErrorMessage(error, 'Failed.')
+    const message = staleDeliverableMessage(error)
 
     // Assert
-    expect(message).toBe('The project is closed.')
-  })
-
-  it('falls back when the server gave no detail', () => {
-    // Arrange
-    const error = { status: 500 }
-
-    // Act
-    const message = deliverableErrorMessage(error, 'Failed.')
-
-    // Assert
-    expect(message).toBe('Failed.')
+    expect(message).toBeUndefined()
   })
 })

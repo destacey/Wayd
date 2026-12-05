@@ -7,7 +7,6 @@ import {
   ProjectPlanNodeDto,
 } from '@/src/services/api/wayd.schemas'
 import { useSetProjectDeliverableTasksMutation } from '@/src/store/features/ppm/project-deliverables-api'
-import { toApiError } from '@/src/utils'
 import { Alert, Form, Modal, TreeSelect, Typography } from 'antd'
 import { useEffect } from 'react'
 
@@ -78,20 +77,13 @@ const SetDeliverableTasksForm = ({
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<SetDeliverableTasksFormValues>({
       onSubmit: async (values) => {
-        try {
-          await setDeliverableTasks({
-            projectId,
-            deliverableId: deliverable.id,
-            taskIds: values.taskIds ?? [],
-          }).unwrap()
-          messageApi.success('Linked tasks saved.')
-          return true
-        } catch (error) {
-          messageApi.error(
-            toApiError(error).detail ?? 'Failed to save the linked tasks.',
-          )
-          return false
-        }
+        await setDeliverableTasks({
+          projectId,
+          deliverableId: deliverable.id,
+          taskIds: values.taskIds ?? [],
+        }).unwrap()
+        messageApi.success('Linked tasks saved.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

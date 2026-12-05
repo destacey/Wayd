@@ -1,6 +1,5 @@
 'use client'
 
-import { isApiError } from '@/src/utils'
 import { useMessage } from '@/src/components/contexts/messaging'
 import { useConfirmModal } from '@/src/hooks'
 import {
@@ -35,24 +34,14 @@ const DeleteProjectTaskForm = ({
     onSubmit: async () => {
       if (!taskData) return false
 
-      try {
-        const response = await deleteProjectTaskMutation({
-          projectIdOrKey,
-          id: taskData.id,
-        })
+      const response = await deleteProjectTaskMutation({
+        projectIdOrKey,
+        id: taskData.id,
+      })
+      if (response.error) throw response.error
 
-        if (response.error) throw response.error
-
-        messageApi.success('Successfully deleted task.')
-        return true
-      } catch (error) {
-        console.log('delete task error', error)
-        messageApi.error(
-          (isApiError(error) ? error.detail : undefined) ??
-            'An unexpected error occurred while deleting the task.',
-        )
-        return false
-      }
+      messageApi.success('Successfully deleted task.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

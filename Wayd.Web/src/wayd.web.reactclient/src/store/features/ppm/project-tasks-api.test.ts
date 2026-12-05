@@ -1,4 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit'
+import type { ApiResponseError } from '@/src/services/api-fetch'
 import { JsonPatchOperationType } from '@/src/services/api/wayd.schemas'
 import { apiSlice } from '../apiSlice'
 import { projectTasksApi } from './project-tasks-api'
@@ -53,9 +54,15 @@ describe('projectTasksApi', () => {
       expect(patchProjectTask).toHaveBeenCalledWith('APOLLO', 't-1', operations)
     })
 
-    it('returns a validation failure as status and data, where the grid reads its errors', async () => {
+    it('returns what the client threw, where the grid reads its errors', async () => {
       // Arrange
-      const problem = { status: 422, errors: { Name: ['Name is required.'] } }
+      const problem: ApiResponseError = {
+        kind: 'api-response',
+        status: 422,
+        url: '/api/ppm/projects/APOLLO/tasks/t-1',
+        headers: {},
+        errors: { Name: ['Name is required.'] },
+      }
       patchProjectTask.mockRejectedValue(problem)
       const store = createStore()
 
@@ -63,13 +70,15 @@ describe('projectTasksApi', () => {
       const result = await store.dispatch(patch())
 
       // Assert
-      expect(result.error).toEqual({ status: 422, data: problem })
+      expect(result.error).toBe(problem)
     })
 
-    it('reports a network failure with a detail the grid can show', async () => {
+    it('returns a network failure as thrown', async () => {
       // Arrange
       // fetch rejects with a TypeError when it cannot reach the server.
-      patchProjectTask.mockRejectedValue(new TypeError('Network Error'))
+      const failure = new TypeError('Network Error')
+      patchProjectTask.mockRejectedValue(failure)
+      // The test store's serializability check warns about the TypeError.
       vi.spyOn(console, 'error').mockImplementation(() => {})
       const store = createStore()
 
@@ -77,28 +86,7 @@ describe('projectTasksApi', () => {
       const result = await store.dispatch(patch())
 
       // Assert
-      expect(result.error).toEqual({
-        status: 'FETCH_ERROR',
-        data: { detail: 'Network Error' },
-      })
-    })
-
-    it('reports an error the client raised before sending with its message', async () => {
-      // Arrange
-      patchProjectTask.mockRejectedValue(
-        new Error("The parameter 'id' must be defined."),
-      )
-      vi.spyOn(console, 'error').mockImplementation(() => {})
-      const store = createStore()
-
-      // Act
-      const result = await store.dispatch(patch())
-
-      // Assert
-      expect(result.error).toEqual({
-        status: 'FETCH_ERROR',
-        data: { detail: "The parameter 'id' must be defined." },
-      })
+      expect(result.error).toBe(failure)
     })
   })
 })

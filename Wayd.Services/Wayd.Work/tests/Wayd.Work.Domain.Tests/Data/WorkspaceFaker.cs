@@ -41,6 +41,12 @@ public static class WorkspaceFakerExtensions
         return faker;
     }
 
+    public static WorkspaceFaker WithOwnershipInfo(this WorkspaceFaker faker, OwnershipInfo ownershipInfo)
+    {
+        faker.RuleFor(x => x.OwnershipInfo, ownershipInfo);
+        return faker;
+    }
+
     public static WorkspaceFaker WithId(this WorkspaceFaker faker, Guid id)
     {
         faker.RuleFor(x => x.Id, id);

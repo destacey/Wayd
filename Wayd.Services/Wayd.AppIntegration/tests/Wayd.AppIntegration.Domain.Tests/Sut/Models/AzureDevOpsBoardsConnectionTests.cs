@@ -1,7 +1,8 @@
-﻿using FluentAssertions;
+using FluentAssertions;
 using Wayd.AppIntegration.Domain.Interfaces;
 using Wayd.AppIntegration.Domain.Models;
 using Wayd.Common.Domain.Events;
+using Wayd.Common.Domain.Events.AppIntegration;
 using Wayd.Common.Domain.Models;
 using Wayd.Tests.Shared;
 
@@ -373,5 +374,175 @@ public class AzureDevOpsBoardsConnectionTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public void TakeOverWorkspace_TakesTheWorkspaceFromEveryHolder()
+    {
+        // Arrange
+        var projectId = Guid.CreateVersion7();
+        var workspaceId = Guid.CreateVersion7();
+        var taker = CreateConnection("New", "system-id", Project(projectId));
+        var liveHolder = CreateConnection("Old", "system-id", Project(projectId, workspaceId));
+        var deletedHolder = CreateConnection("Older", "system-id", Project(projectId, workspaceId));
+        var eventsBefore = taker.DomainEvents.Count;
+
+        // Act
+        var result = taker.TakeOverWorkspace(projectId, workspaceId, "DATA", [liveHolder, deletedHolder], Actor, _dateTimeProvider.Now);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+
+        var takenState = taker.Configuration.Workspaces.Single().IntegrationState;
+        takenState.Should().NotBeNull();
+        takenState!.InternalId.Should().Be(workspaceId);
+        takenState.IsActive.Should().BeTrue();
+
+        liveHolder.Configuration.Workspaces.Single().HasIntegration.Should().BeFalse();
+        deletedHolder.Configuration.Workspaces.Single().HasIntegration.Should().BeFalse();
+
+        taker.DomainEvents.Should().HaveCount(eventsBefore + 1);
+        var takenOver = taker.DomainEvents.Last().Should().BeOfType<ConnectionWorkspaceTakenOverEvent>().Subject;
+        takenOver.Id.Should().Be(taker.Id);
+        takenOver.WorkspaceId.Should().Be(workspaceId);
+        takenOver.WorkspaceKey.Should().Be("DATA");
+        takenOver.WorkspaceExternalId.Should().Be(projectId);
+        takenOver.FromConnectionIds.Should().BeEquivalentTo([liveHolder.Id, deletedHolder.Id]);
+        takenOver.RelatedAggregates.Should().BeEquivalentTo([
+            new AggregateReference("Connection", liveHolder.Id),
+            new AggregateReference("Connection", deletedHolder.Id)]);
+    }
+
+    [Fact]
+    public void TakeOverWorkspace_WhenThePreviousHolderPausedIt_KeepsItPaused()
+    {
+        // Arrange
+        var projectId = Guid.CreateVersion7();
+        var workspaceId = Guid.CreateVersion7();
+        var taker = CreateConnection("New", "system-id", Project(projectId));
+        var pausedHolder = CreateConnection("Old", "system-id", Project(projectId, workspaceId, isActive: false));
+
+        // Act
+        var result = taker.TakeOverWorkspace(projectId, workspaceId, "DATA", [pausedHolder], Actor, _dateTimeProvider.Now);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        var takenState = taker.Configuration.Workspaces.Single().IntegrationState;
+        takenState!.InternalId.Should().Be(workspaceId);
+        takenState.IsActive.Should().BeFalse();
+    }
+
+    [Fact]
+    public void TakeOverWorkspace_WhenNoConnectionHoldsIt_SetsItUp()
+    {
+        // Arrange
+        var projectId = Guid.CreateVersion7();
+        var workspaceId = Guid.CreateVersion7();
+        var taker = CreateConnection("New", "system-id", Project(projectId));
+
+        // Act
+        var result = taker.TakeOverWorkspace(projectId, workspaceId, "DATA", [], Actor, _dateTimeProvider.Now);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        var takenState = taker.Configuration.Workspaces.Single().IntegrationState;
+        takenState!.InternalId.Should().Be(workspaceId);
+        takenState.IsActive.Should().BeTrue();
+        taker.DomainEvents.OfType<ConnectionWorkspaceTakenOverEvent>().Single().FromConnectionIds.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void TakeOverWorkspace_WhenAlreadySetUpHere_ShouldFail()
+    {
+        // Arrange
+        var projectId = Guid.CreateVersion7();
+        var workspaceId = Guid.CreateVersion7();
+        var taker = CreateConnection("New", "system-id", Project(projectId, workspaceId));
+        var eventsBefore = taker.DomainEvents.Count;
+
+        // Act
+        var result = taker.TakeOverWorkspace(projectId, workspaceId, "DATA", [], Actor, _dateTimeProvider.Now);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Contain("already set up");
+        taker.DomainEvents.Should().HaveCount(eventsBefore);
+    }
+
+    [Fact]
+    public void TakeOverWorkspace_WhenProjectNotListed_ShouldFail()
+    {
+        // Arrange
+        var taker = CreateConnection("New", "system-id");
+
+        // Act
+        var result = taker.TakeOverWorkspace(Guid.CreateVersion7(), Guid.CreateVersion7(), "DATA", [], Actor, _dateTimeProvider.Now);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+    }
+
+    [Fact]
+    public void TakeOverWorkspace_WhenAHolderReachesAnotherOrganization_ChangesNothing()
+    {
+        // Arrange
+        var projectId = Guid.CreateVersion7();
+        var workspaceId = Guid.CreateVersion7();
+        var taker = CreateConnection("New", "system-id", Project(projectId));
+        var sameOrganization = CreateConnection("Old", "system-id", Project(projectId, workspaceId));
+        var otherOrganization = CreateConnection("Other", "other-system-id", Project(projectId, workspaceId));
+
+        // Act
+        var result = taker.TakeOverWorkspace(projectId, workspaceId, "DATA", [sameOrganization, otherOrganization], Actor, _dateTimeProvider.Now);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Contain("another organization");
+        taker.Configuration.Workspaces.Single().HasIntegration.Should().BeFalse();
+        sameOrganization.Configuration.Workspaces.Single().HasIntegration.Should().BeTrue();
+        otherOrganization.Configuration.Workspaces.Single().HasIntegration.Should().BeTrue();
+    }
+
+    [Fact]
+    public void TakeOverWorkspace_WhenAHolderDoesNotHoldIt_ShouldFail()
+    {
+        // Arrange
+        var projectId = Guid.CreateVersion7();
+        var taker = CreateConnection("New", "system-id", Project(projectId));
+        var unrelated = CreateConnection("Old", "system-id", Project(projectId, Guid.CreateVersion7()));
+
+        // Act
+        var result = taker.TakeOverWorkspace(projectId, Guid.CreateVersion7(), "DATA", [unrelated], Actor, _dateTimeProvider.Now);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Contain("does not hold");
+        taker.Configuration.Workspaces.Single().HasIntegration.Should().BeFalse();
+    }
+
+    [Fact]
+    public void TakeOverWorkspace_FromItself_ShouldFail()
+    {
+        // Arrange
+        var projectId = Guid.CreateVersion7();
+        var taker = CreateConnection("New", "system-id", Project(projectId));
+
+        // Act
+        var result = taker.TakeOverWorkspace(projectId, Guid.CreateVersion7(), "DATA", [taker], Actor, _dateTimeProvider.Now);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+    }
+
+    private AzureDevOpsBoardsConnection CreateConnection(string name, string systemId, params AzureDevOpsBoardsWorkspace[] workspaces) =>
+        AzureDevOpsBoardsConnection.Create(name, null, systemId,
+            new AzureDevOpsBoardsConnectionConfiguration("TestOrg", "TestPAT", workspaces: [.. workspaces]), true, null, Actor, _dateTimeProvider.Now);
+
+    private static AzureDevOpsBoardsWorkspace Project(Guid projectId, Guid? workspaceId = null, bool isActive = true)
+    {
+        var workspace = AzureDevOpsBoardsWorkspace.Create(projectId, "Project", null, Guid.CreateVersion7());
+        if (workspaceId is not null)
+            workspace.AddIntegrationState(IntegrationState<Guid>.Create(workspaceId.Value, isActive));
+        return workspace;
     }
 }

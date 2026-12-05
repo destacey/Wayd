@@ -390,6 +390,71 @@ public sealed class AzureDevOpsBoardsConnection : Connection<AzureDevOpsBoardsCo
     }
 
     /// <summary>
+    /// Takes over the Wayd workspace that earlier connections to this organization synced for one of its projects,
+    /// taking it from every connection that still holds it so that no two connections ever hold one workspace. The
+    /// project syncs, or stays paused, as it did on the previous holder, and syncs when no connection held it; the
+    /// workspace's history watermark is on the workspace, so the next sync carries on from where the holder stopped.
+    /// </summary>
+    /// <param name="workspaceExternalId">The project, as this connection lists it.</param>
+    /// <param name="workspaceId">The Wayd workspace already integrated for the project.</param>
+    /// <param name="workspaceKey">The Wayd workspace's key, recorded so the Activity entry names it.</param>
+    /// <param name="holders">
+    /// Every other connection whose record names the workspace, deleted ones included, each of which gives it up.
+    /// </param>
+    public Result TakeOverWorkspace(Guid workspaceExternalId, Guid workspaceId, string workspaceKey, IReadOnlyCollection<AzureDevOpsBoardsConnection> holders, EventActor actor, Instant timestamp)
+    {
+        Guard.Against.Null(Configuration, nameof(Configuration));
+        Guard.Against.NullOrWhiteSpace(workspaceKey, nameof(workspaceKey));
+        Guard.Against.Null(holders, nameof(holders));
+
+        var workspace = Configuration.Workspaces.FirstOrDefault(w => w.ExternalId == workspaceExternalId);
+        if (workspace is null)
+            return Result.Failure($"Unable to find workspace with id {workspaceExternalId} in Azure DevOps connection with id {Id}.");
+
+        if (workspace.HasIntegration)
+            return Result.Failure($"Project {workspace.Name} is already set up on this connection.");
+
+        // Every holder is checked before any gives the workspace up, so a refusal changes nothing.
+        List<AzureDevOpsBoardsWorkspace> held = [];
+        foreach (var holder in holders)
+        {
+            if (holder.Id == Id)
+                return Result.Failure("A connection cannot take a workspace over from itself.");
+
+            // A project's id is unique across organizations, so a holder reaching another one is bad data.
+            if (!string.IsNullOrWhiteSpace(holder.SystemId)
+                && !string.Equals(holder.SystemId, SystemId, StringComparison.OrdinalIgnoreCase))
+                return Result.Failure($"The connection {holder.Name} reaches another organization and cannot hand over project {workspace.Name}.");
+
+            var holderWorkspaces = holder.Configuration.Workspaces
+                .Where(w => w.IntegrationState is not null && w.IntegrationState.InternalId == workspaceId)
+                .ToList();
+            if (holderWorkspaces.Count == 0)
+                return Result.Failure($"The connection {holder.Name} does not hold the workspace for project {workspace.Name}.");
+
+            held.AddRange(holderWorkspaces);
+        }
+
+        // A project paused on the previous connection stays paused, so taking it over changes only who syncs it.
+        var isActive = held.Count == 0 || held.Any(w => w.IntegrationIsActive);
+
+        foreach (var heldWorkspace in held)
+        {
+            var removeResult = heldWorkspace.RemoveIntegrationState();
+            if (removeResult.IsFailure)
+                return removeResult;
+        }
+
+        var addResult = workspace.AddIntegrationState(IntegrationState<Guid>.Create(workspaceId, isActive));
+        if (addResult.IsFailure)
+            return addResult;
+
+        AddDomainEvent(new ConnectionWorkspaceTakenOverEvent(Id, workspaceId, workspaceKey, workspaceExternalId, [.. holders.Select(h => h.Id).Distinct()], actor, timestamp));
+
+        return Result.Success();
+    }
+
+    /// <summary>
     /// Turns syncing on or off for a project that has been set up. Its Wayd workspace and work
     /// items are kept either way; turning it back on resumes from where it stopped.
     /// </summary>

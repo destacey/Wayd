@@ -1,4 +1,5 @@
 ﻿using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Moq;
 using Wayd.AppIntegration.Application.Connections.Commands.AzureDevOps;
@@ -7,6 +8,7 @@ using Wayd.AppIntegration.Domain.Models;
 using Wayd.Common.Domain.Events;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Application.Models;
+using Wayd.Common.Application.Requests.WorkManagement.Commands;
 using Wayd.Common.Domain.Models;
 using Wayd.Tests.Shared;
 
@@ -190,5 +192,25 @@ public class SyncAzureDevOpsConnectionConfigurationCommandHandlerTests
         // Assert
         result.IsSuccess.Should().BeTrue();
         connection.Configuration.WorkProcesses.Single().IntegrationState.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheConnectionChangedSinceItWasRead_FailsWithoutChangingWorkspaceProcesses()
+    {
+        // Arrange — a take over of one of its workspaces committed while this refresh ran
+        var connection = AzureDevOpsBoardsConnection.Create(
+            "Test Connection", null, "test-system-id", new AzureDevOpsBoardsConnectionConfiguration("TestOrg", "TestPAT"), true, null, EventActor.System, _clock.Now);
+        _db.AddAzureDevOpsBoardsConnection(connection);
+        _db.SaveChangesException = new DbUpdateConcurrencyException("The row version changed.");
+
+        var command = new SyncAzureDevOpsConnectionConfigurationCommand(connection.Id, [], [], [], []);
+
+        // Act
+        var result = await _sut.Handle(command, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Contain("changed while its projects were being refreshed");
+        _dispatcher.Verify(d => d.Send(It.IsAny<ChangeExternalWorkspaceWorkProcessCommand>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

@@ -22,6 +22,15 @@ public interface IAzureDevOpsInitManager : ISaga
     /// </summary>
     /// <returns>The Wayd workspace id.</returns>
     Task<Result<Guid>> InitWorkspaceIntegration(Guid connectionId, Guid workspaceExternalId, string workspaceKey, string workspaceName, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Has the connection take over the Wayd workspace an earlier connection to the same organization synced for
+    /// one of its projects, setting up the project's work process first when needed. The workspace keeps its id,
+    /// key and work items, and its next sync carries on from where the previous connection stopped. Fails when
+    /// the project has no managed workspace in Wayd, which is set up instead.
+    /// </summary>
+    /// <returns>The Wayd workspace id.</returns>
+    Task<Result<Guid>> TakeOverWorkspaceIntegration(Guid connectionId, Guid workspaceExternalId, CancellationToken cancellationToken);
 }
 
 /// <summary>A work process set up for a connection.</summary>

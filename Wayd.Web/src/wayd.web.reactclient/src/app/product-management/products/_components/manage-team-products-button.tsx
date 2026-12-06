@@ -26,7 +26,7 @@ const ManageTeamProductsButton = ({
   const { hasPermissionClaim } = useAuth()
   const canUpdate = hasPermissionClaim('Permissions.Products.Update')
 
-  const { data, isLoading } = useGetTeamProductsQuery(teamId, {
+  const { data } = useGetTeamProductsQuery(teamId, {
     skip: !canUpdate,
   })
 
@@ -34,7 +34,9 @@ const ManageTeamProductsButton = ({
 
   return (
     <>
-      <Button disabled={isLoading} onClick={() => setIsManaging(true)}>
+      {/* Saving replaces the team's links as a whole, so the dialog opens only
+          on the links it loaded: from an empty list a save would unlink them. */}
+      <Button disabled={!data} onClick={() => setIsManaging(true)}>
         Manage Products
       </Button>
 

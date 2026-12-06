@@ -30,16 +30,23 @@ const IncidentWorkItemsSection = ({
   const [managing, setManaging] = useState(false)
   const [replacing, setReplacing] = useState<WorkItemListDto | null>(null)
 
-  const { data, isLoading, refetch } = useGetIncidentWorkItemsQuery({
-    idOrKey,
-    incidentId,
-  })
+  const { data, isLoading, isFetching, isError, refetch } =
+    useGetIncidentWorkItemsQuery({
+      idOrKey,
+      incidentId,
+    })
+
+  // Both dialogs save the whole list of links, built from this query. Opened
+  // before it loads, while it reloads or after a reload fails, they would save
+  // a list that is empty or out of date and unlink work items.
+  const linksCurrent = !!data && !isFetching && !isError
 
   const getRowActions = canManage
     ? (workItem: WorkItemListDto): ItemType[] => [
         {
           key: 'change',
           label: 'Change linked work item',
+          disabled: !linksCurrent,
           onClick: () => setReplacing(workItem),
         },
       ]
@@ -59,6 +66,7 @@ const IncidentWorkItemsSection = ({
               type="text"
               icon={<FormOutlined />}
               title="Manage work items"
+              disabled={!linksCurrent}
               onClick={() => setManaging(true)}
             />
           ) : undefined

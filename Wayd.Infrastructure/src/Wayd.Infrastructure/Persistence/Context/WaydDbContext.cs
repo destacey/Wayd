@@ -16,6 +16,7 @@ using Wayd.Common.Domain.FeatureManagement;
 using Wayd.Common.Domain.Following;
 using Wayd.Common.Domain.Notifications;
 using Wayd.Common.Domain.Settings;
+using Wayd.Infrastructure.Auth.Bootstrap;
 using Wayd.Infrastructure.Common.Services;
 using Wayd.Links;
 using Wayd.Common.Domain.Links;
@@ -70,6 +71,7 @@ public class WaydDbContext : BaseDbContext, IAppIntegrationDbContext, IDemandMan
     public DbSet<UserIdentity> UserIdentities => Set<UserIdentity>();
     public DbSet<UserRefreshToken> UserRefreshTokens => Set<UserRefreshToken>();
     public DbSet<OAuthAuthorization> OAuthAuthorizations => Set<OAuthAuthorization>();
+    public DbSet<BootstrapToken> BootstrapTokens => Set<BootstrapToken>();
     public DbSet<SystemSettingsSection> SystemSettingsSections => Set<SystemSettingsSection>();
 
     #endregion Common

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Wayd.Common.Domain.Employees;
+using Wayd.Infrastructure.Auth.Bootstrap;
 using Wayd.Infrastructure.Persistence.Extensions;
 
 namespace Wayd.Infrastructure.Persistence.Configuration;
@@ -214,6 +215,28 @@ public class OAuthAuthorizationConfig : IEntityTypeConfiguration<OAuthAuthorizat
             .WithMany()
             .HasForeignKey(a => a.UserId)
             .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+/// <summary>Maps <see cref="BootstrapToken"/>: the generated first-run setup token, at most one row.</summary>
+public class BootstrapTokenConfig : IEntityTypeConfiguration<BootstrapToken>
+{
+    /// <inheritdoc />
+    public void Configure(EntityTypeBuilder<BootstrapToken> builder)
+    {
+        // The check keeps it to one row, so instances racing to issue a token collide on the key instead of each
+        // storing their own.
+        builder.ToTable("BootstrapTokens", SchemaNames.Identity, t =>
+            t.HasCheckConstraint("CK_BootstrapTokens_SingleRow", $"[Id] = {BootstrapToken.SingletonId}"));
+
+        builder.HasKey(t => t.Id);
+        builder.Property(t => t.Id).ValueGeneratedNever();
+
+        // Hex SHA-256 of a 256-bit random value.
+        builder.Property(t => t.TokenHash).HasMaxLength(64).IsFixedLength().IsRequired();
+
+        builder.Property(t => t.CreatedAt).IsRequired();
+        builder.Property(t => t.ExpiresAt).IsRequired();
     }
 }
 

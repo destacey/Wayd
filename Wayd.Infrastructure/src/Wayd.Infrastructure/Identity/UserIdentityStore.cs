@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NodaTime;
+using Wayd.Infrastructure.Auth.Bootstrap;
 using Wayd.Infrastructure.Persistence.Extensions;
 
 namespace Wayd.Infrastructure.Identity;
@@ -158,10 +159,19 @@ internal sealed class UserIdentityStore(WaydDbContext db, ILogger<UserIdentitySt
 
     public async Task ExecuteInTransaction(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default)
     {
+        if (_db.Database.CurrentTransaction is not null)
+        {
+            await action(cancellationToken);
+            return;
+        }
+
         await using var unitOfWork = await _db.BeginUnitOfWork(cancellationToken);
 
         await action(cancellationToken);
 
         await unitOfWork.CommitAsync(cancellationToken);
     }
+
+    public Task AcquireFirstRunSetupLock(CancellationToken cancellationToken = default) =>
+        FirstRunSetupLock.Acquire(_db.Database, cancellationToken);
 }

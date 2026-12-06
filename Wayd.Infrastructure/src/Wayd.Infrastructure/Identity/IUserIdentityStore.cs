@@ -73,5 +73,15 @@ public interface IUserIdentityStore : IScopedService
     /// Used to ensure that multi-step writes touching both <c>ApplicationUser</c>
     /// (via <c>UserManager</c>) and <c>UserIdentity</c> land atomically.
     /// </summary>
+    /// <remarks>
+    /// Inside a unit of work that is already open, the action joins it: that unit of work commits or rolls back,
+    /// and a throw only propagates to it.
+    /// </remarks>
     Task ExecuteInTransaction(Func<CancellationToken, Task> action, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Takes the first-run setup lock, held until the open transaction ends, so only one caller on any instance
+    /// decides at a time whether setup is still open. Must be called inside <see cref="ExecuteInTransaction"/>.
+    /// </summary>
+    Task AcquireFirstRunSetupLock(CancellationToken cancellationToken = default);
 }

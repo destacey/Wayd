@@ -17,12 +17,10 @@ namespace Wayd.Web.Api.Controllers.UserManagement;
 public class AuthController(
     ITokenService tokenService,
     IBootstrapTokenService bootstrapTokenService,
-    IUserService userService,
     ICurrentUser currentUser) : ControllerBase
 {
     private readonly ITokenService _tokenService = tokenService;
     private readonly IBootstrapTokenService _bootstrapTokenService = bootstrapTokenService;
-    private readonly IUserService _userService = userService;
     private readonly ICurrentUser _currentUser = currentUser;
 
     [AllowAnonymous]
@@ -144,19 +142,8 @@ public class AuthController(
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<ActionResult<TokenResponse>> Setup(SetupRequest request, CancellationToken cancellationToken)
     {
-        if (!_bootstrapTokenService.IsActive)
-            return Conflict(ProblemDetailsExtensions.ForConflict("Setup has already been completed.", HttpContext));
-
-        if (!_bootstrapTokenService.Validate(request.Token))
-            return BadRequest(ProblemDetailsExtensions.ForBadRequest("Invalid setup token.", HttpContext));
-
-        // Double-check that no users exist — prevents a race where two concurrent
-        // setup requests both pass the token check before one consumes it.
-        var userCount = await _userService.GetCountAsync(cancellationToken);
-        if (userCount > 0)
-            return Conflict(ProblemDetailsExtensions.ForConflict("Setup has already been completed.", HttpContext));
-
-        var createResult = await _userService.CreateFirstAdministrator(new CreateUserCommand
+        // A refused account leaves the token valid, so a weak password or a typo does not cost the operator a new one.
+        var setup = await _bootstrapTokenService.CompleteSetup(request.Token, new CreateUserCommand
         {
             FirstName = request.FirstName,
             LastName = request.LastName,
@@ -166,13 +153,13 @@ public class AuthController(
             MustChangePassword = false,
         }, cancellationToken);
 
-        if (createResult.IsFailure)
-            return BadRequest(createResult.ToBadRequestObject(HttpContext));
-
-        // Consume the token only after successful user creation so a failed
-        // attempt (e.g. validation error, duplicate email) doesn't force the
-        // operator to restart the application to get a new token.
-        _bootstrapTokenService.Consume();
+        // The setup page probes with an empty token: 409 tells it setup is over, 400 that it is still open.
+        if (setup.IsFailure)
+        {
+            return setup.Error.Reason == FirstRunSetupFailure.AlreadyCompleted
+                ? Conflict(ProblemDetailsExtensions.ForConflict(setup.Error.Message, HttpContext))
+                : BadRequest(ProblemDetailsExtensions.ForBadRequest(setup.Error.Message, HttpContext));
+        }
 
         var token = await _tokenService.GetTokenAsync(
             new LoginCommand(request.Email, request.Password),

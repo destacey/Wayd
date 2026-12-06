@@ -82,6 +82,11 @@ public interface IUserService : ITransientService
     /// Creates the first user and makes them an Admin, for first-run setup. Refused once any user exists. The
     /// grant is recorded as the system's, since nobody is signed in to make it.
     /// </summary>
+    /// <remarks>
+    /// Holds the first-run setup lock for its transaction, so concurrent calls from any instance create at most one
+    /// administrator. Called inside an open unit of work it joins it, and a failure leaves that unit of work to roll
+    /// back; otherwise it commits on its own.
+    /// </remarks>
     Task<Result<string>> CreateFirstAdministrator(CreateUserCommand command, CancellationToken cancellationToken);
 
     Task<Result<string>> CreateAsync(CreateUserCommand command, CancellationToken cancellationToken);

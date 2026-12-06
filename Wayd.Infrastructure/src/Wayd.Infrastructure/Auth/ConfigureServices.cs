@@ -16,8 +16,12 @@ internal static class ConfigureServices
 {
     internal static IServiceCollection AddAuth(this IServiceCollection services, IConfiguration config, IHostEnvironment environment)
     {
-        services.AddSingleton<BootstrapTokenService>();
-        services.AddSingleton<IBootstrapTokenService>(sp => sp.GetRequiredService<BootstrapTokenService>());
+        services.AddOptions<BootstrapSettings>()
+            .BindConfiguration(BootstrapSettings.SectionName)
+            .Validate(s => s.IsValid(), $"{BootstrapSettings.SectionName}:{nameof(BootstrapSettings.Token)} must be at least {BootstrapSettings.MinimumTokenLength} characters when set, and {BootstrapSettings.SectionName}:{nameof(BootstrapSettings.TokenLifetimeHours)} from 1 to 720.")
+            .ValidateOnStart();
+        services.AddScoped<BootstrapTokenService>();
+        services.AddScoped<IBootstrapTokenService>(sp => sp.GetRequiredService<BootstrapTokenService>());
 
         return services
             .AddCurrentUser()

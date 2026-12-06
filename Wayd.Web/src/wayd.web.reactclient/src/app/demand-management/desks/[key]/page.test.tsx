@@ -1,5 +1,8 @@
 import React, { Suspense } from 'react'
 import { act, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { notFound } from 'next/navigation'
+import { refused } from '@/src/services/api-response-error-test-utils'
 import IntakeDeskDetailsPage from './page'
 
 let mockSearchParams = new URLSearchParams()
@@ -78,12 +81,26 @@ vi.mock('@/src/components/common/discussions', () => ({
   DiscussionSettingsPanel: () => <div data-testid="discussion-settings" />,
 }))
 
+// Stands in for the skeleton, so a test can tell it from rendering nothing.
+vi.mock(import('./loading'), () => ({
+  default: () => <div>Loading the desk</div>,
+}))
+
 let mockDesk: any
+let mockDeskQuery: {
+  error?: unknown
+  isLoading?: boolean
+  isFetching?: boolean
+} = {}
+const mockRefetch = vi.fn()
 vi.mock('@/src/store/features/demand-management/demand-management-api', () => ({
   useGetIntakeDeskQuery: () => ({
     data: mockDesk,
     error: undefined,
-    refetch: vi.fn(),
+    isLoading: false,
+    isFetching: false,
+    ...mockDeskQuery,
+    refetch: mockRefetch,
   }),
   useGetIntakeDeskVisibilitiesQuery: () => ({ data: [] }),
   useGetIntakeRequestsQuery: () => ({
@@ -131,7 +148,10 @@ describe('IntakeDeskDetailsPage', () => {
   beforeEach(() => {
     mockSearchParams = new URLSearchParams()
     mockDesk = desk()
+    mockDeskQuery = {}
     mockPokerEnabled = false
+    vi.mocked(notFound).mockClear()
+    mockRefetch.mockClear()
   })
 
   describe('poker sessions', () => {
@@ -264,5 +284,117 @@ describe('IntakeDeskDetailsPage', () => {
     expect(
       await screen.findByText('Nobody works this desk'),
     ).toBeInTheDocument()
+  })
+
+  describe('loading', () => {
+    it.each([
+      ['a 500', refused({ status: 500, detail: 'NullReferenceException' })],
+      ['a network failure', new TypeError('Failed to fetch')],
+    ])('offers a retry for %s, without the server text', async (_case, error) => {
+      // Arrange
+      mockDesk = undefined
+      mockDeskQuery = { error }
+      await renderPage()
+
+      // Act
+      await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+      // Assert
+      expect(screen.getByText('Failed to load the desk')).toBeInTheDocument()
+      expect(screen.queryByText('NullReferenceException')).not.toBeInTheDocument()
+      expect(mockRefetch).toHaveBeenCalled()
+      expect(notFound).not.toHaveBeenCalled()
+    })
+
+    it('shows the loading skeleton, not the error, while a retry runs', async () => {
+      // Arrange — RTK Query reports loading again while retrying a load that
+      // never returned data, and keeps the error until it settles.
+      mockDesk = undefined
+      mockDeskQuery = {
+        error: refused({ status: 500 }),
+        isLoading: true,
+        isFetching: true,
+      }
+
+      // Act
+      await renderPage()
+
+      // Assert
+      expect(screen.getByText('Loading the desk')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+    })
+
+    it('shows not found for a 404', async () => {
+      // Arrange
+      mockDesk = undefined
+      mockDeskQuery = { error: refused({ status: 404 }) }
+
+      // Act
+      await renderPage()
+
+      // Assert
+      expect(notFound).toHaveBeenCalled()
+    })
+
+    it('offers a retry rather than the earlier copy when a refetch fails', async () => {
+      // Arrange — the member and settings dialogs save whole lists from the
+      // copy the page shows, so one opened on the copy from before the failure
+      // would undo what the refetch was for.
+      mockDeskQuery = { error: refused({ status: 500 }) }
+
+      // Act
+      await renderPage()
+
+      // Assert
+      expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
+      expect(screen.queryByText('IT')).not.toBeInTheDocument()
+    })
+
+    it('shows the loading skeleton while retrying a failed refetch', async () => {
+      // Arrange
+      mockDeskQuery = { error: refused({ status: 500 }), isFetching: true }
+
+      // Act
+      await renderPage()
+
+      // Assert
+      expect(screen.getByText('Loading the desk')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+    })
+  })
+
+  describe('dialogs that save a whole list', () => {
+    it.each([
+      ['members', 'Edit Members'],
+      ['members', 'Edit Triagers'],
+      ['settings', 'Edit Settings'],
+    ])('offers %s action %s on the desk as loaded', async (section, label) => {
+      // Arrange
+      mockDesk = desk({ canManage: true })
+      mockSearchParams = new URLSearchParams(`section=${section}`)
+
+      // Act
+      await renderPage()
+
+      // Assert
+      expect(await screen.findByRole('button', { name: label })).toBeEnabled()
+    })
+
+    it.each([
+      ['members', 'Edit Members'],
+      ['members', 'Edit Triagers'],
+      ['settings', 'Edit Settings'],
+    ])('withholds %s action %s while the desk reloads', async (section, label) => {
+      // Arrange
+      mockDesk = desk({ canManage: true })
+      mockDeskQuery = { isFetching: true }
+      mockSearchParams = new URLSearchParams(`section=${section}`)
+
+      // Act
+      await renderPage()
+
+      // Assert
+      expect(await screen.findByRole('button', { name: label })).toBeDisabled()
+    })
   })
 })

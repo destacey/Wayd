@@ -64,7 +64,7 @@ In the new connection's **Projects** section, a project that already has a Wayd 
 
 Taking over moves the workspace to the new connection, removing it from every other connection that lists it, deleted ones included. The workspace keeps its id, key and work items, and the next sync reads only what changed since the previous connection's last sync. A project the previous connection had paused stays paused. If the project changed process in Azure DevOps while no connection was syncing it, Wayd sets up the new process and moves the workspace onto it first.
 
-A workspace an admin released to Wayd is no longer synced by any connection: it can be neither taken over nor set up again.
+A workspace an admin [released to Wayd](../../user-guide/work-management/work-items.mdx#releasing-a-workspace) is owned and synced by no connection; its project shows **Adopt** in place of **Take Over**. Adopting (`POST /api/app-integrations/connections/azure-devops/{id}/workspaces/{workspaceExternalId}/adopt`) records the connection's organization and project on the workspace, makes it managed again, and links it as a take over does. The next iteration sync adopts the project's released iterations by their Azure DevOps id rather than creating new ones, and never deletes an owned iteration the project no longer returns. Releasing a workspace (`POST /api/work/workspaces/{id}/release`) is refused while any connection that is not deleted lists the project, paused ones included.
 
 ## How it works
 

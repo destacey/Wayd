@@ -611,7 +611,7 @@ Deactivating a team or team of teams also ends people's [allocations](#allocatio
 
 ## Employee Detail Page
 
-Each employee's detail page has a section rail like a team's, and a details panel with the person's Email, Additional Emails, Employee Number, Employee Type, Hire Date (with their tenure) and Office Location, and under **Relationships** their **Manager** and **Direct Reports**. Their job title and department appear beneath the name.
+Each employee's detail page has a section rail like a team's, and a details panel with the person's Email, Additional Emails, Employee Number, Employee Type, Hire Date (with their tenure), Office Location and [Ownership](#synced-and-wayd-owned-employees) (with the people system that manages a synced employee, or the **Access End Date** of one Wayd owns), and under **Relationships** their **Manager** and **Direct Reports**. Their job title and department appear beneath the name.
 
 - **Overview** — Tiles for **Teams**, **Assigned Work Items**, their average **Cycle Time** over the last 90 days and **Direct Reports**, each left out when it would read zero except Teams, then a list of their teams with their roles and a list of their direct reports
 - **Teams** — Every team the employee is a member of, with columns for Team, Type and Roles, and with **Team Capacity Management** turned on an **Allocation** column with the share of their time that team has today. Team names link to their respective detail pages
@@ -677,6 +677,14 @@ Every employee is either **managed** by a people sync or **owned** by Wayd:
 If the people system later sends someone who matches an owned employee on the key its connection matches on (**Match Employees By**: employee number or email), the sync takes that employee over: it becomes managed, keeps its history, and its access end date is cleared, since the people system now decides when access ends. A match on the other key alone is never enough; the sync skips the record and reports it on the run, so the employee can be given the matching key first.
 
 Employees that existed before ownership was introduced were treated as managed by the people connection active at the time, and as owned where none was active.
+
+### Releasing and activating employees
+
+A managed employee can be **released** to Wayd, for someone the people system will stop sending who should keep access for a while. Open the employee and choose **Release to Wayd** from its actions (`Permissions.Employees.Update`), then pick the access end date, today or later. The employee becomes owned, so a people sync no longer changes or deactivates it, and its access ends on that date. Releasing does not change whether the employee is active. If the people system still sends the person, its next sync takes the employee back, as it would any owned employee that matches.
+
+An inactive owned employee can be given access again with **Activate**, from the same actions menu (`Permissions.Employees.Update`). Activating asks for the access end date, today or later in the system time zone: the current one is offered while it is still ahead, and most inactive owned employees need a later one, since their access ended when it passed. A managed employee has no Activate action: its people system decides whether it is active. A linked user follows within the hour, through the **Employee Access End** job.
+
+The employee's **Activity** records who released or activated it.
 
 ## Business Rules
 

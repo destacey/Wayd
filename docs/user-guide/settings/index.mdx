@@ -485,7 +485,7 @@ When data is synchronized from an external system, the objects created in Wayd h
 - **Owned** — The object is managed within Wayd.
 - **Managed** — The object is owned by an external system and is **read-only** in Wayd. Changes must be made in the source system and will be reflected in Wayd on the next sync.
 
-Workspaces, work processes, workflows and work items are only ever created by a sync, so in practice they are managed.
+Workspaces, work processes, workflows and work items are only ever created by a sync, so they start managed. A workspace and its project's sprints become owned when an admin [releases](../work-management/work-items.mdx#releasing-a-workspace) it, and an employee when an admin [releases](../organizations/index.mdx#releasing-and-activating-employees) it.
 
 Managed objects can still be associated or linked to owned items. For example, a [work item](../work-management/work-items.mdx#work-items) synced from Azure DevOps (managed in Wayd) can be linked to a team [objective](../planning/planning-intervals.mdx#objectives) owned by Wayd.
 
@@ -552,7 +552,7 @@ The Azure DevOps Boards connector enables one-way synchronization of work data f
 
 **Setting it up:** after creating the connection, open its **Projects** section and click **Refresh Projects** to load the organization's projects. Click **Set Up** on each project to sync — Wayd sets up the project's process with it when needed — then map its teams under **Team Mappings**. Every sync refreshes the project list and each synced project's process before it runs.
 
-**Replacing a connection:** delete the old connection, create the new one, and refresh its projects. A project an earlier connection synced shows **Take Over** instead of **Set Up**, with the workspace it already has and the connection that held it. Taking it over links the new connection to that workspace and removes it from the previous connection in one step. The workspace keeps its key and its work items, and the next sync picks up where the previous connection stopped rather than reading all of the project's history again. A deleted connection's workspaces stay **Managed** and read-only until a connection takes them over. A project the previous connection had paused stays paused, and a workspace released to Wayd can be neither taken over nor set up again. The connection's **Activity**, and the previous connection's, record the take over.
+**Replacing a connection:** delete the old connection, create the new one, and refresh its projects. A project an earlier connection synced shows **Take Over** instead of **Set Up**, with the workspace it already has and the connection that held it. Taking it over links the new connection to that workspace and removes it from the previous connection in one step. The workspace keeps its key and its work items, and the next sync picks up where the previous connection stopped rather than reading all of the project's history again. A deleted connection's workspaces stay **Managed** and read-only until a connection takes them over. A project the previous connection had paused stays paused. A project whose workspace was [released to Wayd](../work-management/work-items.mdx#releasing-a-workspace) shows **Adopt** instead: adopting links the connection to that workspace, makes it managed again with the same key and work items, and the next sync takes back its project's sprints. The connection's **Activity**, and the previous connection's, record the take over.
 
 **Business rules:**
 - Each Azure DevOps organization can only be linked by one connection

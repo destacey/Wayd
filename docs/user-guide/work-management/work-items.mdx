@@ -50,6 +50,12 @@ The workspace detail page shows the workspace's name and key, with an **Inactive
 
 A workspace synced from an outside system links to it: the icon beside its name opens the project there, and each work item's icon opens the item. Wayd builds these links from the outside system's address, so nothing needs setting up, and a renamed organization's links follow it on the next connection save. A workspace released to Wayd keeps its links.
 
+### Releasing a workspace
+
+A synced workspace can be **released** to Wayd when its project leaves the outside system for good, so the workspace stays in Wayd as Wayd's own. Open the workspace and choose **Release to Wayd** from its actions (`Permissions.Workspaces.Update`). The workspace becomes **Owned**, and so do the sprints and iterations of its project; its key and links stay as they are. Its work items are not released: they stay synced records, read-only in Wayd, and no sync changes them until the workspace is adopted. A workspace can be released only once no connection syncs it: Wayd refuses while a connection still lists its project, even a paused one, and names that connection. Delete the connection first; a deleted connection no longer counts.
+
+Releasing is a deliberate step and can be undone. A connection to the same project shows the released workspace with **Adopt** in its [Projects](../settings/index.mdx#connections) list; adopting it makes the workspace managed again under that connection, with the same id and key, and its next sync takes its sprints back. That sync writes each sprint from Azure DevOps again, so a change made to one in Wayd while the workspace was released is overwritten.
+
 ## Work Items
 
 A **Work Item** is the fundamental unit of work in Wayd. It represents any piece of work that needs to be tracked — tasks, bugs, user stories, features, epics, or any other type defined by the [work process](./work-configuration.mdx#work-processes).

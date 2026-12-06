@@ -19,7 +19,7 @@ Most of this area is a copy of the systems teams already track work in (Azure De
 
 | Synced from the source system | Recorded in Wayd, through these tools |
 | --- | --- |
-| Workspaces (one per Azure DevOps project) and their work items: title, type, status, parent, team, sprint, assignee, estimates and dependency links | A Portfolio-tier work item's project (`Workspaces_UpdateWorkItemProject`) |
+| Workspaces (one per Azure DevOps project) and their work items: title, type, status, parent, team, sprint, assignee, estimates and dependency links | A Portfolio-tier work item's project (`Workspaces_UpdateWorkItemProject`); releasing a workspace no connection syncs any more (`Workspaces_Release`) |
 | Sprints: name, planned start and end, and team | When the team actually started and completed a sprint, its team days off and its sprint type |
 | Work processes, the work types in them, and each type's workflow and its statuses | A work type's level and description, the work type levels and their order, whether a work process is active, and each status's description (in Status Workflows settings, not through these tools) |
 
@@ -29,7 +29,7 @@ Each tool takes a specific identifier; its parameter description says which. The
 
 | Record | Identifiers | Watch for |
 | --- | --- | --- |
-| Workspace | UUID `id`, or `key` (2–20 uppercase letters and digits, starting with a letter: `CORE`) | `idOrKey` takes either. `Workspaces_UpdateWorkItemProject` takes the UUID `id` only. |
+| Workspace | UUID `id`, or `key` (2–20 uppercase letters and digits, starting with a letter: `CORE`) | `idOrKey` takes either. `Workspaces_UpdateWorkItemProject` and `Workspaces_Release` take the UUID `id` only. |
 | Work item | `key` (`CORE-123`: the workspace key, then the item's id in the source system), and a UUID `id` | Work item tools take the workspace as `idOrKey` — the key's prefix works — plus `workItemKey`. Only `Workspaces_UpdateWorkItemProject` takes the UUID (`workItemId`); read it from `Workspaces_GetWorkItem`. |
 | Sprint | UUID `id`, or integer `key` | Read tools' `idOrKey` takes either. `Sprints_Start`, `Sprints_Complete`, `Sprints_Reopen`, `Sprints_SetTeamDaysOff`, `Sprints_SetSprintType` and `Sprints_CorrectActualDates` take the UUID. `Sprints_GetPlanningIntervals` takes the integer `key` only. |
 | Team | UUID `id` | `Sprints_GetSprints` filters by `teamId`. Resolve a team name with `Teams_GetTeams` (see the `wayd-teams` skill). |
@@ -63,6 +63,10 @@ Each tool takes a specific identifier; its parameter description says which. The
 - Work items beneath it that have no project of their own inherit the change — say so when confirming.
 - It takes the workspace's UUID `id` and the work item's UUID twice, as `workItemId` in the path and in the body, which must match. A work item that is not in that workspace is not found. It needs the `Permissions.Projects.ManageProjectWorkItems` permission.
 - To link or unlink several work items to one project at once, use the `wayd-ppm` skill's `Projects_AddWorkItems` and `Projects_RemoveWorkItems`.
+
+## Releasing a workspace
+
+`Workspaces_Release` hands a `Managed` workspace to Wayd, with the synced sprints and iterations of its project, so no sync writes them any more. It is for a workspace whose Azure DevOps connection is gone for good; it is refused while any connection still syncs the workspace, a paused one included, and the user deletes that connection first. Nothing else changes: the workspace keeps its key, work items and `sourceLink`, and Wayd still has no tool that edits them. An admin can later adopt it from a connection to the same project in Settings, which hands it back to the sync with the same key. It takes the workspace's UUID `id`; confirm the workspace with the user before calling.
 
 ## Sprints
 

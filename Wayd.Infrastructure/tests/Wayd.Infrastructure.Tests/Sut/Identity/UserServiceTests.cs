@@ -187,6 +187,66 @@ public class UserServiceTests
         _mockUserManager.Verify(x => x.AddToRoleAsync(It.IsAny<ApplicationUser>(), It.IsAny<string>()), Times.Never);
     }
 
+    [Fact]
+    public async Task CreateFirstAdministrator_TakesTheSetupLock_BeforeCheckingForUsers()
+    {
+        // Arrange — checked first, another instance could create its administrator between the check and the lock.
+        var steps = new List<string>();
+        _mockUserIdentityStore.Setup(s => s.AcquireFirstRunSetupLock(It.IsAny<CancellationToken>()))
+            .Callback(() => steps.Add("lock"))
+            .Returns(Task.CompletedTask);
+        _mockUserManager.Setup(x => x.Users)
+            .Callback(() => steps.Add("users"))
+            .Returns(new[] { CreateUser() }.AsQueryable().BuildMockDbSet().Object);
+        var sut = CreateSut();
+
+        // Act
+        await sut.CreateFirstAdministrator(new CreateUserCommand
+        {
+            FirstName = "First",
+            LastName = "Admin",
+            Email = "first@example.com",
+            LoginProvider = LoginProviders.Wayd,
+            Password = "Password123!",
+        }, TestContext.Current.CancellationToken);
+
+        // Assert
+        steps.Should().Equal("lock", "users");
+        _mockUserIdentityStore.Verify(s => s.ExecuteInTransaction(It.IsAny<Func<CancellationToken, Task>>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task CreateFirstAdministrator_Throws_WithoutDeletingTheUser_WhenAdminCannotBeGranted()
+    {
+        // Arrange — the throw rolls the transaction back, which takes the account with it.
+        _mockCurrentUser.Setup(x => x.GetUserId()).Returns((string?)null);
+        ApplicationUser? created = null;
+        _mockUserManager.Setup(x => x.Users).Returns(Array.Empty<ApplicationUser>().AsQueryable().BuildMockDbSet().Object);
+        _mockUserManager.Setup(x => x.CreateAsync(It.IsAny<ApplicationUser>(), "Password123!"))
+            .Callback<ApplicationUser, string>((user, _) => created = user)
+            .ReturnsAsync(IdentityResult.Success);
+        _mockUserManager.Setup(x => x.AddToRolesAsync(It.IsAny<ApplicationUser>(), It.IsAny<IEnumerable<string>>())).ReturnsAsync(IdentityResult.Success);
+        _mockUserManager.Setup(x => x.FindByIdAsync(It.Is<string>(id => id != CallerId))).ReturnsAsync(() => created);
+        _mockUserManager.Setup(x => x.GetRolesAsync(It.Is<ApplicationUser>(u => u != _caller))).ReturnsAsync([]);
+        _mockUserManager.Setup(x => x.AddToRoleAsync(It.IsAny<ApplicationUser>(), ApplicationRoles.Admin))
+            .ReturnsAsync(IdentityResult.Failed(new IdentityError { Description = "Role store unavailable." }));
+        var sut = CreateSut();
+
+        // Act
+        var act = () => sut.CreateFirstAdministrator(new CreateUserCommand
+        {
+            FirstName = "First",
+            LastName = "Admin",
+            Email = "first@example.com",
+            LoginProvider = LoginProviders.Wayd,
+            Password = "Password123!",
+        }, TestContext.Current.CancellationToken);
+
+        // Assert
+        await act.Should().ThrowAsync<InternalServerException>();
+        _mockUserManager.Verify(x => x.DeleteAsync(It.IsAny<ApplicationUser>()), Times.Never);
+    }
+
     #endregion
 
     #region CreateAsync

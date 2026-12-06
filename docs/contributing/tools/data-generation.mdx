@@ -129,8 +129,10 @@ an account. So the loop back to a working token is:
    [Sign-ins and roles](#sign-ins-and-roles) — so after this you can sign in as any of the generated
    people as well.
 
-Every step has an HTTP endpoint, so the whole loop can be scripted — the bootstrap token is the only value
-that has to come out of the log, and it lasts for the lifetime of that process only.
+Every step has an HTTP endpoint, so the whole loop can be scripted. The bootstrap token is the only value
+that has to come out of the log, and it is printed once and accepted for 24 hours. A script can skip the log
+altogether by setting `Bootstrap__Token` on the API to a value it chooses; see
+[First-Run Setup → Choosing the token](../first-run-setup.mdx#choosing-the-token).
 :::
 
 ## Recipes

@@ -212,14 +212,14 @@ public static class ConfigureServices
     }
 
     /// <summary>
-    /// Must be called after <see cref="InitializeDatabases"/>.
-    /// Generates and logs a one-time setup token when no users exist.
+    /// Must be called after <see cref="InitializeDatabases"/>. When no users exist and no setup token is configured,
+    /// issues and logs one unless a valid one is already stored; once a user exists, removes any stored token.
     /// </summary>
     public static async Task RunBootstrapCheck(this IServiceProvider services, CancellationToken cancellationToken = default)
     {
-        var tokenService = services.GetRequiredService<Wayd.Infrastructure.Auth.Bootstrap.BootstrapTokenService>();
-        var logger = services.GetRequiredService<ILogger<Wayd.Infrastructure.Auth.Bootstrap.BootstrapTokenService>>();
-        await Wayd.Infrastructure.Auth.Bootstrap.BootstrapService.RunAsync(services, tokenService, logger, cancellationToken);
+        using var scope = services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<Wayd.Infrastructure.Auth.Bootstrap.BootstrapTokenService>()
+            .PrepareFirstRunSetup(cancellationToken);
     }
 
     public static IApplicationBuilder UseInfrastructure(this IApplicationBuilder builder, IConfiguration config) =>

@@ -7,9 +7,11 @@ audience: [developer, operator]
 
 # First-Run Setup
 
-When Wayd starts with an empty database it generates a one-time **bootstrap token** and prints it to the application log. This token lets you create the first administrator account without any pre-existing credentials — solving the chicken-and-egg problem of needing an admin to configure identity providers.
+When Wayd starts with an empty database it generates a **setup token** and prints it to the application log once. The token lets you create the first administrator account without any pre-existing credentials — solving the chicken-and-egg problem of needing an admin to configure identity providers.
 
-Once an admin account exists the token is invalidated and the setup page returns 404.
+The token is shared by every instance of the API: it is stored in the database, as a hash only, so the setup request can reach any instance behind a load balancer, and a restart or a scale from zero keeps it. It is accepted for 24 hours. Once an admin account exists the token is deleted and the setup page returns 404.
+
+For an automated install, you can choose the token yourself instead; see [Choosing the token](#choosing-the-token).
 
 ## Step 1 — Start the application
 
@@ -25,14 +27,14 @@ Run Wayd using any of the [standard options](./installation.mdx#run-the-applicat
  UI:    <your-app-url>/setup
  API:   POST /api/auth/setup
 
- Token: <bootstrap-token>
+ Token: <setup-token>
 
- This token is valid for the lifetime of this process only.
- Restart the application to generate a new token.
+ Every instance accepts this token until <expiry>.
+ It is shown only here and is not shown again.
 ============================================================
 ```
 
-Copy the token value — you will need it in the next step.
+Copy the token value — you will need it in the next step. With several instances, only the one that issued the token prints it; the others log that setup is waiting and when the token expires.
 
 ## Step 2 — Complete setup
 
@@ -57,8 +59,8 @@ With your admin account you can now:
 - **Add an identity provider** — Settings → Access → Identity Providers. Lets your team log in via Microsoft Entra ID or another OIDC provider. See [Configuration → Identity providers](./configuration.mdx#identity-providers-db-managed).
 - **Invite users** — Settings → Access → Users → Create User.
 
-:::tip[Token expired?]
-The bootstrap token lives only in memory. If you restart the application before completing setup, a new token is generated and printed again.
+:::tip[Token expired or lost?]
+Only the token's hash is kept, so it cannot be printed again. Once it expires, a new one is printed to the log the next time the application starts or someone tries to complete setup — opening the setup page is enough. Until it expires, no new one is issued. To end the wait, set your own token (see [Choosing the token](#choosing-the-token)) and restart.
 :::
 
 :::note[API alternative]
@@ -78,6 +80,23 @@ curl -X POST <api-url>/api/auth/setup \
 
 A successful response returns a Wayd JWT + refresh token identical to a normal login response.
 :::
+
+## Choosing the token
+
+An automated install (Terraform, Helm, a pipeline) can supply the token rather than read it from a log. Set `Bootstrap__Token` (`Bootstrap:Token` in `appsettings.json`) to a secret of at least 32 characters, the same on every instance:
+
+```bash
+Bootstrap__Token=$(openssl rand -base64 32)
+```
+
+Surrounding whitespace, such as the newline a secret file ends with, is ignored. With it set, Wayd generates no token, stores nothing and logs no token; setup accepts that value until the first admin exists, after which it is refused like any other. Keep it in your secret store, and remove it once setup is done.
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `Bootstrap__Token` | unset | A setup token you choose. At least 32 characters. |
+| `Bootstrap__TokenLifetimeHours` | `24` | How long a generated token is accepted, from 1 to 720. Ignored when `Bootstrap__Token` is set. |
+
+The application refuses to start if either is out of range.
 
 ## Step 4 — Verify security headers (deployed environments)
 

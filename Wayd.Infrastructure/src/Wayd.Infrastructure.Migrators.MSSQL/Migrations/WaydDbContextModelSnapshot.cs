@@ -3484,6 +3484,31 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
                     b.ToTable("AuditTrails", "Auditing");
                 });
 
+            modelBuilder.Entity("Wayd.Infrastructure.Auth.Bootstrap.BootstrapToken", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nchar(64)")
+                        .IsFixedLength();
+
+                    b.HasKey("Id");
+
+                    b.ToTable("BootstrapTokens", "Identity", t =>
+                        {
+                            t.HasCheckConstraint("CK_BootstrapTokens_SingleRow", "[Id] = 1");
+                        });
+                });
+
             modelBuilder.Entity("Wayd.Infrastructure.Identity.ApplicationRole", b =>
                 {
                     b.Property<string>("Id")

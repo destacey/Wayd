@@ -955,27 +955,41 @@ internal partial class UserService
 
     public async Task<Result<string>> CreateFirstAdministrator(CreateUserCommand command, CancellationToken cancellationToken)
     {
-        // Nobody is signed in yet, so nobody could be allowed to grant Admin; an empty user table is the authority,
-        // as it is when the first sign-in through an identity provider is made the administrator.
-        if (await _userManager.Users.AnyAsync(cancellationToken))
-            return Result.Failure<string>("Setup has already been completed.");
-
-        var created = await CreateAsync(command with { RoleNames = [] }, cancellationToken);
-        if (created.IsFailure)
-            return created;
-
-        var user = await _userManager.FindByIdAsync(created.Value)
-            ?? throw new InternalServerException("The first administrator was not found after being created.");
-        var granted = await AddToRoleRecorded(user, ApplicationRoles.Admin, await GetRoleIdsByName(cancellationToken), EventActor.System);
-        if (!granted.Succeeded)
+        var outcome = Result.Failure<string>("Setup has already been completed.");
+        try
         {
-            // Left in place, a user without Admin would make every retry refused as setup already done.
-            await _userManager.DeleteAsync(user);
-            throw new InternalServerException("The first administrator could not be made an Admin.");
+            await _userIdentityStore.ExecuteInTransaction(async ct =>
+            {
+                // Without the lock, two instances could each find no user and each create an administrator.
+                await _userIdentityStore.AcquireFirstRunSetupLock(ct);
+
+                // Nobody is signed in yet, so nobody could be allowed to grant Admin; an empty user table is the
+                // authority, as it is when the first sign-in through an identity provider is made the administrator.
+                if (await _userManager.Users.AnyAsync(ct))
+                    return;
+
+                outcome = await CreateAsync(command with { RoleNames = [] }, ct);
+                if (outcome.IsFailure)
+                    throw new UserCreationRollbackException();
+
+                var user = await _userManager.FindByIdAsync(outcome.Value)
+                    ?? throw new InternalServerException("The first administrator was not found after being created.");
+
+                // Committed without Admin, the account would make every retry refused as setup already done.
+                var granted = await AddToRoleRecorded(user, ApplicationRoles.Admin, await GetRoleIdsByName(ct), EventActor.System);
+                if (!granted.Succeeded)
+                    throw new InternalServerException("The first administrator could not be made an Admin.");
+            }, cancellationToken);
+        }
+        catch (UserCreationRollbackException)
+        {
+            // The outcome holds why the account was refused; the throw only unwound the transaction.
         }
 
-        _logger.LogInformation("User {UserId} created as the first administrator.", user.Id);
-        return created;
+        if (outcome.IsSuccess)
+            _logger.LogInformation("User {UserId} created as the first administrator.", outcome.Value);
+
+        return outcome;
     }
 
     public async Task UpdateAsync(UpdateUserCommand command, string userId)

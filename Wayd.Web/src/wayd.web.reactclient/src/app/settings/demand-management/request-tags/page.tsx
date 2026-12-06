@@ -45,6 +45,7 @@ const RequestTagsPage = () => {
   const {
     data: categories,
     isLoading,
+    isFetching,
     error,
     refetch,
   } = useGetIntakeRequestTagCategoriesQuery({ includeInactive: true })
@@ -178,7 +179,9 @@ const RequestTagsPage = () => {
         persistStateKey="settings-intake-request-tag-categories"
         csvFileName="intake-request-tag-categories"
         getRowId={(category: IntakeRequestTagCategoryDto) => category.id}
-        onRowReorder={onRowReorder}
+        // The order sent is the whole list as shown, so not while it reloads or
+        // after a failed reload: it would undo an order saved in between.
+        onRowReorder={isFetching || error ? undefined : onRowReorder}
       />
 
       {dialogs}

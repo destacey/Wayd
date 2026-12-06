@@ -4,7 +4,11 @@ import type { RowReorderEvent } from '@/src/components/common/wayd-grid'
 import type { IntakeChannelDto } from '@/src/services/api/wayd.schemas'
 import IntakeChannelsPage from './page'
 
-let mockChannels: { data?: IntakeChannelDto[]; error?: unknown }
+let mockChannels: {
+  data?: IntakeChannelDto[]
+  error?: unknown
+  isFetching?: boolean
+}
 const mockError = vi.fn()
 const mockReorder = vi.fn()
 let mockOnRowReorder:
@@ -145,5 +149,33 @@ describe('IntakeChannelsPage', () => {
     })
     expect(mockError).toHaveBeenCalledWith(toast)
     expect(mockError).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers reordering on a list that has loaded', () => {
+    // Arrange
+    mockChannels = { data: [channel('c-1'), channel('c-2')] }
+
+    // Act
+    render(<IntakeChannelsPage />)
+
+    // Assert
+    expect(mockOnRowReorder).toBeDefined()
+  })
+
+  it.each([
+    ['while the list reloads', { data: [channel('c-1')], isFetching: true }],
+    [
+      'after a reload failed',
+      { data: [channel('c-1')], error: refused({ status: 500 }) },
+    ],
+  ])('offers no reordering %s', (_case, state) => {
+    // Arrange
+    mockChannels = state
+
+    // Act
+    render(<IntakeChannelsPage />)
+
+    // Assert
+    expect(mockOnRowReorder).toBeUndefined()
   })
 })

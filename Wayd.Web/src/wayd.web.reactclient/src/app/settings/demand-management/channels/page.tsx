@@ -40,6 +40,7 @@ const IntakeChannelsPage = () => {
   const {
     data: channels,
     isLoading,
+    isFetching,
     error,
     refetch,
   } = useGetIntakeChannelsQuery({ includeArchived: true })
@@ -135,7 +136,9 @@ const IntakeChannelsPage = () => {
         persistStateKey="settings-intake-channels"
         csvFileName="intake-channels"
         getRowId={(channel: IntakeChannelDto) => channel.id}
-        onRowReorder={onRowReorder}
+        // The order sent is the whole list as shown, so not while it reloads or
+        // after a failed reload: it would undo an order saved in between.
+        onRowReorder={isFetching || error ? undefined : onRowReorder}
       />
 
       {dialogs}

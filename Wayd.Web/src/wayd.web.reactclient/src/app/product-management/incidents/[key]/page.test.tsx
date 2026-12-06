@@ -52,11 +52,15 @@ vi.mock(import('antd'), async (importOriginal) => {
   }
 })
 
-vi.mock('next/navigation', () => ({
-  notFound: vi.fn(),
+vi.mock(import('next/navigation'), () => ({
+  notFound: vi.fn() as unknown as typeof import('next/navigation').notFound,
   usePathname: () => '/product-management/incidents/1',
-  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useRouter: (() => ({
+    replace: vi.fn(),
+    push: vi.fn(),
+  })) as unknown as typeof import('next/navigation').useRouter,
+  useSearchParams: (() =>
+    new URLSearchParams()) as unknown as typeof import('next/navigation').useSearchParams,
 }))
 
 vi.mock(import('@/src/components/common'), async (importOriginal) => {
@@ -88,22 +92,24 @@ vi.mock(import('@/src/components/common'), async (importOriginal) => {
   }
 })
 
-vi.mock('@/src/components/common/follow-button', () => ({
+vi.mock(import('@/src/components/common/follow-button'), () => ({
   default: () => null,
 }))
 
 vi.mock(
-  '@/src/app/product-management/incidents/_components/incident-facts',
+  import('@/src/app/product-management/incidents/_components/incident-facts'),
   () => ({
-    default: () => null,
+    default: (() =>
+      null) as unknown as typeof import('@/src/app/product-management/incidents/_components/incident-facts').default,
   }),
 )
 
-vi.mock('@/src/components/contexts/auth', () => ({
-  default: () => ({
+// Only what the page reads; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), () => ({
+  default: (() => ({
     hasPermissionClaim: () => true,
     user: undefined,
-  }),
+  })) as unknown as typeof import('@/src/components/contexts/auth').default,
 }))
 
 const mockError = vi.fn()
@@ -137,9 +143,11 @@ vi.mock(import('@/src/hooks'), async (importOriginal) => ({
   useDocumentTitle: vi.fn(),
 }))
 
-vi.mock('@/src/components/hoc', () => ({
-  authorizePage: (Component: ComponentType) => Component,
-  requireFeatureFlag: (Component: ComponentType) => Component,
+vi.mock(import('@/src/components/hoc'), () => ({
+  authorizePage: ((Component: ComponentType) =>
+    Component) as unknown as typeof import('@/src/components/hoc').authorizePage,
+  requireFeatureFlag: ((Component: ComponentType) =>
+    Component) as unknown as typeof import('@/src/components/hoc').requireFeatureFlag,
 }))
 
 interface IncidentQueryState {
@@ -153,47 +161,64 @@ let mockIncidentQuery: IncidentQueryState = { data: incident }
 const mockRefetch = vi.fn()
 const mockUpdateDetails = vi.fn()
 
-vi.mock(import('@/src/store/features/product-management/incidents-api'), () => ({
-  useGetIncidentQuery: (() => ({
-    isLoading: false,
-    isFetching: false,
-    ...mockIncidentQuery,
-    refetch: mockRefetch,
-  })) as unknown as typeof import('@/src/store/features/product-management/incidents-api').useGetIncidentQuery,
-  useUpdateIncidentDetailsMutation: (() => [
-    mockUpdateDetails,
-    { isLoading: false },
-  ]) as unknown as typeof import('@/src/store/features/product-management/incidents-api').useUpdateIncidentDetailsMutation,
-  useApplyIncidentWorkflowActionMutation: () => [
-    vi.fn(),
-    { isLoading: false },
-  ],
-  useGetIncidentWorkflowActionsQuery: () => ({
-    data: [{ action: IncidentWorkflowAction.BeginResponding }],
-    isError: false,
-    isLoading: false,
-  }),
-  useGetIncidentStatusWorkflowQuery: () => ({ data: undefined }),
-}) as unknown as typeof import('@/src/store/features/product-management/incidents-api'))
-
-vi.mock('@/src/store/features/product-management/products-api', () => ({
-  useGetProductsQuery: () => ({ data: [] }),
-}))
-
-vi.mock('@/src/store/features/product-management/releases-api', () => ({
-  useGetReleasesQuery: () => ({ data: [] }),
-}))
-
 vi.mock(
-  '@/src/store/features/product-management/incident-severity-sets-api',
-  () => ({
-    useGetIncidentSeveritySetsQuery: () => ({ data: [] }),
-  }),
+  import('@/src/store/features/product-management/incidents-api'),
+  () =>
+    ({
+      useGetIncidentQuery: (() => ({
+        isLoading: false,
+        isFetching: false,
+        ...mockIncidentQuery,
+        refetch: mockRefetch,
+      })) as unknown as typeof import('@/src/store/features/product-management/incidents-api').useGetIncidentQuery,
+      useUpdateIncidentDetailsMutation: (() => [
+        mockUpdateDetails,
+        { isLoading: false },
+      ]) as unknown as typeof import('@/src/store/features/product-management/incidents-api').useUpdateIncidentDetailsMutation,
+      useApplyIncidentWorkflowActionMutation: () => [
+        vi.fn(),
+        { isLoading: false },
+      ],
+      useGetIncidentWorkflowActionsQuery: () => ({
+        data: [{ action: IncidentWorkflowAction.BeginResponding }],
+        isError: false,
+        isLoading: false,
+      }),
+      useGetIncidentStatusWorkflowQuery: () => ({ data: undefined }),
+    }) as unknown as typeof import('@/src/store/features/product-management/incidents-api'),
 )
 
-vi.mock('@/src/store/features/organizations/employee-api', () => ({
-  useGetEmployeesQuery: () => ({ data: [] }),
-}))
+vi.mock(
+  import('@/src/store/features/product-management/products-api'),
+  () =>
+    ({
+      useGetProductsQuery: () => ({ data: [] }),
+    }) as unknown as typeof import('@/src/store/features/product-management/products-api'),
+)
+
+vi.mock(
+  import('@/src/store/features/product-management/releases-api'),
+  () =>
+    ({
+      useGetReleasesQuery: () => ({ data: [] }),
+    }) as unknown as typeof import('@/src/store/features/product-management/releases-api'),
+)
+
+vi.mock(
+  import('@/src/store/features/product-management/incident-severity-sets-api'),
+  () =>
+    ({
+      useGetIncidentSeveritySetsQuery: () => ({ data: [] }),
+    }) as unknown as typeof import('@/src/store/features/product-management/incident-severity-sets-api'),
+)
+
+vi.mock(
+  import('@/src/store/features/organizations/employee-api'),
+  () =>
+    ({
+      useGetEmployeesQuery: () => ({ data: [] }),
+    }) as unknown as typeof import('@/src/store/features/organizations/employee-api'),
+)
 
 const renderPage = () =>
   act(async () => {
@@ -246,7 +271,9 @@ describe('IncidentDetailsPage loading', () => {
 
     // Assert
     expect(screen.getByText('Loading the incident')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Retry' }),
+    ).not.toBeInTheDocument()
   })
 
   it('shows not found for a 404', async () => {

@@ -112,9 +112,9 @@ public class ConnectionsController(IDispatcher dispatcher) : ControllerBase
 
         // Queued rather than awaited: one identity can own tens of thousands of work items, and an
         // admin picking a name from a dropdown must not wait on the repoint.
-        var decision = result.Value;
+        var identity = result.Value;
         jobService.Enqueue(() => jobManager.RunRepointWorkItemAttribution(
-            decision.ExternalId, decision.EmployeeId, CancellationToken.None));
+            identity.Connector, identity.ExternalId, CancellationToken.None));
 
         return NoContent();
     }

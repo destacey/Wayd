@@ -9,9 +9,9 @@ import EditIntakeDeskTriagersForm from './edit-intake-desk-triagers-form'
 
 const mockError = vi.fn()
 
-// Only the permission check the hook makes; the rest of the auth context is unused.
 const mockHasPermissionClaim = vi.fn(() => true)
 
+// Only the permission check the hook makes; the rest of the auth context is unused.
 vi.mock(import('@/src/components/contexts/auth'), async (importOriginal) => ({
   ...(await importOriginal()),
   ...({

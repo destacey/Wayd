@@ -7,7 +7,6 @@ import {
   WithdrawReleasePackageRequest,
 } from '@/src/services/api/wayd.schemas'
 import { useWithdrawReleasePackageMutation } from '@/src/store/features/product-management/release-packages-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Form, Input, Modal } from 'antd'
 
 const { Item } = Form
@@ -40,34 +39,19 @@ const WithdrawReleasePackageForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<WithdrawReleasePackageFormValues>({
-      onSubmit: async (values: WithdrawReleasePackageFormValues, form) => {
-        try {
-          const request = {
-            reason: values.reason,
-          } as WithdrawReleasePackageRequest
+      onSubmit: async (values: WithdrawReleasePackageFormValues) => {
+        const request = {
+          reason: values.reason,
+        } as WithdrawReleasePackageRequest
 
-          const response = await withdrawPackage({
-            id: releasePackage.id,
-            cacheKey: releasePackage.key,
-            request,
-          })
-          if (response.error) throw response.error
+        await withdrawPackage({
+          id: releasePackage.id,
+          cacheKey: releasePackage.key,
+          request,
+        }).unwrap()
 
-          messageApi.success('Package withdrawn.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while withdrawing the package. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Package withdrawn.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

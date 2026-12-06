@@ -7,12 +7,7 @@ import {
   ReleasePackageDto,
 } from '@/src/services/api/wayd.schemas'
 import { useCorrectReleasePackageDatesMutation } from '@/src/store/features/product-management/release-packages-api'
-import {
-  toFormErrors,
-  isApiError,
-  parseCalendarDate,
-  type ApiError,
-} from '@/src/utils'
+import { parseCalendarDate } from '@/src/utils'
 import { Alert, DatePicker, Flex, Form, Modal } from 'antd'
 import dayjs, { Dayjs } from 'dayjs'
 import { toCalendarDate } from '@/src/utils/calendar-date'
@@ -53,37 +48,22 @@ const CorrectReleasePackageDatesForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<CorrectReleasePackageDatesFormValues>({
-      onSubmit: async (values: CorrectReleasePackageDatesFormValues, form) => {
-        try {
-          // Both values are sent, so an empty target date is cleared rather than left alone.
-          const request = {
-            targetDate: values.targetDate
-              ? toCalendarDate(values.targetDate)
-              : undefined,
-            releasedAt: values.releasedAt?.toDate(),
-          } as CorrectReleasePackageDatesRequest
+      onSubmit: async (values: CorrectReleasePackageDatesFormValues) => {
+        // Both values are sent, so an empty target date is cleared rather than left alone.
+        const request = {
+          targetDate: values.targetDate
+            ? toCalendarDate(values.targetDate)
+            : undefined,
+          releasedAt: values.releasedAt?.toDate(),
+        } as CorrectReleasePackageDatesRequest
 
-          const response = await correctDates({
-            id: releasePackage.id,
-            request,
-          })
-          if (response.error) throw response.error
+        await correctDates({
+          id: releasePackage.id,
+          request,
+        }).unwrap()
 
-          messageApi.success('Package dates corrected successfully.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while correcting the package dates. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Package dates corrected successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

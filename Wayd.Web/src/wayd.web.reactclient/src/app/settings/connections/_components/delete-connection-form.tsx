@@ -26,20 +26,9 @@ const DeleteConnectionForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const response = await deleteConnectionMutation(connection.id)
-        if (response.error) {
-          throw response.error
-        }
-        messageApi.success(`Successfully deleted ${connectorName} connection.`)
-        return true
-      } catch (error) {
-        messageApi.error(
-          `An unexpected error occurred while deleting the ${connectorName} connection.`,
-        )
-        console.log(error)
-        return false
-      }
+      await deleteConnectionMutation(connection.id).unwrap()
+      messageApi.success(`Successfully deleted ${connectorName} connection.`)
+      return true
     },
     onComplete: onFormSave,
     onCancel: onFormCancel,

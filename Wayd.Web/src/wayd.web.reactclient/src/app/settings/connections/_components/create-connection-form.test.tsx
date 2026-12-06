@@ -1,124 +1,166 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ConnectorType } from '@/src/types/connectors'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 import CreateConnectionForm, {
   buildCreateRequest,
   CreateConnectionFormValues,
   getDiscriminator,
 } from './create-connection-form'
-import type { UseModalFormOptions } from '@/src/hooks'
 
 const mockCreate = vi.fn()
 const mockVerify = vi.fn()
-const mockMessage = { error: vi.fn(), success: vi.fn() }
+const mockTestConfig = vi.fn()
+const mockError = vi.fn()
+const mockSuccess = vi.fn()
+const mockHasPermissionClaim = vi.fn((_: string) => true)
 
-vi.mock('@/src/components/contexts/auth', () => ({
-  default: () => ({ hasPermissionClaim: () => true, hasClaim: () => true }),
+// Only the permission checks the hook and the setup guide make.
+vi.mock(import('@/src/components/contexts/auth'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...({
+    default: () => ({
+      hasPermissionClaim: mockHasPermissionClaim,
+      hasClaim: () => true,
+    }),
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/components/contexts/auth'), unknown>
+  > as unknown as Partial<typeof import('@/src/components/contexts/auth')>),
 }))
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => mockMessage,
-}))
-
-vi.mock('@/src/components/common/markdown', () => ({
-  MarkdownEditor: () => null,
-}))
-
-// Form.useWatch does not refire after typing under jsdom, so validity stays false and the
-// footer buttons never enable. Keep the form instance real and submit through validateFields.
-vi.mock(import('@/src/hooks'), async () => {
-  const { Form } = await vi.importActual<typeof import('antd')>('antd')
-  return {
-    useModalForm: <TValues,>({ onSubmit }: UseModalFormOptions<TValues>) => {
-      const [form] = Form.useForm<TValues>()
-      return {
-        form,
-        isOpen: true,
-        isValid: true,
-        isSaving: false,
-        handleOk: async () => {
-          const values = await form.validateFields()
-          await onSubmit(values, form)
-        },
-        handleCancel: vi.fn(),
-      }
-    },
-    // WaydGrid in the Teams setup guide reads this tuple. The mock replaces the whole module.
-    useRemainingHeight: () => [vi.fn(), 600],
-  }
-})
-
-vi.mock('@/src/store/features/app-integration/connections-api', () => ({
-  useCreateConnectionMutation: () => [mockCreate],
-  useVerifyTeamsConnectionMutation: () => [mockVerify],
-  useGetConnectorsQuery: () => ({
-    data: [
-      {
-        id: 5,
-        name: 'Microsoft Teams',
-        description: 'Teams',
-        capabilities: [{ name: 'Communication', category: 'Communication' }],
-      },
-    ],
-    isLoading: false,
+// Only the toasts the form shows.
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMessage: () => ({ error: mockError, success: mockSuccess }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/components/contexts/messaging'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/components/contexts/messaging')
+    >),
   }),
-  useGetConnectionsQuery: () => ({ data: [], isLoading: false }),
+)
+
+// The description editor, which jsdom cannot run.
+vi.mock(import('@/src/components/common/markdown'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...({
+    MarkdownEditor: () => null,
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/components/common/markdown'), unknown>
+  > as unknown as Partial<typeof import('@/src/components/common/markdown')>),
 }))
+
+// The real useModalForm, reporting the form valid because jsdom never refires useWatch.
+vi.mock(import('@/src/hooks'), async (importOriginal) =>
+  (await import('@/src/hooks/use-modal-form-test-utils')).alwaysValidModalForm(
+    importOriginal,
+  ),
+)
+
+// The create and verify calls, and the connector types the selector offers.
+vi.mock(
+  import('@/src/store/features/app-integration/connections-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useCreateConnectionMutation: () => [mockCreate],
+      useVerifyTeamsConnectionMutation: () => [mockVerify],
+      useGetConnectorsQuery: () => ({
+        data: [
+          {
+            id: ConnectorType.AzureDevOps,
+            name: 'Azure DevOps',
+            description: 'Boards',
+            capabilities: [{ name: 'Work Items', category: 'Work Management' }],
+          },
+          {
+            id: ConnectorType.Teams,
+            name: 'Microsoft Teams',
+            description: 'Teams',
+            capabilities: [
+              { name: 'Communication', category: 'Communication' },
+            ],
+          },
+        ],
+        isLoading: false,
+      }),
+      useGetConnectionsQuery: () => ({ data: [], isLoading: false }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/app-integration/connections-api'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/app-integration/connections-api')
+    >),
+  }),
+)
+
+// The Azure DevOps section's Test Configuration call, which these tests never make.
+vi.mock(
+  import('@/src/store/features/app-integration/azdo-integration-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useTestAzdoConfigurationMutation: () => [mockTestConfig],
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/app-integration/azdo-integration-api'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/app-integration/azdo-integration-api')
+    >),
+  }),
+)
+
+const FAKE_PAT = 'FAKE-PAT-NOT-REAL'
+const FAKE_SECRET = 'FAKE-SECRET-NOT-REAL'
+
+const resolves = (value: unknown = null) => ({
+  unwrap: () => Promise.resolve(value),
+})
+const rejects = (error: unknown) => ({ unwrap: () => Promise.reject(error) })
 
 describe('create-connection-form helpers', () => {
   describe('getDiscriminator', () => {
-    it('should return "azure-devops" for AzureDevOps connector', () => {
-      expect(getDiscriminator(ConnectorType.AzureDevOps)).toBe('azure-devops')
-    })
+    it.each([
+      [ConnectorType.AzureDevOps, 'azure-devops'],
+      [ConnectorType.AzureOpenAI, 'azure-openai'],
+      [ConnectorType.Entra, 'entra'],
+      [ConnectorType.Workday, 'workday'],
+      [ConnectorType.Teams, 'teams'],
+    ])(
+      'gives connector %s the discriminator the API expects',
+      (connector, expected) => {
+        // Arrange — the JsonDerivedType names on the API's create requests.
 
-    it('should return "azure-openai" for AzureOpenAI connector', () => {
-      expect(getDiscriminator(ConnectorType.AzureOpenAI)).toBe('azure-openai')
-    })
+        // Act
+        const discriminator = getDiscriminator(connector)
 
-    it('should return "entra" for Entra connector', () => {
-      expect(getDiscriminator(ConnectorType.Entra)).toBe('entra')
-    })
+        // Assert
+        expect(discriminator).toBe(expected)
+      },
+    )
 
-    it('should return "workday" for Workday connector', () => {
-      expect(getDiscriminator(ConnectorType.Workday)).toBe('workday')
-    })
+    it('throws for a connector type with no discriminator', () => {
+      // Arrange — a silent fallback would send a request the API cannot read.
+      const unknown = 999 as ConnectorType
 
-    it('should handle all ConnectorType enum values', () => {
-      // Verify we have a discriminator for every enum value
-      const connectorTypes = Object.values(ConnectorType).filter(
-        (v) => typeof v === 'number',
-      ) as ConnectorType[]
+      // Act
+      const act = () => getDiscriminator(unknown)
 
-      connectorTypes.forEach((type) => {
-        const discriminator = getDiscriminator(type)
-        expect(discriminator).toBeTruthy()
-        expect(typeof discriminator).toBe('string')
-      })
-    })
-
-    it('should return valid discriminator strings matching backend expectations', () => {
-      // These discriminators must match the JsonDerivedType attributes in the backend
-      const validDiscriminators = [
-        'azure-devops',
-        'azure-openai',
-        'entra',
-        'workday',
-        'teams',
-      ]
-
-      Object.values(ConnectorType)
-        .filter((v) => typeof v === 'number')
-        .forEach((type) => {
-          const discriminator = getDiscriminator(type as ConnectorType)
-          expect(validDiscriminators).toContain(discriminator)
-        })
-    })
-
-    it('should throw for a connector type with no discriminator', () => {
-      // A silent fallback would submit a request the backend cannot deserialize
-      expect(() => getDiscriminator(999 as ConnectorType)).toThrow(
-        /No request discriminator is registered/,
-      )
+      // Assert
+      expect(act).toThrow(/No request discriminator is registered/)
     })
   })
 
@@ -126,7 +168,7 @@ describe('create-connection-form helpers', () => {
     const azdoValues: CreateConnectionFormValues = {
       name: 'Acme Boards',
       organization: 'acme-org',
-      personalAccessToken: 'acme-token',
+      personalAccessToken: FAKE_PAT,
     }
 
     it('builds a request for Azure DevOps, whose connector type is 0', () => {
@@ -188,96 +230,254 @@ describe('create-connection-form helpers', () => {
   })
 })
 
-const openVerifiedTeamsForm = async () => {
-  render(<CreateConnectionForm onFormCreate={vi.fn()} onFormCancel={vi.fn()} />)
+const onFormCreate = vi.fn()
+
+const renderForm = async () =>
+  await act(async () =>
+    render(
+      <CreateConnectionForm
+        onFormCreate={onFormCreate}
+        onFormCancel={vi.fn()}
+      />,
+    ),
+  )
+
+const fillAzdoForm = async () => {
+  await renderForm()
+  await userEvent.click(screen.getByRole('heading', { name: 'Azure DevOps' }))
+  await userEvent.type(screen.getByLabelText('Name'), 'Acme Boards')
+  await userEvent.type(screen.getByLabelText('Organization'), 'acme-org')
+  await userEvent.type(screen.getByLabelText('Personal Access Token'), FAKE_PAT)
+}
+
+const fillTeamsForm = async () => {
+  await renderForm()
   await userEvent.click(
     screen.getByRole('heading', { name: 'Microsoft Teams' }),
   )
   await userEvent.type(screen.getByLabelText('Name'), 'Ops Teams')
   await userEvent.type(screen.getByLabelText('Tenant ID'), 'tenant-1')
   await userEvent.type(screen.getByLabelText('Client ID'), 'client-1')
-  await userEvent.type(screen.getByLabelText('Client Secret'), 'secret-1')
+  await userEvent.type(screen.getByLabelText('Client Secret'), FAKE_SECRET)
+}
+
+const openVerifiedTeamsForm = async () => {
+  await fillTeamsForm()
   await userEvent.click(screen.getByRole('button', { name: 'Verify' }))
   expect(
     await screen.findByRole('button', { name: 'Create' }),
   ).toBeInTheDocument()
 }
 
-describe('CreateConnectionForm Teams verification', () => {
+/** Every argument any toast was shown with, as one string. */
+const toastText = () =>
+  JSON.stringify([...mockError.mock.calls, ...mockSuccess.mock.calls])
+
+describe('CreateConnectionForm', () => {
   beforeEach(() => {
-    mockCreate.mockReset().mockResolvedValue({})
-    mockVerify.mockReset().mockResolvedValue({})
-    mockMessage.error.mockReset()
-    mockMessage.success.mockReset()
+    vi.clearAllMocks()
+    mockHasPermissionClaim.mockReturnValue(true)
+    mockCreate.mockReturnValue(resolves('c-1'))
+    mockVerify.mockReturnValue(resolves())
   })
 
-  it('creates the connection without calling verify again', async () => {
-    // Arrange
-    await openVerifiedTeamsForm()
+  describe('saving', () => {
+    it('creates the connection and closes', async () => {
+      // Arrange
+      await fillAzdoForm()
 
-    // Act
-    await userEvent.click(screen.getByRole('button', { name: 'Create' }))
+      // Act
+      await userEvent.click(screen.getByRole('button', { name: 'Create' }))
 
-    // Assert
-    await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1))
-    expect(mockVerify).toHaveBeenCalledTimes(1)
-    expect(mockCreate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        $type: 'teams',
-        name: 'Ops Teams',
-        tenantId: 'tenant-1',
-        clientId: 'client-1',
-        clientSecret: 'secret-1',
-      }),
-    )
-  })
+      // Assert
+      expect(mockCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          $type: 'azure-devops',
+          organization: 'acme-org',
+          personalAccessToken: FAKE_PAT,
+        }),
+      )
+      expect(onFormCreate).toHaveBeenCalledTimes(1)
+    })
 
-  it('returns to Verify when a credential changes after verification', async () => {
-    // Arrange
-    await openVerifiedTeamsForm()
+    it('marks the field a 422 names and stays open', async () => {
+      // Arrange
+      mockCreate.mockReturnValue(
+        rejects(
+          refused({
+            status: 422,
+            errors: { Organization: ['The organization is not valid.'] },
+          }),
+        ),
+      )
+      await fillAzdoForm()
 
-    // Act
-    await userEvent.type(screen.getByLabelText('Client Secret'), 'x')
+      // Act
+      await userEvent.click(screen.getByRole('button', { name: 'Create' }))
 
-    // Assert
-    expect(
-      await screen.findByRole('button', { name: 'Verify' }),
-    ).toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: 'Create' }),
-    ).not.toBeInTheDocument()
-  })
+      // Assert
+      expect(
+        await screen.findByText('The organization is not valid.'),
+      ).toBeInTheDocument()
+      expect(mockError).toHaveBeenCalledWith(
+        'Correct the validation error(s) to continue.',
+      )
+      expect(onFormCreate).not.toHaveBeenCalled()
+    })
 
-  it('shows a non-422 create failure as a save error', async () => {
-    // Arrange
-    mockCreate.mockResolvedValue({
-      error: {
-        kind: 'api-response',
-        status: 500,
-        detail: 'The connection could not be saved.',
-        url: '/api',
-        headers: {},
+    it.each(failedSubmits('An error occurred while creating the connection.'))(
+      '%s once and stays open',
+      async (_, error, toast) => {
+        // Arrange
+        mockCreate.mockReturnValue(rejects(error))
+        await fillAzdoForm()
+
+        // Act
+        await userEvent.click(screen.getByRole('button', { name: 'Create' }))
+
+        // Assert
+        await waitFor(() => expect(mockError).toHaveBeenCalledWith(toast))
+        expect(mockError).toHaveBeenCalledTimes(1)
+        expect(onFormCreate).not.toHaveBeenCalled()
       },
-    })
-    await openVerifiedTeamsForm()
-
-    // Act
-    // The save finishes after await. Keep that continuation inside act so a
-    // setState that puts the failure on the verify alert is on screen.
-    await act(async () => {
-      screen.getByRole('button', { name: 'Create' }).click()
-      await Promise.resolve()
-      await Promise.resolve()
-    })
-
-    // Assert
-    expect(mockMessage.error).toHaveBeenCalledWith(
-      'The connection could not be saved.',
     )
-    expect(
-      screen.queryByText('Connection verification failed'),
-    ).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Create' })).toBeInTheDocument()
-    expect(mockVerify).toHaveBeenCalledTimes(1)
+
+    it('keeps the token the user typed after a failed save, and shows it nowhere else', async () => {
+      // Arrange
+      mockCreate.mockReturnValue(
+        rejects(refused({ status: 500, detail: 'NullReferenceException' })),
+      )
+      const consoleError = vi.spyOn(console, 'error')
+      await fillAzdoForm()
+
+      // Act
+      await userEvent.click(screen.getByRole('button', { name: 'Create' }))
+
+      // Assert
+      await waitFor(() => expect(mockError).toHaveBeenCalledTimes(1))
+      expect(screen.getByLabelText('Personal Access Token')).toHaveValue(
+        FAKE_PAT,
+      )
+      expect(screen.getByLabelText('Personal Access Token')).toHaveAttribute(
+        'type',
+        'password',
+      )
+      expect(toastText()).not.toContain(FAKE_PAT)
+      expect(JSON.stringify(consoleError.mock.calls)).not.toContain(FAKE_PAT)
+    })
+
+    it('shows a failed Teams save as a toast, not on the verify alert', async () => {
+      // Arrange
+      mockCreate.mockReturnValue(
+        rejects(refused({ status: 400, detail: 'The name is taken.' })),
+      )
+      await openVerifiedTeamsForm()
+
+      // Act
+      await userEvent.click(screen.getByRole('button', { name: 'Create' }))
+
+      // Assert
+      await waitFor(() =>
+        expect(mockError).toHaveBeenCalledWith('The name is taken.'),
+      )
+      expect(
+        screen.queryByText('Connection verification failed'),
+      ).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Create' })).toBeInTheDocument()
+      expect(screen.getByLabelText('Client Secret')).toHaveValue(FAKE_SECRET)
+      expect(mockVerify).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('Teams verification', () => {
+    it('creates the connection without calling verify again', async () => {
+      // Arrange
+      await openVerifiedTeamsForm()
+
+      // Act
+      await userEvent.click(screen.getByRole('button', { name: 'Create' }))
+
+      // Assert
+      await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1))
+      expect(mockVerify).toHaveBeenCalledTimes(1)
+      expect(mockCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          $type: 'teams',
+          name: 'Ops Teams',
+          tenantId: 'tenant-1',
+          clientId: 'client-1',
+          clientSecret: FAKE_SECRET,
+        }),
+      )
+    })
+
+    it('returns to Verify when a credential changes after verification', async () => {
+      // Arrange
+      await openVerifiedTeamsForm()
+
+      // Act
+      await userEvent.type(screen.getByLabelText('Client Secret'), 'x')
+
+      // Assert
+      expect(
+        await screen.findByRole('button', { name: 'Verify' }),
+      ).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Create' }),
+      ).not.toBeInTheDocument()
+    })
+
+    it.each([
+      [
+        "a 400 shows the server's reason",
+        refused({ status: 400, detail: 'Admin consent is missing.' }),
+        'Admin consent is missing.',
+      ],
+      [
+        'a 500 shows the fallback, not internal detail',
+        refused({ status: 500, detail: 'GraphServiceException at line 12' }),
+        'The connection test failed. Confirm admin consent, permissions, and that your Wayd email exists in the tenant.',
+      ],
+    ])('%s', async (_, error, shown) => {
+      // Arrange
+      mockVerify.mockReturnValue(rejects(error))
+      await fillTeamsForm()
+
+      // Act
+      await userEvent.click(screen.getByRole('button', { name: 'Verify' }))
+
+      // Assert
+      expect(await screen.findByText(shown)).toBeInTheDocument()
+      expect(
+        screen.queryByText(/GraphServiceException/),
+      ).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Verify' })).toBeInTheDocument()
+      expect(screen.getByLabelText('Client Secret')).toHaveValue(FAKE_SECRET)
+    })
+
+    it('marks the credential a 422 names', async () => {
+      // Arrange
+      mockVerify.mockReturnValue(
+        rejects(
+          refused({
+            status: 422,
+            errors: { TenantId: ['The tenant id must be a GUID.'] },
+          }),
+        ),
+      )
+      await fillTeamsForm()
+
+      // Act
+      await userEvent.click(screen.getByRole('button', { name: 'Verify' }))
+
+      // Assert
+      expect(
+        await screen.findAllByText('The tenant id must be a GUID.'),
+      ).not.toHaveLength(0)
+      expect(screen.getByLabelText('Tenant ID')).toHaveAttribute(
+        'aria-invalid',
+        'true',
+      )
+    })
   })
 })

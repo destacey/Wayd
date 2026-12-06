@@ -7,6 +7,7 @@ import {
 import { useTestAzdoConfigurationMutation } from '@/src/store/features/app-integration/azdo-integration-api'
 import { Button, Form, FormInstance, Input, Typography } from 'antd'
 import { useState } from 'react'
+import { apiErrorMessage } from '@/src/utils'
 import { SecretFormItem } from './secret-form-item'
 
 const { Item } = Form
@@ -41,13 +42,17 @@ export const AzureDevOpsConfigurationSection: React.FC<ConfigSectionProps> = ({
   const testConnectionConfiguration = async (
     configuration: TestAzureDevOpsConnectionRequest,
   ) => {
-    const response = await testConfig(configuration)
-    if (response.error) {
-      setTestConfigurationResult('Failed to test configuration.')
-    } else {
+    try {
+      await testConfig(configuration).unwrap()
       setTestConfigurationResult('Successfully tested configuration.')
+    } catch (error) {
+      // Azure DevOps's own reason for refusing the token comes back as a 400.
+      setTestConfigurationResult(
+        apiErrorMessage(error, 'Failed to test configuration.'),
+      )
+    } finally {
+      setTestingConfiguration(false)
     }
-    setTestingConfiguration(false)
   }
 
   return (

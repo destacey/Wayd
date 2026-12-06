@@ -30,9 +30,12 @@ import {
 import type { ColumnDef } from '@/src/components/common/wayd-grid-core'
 import useAuth from '@/src/components/contexts/auth'
 import { useMessage } from '@/src/components/contexts/messaging'
-import { isApiError, type ApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 import type { ItemType } from 'antd/es/menu/interface'
 import styles from './identity-mappings-tab.module.css'
+import ClearIdentityDecisionForm, {
+  identityName,
+} from './clear-identity-decision-form'
 
 const { Text } = Typography
 
@@ -71,6 +74,9 @@ const IdentityMappingsTab: FC<Props> = ({ connectionId }) => {
   // A failed save reverts the cell silently and the toast expires, so the row has to carry the
   // failure itself or the user reads the old value as success.
   const [failedIds, setFailedIds] = useState<Record<string, string>>({})
+  const [clearing, setClearing] = useState<ExternalIdentityMappingDto | null>(
+    null,
+  )
 
   const { hasClaim } = useAuth()
   const canUpdate = hasClaim('Permission', 'Permissions.Connections.Update')
@@ -79,6 +85,7 @@ const IdentityMappingsTab: FC<Props> = ({ connectionId }) => {
   const {
     data: identities,
     isLoading,
+    isFetching,
     error,
     refetch,
   } = useGetConnectionIdentitiesQuery({ connectionId, unmappedOnly })
@@ -89,9 +96,11 @@ const IdentityMappingsTab: FC<Props> = ({ connectionId }) => {
 
   const [updateIdentity] = useUpdateConnectionIdentityMutation()
 
+  /** Maps or ignores an identity; clearing a decision is confirmed first. */
   const applyAction = async (
     mapping: ExternalIdentityMappingDto,
-    action: IdentityMappingAction,
+    action:
+      typeof IdentityMappingAction.Map | typeof IdentityMappingAction.Ignore,
     employeeId?: string,
   ) => {
     setEditingId(null)
@@ -109,28 +118,24 @@ const IdentityMappingsTab: FC<Props> = ({ connectionId }) => {
       return rest
     })
     try {
-      const response = await updateIdentity({
+      await updateIdentity({
         connectionId,
         mappingId: mapping.id,
         action,
         employeeId,
-      })
-      if (response.error) throw response.error
+      }).unwrap()
 
-      const name = mapping.displayName ?? mapping.handle ?? mapping.externalId
+      const name = identityName(mapping)
       messageApi.success(
         action === IdentityMappingAction.Map
           ? `Mapped ${name}.`
-          : action === IdentityMappingAction.Ignore
-            ? `Ignoring ${name}.`
-            : `Cleared the mapping for ${name}.`,
+          : `Ignoring ${name}.`,
       )
-    } catch (err) {
-      const apiError: ApiError = isApiError(err) ? err : {}
-      console.error(err)
-      const detail =
-        apiError.detail ??
-        'An error occurred while updating the identity mapping.'
+    } catch (error) {
+      const detail = apiErrorMessage(
+        error,
+        'An error occurred while updating the identity mapping.',
+      )
       messageApi.error(detail)
       setFailedIds((ids) => ({ ...ids, [mapping.id]: detail }))
     } finally {
@@ -165,7 +170,7 @@ const IdentityMappingsTab: FC<Props> = ({ connectionId }) => {
                 items.push({
                   key: 'clear',
                   label: 'Clear decision',
-                  onClick: () => applyAction(m, IdentityMappingAction.Clear),
+                  onClick: () => setClearing(m),
                 })
               }
 
@@ -294,11 +299,14 @@ const IdentityMappingsTab: FC<Props> = ({ connectionId }) => {
             onKeyDown={(e) => {
               if (e.key === 'Escape') setEditingId(null)
             }}
-            onChange={(value?: string) =>
-              value
-                ? applyAction(m, IdentityMappingAction.Map, value)
-                : applyAction(m, IdentityMappingAction.Clear)
-            }
+            onChange={(value?: string) => {
+              if (value) {
+                applyAction(m, IdentityMappingAction.Map, value)
+              } else {
+                setEditingId(null)
+                setClearing(m)
+              }
+            }}
           />
         )
       },
@@ -311,18 +319,38 @@ const IdentityMappingsTab: FC<Props> = ({ connectionId }) => {
     },
   ]
 
+  // Kept mounted whatever the list shows, so a refetch that fails while the
+  // dialog is open does not close it.
+  const clearForm = clearing && (
+    <ClearIdentityDecisionForm
+      connectionId={connectionId}
+      mapping={clearing}
+      onFormComplete={() => setClearing(null)}
+      onFormCancel={() => setClearing(null)}
+    />
+  )
+
   if (error) {
     return (
-      <Alert
-        type="error"
-        title="Unable to load identities"
-        description="An error occurred while loading the external identities for this connection."
-      />
+      <>
+        <Alert
+          type="error"
+          title="Unable to load identities"
+          description="An error occurred while loading the external identities for this connection."
+          action={
+            <Button size="small" loading={isFetching} onClick={() => refetch()}>
+              Retry
+            </Button>
+          }
+        />
+        {clearForm}
+      </>
     )
   }
 
   return (
     <Flex vertical gap="middle">
+      {clearForm}
       {unmappedCount > 0 && (
         <Alert
           type="info"

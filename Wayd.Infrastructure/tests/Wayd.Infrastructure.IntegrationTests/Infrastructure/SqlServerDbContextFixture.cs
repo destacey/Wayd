@@ -21,6 +21,11 @@ public sealed class SqlServerDbContextFixture : IAsyncLifetime
 
         await using var context = CreateContext();
         await TestMigrations.Apply(context);
+
+        // Production reads under row versioning (Azure SQL Database has it on; startup turns it on in Development),
+        // and a new SQL Server database has it off. Tests of concurrent requests must run in the mode the
+        // application runs in, since it decides which reads block.
+        await context.Database.ExecuteSqlRawAsync("ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE;");
     }
 
     public async ValueTask DisposeAsync()

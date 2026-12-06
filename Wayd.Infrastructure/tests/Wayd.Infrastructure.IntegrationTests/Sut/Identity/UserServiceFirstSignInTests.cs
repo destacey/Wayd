@@ -39,7 +39,7 @@ public sealed class UserServiceFirstSignInTests(SqlServerDbContextFixture fixtur
     [Fact]
     public async Task FirstSignIn_AndFirstRunSetup_AtOnce_CreateOneAdministrator()
     {
-        // Arrange — both wait on the held lock, so each passes everything before it and then contends for the decision.
+        // Arrange — the lock is held until both are queued for it, so they contend for the decision.
         var ct = TestContext.Current.CancellationToken;
         await ResetToEmptyInstall(ct);
         await using var setupInstance = Instance();
@@ -52,7 +52,7 @@ public sealed class UserServiceFirstSignInTests(SqlServerDbContextFixture fixtur
         // Act
         var setup = setupInstance.Setup.CompleteSetup(SetupToken, Administrator("setup@acme.example"), ct);
         var signIn = Attempt(() => signInInstance.Users.GetOrCreateFromPrincipalAsync(EntraPrincipal("founder@acme.example")));
-        await Task.Delay(TimeSpan.FromSeconds(2), ct);
+        await WaitForLockWaiters(2, ct);
         var finishedWhileHeld = setup.IsCompleted || signIn.IsCompleted;
         await held.DisposeAsync();
         var setupResult = await setup;
@@ -86,7 +86,7 @@ public sealed class UserServiceFirstSignInTests(SqlServerDbContextFixture fixtur
             Attempt(() => first.Users.GetOrCreateFromPrincipalAsync(EntraPrincipal("first@acme.example"))),
             Attempt(() => second.Users.GetOrCreateFromPrincipalAsync(EntraPrincipal("second@acme.example"))),
         };
-        await Task.Delay(TimeSpan.FromSeconds(2), ct);
+        await WaitForLockWaiters(2, ct);
         var finishedWhileHeld = signIns.Any(s => s.IsCompleted);
         await held.DisposeAsync();
         var errors = await Task.WhenAll(signIns);
@@ -115,6 +115,32 @@ public sealed class UserServiceFirstSignInTests(SqlServerDbContextFixture fixtur
         // Assert
         await act.Should().ThrowAsync<ForbiddenException>().WithMessage("*Registration is disabled*");
         await AssertOneUserWhoIsAdmin(ct);
+    }
+
+    /// <summary>
+    /// Waits until <paramref name="count"/> sessions are queued for the first-run setup lock, so a test releases it
+    /// only once every caller has passed its unlocked checks and is contending for the decision.
+    /// </summary>
+    private async Task WaitForLockWaiters(int count, CancellationToken cancellationToken)
+    {
+        await using var context = _fixture.CreateContext();
+        var deadline = DateTime.UtcNow.AddSeconds(25);
+        while (true)
+        {
+            var waiting = await context.Database
+                .SqlQueryRaw<int>(
+                    """
+                    SELECT COUNT(*) AS [Value] FROM sys.dm_tran_locks
+                    WHERE resource_type = N'APPLICATION' AND request_status = N'WAIT'
+                      AND resource_description LIKE N'%Wayd.FirstRunSetup%'
+                    """)
+                .SingleAsync(cancellationToken);
+            if (waiting >= count)
+                return;
+
+            DateTime.UtcNow.Should().BeBefore(deadline, $"{count} callers should be waiting for the setup lock, and {waiting} are");
+            await Task.Delay(TimeSpan.FromMilliseconds(50), cancellationToken);
+        }
     }
 
     /// <summary>Runs a sign-in to completion, returning what it threw rather than throwing it.</summary>

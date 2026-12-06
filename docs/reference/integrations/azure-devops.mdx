@@ -31,7 +31,7 @@ audience: [developer, agent, admin]
    - **Personal Access Token** — paste the PAT.
 4. Click **Test Configuration** to verify Wayd can authenticate against AzDO before saving. Save. Wayd also checks the PAT on save; if the check fails, the connection is still saved but marked as having an invalid configuration, and it will not sync until an edit with a working PAT succeeds.
 5. On the connection detail page, open the **Projects** section and click **Refresh Projects** to load the organization's projects and their processes. **Actions → Refresh Projects** reloads them later.
-6. Click **Set Up** on each project to sync. Wayd creates its **Workspace** (workspace key, name, and the work item link, all prefilled) and, when Wayd doesn't have the project's process yet, its **Work Process** with the process's work types, statuses and workflows. A project's switch pauses or resumes its sync; a paused project keeps its workspace and work items. **Team Mappings** maps a project's Azure DevOps teams to Wayd teams. A project already in Wayd from an earlier connection shows **Take Over** instead; see [Replacing a connection](#replacing-a-connection).
+6. Click **Set Up** on each project to sync. Wayd creates its **Workspace** (workspace key, name, and the work item link, all prefilled) and, when Wayd doesn't have the project's process yet, its **Work Process** with the process's work types, statuses and workflows. A project's switch pauses or resumes its sync; a paused project keeps its workspace and work items. **Team Mappings** maps a project's Azure DevOps teams to Wayd teams; it waits while the teams reload, and closes if they can't be loaded, so it never saves over mappings you didn't see. **Take Over** and **Set Up** wait until Wayd has checked which projects are already in it. A project already in Wayd from an earlier connection shows **Take Over** instead; see [Replacing a connection](#replacing-a-connection).
 7. Click **Diff Sync** or **Full Sync** in the **Sync History** section, or have an admin schedule **Work Full Sync** / **Work Differential Sync** under [Settings → System → Background Jobs](../../user-guide/settings/index.mdx#background-jobs) — no sync is scheduled by default.
 
 ## Required permissions
@@ -116,7 +116,7 @@ for you to **Ignore**.
 On a connection's detail page, the **People** section lists every identity seen in its organization, by
 this connection or any other, unmapped first, with a filter to show only the unmapped ones. Click the **Employee** cell to map one. The row menu offers **Ignore** for accounts that will
 never have an employee — service accounts, bots, ex-contractors — which keeps them out of the review
-queue permanently, and **Clear decision** to undo a mapping or an ignore.
+queue permanently, and **Clear decision** to undo a mapping or an ignore, which asks you to confirm first.
 
 Mapping, ignoring or clearing an identity also repoints work items already synced, so the decision repairs
 history rather than only affecting future syncs. The repoint runs in the background and applies the

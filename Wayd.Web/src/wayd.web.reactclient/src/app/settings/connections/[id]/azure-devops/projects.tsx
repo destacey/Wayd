@@ -13,7 +13,7 @@ import {
   useSyncAzdoConnectionOrganizationMutation,
 } from '@/src/store/features/app-integration/azdo-integration-api'
 import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
-import { isApiError, type ApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 import { ExportOutlined } from '@ant-design/icons'
 import {
   Alert,
@@ -53,11 +53,6 @@ interface ProjectRow {
  * The organization's Azure DevOps projects, where an admin picks which ones to sync. Setting up a
  * project sets up its process too, so processes are shown here only for information.
  */
-const errorDetail = (error: unknown) => {
-  const apiError: ApiError = isApiError(error) ? error : {}
-  return apiError.detail ?? 'Unexpected error.'
-}
-
 const AzdoProjects = ({
   workProcesses,
   workspaces,
@@ -82,26 +77,29 @@ const AzdoProjects = ({
   const [refreshProjects, { isLoading: isRefreshing }] =
     useSyncAzdoConnectionOrganizationMutation()
   const {
-    data: existingWorkspaces,
-    isLoading: isCheckingExisting,
+    data: checkedWorkspaces,
+    isFetching: isCheckingExisting,
     isError: existingCheckFailed,
     refetch: recheckExisting,
   } = useGetAzdoExistingWorkspacesQuery(azdoConnection?.connectionId ?? '', {
     skip: !azdoConnection,
   })
+  // Not the copy from before a failed recheck: a project it shows as free may have been set up since.
+  const existingWorkspaces = existingCheckFailed ? undefined : checkedWorkspaces
   // Until the check answers, a project not set up here may already be in Wayd, where Set Up is refused.
-  const existingKnown = !!existingWorkspaces
+  const existingKnown = !!existingWorkspaces && !isCheckingExisting
 
   const refresh = async () => {
     if (!azdoConnection) return
-    const response = await refreshProjects(azdoConnection.connectionId)
-    if (response.error) {
+    try {
+      await refreshProjects(azdoConnection.connectionId).unwrap()
+      messageApi.success('Refreshed the projects from Azure DevOps.')
+    } catch (error) {
+      // Azure DevOps's reason for refusing (an expired token, say) is a 400.
       messageApi.error(
-        `Failed to refresh the projects. Error: ${errorDetail(response.error)}`,
+        apiErrorMessage(error, 'Failed to refresh the projects.'),
       )
-      return
     }
-    messageApi.success('Refreshed the projects from Azure DevOps.')
   }
 
   const rows: ProjectRow[] = workspaces
@@ -126,12 +124,11 @@ const AzdoProjects = ({
     const id = project.externalId
     setPendingSync((pending) => ({ ...pending, [id]: isEnabled }))
     try {
-      const response = await setWorkspaceSync({
+      await setWorkspaceSync({
         connectionId: azdoConnection.connectionId,
         workspaceExternalId: id,
         isEnabled,
-      })
-      if (response.error) throw response.error
+      }).unwrap()
       await azdoConnection.reloadConnectionData()
       messageApi.success(
         isEnabled
@@ -140,7 +137,7 @@ const AzdoProjects = ({
       )
     } catch (error) {
       messageApi.error(
-        `Failed to update ${project.name}. Error: ${errorDetail(error)}`,
+        apiErrorMessage(error, `Failed to update ${project.name}.`),
       )
     } finally {
       setPendingSync((pending) =>
@@ -226,7 +223,7 @@ const AzdoProjects = ({
             <Button
               size="small"
               type="primary"
-              disabled={!canUpdate}
+              disabled={!canUpdate || !existingKnown}
               onClick={() => setTakeOverProject(row)}
             >
               {existing.ownership === 'Owned' ? 'Adopt' : 'Take Over'}
@@ -320,7 +317,11 @@ const AzdoProjects = ({
           title="Could not check which projects are already in Wayd."
           description="Projects can be set up or taken over once the check succeeds."
           action={
-            <Button size="small" onClick={() => recheckExisting()}>
+            <Button
+              size="small"
+              loading={isCheckingExisting}
+              onClick={() => recheckExisting()}
+            >
               Retry
             </Button>
           }

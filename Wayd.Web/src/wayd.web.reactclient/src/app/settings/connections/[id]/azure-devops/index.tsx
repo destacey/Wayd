@@ -7,7 +7,7 @@ import {
 import type { ItemType } from 'antd/es/menu/interface'
 import { useSyncAzdoConnectionOrganizationMutation } from '@/src/store/features/app-integration/azdo-integration-api'
 import { useMessage } from '@/src/components/contexts/messaging'
-import { isApiError, type ApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 import {
   ConnectionActionContext,
   DetailEntry,
@@ -72,14 +72,12 @@ const AzdoExtraActions = ({
 
     const syncOrgConfig = async () => {
       try {
-        const response = await syncOrganization(ctx.connectionId)
-        if (response.error) throw response.error
+        await syncOrganization(ctx.connectionId).unwrap()
         messageApi.success('Refreshed the projects from Azure DevOps.')
       } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        console.error(error)
+        // Azure DevOps's reason for refusing (an expired token, say) is a 400.
         messageApi.error(
-          `Failed to refresh the projects. Error: ${apiError.detail}`,
+          apiErrorMessage(error, 'Failed to refresh the projects.'),
         )
       }
     }

@@ -3,7 +3,6 @@
 import { useMessage } from '@/src/components/contexts/messaging'
 import { InitWorkspaceIntegrationRequest } from '@/src/services/api/wayd.schemas'
 import { useInitAzdoConnectionWorkspaceMutation } from '@/src/store/features/app-integration/azdo-integration-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Alert, Form, Input, Modal } from 'antd'
 import { useModalForm } from '@/src/hooks'
 import { suggestWorkspaceKey } from './project-defaults'
@@ -46,34 +45,16 @@ const InitWorkspaceIntegrationForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<InitWorkspaceIntegrationFormValues>({
-      onSubmit: async (values: InitWorkspaceIntegrationFormValues, form) => {
-        try {
-          const request = mapToRequestValues(values)
-          request.id = connectionId
-          request.externalId = externalId
+      onSubmit: async (values: InitWorkspaceIntegrationFormValues) => {
+        const request = mapToRequestValues(values)
+        request.id = connectionId
+        request.externalId = externalId
 
-          const response = await initAzdoConnectionWorkspace(request)
-          if (response.error) {
-            throw response.error
-          }
-          messageApi.success(
-            `${workspaceName} is set up. Its work items sync on the next work sync; start one from Sync History.`,
-          )
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              `Failed to set up ${workspaceName}. Error: ${apiError.detail}`,
-            )
-            console.error(error)
-          }
-          return false
-        }
+        await initAzdoConnectionWorkspace(request).unwrap()
+        messageApi.success(
+          `${workspaceName} is set up. Its work items sync on the next work sync; start one from Sync History.`,
+        )
+        return true
       },
       onComplete: onFormSave,
       onCancel: onFormCancel,

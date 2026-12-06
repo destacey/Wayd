@@ -4,6 +4,7 @@ import {
   AzureDevOpsWorkProcessDto,
   AzureDevOpsWorkspaceDto,
 } from '@/src/services/api/wayd.schemas'
+import { refused } from '@/src/services/api-response-error-test-utils'
 import { AzdoConnectionContext } from './connection-context'
 import AzdoProjects from './projects'
 
@@ -17,46 +18,85 @@ const mockTakeOverFormProps = vi.fn()
 const mockExistingWorkspacesQuery = vi.fn()
 const mockRecheckExisting = vi.fn()
 
-vi.mock('@/src/components/contexts/auth', () => ({
-  default: () => ({ hasPermissionClaim: mockHasPermissionClaim }),
+// Only the permission check the tab makes.
+vi.mock(import('@/src/components/contexts/auth'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...({
+    default: () => ({ hasPermissionClaim: mockHasPermissionClaim }),
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/components/contexts/auth'), unknown>
+  > as unknown as Partial<typeof import('@/src/components/contexts/auth')>),
 }))
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ success: mockSuccess, error: mockError }),
-}))
-
-vi.mock('@/src/store/features/app-integration/azdo-integration-api', () => ({
-  useSetAzdoWorkspaceSyncMutation: () => [mockSetWorkspaceSync],
-  useSyncAzdoConnectionOrganizationMutation: () => [
-    mockRefreshProjects,
-    { isLoading: false },
-  ],
-  useGetAzdoExistingWorkspacesQuery: () => ({
-    isLoading: false,
-    isError: false,
-    refetch: mockRecheckExisting,
-    ...mockExistingWorkspacesQuery(),
+// Only the toasts the tab shows.
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMessage: () => ({ success: mockSuccess, error: mockError }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/components/contexts/messaging'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/components/contexts/messaging')
+    >),
   }),
-}))
+)
+
+// The sync switch, the refresh and the existing-workspace check, so their results can be chosen.
+vi.mock(
+  import('@/src/store/features/app-integration/azdo-integration-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useSetAzdoWorkspaceSyncMutation: () => [mockSetWorkspaceSync],
+      useSyncAzdoConnectionOrganizationMutation: () => [
+        mockRefreshProjects,
+        { isLoading: false },
+      ],
+      useGetAzdoExistingWorkspacesQuery: () => ({
+        isFetching: false,
+        isError: false,
+        refetch: mockRecheckExisting,
+        ...mockExistingWorkspacesQuery(),
+      }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/app-integration/azdo-integration-api'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/app-integration/azdo-integration-api')
+    >),
+  }),
+)
+
+const resolves = () => ({ unwrap: () => Promise.resolve(null) })
+const rejects = (error: unknown) => ({ unwrap: () => Promise.reject(error) })
 
 const existingWorkspacesAre = (data: AzureDevOpsExistingWorkspaceDto[]) =>
   mockExistingWorkspacesQuery.mockReturnValue({ data })
 
-// The dialogs are covered on their own; here only what the tab hands them is under test.
-vi.mock('./init-workspace-integration-form', () => ({
-  default: (props: unknown) => {
+// Covered on its own; here only the props the tab hands it.
+vi.mock(import('./init-workspace-integration-form'), () => ({
+  default: ((props: unknown) => {
     mockSetUpFormProps(props)
     return null
-  },
+  }) as never,
 }))
-vi.mock('./map-workspace-teams-form', () => ({
-  default: () => null,
+// Covered on its own; here it only needs to render nothing.
+vi.mock(import('./map-workspace-teams-form'), () => ({
+  default: (() => null) as never,
 }))
-vi.mock('./take-over-workspace-form', () => ({
-  default: (props: unknown) => {
+// Covered on its own; here only the props the tab hands it.
+vi.mock(import('./take-over-workspace-form'), () => ({
+  default: ((props: unknown) => {
     mockTakeOverFormProps(props)
     return null
-  },
+  }) as never,
 }))
 
 const agile: AzureDevOpsWorkProcessDto = {
@@ -201,7 +241,7 @@ describe('AzdoProjects', () => {
     // Arrange
     mockExistingWorkspacesQuery.mockReturnValue({
       data: undefined,
-      isLoading: true,
+      isFetching: true,
     })
 
     // Act
@@ -232,6 +272,48 @@ describe('AzdoProjects', () => {
       within(rowOf('Data')).getByRole('button', { name: 'Set Up' }),
     ).toBeDisabled()
     expect(mockRecheckExisting).toHaveBeenCalled()
+  })
+
+  it('holds Set Up and Take Over while the check reloads', () => {
+    // Arrange
+    mockExistingWorkspacesQuery.mockReturnValue({
+      data: [existingWorkspace('Data')],
+      isFetching: true,
+    })
+
+    // Act
+    renderProjects([
+      project('Data', scrum, 'not-set-up'),
+      project('Web', agile, 'not-set-up'),
+    ])
+
+    // Assert
+    expect(
+      within(rowOf('Data')).getByRole('button', { name: /Take Over/ }),
+    ).toBeDisabled()
+    expect(
+      within(rowOf('Web')).getByRole('button', { name: /Set Up/ }),
+    ).toBeDisabled()
+  })
+
+  it('drops the copy from before a failed recheck', () => {
+    // Arrange — the earlier check found Data in Wayd; the recheck failed.
+    mockExistingWorkspacesQuery.mockReturnValue({
+      data: [existingWorkspace('Data')],
+      isError: true,
+    })
+
+    // Act
+    renderProjects([project('Data', scrum, 'not-set-up')])
+
+    // Assert
+    expect(
+      within(rowOf('Data')).queryByText('In Wayd as DATA'),
+    ).not.toBeInTheDocument()
+    expect(
+      within(rowOf('Data')).getByRole('button', { name: 'Set Up' }),
+    ).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
   })
 
   it('ignores an existing workspace for a project set up here', () => {
@@ -305,7 +387,7 @@ describe('AzdoProjects', () => {
 
   it('pauses a project and reloads the list before confirming', async () => {
     // Arrange
-    mockSetWorkspaceSync.mockResolvedValue({ data: undefined })
+    mockSetWorkspaceSync.mockReturnValue(resolves())
     renderProjects([project('Mobile', agile, 'syncing')])
 
     // Act
@@ -325,11 +407,20 @@ describe('AzdoProjects', () => {
     )
   })
 
-  it('reports a failed toggle with the API detail', async () => {
+  it.each([
+    [
+      'a 400 shows its detail',
+      refused({ status: 400, detail: 'Workspace Mobile has not been set up.' }),
+      'Workspace Mobile has not been set up.',
+    ],
+    [
+      'a 500 shows the fallback',
+      refused({ status: 500, detail: 'DbUpdateException' }),
+      'Failed to update Mobile.',
+    ],
+  ])('%s once when a toggle fails', async (_, error, toast) => {
     // Arrange
-    mockSetWorkspaceSync.mockResolvedValue({
-      error: { status: 400, detail: 'Workspace Mobile has not been set up.' },
-    })
+    mockSetWorkspaceSync.mockReturnValue(rejects(error))
     renderProjects([project('Mobile', agile, 'syncing')])
 
     // Act
@@ -338,10 +429,10 @@ describe('AzdoProjects', () => {
     })
 
     // Assert
-    expect(mockError).toHaveBeenCalledWith(
-      'Failed to update Mobile. Error: Workspace Mobile has not been set up.',
-    )
+    expect(mockError).toHaveBeenCalledWith(toast)
+    expect(mockError).toHaveBeenCalledTimes(1)
     expect(reloadConnectionData).not.toHaveBeenCalled()
+    expect(screen.getByRole('switch', { name: 'Sync Mobile' })).toBeEnabled()
   })
 
   it('disables Refresh Projects while the connection configuration is invalid', () => {
@@ -356,7 +447,7 @@ describe('AzdoProjects', () => {
 
   it('confirms a successful refresh', async () => {
     // Arrange
-    mockRefreshProjects.mockResolvedValue({ data: undefined })
+    mockRefreshProjects.mockReturnValue(resolves())
     renderProjects([])
 
     // Act
@@ -369,6 +460,33 @@ describe('AzdoProjects', () => {
     expect(mockSuccess).toHaveBeenCalledWith(
       'Refreshed the projects from Azure DevOps.',
     )
+  })
+
+  it.each([
+    [
+      "a 400 shows Azure DevOps's reason",
+      refused({ status: 400, detail: 'The token has expired.' }),
+      'The token has expired.',
+    ],
+    [
+      'a 500 shows the fallback',
+      refused({ status: 500, detail: 'HttpRequestException' }),
+      'Failed to refresh the projects.',
+    ],
+  ])('%s once when a refresh fails', async (_, error, toast) => {
+    // Arrange
+    mockRefreshProjects.mockReturnValue(rejects(error))
+    renderProjects([])
+
+    // Act
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Refresh Projects' }))
+    })
+
+    // Assert
+    expect(mockError).toHaveBeenCalledWith(toast)
+    expect(mockError).toHaveBeenCalledTimes(1)
+    expect(mockSuccess).not.toHaveBeenCalled()
   })
 
   it('lets a viewer without update permission change nothing', () => {

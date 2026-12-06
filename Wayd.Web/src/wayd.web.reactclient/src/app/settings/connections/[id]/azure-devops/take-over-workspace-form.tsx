@@ -42,8 +42,8 @@ const TakeOverWorkspaceForm = ({
         connectionId,
         workspaceExternalId: existing.workspaceExternalId,
       }
-      const response = adopting ? await adopt(request) : await takeOver(request)
-      if (response.error) throw response.error
+      if (adopting) await adopt(request).unwrap()
+      else await takeOver(request).unwrap()
       messageApi.success(
         `This connection now syncs ${projectName} into ${existing.workspaceKey}.`,
       )

@@ -202,6 +202,21 @@ so the person is never asked to correct fields nothing marks. `useConfirmModal`,
 422 as its `errorMessage`. Both show the `detail` of a 400 or 409, and neither logs a refused response or a
 network failure, which `apiFetch` already logged.
 
+A `useConfirmModal` whose `onSubmit` makes more than one call throws a `SubmitStepError` for a failed step,
+so the toast names the step that failed rather than the whole action. It takes what the call failed with,
+the step's own message (shown in place of `errorMessage`; a 400's or 409's `detail` still wins), and an
+optional note saying what an earlier step already changed:
+
+```typescript
+if (response.error) {
+  throw new SubmitStepError(
+    response.error,
+    'Failed to remove team member.',
+    allocationEnded ? 'Their allocation to this team was ended from today.' : undefined,
+  )
+}
+```
+
 Do not catch the error in `onSubmit` to handle a 422, 400 or 409 yourself, except in two kinds of form that
 the hooks cannot serve:
 

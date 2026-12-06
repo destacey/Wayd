@@ -519,6 +519,22 @@ describe('ProductDetailsPage', () => {
       expect(notFound).not.toHaveBeenCalled()
     })
 
+    it('shows the loading skeleton, not the error, while a retry runs', async () => {
+      // Arrange — RTK Query keeps the error until the retry settles.
+      mockProductQuery = {
+        data: undefined,
+        error: refused({ status: 500 }),
+        isLoading: true,
+      }
+
+      // Act
+      await renderPage()
+
+      // Assert
+      expect(screen.queryByText('Failed to load the product')).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+    })
+
     it('shows not found for a 404', async () => {
       // Arrange
       mockProductQuery = {

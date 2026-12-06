@@ -177,6 +177,12 @@ const ProductDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     notFound()
   }
 
+  // Checked before the error: a Retry keeps the error until it settles, and
+  // the skeleton is what shows it is under way.
+  if (isLoading) {
+    return <ProductDetailsLoading />
+  }
+
   // Any other failure before the product has loaded — a 500, an expired
   // session, a dropped connection — leaves loading finished with no product.
   // Without this the skeleton below renders forever, explaining nothing and
@@ -196,7 +202,7 @@ const ProductDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     )
   }
 
-  if (isLoading || !product) {
+  if (!product) {
     return <ProductDetailsLoading />
   }
 

@@ -116,12 +116,27 @@ describe('IncidentWorkItemsSection', () => {
   it.each<[string, WorkItemsQueryState]>([
     ['while they load', { data: undefined, isLoading: true, isFetching: true }],
     ['when they fail to load', { data: undefined, isError: true }],
+  ])('offers neither dialog before any links arrive: %s', (_case, state) => {
+    // Arrange
+    mockWorkItems = state
+
+    // Act
+    renderSection()
+
+    // Assert — with no rows there is nothing to change.
+    expect(screen.getByTitle('Manage work items')).toBeDisabled()
+    expect(
+      screen.queryByRole('button', { name: 'Change linked work item' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it.each<[string, WorkItemsQueryState]>([
     ['while they reload', { data: linked, isFetching: true }],
     [
       'when a reload fails, leaving the list from before it',
       { data: linked, isError: true },
     ],
-  ])('offers neither dialog until the links are known: %s', (_case, state) => {
+  ])('offers neither dialog on links not current: %s', (_case, state) => {
     // Arrange — both dialogs save the whole list of links, so one opened on
     // an empty or outdated list would unlink work items.
     mockWorkItems = state
@@ -131,9 +146,8 @@ describe('IncidentWorkItemsSection', () => {
 
     // Assert
     expect(screen.getByTitle('Manage work items')).toBeDisabled()
-    const change = screen.queryByRole('button', {
-      name: 'Change linked work item',
-    })
-    if (change) expect(change).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: 'Change linked work item' }),
+    ).toBeDisabled()
   })
 })

@@ -10,6 +10,7 @@ import type { DeploymentDto } from '@/src/services/api/wayd.schemas'
 
 const getDeployment = vi.fn()
 const getActivities = vi.fn()
+const getHistory = vi.fn()
 const failDeployment = vi.fn()
 const succeedDeployment = vi.fn()
 const startDeployment = vi.fn()
@@ -24,6 +25,7 @@ vi.mock(import('@/src/services/api/deployments'), async (importOriginal) => ({
   ...(await importOriginal()),
   deploymentsGetDeployment: (...args: unknown[]) => getDeployment(...args),
   deploymentsGetActivities: (...args: unknown[]) => getActivities(...args),
+  deploymentsGetStatusHistory: (...args: unknown[]) => getHistory(...args),
   deploymentsFail: (...args: unknown[]) => failDeployment(...args),
   deploymentsSucceed: (...args: unknown[]) => succeedDeployment(...args),
   deploymentsStart: (...args: unknown[]) => startDeployment(...args),
@@ -77,6 +79,7 @@ describe('deploymentsApi', () => {
     vi.resetAllMocks()
     getDeployment.mockResolvedValue(deployment)
     getActivities.mockResolvedValue({ items: [], totalCount: 0 })
+    getHistory.mockResolvedValue([])
     getVersion.mockResolvedValue({ id: 'version-1', key: 8 })
     getVersionHistory.mockResolvedValue([])
     getVersionActivities.mockResolvedValue({ items: [], totalCount: 0 })
@@ -103,8 +106,12 @@ describe('deploymentsApi', () => {
           idOrKey: ID,
         }),
       )
+      await store.dispatch(
+        deploymentsApi.endpoints.getDeploymentStatusHistory.initiate(KEY),
+      )
       getDeployment.mockClear()
       getActivities.mockClear()
+      getHistory.mockClear()
 
       // Act
       await store.dispatch(
@@ -120,6 +127,7 @@ describe('deploymentsApi', () => {
       expect(failDeployment).toHaveBeenCalledTimes(1)
       expect(getDeployment).toHaveBeenCalledTimes(refetches)
       expect(getActivities).toHaveBeenCalledTimes(refetches)
+      expect(getHistory).toHaveBeenCalledTimes(refetches)
     })
   })
 

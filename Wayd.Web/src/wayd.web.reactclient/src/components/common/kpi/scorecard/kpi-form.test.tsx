@@ -1,4 +1,3 @@
-import type { UseModalFormOptions } from '@/src/hooks'
 import {
   IsoDayOfWeek,
   KpiExpressedAs,
@@ -26,34 +25,28 @@ import {
 import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
 import KpiForm from './kpi-form'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 
+const mockError = vi.fn()
 vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: vi.fn(), success: vi.fn() }),
+  useMessage: () => ({ error: mockError, success: vi.fn() }),
 }))
 
-// Submit through validateFields, as the real hook does, with a real form instance.
-vi.mock(import('@/src/hooks'), async () => {
-  const { Form } = await vi.importActual<typeof import('antd')>('antd')
-  return {
-    useModalForm: <TValues,>({
-      onSubmit,
-      onComplete,
-    }: UseModalFormOptions<TValues>) => {
-      const [form] = Form.useForm<TValues>()
-      return {
-        form,
-        isOpen: true,
-        isValid: true,
-        isSaving: false,
-        handleOk: async () => {
-          const values = await form.validateFields().catch(() => null)
-          if (values && (await onSubmit(values, form))) onComplete()
-        },
-        handleCancel: vi.fn(),
-      }
-    },
-  }
-})
+// Only the permission check the hook makes; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), () => ({
+  default: (() => ({
+    hasPermissionClaim: () => true,
+  })) as unknown as typeof import('@/src/components/contexts/auth').default,
+}))
+
+vi.mock(import('@/src/hooks'), async (importOriginal) =>
+  (await import('@/src/hooks/use-modal-form-test-utils')).alwaysValidModalForm(
+    importOriginal,
+  ),
+)
 
 const mockAdd = vi.fn()
 const mockUpdate = vi.fn()
@@ -146,6 +139,7 @@ const renderForm = async (editing?: KpiSummaryDto) => {
 
 describe('KpiForm', () => {
   beforeEach(() => {
+    mockError.mockReset()
     mockAdd.mockReset()
     mockUpdate.mockReset()
     mockMetricsQuery.mockReset()
@@ -240,14 +234,33 @@ describe('KpiForm', () => {
     })
   })
 
+  it.each(
+    failedSubmits(
+      'An error occurred while updating the KPI. Please try again.',
+    ),
+  )('stays open when saving the KPI fails: %s', async (_, error, shown) => {
+    // Arrange
+    mockUpdate.mockReturnValue({ unwrap: () => Promise.reject(error) })
+    const { onFormComplete } = await renderForm(kpi)
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    // Assert
+    await waitFor(() => expect(mockError).toHaveBeenCalledWith(shown))
+    expect(onFormComplete).not.toHaveBeenCalled()
+  })
+
   it('marks the fields a 422 names and keeps the form open', async () => {
     // Arrange
     mockUpdate.mockReturnValue({
       unwrap: () =>
-        Promise.reject({
-          status: 422,
-          errors: { Name: ['A KPI name can be at most 128 characters.'] },
-        }),
+        Promise.reject(
+          refused({
+            status: 422,
+            errors: { Name: ['A KPI name can be at most 128 characters.'] },
+          }),
+        ),
     })
     const { onFormComplete } = await renderForm(kpi)
 
@@ -259,6 +272,9 @@ describe('KpiForm', () => {
       await screen.findByText('A KPI name can be at most 128 characters.'),
     ).toBeInTheDocument()
     expect(onFormComplete).not.toHaveBeenCalled()
+    expect(mockError).toHaveBeenCalledWith(
+      'Correct the validation error(s) to continue.',
+    )
   })
 
   it('adds a KPI computed from a metric, offering its unit, direction and window', async () => {
@@ -424,12 +440,14 @@ describe('KpiForm', () => {
     // Arrange
     mockAdd.mockReturnValue({
       unwrap: () =>
-        Promise.reject({
-          status: 422,
-          errors: {
-            'Metric.MetricCode': ['That metric does not measure teams.'],
-          },
-        }),
+        Promise.reject(
+          refused({
+            status: 422,
+            errors: {
+              'Metric.MetricCode': ['That metric does not measure teams.'],
+            },
+          }),
+        ),
     })
     await renderForm()
     await userEvent.type(
@@ -453,6 +471,9 @@ describe('KpiForm', () => {
     expect(
       await screen.findByText('That metric does not measure teams.'),
     ).toBeInTheDocument()
+    expect(mockError).toHaveBeenCalledWith(
+      'Correct the validation error(s) to continue.',
+    )
   })
 
   it('offers no metric when none measures this kind of record', async () => {

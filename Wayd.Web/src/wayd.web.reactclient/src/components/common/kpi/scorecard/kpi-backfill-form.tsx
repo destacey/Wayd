@@ -11,7 +11,6 @@ import {
   KpiTarget,
   useBackfillKpiMutation,
 } from '@/src/store/features/common/kpis-api'
-import { toApiError, toFormErrors } from '@/src/utils'
 import { parseCalendarDate, toCalendarDate } from '@/src/utils/calendar-date'
 import { DatePicker, Form, Modal } from 'antd'
 import { Dayjs } from 'dayjs'
@@ -65,27 +64,13 @@ const KpiBackfillForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<KpiBackfillFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          const run = await backfill({
-            ...target,
-            request: { from: toCalendarDate(values.from) },
-          }).unwrap()
-          messageApi.success(describeSnapshotRun(run))
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while computing the history. Please try again.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values) => {
+        const run = await backfill({
+          ...target,
+          request: { from: toCalendarDate(values.from) },
+        }).unwrap()
+        messageApi.success(describeSnapshotRun(run))
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

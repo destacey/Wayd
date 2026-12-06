@@ -1,42 +1,54 @@
-import type { UseModalFormOptions } from '@/src/hooks'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 import KpiCategoryForm from './kpi-category-form'
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: vi.fn(), success: vi.fn() }),
+const mockSuccess = vi.fn()
+const mockError = vi.fn()
+// Only the toasts the component shows; the rest of the message API is unused.
+vi.mock(import('@/src/components/contexts/messaging'), () => ({
+  useMessage: (() => ({
+    success: mockSuccess,
+    error: mockError,
+  })) as unknown as typeof import('@/src/components/contexts/messaging').useMessage,
 }))
 
-// Submit through validateFields, as the real hook does, with a real form instance.
-vi.mock(import('@/src/hooks'), async () => {
-  const { Form } = await vi.importActual<typeof import('antd')>('antd')
-  return {
-    useModalForm: <TValues,>({
-      onSubmit,
-      onComplete,
-    }: UseModalFormOptions<TValues>) => {
-      const [form] = Form.useForm<TValues>()
-      return {
-        form,
-        isOpen: true,
-        isValid: true,
-        isSaving: false,
-        handleOk: async () => {
-          const values = await form.validateFields().catch(() => null)
-          if (values && (await onSubmit(values, form))) onComplete()
-        },
-        handleCancel: vi.fn(),
-      }
-    },
-  }
-})
+// Only the permission check the hook makes; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), () => ({
+  default: (() => ({
+    hasPermissionClaim: () => true,
+  })) as unknown as typeof import('@/src/components/contexts/auth').default,
+}))
+
+vi.mock(import('@/src/hooks'), async (importOriginal) =>
+  (await import('@/src/hooks/use-modal-form-test-utils')).alwaysValidModalForm(
+    importOriginal,
+  ),
+)
 
 const mockCreate = vi.fn()
 const mockUpdate = vi.fn()
-vi.mock('@/src/store/features/common/kpis-api', () => ({
-  useCreateKpiCategoryMutation: () => [mockCreate],
-  useUpdateKpiCategoryMutation: () => [mockUpdate],
-}))
+vi.mock(
+  import('@/src/store/features/common/kpis-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    useCreateKpiCategoryMutation: (() => [
+      mockCreate,
+    ]) as unknown as typeof import('@/src/store/features/common/kpis-api').useCreateKpiCategoryMutation,
+    useUpdateKpiCategoryMutation: (() => [
+      mockUpdate,
+    ]) as unknown as typeof import('@/src/store/features/common/kpis-api').useUpdateKpiCategoryMutation,
+  }),
+)
+
+/** A mutation result whose `unwrap` resolves to what the server returned. */
+const resolves = (data: unknown) => ({ unwrap: () => Promise.resolve(data) })
+
+/** A mutation result whose `unwrap` rejects with what the server refused. */
+const rejects = (error: unknown) => ({ unwrap: () => Promise.reject(error) })
 
 const renderForm = async (
   category?: Parameters<typeof KpiCategoryForm>[0]['category'],
@@ -54,12 +66,22 @@ const renderForm = async (
   return { onFormComplete }
 }
 
+/** Opens the add form with a name typed, ready to submit. */
+const renderNamedForm = async () => {
+  const result = await renderForm()
+  await userEvent.type(screen.getByRole('textbox', { name: /Name/ }), 'Flow')
+  return result
+}
+
+const clickAdd = () =>
+  userEvent.click(screen.getByRole('button', { name: 'Add' }))
+
 describe('KpiCategoryForm', () => {
   beforeEach(() => {
-    mockCreate.mockReset()
-    mockUpdate.mockReset()
-    mockCreate.mockReturnValue({ unwrap: () => Promise.resolve('cat-2') })
-    mockUpdate.mockReturnValue({ unwrap: () => Promise.resolve() })
+    for (const mock of [mockSuccess, mockError, mockCreate, mockUpdate])
+      mock.mockReset()
+    mockCreate.mockReturnValue(resolves('cat-2'))
+    mockUpdate.mockReturnValue(resolves(null))
   })
 
   it('adds a category with its name trimmed and a blank description left out', async () => {
@@ -78,16 +100,17 @@ describe('KpiCategoryForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add' }))
 
     // Assert
+    await waitFor(() => expect(onFormComplete).toHaveBeenCalled())
     expect(mockCreate).toHaveBeenCalledWith({
       name: 'Flow',
       description: undefined,
     })
-    expect(onFormComplete).toHaveBeenCalled()
+    expect(mockSuccess).toHaveBeenCalledWith('Category added.')
   })
 
   it('renames a category by its id', async () => {
     // Arrange
-    await renderForm({
+    const { onFormComplete } = await renderForm({
       id: 'cat-1',
       name: 'Flow',
       description: 'How work moves.',
@@ -103,6 +126,7 @@ describe('KpiCategoryForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     // Assert
+    await waitFor(() => expect(onFormComplete).toHaveBeenCalled())
     expect(mockCreate).not.toHaveBeenCalled()
     expect(mockUpdate).toHaveBeenCalledWith({
       id: 'cat-1',
@@ -112,23 +136,44 @@ describe('KpiCategoryForm', () => {
 
   it('marks the name when another category already has it', async () => {
     // Arrange
-    mockCreate.mockReturnValue({
-      unwrap: () =>
-        Promise.reject({
+    mockCreate.mockReturnValue(
+      rejects(
+        refused({
           status: 422,
           errors: { Name: ['Another KPI category already has this name.'] },
         }),
-    })
-    const { onFormComplete } = await renderForm()
-    await userEvent.type(screen.getByRole('textbox', { name: /Name/ }), 'Flow')
+      ),
+    )
+    const { onFormComplete } = await renderNamedForm()
 
     // Act
-    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+    await clickAdd()
 
     // Assert
     expect(
       await screen.findByText('Another KPI category already has this name.'),
     ).toBeInTheDocument()
+    expect(mockError).toHaveBeenCalledWith(
+      'Correct the validation error(s) to continue.',
+    )
+    expect(onFormComplete).not.toHaveBeenCalled()
+  })
+
+  it.each(
+    failedSubmits(
+      'An error occurred while adding the category. Please try again.',
+    ),
+  )('stays open when the save fails: %s', async (_, error, shown) => {
+    // Arrange
+    mockCreate.mockReturnValue(rejects(error))
+    const { onFormComplete } = await renderNamedForm()
+
+    // Act
+    await clickAdd()
+
+    // Assert
+    await waitFor(() => expect(mockError).toHaveBeenCalledWith(shown))
+    expect(mockSuccess).not.toHaveBeenCalled()
     expect(onFormComplete).not.toHaveBeenCalled()
   })
 })

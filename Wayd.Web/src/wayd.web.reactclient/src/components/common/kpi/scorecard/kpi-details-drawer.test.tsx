@@ -15,13 +15,18 @@ import {
   KpiWindowKind,
 } from '@/src/services/api/wayd.schemas'
 import { asCalendarDate } from '@/src/utils/calendar-date'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 import KpiDetailsDrawer from './kpi-details-drawer'
 
 const mockGetKpi = vi.fn()
 const mockRecalculate = vi.fn()
 const mockSuccess = vi.fn()
+const mockError = vi.fn()
 
 vi.mock('@/src/store/features/common/kpis-api', () => ({
   useGetKpiQuery: (...args: unknown[]) => mockGetKpi(...args),
@@ -47,7 +52,7 @@ vi.mock(import('@/src/hooks'), async (importOriginal) => ({
 }))
 
 vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: vi.fn(), success: mockSuccess }),
+  useMessage: () => ({ error: mockError, success: mockSuccess }),
 }))
 
 vi.mock('@/src/components/common/charts', () => ({
@@ -185,6 +190,7 @@ describe('KpiDetailsDrawer', () => {
     mockGetKpi.mockReset()
     mockRecalculate.mockReset()
     mockSuccess.mockReset()
+    mockError.mockReset()
   })
 
   it('offers a retry, not an endless skeleton, when the KPI cannot be loaded', async () => {
@@ -417,6 +423,28 @@ describe('KpiDetailsDrawer', () => {
     expect(
       screen.queryByText('Replace settled values?'),
     ).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ...failedSubmits('The values could not be recalculated.'),
+    [
+      'a 422 shows the fallback',
+      refused({ status: 422, errors: { Confirm: ['Invalid.'] } }),
+      'The values could not be recalculated.',
+    ],
+  ])('reports a failed recalculation: %s', async (_, error, shown) => {
+    // Arrange
+    mockRecalculate.mockReturnValue({ unwrap: () => Promise.reject(error) })
+    renderDrawer(details({ kpi: metricKpi() }))
+
+    // Act
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Recalculate All' }),
+    )
+
+    // Assert
+    await waitFor(() => expect(mockError).toHaveBeenCalledWith(shown))
+    expect(mockSuccess).not.toHaveBeenCalled()
   })
 
   it('lists old and new values, and replaces settled ones only once confirmed', async () => {

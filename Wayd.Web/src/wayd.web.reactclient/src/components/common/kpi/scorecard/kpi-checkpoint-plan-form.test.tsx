@@ -1,4 +1,3 @@
-import type { UseModalFormOptions } from '@/src/hooks'
 import {
   KpiCheckpointDto,
   KpiTargetDirection,
@@ -9,34 +8,28 @@ import userEvent from '@testing-library/user-event'
 import KpiCheckpointPlanForm, {
   atRiskProblem,
 } from './kpi-checkpoint-plan-form'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 
+const mockError = vi.fn()
 vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: vi.fn(), success: vi.fn() }),
+  useMessage: () => ({ error: mockError, success: vi.fn() }),
 }))
 
-// Submit through validateFields, as the real hook does, with a real form instance.
-vi.mock(import('@/src/hooks'), async () => {
-  const { Form } = await vi.importActual<typeof import('antd')>('antd')
-  return {
-    useModalForm: <TValues,>({
-      onSubmit,
-      onComplete,
-    }: UseModalFormOptions<TValues>) => {
-      const [form] = Form.useForm<TValues>()
-      return {
-        form,
-        isOpen: true,
-        isValid: true,
-        isSaving: false,
-        handleOk: async () => {
-          const values = await form.validateFields().catch(() => null)
-          if (values && (await onSubmit(values, form))) onComplete()
-        },
-        handleCancel: vi.fn(),
-      }
-    },
-  }
-})
+// Only the permission check the hook makes; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), () => ({
+  default: (() => ({
+    hasPermissionClaim: () => true,
+  })) as unknown as typeof import('@/src/components/contexts/auth').default,
+}))
+
+vi.mock(import('@/src/hooks'), async (importOriginal) =>
+  (await import('@/src/hooks/use-modal-form-test-utils')).alwaysValidModalForm(
+    importOriginal,
+  ),
+)
 
 const mockChangePlan = vi.fn()
 vi.mock('@/src/store/features/common/kpis-api', () => ({
@@ -100,6 +93,7 @@ const replaceValue = async (name: string, value: string) => {
 
 describe('KpiCheckpointPlanForm', () => {
   beforeEach(() => {
+    mockError.mockReset()
     mockChangePlan.mockReset()
     mockChangePlan.mockReturnValue({ unwrap: () => Promise.resolve() })
   })
@@ -251,14 +245,33 @@ describe('KpiCheckpointPlanForm', () => {
     await waitFor(() => expect(mockChangePlan).toHaveBeenCalled())
   })
 
+  it.each(
+    failedSubmits(
+      'An error occurred while saving the checkpoint plan. Please try again.',
+    ),
+  )('stays open when saving the plan fails: %s', async (_, error, shown) => {
+    // Arrange
+    mockChangePlan.mockReturnValue({ unwrap: () => Promise.reject(error) })
+    const { onFormComplete } = await renderForm([q1, q2])
+
+    // Act
+    await clickSave()
+
+    // Assert
+    await waitFor(() => expect(mockError).toHaveBeenCalledWith(shown))
+    expect(onFormComplete).not.toHaveBeenCalled()
+  })
+
   it("puts the API's validation errors on the row that holds them", async () => {
     // Arrange
     mockChangePlan.mockReturnValue({
       unwrap: () =>
-        Promise.reject({
-          status: 422,
-          errors: { 'Checkpoints[1].PlannedValue': ['Too far'] },
-        }),
+        Promise.reject(
+          refused({
+            status: 422,
+            errors: { 'Checkpoints[1].PlannedValue': ['Too far'] },
+          }),
+        ),
     })
     const { onFormComplete } = await renderForm([q1, q2])
 
@@ -268,6 +281,9 @@ describe('KpiCheckpointPlanForm', () => {
     // Assert
     expect(await screen.findByText('Too far')).toBeInTheDocument()
     expect(onFormComplete).not.toHaveBeenCalled()
+    expect(mockError).toHaveBeenCalledWith(
+      'Correct the validation error(s) to continue.',
+    )
   })
 })
 

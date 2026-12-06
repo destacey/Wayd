@@ -1,41 +1,31 @@
-import type { UseModalFormOptions } from '@/src/hooks'
 import {
   KpiSnapshotFrequency,
   KpiWindowKind,
 } from '@/src/services/api/wayd.schemas'
 import { asCalendarDate } from '@/src/utils/calendar-date'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import KpiBackfillForm, { describeSnapshotRun } from './kpi-backfill-form'
+import { failedSubmits } from '@/src/services/api-response-error-test-utils'
 
 const mockSuccess = vi.fn()
+const mockError = vi.fn()
 vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: vi.fn(), success: mockSuccess }),
+  useMessage: () => ({ error: mockError, success: mockSuccess }),
 }))
 
-// Submit through validateFields, as the real hook does, with a real form instance.
-vi.mock(import('@/src/hooks'), async () => {
-  const { Form } = await vi.importActual<typeof import('antd')>('antd')
-  return {
-    useModalForm: <TValues,>({
-      onSubmit,
-      onComplete,
-    }: UseModalFormOptions<TValues>) => {
-      const [form] = Form.useForm<TValues>()
-      return {
-        form,
-        isOpen: true,
-        isValid: true,
-        isSaving: false,
-        handleOk: async () => {
-          const values = await form.validateFields().catch(() => null)
-          if (values && (await onSubmit(values, form))) onComplete()
-        },
-        handleCancel: vi.fn(),
-      }
-    },
-  }
-})
+// Only the permission check the hook makes; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), () => ({
+  default: (() => ({
+    hasPermissionClaim: () => true,
+  })) as unknown as typeof import('@/src/components/contexts/auth').default,
+}))
+
+vi.mock(import('@/src/hooks'), async (importOriginal) =>
+  (await import('@/src/hooks/use-modal-form-test-utils')).alwaysValidModalForm(
+    importOriginal,
+  ),
+)
 
 const mockBackfill = vi.fn()
 vi.mock('@/src/store/features/common/kpis-api', () => ({
@@ -76,10 +66,52 @@ describe('describeSnapshotRun', () => {
   })
 })
 
+const renderForm = async () => {
+  const onFormComplete = vi.fn()
+  await act(async () => {
+    render(
+      <KpiBackfillForm
+        target={target}
+        measurementWindow={{
+          kind: KpiWindowKind.Cumulative,
+          anchorDate: asCalendarDate('2026-02-16'),
+        }}
+        metric={{
+          metricCode: 'work.team-cycle-time',
+          metricName: 'Team cycle time',
+          frequency: KpiSnapshotFrequency.Weekly,
+        }}
+        onFormComplete={onFormComplete}
+        onFormCancel={vi.fn()}
+      />,
+    )
+  })
+  return { onFormComplete }
+}
+
 describe('KpiBackfillForm', () => {
   beforeEach(() => {
+    mockError.mockReset()
     mockBackfill.mockReset()
     mockSuccess.mockReset()
+  })
+
+  it.each(
+    failedSubmits(
+      'An error occurred while computing the history. Please try again.',
+    ),
+  )('stays open when computing fails: %s', async (_, error, shown) => {
+    // Arrange
+    mockBackfill.mockReturnValue({ unwrap: () => Promise.reject(error) })
+    const { onFormComplete } = await renderForm()
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Compute' }))
+
+    // Assert
+    await waitFor(() => expect(mockError).toHaveBeenCalledWith(shown))
+    expect(mockSuccess).not.toHaveBeenCalled()
+    expect(onFormComplete).not.toHaveBeenCalled()
   })
 
   it('computes the history from the anchor date by default', async () => {
@@ -88,25 +120,7 @@ describe('KpiBackfillForm', () => {
       unwrap: () =>
         Promise.resolve({ recorded: 38, noValue: 2, settled: 0, removed: 0 }),
     })
-    const onFormComplete = vi.fn()
-    await act(async () => {
-      render(
-        <KpiBackfillForm
-          target={target}
-          measurementWindow={{
-            kind: KpiWindowKind.Cumulative,
-            anchorDate: asCalendarDate('2026-02-16'),
-          }}
-          metric={{
-            metricCode: 'work.team-cycle-time',
-            metricName: 'Team cycle time',
-            frequency: KpiSnapshotFrequency.Weekly,
-          }}
-          onFormComplete={onFormComplete}
-          onFormCancel={vi.fn()}
-        />,
-      )
-    })
+    const { onFormComplete } = await renderForm()
 
     // Act
     await userEvent.click(screen.getByRole('button', { name: 'Compute' }))

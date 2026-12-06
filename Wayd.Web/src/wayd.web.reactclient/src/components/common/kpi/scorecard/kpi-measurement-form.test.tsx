@@ -1,4 +1,3 @@
-import type { UseModalFormOptions } from '@/src/hooks'
 import {
   KpiMeasurementDto,
   KpiMeasurementSource,
@@ -9,37 +8,31 @@ import {
 } from '@/src/services/api/wayd.schemas'
 import { asCalendarDate } from '@/src/utils/calendar-date'
 import { asInstant } from '@/src/utils/instant'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import KpiMeasurementForm from './kpi-measurement-form'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 
+const mockError = vi.fn()
 vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: vi.fn(), success: vi.fn() }),
+  useMessage: () => ({ error: mockError, success: vi.fn() }),
 }))
 
-// Submit through validateFields, as the real hook does, with a real form instance.
-vi.mock(import('@/src/hooks'), async () => {
-  const { Form } = await vi.importActual<typeof import('antd')>('antd')
-  return {
-    useModalForm: <TValues,>({
-      onSubmit,
-      onComplete,
-    }: UseModalFormOptions<TValues>) => {
-      const [form] = Form.useForm<TValues>()
-      return {
-        form,
-        isOpen: true,
-        isValid: true,
-        isSaving: false,
-        handleOk: async () => {
-          const values = await form.validateFields().catch(() => null)
-          if (values && (await onSubmit(values, form))) onComplete()
-        },
-        handleCancel: vi.fn(),
-      }
-    },
-  }
-})
+// Only the permission check the hook makes; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), () => ({
+  default: (() => ({
+    hasPermissionClaim: () => true,
+  })) as unknown as typeof import('@/src/components/contexts/auth').default,
+}))
+
+vi.mock(import('@/src/hooks'), async (importOriginal) =>
+  (await import('@/src/hooks/use-modal-form-test-utils')).alwaysValidModalForm(
+    importOriginal,
+  ),
+)
 
 const mockRecord = vi.fn()
 const mockChange = vi.fn()
@@ -91,6 +84,7 @@ const renderForm = async (
 
 describe('KpiMeasurementForm', () => {
   beforeEach(() => {
+    mockError.mockReset()
     mockRecord.mockReset()
     mockChange.mockReset()
     mockChange.mockReturnValue({ unwrap: () => Promise.resolve() })
@@ -208,16 +202,35 @@ describe('KpiMeasurementForm', () => {
     expect(request.periodStart).toBeUndefined()
   })
 
+  it.each(
+    failedSubmits(
+      'An error occurred while correcting the measurement. Please try again.',
+    ),
+  )('stays open when the correction fails: %s', async (_, error, shown) => {
+    // Arrange
+    mockChange.mockReturnValue({ unwrap: () => Promise.reject(error) })
+    const { onFormComplete } = await renderForm()
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    // Assert
+    await waitFor(() => expect(mockError).toHaveBeenCalledWith(shown))
+    expect(onFormComplete).not.toHaveBeenCalled()
+  })
+
   it('shows a period error the API reports against either end on the period field', async () => {
     // Arrange
     mockChange.mockReturnValue({
       unwrap: () =>
-        Promise.reject({
-          status: 422,
-          errors: {
-            'Measurement.PeriodEnd': ['The period ends before it starts.'],
-          },
-        }),
+        Promise.reject(
+          refused({
+            status: 422,
+            errors: {
+              'Measurement.PeriodEnd': ['The period ends before it starts.'],
+            },
+          }),
+        ),
     })
     const { onFormComplete } = await renderForm()
 
@@ -229,5 +242,8 @@ describe('KpiMeasurementForm', () => {
       await screen.findByText('The period ends before it starts.'),
     ).toBeInTheDocument()
     expect(onFormComplete).not.toHaveBeenCalled()
+    expect(mockError).toHaveBeenCalledWith(
+      'Correct the validation error(s) to continue.',
+    )
   })
 })

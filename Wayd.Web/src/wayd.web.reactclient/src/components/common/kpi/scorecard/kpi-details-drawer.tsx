@@ -27,7 +27,7 @@ import {
   useResetKpiMeasurementMutation,
 } from '@/src/store/features/common/kpis-api'
 import { formatCalendarDate } from '@/src/utils/calendar-date'
-import { getDrawerWidthPixels, toApiError } from '@/src/utils'
+import { apiErrorMessage, getDrawerWidthPixels } from '@/src/utils'
 import { ExclamationCircleOutlined } from '@ant-design/icons'
 import {
   Alert,
@@ -207,7 +207,7 @@ const KpiDetailsDrawer = ({
         })
     } catch (error) {
       messageApi.error(
-        toApiError(error).detail ?? 'The values could not be recalculated.',
+        apiErrorMessage(error, 'The values could not be recalculated.'),
       )
     }
   }

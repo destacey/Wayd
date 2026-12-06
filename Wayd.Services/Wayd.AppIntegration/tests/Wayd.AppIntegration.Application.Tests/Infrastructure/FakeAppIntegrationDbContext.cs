@@ -74,6 +74,11 @@ public class FakeAppIntegrationDbContext : IAppIntegrationDbContext, IDisposable
     /// </summary>
     public Exception? SaveChangesException { get; set; }
 
+    /// <summary>
+    /// Thrown by the next saves in turn, one each, for a test that needs more than one save to fail.
+    /// </summary>
+    public Queue<Exception> SaveChangesExceptions { get; } = new();
+
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         SaveChangesCallCount++;
@@ -83,6 +88,9 @@ public class FakeAppIntegrationDbContext : IAppIntegrationDbContext, IDisposable
             SaveChangesException = null;
             throw exception;
         }
+
+        if (SaveChangesExceptions.TryDequeue(out var queued))
+            throw queued;
 
         // Return the total number of entities as a simple success indicator
         var count = _connections.Count + _azureDevOpsBoardsConnections.Count + _employees.Count +

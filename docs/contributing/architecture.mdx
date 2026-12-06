@@ -369,6 +369,18 @@ commands, and each follows one rule for failure:
   Its `[DisableConcurrentExecution("repoint-work-item-attribution:{0}:{1}", …)]` names the identity in the lock
   (Hangfire fills the placeholders from the job's arguments and lowercases the result): two runs for one identity wait
   for each other, so an older read cannot land last, while runs for different identities do not wait.
+  The lock does not cover a sync, which resolves identities before it saves its items and history periods. Two
+  things keep a sync from undoing a decision:
+  - `ExternalIdentityMapping` has a row version. A sync that read a mapping before an admin changed it fails that
+    save and resolves the batch again, up to three times; a sync that keeps losing fails, and its next run starts
+    over. The decision endpoint likewise applies a decision once more to a row a sync saved under it, then asks the
+    admin to refresh.
+  - After its last write is committed, the sync compares what it resolved with each identity's mapping now, read in
+    the same scope it resolved in, and repoints any that differ (`ExternalIdentityAttribution.CatchUp`). That covers
+    a decision whose repoint finished before the sync's save. It runs after the commit because a repoint cannot see
+    rows another transaction has not committed, and it re-reads each identity just before writing because it holds
+    no lock. The item sync, history sync and history rebuild all catch up this way, the item sync even when it fails
+    part way; a history sync logs a failed catch-up rather than failing a batch it has already saved.
 - **Changing a queued job's parameters strands the jobs already queued**: Hangfire stores the method's signature and
   fails a job whose signature no longer exists. Keep the old signature as an `[Obsolete]` overload with the same
   attributes that forwards to the new one, until no job of it can remain queued or awaiting a retry.

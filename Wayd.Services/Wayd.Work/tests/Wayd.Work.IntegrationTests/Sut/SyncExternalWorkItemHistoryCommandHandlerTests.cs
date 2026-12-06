@@ -6,6 +6,8 @@ using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Application.Interfaces.ExternalWork;
 using Wayd.Common.Application.Requests.WorkManagement.Commands;
 using Wayd.Common.Application.StatusWorkflows;
+using Wayd.Common.Domain.AppIntegrations;
+using Wayd.Common.Domain.Enums.AppIntegrations;
 using Wayd.Common.Domain.StatusWorkflows;
 using Wayd.Common.Domain.StatusWorkflows.Enums;
 using Wayd.Infrastructure.Persistence.Context;
@@ -25,6 +27,7 @@ public sealed class SyncExternalWorkItemHistoryCommandHandlerTests(SqlServerDbCo
 {
     private const string SystemId = "history-sync-test";
     private const int ExternalWorkItemId = 501;
+    private const string PersonExternalId = "9c3f7a12-6e40-4d85-b1a9-0d2e8f64c537";
     private static readonly Guid ConnectionId = Guid.NewGuid();
     private static readonly Instant Start = Instant.FromUtc(2026, 3, 2, 9, 0);
     private static readonly Instant SyncedAt = Instant.FromUtc(2026, 4, 1, 12, 0);
@@ -308,6 +311,71 @@ public sealed class SyncExternalWorkItemHistoryCommandHandlerTests(SqlServerDbCo
         period.StoryPoints.Should().Be(5);
     }
 
+    // A decision and its repoint can both finish between the sync's read of the mapping and its save of the periods,
+    // when the repoint finds no period to change: the periods must still end up with the decided employee.
+    [Fact]
+    public async Task Handle_ADecisionRepointedBeforeThePeriodsAreSaved_IsApplied()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        await _fixture.ResetWorkData(ct);
+        var (workspaceId, _) = await Seed(ct);
+        await WorkItemHistorySeeder.SeedWorkflow(_fixture, workspaceId, [workspaceId],
+            [new SourceStatus("state-1", "History Status", StatusCategory.Active)], ct);
+        await IdentityDecisionRace.NameConnector(_fixture, workspaceId, ct);
+
+        var matchedId = await IdentityDecisionRace.SeedEmployee(_fixture, "Avery", "Chen", "E-4471", ct);
+        var decidedId = await IdentityDecisionRace.SeedEmployee(_fixture, "Blake", "Okafor", "E-5102", ct);
+        var mappingId = await IdentityDecisionRace.SeedAutoMatched(_fixture,
+            new ExternalIdentityScope(Connector.AzureDevOps, SystemId, ConnectionId), PersonExternalId, matchedId, Start, ct);
+        var revisions = new List<IExternalWorkItemRevision>
+        {
+            new ExternalRevision(ExternalWorkItemId, 1, Start, "History Story", "History Status") { AssignedTo = new UserRef(PersonExternalId) },
+        };
+
+        // Act
+        await Sync(workspaceId, revisions, "token-1", ct, beforeHandling: context =>
+            IdentityDecisionRace.BeforeSaving<WorkItemStateHistory>(context, EntityState.Added, async () =>
+            {
+                await IdentityDecisionRace.Decide(_fixture, mappingId, decidedId, SyncedAt, ct);
+                await IdentityDecisionRace.Repoint(_fixture, PersonExternalId, ct);
+            }));
+
+        // Assert
+        await using var verify = new WaydDbContextAccessor(_fixture);
+        var period = await verify.Context.WorkItemStateHistory.AsNoTracking().SingleAsync(ct);
+        period.AssignedToId.Should().Be(decidedId);
+    }
+
+    // A person can be mapped for the first time between the sync's read and its save of the periods.
+    [Fact]
+    public async Task Handle_APersonMappedBeforeThePeriodsAreSaved_IsApplied()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        await _fixture.ResetWorkData(ct);
+        var (workspaceId, _) = await Seed(ct);
+        await WorkItemHistorySeeder.SeedWorkflow(_fixture, workspaceId, [workspaceId],
+            [new SourceStatus("state-1", "History Status", StatusCategory.Active)], ct);
+        await IdentityDecisionRace.NameConnector(_fixture, workspaceId, ct);
+        var employeeId = await IdentityDecisionRace.SeedEmployee(_fixture, "Avery", "Chen", "E-4471", ct);
+        var revisions = new List<IExternalWorkItemRevision>
+        {
+            new ExternalRevision(ExternalWorkItemId, 1, Start, "History Story", "History Status") { AssignedTo = new UserRef(PersonExternalId) },
+        };
+
+        // Act
+        await Sync(workspaceId, revisions, "token-1", ct, beforeHandling: context =>
+            IdentityDecisionRace.BeforeSaving<WorkItemStateHistory>(context, EntityState.Added, () =>
+                IdentityDecisionRace.SeedAutoMatched(_fixture,
+                    new ExternalIdentityScope(Connector.AzureDevOps, SystemId, ConnectionId), PersonExternalId, employeeId, SyncedAt, ct)));
+
+        // Assert
+        await using var verify = new WaydDbContextAccessor(_fixture);
+        var period = await verify.Context.WorkItemStateHistory.AsNoTracking().SingleAsync(ct);
+        period.AssignedToId.Should().Be(employeeId);
+    }
+
     [Fact]
     public async Task DeleteExternalWorkItems_DeletesTheItemsHistory()
     {
@@ -482,9 +550,10 @@ public sealed class SyncExternalWorkItemHistoryCommandHandlerTests(SqlServerDbCo
     ];
 
     /// <returns>The number of periods the batch opened.</returns>
-    private async Task<int> Sync(Guid workspaceId, IReadOnlyList<IExternalWorkItemRevision> revisions, string? watermark, CancellationToken ct, IReadOnlyCollection<int>? filledWorkItemIds = null, bool isLastBatch = false, Instant? now = null)
+    private async Task<int> Sync(Guid workspaceId, IReadOnlyList<IExternalWorkItemRevision> revisions, string? watermark, CancellationToken ct, IReadOnlyCollection<int>? filledWorkItemIds = null, bool isLastBatch = false, Instant? now = null, Action<WaydDbContext>? beforeHandling = null)
     {
         await using var accessor = new WaydDbContextAccessor(_fixture);
+        beforeHandling?.Invoke(accessor.Context);
         var dateTimeProvider = new Mock<IDateTimeProvider>();
         dateTimeProvider.SetupGet(p => p.Now).Returns(now ?? SyncedAt);
         var handler = new SyncExternalWorkItemHistoryCommandHandler(accessor.Context, accessor.Context, new StatusResolver(accessor.Context), dateTimeProvider.Object, NullLogger<SyncExternalWorkItemHistoryCommandHandler>.Instance);

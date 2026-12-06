@@ -49,6 +49,8 @@ public sealed class SyncExternalWorkItemHistoryCommandHandler(IWorkDbContext wor
         var stored = 0;
         var rebuilt = 0;
 
+        WorkItemRevisionResolver? resolver = null;
+
         var filledExternalIds = request.FilledWorkItemIds ?? [];
         var workItemIds = await LoadWorkItemIds(workspace, request.Revisions.Select(r => r.WorkItemId).Concat(filledExternalIds), cancellationToken);
         List<WorkItemSourceRevision> newRevisions = [];
@@ -89,7 +91,7 @@ public sealed class SyncExternalWorkItemHistoryCommandHandler(IWorkDbContext wor
                 if (loaded.IsFailure)
                     return Result.Failure<int>(loaded.Error);
 
-                var resolver = await loaded.Value.For([.. appended.Concat(rebuildRevisions)], cancellationToken);
+                resolver = await loaded.Value.For([.. appended.Concat(rebuildRevisions)], cancellationToken);
                 var resolve = resolver.Resolve;
 
                 var newPeriods = new List<WorkItemStateHistory>();
@@ -143,6 +145,21 @@ public sealed class SyncExternalWorkItemHistoryCommandHandler(IWorkDbContext wor
 
         await _workDbContext.SaveChangesAsync(cancellationToken);
         await unitOfWork.CommitAsync(cancellationToken);
+
+        // After the commit, not before: a decision's repoint cannot see periods another transaction has not
+        // committed, so one that ran in between would miss them. A failure is logged rather than thrown, because the
+        // batch and its watermark are saved and a retry would read on from there, never repairing these periods.
+        if (resolver is not null)
+        {
+            try
+            {
+                await resolver.CatchUpAssignees(_logger, cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogError(ex, "Unable to bring the work item history of workspace {WorkspaceId} up to date with identity mappings after a sync.", workspace.Id);
+            }
+        }
 
         _logger.LogInformation(
             "Synced {RevisionCount} work item revisions for workspace {WorkspaceId}: {StoredCount} new revisions stored, {WrittenCount} periods written, {RebuiltCount} items rebuilt from out-of-order revisions, {SkippedCount} revisions of items not in Wayd skipped.",

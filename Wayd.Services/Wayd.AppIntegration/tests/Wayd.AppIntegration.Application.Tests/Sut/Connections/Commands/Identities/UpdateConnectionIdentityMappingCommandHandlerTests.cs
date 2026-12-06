@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 using Moq.AutoMock;
 using NodaTime;
 using Wayd.AppIntegration.Application.Connections.Commands.Identities;
@@ -116,6 +117,43 @@ public sealed class UpdateConnectionIdentityMappingCommandHandlerTests
         // Assert
         result.IsFailure.Should().BeTrue();
         mapping.Status.Should().Be(ExternalIdentityMappingStatus.Unmapped);
+    }
+
+    // The fake hands back the same row, so this shows only that the decision is saved a second time; reading the row
+    // as the sync left it is shown against SQL Server by IdentityMappingDecisionConcurrencyTests.
+    [Fact]
+    public async Task Handle_RowChangedBeforeTheSave_SavesTheDecisionAgain()
+    {
+        // Arrange
+        var mapping = Mapping(new ExternalIdentityScope(Connector.AzureDevOps, OrganizationId, _earlier.Id));
+        _db.AddExternalIdentityMappings([mapping]);
+        _db.SaveChangesExceptions.Enqueue(new DbUpdateConcurrencyException("The row changed."));
+
+        // Act
+        var result = await _sut.Handle(Ignore(_earlier.Id, mapping.Id), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        mapping.Status.Should().Be(ExternalIdentityMappingStatus.Ignored);
+        _db.SaveChangesCallCount.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task Handle_RowChangedBeforeBothSaves_Fails()
+    {
+        // Arrange
+        var mapping = Mapping(new ExternalIdentityScope(Connector.AzureDevOps, OrganizationId, _earlier.Id));
+        _db.AddExternalIdentityMappings([mapping]);
+        _db.SaveChangesExceptions.Enqueue(new DbUpdateConcurrencyException("The row changed."));
+        _db.SaveChangesExceptions.Enqueue(new DbUpdateConcurrencyException("The row changed again."));
+
+        // Act
+        var result = await _sut.Handle(Ignore(_earlier.Id, mapping.Id), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be(UpdateConnectionIdentityMappingCommandHandler.ConcurrentChangeError);
+        _db.SaveChangesCallCount.Should().Be(2);
     }
 
     private static UpdateConnectionIdentityMappingCommand Ignore(Guid connectionId, Guid mappingId) =>

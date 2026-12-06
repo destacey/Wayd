@@ -1,5 +1,6 @@
 using Wayd.Common.Application.StatusWorkflows;
 using Wayd.Common.Domain.AppIntegrations;
+using Wayd.Common.Domain.Enums.AppIntegrations;
 using Wayd.Work.Application.Persistence;
 using Wayd.Work.Application.WorkProcesses;
 
@@ -102,11 +103,26 @@ public sealed class WorkItemRevisionResolver
         var values = revisions.Select(r => r.Values).ToList();
         var iterationIds = await LoadIterationIds(_dbContext, _workspace.OwnershipInfo.SystemId, values, cancellationToken);
         var employeeIds = _workspace.OwnershipInfo.Connector is { } connector
-            ? await LoadEmployeeIds(_dbContext, new ExternalIdentityScope(connector, _workspace.OwnershipInfo.SystemId, _connectionId), values, cancellationToken)
+            ? await LoadEmployeeIds(_dbContext, IdentityScope(connector), values, cancellationToken)
             : [];
 
         return new WorkItemRevisionResolver(_dbContext, _statusWorkflowDbContext, _statusResolver, _workspace, _connectionId, _workspaces, iterationIds, employeeIds);
     }
+
+    /// <summary>
+    /// Brings the assignee of every period this resolver resolved up to date with its identity's mapping, once the
+    /// periods are saved: a decision made after the mappings were read would otherwise stay overwritten.
+    /// See <see cref="ExternalIdentityAttribution.CatchUp"/>.
+    /// </summary>
+    public async Task CatchUpAssignees(ILogger logger, CancellationToken cancellationToken)
+    {
+        if (_workspace.OwnershipInfo.Connector is { } connector)
+            await ExternalIdentityAttribution.CatchUp(_dbContext, IdentityScope(connector), _employeeIds, logger, cancellationToken);
+    }
+
+    /// <summary>The mappings this resolver reads: the workspace's system, and this connection's rows not yet keyed by it.</summary>
+    private ExternalIdentityScope IdentityScope(Connector connector) =>
+        new(connector, _workspace.OwnershipInfo.SystemId, _connectionId);
 
     /// <summary>The tracked state the revision's values resolve to.</summary>
     /// <exception cref="InvalidOperationException">The revision was not among those the resolver was loaded for.</exception>
@@ -213,8 +229,8 @@ public sealed class WorkItemRevisionResolver
     }
 
     /// <summary>
-    /// The employee each referenced identity is mapped to. Read only: a revision reports a person as
-    /// they were then, so refreshing a mapping's details from it would overwrite current ones.
+    /// The employee each referenced identity is mapped to, and null for one with no mapping. Read only: a revision
+    /// reports a person as they were then, so refreshing a mapping's details from it would overwrite current ones.
     /// </summary>
     /// <remarks>
     /// Where a person still has a mapping from each of two connections, until a sync or the startup backfill merges
@@ -223,17 +239,21 @@ public sealed class WorkItemRevisionResolver
     private static async Task<Dictionary<string, Guid?>> LoadEmployeeIds(
         IWorkDbContext dbContext, ExternalIdentityScope scope, IReadOnlyCollection<WorkItemSourceValues> values, CancellationToken cancellationToken)
     {
-        var ids = new Dictionary<string, Guid?>(StringComparer.Ordinal);
+        var ids = new Dictionary<string, Guid?>(StringComparer.OrdinalIgnoreCase);
         var inScope = scope.Includes();
 
         var externalIds = values
             .Select(v => v.AssignedToExternalId)
             .Where(id => !string.IsNullOrWhiteSpace(id))
             .Select(id => id!)
-            .Distinct(StringComparer.Ordinal);
+            .Distinct(StringComparer.OrdinalIgnoreCase);
 
         foreach (var batch in externalIds.Chunk(LookupBatchSize))
         {
+            // Every identity is recorded, mapped or not, so a mapping made after this read is caught up as well.
+            foreach (var externalId in batch)
+                ids[externalId] = null;
+
             var rows = await dbContext.ExternalIdentityMappings
                 .AsNoTracking()
                 .Where(inScope)

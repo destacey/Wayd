@@ -19,6 +19,7 @@ using Wayd.Common.Application.Requests.AppIntegration;
 using Wayd.Common.Application.Requests.Planning.Queries;
 using Wayd.Common.Application.Requests.ProjectPortfolioManagement;
 using Wayd.Common.Application.Requests.WorkManagement.Commands;
+using Wayd.Common.Domain.Enums.AppIntegrations;
 using Wayd.Common.Domain.Interfaces.AppIntegrations;
 using Wayd.Common.Domain.Interfaces.Organization;
 using Wayd.Common.Domain.Interfaces.Planning.Iterations;
@@ -168,7 +169,7 @@ public sealed class JobManagerTests
     public void Job_IsSkipped_WhenAnotherRunIsInProgress(string jobName)
     {
         // Arrange
-        var method = typeof(JobManager).GetMethod(jobName)!;
+        var method = JobMethod(jobName);
 
         // Act
         var skip = method.GetCustomAttribute<SkipConcurrentExecutionAttribute>();
@@ -195,7 +196,7 @@ public sealed class JobManagerTests
     public void Job_IsSkipped_OnlyWhenTheRunInProgressCoversIt(string jobName, Type? coverage, int waitSeconds)
     {
         // Arrange
-        var method = typeof(JobManager).GetMethod(jobName)!;
+        var method = JobMethod(jobName);
 
         // Act
         var skip = method.GetCustomAttribute<SkipConcurrentExecutionAttribute>();
@@ -210,14 +211,70 @@ public sealed class JobManagerTests
     public void RunRepointWorkItemAttribution_WaitsForARunInProgress()
     {
         // Arrange
-        var method = typeof(JobManager).GetMethod(nameof(JobManager.RunRepointWorkItemAttribution))!;
+        var method = JobMethod(nameof(JobManager.RunRepointWorkItemAttribution));
 
         // Act
         var wait = method.GetCustomAttribute<DisableConcurrentExecutionAttribute>();
 
         // Assert
-        wait.Should().NotBeNull("a queued repoint carries an identity and decision the running one does not cover");
+        wait.Should().NotBeNull("the running repoint may have read the mapping before the decision that queued this one");
         method.GetCustomAttribute<SkipConcurrentExecutionAttribute>().Should().BeNull();
+    }
+
+    [Fact]
+    public void RunRepointWorkItemAttribution_LocksPerIdentity()
+    {
+        // Arrange
+        var method = JobMethod(nameof(JobManager.RunRepointWorkItemAttribution));
+        const string externalId = "6F2A0C94-E5B8-4D17-9A63-2C8E1B74F052";
+
+        // Act
+        var sameIdentity = RepointLock(method, Connector.AzureDevOps, externalId);
+        var sameIdentityOtherCase = RepointLock(method, Connector.AzureDevOps, externalId.ToLowerInvariant());
+        var otherIdentity = RepointLock(method, Connector.AzureDevOps, Guid.NewGuid().ToString());
+
+        // Assert — the database compares external ids without regard to case, so the lock must too
+        sameIdentity.Should().Be(sameIdentityOtherCase);
+        sameIdentity.Should().NotBe(otherIdentity, "repoints of other identities touch other rows and must not wait");
+    }
+
+    // Jobs queued before the repoint carried its connector are stored by the old signature and must still load.
+    [Fact]
+    public void LegacyRunRepointWorkItemAttribution_SharesTheLockOfTheSameAzureDevOpsIdentity()
+    {
+        // Arrange
+        var current = JobMethod(nameof(JobManager.RunRepointWorkItemAttribution));
+        var legacy = typeof(JobManager).GetMethod(
+            nameof(JobManager.RunRepointWorkItemAttribution), [typeof(string), typeof(Guid?), typeof(CancellationToken)])!;
+        const string externalId = "6f2a0c94-e5b8-4d17-9a63-2c8e1b74f052";
+
+        // Act
+        var legacyLock = RepointLock(legacy, externalId, (Guid?)Guid.NewGuid());
+        var currentLock = RepointLock(current, Connector.AzureDevOps, externalId);
+
+        // Assert
+        legacy.Should().NotBeNull();
+        legacy.GetCustomAttribute<AutomaticRetryAttribute>()!.Attempts.Should().Be(3);
+        legacyLock.Should().Be(currentLock);
+    }
+
+    [Fact]
+    public async Task LegacyRunRepointWorkItemAttribution_RepointsTheAzureDevOpsIdentity()
+    {
+        // Arrange
+        _dispatcher
+            .Setup(d => d.Send(It.IsAny<RepointWorkItemAttributionCommand>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success());
+        var sut = _mocker.CreateInstance<JobManager>();
+
+        // Act
+#pragma warning disable CS0618 // the overload exists only for jobs Hangfire already holds
+        await sut.RunRepointWorkItemAttribution("ext-1", Guid.NewGuid(), TestContext.Current.CancellationToken);
+#pragma warning restore CS0618
+
+        // Assert — the queued employee is ignored: the handler reads the identity's current mapping
+        _dispatcher.Verify(d => d.Send(
+            new RepointWorkItemAttributionCommand(Connector.AzureDevOps, "ext-1"), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Theory]
@@ -236,7 +293,7 @@ public sealed class JobManagerTests
     public void Job_IsNotRetried(string jobName)
     {
         // Arrange
-        var method = typeof(JobManager).GetMethod(jobName)!;
+        var method = JobMethod(jobName);
 
         // Act
         var retry = method.GetCustomAttribute<AutomaticRetryAttribute>();
@@ -253,7 +310,7 @@ public sealed class JobManagerTests
     public void Job_IsRetriedThreeTimes(string jobName, params int[] delaysInSeconds)
     {
         // Arrange
-        var method = typeof(JobManager).GetMethod(jobName)!;
+        var method = JobMethod(jobName);
 
         // Act
         var retry = method.GetCustomAttribute<AutomaticRetryAttribute>();
@@ -580,7 +637,7 @@ public sealed class JobManagerTests
         nameof(JobManager.RunSyncStrategicThemes) => sut.RunSyncStrategicThemes(TestContext.Current.CancellationToken),
         nameof(JobManager.RunSyncEstimationScales) => sut.RunSyncEstimationScales(TestContext.Current.CancellationToken),
         nameof(JobManager.RunSyncExternalSystems) => sut.RunSyncExternalSystems(TestContext.Current.CancellationToken),
-        nameof(JobManager.RunRepointWorkItemAttribution) => sut.RunRepointWorkItemAttribution("ext-1", Guid.NewGuid(), TestContext.Current.CancellationToken),
+        nameof(JobManager.RunRepointWorkItemAttribution) => sut.RunRepointWorkItemAttribution(Connector.AzureDevOps, "ext-1", TestContext.Current.CancellationToken),
         nameof(JobManager.RunImportStallRecovery) => sut.RunImportStallRecovery(TestContext.Current.CancellationToken),
         nameof(JobManager.RunImportRetentionSweep) => sut.RunImportRetentionSweep(TestContext.Current.CancellationToken),
         nameof(JobManager.RunNotificationRetentionSweep) => sut.RunNotificationRetentionSweep(TestContext.Current.CancellationToken),
@@ -588,4 +645,27 @@ public sealed class JobManagerTests
         nameof(JobManager.RunEmployeeAccessEnd) => sut.RunEmployeeAccessEnd(TestContext.Current.CancellationToken),
         _ => throw new ArgumentOutOfRangeException(nameof(jobName), jobName, null),
     };
+
+    /// <summary>
+    /// The job method <see cref="IJobManager"/> queues by that name, which is the overload new jobs run through when
+    /// <see cref="JobManager"/> also keeps one for jobs queued under an older signature.
+    /// </summary>
+    private static MethodInfo JobMethod(string jobName)
+    {
+        var queued = typeof(IJobManager).GetMethods().Single(m => m.Name == jobName);
+        return typeof(JobManager).GetMethod(jobName, [.. queued.GetParameters().Select(p => p.ParameterType)])!;
+    }
+
+    /// <summary>
+    /// The lock name Hangfire takes for a run of <paramref name="method"/> with <paramref name="args"/>, computed by
+    /// Hangfire itself so the test follows how it formats and lowercases the resource.
+    /// </summary>
+    private static string RepointLock(MethodInfo method, params object?[] args)
+    {
+        var attribute = method.GetCustomAttribute<DisableConcurrentExecutionAttribute>()!;
+        var job = new Hangfire.Common.Job(typeof(JobManager), method, [.. args, CancellationToken.None]);
+        var getResource = typeof(DisableConcurrentExecutionAttribute)
+            .GetMethod("GetResource", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        return (string)getResource.Invoke(attribute, [job])!;
+    }
 }

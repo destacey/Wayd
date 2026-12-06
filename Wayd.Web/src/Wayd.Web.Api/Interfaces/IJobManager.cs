@@ -1,5 +1,6 @@
 using Wayd.AppIntegration.Domain.Models;
 using Wayd.Common.Application.Enums;
+using Wayd.Common.Domain.Enums.AppIntegrations;
 
 namespace Wayd.Web.Api.Interfaces;
 
@@ -22,7 +23,8 @@ public interface IJobManager
     Task RunKpiSnapshots(CancellationToken cancellationToken);
 
     /// <summary>
-    /// Repoints work items attributed to one external identity after an admin maps or ignores it.
+    /// Repoints work items attributed to one external identity at the employee its mapping names when the job runs,
+    /// after an admin maps, ignores or clears it.
     /// </summary>
-    Task RunRepointWorkItemAttribution(string externalId, Guid? employeeId, CancellationToken cancellationToken);
+    Task RunRepointWorkItemAttribution(Connector connector, string externalId, CancellationToken cancellationToken);
 }

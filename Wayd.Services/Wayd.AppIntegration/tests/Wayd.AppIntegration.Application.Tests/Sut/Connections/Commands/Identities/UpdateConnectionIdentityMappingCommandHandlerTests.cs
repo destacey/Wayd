@@ -56,6 +56,22 @@ public sealed class UpdateConnectionIdentityMappingCommandHandlerTests
         _db.SaveChangesCallCount.Should().Be(1);
     }
 
+    // The repoint is queued with the identity, not the decision, so it applies whatever the mapping says when it runs.
+    [Fact]
+    public async Task Handle_ReturnsTheDecidedIdentity()
+    {
+        // Arrange
+        var mapping = Mapping(new ExternalIdentityScope(Connector.AzureDevOps, OrganizationId, _earlier.Id));
+        _db.AddExternalIdentityMappings([mapping]);
+
+        // Act
+        var result = await _sut.Handle(Ignore(_earlier.Id, mapping.Id), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().Be(new IdentityMappingDecision(Connector.AzureDevOps, mapping.ExternalId));
+    }
+
     [Fact]
     public async Task Handle_MappingOfAnotherSystem_IsNotFound()
     {

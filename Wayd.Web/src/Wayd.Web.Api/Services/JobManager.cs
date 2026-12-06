@@ -14,6 +14,7 @@ using Wayd.Common.Application.Requests.WorkManagement.Commands;
 using Wayd.Common.Application.Requests.Planning.Queries;
 using Wayd.Common.Application.Requests.ProjectPortfolioManagement;
 using Wayd.Common.Application.Requests.AppIntegration;
+using Wayd.Common.Domain.Enums.AppIntegrations;
 using Wayd.DemandManagement.Application.DemandEstimationScales.Commands;
 using Wayd.DemandManagement.Application.DemandProjectDeliverables.Commands;
 using Wayd.DemandManagement.Application.DemandProjects.Commands;
@@ -46,6 +47,18 @@ public class JobManager(
     : IJobManager
 {
     // TODO: does this belong in JobService/HangfireService?
+
+    /// <summary>
+    /// The distributed lock a repoint holds, one per external identity: Hangfire fills <c>{0}</c> and <c>{1}</c> with
+    /// the job's connector and external id and lowercases the result, matching how the database compares external ids.
+    /// </summary>
+    private const string RepointLockResource = "repoint-work-item-attribution:{0}:{1}";
+
+    /// <summary>
+    /// <see cref="RepointLockResource"/> for a job queued with only an external id, which was always an Azure DevOps
+    /// identity, so it shares the lock of a current job for the same identity.
+    /// </summary>
+    private const string LegacyRepointLockResource = "repoint-work-item-attribution:azuredevops:{0}";
 
     private readonly ILogger<JobManager> _logger = logger;
     private readonly IWorkSyncRunner _workSyncRunner = workSyncRunner;
@@ -211,22 +224,34 @@ public class JobManager(
 
     // Retried, unlike the replication syncs: it is queued by an identity mapping rather than run by an admin
     // who would run it again, its one set-based update can collide with a work sync writing the same rows,
-    // and repeating it is safe. It waits for a running repoint rather than being skipped: a queued run carries an
-    // identity and a decision of its own, which the running one does not cover.
-    [DisableConcurrentExecution(60 * 3)]
+    // and repeating it is safe because it applies the mapping as it stands when it runs.
+    // Locked per identity, and a run waits rather than being skipped: the running repoint may have read the mapping
+    // before the decision that queued this one, and of two overlapping runs the older read could land last. Repoints
+    // of other identities touch other rows and do not wait.
+    [DisableConcurrentExecution(RepointLockResource, 60 * 3)]
     [AutomaticRetry(Attempts = 3, DelaysInSeconds = [30, 60, 120])]
-    public async Task RunRepointWorkItemAttribution(string externalId, Guid? employeeId, CancellationToken cancellationToken)
+    public async Task RunRepointWorkItemAttribution(Connector connector, string externalId, CancellationToken cancellationToken)
     {
-        _logger.LogInformation("Running {BackgroundJob} job for external identity {ExternalId}",
-            nameof(RunRepointWorkItemAttribution), externalId);
+        _logger.LogInformation("Running {BackgroundJob} job for {Connector} identity {ExternalId}",
+            nameof(RunRepointWorkItemAttribution), connector, externalId);
 
-        var result = await _dispatcher.Send(
-            new RepointWorkItemAttributionCommand(externalId, employeeId), cancellationToken);
-        ThrowIfFailed(result, $"repoint work item attribution for {externalId}");
+        var result = await _dispatcher.Send(new RepointWorkItemAttributionCommand(connector, externalId), cancellationToken);
+        ThrowIfFailed(result, $"repoint work item attribution for {connector} identity {externalId}");
 
-        _logger.LogInformation("Completed {BackgroundJob} job for external identity {ExternalId}",
-            nameof(RunRepointWorkItemAttribution), externalId);
+        _logger.LogInformation("Completed {BackgroundJob} job for {Connector} identity {ExternalId}",
+            nameof(RunRepointWorkItemAttribution), connector, externalId);
     }
+
+    /// <summary>
+    /// Runs a repoint queued with the decision it was made for, by the signature Hangfire stored, applying the
+    /// identity's current mapping instead. Only Azure DevOps syncs work items, so every such job is an Azure DevOps
+    /// identity. Remove once no job of this signature can remain queued or awaiting a retry.
+    /// </summary>
+    [Obsolete("Queued jobs only. Queue RunRepointWorkItemAttribution(Connector, string, CancellationToken).")]
+    [DisableConcurrentExecution(LegacyRepointLockResource, 60 * 3)]
+    [AutomaticRetry(Attempts = 3, DelaysInSeconds = [30, 60, 120])]
+    public Task RunRepointWorkItemAttribution(string externalId, Guid? employeeId, CancellationToken cancellationToken) =>
+        RunRepointWorkItemAttribution(Connector.AzureDevOps, externalId, cancellationToken);
 
     // Retried: a rebalance only re-spaces ranks, so repeating it is safe, and a retry touches only the
     // portfolios still dense. Ranking takes no concurrency token, so a failure is most likely a transient

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Wayd.AppIntegration.Application.Connections.Queries.Identities;
 using Wayd.Common.Domain.AppIntegrations;
 using Wayd.Common.Domain.Employees;
+using Wayd.Common.Domain.Enums.AppIntegrations;
 
 namespace Wayd.AppIntegration.Application.Connections.Commands.Identities;
 
@@ -41,11 +42,17 @@ public sealed record UpdateConnectionIdentityMappingCommand(
     Guid[] ValidEmployeeIds) : ICommand<IdentityMappingDecision>;
 
 /// <summary>
-/// The decision that was applied, so the caller can queue the matching attribution repoint. The
+/// The identity a decision was made about, so the caller can queue the attribution repoint. The
 /// repoint is not dispatched here: it can touch tens of thousands of work items, and an admin
 /// picking a name from a dropdown must not wait on it.
 /// </summary>
-public sealed record IdentityMappingDecision(string ExternalId, Guid? EmployeeId);
+/// <remarks>
+/// The identity, not the decision: the repoint reads the identity's mapping when it runs, so a later
+/// decision is what it applies.
+/// </remarks>
+/// <param name="Connector">The kind of outside system the identity belongs to.</param>
+/// <param name="ExternalId">The external system's identity id.</param>
+public sealed record IdentityMappingDecision(Connector Connector, string ExternalId);
 
 public sealed class UpdateConnectionIdentityMappingCommandValidator : CustomValidator<UpdateConnectionIdentityMappingCommand>
 {
@@ -136,6 +143,6 @@ public sealed class UpdateConnectionIdentityMappingCommandHandler(
         _logger.LogInformation("{AppRequestName}: Connection {ConnectionId} identity {MappingId} set to {Status}.",
             AppRequestName, request.ConnectionId, request.MappingId, mapping.Status);
 
-        return Result.Success(new IdentityMappingDecision(mapping.ExternalId, mapping.EmployeeId));
+        return Result.Success(new IdentityMappingDecision(mapping.Connector, mapping.ExternalId));
     }
 }

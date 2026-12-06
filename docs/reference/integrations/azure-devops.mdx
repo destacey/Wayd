@@ -118,8 +118,10 @@ this connection or any other, unmapped first, with a filter to show only the unm
 never have an employee — service accounts, bots, ex-contractors — which keeps them out of the review
 queue permanently, and **Clear decision** to undo a mapping or an ignore.
 
-Mapping or ignoring an identity also repoints work items already synced, so the decision repairs
-history rather than only affecting future syncs.
+Mapping, ignoring or clearing an identity also repoints work items already synced, so the decision repairs
+history rather than only affecting future syncs. The repoint runs in the background and applies the
+identity's decision as it stands when it runs, so correcting a mapping straight after making it leaves
+the work items with the corrected person.
 
 :::note[Run a full sync first]
 A work item can only be repointed if its sync recorded an identity id, which releases before this

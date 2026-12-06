@@ -360,9 +360,18 @@ commands, and each follows one rule for failure:
   or the same one, and is a full sync or of the same type. Only the holder counts, never another run still waiting,
   which may yet time out. A run nothing covers — a full sync during a differential, one
   connection's during another's — waits for the lock as under `[DisableConcurrentExecution]` and fails when the wait
-  times out, because its work did not happen. A job whose every queued run carries work of its own keeps
-  `[DisableConcurrentExecution]`: the work item attribution repoint, where a queued run is for another identity or a
-  newer decision.
+  times out, because its work did not happen.
+- **A job that applies a record's current state carries the record, not the state, and locks per record.** The work
+  item attribution repoint is queued with the external identity (connector and external id) and reads its mapping
+  when it runs, so a run that is late, out of order or retried after a newer decision applies the newer one. It keys
+  on the identity rather than a mapping id because work items record only the external id: every mapping of one
+  identity reaches the same rows, and where a sync has not yet merged them the repoint applies the one a merge keeps.
+  Its `[DisableConcurrentExecution("repoint-work-item-attribution:{0}:{1}", …)]` names the identity in the lock
+  (Hangfire fills the placeholders from the job's arguments and lowercases the result): two runs for one identity wait
+  for each other, so an older read cannot land last, while runs for different identities do not wait.
+- **Changing a queued job's parameters strands the jobs already queued**: Hangfire stores the method's signature and
+  fails a job whose signature no longer exists. Keep the old signature as an `[Obsolete]` overload with the same
+  attributes that forwards to the new one, until no job of it can remain queued or awaiting a retry.
 
 ### Tagging
 

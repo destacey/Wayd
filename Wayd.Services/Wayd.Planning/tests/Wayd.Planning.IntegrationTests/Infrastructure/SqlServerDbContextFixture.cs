@@ -71,7 +71,7 @@ public sealed class SqlServerDbContextFixture : IAsyncLifetime
             .Options;
 
         await using var context = CreateContext();
-        await context.Database.MigrateAsync();
+        await TestMigrations.Apply(context);
 
         // Production reads under row versioning (Azure SQL Database has it on; startup turns it on in Development),
         // and a new SQL Server database has it off. The poker lock tests order requests by which reads lock and which

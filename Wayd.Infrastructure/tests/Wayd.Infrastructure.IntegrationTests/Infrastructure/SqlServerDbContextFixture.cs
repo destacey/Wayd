@@ -20,7 +20,7 @@ public sealed class SqlServerDbContextFixture : IAsyncLifetime
         _database = await SqlServerTestDatabase.Create("infrastructure");
 
         await using var context = CreateContext();
-        await context.Database.MigrateAsync();
+        await TestMigrations.Apply(context);
     }
 
     public async ValueTask DisposeAsync()

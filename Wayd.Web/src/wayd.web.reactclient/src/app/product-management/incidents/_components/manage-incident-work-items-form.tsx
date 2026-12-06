@@ -18,7 +18,6 @@ import { createCsvColumn } from '@/src/components/common/wayd-grid'
 import WaydGridTransfer from '@/src/components/common/wayd-grid-transfer'
 import { useMessage } from '@/src/components/contexts/messaging'
 import { workItemKeyComparator } from '@/src/components/common/work'
-import { toApiError } from '@/src/utils'
 
 const { Text } = Typography
 
@@ -106,27 +105,19 @@ const ManageIncidentWorkItemsForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const request: ManageIncidentWorkItemsRequest = {
-          incidentId,
-          workItemIds: targetWorkItems.map((item) => item.id),
-        }
-        await manageIncidentWorkItems(request).unwrap()
-        messageApi.success('Successfully updated incident work items.')
-        return true
-      } catch (error) {
-        const apiError = toApiError(error)
-        messageApi.error(
-          `Failed to update incident work items. Error: ${apiError.detail}`,
-        )
-        console.error(error)
-        return false
+      const request: ManageIncidentWorkItemsRequest = {
+        incidentId,
+        workItemIds: targetWorkItems.map((item) => item.id),
       }
+      await manageIncidentWorkItems(request).unwrap()
+      messageApi.success('Successfully updated incident work items.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,
     errorMessage:
       'An error occurred while managing the work items. Please try again.',
+    permission: 'Permissions.Incidents.Update',
   })
 
   const handleMove = (items: WorkItemListDto[]) => {

@@ -14,7 +14,6 @@ import { LoadingOutlined, SearchOutlined } from '@ant-design/icons'
 import { Flex, Input, Modal, Radio, Typography } from 'antd'
 import { ChangeEvent, useState } from 'react'
 import { useMessage } from '@/src/components/contexts/messaging'
-import { toApiError } from '@/src/utils'
 
 const { Text } = Typography
 
@@ -71,27 +70,19 @@ const ReplaceIncidentWorkItemForm = ({
         id === workItem.id ? replacementId : id,
       )
 
-      try {
-        const request: ManageIncidentWorkItemsRequest = {
-          incidentId,
-          workItemIds,
-        }
-        await manageIncidentWorkItems(request).unwrap()
-        messageApi.success('Work item link updated.')
-        return true
-      } catch (error) {
-        const apiError = toApiError(error)
-        messageApi.error(
-          `Failed to update work item link. Error: ${apiError.detail ?? ''}`,
-        )
-        console.error(error)
-        return false
+      const request: ManageIncidentWorkItemsRequest = {
+        incidentId,
+        workItemIds,
       }
+      await manageIncidentWorkItems(request).unwrap()
+      messageApi.success('Work item link updated.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,
     errorMessage:
       'An error occurred while updating the work item link. Please try again.',
+    permission: 'Permissions.Incidents.Update',
   })
 
   const handleSearch = (e: ChangeEvent<HTMLInputElement>) => {

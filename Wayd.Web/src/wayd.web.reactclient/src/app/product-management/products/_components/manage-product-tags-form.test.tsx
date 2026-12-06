@@ -384,6 +384,14 @@ describe('ManageProductTagsForm', () => {
         'The tag is inactive.',
       ],
       [
+        'a 422 naming no field shows its messages',
+        refused({
+          status: 422,
+          errors: { TagId: ['The tag is not in an active category.'] },
+        }),
+        'The tag is not in an active category.',
+      ],
+      [
         'a 500 shows the fallback',
         refused({ status: 500, detail: 'NullReferenceException' }),
         'An error occurred while updating the tags. Please try again.',

@@ -159,5 +159,34 @@ describe('oidcProvidersApi', () => {
       expect(getProviders).toHaveBeenCalledTimes(refetches)
       subscription.unsubscribe()
     })
+
+    it("refetches the list but not the deleted provider's page", async () => {
+      // Arrange
+      getProvider.mockResolvedValue({ id: 'p-2', name: 'okta' })
+      getProviders.mockResolvedValue([])
+      remove.mockResolvedValue(null)
+      const store = createStore()
+      const providerPage = store.dispatch(
+        oidcProvidersApi.endpoints.getOidcProvider.initiate('p-2'),
+      )
+      const list = store.dispatch(
+        oidcProvidersApi.endpoints.getOidcProviders.initiate(),
+      )
+      await Promise.all([providerPage, list])
+      getProvider.mockClear()
+      getProviders.mockClear()
+
+      // Act
+      await store.dispatch(
+        oidcProvidersApi.endpoints.deleteOidcProvider.initiate('p-2'),
+      )
+      await flush()
+
+      // Assert
+      expect(getProviders).toHaveBeenCalledTimes(1)
+      expect(getProvider).not.toHaveBeenCalled()
+      providerPage.unsubscribe()
+      list.unsubscribe()
+    })
   })
 })

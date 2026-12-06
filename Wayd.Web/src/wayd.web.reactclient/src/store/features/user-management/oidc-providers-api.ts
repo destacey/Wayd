@@ -65,10 +65,10 @@ export const oidcProvidersApi = apiSlice.injectEndpoints({
 
     deleteOidcProvider: builder.mutation<void, string>({
       queryFn: (id) => fromApi(() => oidcProvidersDelete(id)),
-      invalidatesTags: unlessRefused((result, id) => [
+      // Not the provider's own tags: its page is leaving, and a refetch would
+      // 404 and show the not-found page before the redirect lands.
+      invalidatesTags: unlessRefused(() => [
         { type: QueryTags.OidcProvider, id: 'LIST' },
-        { type: QueryTags.OidcProvider, id },
-        { type: QueryTags.ActivityLog, id },
       ]),
     }),
 

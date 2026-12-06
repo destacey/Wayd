@@ -87,10 +87,11 @@ export const rolesApi = apiSlice.injectEndpoints({
     deleteRole: builder.mutation<void, string>({
       queryFn: (id) => fromApi(() => rolesDelete(id)),
       // The server refuses to delete a role anyone holds, so only the role
-      // lists change: the roles page and each user's assignable roles.
-      invalidatesTags: unlessRefused((result, id) => [
+      // lists change: the roles page and each user's assignable roles. The
+      // role's own tag is left alone: its page is leaving, and a refetch would
+      // 404 and show the not-found page before the redirect lands.
+      invalidatesTags: unlessRefused(() => [
         { type: QueryTags.Role, id: 'LIST' },
-        { type: QueryTags.Role, id },
         { type: QueryTags.UserRole },
       ]),
     }),

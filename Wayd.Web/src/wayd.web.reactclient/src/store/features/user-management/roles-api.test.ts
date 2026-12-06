@@ -160,5 +160,35 @@ describe('rolesApi', () => {
       expect(getUserRoles).toHaveBeenCalledTimes(1)
       subscription.unsubscribe()
     })
+
+    it("leaves the deleted role's own page alone", async () => {
+      // Arrange — the roles list refetching proves the delete invalidated.
+      getRole.mockResolvedValue({ id: 'r-3', name: 'Viewer' })
+      getUserRoles.mockResolvedValue([])
+      deleteRole.mockResolvedValue(null)
+      const store = createStore()
+      const rolePage = store.dispatch(
+        rolesApi.endpoints.getRole.initiate('r-3'),
+      )
+      const userRoles = store.dispatch(
+        usersApi.endpoints.getUserRoles.initiate({
+          id: 'u-1',
+          includeUnassigned: true,
+        }),
+      )
+      await Promise.all([rolePage, userRoles])
+      getRole.mockClear()
+      getUserRoles.mockClear()
+
+      // Act
+      await store.dispatch(rolesApi.endpoints.deleteRole.initiate('r-3'))
+      await flush()
+
+      // Assert
+      expect(getUserRoles).toHaveBeenCalledTimes(1)
+      expect(getRole).not.toHaveBeenCalled()
+      rolePage.unsubscribe()
+      userRoles.unsubscribe()
+    })
   })
 })

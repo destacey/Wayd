@@ -8,6 +8,7 @@ import {
   WorkdayWorkerKey,
 } from '@/src/services/api/wayd.schemas'
 import { useInitConnectionMutation } from '@/src/store/features/app-integration/connections-api'
+import { apiErrorMessage } from '@/src/utils'
 import { Alert, Col, Descriptions, Row, Typography } from 'antd'
 import dayjs from 'dayjs'
 import type { ItemType } from 'antd/es/menu/interface'
@@ -267,9 +268,7 @@ const ExtraActions = ({
   const items = useMemo<ItemType[]>(() => {
     const testConnection = async () => {
       try {
-        const response = await initConnection(ctx.connectionId)
-        if ('error' in response) throw response.error
-        const result = response.data
+        const result = await initConnection(ctx.connectionId).unwrap()
         if (result.isValid) {
           messageApi.success(
             `Connection validated — probed ${result.workersProbed} worker(s).`,
@@ -282,9 +281,11 @@ const ExtraActions = ({
           )
         }
         ctx.reload()
-      } catch (e) {
-        console.error(e)
-        messageApi.error('Failed to run the Workday connection probe.')
+      } catch (error) {
+        // A probe that could not run (an unsupported connector, say) is a 400.
+        messageApi.error(
+          apiErrorMessage(error, 'Failed to run the Workday connection probe.'),
+        )
       }
     }
 

@@ -1,34 +1,61 @@
-import type { Mock } from 'vitest'
-import { render, waitFor } from '@testing-library/react'
-import type { ItemType } from 'antd/es/menu/interface'
+import { act, render } from '@testing-library/react'
+import type { ItemType, MenuItemType } from 'antd/es/menu/interface'
+import { refused } from '@/src/services/api-response-error-test-utils'
 import { teamsDetailEntry } from './index'
 
 const mockTest = vi.fn()
-const mockMessage = { error: vi.fn(), success: vi.fn() }
+const mockSuccess = vi.fn()
+const mockError = vi.fn()
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => mockMessage,
-}))
+// Only the toasts the menu action shows.
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMessage: () => ({ success: mockSuccess, error: mockError }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/components/contexts/messaging'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/components/contexts/messaging')
+    >),
+  }),
+)
 
-vi.mock('@/src/store/features/app-integration/connections-api', () => ({
-  useTestCommunicationConnectionMutation: () => [
-    mockTest,
-    { isLoading: false },
-  ],
-}))
+// The communication test, so its result can be chosen.
+vi.mock(
+  import('@/src/store/features/app-integration/connections-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useTestCommunicationConnectionMutation: () => [
+        mockTest,
+        { isLoading: false },
+      ],
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/app-integration/connections-api'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/app-integration/connections-api')
+    >),
+  }),
+)
 
 const fallback =
   'The connection test failed. Confirm admin consent, permissions, and that your Wayd email exists in the tenant.'
 
-const renderActions = () => {
-  const setItems = vi.fn()
-  const ExtraActions = teamsDetailEntry.ExtraActions
-  if (!ExtraActions) throw new Error('Teams detail entry has no extra actions')
-
+const testItem = () => {
+  const ExtraActions = teamsDetailEntry.ExtraActions!
+  const setItems = vi.fn<(items: ItemType[]) => void>()
   render(
     <ExtraActions
       ctx={{
-        connectionId: 'conn-1',
+        connectionId: 'connection-1',
         connection: {} as never,
         reload: vi.fn(),
         canUpdate: true,
@@ -36,70 +63,57 @@ const renderActions = () => {
       setItems={setItems}
     />,
   )
-
-  return setItems
-}
-
-const runTest = async (setItems: Mock) => {
-  await waitFor(() => expect(setItems).toHaveBeenCalled())
-  const items = setItems.mock.calls.at(-1)?.[0] as ItemType[]
-  const action = items.find(
-    (item): item is ItemType & { onClick: () => Promise<void> } =>
-      !!item &&
-      'key' in item &&
-      item.key === 'test-connection' &&
-      'onClick' in item,
-  )
-  if (!action?.onClick)
-    throw new Error('Test connection action was not registered')
-  await action.onClick()
+  const items = setItems.mock.lastCall![0]
+  return items.find((item) => item?.key === 'test-connection') as MenuItemType
 }
 
 describe('Teams connection detail', () => {
   beforeEach(() => {
-    mockTest.mockReset()
-    mockMessage.error.mockReset()
-    mockMessage.success.mockReset()
+    vi.clearAllMocks()
   })
 
-  it('shows the API error detail when Test connection fails', async () => {
+  it('reports a test that was sent', async () => {
     // Arrange
-    mockTest.mockResolvedValue({
-      error: {
-        kind: 'api-response',
-        status: 400,
-        detail: 'Admin consent has not been granted.',
-        url: '/api',
-        headers: {},
-      },
-    })
-    const setItems = renderActions()
+    mockTest.mockReturnValue({ unwrap: () => Promise.resolve(null) })
+    const item = testItem()
 
     // Act
-    await runTest(setItems)
+    await act(async () => {
+      item.onClick!({} as never)
+    })
 
     // Assert
-    await waitFor(() =>
-      expect(mockMessage.error).toHaveBeenCalledWith(
-        'Admin consent has not been granted.',
-      ),
+    expect(mockTest).toHaveBeenCalledWith({ id: 'connection-1' })
+    expect(mockSuccess).toHaveBeenCalledWith(
+      'Connection test sent. Check Teams for a chat named Wayd connection test and your calendar for the test event.',
     )
-    expect(mockMessage.error).not.toHaveBeenCalledWith(fallback)
+    expect(mockError).not.toHaveBeenCalled()
   })
 
-  it('uses the fallback message when the API error has no detail', async () => {
+  it.each([
+    [
+      "a 400 shows Microsoft Graph's reason",
+      refused({ status: 400, detail: 'Admin consent has not been granted.' }),
+      'Admin consent has not been granted.',
+    ],
+    [
+      'a 500 shows the fallback',
+      refused({ status: 500, detail: 'ServiceException' }),
+      fallback,
+    ],
+  ])('%s once when the test fails', async (_, error, toast) => {
     // Arrange
-    mockTest.mockResolvedValue({
-      error: { kind: 'api-response', status: 500, url: '/api', headers: {} },
-    })
-    const setItems = renderActions()
+    mockTest.mockReturnValue({ unwrap: () => Promise.reject(error) })
+    const item = testItem()
 
     // Act
-    await runTest(setItems)
+    await act(async () => {
+      item.onClick!({} as never)
+    })
 
     // Assert
-    await waitFor(() =>
-      expect(mockMessage.error).toHaveBeenCalledWith(fallback),
-    )
+    expect(mockError).toHaveBeenCalledWith(toast)
+    expect(mockError).toHaveBeenCalledTimes(1)
+    expect(mockSuccess).not.toHaveBeenCalled()
   })
 })

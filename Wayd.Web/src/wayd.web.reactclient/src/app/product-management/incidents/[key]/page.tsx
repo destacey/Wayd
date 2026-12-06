@@ -36,7 +36,7 @@ import type { MenuProps } from 'antd'
 import type { ItemType } from 'antd/es/menu/interface'
 import dayjs, { Dayjs } from 'dayjs'
 import { notFound } from 'next/navigation'
-import { use, useEffect, useMemo, useState } from 'react'
+import { use, useMemo, useState } from 'react'
 import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
 import { MarkdownEditor, MarkdownRenderer } from '@/src/components/common/markdown'
 import { EmployeeSelect } from '@/src/components/common/organizations'
@@ -54,7 +54,11 @@ import {
   IncidentWorkflowAction,
   ApplyIncidentWorkflowActionRequest,
 } from '@/src/services/api/wayd.schemas'
-import { toApiError, toFormErrors } from '@/src/utils'
+import {
+  apiErrorMessage,
+  formErrorFeedback,
+  toApiResponseError,
+} from '@/src/utils'
 import { toInstant } from '@/src/utils/instant'
 
 const { TextArea } = Input
@@ -93,7 +97,13 @@ const IncidentDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     [],
   )
 
-  const { data: incident, error, isLoading, refetch } = useGetIncidentQuery(key)
+  const {
+    data: incident,
+    error,
+    isLoading,
+    isFetching,
+    refetch,
+  } = useGetIncidentQuery(key)
   const [updateDetails, { isLoading: saving }] =
     useUpdateIncidentDetailsMutation()
   const [applyWorkflowAction, { isLoading: applyingWorkflow }] =
@@ -114,20 +124,20 @@ const IncidentDetailsPage = (props: { params: Promise<{ key: string }> }) => {
 
   useDocumentTitle(incident ? `Incident ${incident.key}` : 'Incident')
 
-  const isNotFound = (error as { status?: number })?.status === 404
-
-  useEffect(() => {
-    if (error && !isNotFound) {
-      console.error(error)
-      messageApi.error('Failed to load incident.')
-    }
-  }, [error, isNotFound, messageApi])
-
-  if (isNotFound) {
+  if (toApiResponseError(error)?.status === 404) {
     notFound()
   }
 
+  // Checked before the error: a Retry keeps the error until it settles, and
+  // the skeleton is what shows it is under way.
+  if (isLoading) {
+    return <RecordLoading title="Incident" />
+  }
+
+  // A failed refetch counts too: the inline edit saves the whole incident, so
+  // editing the copy from before the failure would undo whatever changed it.
   if (error) {
+    if (isFetching) return <RecordLoading title="Incident" />
     return (
       <Result
         status="error"
@@ -142,7 +152,7 @@ const IncidentDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     )
   }
 
-  if (isLoading || !incident) {
+  if (!incident) {
     return <RecordLoading title="Incident" />
   }
 
@@ -183,7 +193,9 @@ const IncidentDetailsPage = (props: { params: Promise<{ key: string }> }) => {
   }
 
   const save = async () => {
-    const values = await form.validateFields()
+    // The form marks its own invalid fields.
+    const values = await form.validateFields().catch(() => undefined)
+    if (!values) return
     try {
       await updateDetails({
         id: incident.id,
@@ -208,11 +220,13 @@ const IncidentDetailsPage = (props: { params: Promise<{ key: string }> }) => {
       setEditing(false)
       refetch()
     } catch (error) {
-      const apiError = toApiError(error)
-      if (apiError.errors) {
-        form.setFields(toFormErrors(apiError.errors))
-      }
-      messageApi.error(apiError.detail ?? 'Failed to update incident.')
+      const { fields, message } = formErrorFeedback(
+        error,
+        'Failed to update incident.',
+        { fieldNames: form.getFieldsError().map((field) => field.name) },
+      )
+      if (fields.length > 0) form.setFields(fields)
+      messageApi.error(message)
     }
   }
 
@@ -239,7 +253,7 @@ const IncidentDetailsPage = (props: { params: Promise<{ key: string }> }) => {
       refetch()
     } catch (err) {
       messageApi.error(
-        toApiError(err).detail ?? 'Could not update incident status.',
+        apiErrorMessage(err, 'Could not update incident status.'),
       )
       throw err
     }

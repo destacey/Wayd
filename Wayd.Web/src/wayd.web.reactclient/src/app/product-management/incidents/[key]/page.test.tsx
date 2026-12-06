@@ -1,7 +1,12 @@
 import { ComponentType, Suspense, act } from 'react'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App, Modal } from 'antd'
+import { notFound } from 'next/navigation'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 import {
   IncidentWorkflowAction,
   ProductStatusAlias,
@@ -101,8 +106,30 @@ vi.mock('@/src/components/contexts/auth', () => ({
   }),
 }))
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: vi.fn(), success: vi.fn() }),
+const mockError = vi.fn()
+const mockSuccess = vi.fn()
+
+vi.mock(import('@/src/components/contexts/messaging'), () => ({
+  useMessage: (() => ({
+    error: mockError,
+    success: mockSuccess,
+  })) as unknown as typeof import('@/src/components/contexts/messaging').useMessage,
+}))
+
+// Stands in for the skeleton, so a test can tell it from rendering nothing.
+vi.mock(import('@/src/components/common/record'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  RecordLoading: (() => (
+    <div>Loading the incident</div>
+  )) as unknown as typeof import('@/src/components/common/record').RecordLoading,
+}))
+
+// The editor needs a browser layout jsdom lacks.
+vi.mock(import('@/src/components/common/markdown'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  MarkdownEditor: (() => (
+    <textarea />
+  )) as unknown as typeof import('@/src/components/common/markdown').MarkdownEditor,
 }))
 
 vi.mock(import('@/src/hooks'), async (importOriginal) => ({
@@ -115,14 +142,28 @@ vi.mock('@/src/components/hoc', () => ({
   requireFeatureFlag: (Component: ComponentType) => Component,
 }))
 
-vi.mock('@/src/store/features/product-management/incidents-api', () => ({
-  useGetIncidentQuery: () => ({
-    data: incident,
-    error: undefined,
+interface IncidentQueryState {
+  data?: typeof incident
+  error?: unknown
+  isLoading?: boolean
+  isFetching?: boolean
+}
+
+let mockIncidentQuery: IncidentQueryState = { data: incident }
+const mockRefetch = vi.fn()
+const mockUpdateDetails = vi.fn()
+
+vi.mock(import('@/src/store/features/product-management/incidents-api'), () => ({
+  useGetIncidentQuery: (() => ({
     isLoading: false,
-    refetch: vi.fn(),
-  }),
-  useUpdateIncidentDetailsMutation: () => [vi.fn(), { isLoading: false }],
+    isFetching: false,
+    ...mockIncidentQuery,
+    refetch: mockRefetch,
+  })) as unknown as typeof import('@/src/store/features/product-management/incidents-api').useGetIncidentQuery,
+  useUpdateIncidentDetailsMutation: (() => [
+    mockUpdateDetails,
+    { isLoading: false },
+  ]) as unknown as typeof import('@/src/store/features/product-management/incidents-api').useUpdateIncidentDetailsMutation,
   useApplyIncidentWorkflowActionMutation: () => [
     vi.fn(),
     { isLoading: false },
@@ -133,7 +174,7 @@ vi.mock('@/src/store/features/product-management/incidents-api', () => ({
     isLoading: false,
   }),
   useGetIncidentStatusWorkflowQuery: () => ({ data: undefined }),
-}))
+}) as unknown as typeof import('@/src/store/features/product-management/incidents-api'))
 
 vi.mock('@/src/store/features/product-management/products-api', () => ({
   useGetProductsQuery: () => ({ data: [] }),
@@ -164,6 +205,163 @@ const renderPage = () =>
       </App>,
     )
   })
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  mockIncidentQuery = { data: incident }
+  mockUpdateDetails.mockReturnValue({ unwrap: () => Promise.resolve(null) })
+})
+
+describe('IncidentDetailsPage loading', () => {
+  it.each([
+    ['a 500', refused({ status: 500, detail: 'NullReferenceException' })],
+    ['a network failure', new TypeError('Failed to fetch')],
+  ])('offers a retry for %s, without the server text', async (_case, error) => {
+    // Arrange
+    mockIncidentQuery = { error }
+    await renderPage()
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    // Assert
+    expect(screen.getByText('Failed to load the incident')).toBeInTheDocument()
+    expect(screen.queryByText('NullReferenceException')).not.toBeInTheDocument()
+    expect(mockRefetch).toHaveBeenCalled()
+    expect(mockError).not.toHaveBeenCalled()
+    expect(notFound).not.toHaveBeenCalled()
+  })
+
+  it('shows the loading skeleton, not the error, while a retry runs', async () => {
+    // Arrange — RTK Query reports loading again while retrying a load that
+    // never returned data, and keeps the error until it settles.
+    mockIncidentQuery = {
+      error: refused({ status: 500 }),
+      isLoading: true,
+      isFetching: true,
+    }
+
+    // Act
+    await renderPage()
+
+    // Assert
+    expect(screen.getByText('Loading the incident')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+  })
+
+  it('shows not found for a 404', async () => {
+    // Arrange
+    mockIncidentQuery = { error: refused({ status: 404 }) }
+
+    // Act
+    await renderPage()
+
+    // Assert
+    expect(notFound).toHaveBeenCalled()
+  })
+
+  it('offers a retry rather than the earlier copy when a refetch fails', async () => {
+    // Arrange — the inline edit saves the whole incident, so editing a copy
+    // from before the failure would undo whatever changed it.
+    mockIncidentQuery = { data: incident, error: refused({ status: 500 }) }
+
+    // Act
+    await renderPage()
+
+    // Assert
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
+    expect(screen.queryByText('Checkout latency')).not.toBeInTheDocument()
+  })
+
+  it('shows the loading skeleton while retrying a failed refetch', async () => {
+    // Arrange
+    mockIncidentQuery = {
+      data: incident,
+      error: refused({ status: 500 }),
+      isFetching: true,
+    }
+
+    // Act
+    await renderPage()
+
+    // Assert
+    expect(screen.getByText('Loading the incident')).toBeInTheDocument()
+  })
+})
+
+describe('IncidentDetailsPage editing', () => {
+  const saveEdit = async () => {
+    await renderPage()
+    await userEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0])
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  }
+
+  it('marks the fields a 422 names', async () => {
+    // Arrange
+    mockUpdateDetails.mockReturnValue({
+      unwrap: () =>
+        Promise.reject(
+          refused({
+            status: 422,
+            errors: { Title: ['Title must be 128 characters or fewer.'] },
+          }),
+        ),
+    })
+
+    // Act
+    await saveEdit()
+
+    // Assert
+    expect(
+      await screen.findByText('Title must be 128 characters or fewer.'),
+    ).toBeInTheDocument()
+    expect(mockError).toHaveBeenCalledTimes(1)
+    expect(mockError).toHaveBeenCalledWith(
+      'Correct the validation error(s) to continue.',
+    )
+  })
+
+  it('shows the messages of a 422 that names none of its fields', async () => {
+    // Arrange
+    mockUpdateDetails.mockReturnValue({
+      unwrap: () =>
+        Promise.reject(
+          refused({
+            status: 422,
+            errors: { Id: ['The incident id is required.'] },
+          }),
+        ),
+    })
+
+    // Act
+    await saveEdit()
+
+    // Assert
+    await waitFor(() =>
+      expect(mockError).toHaveBeenCalledWith('The incident id is required.'),
+    )
+  })
+
+  it.each(failedSubmits('Failed to update incident.'))(
+    '%s',
+    async (_case, error, toast) => {
+      // Arrange
+      mockUpdateDetails.mockReturnValue({
+        unwrap: () => Promise.reject(error),
+      })
+
+      // Act
+      await saveEdit()
+
+      // Assert — one toast, and the form stays open to try again.
+      await waitFor(() => expect(mockError).toHaveBeenCalledWith(toast))
+      expect(mockError).toHaveBeenCalledTimes(1)
+      expect(mockUpdateDetails).toHaveBeenCalled()
+      expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument()
+      expect(mockSuccess).not.toHaveBeenCalled()
+    },
+  )
+})
 
 describe('IncidentDetailsPage status confirmation', () => {
   it('confirms a status transition with the themed app modal', async () => {

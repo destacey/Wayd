@@ -5,7 +5,6 @@ import { useMessage } from '@/src/components/contexts/messaging'
 import { useModalForm } from '@/src/hooks'
 import { CutVersionRequest, VersionDto } from '@/src/services/api/wayd.schemas'
 import { useCutVersionMutation } from '@/src/store/features/product-management/versions-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { DatePicker, Form, Modal } from 'antd'
 import dayjs, { Dayjs } from 'dayjs'
 
@@ -38,35 +37,20 @@ const CutVersionForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<CutVersionFormValues>({
-      onSubmit: async (values: CutVersionFormValues, form) => {
-        try {
-          const request = {
-            id: version.id,
-            cutAt: toInstant(values.cutAt),
-          } as CutVersionRequest
+      onSubmit: async (values: CutVersionFormValues) => {
+        const request = {
+          id: version.id,
+          cutAt: toInstant(values.cutAt),
+        } as CutVersionRequest
 
-          const response = await cutVersion({
-            id: version.id,
-            cacheKey: version.key,
-            request,
-          })
-          if (response.error) throw response.error
+        await cutVersion({
+          id: version.id,
+          cacheKey: version.key,
+          request,
+        }).unwrap()
 
-          messageApi.success('Version cut successfully.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while cutting the version. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Version cut successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

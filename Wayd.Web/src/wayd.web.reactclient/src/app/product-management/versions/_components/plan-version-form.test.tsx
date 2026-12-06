@@ -64,7 +64,9 @@ const typeDate = async (label: string, value: string) => {
 
 describe('PlanVersionForm', () => {
   beforeEach(() => {
-    planVersion.mockReset().mockResolvedValue({ data: { id: 'r1', key: 4 } })
+    planVersion
+      .mockReset()
+      .mockReturnValue({ unwrap: () => Promise.resolve({ id: 'r1', key: 4 }) })
     cutVersion.mockReset().mockResolvedValue({ data: undefined })
     markReleased.mockReset().mockResolvedValue({ data: undefined })
     errorMessage.mockReset()

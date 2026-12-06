@@ -8,7 +8,6 @@ import {
   UpdateProductRequest,
 } from '@/src/services/api/wayd.schemas'
 import { useUpdateProductMutation } from '@/src/store/features/product-management/products-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Form, Input, Modal } from 'antd'
 import { useEffect } from 'react'
 
@@ -44,35 +43,19 @@ const EditProductForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditProductFormValues>({
-      onSubmit: async (values: EditProductFormValues, form) => {
-        try {
-          // Whole-record update, matching the API's PUT semantics: an omitted
-          // optional field is cleared rather than left as it was.
-          const request = {
-            id: product.id,
-            name: values.name,
-            description: values.description,
-          } as UpdateProductRequest
+      onSubmit: async (values: EditProductFormValues) => {
+        // Whole-record update, matching the API's PUT semantics: an omitted
+        // optional field is cleared rather than left as it was.
+        const request = {
+          id: product.id,
+          name: values.name,
+          description: values.description,
+        } as UpdateProductRequest
 
-          const response = await updateProduct({ id: product.id, request })
-          if (response.error) throw response.error
+        await updateProduct({ id: product.id, request }).unwrap()
 
-          messageApi.success('Product updated successfully.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while updating the product. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Product updated successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

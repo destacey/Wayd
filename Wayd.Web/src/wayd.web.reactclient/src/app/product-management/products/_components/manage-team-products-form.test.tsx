@@ -1,4 +1,9 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 import { ProductDto } from '@/src/services/api/wayd.schemas'
 import ManageTeamProductsForm, { toTreeData } from './manage-team-products-form'
 import { buildProductTree } from '../../_components'
@@ -8,6 +13,13 @@ const messageError = vi.fn()
 
 vi.mock('@/src/components/contexts/messaging', () => ({
   useMessage: () => ({ error: messageError, success: vi.fn() }),
+}))
+
+// Only the permission check the hook makes; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), () => ({
+  default: (() => ({
+    hasPermissionClaim: () => true,
+  })) as unknown as typeof import('@/src/components/contexts/auth').default,
 }))
 
 const product = (id: string, name: string, parentId?: string) =>
@@ -33,18 +45,7 @@ vi.mock('@/src/store/features/product-management/products-api', () => ({
   useSetTeamProductsMutation: () => [setTeamProducts],
 }))
 
-/** The save handler from the live dialog, so a test need not click through the modal. */
-let save: (() => Promise<void>) | undefined
-
-vi.mock('@/src/hooks', () => ({
-  useConfirmModal: ({ onSubmit }: { onSubmit: () => Promise<boolean> }) => {
-    const handleOk = async () => {
-      await onSubmit()
-    }
-    save = handleOk
-    return { isOpen: true, isSaving: false, handleOk, handleCancel: vi.fn() }
-  },
-}))
+const onFormComplete = vi.fn()
 
 const renderForm = (currentProductIds: string[]) =>
   render(
@@ -52,10 +53,13 @@ const renderForm = (currentProductIds: string[]) =>
       teamId="payments"
       teamName="Payments"
       currentProductIds={currentProductIds}
-      onFormComplete={() => {}}
+      onFormComplete={onFormComplete}
       onFormCancel={() => {}}
     />,
   )
+
+const clickSave = () =>
+  userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
 /** The checkbox on a product's tree node. */
 const checkboxOf = (name: string) =>
@@ -69,7 +73,7 @@ const isChecked = (name: string) =>
 
 beforeEach(() => {
   vi.clearAllMocks()
-  setTeamProducts.mockResolvedValue({ data: undefined })
+  setTeamProducts.mockReturnValue({ unwrap: () => Promise.resolve(undefined) })
 })
 
 describe('ManageTeamProductsForm', () => {
@@ -104,9 +108,7 @@ describe('ManageTeamProductsForm', () => {
     fireEvent.click(checkboxOf('Storefront Web'))
 
     // Act
-    await act(async () => {
-      await save!()
-    })
+    await clickSave()
 
     // Assert
     expect(screen.getByText('1 to link, 1 to unlink')).toBeInTheDocument()
@@ -125,9 +127,7 @@ describe('ManageTeamProductsForm', () => {
       target: { value: 'check' },
     })
     fireEvent.click(checkboxOf('Checkout'))
-    await act(async () => {
-      await save!()
-    })
+    await clickSave()
 
     // Assert
     expect(screen.queryByTitle('Identity Service')).not.toBeInTheDocument()
@@ -137,26 +137,50 @@ describe('ManageTeamProductsForm', () => {
     })
   })
 
-  it('shows the refusal the API gives', async () => {
+  const fallback =
+    'An error occurred while updating the products. Please try again.'
+
+  it.each(failedSubmits(fallback))(
+    'stays open when the save fails: %s',
+    async (_, error, shown) => {
+      // Arrange
+      setTeamProducts.mockReturnValue({ unwrap: () => Promise.reject(error) })
+      renderForm([])
+      fireEvent.click(checkboxOf('Checkout'))
+
+      // Act
+      await clickSave()
+
+      // Assert
+      await waitFor(() => expect(messageError).toHaveBeenCalledWith(shown))
+      expect(onFormComplete).not.toHaveBeenCalled()
+    },
+  )
+
+  it("shows a 422's messages, since no field holds the products", async () => {
     // Arrange
-    setTeamProducts.mockResolvedValue({
-      error: {
-        status: 400,
-        detail: 'An inactive team cannot be linked to a product.',
-      },
+    setTeamProducts.mockReturnValue({
+      unwrap: () =>
+        Promise.reject(
+          refused({
+            status: 422,
+            errors: { ProductIds: ['A product can be listed only once.'] },
+          }),
+        ),
     })
     renderForm([])
     fireEvent.click(checkboxOf('Checkout'))
 
     // Act
-    await act(async () => {
-      await save!()
-    })
+    await clickSave()
 
     // Assert
-    expect(messageError).toHaveBeenCalledWith(
-      'An inactive team cannot be linked to a product.',
+    await waitFor(() =>
+      expect(messageError).toHaveBeenCalledWith(
+        'A product can be listed only once.',
+      ),
     )
+    expect(onFormComplete).not.toHaveBeenCalled()
   })
 })
 

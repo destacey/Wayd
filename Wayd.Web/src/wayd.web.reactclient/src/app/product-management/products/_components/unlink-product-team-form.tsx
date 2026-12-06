@@ -4,7 +4,6 @@ import { useMessage } from '@/src/components/contexts/messaging'
 import { useConfirmModal } from '@/src/hooks'
 import { ProductTeamLinkDto } from '@/src/services/api/wayd.schemas'
 import { useUnlinkProductTeamMutation } from '@/src/store/features/product-management/products-api'
-import { toApiError } from '@/src/utils'
 import { Modal, Typography } from 'antd'
 
 const { Text } = Typography
@@ -28,22 +27,13 @@ const UnlinkProductTeamForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const response = await unlinkProductTeam({
-          productId: link.product.id,
-          teamId: link.team.id,
-        })
-        if (response.error) throw response.error
+      await unlinkProductTeam({
+        productId: link.product.id,
+        teamId: link.team.id,
+      }).unwrap()
 
-        messageApi.success('Team unlinked.')
-        return true
-      } catch (error) {
-        messageApi.error(
-          toApiError(error).detail ??
-            'An error occurred while unlinking the team. Please try again.',
-        )
-        return false
-      }
+      messageApi.success('Team unlinked.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

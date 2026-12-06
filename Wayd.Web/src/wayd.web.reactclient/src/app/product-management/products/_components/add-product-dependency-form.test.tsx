@@ -83,7 +83,7 @@ const submit = async () => {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  addDependency.mockResolvedValue({ data: 'new-id' })
+  addDependency.mockReturnValue({ unwrap: () => Promise.resolve('new-id') })
 })
 
 describe('AddProductDependencyForm', () => {

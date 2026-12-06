@@ -9,13 +9,7 @@ import {
   ProductDependencyDto,
 } from '@/src/services/api/wayd.schemas'
 import { useChangeProductDependencyTermsMutation } from '@/src/store/features/product-management/products-api'
-import {
-  toFormErrors,
-  isApiError,
-  parseCalendarDate,
-  toCalendarDate,
-  type ApiError,
-} from '@/src/utils'
+import { parseCalendarDate, toCalendarDate } from '@/src/utils'
 import { Alert, DatePicker, Form, Modal } from 'antd'
 import dayjs, { Dayjs } from 'dayjs'
 import { useState } from 'react'
@@ -58,42 +52,24 @@ const ChangeProductDependencyTermsForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<ChangeProductDependencyTermsFormValues>({
-      onSubmit: async (
-        values: ChangeProductDependencyTermsFormValues,
-        form,
-      ) => {
-        try {
-          const request = {
-            strength: values.strength,
-            interactionStyles: values.interactionStyles,
-            changedOn: values.changedOn
-              ? toCalendarDate(values.changedOn)
-              : undefined,
-          } as ChangeProductDependencyTermsRequest
+      onSubmit: async (values: ChangeProductDependencyTermsFormValues) => {
+        const request = {
+          strength: values.strength,
+          interactionStyles: values.interactionStyles,
+          changedOn: values.changedOn
+            ? toCalendarDate(values.changedOn)
+            : undefined,
+        } as ChangeProductDependencyTermsRequest
 
-          const response = await changeTerms({
-            productId: dependency.product.id,
-            dependencyId: dependency.id,
-            dependsOnProductId: dependency.dependsOnProduct.id,
-            request,
-          })
-          if (response.error) throw response.error
+        await changeTerms({
+          productId: dependency.product.id,
+          dependencyId: dependency.id,
+          dependsOnProductId: dependency.dependsOnProduct.id,
+          request,
+        }).unwrap()
 
-          messageApi.success('Dependency terms changed.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while changing the dependency terms. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Dependency terms changed.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

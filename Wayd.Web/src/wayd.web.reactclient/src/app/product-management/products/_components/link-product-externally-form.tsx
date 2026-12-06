@@ -7,7 +7,6 @@ import {
   ProductDto,
 } from '@/src/services/api/wayd.schemas'
 import { useLinkProductExternallyMutation } from '@/src/store/features/product-management/products-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Form, Input, Modal } from 'antd'
 
 const { Item } = Form
@@ -41,34 +40,19 @@ const LinkProductExternallyForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<LinkProductExternallyFormValues>({
-      onSubmit: async (values: LinkProductExternallyFormValues, form) => {
-        try {
-          const request = {
-            id: product.id,
-            externalId: values.externalId,
-          } as LinkProductExternallyRequest
+      onSubmit: async (values: LinkProductExternallyFormValues) => {
+        const request = {
+          id: product.id,
+          externalId: values.externalId,
+        } as LinkProductExternallyRequest
 
-          const response = await linkProductExternally({
-            id: product.id,
-            request,
-          })
-          if (response.error) throw response.error
+        await linkProductExternally({
+          id: product.id,
+          request,
+        }).unwrap()
 
-          messageApi.success('External link updated successfully.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while updating the external link. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('External link updated successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

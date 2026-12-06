@@ -5,7 +5,7 @@ import {
   ProductTagCategoryDto,
 } from '@/src/services/api/wayd.schemas'
 import ManageProductTagsForm from './manage-product-tags-form'
-import type { UseModalFormOptions } from '@/src/hooks'
+import { refused } from '@/src/services/api-response-error-test-utils'
 
 const tagOption = (id: string, name: string, order: number) => ({
   id,
@@ -79,32 +79,20 @@ const mockUntagProduct = vi.fn()
 let mockAllowsFreeTags = false
 let mockSettingsFailed = false
 const mockMessageError = vi.fn()
+const mockFormComplete = vi.fn()
 
-// Not spread from the real barrel: it re-exports store-bound hooks, and pulling those
-// in initialises a store this form never touches. The form instance is real, though —
-// antd's Form binds to it, and a stub object breaks on render. handleOk runs the real
-// submit so the diffing under test is exercised end to end.
-vi.mock(import('@/src/hooks'), async () => {
-  const { Form: AntForm } = await vi.importActual<typeof import('antd')>('antd')
-  return {
-    useModalForm: <TValues,>({
-      onSubmit,
-      onComplete,
-    }: UseModalFormOptions<TValues>) => {
-      const [form] = AntForm.useForm<TValues>()
-      return {
-        form,
-        isOpen: true,
-        isValid: true,
-        isSaving: false,
-        handleOk: async () => {
-          if (await onSubmit(form.getFieldsValue(), form)) onComplete()
-        },
-        handleCancel: vi.fn(),
-      }
-    },
-  }
-})
+vi.mock(import('@/src/hooks'), async (importOriginal) =>
+  (await import('@/src/hooks/use-modal-form-test-utils')).alwaysValidModalForm(
+    importOriginal,
+  ),
+)
+
+// Only the permission check the hook makes; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), () => ({
+  default: (() => ({
+    hasPermissionClaim: () => true,
+  })) as unknown as typeof import('@/src/components/contexts/auth').default,
+}))
 
 vi.mock('@/src/components/contexts/messaging', () => ({
   useMessage: () => ({ error: mockMessageError, success: vi.fn() }),
@@ -145,7 +133,7 @@ const renderForm = async () =>
     render(
       <ManageProductTagsForm
         product={product}
-        onFormComplete={vi.fn()}
+        onFormComplete={mockFormComplete}
         onFormCancel={vi.fn()}
       />,
     ),
@@ -187,12 +175,19 @@ const save = async () => {
 
 describe('ManageProductTagsForm', () => {
   beforeEach(() => {
-    mockTagProduct.mockReset().mockResolvedValue({ data: undefined })
-    mockTagProductByName.mockReset().mockResolvedValue({ data: 'free-new' })
-    mockUntagProduct.mockReset().mockResolvedValue({ data: undefined })
+    mockTagProduct
+      .mockReset()
+      .mockReturnValue({ unwrap: () => Promise.resolve(undefined) })
+    mockTagProductByName
+      .mockReset()
+      .mockReturnValue({ unwrap: () => Promise.resolve('free-new') })
+    mockUntagProduct
+      .mockReset()
+      .mockReturnValue({ unwrap: () => Promise.resolve(undefined) })
     mockAllowsFreeTags = false
     mockSettingsFailed = false
     mockMessageError.mockReset()
+    mockFormComplete.mockReset()
   })
 
   it('renders a select for every active category', async () => {
@@ -374,6 +369,80 @@ describe('ManageProductTagsForm', () => {
     expect(screen.queryByText('Free tags')).not.toBeInTheDocument()
     expect(mockMessageError).toHaveBeenCalledWith(
       expect.stringContaining('free tags cannot be changed right now'),
+    )
+  })
+
+  describe('when a change fails', () => {
+    const rejects = (error: unknown) => ({
+      unwrap: () => Promise.reject(error),
+    })
+
+    it.each([
+      [
+        'a 400 shows its detail',
+        refused({ status: 400, detail: 'The tag is inactive.' }),
+        'The tag is inactive.',
+      ],
+      [
+        'a 500 shows the fallback',
+        refused({ status: 500, detail: 'NullReferenceException' }),
+        'An error occurred while updating the tags. Please try again.',
+      ],
+    ])('stays open when nothing saved: %s', async (_, error, shown) => {
+      // Arrange
+      mockTagProduct.mockReturnValue(rejects(error))
+      await renderForm()
+      await selectOption('Platform', 'android')
+
+      // Act
+      await save()
+
+      // Assert
+      await waitFor(() => expect(mockMessageError).toHaveBeenCalledWith(shown))
+      expect(mockFormComplete).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      [
+        'a 400 shows its detail',
+        refused({ status: 400, detail: 'Tier allows one tag' }),
+        'Tier allows one tag.',
+      ],
+      [
+        'a 422 shows its messages',
+        refused({
+          status: 422,
+          errors: { TagId: ['The tag is not on this product.'] },
+        }),
+        'The tag is not on this product.',
+      ],
+      [
+        'a 500 shows the fallback',
+        refused({ status: 500, detail: 'NullReferenceException' }),
+        'An error occurred while updating the product tags.',
+      ],
+    ])(
+      'says what saved and closes after a partial save: %s',
+      async (_, error, shown) => {
+        // Arrange — android is tagged, then gold fails.
+        mockTagProduct
+          .mockReturnValueOnce({ unwrap: () => Promise.resolve(undefined) })
+          .mockReturnValueOnce(rejects(error))
+        await renderForm()
+        await selectOption('Platform', 'android')
+        await selectOption('Tier', 'gold')
+
+        // Act
+        await save()
+
+        // Assert
+        await waitFor(() =>
+          expect(mockMessageError).toHaveBeenCalledWith(
+            `${shown} 1 of 2 changes were saved — reopen Manage Tags to see the current tags.`,
+          ),
+        )
+        expect(mockFormComplete).toHaveBeenCalled()
+      },
     )
   })
 })

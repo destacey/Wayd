@@ -1,9 +1,12 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ConfigProvider } from 'antd'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 import { ProductDto } from '@/src/services/api/wayd.schemas'
 import EditProductForm from './edit-product-form'
-import type { UseModalFormOptions } from '@/src/hooks'
 
 const product = {
   id: 'product-1',
@@ -14,56 +17,77 @@ const product = {
   tags: [],
 } as unknown as ProductDto
 
-const updateProduct = vi.fn().mockResolvedValue({ data: undefined })
+const updateProduct = vi.fn()
+const mockSuccess = vi.fn()
+const mockError = vi.fn()
 
-vi.mock('@/src/components/common/markdown', () => ({
-  MarkdownEditor: () => <textarea data-testid="markdown-editor" />,
+// The editor needs a browser layout jsdom lacks.
+vi.mock(import('@/src/components/common/markdown'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  MarkdownEditor: (() => (
+    <textarea data-testid="markdown-editor" />
+  )) as unknown as typeof import('@/src/components/common/markdown').MarkdownEditor,
 }))
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: vi.fn(), success: vi.fn() }),
+// Only the toasts the component shows; the rest of the message API is unused.
+vi.mock(import('@/src/components/contexts/messaging'), () => ({
+  useMessage: (() => ({
+    success: mockSuccess,
+    error: mockError,
+  })) as unknown as typeof import('@/src/components/contexts/messaging').useMessage,
 }))
 
-// Not spread from the real barrel: it re-exports store-bound hooks, and pulling
-// those in initialises a store this form never touches. The form instance is
-// real, though — antd's Form binds to it, and a stub breaks on render.
-vi.mock(import('@/src/hooks'), async () => {
-  const { Form } = await vi.importActual<typeof import('antd')>('antd')
-  return {
-    useModalForm: <TValues,>({ onSubmit }: UseModalFormOptions<TValues>) => {
-      const [form] = Form.useForm<TValues>()
-      return {
-        form,
-        isOpen: true,
-        isValid: true,
-        isSaving: false,
-        handleOk: async () => {
-          await onSubmit(form.getFieldsValue(), form)
-        },
-        handleCancel: vi.fn(),
-      }
-    },
-  }
-})
-
-vi.mock('@/src/store/features/product-management/products-api', () => ({
-  useUpdateProductMutation: () => [updateProduct],
+// Only the permission check the hook makes; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), () => ({
+  default: (() => ({
+    hasPermissionClaim: () => true,
+  })) as unknown as typeof import('@/src/components/contexts/auth').default,
 }))
 
-describe('EditProductForm', () => {
-  beforeEach(() => updateProduct.mockClear())
+vi.mock(import('@/src/hooks'), async (importOriginal) =>
+  (await import('@/src/hooks/use-modal-form-test-utils')).alwaysValidModalForm(
+    importOriginal,
+  ),
+)
 
-  it('does not ask for the external link', () => {
-    // Linking a product to its repository is a different intent from renaming
-    // it, and has its own action.
-    // Arrange / Act
+vi.mock(
+  import('@/src/store/features/product-management/products-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    useUpdateProductMutation: (() => [
+      updateProduct,
+    ]) as unknown as typeof import('@/src/store/features/product-management/products-api').useUpdateProductMutation,
+  }),
+)
+
+const renderForm = async () => {
+  const onFormComplete = vi.fn()
+  await act(async () => {
     render(
       <EditProductForm
         product={product}
-        onFormComplete={() => {}}
+        onFormComplete={onFormComplete}
         onFormCancel={() => {}}
       />,
     )
+  })
+  return { onFormComplete }
+}
+
+const clickSave = () =>
+  userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+describe('EditProductForm', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    updateProduct.mockReturnValue({ unwrap: () => Promise.resolve(null) })
+  })
+
+  it('does not ask for the external link', async () => {
+    // Linking a product to its repository is a different intent from renaming
+    // it, and has its own action.
+    // Arrange / Act
+    await renderForm()
 
     // Assert
     expect(screen.queryByText('External Id')).not.toBeInTheDocument()
@@ -73,39 +97,80 @@ describe('EditProductForm', () => {
     // The link has its own endpoint. Sending it from here would put it back
     // under whole-record PUT semantics, where a rename clears it.
     // Arrange
-    render(
-      <EditProductForm
-        product={product}
-        onFormComplete={() => {}}
-        onFormCancel={() => {}}
-      />,
-    )
+    const { onFormComplete } = await renderForm()
 
     // Act
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await clickSave()
 
     // Assert
-    expect(updateProduct).toHaveBeenCalled()
+    await waitFor(() => expect(onFormComplete).toHaveBeenCalled())
     expect(updateProduct.mock.calls[0][0].request).not.toHaveProperty(
       'externalId',
     )
+    expect(mockSuccess).toHaveBeenCalledWith('Product updated successfully.')
   })
 
-  it('disables the name field when antd disables its components', () => {
+  it('disables the name field when antd disables its components', async () => {
     // antd reaches a field through a React context, which only a component
     // imported from `antd` itself reads.
     // Arrange / Act
-    render(
-      <ConfigProvider componentDisabled>
-        <EditProductForm
-          product={product}
-          onFormComplete={() => {}}
-          onFormCancel={() => {}}
-        />
-      </ConfigProvider>,
-    )
+    await act(async () => {
+      render(
+        <ConfigProvider componentDisabled>
+          <EditProductForm
+            product={product}
+            onFormComplete={() => {}}
+            onFormCancel={() => {}}
+          />
+        </ConfigProvider>,
+      )
+    })
 
     // Assert
     expect(screen.getByRole('textbox', { name: 'Name' })).toBeDisabled()
+  })
+
+  it('marks the name when the API refuses it', async () => {
+    // Arrange
+    updateProduct.mockReturnValue({
+      unwrap: () =>
+        Promise.reject(
+          refused({
+            status: 422,
+            errors: { Name: ['Another product already has this name.'] },
+          }),
+        ),
+    })
+    const { onFormComplete } = await renderForm()
+
+    // Act
+    await clickSave()
+
+    // Assert
+    expect(
+      await screen.findByText('Another product already has this name.'),
+    ).toBeInTheDocument()
+    expect(mockError).toHaveBeenCalledWith(
+      'Correct the validation error(s) to continue.',
+    )
+    expect(onFormComplete).not.toHaveBeenCalled()
+  })
+
+  it.each(
+    failedSubmits(
+      'An error occurred while updating the product. Please try again.',
+    ),
+  )('stays open when the save fails: %s', async (_, error, shown) => {
+    // Arrange
+    updateProduct.mockReturnValue({ unwrap: () => Promise.reject(error) })
+    const { onFormComplete } = await renderForm()
+
+    // Act
+    await clickSave()
+
+    // Assert
+    await waitFor(() => expect(mockError).toHaveBeenCalledWith(shown))
+    expect(mockSuccess).not.toHaveBeenCalled()
+    expect(onFormComplete).not.toHaveBeenCalled()
   })
 })

@@ -62,7 +62,7 @@ const submit = async () => {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  removeDependency.mockResolvedValue({ data: undefined })
+  removeDependency.mockReturnValue({ unwrap: () => Promise.resolve(undefined) })
 })
 
 describe('RemoveProductDependencyForm', () => {

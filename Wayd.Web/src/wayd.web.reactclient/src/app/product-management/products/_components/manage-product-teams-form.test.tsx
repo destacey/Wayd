@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import { refused } from '@/src/services/api-response-error-test-utils'
 import { ProductDto } from '@/src/services/api/wayd.schemas'
 import ManageProductTeamsForm from './manage-product-teams-form'
 import type { FormInstance } from 'antd'
@@ -80,7 +81,7 @@ const submit = async () => {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  setTeams.mockResolvedValue({ data: undefined })
+  setTeams.mockReturnValue({ unwrap: () => Promise.resolve(undefined) })
 })
 
 describe('ManageProductTeamsForm', () => {
@@ -134,23 +135,21 @@ describe('ManageProductTeamsForm', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
   })
 
-  it('shows the refusal the API gives', async () => {
+  it('leaves a refused save to the form hook, without a toast of its own', async () => {
     // Arrange
-    setTeams.mockResolvedValue({
-      error: {
-        status: 400,
-        detail: 'Atlas: An inactive team cannot be linked to a product.',
-      },
+    const error = refused({
+      status: 400,
+      detail: 'Atlas: An inactive team cannot be linked to a product.',
     })
+    setTeams.mockReturnValue({ unwrap: () => Promise.reject(error) })
     renderForm()
     act(() => formInstance!.setFieldsValue({ teamIds: ['atlas'] }))
 
     // Act
-    await submit()
+    const saving = submit()
 
     // Assert
-    expect(messageError).toHaveBeenCalledWith(
-      'Atlas: An inactive team cannot be linked to a product.',
-    )
+    await expect(saving).rejects.toBe(error)
+    expect(messageError).not.toHaveBeenCalled()
   })
 })

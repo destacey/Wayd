@@ -64,7 +64,7 @@ const submit = async () => {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  changeTerms.mockResolvedValue({ data: 'new-id' })
+  changeTerms.mockReturnValue({ unwrap: () => Promise.resolve('new-id') })
 })
 
 describe('ChangeProductDependencyTermsForm', () => {

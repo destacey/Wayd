@@ -1,11 +1,10 @@
 'use client'
 
 import { useMessage } from '@/src/components/contexts/messaging'
-import { useModalForm } from '@/src/hooks'
+import { useConfirmModal } from '@/src/hooks'
 import { ProductDto } from '@/src/services/api/wayd.schemas'
 import { useDeleteProductMutation } from '@/src/store/features/product-management/products-api'
-import { isApiError, type ApiError } from '@/src/utils'
-import { Alert, Form, Modal, Typography } from 'antd'
+import { Alert, Modal, Typography } from 'antd'
 
 export interface DeleteProductFormProps {
   product: ProductDto
@@ -30,22 +29,11 @@ const DeleteProductForm = ({
 
   const [deleteProduct] = useDeleteProductMutation()
 
-  const { form, isOpen, isSaving, handleOk, handleCancel } = useModalForm({
+  const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const response = await deleteProduct(product.id)
-        if (response.error) throw response.error
-
-        messageApi.success('Product deleted successfully.')
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          apiError.detail ??
-            'An error occurred while deleting the product. Please try again.',
-        )
-        return false
-      }
+      await deleteProduct(product.id).unwrap()
+      messageApi.success('Product deleted successfully.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,
@@ -66,12 +54,7 @@ const DeleteProductForm = ({
       keyboard={false} // disable esc key to close modal
       destroyOnHidden
     >
-      <Form
-        form={form}
-        size="small"
-        layout="vertical"
-        name="delete-product-form"
-      >
+      <>
         <Typography.Paragraph>
           Delete product{' '}
           <Typography.Text strong>{product.name}</Typography.Text>?
@@ -88,7 +71,7 @@ const DeleteProductForm = ({
         >
           Set its status to Retired instead to keep it.
         </Typography.Paragraph>
-      </Form>
+      </>
     </Modal>
   )
 }

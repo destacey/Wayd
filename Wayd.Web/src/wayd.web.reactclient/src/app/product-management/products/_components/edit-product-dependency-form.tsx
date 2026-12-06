@@ -8,7 +8,6 @@ import {
   UpdateProductDependencyRequest,
 } from '@/src/services/api/wayd.schemas'
 import { useUpdateProductDependencyMutation } from '@/src/store/features/product-management/products-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Form, Input, Modal } from 'antd'
 import { InteractionStyleCheckboxes } from './interaction-style'
 
@@ -44,36 +43,21 @@ const EditProductDependencyForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditProductDependencyFormValues>({
-      onSubmit: async (values: EditProductDependencyFormValues, form) => {
-        try {
-          const request = {
-            description: values.description,
-            interactionStyles: values.interactionStyles,
-          } as UpdateProductDependencyRequest
+      onSubmit: async (values: EditProductDependencyFormValues) => {
+        const request = {
+          description: values.description,
+          interactionStyles: values.interactionStyles,
+        } as UpdateProductDependencyRequest
 
-          const response = await updateProductDependency({
-            productId: dependency.product.id,
-            dependencyId: dependency.id,
-            dependsOnProductId: dependency.dependsOnProduct.id,
-            request,
-          })
-          if (response.error) throw response.error
+        await updateProductDependency({
+          productId: dependency.product.id,
+          dependencyId: dependency.id,
+          dependsOnProductId: dependency.dependsOnProduct.id,
+          request,
+        }).unwrap()
 
-          messageApi.success('Dependency updated.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while updating the dependency. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Dependency updated.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

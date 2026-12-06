@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { renderHook, act } from '@testing-library/react'
 import type { ApiResponseError } from '../services/api-response-error'
-import useConfirmModal from './use-confirm-modal'
+import useConfirmModal, { SubmitStepError } from './use-confirm-modal'
 
 // Mock dependencies
 const mockMessageSuccess = vi.fn()
@@ -354,6 +354,106 @@ describe('useConfirmModal', () => {
 
       // Act
       await submitFailingWith(refused(400, { detail: 'No.' }))
+
+      // Assert
+      expect(consoleError).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('failed step', () => {
+    const submitFailingWith = async (error: unknown) => {
+      const { result } = renderHook(() =>
+        useConfirmModal(
+          createDefaultOptions({
+            onSubmit: vi.fn().mockRejectedValue(error),
+            errorMessage: 'Failed to delete the item.',
+          }),
+        ),
+      )
+      await act(async () => {
+        await result.current.handleOk()
+      })
+    }
+
+    it.each([
+      ['a 422', refused(422, { errors: { Id: ['Id is required.'] } })],
+      ['a 500', refused(500, { detail: 'Object reference not set.' })],
+    ])(
+      "shows the step's message instead of the modal's for %s",
+      async (_case, error) => {
+        // Arrange
+        const failure = new SubmitStepError(error, 'Could not archive it.')
+
+        // Act
+        await submitFailingWith(failure)
+
+        // Assert
+        expect(mockMessageError).toHaveBeenCalledWith('Could not archive it.')
+      },
+    )
+
+    it("still shows a 400's detail", async () => {
+      // Arrange
+      const failure = new SubmitStepError(
+        refused(400, { detail: 'It is already archived.' }),
+        'Could not archive it.',
+      )
+
+      // Act
+      await submitFailingWith(failure)
+
+      // Assert
+      expect(mockMessageError).toHaveBeenCalledWith('It is already archived.')
+    })
+
+    it.each([
+      ['a detail', refused(409, { detail: 'It was deleted.' })],
+      [
+        'a detail without a full stop',
+        refused(409, { detail: 'It was deleted' }),
+      ],
+    ])('adds the note after %s', async (_case, error) => {
+      // Arrange
+      const failure = new SubmitStepError(
+        error,
+        'Could not delete it.',
+        'It was archived first.',
+      )
+
+      // Act
+      await submitFailingWith(failure)
+
+      // Assert
+      expect(mockMessageError).toHaveBeenCalledWith(
+        'It was deleted. It was archived first.',
+      )
+    })
+
+    it('logs what the step failed with when it is not a request failure', async () => {
+      // Arrange
+      const consoleError = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => {})
+      const bug = new TypeError('roleIds is not iterable')
+
+      // Act
+      await submitFailingWith(new SubmitStepError(bug, 'Could not archive it.'))
+
+      // Assert
+      expect(consoleError).toHaveBeenCalledWith('handleOk error', bug)
+      expect(mockMessageError).toHaveBeenCalledWith('Could not archive it.')
+    })
+
+    it('leaves logging a refused step to the transport', async () => {
+      // Arrange
+      const consoleError = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => {})
+
+      // Act
+      await submitFailingWith(
+        new SubmitStepError(refused(500), 'Could not archive it.'),
+      )
 
       // Assert
       expect(consoleError).not.toHaveBeenCalled()

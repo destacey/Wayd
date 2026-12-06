@@ -16,7 +16,10 @@ export type {
   UseModalFormOptions,
   UseModalFormReturn,
 } from './use-modal-form'
-export { default as useConfirmModal } from './use-confirm-modal'
+export {
+  default as useConfirmModal,
+  SubmitStepError,
+} from './use-confirm-modal'
 export type {
   UseConfirmModalOptions,
   UseConfirmModalReturn,

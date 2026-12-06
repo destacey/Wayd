@@ -165,6 +165,8 @@ const ReleaseDetailsPage = (props: { params: Promise<{ key: string }> }) => {
       corrections.push({
         key: 'contents',
         label: 'Edit Contents',
+        // Saves the whole list from the release as loaded, so not while a reload is on the way.
+        disabled: isFetching,
         onClick: () => setIsContentsOpen(true),
       })
     }

@@ -199,3 +199,47 @@ describe('ReleaseDetailsPage loading', () => {
     expect(screen.getByText('Loading the release')).toBeInTheDocument()
   })
 })
+
+describe('ReleaseDetailsPage Edit Contents', () => {
+  // Enough of a planned release for the page to render it. Contents can be edited until it is
+  // announced or withdrawn.
+  const planned = {
+    ...record,
+    version: '2026.07',
+    status: { id: 'status-1', name: 'Planned', category: 'Proposed' },
+    versions: [],
+    packages: [],
+    activeIncidents: [],
+  } as unknown as typeof record
+
+  const editContents = async () => {
+    await userEvent.click(screen.getByRole('button', { name: /Actions/ }))
+    return (await screen.findByText('Edit Contents')).closest('li')
+  }
+
+  it('offers it on the release as loaded', async () => {
+    // Arrange
+    mockRecordQuery = { data: planned }
+    await renderPage()
+
+    // Act
+    const item = await editContents()
+
+    // Assert
+    expect(item).not.toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('withholds it while the release reloads', async () => {
+    // Arrange — the dialog saves the whole list it opens with, so an earlier copy would undo a
+    // change that the reload is about to show.
+    mockRecordQuery = { data: planned, isFetching: true }
+    await renderPage()
+
+    // Act
+    const item = await editContents()
+
+    // Assert
+    expect(item).toHaveAttribute('aria-disabled', 'true')
+  })
+})
+

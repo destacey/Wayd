@@ -173,6 +173,8 @@ const ReleasePackageDetailsPage = (props: {
       edits.push({
         key: 'edit-manifest',
         label: 'Edit Manifest',
+        // Saves every line from the package as loaded, so not while a reload is on the way.
+        disabled: isFetching,
         onClick: () => setIsManifestOpen(true),
       })
     }

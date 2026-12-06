@@ -212,3 +212,46 @@ describe('ReleasePackageDetailsPage loading', () => {
     expect(screen.getByText('Loading the release package')).toBeInTheDocument()
   })
 })
+
+describe('ReleasePackageDetailsPage Edit Manifest', () => {
+  // Enough of an assembled package for the page to render it. Its manifest can be edited until it
+  // is released or withdrawn.
+  const assembled = {
+    ...record,
+    version: '2026.38',
+    status: { id: 'status-1', name: 'Assembled', category: 'Proposed' },
+    components: [],
+    releases: [],
+  } as unknown as typeof record
+
+  const editManifest = async () => {
+    await userEvent.click(screen.getByRole('button', { name: /Actions/ }))
+    return (await screen.findByText('Edit Manifest')).closest('li')
+  }
+
+  it('offers it on the package as loaded', async () => {
+    // Arrange
+    mockRecordQuery = { data: assembled }
+    await renderPage()
+
+    // Act
+    const item = await editManifest()
+
+    // Assert
+    expect(item).not.toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('withholds it while the package reloads', async () => {
+    // Arrange — the dialog saves every line it opens with, so an earlier copy would undo a change
+    // that the reload is about to show.
+    mockRecordQuery = { data: assembled, isFetching: true }
+    await renderPage()
+
+    // Act
+    const item = await editManifest()
+
+    // Assert
+    expect(item).toHaveAttribute('aria-disabled', 'true')
+  })
+})
+

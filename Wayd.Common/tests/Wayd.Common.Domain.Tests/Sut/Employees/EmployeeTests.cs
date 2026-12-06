@@ -609,6 +609,228 @@ public sealed class EmployeeTests
     }
 
     [Fact]
+    public void Release_ShouldHandTheEmployeeToWayd_KeepItsReference_AndRaiseReleased()
+    {
+        // Arrange
+        var employee = CreateSettledEmployee();
+        var today = new LocalDate(2026, 8, 20);
+        var accessEnd = new LocalDate(2026, 12, 31);
+
+        // Act
+        var result = employee.Release(accessEnd, today, EventActor.System, _now);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        employee.IsManaged.Should().BeFalse();
+        employee.OwnershipInfo.Ownership.Should().Be(Ownership.Owned);
+        employee.OwnershipInfo.GetExternalReference().Should().Be(new ExternalReference(SyncConnector, SyncSystemId, SettledNumber));
+        employee.AccessEndDate.Should().Be(accessEnd);
+
+        var released = employee.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<EmployeeReleasedEvent>().Subject;
+        released.Id.Should().Be(employee.Id);
+        released.Connector.Should().Be(SyncConnector);
+        released.SystemId.Should().Be(SyncSystemId);
+        released.AccessEndDate.Should().Be(accessEnd);
+        released.Timestamp.Should().Be(_now);
+    }
+
+    [Fact]
+    public void Release_ShouldFail_WhenTheAccessEndDateHasPassed()
+    {
+        // Arrange
+        var employee = CreateSettledEmployee();
+        var today = new LocalDate(2026, 8, 20);
+
+        // Act
+        var result = employee.Release(today.PlusDays(-1), today, EventActor.System, _now);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        employee.IsManaged.Should().BeTrue();
+        employee.AccessEndDate.Should().BeNull();
+        employee.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Release_ShouldFail_WhenWaydAlreadyOwnsTheEmployee()
+    {
+        // Arrange
+        var accessEnd = new LocalDate(2027, 3, 31);
+        var employee = new EmployeeFaker().WithAccessEndDate(accessEnd).Generate();
+
+        // Act
+        var result = employee.Release(new LocalDate(2027, 6, 30), new LocalDate(2026, 8, 20), EventActor.System, _now);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        employee.AccessEndDate.Should().Be(accessEnd);
+        employee.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Adopt_ShouldReturnAReleasedEmployeeToItsSync_WithTheSameId()
+    {
+        // Arrange
+        var employee = CreateSettledEmployee();
+        var id = employee.Id;
+        employee.Release(new LocalDate(2026, 12, 31), new LocalDate(2026, 8, 20), EventActor.System, _now);
+        employee.ClearDomainEvents();
+
+        // Act
+        var result = employee.Adopt(SyncConnector, SyncSystemId, EventActor.Sync(null), _now);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        employee.Id.Should().Be(id);
+        employee.IsManagedBy(SyncConnector, SyncSystemId).Should().BeTrue();
+        employee.AccessEndDate.Should().BeNull();
+        var adopted = employee.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<EmployeeAdoptedEvent>().Subject;
+        adopted.PreviousConnector.Should().Be(SyncConnector);
+        adopted.PreviousSystemId.Should().Be(SyncSystemId);
+    }
+
+    [Fact]
+    public void Release_ShouldKeepAnInactiveEmployeeInactive()
+    {
+        // Arrange — the people sync deactivated the employee when its source stopped listing it
+        var employee = CreateSettledEmployee(isActive: false);
+
+        // Act
+        var result = employee.Release(new LocalDate(2026, 12, 31), new LocalDate(2026, 8, 20), EventActor.System, _now);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        employee.IsActive.Should().BeFalse();
+        employee.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<EmployeeReleasedEvent>();
+    }
+
+    [Fact]
+    public void Reactivate_ShouldActivateAReleasedEmployee_WhoseAccessHasNotEnded()
+    {
+        // Arrange
+        var employee = CreateSettledEmployee(isActive: false);
+        var today = new LocalDate(2026, 8, 20);
+        employee.Release(new LocalDate(2026, 12, 31), today, EventActor.System, _now);
+        employee.ClearDomainEvents();
+
+        // Act
+        var result = employee.Reactivate(null, today, EventActor.System, _now);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        employee.IsActive.Should().BeTrue();
+        employee.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<EmployeeActivatedEvent>();
+    }
+
+    [Fact]
+    public void Reactivate_ShouldFail_WhenThePeopleSyncManagesTheEmployee()
+    {
+        // Arrange
+        var employee = CreateSettledEmployee(isActive: false);
+
+        // Act
+        var result = employee.Reactivate(null, new LocalDate(2026, 8, 20), EventActor.System, _now);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        employee.IsActive.Should().BeFalse();
+        employee.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Reactivate_ShouldFail_WhenTheAccessEndDateHasPassed()
+    {
+        // Arrange
+        var employee = new EmployeeFaker().WithIsActive(false).WithAccessEndDate(new LocalDate(2026, 8, 19)).Generate();
+
+        // Act
+        var result = employee.Reactivate(null, new LocalDate(2026, 8, 20), EventActor.System, _now);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        employee.IsActive.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Reactivate_ShouldFail_WhenTheEmployeeHasNoAccessEndDate()
+    {
+        // Arrange — owned employees from before the access end date rule have none
+        var employee = new EmployeeFaker().WithIsActive(false).WithAccessEndDate(null).Generate();
+
+        // Act
+        var result = employee.Reactivate(null, new LocalDate(2026, 8, 20), EventActor.System, _now);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        employee.IsActive.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Reactivate_ShouldMoveTheAccessEndDate_AndActivate_WhenALaterDateIsGiven()
+    {
+        // Arrange — the access end job deactivated the employee once its date passed
+        var employee = new EmployeeFaker().WithIsActive(false).WithAccessEndDate(new LocalDate(2026, 8, 19)).Generate();
+        employee.ClearDomainEvents();
+
+        // Act
+        var result = employee.Reactivate(new LocalDate(2026, 12, 31), new LocalDate(2026, 8, 20), EventActor.System, _now);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        employee.IsActive.Should().BeTrue();
+        employee.AccessEndDate.Should().Be(new LocalDate(2026, 12, 31));
+        employee.DomainEvents.Select(e => e.GetType()).Should().Equal(typeof(EmployeeDetailsUpdatedEvent), typeof(EmployeeActivatedEvent));
+    }
+
+    [Fact]
+    public void Reactivate_ShouldFail_AndChangeNothing_WhenTheNewAccessEndDateHasPassed()
+    {
+        // Arrange
+        var employee = new EmployeeFaker().WithIsActive(false).WithAccessEndDate(new LocalDate(2026, 8, 1)).Generate();
+        employee.ClearDomainEvents();
+
+        // Act
+        var result = employee.Reactivate(new LocalDate(2026, 8, 19), new LocalDate(2026, 8, 20), EventActor.System, _now);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        employee.IsActive.Should().BeFalse();
+        employee.AccessEndDate.Should().Be(new LocalDate(2026, 8, 1));
+        employee.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Reactivate_ShouldSucceedWithoutChange_WhenTheEmployeeIsAlreadyActive_AndNoDateIsGiven()
+    {
+        // Arrange — active, though its date has passed: the hourly access end job has not run yet
+        var employee = new EmployeeFaker().WithIsActive(true).WithAccessEndDate(new LocalDate(2026, 8, 19)).Generate();
+        employee.ClearDomainEvents();
+
+        // Act
+        var result = employee.Reactivate(null, new LocalDate(2026, 8, 20), EventActor.System, _now);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        employee.IsActive.Should().BeTrue();
+        employee.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Reactivate_ShouldFail_AndKeepTheDate_WhenThePeopleSyncManagesTheEmployee_EvenWithADate()
+    {
+        // Arrange
+        var employee = CreateSettledEmployee(isActive: false);
+
+        // Act
+        var result = employee.Reactivate(new LocalDate(2026, 12, 31), new LocalDate(2026, 8, 20), EventActor.System, _now);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        employee.AccessEndDate.Should().BeNull();
+        employee.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
     public void TakeOver_ShouldMoveTheEmployeeToTheNewSystem_AndRaiseTakenOverWithBothEnds()
     {
         // Arrange

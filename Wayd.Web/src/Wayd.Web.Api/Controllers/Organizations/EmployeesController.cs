@@ -215,6 +215,40 @@ public class EmployeesController(
             : BadRequest(result.ToBadRequestObject(HttpContext));
     }
 
+    [HttpPost("{id:guid}/release")]
+    [MustHavePermission(ApplicationAction.Update, ApplicationResource.Employees)]
+    [EndpointSummary("Release an employee from its people sync.")]
+    [EndpointDescription(
+        "Hands an employee whose `ownership` is `Managed` to Wayd's admins: its people sync stops writing it and it can be updated like any employee Wayd owns. `accessEndDate` is required and must be today or later; once it has passed the employee is deactivated. Whether the employee is active does not change; use Employees_Activate to give an inactive one access back. The employee keeps its link to the people system's record, so if the sync still sends it on the connection's configured key, the sync adopts it again. Refused for an employee Wayd already owns.")]
+    [McpTool("Employees_Release", "Release employee from sync")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult> Release(Guid id, ReleaseEmployeeRequest request, CancellationToken cancellationToken)
+    {
+        var result = await _dispatcher.Send(request.ToReleaseEmployeeCommand(id), cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(result.ToBadRequestObject(HttpContext));
+    }
+
+    [HttpPost("{id:guid}/activate")]
+    [MustHavePermission(ApplicationAction.Update, ApplicationResource.Employees)]
+    [EndpointSummary("Activate an employee Wayd owns.")]
+    [EndpointDescription(
+        "Gives an inactive employee whose `ownership` is `Owned` its access back; its linked user follows within the hour. Pass `accessEndDate` (today or later) to move the employee's last day of access at the same time, which is required when its current one is missing or has passed, as it is for most inactive owned employees. Refused for an employee whose `ownership` is `Managed`, whose people system decides whether it is active. An employee that is already active, given no date, is left as it is.")]
+    [McpTool("Employees_Activate", "Activate employee", Idempotent = true)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult> Activate(Guid id, ActivateEmployeeRequest request, CancellationToken cancellationToken)
+    {
+        var result = await _dispatcher.Send(request.ToActivateEmployeeCommand(id), cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(result.ToBadRequestObject(HttpContext));
+    }
+
     [HttpDelete("{id:guid}")]
     [MustHavePermission(ApplicationAction.Delete, ApplicationResource.Employees)]
     [EndpointSummary("Delete an employee.")]

@@ -354,6 +354,78 @@ public sealed class Employee : BaseSoftDeletableEntity, IActivatable<EmployeeAct
     }
 
     /// <summary>
+    /// Hands a managed employee to Wayd's admins, who write its details from now on. The external reference is kept,
+    /// so the people sync of the same system adopts the employee again if it sends it on the configured key.
+    /// </summary>
+    /// <param name="accessEndDate">The last day the employee keeps access; every employee Wayd owns has one.</param>
+    /// <param name="today">Today in the system time zone. An access end date before it is refused.</param>
+    /// <param name="actor">Who released the employee, for the event.</param>
+    /// <param name="timestamp">The timestamp of the change.</param>
+    /// <returns>Success, or the reason the employee cannot be released.</returns>
+    public Result Release(LocalDate accessEndDate, LocalDate today, EventActor actor, Instant timestamp)
+    {
+        if (accessEndDate < today)
+            return Result.Failure("The access end date must be today or later.");
+
+        var released = OwnershipInfo.Release();
+        if (released.IsFailure)
+            return Result.Failure(released.Error);
+
+        OwnershipInfo = released.Value;
+        AccessEndDate = accessEndDate;
+
+        AddDomainEvent(new EmployeeReleasedEvent(Id, OwnershipInfo.Connector!.Value, OwnershipInfo.SystemId, accessEndDate, actor, timestamp));
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Gives an inactive employee Wayd owns its access back, as an admin's deliberate act, moving its access end date
+    /// first when one is given. Most such employees are inactive because their access end date passed, so activating
+    /// one usually needs a later date. A managed employee's people source decides whether it is active.
+    /// </summary>
+    /// <param name="accessEndDate">
+    /// The new last day of access, today or later; null keeps the current one, which must not have passed.
+    /// </param>
+    /// <param name="today">Today in the system time zone, which decides whether access has ended.</param>
+    /// <param name="actor">Who activated the employee, for the events.</param>
+    /// <param name="timestamp">The timestamp of the change.</param>
+    /// <returns>
+    /// Success, including for an already active employee given no new date, or the reason it cannot be activated.
+    /// </returns>
+    public Result Reactivate(LocalDate? accessEndDate, LocalDate today, EventActor actor, Instant timestamp)
+    {
+        if (IsManaged)
+            return Result.Failure($"This employee is synced from {OwnershipInfo.Connector}; its people system decides whether it is active.");
+
+        if (accessEndDate is { } newAccessEndDate)
+        {
+            if (newAccessEndDate < today)
+                return Result.Failure("The access end date must be today or later.");
+
+            if (newAccessEndDate != AccessEndDate)
+            {
+                AccessEndDate = newAccessEndDate;
+                AddDomainEvent(new EmployeeDetailsUpdatedEvent(Id, actor, timestamp));
+            }
+        }
+        else if (IsActive)
+        {
+            return Result.Success();
+        }
+        else if (AccessEndDate is null)
+        {
+            return Result.Failure("Choose an access end date to activate the employee.");
+        }
+        else if (HasAccessEnded(today))
+        {
+            return Result.Failure("The employee's access end date has passed. Choose a later one to activate the employee.");
+        }
+
+        return Activate(EmployeeActivatableArgs.Create(actor, timestamp));
+    }
+
+    /// <summary>
     /// Moves a managed employee to the people sync of a different system, as when an organization changes
     /// its people source. Keeps the employee's id and history.
     /// </summary>

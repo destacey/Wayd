@@ -6,6 +6,8 @@ let mockTeamProducts: {
   data: unknown[] | undefined
   error?: unknown
   isLoading: boolean
+  isFetching?: boolean
+  isError?: boolean
 }
 const manageForm = vi.fn()
 
@@ -64,6 +66,24 @@ describe('ManageTeamProductsButton', () => {
         data: undefined,
         error: new TypeError('Failed to fetch'),
         isLoading: false,
+        isError: true,
+      },
+    ],
+    [
+      'while they reload',
+      {
+        data: [{ product: { id: 'checkout' }, team: { id: 'payments' } }],
+        isLoading: false,
+        isFetching: true,
+      },
+    ],
+    [
+      'when a reload fails, leaving the list from before it',
+      {
+        data: [{ product: { id: 'checkout' }, team: { id: 'payments' } }],
+        error: new TypeError('Failed to fetch'),
+        isLoading: false,
+        isError: true,
       },
     ],
   ])(

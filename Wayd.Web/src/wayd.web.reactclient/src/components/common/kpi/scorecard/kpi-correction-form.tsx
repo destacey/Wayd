@@ -10,7 +10,6 @@ import {
   KpiTarget,
   useCorrectKpiMeasurementMutation,
 } from '@/src/store/features/common/kpis-api'
-import { toApiError, toFormErrors } from '@/src/utils'
 import { Form, Input, InputNumber, Modal, Typography } from 'antd'
 import { describeMeasurementTime, formatKpiValue } from './kpi-format'
 
@@ -63,31 +62,17 @@ const KpiCorrectionForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<KpiCorrectionFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          await correctMeasurement({
-            ...target,
-            measurementId: measurement.id,
-            request: {
-              value: values.value,
-              note: values.note?.trim() || undefined,
-            },
-          }).unwrap()
-          messageApi.success('Measurement corrected.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while correcting the measurement. Please try again.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values) => {
+        await correctMeasurement({
+          ...target,
+          measurementId: measurement.id,
+          request: {
+            value: values.value,
+            note: values.note?.trim() || undefined,
+          },
+        }).unwrap()
+        messageApi.success('Measurement corrected.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

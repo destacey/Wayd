@@ -1,4 +1,3 @@
-import type { UseModalFormOptions } from '@/src/hooks'
 import {
   IsoDayOfWeek,
   KpiExpressedAs,
@@ -25,35 +24,26 @@ import {
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import KpiSourceForm from './kpi-source-form'
+import { failedSubmits } from '@/src/services/api-response-error-test-utils'
 
 const mockSuccess = vi.fn()
+const mockError = vi.fn()
 vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: vi.fn(), success: mockSuccess }),
+  useMessage: () => ({ error: mockError, success: mockSuccess }),
 }))
 
-// Submit through validateFields, as the real hook does, with a real form instance.
-vi.mock(import('@/src/hooks'), async () => {
-  const { Form } = await vi.importActual<typeof import('antd')>('antd')
-  return {
-    useModalForm: <TValues,>({
-      onSubmit,
-      onComplete,
-    }: UseModalFormOptions<TValues>) => {
-      const [form] = Form.useForm<TValues>()
-      return {
-        form,
-        isOpen: true,
-        isValid: true,
-        isSaving: false,
-        handleOk: async () => {
-          const values = await form.validateFields().catch(() => null)
-          if (values && (await onSubmit(values, form))) onComplete()
-        },
-        handleCancel: vi.fn(),
-      }
-    },
-  }
-})
+// Only the permission check the hook makes; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), () => ({
+  default: (() => ({
+    hasPermissionClaim: () => true,
+  })) as unknown as typeof import('@/src/components/contexts/auth').default,
+}))
+
+vi.mock(import('@/src/hooks'), async (importOriginal) =>
+  (await import('@/src/hooks/use-modal-form-test-utils')).alwaysValidModalForm(
+    importOriginal,
+  ),
+)
 
 const metric = (overrides: Partial<KpiMetricDto> = {}): KpiMetricDto => ({
   code: 'work.team-cycle-time',
@@ -164,6 +154,7 @@ const openMetrics = async () => {
 
 describe('KpiSourceForm', () => {
   beforeEach(() => {
+    mockError.mockReset()
     mockChangeSource.mockReset()
     mockSuccess.mockReset()
     mockMetricsQuery.mockReset()
@@ -260,6 +251,27 @@ describe('KpiSourceForm', () => {
       'The KPI is entered by hand again.',
     )
   })
+
+  it.each(
+    failedSubmits(
+      "An error occurred while changing the KPI's source. Please try again.",
+    ),
+  )(
+    'stays open when changing the source fails: %s',
+    async (_, error, shown) => {
+      // Arrange
+      mockChangeSource.mockReturnValue({ unwrap: () => Promise.reject(error) })
+      const { onFormComplete } = await renderForm(computedKpi())
+      fireEvent.click(screen.getByRole('radio', { name: 'Entered by hand' }))
+
+      // Act
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      // Assert
+      await waitFor(() => expect(mockError).toHaveBeenCalledWith(shown))
+      expect(onFormComplete).not.toHaveBeenCalled()
+    },
+  )
 
   it('keeps Save disabled until the source differs from the KPI', async () => {
     // Arrange

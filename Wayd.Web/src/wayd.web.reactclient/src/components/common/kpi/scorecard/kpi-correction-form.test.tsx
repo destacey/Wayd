@@ -1,4 +1,3 @@
-import type { UseModalFormOptions } from '@/src/hooks'
 import {
   KpiMeasurementDto,
   KpiMeasurementSource,
@@ -6,38 +5,29 @@ import {
   KpiWindowKind,
 } from '@/src/services/api/wayd.schemas'
 import { asCalendarDate } from '@/src/utils/calendar-date'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
 import KpiCorrectionForm, { correctionStartValue } from './kpi-correction-form'
+import { failedSubmits } from '@/src/services/api-response-error-test-utils'
 
+const mockError = vi.fn()
 vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: vi.fn(), success: vi.fn() }),
+  useMessage: () => ({ error: mockError, success: vi.fn() }),
 }))
 
-// Submit through validateFields, as the real hook does, with a real form instance.
-vi.mock(import('@/src/hooks'), async () => {
-  const { Form } = await vi.importActual<typeof import('antd')>('antd')
-  return {
-    useModalForm: <TValues,>({
-      onSubmit,
-      onComplete,
-    }: UseModalFormOptions<TValues>) => {
-      const [form] = Form.useForm<TValues>()
-      return {
-        form,
-        isOpen: true,
-        isValid: true,
-        isSaving: false,
-        handleOk: async () => {
-          const values = await form.validateFields().catch(() => null)
-          if (values && (await onSubmit(values, form))) onComplete()
-        },
-        handleCancel: vi.fn(),
-      }
-    },
-  }
-})
+// Only the permission check the hook makes; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), () => ({
+  default: (() => ({
+    hasPermissionClaim: () => true,
+  })) as unknown as typeof import('@/src/components/contexts/auth').default,
+}))
+
+vi.mock(import('@/src/hooks'), async (importOriginal) =>
+  (await import('@/src/hooks/use-modal-form-test-utils')).alwaysValidModalForm(
+    importOriginal,
+  ),
+)
 
 const mockCorrect = vi.fn()
 vi.mock('@/src/store/features/common/kpis-api', () => ({
@@ -85,6 +75,7 @@ const renderForm = async (measurement: KpiMeasurementDto = computed) => {
 
 describe('KpiCorrectionForm', () => {
   beforeEach(() => {
+    mockError.mockReset()
     mockCorrect.mockReset()
     mockCorrect.mockReturnValue({ unwrap: () => Promise.resolve() })
   })
@@ -120,6 +111,23 @@ describe('KpiCorrectionForm', () => {
       request: { value: 3, note: 'Two items mis-sized.' },
     })
     expect(onFormComplete).toHaveBeenCalled()
+  })
+
+  it.each(
+    failedSubmits(
+      'An error occurred while correcting the measurement. Please try again.',
+    ),
+  )('stays open when the correction fails: %s', async (_, error, shown) => {
+    // Arrange
+    mockCorrect.mockReturnValue({ unwrap: () => Promise.reject(error) })
+    const { onFormComplete } = await renderForm()
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    // Assert
+    await waitFor(() => expect(mockError).toHaveBeenCalledWith(shown))
+    expect(onFormComplete).not.toHaveBeenCalled()
   })
 
   it('starts a corrected value from its correction, still naming the computed one', async () => {

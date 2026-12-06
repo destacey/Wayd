@@ -13,7 +13,6 @@ import {
   useChangeKpiMeasurementMutation,
   useRecordKpiMeasurementMutation,
 } from '@/src/store/features/common/kpis-api'
-import { toApiError, toFormErrors } from '@/src/utils'
 import { parseCalendarDate, toCalendarDate } from '@/src/utils/calendar-date'
 import { instantTime, toInstant } from '@/src/utils/instant'
 import { DatePicker, Form, Input, InputNumber, Modal } from 'antd'
@@ -106,7 +105,7 @@ const KpiMeasurementForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<KpiMeasurementFormValues>({
-      onSubmit: async (values, form) => {
+      onSubmit: async (values) => {
         const when: Partial<KpiMeasurementRequest> = pointInTime
           ? { measuredAt: values.measuredAt && toInstant(values.measuredAt) }
           : asOf
@@ -129,38 +128,23 @@ const KpiMeasurementForm = ({
               ? measurement.measuredOn
               : undefined,
         }
-        try {
-          if (measurement) {
-            await changeMeasurement({
-              ...target,
-              measurementId: measurement.id,
-              request,
-            }).unwrap()
-            messageApi.success('Measurement corrected.')
-          } else {
-            await recordMeasurement({ ...target, request }).unwrap()
-            messageApi.success('Measurement recorded.')
-          }
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(
-              toFormErrors(apiError.errors, { fieldFor: timeErrorsOnField }),
-            )
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                `An error occurred while ${action} the measurement. Please try again.`,
-            )
-          }
-          return false
+        if (measurement) {
+          await changeMeasurement({
+            ...target,
+            measurementId: measurement.id,
+            request,
+          }).unwrap()
+          messageApi.success('Measurement corrected.')
+        } else {
+          await recordMeasurement({ ...target, request }).unwrap()
+          messageApi.success('Measurement recorded.')
         }
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
       errorMessage: `An error occurred while ${action} the measurement. Please try again.`,
+      fieldFor: timeErrorsOnField,
     })
 
   useEffect(() => {

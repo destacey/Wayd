@@ -20,7 +20,6 @@ import {
   useGetKpiMetricsQuery,
   useUpdateKpiMutation,
 } from '@/src/store/features/common/kpis-api'
-import { toApiError, toFormErrors } from '@/src/utils'
 import { parseCalendarDate, toCalendarDate } from '@/src/utils/calendar-date'
 import {
   DatePicker,
@@ -169,7 +168,7 @@ const KpiForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<KpiFormValues>({
-      onSubmit: async (values, form) => {
+      onSubmit: async (values) => {
         const details = {
           name: values.name.trim(),
           description: blankToUndefined(values.description),
@@ -222,50 +221,35 @@ const KpiForm = ({
             : undefined
         const computed = !kpi && values.source === 'metric'
 
-        try {
-          const request = {
-            ...details,
-            baseline,
-            target,
-            window: measurementWindow,
-            rollingAverageOf,
-          }
-          if (kpi) {
-            await updateKpi({ ...subject, kpiId: kpi.id, request }).unwrap()
-            messageApi.success('KPI updated.')
-          } else {
-            await addKpi({
-              ...subject,
-              request: computed
-                ? {
-                    ...request,
-                    metric: toMetricSourceRequest(values),
-                    backfillFrom: toBackfillFrom(values),
-                  }
-                : request,
-            }).unwrap()
-            messageApi.success('KPI added.')
-          }
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(
-              toFormErrors(apiError.errors, { fieldFor: errorsOnField }),
-            )
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                `An error occurred while ${action} the KPI. Please try again.`,
-            )
-          }
-          return false
+        const request = {
+          ...details,
+          baseline,
+          target,
+          window: measurementWindow,
+          rollingAverageOf,
         }
+        if (kpi) {
+          await updateKpi({ ...subject, kpiId: kpi.id, request }).unwrap()
+          messageApi.success('KPI updated.')
+        } else {
+          await addKpi({
+            ...subject,
+            request: computed
+              ? {
+                  ...request,
+                  metric: toMetricSourceRequest(values),
+                  backfillFrom: toBackfillFrom(values),
+                }
+              : request,
+          }).unwrap()
+          messageApi.success('KPI added.')
+        }
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
       errorMessage: `An error occurred while ${action} the KPI. Please try again.`,
+      fieldFor: errorsOnField,
     })
 
   useEffect(() => {

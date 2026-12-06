@@ -11,7 +11,6 @@ import {
   KpiTarget,
   useChangeKpiCheckpointPlanMutation,
 } from '@/src/store/features/common/kpis-api'
-import { toApiError, toFormErrors } from '@/src/utils'
 import { parseCalendarDate, toCalendarDate } from '@/src/utils/calendar-date'
 import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons'
 import {
@@ -113,7 +112,7 @@ const KpiCheckpointPlanForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<KpiCheckpointPlanFormValues>({
-      onSubmit: async (values, form) => {
+      onSubmit: async (values) => {
         const request: KpiCheckpointPlanRequest = {
           checkpoints: (values.checkpoints ?? []).map((c) => ({
             date: toCalendarDate(c.date!),
@@ -122,30 +121,15 @@ const KpiCheckpointPlanForm = ({
             atRiskValue: c.atRiskValue ?? undefined,
           })),
         }
-        try {
-          await changePlan({ ...target, request }).unwrap()
-          messageApi.success('Checkpoint plan saved.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(
-              toFormErrors(apiError.errors, { fieldFor: rowErrorsOnField }),
-            )
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while saving the checkpoint plan. Please try again.',
-            )
-          }
-          return false
-        }
+        await changePlan({ ...target, request }).unwrap()
+        messageApi.success('Checkpoint plan saved.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
       errorMessage:
         'An error occurred while saving the checkpoint plan. Please try again.',
+      fieldFor: rowErrorsOnField,
     })
 
   // Read once, when the modal opens: a refetch of the KPI while it is open

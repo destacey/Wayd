@@ -12,7 +12,6 @@ import {
   useChangeKpiSourceMutation,
   useGetKpiMetricsQuery,
 } from '@/src/store/features/common/kpis-api'
-import { toApiError, toFormErrors } from '@/src/utils'
 import { parseCalendarDate } from '@/src/utils/calendar-date'
 import { Form, Modal, Radio, Typography } from 'antd'
 import { useState } from 'react'
@@ -71,46 +70,31 @@ const KpiSourceForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<KpiSourceFormValues>({
-      onSubmit: async (values, form) => {
+      onSubmit: async (values) => {
         const computed = values.source === 'metric'
-        try {
-          const run = await changeSource({
-            ...target,
-            request: computed
-              ? {
-                  metric: toMetricSourceRequest(values),
-                  backfillFrom: toBackfillFrom(values),
-                }
-              : {},
-          }).unwrap()
-          messageApi.success(
-            computed
-              ? run.recorded > 0 || run.noValue > 0
-                ? `Source changed. ${describeSnapshotRun(run)}`
-                : 'Source changed.'
-              : 'The KPI is entered by hand again.',
-          )
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(
-              toFormErrors(apiError.errors, { fieldFor: metricErrorsOnField }),
-            )
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                "An error occurred while changing the KPI's source. Please try again.",
-            )
-          }
-          return false
-        }
+        const run = await changeSource({
+          ...target,
+          request: computed
+            ? {
+                metric: toMetricSourceRequest(values),
+                backfillFrom: toBackfillFrom(values),
+              }
+            : {},
+        }).unwrap()
+        messageApi.success(
+          computed
+            ? run.recorded > 0 || run.noValue > 0
+              ? `Source changed. ${describeSnapshotRun(run)}`
+              : 'Source changed.'
+            : 'The KPI is entered by hand again.',
+        )
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
       errorMessage:
         "An error occurred while changing the KPI's source. Please try again.",
+      fieldFor: metricErrorsOnField,
     })
 
   const initialWeekday =

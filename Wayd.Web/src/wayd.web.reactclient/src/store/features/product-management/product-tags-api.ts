@@ -80,11 +80,13 @@ export const productTagsApi = apiSlice.injectEndpoints({
     mergeProductTag: builder.mutation<void, MergeProductTagArgs>({
       queryFn: ({ id, ...request }) =>
         fromApi(() => productTagsMerge(id, request)),
-      invalidatesTags: unlessRefused([...changedTags]),
+      // Each product that carried the tag records the merge in its Activity.
+      invalidatesTags: unlessRefused([...changedTags, QueryTags.ActivityLog]),
     }),
     deleteFreeProductTag: builder.mutation<void, string>({
       queryFn: (id) => fromApi(() => productTagsDeleteFreeTag(id)),
-      invalidatesTags: unlessRefused([...changedTags]),
+      // Each product that carried the tag records the removal in its Activity.
+      invalidatesTags: unlessRefused([...changedTags, QueryTags.ActivityLog]),
     }),
   }),
 })

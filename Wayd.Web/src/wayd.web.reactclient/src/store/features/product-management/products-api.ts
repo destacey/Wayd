@@ -297,8 +297,10 @@ export const productsApi = apiSlice.injectEndpoints({
       queryFn: (id) => fromApi(() => productsDelete(id)),
       invalidatesTags: unlessRefused([
         { type: QueryTags.Product, id: 'LIST' },
-        // Deleting a product deletes the free tags only it carried.
+        // Deleting a product deletes the free tags only it carried, and changes
+        // the product count on every tag it carried.
         { type: QueryTags.ProductTag, id: 'LIST' },
+        { type: QueryTags.ProductTagCategory, id: 'LIST' },
         // And its team links, which the team's list and every ancestor's rolled-up list show.
         { type: QueryTags.ProductTeamLink, id: 'LIST' },
       ]),

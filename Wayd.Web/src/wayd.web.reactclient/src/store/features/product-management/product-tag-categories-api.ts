@@ -89,6 +89,8 @@ export const productTagCategoriesApi = apiSlice.injectEndpoints({
         { type: QueryTags.ProductTagCategory, id: 'LIST' },
         // The tag search lists every tag in every category, with counts.
         { type: QueryTags.ProductTag, id: 'LIST' },
+        // Every product's tags carry their category's name.
+        QueryTags.Product,
       ]),
     }),
     setProductTagCategoryActive: builder.mutation<
@@ -145,6 +147,8 @@ export const productTagCategoriesApi = apiSlice.injectEndpoints({
         { type: QueryTags.ProductTagCategory, id: 'LIST' },
         // The tag search lists every tag in every category, with counts.
         { type: QueryTags.ProductTag, id: 'LIST' },
+        // Every product carrying the tag shows its name.
+        QueryTags.Product,
       ]),
     }),
     setProductTagActive: builder.mutation<void, SetProductTagActiveArgs>({

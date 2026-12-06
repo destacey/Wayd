@@ -103,6 +103,14 @@ describe('DeleteRoleForm', () => {
     expect(onFormComplete).toHaveBeenCalledTimes(1)
   })
 
+  it('shows no user count for a role nobody holds', async () => {
+    // Arrange / Act
+    await renderForm()
+
+    // Assert
+    expect(screen.getByRole('dialog')).not.toHaveTextContent(/0/)
+  })
+
   it('offers no delete for a role users hold', async () => {
     // Arrange
     mockUserCount.mockReturnValue(2)

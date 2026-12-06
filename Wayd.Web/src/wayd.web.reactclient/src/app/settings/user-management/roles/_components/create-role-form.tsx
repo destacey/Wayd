@@ -1,6 +1,6 @@
 'use client'
 
-import { Form, Input, Modal, Select } from 'antd'
+import { Alert, Button, Form, Input, Modal, Select } from 'antd'
 import { useRef, useState } from 'react'
 import { apiErrorMessage } from '@/src/utils'
 import { RoleListDto } from '@/src/services/api/wayd.schemas'
@@ -36,10 +36,16 @@ const CreateRoleForm = ({
   >(null)
   const messageApi = useMessage()
 
-  const { data: roleData, isFetching: roleToCopyFetching } = useGetRoleQuery(
-    roleIdToCopyPermissions!,
-    { skip: !roleIdToCopyPermissions },
-  )
+  // currentData, not data: data keeps the previously chosen role's
+  // permissions when the newly chosen one fails to load.
+  const {
+    currentData: roleData,
+    isFetching: roleToCopyFetching,
+    isError: roleToCopyFailed,
+    refetch: refetchRoleToCopy,
+  } = useGetRoleQuery(roleIdToCopyPermissions!, {
+    skip: !roleIdToCopyPermissions,
+  })
   // Until the chosen role's permissions arrive there is nothing to copy.
   const awaitingPermissionsToCopy =
     !!roleIdToCopyPermissions && (roleToCopyFetching || !roleData)
@@ -133,6 +139,18 @@ const CreateRoleForm = ({
             />
           )}
         </Item>
+        {roleToCopyFailed && !roleToCopyFetching && (
+          <Alert
+            type="error"
+            showIcon
+            title="Failed to load the permissions to copy."
+            action={
+              <Button size="small" onClick={() => refetchRoleToCopy()}>
+                Retry
+              </Button>
+            }
+          />
+        )}
       </Form>
     </Modal>
   )

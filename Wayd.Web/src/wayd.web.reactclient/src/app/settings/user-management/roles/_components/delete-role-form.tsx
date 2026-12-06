@@ -66,7 +66,7 @@ const DeleteRoleForm = ({
     >
       <Flex vertical gap="small">
         {role?.name}
-        {countData && countData > 0 && (
+        {countData !== undefined && countData > 0 && (
           <Alert
             title={`This role is assigned to ${countData} user${countData !== 1 ? 's' : ''}. Roles assigned to users cannot be deleted. Please remove the role from all users before attempting to delete.`}
             type="error"

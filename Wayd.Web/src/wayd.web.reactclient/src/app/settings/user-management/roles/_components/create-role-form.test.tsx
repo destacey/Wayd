@@ -63,7 +63,7 @@ vi.mock(
       useUpdatePermissionsMutation: () => [mockUpdatePermissions],
       useGetRoleQuery: (_: unknown, options?: { skip?: boolean }) =>
         options?.skip
-          ? { data: undefined, isFetching: false }
+          ? { currentData: undefined, isFetching: false }
           : mockRoleToCopy(),
     } satisfies Partial<
       Record<
@@ -105,7 +105,7 @@ describe('CreateRoleForm', () => {
       unwrap: () => Promise.resolve(null),
     })
     mockRoleToCopy.mockReturnValue({
-      data: {
+      currentData: {
         id: 'r-1',
         name: 'Basic',
         permissions: ['Permissions.Users.View'],
@@ -174,7 +174,10 @@ describe('CreateRoleForm', () => {
 
   it("holds Create until the copied role's permissions arrive", async () => {
     // Arrange
-    mockRoleToCopy.mockReturnValue({ data: undefined, isFetching: true })
+    mockRoleToCopy.mockReturnValue({
+      currentData: undefined,
+      isFetching: true,
+    })
     await renderForm()
     await nameRole()
 
@@ -182,6 +185,31 @@ describe('CreateRoleForm', () => {
     await copyFromBasic()
 
     // Assert
+    expect(screen.getByRole('button', { name: 'Create' })).toBeDisabled()
+  })
+
+  it('copies nothing from a role whose permissions failed to load', async () => {
+    // Arrange — data still holds the role chosen before; currentData does not.
+    const refetch = vi.fn()
+    mockRoleToCopy.mockReturnValue({
+      data: { id: 'r-0', name: 'Earlier', permissions: ['Permissions.All'] },
+      currentData: undefined,
+      isFetching: false,
+      isError: true,
+      refetch,
+    })
+    await renderForm()
+    await nameRole()
+    await copyFromBasic()
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    // Assert
+    expect(
+      screen.getByText('Failed to load the permissions to copy.'),
+    ).toBeInTheDocument()
+    expect(refetch).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('button', { name: 'Create' })).toBeDisabled()
   })
 

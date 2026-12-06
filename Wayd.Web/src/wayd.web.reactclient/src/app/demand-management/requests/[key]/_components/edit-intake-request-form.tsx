@@ -84,9 +84,10 @@ const EditIntakeRequestForm: FC<EditIntakeRequestFormProps> = ({
         isActive: true,
       })
     : undefined
+  // Merged before the desk's channels arrive too, so the select names the channel rather than its id.
   const channels =
-    deskChannels && current && !deskChannels.some((c) => c.id === current.id)
-      ? [...deskChannels, current]
+    current && !deskChannels?.some((c) => c.id === current.id)
+      ? [...(deskChannels ?? []), current]
       : deskChannels
   // A recorded channel can be changed but not removed, unless the desk offers none.
   const channelRequired = (deskChannels?.length ?? 0) > 0

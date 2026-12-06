@@ -77,13 +77,15 @@ vi.mock(import('@/src/hooks'), async (importOriginal) => {
 })
 
 const mockUpdate = vi.fn()
-// What the request's desk offers; the request's own channel is looked up among every channel.
-let mockDeskChannels: {
-  id: string
-  name: string
-  order: number
-  isActive: boolean
-}[] = [{ id: 'c-1', name: 'Security', order: 1, isActive: true }]
+// What the request's desk offers, undefined while it loads; the request's own channel is looked up among every channel.
+let mockDeskChannels:
+  | {
+      id: string
+      name: string
+      order: number
+      isActive: boolean
+    }[]
+  | undefined = [{ id: 'c-1', name: 'Security', order: 1, isActive: true }]
 // Every channel, archived ones included; undefined while it loads.
 let mockAllChannels:
   { id: string; name: string; order: number; isActive: boolean }[] | undefined
@@ -278,6 +280,19 @@ describe('EditIntakeRequestForm', () => {
     expect(mockUpdate).toHaveBeenCalledWith(
       expect.objectContaining({ channelId: undefined }),
     )
+  })
+
+  it("names the request's channel while the desk's channels load", async () => {
+    // Arrange
+    mockDeskChannels = undefined
+    mockAllChannels = undefined
+
+    // Act
+    await renderForm()
+
+    // Assert
+    expect(screen.getByTitle('Security')).toBeInTheDocument()
+    expect(screen.queryByText('c-1')).toBeNull()
   })
 
   it('keeps the channel on a desk offering none while the full list has not loaded', async () => {

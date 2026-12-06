@@ -20,6 +20,7 @@ import { useAppDispatch } from '@/src/hooks'
 import { apiSlice } from '../apiSlice'
 import { filterOptionsLoader } from '../common/filter-options-source'
 import { QueryTags } from '../query-tags'
+import { fromApi, unlessRefused } from '../from-api'
 import type {
   CreateIncidentRequest,
   IncidentDto,
@@ -61,18 +62,13 @@ export const incidentsApi = apiSlice.injectEndpoints({
       ListFilterOptionsDto,
       GetIncidentFilterOptionsRequest
     >({
-      queryFn: async ({ field, search }, { signal }) => {
-        try {
-          const data = await incidentsGetFilterOptions(
+      queryFn: ({ field, search }, { signal }) =>
+        fromApi(() =>
+          incidentsGetFilterOptions(
             { field, search: search || undefined },
             { signal },
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          ),
+        ),
       // A new or changed incident may bring a value the cached answer lacks.
       providesTags: [{ type: QueryTags.Incident, id: 'LIST' }],
     }),
@@ -80,32 +76,19 @@ export const incidentsApi = apiSlice.injectEndpoints({
       IncidentFiguresDto,
       IncidentListFilters | undefined
     >({
-      queryFn: async (args) => {
-        try {
-          const data = await incidentsGetIncidentFigures({
+      queryFn: (args) =>
+        fromApi(() =>
+          incidentsGetIncidentFigures({
             status: args?.statuses,
             severityLevelId: args?.severityLevelIds,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       // Same tag as the list, so creating or changing an incident refreshes the
       // figures. The args omit the page, so paging the grid does not.
       providesTags: [{ type: QueryTags.Incident, id: 'LIST' }],
     }),
     getIncident: builder.query<IncidentDto, string>({
-      queryFn: async (idOrKey) => {
-        try {
-          const data = await incidentsGetIncident(idOrKey)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (idOrKey) => fromApi(() => incidentsGetIncident(idOrKey)),
       // Tag by both the resolved id and the route key. Mutations invalidate the
       // id, and a key-only tag never refetches the page that loaded by key.
       providesTags: (result, _error, idOrKey) => [
@@ -114,80 +97,46 @@ export const incidentsApi = apiSlice.injectEndpoints({
       ],
     }),
     createIncident: builder.mutation<ObjectIdAndKey, CreateIncidentRequest>({
-      queryFn: async (request) => {
-        try {
-          const data = await incidentsCreate(request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: [{ type: QueryTags.Incident, id: 'LIST' }],
+      queryFn: (request) => fromApi(() => incidentsCreate(request)),
+      invalidatesTags: unlessRefused([
+        { type: QueryTags.Incident, id: 'LIST' },
+      ]),
     }),
     createIncidentTeamsChat: builder.mutation<
       void,
       CreateIncidentTeamsChatRequest
     >({
-      queryFn: async (request) => {
-        try {
-          await incidentsCreateTeamsChat(request.id, request)
-          return { data: undefined }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (_result, _error, request) => [
+      queryFn: (request) =>
+        fromApi(() => incidentsCreateTeamsChat(request.id, request)),
+      invalidatesTags: unlessRefused((_result, request) => [
         { type: QueryTags.Incident, id: request.id },
-      ],
+      ]),
     }),
     linkIncidentTeamsChat: builder.mutation<void, LinkIncidentTeamsChatRequest>(
       {
-        queryFn: async (request) => {
-          try {
-            await incidentsLinkTeamsChat(request.id, request)
-            return { data: undefined }
-          } catch (error) {
-            console.error('API Error:', error)
-            return { error }
-          }
-        },
-        invalidatesTags: (_result, _error, request) => [
+        queryFn: (request) =>
+          fromApi(() => incidentsLinkTeamsChat(request.id, request)),
+        invalidatesTags: unlessRefused((_result, request) => [
           { type: QueryTags.Incident, id: request.id },
-        ],
+        ]),
       },
     ),
     updateIncidentDetails: builder.mutation<void, UpdateIncidentDetailsRequest>(
       {
-        queryFn: async (request) => {
-          try {
-            await incidentsUpdateDetails(request.id, request)
-            return { data: undefined }
-          } catch (error) {
-            console.error('API Error:', error)
-            return { error }
-          }
-        },
-        invalidatesTags: (_result, _error, request) => [
+        queryFn: (request) =>
+          fromApi(() => incidentsUpdateDetails(request.id, request)),
+        invalidatesTags: unlessRefused((_result, request) => [
           { type: QueryTags.Incident, id: request.id },
           { type: QueryTags.Incident, id: 'LIST' },
-        ],
+        ]),
       },
     ),
     getIncidentWorkItems: builder.query<
       WorkItemsSummaryDto,
       { idOrKey: string; incidentId: string }
     >({
-      queryFn: async ({ idOrKey }) => {
-        try {
-          const data = await incidentsGetIncidentWorkItems(idOrKey)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ idOrKey }) =>
+        fromApi(() => incidentsGetIncidentWorkItems(idOrKey)),
       providesTags: (_result, _error, { incidentId }) => [
         { type: QueryTags.IncidentWorkItemsSummary, id: incidentId },
       ],
@@ -196,36 +145,24 @@ export const incidentsApi = apiSlice.injectEndpoints({
       void,
       ManageIncidentWorkItemsRequest
     >({
-      queryFn: async (request) => {
-        try {
-          await incidentsManageIncidentWorkItems(request.incidentId, request)
-          return { data: undefined }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (_result, _error, request) => [
+      queryFn: (request) =>
+        fromApi(() =>
+          incidentsManageIncidentWorkItems(request.incidentId, request),
+        ),
+      invalidatesTags: unlessRefused((_result, request) => [
         { type: QueryTags.IncidentWorkItemsSummary, id: request.incidentId },
         {
           type: QueryTags.IncidentTimelineLinkEntries,
           id: request.incidentId,
         },
-      ],
+      ]),
     }),
     getIncidentTimelineNotes: builder.query<
       IncidentTimelineNoteDto[],
       { idOrKey: string; incidentId: string }
     >({
-      queryFn: async ({ idOrKey }) => {
-        try {
-          const data = await incidentsGetIncidentTimelineNotes(idOrKey)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ idOrKey }) =>
+        fromApi(() => incidentsGetIncidentTimelineNotes(idOrKey)),
       providesTags: (_result, _error, { incidentId }) => [
         { type: QueryTags.IncidentTimelineNotes, id: incidentId },
       ],
@@ -234,15 +171,8 @@ export const incidentsApi = apiSlice.injectEndpoints({
       IncidentTimelineLinkEntryDto[],
       { idOrKey: string; incidentId: string }
     >({
-      queryFn: async ({ idOrKey }) => {
-        try {
-          const data = await incidentsGetIncidentTimelineLinkEntries(idOrKey)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ idOrKey }) =>
+        fromApi(() => incidentsGetIncidentTimelineLinkEntries(idOrKey)),
       providesTags: (_result, _error, { incidentId }) => [
         { type: QueryTags.IncidentTimelineLinkEntries, id: incidentId },
       ],
@@ -251,33 +181,18 @@ export const incidentsApi = apiSlice.injectEndpoints({
       string,
       AddIncidentTimelineNoteRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await incidentsAddIncidentTimelineNote(
-            request.incidentId,
-            request,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (_result, _error, request) => [
+      queryFn: (request) =>
+        fromApi(() =>
+          incidentsAddIncidentTimelineNote(request.incidentId, request),
+        ),
+      invalidatesTags: unlessRefused((_result, request) => [
         { type: QueryTags.IncidentTimelineNotes, id: request.incidentId },
         { type: QueryTags.Incident, id: request.incidentId },
-      ],
+      ]),
     }),
     getIncidentStatusWorkflow: builder.query<StatusWorkflowDetailsDto, string>({
-      queryFn: async (incidentId) => {
-        try {
-          const data = await incidentsGetStatusWorkflow(incidentId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (incidentId) =>
+        fromApi(() => incidentsGetStatusWorkflow(incidentId)),
       providesTags: (result, _error, incidentId) => [
         ...(result
           ? [{ type: QueryTags.StatusWorkflow as const, id: result.id }]
@@ -289,15 +204,8 @@ export const incidentsApi = apiSlice.injectEndpoints({
       IncidentWorkflowActionDto[],
       string
     >({
-      queryFn: async (idOrKey) => {
-        try {
-          const data = await incidentsGetIncidentWorkflowActions(idOrKey)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (idOrKey) =>
+        fromApi(() => incidentsGetIncidentWorkflowActions(idOrKey)),
       providesTags: (_result, _error, idOrKey) => [
         { type: QueryTags.WorkflowActions, id: idOrKey },
       ],
@@ -310,21 +218,14 @@ export const incidentsApi = apiSlice.injectEndpoints({
         request: ApplyIncidentWorkflowActionRequest
       }
     >({
-      queryFn: async ({ id, request }) => {
-        try {
-          await incidentsApplyIncidentWorkflowAction(id, request)
-          return { data: undefined }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (_result, _error, { id, idOrKey }) => [
+      queryFn: ({ id, request }) =>
+        fromApi(() => incidentsApplyIncidentWorkflowAction(id, request)),
+      invalidatesTags: unlessRefused((_result, { id, idOrKey }) => [
         { type: QueryTags.Incident, id },
         { type: QueryTags.Incident, id: idOrKey },
         { type: QueryTags.Incident, id: 'LIST' },
         { type: QueryTags.WorkflowActions, id: idOrKey },
-      ],
+      ]),
     }),
   }),
 })

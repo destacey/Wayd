@@ -73,7 +73,7 @@ public sealed class SqlServerDbContextFixture : IAsyncLifetime
         // Apply the real migrations so the schema — varchar status columns, converters and the
         // ProjectStatusHistory foreign keys — matches production.
         await using var context = CreateContext();
-        await context.Database.MigrateAsync();
+        await TestMigrations.Apply(context);
     }
 
     public async ValueTask DisposeAsync()

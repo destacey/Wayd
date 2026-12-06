@@ -143,6 +143,11 @@ Get a fixture's database with `SqlServerTestDatabase.Create("<suite>")` from `Wa
 starting a container yourself. It leases the shared engine when there is one, and otherwise the one container
 the test process shares (`SqlServerTestServer`), started from the image pinned once as `SqlServerTestImage.Name`.
 
+Migrate it with `TestMigrations.Apply(context)`, not `Database.MigrateAsync()`. Suites migrate side by side on one
+engine, so it gives each statement minutes rather than SqlClient's 30 seconds. It also stops SqlClient from silently
+reconnecting a broken session, which would lose EF's migration lock and leave only the lock's release error
+("not currently held"). A failure names the first command that failed.
+
 A migration test needs a database migrated only as far as the migration before the one it tests, so it cannot
 use the collection's. In `Wayd.Infrastructure.IntegrationTests`, such a class takes
 `IClassFixture<SqlServerMigrationFixture>` and asks it for `MigratedTo(previous)`: the first test migrates a

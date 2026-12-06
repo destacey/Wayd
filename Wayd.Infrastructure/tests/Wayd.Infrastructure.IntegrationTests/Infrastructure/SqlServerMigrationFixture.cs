@@ -1,6 +1,3 @@
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
 using Wayd.Infrastructure.Persistence.Context;
 using Wayd.Tests.Containers;
 
@@ -42,7 +39,7 @@ public sealed class SqlServerMigrationFixture : IAsyncDisposable
             try
             {
                 await using (var context = CreateContext(database.ConnectionString))
-                    await context.GetService<IMigrator>().MigrateAsync(migration, cancellationToken);
+                    await TestMigrations.Apply(context, migration, cancellationToken);
 
                 await database.CreateSnapshot(cancellationToken);
             }

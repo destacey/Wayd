@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ExternalIdentityMappingDto } from '@/src/services/api/wayd.schemas'
@@ -9,6 +9,7 @@ const mockUpdate = vi.fn()
 const mockRefetch = vi.fn()
 const mockError = vi.fn()
 const mockSuccess = vi.fn()
+const mockClearMounted = vi.fn()
 
 interface IdentitiesState {
   data?: ExternalIdentityMappingDto[]
@@ -109,13 +110,19 @@ vi.mock(
   }),
 )
 
-// The clear dialog, tested on its own; here only whether it is open.
+// The clear dialog, tested on its own; here only whether it is open, and how
+// often it mounts.
 vi.mock(import('./clear-identity-decision-form'), async (importOriginal) => ({
   ...(await importOriginal()),
   ...({
-    default: ({ mapping }: { mapping: ExternalIdentityMappingDto }) => (
-      <div role="dialog">Clear {mapping.displayName}</div>
-    ),
+    default: function ClearDialog({
+      mapping,
+    }: {
+      mapping: ExternalIdentityMappingDto
+    }) {
+      useEffect(() => mockClearMounted(), [])
+      return <div role="dialog">Clear {mapping.displayName}</div>
+    },
   } satisfies Partial<
     Record<keyof typeof import('./clear-identity-decision-form'), unknown>
   > as unknown as Partial<typeof import('./clear-identity-decision-form')>),
@@ -283,5 +290,6 @@ describe('IdentityMappingsTab', () => {
     // Assert
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
     expect(screen.getByRole('dialog')).toHaveTextContent('Clear Ada Lovelace')
+    expect(mockClearMounted).toHaveBeenCalledTimes(1)
   })
 })

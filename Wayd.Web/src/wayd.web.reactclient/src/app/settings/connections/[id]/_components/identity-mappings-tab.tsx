@@ -319,8 +319,8 @@ const IdentityMappingsTab: FC<Props> = ({ connectionId }) => {
     },
   ]
 
-  // Kept mounted whatever the list shows, so a refetch that fails while the
-  // dialog is open does not close it.
+  // First under a fragment in both branches below, so React keeps the same
+  // dialog when a refetch fails while it is open.
   const clearForm = clearing && (
     <ClearIdentityDecisionForm
       connectionId={connectionId}
@@ -333,6 +333,7 @@ const IdentityMappingsTab: FC<Props> = ({ connectionId }) => {
   if (error) {
     return (
       <>
+        {clearForm}
         <Alert
           type="error"
           title="Unable to load identities"
@@ -343,54 +344,56 @@ const IdentityMappingsTab: FC<Props> = ({ connectionId }) => {
             </Button>
           }
         />
-        {clearForm}
       </>
     )
   }
 
   return (
-    <Flex vertical gap="middle">
+    <>
       {clearForm}
-      {unmappedCount > 0 && (
-        <Alert
-          type="info"
-          showIcon
-          title={`${unmappedCount} ${unmappedCount === 1 ? 'identity needs' : 'identities need'} mapping`}
-          description="Work assigned to these users is not attributed to anyone in Wayd. Map them to an employee, or ignore the ones that are service accounts."
+      <Flex vertical gap="middle">
+        {unmappedCount > 0 && (
+          <Alert
+            type="info"
+            showIcon
+            title={`${unmappedCount} ${unmappedCount === 1 ? 'identity needs' : 'identities need'} mapping`}
+            description="Work assigned to these users is not attributed to anyone in Wayd. Map them to an employee, or ignore the ones that are service accounts."
+          />
+        )}
+        <WaydGrid<ExternalIdentityMappingDto>
+          data={identities}
+          isLoading={isLoading}
+          columns={columns}
+          onRefresh={refetch}
+          csvFileName="connection-identities"
+          emptyMessage={
+            unmappedOnly
+              ? 'Every identity seen in this outside system is mapped.'
+              : 'No external identities have been seen yet. They appear after the first sync.'
+          }
+          leftSlot={
+            <Space>
+              <Button
+                type={unmappedOnly ? 'primary' : 'default'}
+                onClick={() => setUnmappedOnly((v) => !v)}
+              >
+                {unmappedOnly ? 'Showing unmapped' : 'Show unmapped only'}
+              </Button>
+            </Space>
+          }
+          helpContent={
+            <Typography.Paragraph>
+              Users an external system reported on synced work items. Wayd
+              matches them to employees by email address automatically; anyone
+              it cannot match appears here as unmapped. Mapping or ignoring an
+              identity is permanent — a later sync will not overwrite it.
+              Mappings belong to the outside system, so every connection to it
+              shares them.
+            </Typography.Paragraph>
+          }
         />
-      )}
-      <WaydGrid<ExternalIdentityMappingDto>
-        data={identities}
-        isLoading={isLoading}
-        columns={columns}
-        onRefresh={refetch}
-        csvFileName="connection-identities"
-        emptyMessage={
-          unmappedOnly
-            ? 'Every identity seen in this outside system is mapped.'
-            : 'No external identities have been seen yet. They appear after the first sync.'
-        }
-        leftSlot={
-          <Space>
-            <Button
-              type={unmappedOnly ? 'primary' : 'default'}
-              onClick={() => setUnmappedOnly((v) => !v)}
-            >
-              {unmappedOnly ? 'Showing unmapped' : 'Show unmapped only'}
-            </Button>
-          </Space>
-        }
-        helpContent={
-          <Typography.Paragraph>
-            Users an external system reported on synced work items. Wayd matches
-            them to employees by email address automatically; anyone it cannot
-            match appears here as unmapped. Mapping or ignoring an identity is
-            permanent — a later sync will not overwrite it. Mappings belong to
-            the outside system, so every connection to it shares them.
-          </Typography.Paragraph>
-        }
-      />
-    </Flex>
+      </Flex>
+    </>
   )
 }
 

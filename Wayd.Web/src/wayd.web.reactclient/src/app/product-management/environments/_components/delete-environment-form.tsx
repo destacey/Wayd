@@ -4,7 +4,6 @@ import { useMessage } from '@/src/components/contexts/messaging'
 import { useConfirmModal } from '@/src/hooks'
 import { DeploymentEnvironmentDto } from '@/src/services/api/wayd.schemas'
 import { useDeleteDeploymentEnvironmentMutation } from '@/src/store/features/product-management/deployment-environments-api'
-import { isApiError, type ApiError } from '@/src/utils'
 import { Alert, Modal, Typography } from 'antd'
 
 const { Paragraph, Text } = Typography
@@ -32,21 +31,10 @@ const DeleteEnvironmentForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const response = await deleteEnvironment(environment.id)
-        if (response.error) throw response.error
+      await deleteEnvironment(environment.id).unwrap()
 
-        messageApi.success('Environment deleted.')
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          apiError.detail ??
-            'An error occurred while deleting the environment. Please try again.',
-        )
-        console.error(error)
-        return false
-      }
+      messageApi.success('Environment deleted.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

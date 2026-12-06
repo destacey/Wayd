@@ -26,6 +26,8 @@ export interface FollowedRecordsListProps {
   hasMore: boolean
   isLoadingMore: boolean
   onLoadMore: () => void
+  /** Loads the list again after its first page failed. */
+  onRetry: () => void
   search: string
   onSearchChange: (search: string) => void
   sort: FollowSort
@@ -65,6 +67,7 @@ const FollowedRecordsList = ({
   hasMore,
   isLoadingMore,
   onLoadMore,
+  onRetry,
   search,
   onSearchChange,
   sort,
@@ -191,7 +194,15 @@ const FollowedRecordsList = ({
       {isLoading ? (
         <Spin style={{ display: 'block', padding: 24 }} />
       ) : isError && !hasRecords ? (
-        <Alert type="error" title="Could not load what you follow." />
+        <Alert
+          type="error"
+          title="Could not load what you follow."
+          action={
+            <Button size="small" onClick={onRetry}>
+              Retry
+            </Button>
+          }
+        />
       ) : !hasRecords ? (
         <div className={styles.listFooter}>Nothing matches.</div>
       ) : (

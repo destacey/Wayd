@@ -31,7 +31,10 @@ import {
 } from '@/src/store/features/common/follows-api'
 import { useGetProjectQuery } from '@/src/store/features/ppm/projects-api'
 import { formatCalendarDate, toCalendarDate } from '@/src/utils/calendar-date'
-import { toApiError } from '@/src/utils/problem-details'
+import {
+  apiErrorMessage,
+  toApiResponseError,
+} from '@/src/utils/problem-details'
 import styles from '../following.module.css'
 import { recordHref } from '@/src/components/common/record/record-href'
 import FollowedRecordHealth from './followed-record-health'
@@ -130,7 +133,7 @@ const FollowedRecordDetail = ({
     const response = await unfollow(target)
     if ('error' in response) {
       messageApi.error(
-        toApiError(response.error).detail ?? 'Could not stop following.',
+        apiErrorMessage(response.error, 'Could not stop following.'),
       )
       return
     }
@@ -157,8 +160,7 @@ const FollowedRecordDetail = ({
 
   // The API answers 404 for a record that is no longer followed or readable;
   // anything else is a failure to load, not a record that has gone.
-  const isGone =
-    !isError || (error !== undefined && toApiError(error).status === 404)
+  const isGone = !isError || toApiResponseError(error)?.status === 404
   if (isError || !detail) {
     return (
       <div className={styles.detailSection}>

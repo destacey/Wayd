@@ -6,7 +6,6 @@ import { useMessage } from '@/src/components/contexts/messaging'
 import dayjs, { Dayjs } from 'dayjs'
 import { useUpdatePersonalAccessTokenMutation } from '@/src/store/features/user-management/personal-access-tokens-api'
 import { PersonalAccessTokenDto } from '@/src/services/api/wayd.schemas'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { useModalForm } from '@/src/hooks'
 import { toInstant } from '@/src/utils/instant'
 
@@ -34,39 +33,22 @@ const EditPersonalAccessTokenForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditTokenFormValues>({
-      onSubmit: async (values: EditTokenFormValues, form) => {
-        try {
-          const response = await updateToken({
-            id: token.id!,
-            request: {
-              name: values.name,
-              expiresAt: toInstant(values.expiresAt),
-            },
-          })
+      onSubmit: async (values: EditTokenFormValues) => {
+        await updateToken({
+          id: token.id,
+          request: {
+            name: values.name,
+            expiresAt: toInstant(values.expiresAt),
+          },
+        }).unwrap()
 
-          if (response.error) {
-            throw response.error
-          }
-
-          messageApi.success('Personal access token updated successfully')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while updating the PAT. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Personal access token updated successfully')
+        return true
       },
       onComplete: onFormUpdate,
       onCancel: onFormCancel,
+      errorMessage:
+        'An error occurred while updating the PAT. Please try again.',
     })
 
   useEffect(() => {

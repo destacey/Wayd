@@ -71,13 +71,16 @@ vi.mock('./_components/followed-records-list', () => ({
     onSelect,
     onSortChange,
     onDirectionChange,
+    onRetry,
   }: {
     records: FollowedRecordDto[]
     onSelect: (r: FollowedRecordDto) => void
     onSortChange: (s: FollowSort) => void
     onDirectionChange: (d: SortDirection) => void
+    onRetry: () => void
   }) => (
     <div data-testid="list">
+      <button onClick={onRetry}>Retry the list</button>
       {records.map((r) => (
         <button key={r.id} onClick={() => onSelect(r)}>
           {r.name}
@@ -383,6 +386,57 @@ describe('FollowingPage', () => {
     expect(
       screen.getByText(/needs your account to be linked to an employee/),
     ).toBeInTheDocument()
+  })
+})
+
+describe('FollowingPage load failures', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockUseAuth.mockReturnValue({ user: { employeeId: 'employee-1' } })
+    mockSearchParams.mockReturnValue(new URLSearchParams())
+    mockScreens.mockReturnValue(wide)
+    givenFollows(47)
+  })
+
+  it('offers a retry when the counts fail to load', () => {
+    // Arrange
+    const refetch = vi.fn()
+    mockUseCounts.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      refetch,
+    })
+    render(<FollowingPage />)
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    // Assert
+    expect(
+      screen.getByText('Could not load what you follow.'),
+    ).toBeInTheDocument()
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it("retries the list's first page through the list query", () => {
+    // Arrange
+    const refetch = vi.fn()
+    const fetchNextPage = vi.fn()
+    mockUseFollows.mockReturnValue({
+      ...mockUseFollows(),
+      isError: true,
+      refetch,
+      fetchNextPage,
+    })
+    render(<FollowingPage />)
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Retry the list' }))
+
+    // Assert
+    expect(refetch).toHaveBeenCalledTimes(1)
+    expect(fetchNextPage).not.toHaveBeenCalled()
   })
 })
 

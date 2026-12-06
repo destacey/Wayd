@@ -1,6 +1,6 @@
 'use client'
 
-import { Alert, Grid, Spin, Splitter } from 'antd'
+import { Alert, Button, Grid, Spin, Splitter } from 'antd'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import {
   CSSProperties,
@@ -238,7 +238,21 @@ const FollowingContent = () => {
     }
 
     if (counts.isError) {
-      return <Alert type="error" title="Could not load what you follow." />
+      return (
+        <Alert
+          type="error"
+          title="Could not load what you follow."
+          action={
+            <Button
+              size="small"
+              loading={counts.isFetching}
+              onClick={() => counts.refetch()}
+            >
+              Retry
+            </Button>
+          }
+        />
+      )
     }
 
     if (counts.isLoading || !counts.data) {
@@ -261,6 +275,7 @@ const FollowingContent = () => {
           hasMore={!!list.hasNextPage}
           isLoadingMore={list.isFetchingNextPage}
           onLoadMore={() => list.fetchNextPage()}
+          onRetry={() => list.refetch()}
           search={search}
           onSearchChange={onSearchChange}
           sort={sort}

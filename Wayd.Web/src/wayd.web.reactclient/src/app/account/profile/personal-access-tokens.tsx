@@ -1,13 +1,9 @@
 'use client'
 
 import { useState, FC, useMemo } from 'react'
-import { Button, Tag, Alert, Typography, App, Space, Flex } from 'antd'
+import { Button, Tag, Alert, Typography, Space, Flex } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
-import {
-  useGetMyPersonalAccessTokensQuery,
-  useRevokePersonalAccessTokenMutation,
-  useDeletePersonalAccessTokenMutation,
-} from '@/src/store/features/user-management/personal-access-tokens-api'
+import { useGetMyPersonalAccessTokensQuery } from '@/src/store/features/user-management/personal-access-tokens-api'
 import {
   PersonalAccessTokenDto,
   TokenScope,
@@ -20,10 +16,12 @@ import {
 import type { ColumnDef } from '@/src/components/common/wayd-grid-core'
 import {
   CreatePersonalAccessTokenForm,
+  DeletePersonalAccessTokenForm,
   EditPersonalAccessTokenForm,
   PersonalAccessTokenCreatedModal,
+  RevokePersonalAccessTokenForm,
 } from './_components'
-import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 import type { ItemType } from 'antd/es/menu/interface'
 
 const { Text } = Typography
@@ -51,17 +49,18 @@ const PersonalAccessTokens: FC = () => {
   const [editingToken, setEditingToken] =
     useState<PersonalAccessTokenDto | null>(null)
   const [newToken, setNewToken] = useState<string | null>(null)
-  const messageApi = useMessage()
-  const { modal } = App.useApp()
+  const [revokingToken, setRevokingToken] =
+    useState<PersonalAccessTokenDto | null>(null)
+  const [deletingToken, setDeletingToken] =
+    useState<PersonalAccessTokenDto | null>(null)
 
   const {
     data: tokens,
     isLoading,
+    isFetching,
     error,
     refetch,
   } = useGetMyPersonalAccessTokensQuery()
-  const [revokeToken] = useRevokePersonalAccessTokenMutation()
-  const [deleteToken] = useDeletePersonalAccessTokenMutation()
 
   const handleFormCreate = (token: string) => {
     setNewToken(token)
@@ -96,26 +95,6 @@ const PersonalAccessTokens: FC = () => {
       setIsEditFormVisible(true)
     }
 
-    const handleRevoke = async (id: string, name: string) => {
-      try {
-        await revokeToken(id).unwrap()
-        messageApi.success(`Token "${name}" revoked successfully`)
-      } catch (error) {
-        console.error('Failed to revoke token:', error)
-        messageApi.error('Failed to revoke token')
-      }
-    }
-
-    const handleDelete = async (id: string, name: string) => {
-      try {
-        await deleteToken(id).unwrap()
-        messageApi.success(`Token "${name}" deleted successfully`)
-      } catch (error) {
-        console.error('Failed to delete token:', error)
-        messageApi.error('Failed to delete token')
-      }
-    }
-
     return [
       createActionsColumn<PersonalAccessTokenDto>({
         ariaLabel: 'Token actions',
@@ -133,32 +112,14 @@ const PersonalAccessTokens: FC = () => {
             items.push({
               key: 'revokeToken',
               label: 'Revoke',
-              onClick: () => {
-                modal.confirm({
-                  title: `Revoke Token - ${token.name}`,
-                  content:
-                    'Are you sure you want to revoke this token? It will no longer work.',
-                  okText: 'Revoke',
-                  okType: 'danger',
-                  onOk: () => handleRevoke(token.id, token.name),
-                })
-              },
+              onClick: () => setRevokingToken(token),
             })
           }
 
           items.push({
             key: 'deleteToken',
             label: 'Delete',
-            onClick: () => {
-              modal.confirm({
-                title: `Delete Token - ${token.name}`,
-                content:
-                  'Are you sure you want to permanently delete this token? This cannot be undone.',
-                okText: 'Delete',
-                okType: 'danger',
-                onOk: () => handleDelete(token.id, token.name),
-              })
-            },
+            onClick: () => setDeletingToken(token),
           })
 
           return items
@@ -210,15 +171,24 @@ const PersonalAccessTokens: FC = () => {
         cell: ({ getValue }) => renderDateTimeOrNever(getValue()),
       },
     ]
-  }, [modal, revokeToken, deleteToken, messageApi])
+  }, [])
 
+  // An empty grid would read as having no tokens, so a failed load says so and offers a retry.
   if (error) {
     return (
       <Alert
         title="Error"
-        description="Failed to load personal access tokens"
+        description={apiErrorMessage(
+          error,
+          'Failed to load personal access tokens',
+        )}
         type="error"
         showIcon
+        action={
+          <Button size="small" loading={isFetching} onClick={() => refetch()}>
+            Retry
+          </Button>
+        }
       />
     )
   }
@@ -268,6 +238,22 @@ const PersonalAccessTokens: FC = () => {
           token={editingToken}
           onFormUpdate={handleEditFormUpdate}
           onFormCancel={handleEditFormCancel}
+        />
+      )}
+
+      {revokingToken && (
+        <RevokePersonalAccessTokenForm
+          token={revokingToken}
+          onFormComplete={() => setRevokingToken(null)}
+          onFormCancel={() => setRevokingToken(null)}
+        />
+      )}
+
+      {deletingToken && (
+        <DeletePersonalAccessTokenForm
+          token={deletingToken}
+          onFormComplete={() => setDeletingToken(null)}
+          onFormCancel={() => setDeletingToken(null)}
         />
       )}
 

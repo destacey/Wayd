@@ -17,13 +17,24 @@ const setTeamDaysOff = vi.fn()
 const errorMessage = vi.fn()
 const successMessage = vi.fn()
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: errorMessage, success: successMessage }),
+// Only the toasts the form shows; the rest of the message API is unused.
+vi.mock(import('@/src/components/contexts/messaging'), () => ({
+  useMessage: (() => ({
+    error: errorMessage,
+    success: successMessage,
+  })) as unknown as typeof import('@/src/components/contexts/messaging').useMessage,
 }))
 
-vi.mock('@/src/store/features/work-management/sprints-api', () => ({
-  useSetSprintTeamDaysOffMutation: () => [setTeamDaysOff, { isLoading: false }],
-}))
+vi.mock(
+  import('@/src/store/features/work-management/sprints-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    useSetSprintTeamDaysOffMutation: (() => [
+      setTeamDaysOff,
+      { isLoading: false },
+    ]) as unknown as typeof import('@/src/store/features/work-management/sprints-api')['useSetSprintTeamDaysOffMutation'],
+  }),
+)
 
 const problem = (
   status: number,

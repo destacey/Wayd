@@ -8,7 +8,6 @@ import {
   UpdateReleaseRequest,
 } from '@/src/services/api/wayd.schemas'
 import { useUpdateReleaseMutation } from '@/src/store/features/product-management/releases-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { ProductTreeSelect } from '../../_components'
 import { Form, Input, Modal } from 'antd'
 
@@ -45,41 +44,26 @@ const EditReleaseForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditReleaseFormValues>({
-      onSubmit: async (values: EditReleaseFormValues, form) => {
-        try {
-          const request = {
-            id: release.id,
-            productId: values.productId,
-            version: values.version,
-            name: values.name,
-            notes: values.notes,
-            // Passed through rather than edited. The update is a whole-record overwrite, so omitting
-            // this would clear an ordering an import had set — and there is no way to set one here.
-            sequence: release.sequence,
-          } as UpdateReleaseRequest
+      onSubmit: async (values: EditReleaseFormValues) => {
+        const request = {
+          id: release.id,
+          productId: values.productId,
+          version: values.version,
+          name: values.name,
+          notes: values.notes,
+          // Passed through rather than edited. The update is a whole-record overwrite, so omitting
+          // this would clear an ordering an import had set — and there is no way to set one here.
+          sequence: release.sequence,
+        } as UpdateReleaseRequest
 
-          const response = await updateRelease({
-            id: release.id,
-            cacheKey: release.key,
-            request,
-          })
-          if (response.error) throw response.error
+        await updateRelease({
+          id: release.id,
+          cacheKey: release.key,
+          request,
+        }).unwrap()
 
-          messageApi.success('Release updated successfully.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while updating the release. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Release updated successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

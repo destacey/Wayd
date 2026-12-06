@@ -4,7 +4,6 @@ import { useMessage } from '@/src/components/contexts/messaging'
 import { useModalForm } from '@/src/hooks'
 import { PlanReleaseRequest } from '@/src/services/api/wayd.schemas'
 import { usePlanReleaseMutation } from '@/src/store/features/product-management/releases-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { ProductTreeSelect } from '../../_components'
 import { DatePicker, Form, Input, Modal } from 'antd'
 import { Dayjs } from 'dayjs'
@@ -47,39 +46,20 @@ const PlanReleaseForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<PlanReleaseFormValues>({
-      onSubmit: async (values: PlanReleaseFormValues, form) => {
-        try {
-          const request = {
-            productId: values.productId,
-            version: values.version,
-            name: values.name,
-            targetDate: values.targetDate
-              ? toCalendarDate(values.targetDate)
-              : undefined,
-          } as PlanReleaseRequest
+      onSubmit: async (values: PlanReleaseFormValues) => {
+        const request = {
+          productId: values.productId,
+          version: values.version,
+          name: values.name,
+          targetDate: values.targetDate
+            ? toCalendarDate(values.targetDate)
+            : undefined,
+        } as PlanReleaseRequest
 
-          const response = await planRelease(request)
-          if (response.error) throw response.error
+        const { key } = await planRelease(request).unwrap()
 
-          const { key } = response.data!
-
-          messageApi.success(
-            `Release created successfully. Release key: ${key}`,
-          )
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while planning the release. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success(`Release created successfully. Release key: ${key}`)
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

@@ -4,7 +4,6 @@ import { useMessage } from '@/src/components/contexts/messaging'
 import { useConfirmModal } from '@/src/hooks'
 import { ReleaseDto } from '@/src/services/api/wayd.schemas'
 import { useDeleteReleaseMutation } from '@/src/store/features/product-management/releases-api'
-import { isApiError, type ApiError } from '@/src/utils'
 import { Alert, Modal, Typography } from 'antd'
 
 const { Paragraph, Text } = Typography
@@ -27,21 +26,10 @@ const DeleteReleaseForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const response = await deleteRelease(release.id)
-        if (response.error) throw response.error
+      await deleteRelease(release.id).unwrap()
 
-        messageApi.success('Release deleted.')
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          apiError.detail ??
-            'An error occurred while deleting the release. Please try again.',
-        )
-        console.error(error)
-        return false
-      }
+      messageApi.success('Release deleted.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

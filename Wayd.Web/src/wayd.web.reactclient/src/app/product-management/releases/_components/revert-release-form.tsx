@@ -7,7 +7,6 @@ import {
   RevertReleaseRequest,
 } from '@/src/services/api/wayd.schemas'
 import { useRevertReleaseMutation } from '@/src/store/features/product-management/releases-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Alert, Flex, Form, Input, Modal } from 'antd'
 
 const { Item } = Form
@@ -44,32 +43,17 @@ const RevertReleaseForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<RevertReleaseFormValues>({
-      onSubmit: async (values: RevertReleaseFormValues, form) => {
-        try {
-          const request = { reason: values.reason } as RevertReleaseRequest
+      onSubmit: async (values: RevertReleaseFormValues) => {
+        const request = { reason: values.reason } as RevertReleaseRequest
 
-          const response = await revertRelease({
-            id: release.id,
-            cacheKey: release.key,
-            request,
-          })
-          if (response.error) throw response.error
+        await revertRelease({
+          id: release.id,
+          cacheKey: release.key,
+          request,
+        }).unwrap()
 
-          messageApi.success('Release reverted.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while reverting the release. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Release reverted.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

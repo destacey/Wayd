@@ -7,7 +7,6 @@ import {
   ReleaseDto,
 } from '@/src/services/api/wayd.schemas'
 import { useMarkReleaseReleasedMutation } from '@/src/store/features/product-management/releases-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Alert, DatePicker, Flex, Form, Modal, Typography } from 'antd'
 import { Dayjs } from 'dayjs'
 import { outstandingContents } from './release-actions'
@@ -49,34 +48,19 @@ const MarkReleaseReleasedForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<MarkReleaseReleasedFormValues>({
-      onSubmit: async (values: MarkReleaseReleasedFormValues, form) => {
-        try {
-          const request = {
-            releasedDate: toCalendarDate(values.releasedDate),
-          } as MarkReleaseReleasedRequest
+      onSubmit: async (values: MarkReleaseReleasedFormValues) => {
+        const request = {
+          releasedDate: toCalendarDate(values.releasedDate),
+        } as MarkReleaseReleasedRequest
 
-          const response = await markReleased({
-            id: release.id,
-            cacheKey: release.key,
-            request,
-          })
-          if (response.error) throw response.error
+        await markReleased({
+          id: release.id,
+          cacheKey: release.key,
+          request,
+        }).unwrap()
 
-          messageApi.success('Release announced.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while announcing the release. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Release announced.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

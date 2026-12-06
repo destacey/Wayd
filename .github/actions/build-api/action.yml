@@ -43,6 +43,8 @@ runs:
         # Not --no-build: the build above ran before the tree existed, so publishing compiles the API again
         # with the tree in. Wayd.Web.Api.csproj compiles the tree in because Actions sets CI=true; the check
         # fails the step if the tree is missing, which would otherwise publish an API with no handlers.
+        # linux-x64 because the image is built for linux/amd64 only: without a runtime identifier the publish
+        # carries every platform's native assets (about 500 MB, mostly SkiaSharp) into /app/runtimes.
         - name: Publish API
           if: inputs.publish-dir != ''
           shell: bash
@@ -54,4 +56,4 @@ runs:
                   echo "::error::The Wolverine handler tree is missing; codegen write produced nothing."
                   exit 1
               fi
-              dotnet publish -c Release -o "$PUBLISH_DIR" /p:UseAppHost=false
+              dotnet publish -c Release -r linux-x64 --self-contained false -o "$PUBLISH_DIR" /p:UseAppHost=false

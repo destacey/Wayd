@@ -76,8 +76,6 @@ internal partial class UserService
                     .Distinct()));
         }
 
-        var isFirstUser = !await _userManager.Users.AnyAsync();
-
         // The Entra provider's UserIdentity.Provider key is the well-known constant,
         // which is also its OidcProvider.Name. Load its registration policy so the
         // create path can honor the admin's auto-registration / employee-record /
@@ -88,7 +86,7 @@ internal partial class UserService
         // A role is granted only with the account it is created for: an existing user whose roles an administrator
         // removed keeps none, rather than regaining the default role on their next sign-in.
         var user = await ResolveUserByEntraIdentityAsync(tenantId, objectId, upn)
-            ?? await CreateOrUpdateFromPrincipalAsync(principal, isFirstUser, policy);
+            ?? await CreateOrUpdateFromPrincipalAsync(principal, policy);
 
         return (user.Id, user.EmployeeId?.ToString());
     }
@@ -191,6 +189,38 @@ internal partial class UserService
         }
 
         return role.Name;
+    }
+
+    /// <summary>
+    /// The first registration gate for a user who is not the first: the provider must allow auto-registration.
+    /// The first user bypasses it, so a fresh install can always create its administrator.
+    /// </summary>
+    /// <exception cref="ForbiddenException">Auto-registration is disabled for the provider.</exception>
+    private void EnsureAutoRegistration(RegistrationPolicy policy, string username, string email)
+    {
+        if (policy.AllowAutoRegistration)
+            return;
+
+        _logger.LogWarning("Registration denied for user {Username} (Email: {Email}). Auto-registration is disabled for this provider.",
+            username, email);
+        throw new ForbiddenException("Registration is disabled for this identity provider. Contact an administrator.");
+    }
+
+    /// <summary>
+    /// The second registration gate for a user who is not the first, checked after <see cref="EnsureAutoRegistration"/>:
+    /// when the policy requires it, the user must match an employee record. The first user bypasses it.
+    /// </summary>
+    /// <exception cref="ForbiddenException">The policy requires an employee record and none matched.</exception>
+    private void EnsureEmployeeRecord(RegistrationPolicy policy, Guid? employeeId, string username, string email)
+    {
+        // RequireEmployeeRecord is null only on a disabled policy, which EnsureAutoRegistration has rejected, so
+        // `== true` means "auto-registration on and the employee gate is set".
+        if (employeeId.HasValue || policy.RequireEmployeeRecord != true)
+            return;
+
+        _logger.LogWarning("Registration denied for user {Username} (Email: {Email}). No matching employee record found.",
+            username, email);
+        throw new ForbiddenException("Registration is restricted to users with an employee record in Wayd.");
     }
 
     private async Task<ApplicationUser?> ResolveUserByEntraIdentityAsync(string tenantId, string objectId, string? upn)
@@ -564,7 +594,7 @@ internal partial class UserService
         return true;
     }
 
-    private async Task<ApplicationUser> CreateOrUpdateFromPrincipalAsync(ClaimsPrincipal principal, bool isFirstUser, RegistrationPolicy policy)
+    private async Task<ApplicationUser> CreateOrUpdateFromPrincipalAsync(ClaimsPrincipal principal, RegistrationPolicy policy)
     {
         string principalObjectId = principal.GetObjectId() ?? throw new InternalServerException("Principal ObjectId is missing or null.");
 
@@ -598,14 +628,9 @@ internal partial class UserService
         // match this token's tenant/UPN. We're now on the link-existing-or-create path.
         // Log it so a sign-in that *should* have rebound (but fell through to create) is
         // distinguishable from a genuine first-time/new user.
-        // Trace control flow with stable, non-PII identifiers (ObjectId + IsFirstUser)
-        // rather than the username/email, which can land in broad log sinks.
-        if (_logger.IsEnabled(LogLevel.Information))
-        {
-            _logger.LogInformation(
-                "Entra create/link path entered for ObjectId {ObjectId} (IsFirstUser {IsFirstUser}).",
-                principalObjectId, isFirstUser);
-        }
+        // Trace control flow with a stable, non-PII identifier rather than the
+        // username/email, which can land in broad log sinks.
+        _logger.LogInformation("Entra create/link path entered for ObjectId {ObjectId}.", principalObjectId);
 
         // Reject an explicitly unverified email before it is used to match any
         // existing account, mirroring the GenericOidc provider-migration path. A
@@ -652,15 +677,12 @@ internal partial class UserService
 
         string principalTenantId = principal.GetTenantId() ?? throw new InternalServerException("Principal TenantId is missing or null.");
 
-        // The first-ever user bootstraps the system and bypasses all policy
-        // gates — a fresh install must always be able to create its admin even
-        // with auto-registration disabled or no employee records seeded yet.
-        if (!isFirstUser && !policy.AllowAutoRegistration)
-        {
-            _logger.LogWarning("Registration denied for user {Username} (Email: {Email}). Auto-registration is disabled for this provider.",
-                username, email);
-            throw new ForbiddenException("Registration is disabled for this identity provider. Contact an administrator.");
-        }
+        // Once any user exists this is not the first, and the registration gates apply here, before the employee
+        // lookup and name resolution, with no lock to take. With none, whether it is the first is decided under the
+        // first-run setup lock below.
+        var anyUserExists = await _userManager.Users.AnyAsync();
+        if (anyUserExists)
+            EnsureAutoRegistration(policy, username, email);
 
         // Linked on the tenant-vouched sign-in name only, never the `email` claim the account's address may have come
         // from: a user or guest inviter can set that to anyone's address and so claim their employee record.
@@ -677,15 +699,8 @@ internal partial class UserService
                 principalObjectId);
         }
 
-        // RequireEmployeeRecord is null only on a disabled policy, which the
-        // gate above already rejected for non-first users — so `== true` here
-        // safely means "auto-reg on and the employee gate is set".
-        if (!employeeId.HasValue && !isFirstUser && policy.RequireEmployeeRecord == true)
-        {
-            _logger.LogWarning("Registration denied for user {Username} (Email: {Email}). No matching employee record found.",
-                username, email);
-            throw new ForbiddenException("Registration is restricted to users with an employee record in Wayd.");
-        }
+        if (anyUserExists)
+            EnsureEmployeeRecord(policy, employeeId, username, email);
 
         var (firstName, lastName, nameSource) = await ResolveEntraUserName(principal, employeeId);
         if (firstName is null || lastName is null)
@@ -703,9 +718,6 @@ internal partial class UserService
                 "Entra token for ObjectId {ObjectId} carries no given/family name claims; the new user's name comes from {NameSource}.",
                 principalObjectId, nameSource);
         }
-
-        // Resolved before anything is written, so a default role that cannot be granted leaves no account behind.
-        var roleName = isFirstUser ? ApplicationRoles.Admin : await ResolveDefaultRoleName(policy);
 
         var user = new ApplicationUser
         {
@@ -727,10 +739,32 @@ internal partial class UserService
         // The account, its role and its identity row land together. Apart, a first user created without Admin would
         // leave the install with a user and no administrator, and every later sign-in would no longer be the first.
         IdentityResult result = IdentityResult.Success;
+        string? roleName = null;
+        var isFirstUser = false;
         try
         {
-            await _userIdentityStore.ExecuteInTransaction(async _ =>
+            await _userIdentityStore.ExecuteInTransaction(async ct =>
             {
+                // Without the lock, first-run setup or another first sign-in, on any instance, could also find no
+                // user and make a second administrator. Users are never removed back to none, so once one exists
+                // the answer cannot change and the lock is not needed.
+                if (!anyUserExists)
+                {
+                    await _userIdentityStore.AcquireFirstRunSetupLock(ct);
+                    isFirstUser = !await _userManager.Users.AnyAsync(ct);
+
+                    // Another caller made the first user while this one waited: it is an ordinary registration.
+                    if (!isFirstUser)
+                    {
+                        EnsureAutoRegistration(policy, username, email);
+                        EnsureEmployeeRecord(policy, employeeId, username, email);
+                    }
+                }
+
+                // Resolved before anything is written, so a default role that cannot be granted leaves no account
+                // behind.
+                roleName = isFirstUser ? ApplicationRoles.Admin : await ResolveDefaultRoleName(policy);
+
                 result = await _userManager.CreateAsync(user);
                 if (!result.Succeeded)
                 {
@@ -751,6 +785,9 @@ internal partial class UserService
                 roleName, result.Errors.Select(e => e.Description));
             throw new InternalServerException("Validation Errors Occurred.");
         }
+
+        if (isFirstUser)
+            _logger.LogInformation("User {UserId} created as the first administrator by signing in through Microsoft Entra ID.", user.Id);
 
         return user;
     }

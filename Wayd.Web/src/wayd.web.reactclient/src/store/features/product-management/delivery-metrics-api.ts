@@ -2,6 +2,7 @@ import { deliveryMetricsGetDeliveryMetrics } from '@/src/services/api/delivery-m
 import { apiSlice } from '../apiSlice'
 import { DeliveryMetricsDto } from '@/src/services/api/wayd.schemas'
 import { QueryTags } from '../query-tags'
+import { fromApi } from '../from-api'
 import { toInstant } from '@/src/utils/instant'
 
 /**
@@ -27,19 +28,14 @@ export const deliveryMetricsApi = apiSlice.injectEndpoints({
       DeliveryMetricsDto,
       GetDeliveryMetricsRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await deliveryMetricsGetDeliveryMetrics({
+      queryFn: (request) =>
+        fromApi(() =>
+          deliveryMetricsGetDeliveryMetrics({
             from: toInstant(new Date(request.from)),
             to: toInstant(new Date(request.to)),
             productId: request.productId,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: () => [{ type: QueryTags.DeliveryMetrics, id: 'LIST' }],
     }),
   }),

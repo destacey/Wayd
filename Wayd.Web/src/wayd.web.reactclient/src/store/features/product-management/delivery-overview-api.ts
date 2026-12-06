@@ -8,6 +8,7 @@ import {
 } from '@/src/services/api/wayd.schemas'
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
+import { fromApi } from '../from-api'
 import dayjs from 'dayjs'
 import { toInstant } from '@/src/utils/instant'
 
@@ -37,22 +38,17 @@ export const deliveryOverviewApi = apiSlice.injectEndpoints({
       DeliveryOverviewDto,
       GetDeliveryOverviewRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await deliveryOverviewGetDeliveryOverview({
+      queryFn: (request) =>
+        fromApi(() =>
+          deliveryOverviewGetDeliveryOverview({
             // Local midnight, not `new Date('YYYY-MM-DD')`, which is UTC midnight and so the previous
             // day anywhere west of Greenwich.
             from: toInstant(dayjs(request.from)),
             to: toInstant(dayjs(request.to)),
             productId: request.productId,
             timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: () => [{ type: QueryTags.Version, id: 'LIST' }],
     }),
 
@@ -65,18 +61,13 @@ export const deliveryOverviewApi = apiSlice.injectEndpoints({
       RecentDeliveryEventDto[],
       { take?: number; productId?: string } | undefined
     >({
-      queryFn: async (request = {}) => {
-        try {
-          const data = await deliveryOverviewGetRecentDeliveryEvents({
+      queryFn: (request = {}) =>
+        fromApi(() =>
+          deliveryOverviewGetRecentDeliveryEvents({
             take: request.take,
             productId: request.productId,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: () => [
         { type: QueryTags.Version, id: 'LIST' },
         { type: QueryTags.ReleasePackage, id: 'LIST' },

@@ -17,6 +17,7 @@ import {
   UpdateDeploymentEnvironmentRequest,
 } from '@/src/services/api/wayd.schemas'
 import { QueryTags } from '../query-tags'
+import { fromApi, unlessRefused } from '../from-api'
 
 export interface GetDeploymentEnvironmentsRequest {
   isActive?: boolean
@@ -35,18 +36,13 @@ export const deploymentEnvironmentsApi = apiSlice.injectEndpoints({
       DeploymentEnvironmentDto[],
       GetDeploymentEnvironmentsRequest | undefined
     >({
-      queryFn: async (request = {}) => {
-        try {
-          const data = await deploymentEnvironmentsGetDeploymentEnvironments({
+      queryFn: (request = {}) =>
+        fromApi(() =>
+          deploymentEnvironmentsGetDeploymentEnvironments({
             isActive: request.isActive,
             category: request.category,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: () => [
         { type: QueryTags.DeploymentEnvironment, id: 'LIST' },
       ],
@@ -61,17 +57,12 @@ export const deploymentEnvironmentsApi = apiSlice.injectEndpoints({
       EnvironmentRolloutDto[],
       { includeInactive?: boolean } | undefined
     >({
-      queryFn: async (request = {}) => {
-        try {
-          const data = await deploymentEnvironmentsGetRollout({
+      queryFn: (request = {}) =>
+        fromApi(() =>
+          deploymentEnvironmentsGetRollout({
             includeInactive: request.includeInactive,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: () => [
         { type: QueryTags.DeploymentEnvironment, id: 'LIST' },
         { type: QueryTags.Deployment, id: 'LIST' },
@@ -81,35 +72,21 @@ export const deploymentEnvironmentsApi = apiSlice.injectEndpoints({
       ObjectIdAndKey,
       CreateDeploymentEnvironmentRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await deploymentEnvironmentsCreate(request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [
+      queryFn: (request) =>
+        fromApi(() => deploymentEnvironmentsCreate(request)),
+      invalidatesTags: unlessRefused([
         { type: QueryTags.DeploymentEnvironment, id: 'LIST' },
-      ],
+      ]),
     }),
     updateDeploymentEnvironment: builder.mutation<
       void,
       { id: string; request: UpdateDeploymentEnvironmentRequest }
     >({
-      queryFn: async ({ id, request }) => {
-        try {
-          const data = await deploymentEnvironmentsUpdate(id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [
+      queryFn: ({ id, request }) =>
+        fromApi(() => deploymentEnvironmentsUpdate(id, request)),
+      invalidatesTags: unlessRefused([
         { type: QueryTags.DeploymentEnvironment, id: 'LIST' },
-      ],
+      ]),
     }),
     /**
      * Retires or reinstates an environment. Retiring keeps the deployments that point here, which is
@@ -119,38 +96,23 @@ export const deploymentEnvironmentsApi = apiSlice.injectEndpoints({
       void,
       { id: string; request: SetDeploymentEnvironmentActiveRequest }
     >({
-      queryFn: async ({ id, request }) => {
-        try {
-          const data = await deploymentEnvironmentsSetActive(id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [
+      queryFn: ({ id, request }) =>
+        fromApi(() => deploymentEnvironmentsSetActive(id, request)),
+      invalidatesTags: unlessRefused([
         { type: QueryTags.DeploymentEnvironment, id: 'LIST' },
-      ],
+      ]),
     }),
     /**
      * Deletes an environment and every deployment into it, so the deployment lists and the delivery
      * measures are invalidated with it.
      */
     deleteDeploymentEnvironment: builder.mutation<void, string>({
-      queryFn: async (id) => {
-        try {
-          const data = await deploymentEnvironmentsDelete(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [
+      queryFn: (id) => fromApi(() => deploymentEnvironmentsDelete(id)),
+      invalidatesTags: unlessRefused([
         { type: QueryTags.DeploymentEnvironment, id: 'LIST' },
         { type: QueryTags.Deployment, id: 'LIST' },
         { type: QueryTags.DeliveryMetrics, id: 'LIST' },
-      ],
+      ]),
     }),
   }),
 })

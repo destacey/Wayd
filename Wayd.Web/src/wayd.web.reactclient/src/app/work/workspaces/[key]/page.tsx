@@ -37,7 +37,6 @@ const WorkspaceDetailsPage = (props: { params: Promise<{ key: string }> }) => {
   const {
     data: workspaceData,
     isLoading,
-    isFetching,
     error,
     refetch,
   } = useGetWorkspaceQuery(workspaceKey)
@@ -67,11 +66,7 @@ const WorkspaceDetailsPage = (props: { params: Promise<{ key: string }> }) => {
           status="error"
           title="Failed to load the workspace"
           extra={
-            <Button
-              type="primary"
-              loading={isFetching}
-              onClick={() => refetch()}
-            >
+            <Button type="primary" onClick={() => refetch()}>
               Retry
             </Button>
           }

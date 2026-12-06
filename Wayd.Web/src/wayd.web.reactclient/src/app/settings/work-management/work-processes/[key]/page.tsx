@@ -44,7 +44,6 @@ const WorkProcessDetailsPage = (props: {
   const {
     data: workProcess,
     isLoading,
-    isFetching,
     error,
     refetch,
   } = useGetWorkProcessQuery(key)
@@ -113,11 +112,7 @@ const WorkProcessDetailsPage = (props: {
           status="error"
           title="Failed to load the work process"
           extra={
-            <Button
-              type="primary"
-              loading={isFetching}
-              onClick={() => refetch()}
-            >
+            <Button type="primary" onClick={() => refetch()}>
               Retry
             </Button>
           }

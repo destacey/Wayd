@@ -29,11 +29,7 @@ vi.mock(import('@/src/components/contexts/messaging'), () => ({
 }))
 
 const mockRefetch = vi.fn()
-let mockWorkspaceQuery: {
-  data?: unknown
-  error?: unknown
-  isFetching?: boolean
-}
+let mockWorkspaceQuery: { data?: unknown; error?: unknown }
 let mockWorkItemsError: unknown
 vi.mock(
   import('@/src/store/features/work-management/workspace-api'),
@@ -103,19 +99,6 @@ describe('WorkspaceDetailsPage', () => {
 
     // Assert
     expect(mockRefetch).toHaveBeenCalledTimes(1)
-  })
-
-  it('shows the retry as loading while the workspace reloads', async () => {
-    // Arrange
-    mockWorkspaceQuery = { error: problem(500), isFetching: true }
-
-    // Act
-    await renderPage()
-
-    // Assert
-    expect(await screen.findByRole('button', { name: /Retry/ })).toHaveClass(
-      'ant-btn-loading',
-    )
   })
 
   it('adds no work items toast when the workspace itself failed', async () => {

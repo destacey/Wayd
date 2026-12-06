@@ -93,7 +93,6 @@ const WorkItemDetailsPage = (props: {
     data: workItemData,
     error,
     isLoading,
-    isFetching,
     refetch,
   } = useGetWorkItemQuery({
     idOrKey: upperWorkspaceKey,
@@ -120,11 +119,7 @@ const WorkItemDetailsPage = (props: {
           status="error"
           title="Failed to load the work item"
           extra={
-            <Button
-              type="primary"
-              loading={isFetching}
-              onClick={() => refetch()}
-            >
+            <Button type="primary" onClick={() => refetch()}>
               Retry
             </Button>
           }

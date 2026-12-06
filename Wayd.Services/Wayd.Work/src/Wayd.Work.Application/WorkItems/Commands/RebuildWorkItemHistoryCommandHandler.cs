@@ -117,6 +117,8 @@ public sealed class RebuildWorkItemHistoryCommandHandler(
         // slower than the last. The command runs in a scope of its own, so clearing loses nothing.
         _workDbContext.ChangeTracker?.Clear();
 
+        await resolver.CatchUpAssignees(_logger, cancellationToken);
+
         return periods.Count;
     }
 }

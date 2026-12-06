@@ -86,6 +86,9 @@ public sealed class UpdateConnectionIdentityMappingCommandHandler(
 {
     private const string AppRequestName = nameof(UpdateConnectionIdentityMappingCommand);
 
+    /// <summary>The message when the mapping keeps changing under the decision.</summary>
+    internal const string ConcurrentChangeError = "The identity was changed while your decision was being saved. Refresh and try again.";
+
     private readonly IAppIntegrationDbContext _appIntegrationDbContext = appIntegrationDbContext;
     private readonly IDateTimeProvider _dateTimeProvider = dateTimeProvider;
     private readonly ICurrentUser _currentUser = currentUser;
@@ -99,6 +102,38 @@ public sealed class UpdateConnectionIdentityMappingCommandHandler(
         if (scope is null)
             return Result.Failure<IdentityMappingDecision>("External identity mapping not found.");
 
+        // A sync refreshes every identity it meets, so one running now can save this row between the read and the
+        // save below. Its row version refuses the later save, and the decision is applied again to the row as the
+        // sync left it: the admin's decision is what was asked for, and the sync's change was only automatic.
+        try
+        {
+            return await Decide(request, scope, cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // The failed save leaves the stale row tracked with the events it raised, and the next read would
+            // return it unchanged. Nothing else is staged in this handler's scope.
+            _appIntegrationDbContext.ChangeTracker?.Clear();
+        }
+
+        try
+        {
+            return await Decide(request, scope, cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            _logger.LogWarning("{AppRequestName}: Connection {ConnectionId} identity {MappingId} changed twice while it was being decided.",
+                AppRequestName, request.ConnectionId, request.MappingId);
+            return Result.Failure<IdentityMappingDecision>(ConcurrentChangeError);
+        }
+    }
+
+    /// <summary>Loads the mapping, applies the decision and saves it.</summary>
+    private async Task<Result<IdentityMappingDecision>> Decide(
+        UpdateConnectionIdentityMappingCommand request,
+        ExternalIdentityScope scope,
+        CancellationToken cancellationToken)
+    {
         var mapping = await _appIntegrationDbContext.ExternalIdentityMappings
             .Where(scope.Includes())
             .FirstOrDefaultAsync(m => m.Id == request.MappingId, cancellationToken);

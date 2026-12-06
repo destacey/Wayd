@@ -43,6 +43,8 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
         }
 
         var syncLog = new WorkItemSyncLog(request.WorkItems.Count);
+        var identityScope = new ExternalIdentityScope(request.Connector, workspace.OwnershipInfo.SystemId, request.ConnectionId);
+        Dictionary<string, Guid?>? identityMap = null;
 
         try
         {
@@ -80,8 +82,7 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
 
             // Resolve every person referenced by this batch to an employee, recording any identity
             // that cannot be resolved so an admin can map it. See ResolveExternalIdentities.
-            var identityMap = await ResolveExternalIdentities(
-                request, new ExternalIdentityScope(request.Connector, workspace.OwnershipInfo.SystemId, request.ConnectionId), cancellationToken);
+            identityMap = await ResolveExternalIdentities(request, identityScope, cancellationToken);
 
             // Handle workspace changes separately before main batch processing
             await ProcessWorkspaceChanges(workspace, request.WorkItems, workTypeByName, statuses, cancellationToken);
@@ -281,6 +282,16 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
 
             await MapMissingParents(workspace, missingParents, cancellationToken);
             await SyncParentProjectIds(workspace, workTypes, cancellationToken);
+
+            // Last, after every write: a decision made since the identities were resolved has been saved over.
+            await ExternalIdentityAttribution.CatchUp(_workDbContext, identityScope, identityMap, _logger, cancellationToken);
+        }
+        catch (Exception ex) when (identityMap is not null && ex is not OperationCanceledException)
+        {
+            // Each chunk commits on its own, so the chunks saved before the failure keep what was resolved; a decision
+            // made since would stay overwritten until a later sync happened to carry the same people.
+            await CatchUpAfterFailure(workspace, identityScope, identityMap, cancellationToken);
+            throw;
         }
         finally
         {
@@ -288,6 +299,21 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
         }
 
         return Result.Success();
+    }
+
+    /// <summary>
+    /// Runs the attribution catch-up for a sync that failed part way, never letting its own failure hide the sync's.
+    /// </summary>
+    private async Task CatchUpAfterFailure(Workspace workspace, ExternalIdentityScope identityScope, Dictionary<string, Guid?> identityMap, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await ExternalIdentityAttribution.CatchUp(_workDbContext, identityScope, identityMap, _logger, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unable to bring attribution up to date with identity mappings after a failed sync of workspace {WorkspaceId}.", workspace.Id);
+        }
     }
 
     private async Task<Dictionary<int, IWorkItemParentInfo>> LoadPortfolioParentsByExternalIds(
@@ -418,8 +444,45 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
     /// before it knew its system is keyed by the system here, and merged with any other connection's mapping of the
     /// same person.
     /// </para>
+    /// <para>
+    /// A mapping saved by someone else after it was read here, usually an admin's decision, fails the save on its row
+    /// version rather than being overwritten, and the batch's identities are resolved again from fresh rows, where
+    /// the decision then wins.
+    /// </para>
     /// </remarks>
     private async Task<Dictionary<string, Guid?>> ResolveExternalIdentities(
+        SyncExternalWorkItemsCommand request,
+        ExternalIdentityScope scope,
+        CancellationToken cancellationToken)
+    {
+        const int maxAttempts = 3;
+
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await ResolveExternalIdentitiesOnce(request, scope, cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException) when (attempt < maxAttempts)
+            {
+                _logger.LogInformation(
+                    "External identity mappings on connection {ConnectionId} changed while a work sync resolved them; resolving again (attempt {Attempt} of {MaxAttempts}).",
+                    request.ConnectionId, attempt + 1, maxAttempts);
+
+                // The failed save leaves the stale mappings tracked, with the events and audit rows it staged, and
+                // the next read would return them unchanged. Clearing the whole tracker is safe here for the reason
+                // the per-chunk clear below is: this handler is the only one staging work in its scope, and nothing
+                // it loaded before this point is tracked for writing.
+                _workDbContext.ChangeTracker?.Clear();
+            }
+        }
+    }
+
+    /// <summary>
+    /// One attempt at <see cref="ResolveExternalIdentities"/>: loads, merges and refreshes the batch's mappings and
+    /// saves them in one unit of work, which a concurrent change to any of them fails whole.
+    /// </summary>
+    private async Task<Dictionary<string, Guid?>> ResolveExternalIdentitiesOnce(
         SyncExternalWorkItemsCommand request,
         ExternalIdentityScope scope,
         CancellationToken cancellationToken)

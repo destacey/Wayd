@@ -228,6 +228,10 @@ public class ExternalIdentityMappingConfig : IEntityTypeConfiguration<ExternalId
 
         builder.Property(m => m.SystemId).HasMaxLength(ExternalIdentityMapping.SystemIdMaxLength);
 
+        // An admin's decision and a sync write the same row, and the sync checks IsAdminDecided against the copy it
+        // loaded: without a token, a decision saved after that load is overwritten by the sync's automatic match.
+        builder.Property<byte[]>("RowVersion").IsRowVersion();
+
         builder.Property(m => m.Connector).IsRequired()
             .HasConversion<EnumConverter<Connector>>()
             .HasColumnType("varchar")

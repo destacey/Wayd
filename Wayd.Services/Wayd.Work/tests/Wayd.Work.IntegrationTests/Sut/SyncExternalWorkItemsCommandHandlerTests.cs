@@ -1,3 +1,4 @@
+using CSharpFunctionalExtensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -5,11 +6,13 @@ using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Application.Interfaces.ExternalWork;
 using Wayd.Common.Application.Requests.WorkManagement.Commands;
 using Wayd.Common.Application.StatusWorkflows;
+using Wayd.Common.Domain.AppIntegrations;
 using Wayd.Common.Domain.Enums.AppIntegrations;
 using Wayd.Common.Domain.Models;
 using Wayd.Common.Domain.StatusWorkflows;
 using Wayd.Common.Domain.StatusWorkflows.Enums;
 using Wayd.Common.Models;
+using Wayd.Infrastructure.Persistence.Context;
 using Wayd.Work.Application.WorkItems.Commands;
 using Wayd.Work.Domain.Models;
 using Wayd.Work.IntegrationTests.Infrastructure;
@@ -30,6 +33,7 @@ public sealed class SyncExternalWorkItemsCommandHandlerTests(SqlServerDbContextF
     private const string ActiveStatusName = "Move Active";
     private const string ResolvedStatusName = "Move Resolved";
     private const int ExternalWorkItemId = 701;
+    private const string PersonExternalId = "4b8e2d61-0f93-4c7a-a5d2-6e1f9c30b874";
     private static readonly Guid ConnectionId = Guid.NewGuid();
     private static readonly Instant Created = Instant.FromUtc(2026, 3, 2, 9, 0);
     private static readonly Instant MovedAt = Instant.FromUtc(2026, 3, 9, 9, 0);
@@ -150,16 +154,104 @@ public sealed class SyncExternalWorkItemsCommandHandlerTests(SqlServerDbContextF
         (await verify.Context.WorkItems.AnyAsync(w => w.ExternalId == ExternalWorkItemId, ct)).Should().BeFalse();
     }
 
-    private async Task Sync(Guid workspaceId, IExternalWorkItem workItem, CancellationToken ct)
+    // The person no longer reports an address, so the sync returns their automatic match to the review queue. An
+    // admin maps them after the sync read the row and before it saved it: the decision must survive the save.
+    [Fact]
+    public async Task Handle_ADecisionSavedWhileTheSyncResolvesIdentities_IsKept()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        await _fixture.ResetWorkData(ct);
+        var (fromWorkspaceId, _) = await SeedTwoWorkspaces(ct);
+        var matchedId = await IdentityDecisionRace.SeedEmployee(_fixture, "Avery", "Chen", "E-4471", ct);
+        var decidedId = await IdentityDecisionRace.SeedEmployee(_fixture, "Blake", "Okafor", "E-5102", ct);
+        var mappingId = await IdentityDecisionRace.SeedAutoMatched(_fixture, IdentityScope(), PersonExternalId, matchedId, Created, ct);
+
+        // Act
+        await Sync(fromWorkspaceId, Item(NewStatusName, Created) with { AssignedTo = new UserRef(PersonExternalId) }, ct,
+            context => IdentityDecisionRace.BeforeSaving<ExternalIdentityMapping>(context, EntityState.Modified,
+                () => IdentityDecisionRace.Decide(_fixture, mappingId, decidedId, MovedAt, ct)));
+
+        // Assert
+        await using var verify = new WaydDbContextAccessor(_fixture);
+        var mapping = await verify.Context.ExternalIdentityMappings.AsNoTracking().SingleAsync(m => m.Id == mappingId, ct);
+        mapping.Status.Should().Be(ExternalIdentityMappingStatus.ManuallyMapped);
+        mapping.EmployeeId.Should().Be(decidedId);
+        var item = await verify.Context.WorkItems.AsNoTracking().SingleAsync(w => w.ExternalId == ExternalWorkItemId, ct);
+        item.AssignedToId.Should().Be(decidedId);
+    }
+
+    // A decision and its repoint can both finish between the sync's resolution of a person and its save of the
+    // items, when the repoint finds nothing to change: the items must still end up with the decided employee.
+    [Fact]
+    public async Task Handle_ADecisionRepointedBeforeTheItemsAreSaved_IsApplied()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        await _fixture.ResetWorkData(ct);
+        var (fromWorkspaceId, _) = await SeedTwoWorkspaces(ct);
+        var matchedId = await IdentityDecisionRace.SeedEmployee(_fixture, "Avery", "Chen", "E-4471", ct);
+        var decidedId = await IdentityDecisionRace.SeedEmployee(_fixture, "Blake", "Okafor", "E-5102", ct);
+        var mappingId = await IdentityDecisionRace.SeedAutoMatched(_fixture, IdentityScope(), PersonExternalId, matchedId, Created, ct);
+        await IdentityDecisionRace.Decide(_fixture, mappingId, matchedId, Created, ct);
+
+        // Act
+        await Sync(fromWorkspaceId, Item(NewStatusName, Created) with { AssignedTo = new UserRef(PersonExternalId) }, ct,
+            context => IdentityDecisionRace.BeforeSaving<WorkItem>(context, EntityState.Added, async () =>
+            {
+                await IdentityDecisionRace.Decide(_fixture, mappingId, decidedId, MovedAt, ct);
+                await IdentityDecisionRace.Repoint(_fixture, PersonExternalId, ct);
+            }));
+
+        // Assert
+        await using var verify = new WaydDbContextAccessor(_fixture);
+        var item = await verify.Context.WorkItems.AsNoTracking().SingleAsync(w => w.ExternalId == ExternalWorkItemId, ct);
+        item.AssignedToId.Should().Be(decidedId);
+    }
+
+    // Each attempt re-reads the mapping, so only a decision that keeps changing it can make the sync give up.
+    [Fact]
+    public async Task Handle_DecisionsSavedWhileEveryAttemptResolves_FailsTheSyncAndKeepsTheLastDecision()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        await _fixture.ResetWorkData(ct);
+        var (fromWorkspaceId, _) = await SeedTwoWorkspaces(ct);
+        var matchedId = await IdentityDecisionRace.SeedEmployee(_fixture, "Avery", "Chen", "E-4471", ct);
+        var decidedId = await IdentityDecisionRace.SeedEmployee(_fixture, "Blake", "Okafor", "E-5102", ct);
+        var mappingId = await IdentityDecisionRace.SeedAutoMatched(_fixture, IdentityScope(), PersonExternalId, matchedId, Created, ct);
+
+        // Act
+        var act = () => RunSync(fromWorkspaceId, Item(NewStatusName, Created) with { AssignedTo = new UserRef(PersonExternalId) }, ct,
+            context => IdentityDecisionRace.BeforeEverySave<ExternalIdentityMapping>(context, EntityState.Modified,
+                run => IdentityDecisionRace.Decide(_fixture, mappingId, run % 2 == 0 ? decidedId : matchedId, MovedAt, ct)));
+
+        // Assert
+        await act.Should().ThrowAsync<DbUpdateConcurrencyException>();
+
+        await using var verify = new WaydDbContextAccessor(_fixture);
+        var mapping = await verify.Context.ExternalIdentityMappings.AsNoTracking().SingleAsync(m => m.Id == mappingId, ct);
+        mapping.Status.Should().Be(ExternalIdentityMappingStatus.ManuallyMapped);
+        mapping.EmployeeId.Should().Be(decidedId, "the third decision, the last of three attempts, is kept");
+        (await verify.Context.WorkItems.AnyAsync(w => w.ExternalId == ExternalWorkItemId, ct)).Should().BeFalse();
+    }
+
+    private async Task Sync(Guid workspaceId, IExternalWorkItem workItem, CancellationToken ct, Action<WaydDbContext>? beforeHandling = null)
+    {
+        var result = await RunSync(workspaceId, workItem, ct, beforeHandling);
+
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+    }
+
+    private async Task<Result> RunSync(Guid workspaceId, IExternalWorkItem workItem, CancellationToken ct, Action<WaydDbContext>? beforeHandling = null)
     {
         await using var accessor = new WaydDbContextAccessor(_fixture);
+        beforeHandling?.Invoke(accessor.Context);
         var dateTimeProvider = new Mock<IDateTimeProvider>();
         dateTimeProvider.SetupGet(p => p.Now).Returns(MovedAt);
         var handler = new SyncExternalWorkItemsCommandHandler(accessor.Context, accessor.Context, new StatusResolver(accessor.Context), dateTimeProvider.Object, NullLogger<SyncExternalWorkItemsCommandHandler>.Instance);
 
-        var result = await handler.Handle(new SyncExternalWorkItemsCommand(ConnectionId, Connector.AzureDevOps, workspaceId, [workItem], [], []), ct);
-
-        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        return await handler.Handle(new SyncExternalWorkItemsCommand(ConnectionId, Connector.AzureDevOps, workspaceId, [workItem], [], []), ct);
     }
 
     private async Task SyncHistory(Guid workspaceId, CancellationToken ct)
@@ -222,6 +314,9 @@ public sealed class SyncExternalWorkItemsCommandHandlerTests(SqlServerDbContextF
         return (from.Id, to.Id, fromWorkflow, toWorkflow);
     }
 
+    /// <summary>The scope the sync reads mappings in: the workspaces' system, reached through the test's connection.</summary>
+    private static ExternalIdentityScope IdentityScope() => new(Connector.AzureDevOps, SystemId, ConnectionId);
+
     private static Workspace ExternalWorkspace(string key, Guid workProcessId) =>
         Workspace.CreateExternal(new WorkspaceKey(key), $"{key} Workspace", null,
             OwnershipInfo.CreateExternalOwned(Connector.AzureDevOps, SystemId, Guid.NewGuid().ToString()),
@@ -233,7 +328,7 @@ public sealed class SyncExternalWorkItemsCommandHandlerTests(SqlServerDbContextF
     private sealed record ExternalWorkItem(int Id, string Title, string WorkType, string WorkStatus, Instant Created, Instant LastModified) : IExternalWorkItem
     {
         public int? ParentId => null;
-        public IExternalUserRef? AssignedTo => null;
+        public IExternalUserRef? AssignedTo { get; init; }
         public IExternalUserRef? CreatedBy => null;
         public IExternalUserRef? LastModifiedBy => null;
         public int? Priority => null;
@@ -247,6 +342,14 @@ public sealed class SyncExternalWorkItemsCommandHandlerTests(SqlServerDbContextF
         public double? Effort => null;
         public double? Size => null;
         public IReadOnlyCollection<string> Tags => [];
+    }
+
+    /// <summary>A person who reports no address, so the sync can match them to no one by it.</summary>
+    private sealed record UserRef(string ExternalId) : IExternalUserRef
+    {
+        public string? Email => null;
+        public string? DisplayName => "Avery Chen";
+        public string? Handle => null;
     }
 
     private sealed record ExternalRevision(int WorkItemId, int Revision, Instant Changed, string WorkType, string WorkStatus) : IExternalWorkItemRevision

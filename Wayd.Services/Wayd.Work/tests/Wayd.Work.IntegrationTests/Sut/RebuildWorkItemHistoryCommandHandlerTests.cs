@@ -7,7 +7,11 @@ using Wayd.Common.Application.Interfaces.ExternalWork;
 using Wayd.Common.Application.Requests.WorkManagement.Commands;
 using Wayd.Common.Application.StatusWorkflows;
 using Wayd.Common.Domain.StatusWorkflows;
+using Wayd.Common.Domain.AppIntegrations;
+using Wayd.Common.Domain.Enums.AppIntegrations;
 using Wayd.Common.Domain.StatusWorkflows.Enums;
+using Wayd.Infrastructure.Persistence.Context;
+using Wayd.Work.Domain.Models;
 using Wayd.Work.Application.WorkItems.Commands;
 using Wayd.Work.IntegrationTests.Infrastructure;
 
@@ -22,6 +26,7 @@ public sealed class RebuildWorkItemHistoryCommandHandlerTests(SqlServerDbContext
 {
     private const string SystemId = "history-rebuild-test";
     private const int ExternalWorkItemId = 601;
+    private const string PersonExternalId = "2e7d4b90-81c5-4f36-a0e9-5b3c1f7d6a24";
     private static readonly Guid ConnectionId = Guid.NewGuid();
     private static readonly Instant Start = Instant.FromUtc(2026, 3, 2, 9, 0);
 
@@ -208,9 +213,40 @@ public sealed class RebuildWorkItemHistoryCommandHandlerTests(SqlServerDbContext
         result.IsFailure.Should().BeTrue();
     }
 
-    private async Task<Result<int>> Rebuild(Guid workspaceId, CancellationToken ct)
+    // A decision can be made between the rebuild's read of the mappings and its save of the periods. Its repoint is
+    // left out: it would wait on the periods the rebuild has deleted and not yet committed, as it does in production.
+    [Fact]
+    public async Task Handle_ADecisionMadeBeforeThePeriodsAreSaved_IsApplied()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        await _fixture.ResetWorkData(ct);
+        var workspaceId = await WorkItemHistorySeeder.SeedWorkspace(_fixture, SystemId, "REB", ct);
+        await IdentityDecisionRace.NameConnector(_fixture, workspaceId, ct);
+        var workItemId = await WorkItemHistorySeeder.SeedWorkItem(_fixture, workspaceId, ExternalWorkItemId, ct);
+        var matchedId = await IdentityDecisionRace.SeedEmployee(_fixture, "Avery", "Chen", "E-4471", ct);
+        var decidedId = await IdentityDecisionRace.SeedEmployee(_fixture, "Blake", "Okafor", "E-5102", ct);
+        var mappingId = await IdentityDecisionRace.SeedAutoMatched(_fixture,
+            new ExternalIdentityScope(Connector.AzureDevOps, SystemId, ConnectionId), PersonExternalId, matchedId, Start, ct);
+        await SyncHistory(workspaceId,
+            [new ExternalRevision(ExternalWorkItemId, 1, Start, WorkItemHistorySeeder.WorkTypeName, "New") { AssignedTo = new UserRef(PersonExternalId) }], ct);
+        await WorkItemHistorySeeder.SeedWorkflow(_fixture, workspaceId, [workspaceId], Statuses, ct);
+
+        // Act
+        var result = await Rebuild(workspaceId, ct, context =>
+            IdentityDecisionRace.BeforeSaving<WorkItemStateHistory>(context, EntityState.Added,
+                () => IdentityDecisionRace.Decide(_fixture, mappingId, decidedId, Start, ct)));
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        var period = (await PeriodsOf(workItemId, ct)).Should().ContainSingle().Subject;
+        period.AssignedToId.Should().Be(decidedId);
+    }
+
+    private async Task<Result<int>> Rebuild(Guid workspaceId, CancellationToken ct, Action<WaydDbContext>? beforeHandling = null)
     {
         await using var accessor = new WaydDbContextAccessor(_fixture);
+        beforeHandling?.Invoke(accessor.Context);
         var handler = new RebuildWorkItemHistoryCommandHandler(accessor.Context, accessor.Context, new StatusResolver(accessor.Context), NullLogger<RebuildWorkItemHistoryCommandHandler>.Instance);
         return await handler.Handle(new RebuildWorkItemHistoryCommand(ConnectionId, workspaceId), ct);
     }
@@ -249,9 +285,17 @@ public sealed class RebuildWorkItemHistoryCommandHandlerTests(SqlServerDbContext
     {
         public int? IterationId => null;
         public string? TeamKey => null;
-        public IExternalUserRef? AssignedTo => null;
+        public IExternalUserRef? AssignedTo { get; init; }
         public double? StoryPoints => null;
         public double? Effort => null;
         public double? Size => null;
+    }
+
+    /// <summary>A person who reports nothing but their identity id.</summary>
+    private sealed record UserRef(string ExternalId) : IExternalUserRef
+    {
+        public string? Email => null;
+        public string? DisplayName => null;
+        public string? Handle => null;
     }
 }

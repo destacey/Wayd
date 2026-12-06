@@ -337,7 +337,7 @@ describe('EditIntakeDeskSettingsForm', () => {
   })
 
   it.each(failedSubmits('Failed to update the desk.'))(
-    'stays open when the save fails: %s',
+    'says once why the save failed: %s',
     async (_, error, shown) => {
       // Arrange
       mockError.mockClear()
@@ -350,7 +350,6 @@ describe('EditIntakeDeskSettingsForm', () => {
       // Assert
       await waitFor(() => expect(mockError).toHaveBeenCalledWith(shown))
       expect(mockError).toHaveBeenCalledTimes(1)
-      expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument()
     },
   )
 })

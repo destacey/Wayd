@@ -193,6 +193,7 @@ describe('SetOutcomeDeliverablesForm', () => {
 
     // Assert
     expect(mockError).toHaveBeenCalledWith('The deliverables changed.')
+    expect(mockError).toHaveBeenCalledTimes(1)
     expect(onFormComplete).toHaveBeenCalled()
   })
 

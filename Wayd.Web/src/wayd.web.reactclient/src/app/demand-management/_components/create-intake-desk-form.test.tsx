@@ -44,9 +44,10 @@ vi.mock(import('@/src/hooks'), async (importOriginal) =>
   ),
 )
 
+let mockPicks: Record<string, string[]> = {}
+
 // The employee picker is an antd Select, which jsdom drives poorly; each stand-in picks the employees its
 // test names, keyed by the field it renders for.
-let mockPicks: Record<string, string[]> = {}
 vi.mock(
   import('@/src/components/common/organizations'),
   async (importOriginal) => ({

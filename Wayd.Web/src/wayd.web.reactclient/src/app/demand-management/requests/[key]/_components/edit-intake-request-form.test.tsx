@@ -348,7 +348,7 @@ describe('EditIntakeRequestForm', () => {
   })
 
   it.each(failedSubmits('Failed to update the request.'))(
-    'stays open when the save fails: %s',
+    'says once why the save failed: %s',
     async (_, error, shown) => {
       // Arrange
       mockUpdate.mockReturnValue({ unwrap: () => Promise.reject(error) })

@@ -187,7 +187,7 @@ describe('AddIntakeRequestParticipantForm', () => {
   })
 
   it.each(failedSubmits('Failed to add the participant.'))(
-    'stays open when the save fails: %s',
+    'says once why the save failed: %s',
     async (_, error, shown) => {
       // Arrange
       mockAdd.mockReturnValue({ unwrap: () => Promise.reject(error) })

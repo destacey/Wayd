@@ -180,5 +180,6 @@ describe('IntakeDesksPage', () => {
 
     // Assert
     expect(mockError).toHaveBeenCalledWith(shown)
+    expect(mockError).toHaveBeenCalledTimes(1)
   })
 })

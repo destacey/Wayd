@@ -403,7 +403,7 @@ describe('ChangeIntakeRequestStatusForm', () => {
   })
 
   it.each(failedSubmits('Failed to change the status.'))(
-    'stays open when the save fails: %s',
+    'says once why the save failed: %s',
     async (_, error, shown) => {
       // Arrange
       mockChangeStatus.mockReturnValue({ unwrap: () => Promise.reject(error) })

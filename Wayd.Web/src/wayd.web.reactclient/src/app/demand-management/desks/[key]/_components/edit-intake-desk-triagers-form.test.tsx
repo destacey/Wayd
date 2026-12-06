@@ -175,7 +175,7 @@ describe('EditIntakeDeskTriagersForm', () => {
   })
 
   it.each(failedSubmits('Failed to update the triagers.'))(
-    'stays open when the save fails: %s',
+    'says once why the save failed: %s',
     async (_, error, shown) => {
       // Arrange
       mockError.mockClear()

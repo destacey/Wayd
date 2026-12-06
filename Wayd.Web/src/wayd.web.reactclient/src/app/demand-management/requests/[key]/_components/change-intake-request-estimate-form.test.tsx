@@ -209,7 +209,7 @@ describe('ChangeIntakeRequestEstimateForm', () => {
   })
 
   it.each(failedSubmits('Failed to change the estimate.'))(
-    'stays open when the save fails: %s',
+    'says once why the save failed: %s',
     async (_, error, shown) => {
       // Arrange
       mockChangeEstimate.mockReturnValue({

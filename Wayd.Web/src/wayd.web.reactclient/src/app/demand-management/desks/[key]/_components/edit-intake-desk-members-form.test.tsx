@@ -44,9 +44,10 @@ vi.mock(import('@/src/hooks'), async (importOriginal) =>
   ),
 )
 
+let mockPicks: Record<string, string[]> = {}
+
 // The employee picker is an antd Select, which jsdom drives poorly; each stand-in picks the employees its
 // test names, and shows whether it is disabled.
-let mockPicks: Record<string, string[]> = {}
 vi.mock(
   import('@/src/components/common/organizations'),
   async (importOriginal) => ({
@@ -218,7 +219,7 @@ describe('EditIntakeDeskMembersForm', () => {
   })
 
   it.each(failedSubmits('Failed to update the members.'))(
-    'stays open when the save fails: %s',
+    'says once why the save failed: %s',
     async (_, error, shown) => {
       // Arrange
       mockError.mockClear()

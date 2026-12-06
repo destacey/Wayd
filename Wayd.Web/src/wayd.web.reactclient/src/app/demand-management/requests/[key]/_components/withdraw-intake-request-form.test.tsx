@@ -150,7 +150,7 @@ describe('WithdrawIntakeRequestForm', () => {
   })
 
   it.each(failedSubmits('Failed to withdraw the request.'))(
-    'stays open when the save fails: %s',
+    'says once why the save failed: %s',
     async (_, error, shown) => {
       // Arrange
       mockWithdraw.mockReturnValue({ unwrap: () => Promise.reject(error) })

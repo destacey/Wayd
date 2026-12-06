@@ -1,6 +1,9 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { refused } from '@/src/services/api-response-error-test-utils'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 import ChangeIntakeDeskEstimationScaleForm from './change-intake-desk-estimation-scale-form'
 
 const mockError = vi.fn()
@@ -126,6 +129,7 @@ const submit = async () => {
 describe('ChangeIntakeDeskEstimationScaleForm', () => {
   beforeEach(() => {
     mockChangeEstimationScale.mockReset()
+    mockError.mockClear()
     mockChangeEstimationScale.mockReturnValue({
       unwrap: () => Promise.resolve(),
     })
@@ -351,4 +355,51 @@ describe('ChangeIntakeDeskEstimationScaleForm', () => {
       expect(screen.getByText('The desk was deleted.')).toBeInTheDocument()
     })
   })
+
+  const chooseAndSubmit = async () => {
+    await renderForm()
+    await userEvent.click(screen.getByRole('combobox'))
+    await userEvent.click(await screen.findByTitle('T-Shirt Sizes'))
+    await act(async () => {
+      await submit()
+    })
+  }
+
+  it('marks the field a 422 names', async () => {
+    // Arrange
+    mockChangeEstimationScale.mockReturnValue({
+      unwrap: () =>
+        Promise.reject(
+          refused({
+            status: 422,
+            errors: { EstimationScaleId: ['That scale is inactive.'] },
+          }),
+        ),
+    })
+
+    // Act
+    await chooseAndSubmit()
+
+    // Assert
+    expect(
+      await screen.findByText('That scale is inactive.'),
+    ).toBeInTheDocument()
+  })
+
+  it.each(failedSubmits('Failed to change the estimation scale.'))(
+    'says once why the change failed: %s',
+    async (_, error, shown) => {
+      // Arrange
+      mockChangeEstimationScale.mockReturnValue({
+        unwrap: () => Promise.reject(error),
+      })
+
+      // Act
+      await chooseAndSubmit()
+
+      // Assert
+      await waitFor(() => expect(mockError).toHaveBeenCalledWith(shown))
+      expect(mockError).toHaveBeenCalledTimes(1)
+    },
+  )
 })

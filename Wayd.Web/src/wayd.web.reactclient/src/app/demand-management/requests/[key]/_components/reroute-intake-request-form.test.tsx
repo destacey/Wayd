@@ -416,7 +416,7 @@ describe('RerouteIntakeRequestForm', () => {
   })
 
   it.each(failedSubmits('Failed to move the request.'))(
-    'stays open when the save fails: %s',
+    'says once why the save failed: %s',
     async (_, error, shown) => {
       // Arrange
       mockReroute.mockReturnValue({ unwrap: () => Promise.reject(error) })

@@ -5,6 +5,7 @@ using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Application.Interfaces.ExternalWork;
 using Wayd.Common.Application.Models;
 using Wayd.Common.Application.Requests.WorkManagement.Commands;
+using Wayd.Common.Domain.Enums;
 using Wayd.Common.Domain.Enums.Organization;
 using Wayd.Common.Domain.Enums.Planning;
 using Wayd.Common.Domain.Events;
@@ -203,6 +204,57 @@ public sealed class SyncAzureDevOpsIterationsCommandHandlerTests(SqlServerDbCont
         created.Should().Be("Team A");
         renamed.Should().Be("Team B");
         unmapped.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Handle_WhenAReleasedIterationIsListedAgain_AdoptsItWithTheSameId()
+    {
+        // Arrange — released with its workspace, which a connection has since adopted
+        var ct = TestContext.Current.CancellationToken;
+        await _fixture.ResetWorkData(ct);
+        await Sync([External(1, "Sprint 1")], ct);
+        var releasedId = await Release("1", ct);
+
+        // Act
+        await Sync([External(1, "Sprint 1 renamed")], ct);
+
+        // Assert
+        await using var verify = new WaydDbContextAccessor(_fixture);
+        var iterations = await verify.Context.Iterations.AsNoTracking()
+            .Where(i => i.OwnershipInfo.SystemId == SystemId)
+            .ToListAsync(ct);
+        var adopted = iterations.Should().ContainSingle().Subject;
+        adopted.Id.Should().Be(releasedId);
+        adopted.OwnershipInfo.Ownership.Should().Be(Ownership.Managed);
+        adopted.Name.Should().Be("Sprint 1 renamed");
+    }
+
+    [Fact]
+    public async Task Handle_WhenAReleasedIterationIsGoneFromTheSource_KeepsIt()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        await _fixture.ResetWorkData(ct);
+        await Sync([External(1, "Sprint 1"), External(2, "Sprint 2")], ct);
+        var releasedId = await Release("1", ct);
+
+        // Act
+        await Sync([External(2, "Sprint 2")], ct);
+
+        // Assert
+        await using var verify = new WaydDbContextAccessor(_fixture);
+        var kept = await verify.Context.Iterations.AsNoTracking().SingleAsync(i => i.Id == releasedId, ct);
+        kept.OwnershipInfo.Ownership.Should().Be(Ownership.Owned);
+    }
+
+    private async Task<Guid> Release(string externalId, CancellationToken ct)
+    {
+        await using var accessor = new WaydDbContextAccessor(_fixture);
+        var iteration = await accessor.Context.Iterations
+            .SingleAsync(i => i.OwnershipInfo.SystemId == SystemId && i.OwnershipInfo.ExternalId == externalId, ct);
+        iteration.Release(EventActor.System, SqlServerDbContextFixture.FixedNow).IsSuccess.Should().BeTrue();
+        await accessor.Context.SaveChangesAsync(ct);
+        return iteration.Id;
     }
 
     private static ExternalIteration WithTeam(ExternalIteration iteration, string? teamName)

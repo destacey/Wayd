@@ -740,7 +740,7 @@ public class AzureDevOpsInitManagerTests
 
         // Assert
         result.IsFailure.Should().BeTrue();
-        result.Error.Should().Be("Workspace OLDWS was released to Wayd, so no connection syncs it. It can be neither taken over nor set up again.");
+        result.Error.Should().Be("Workspace OLDWS was released to Wayd. Adopt it to sync it from this connection again.");
         _mocker.GetMock<IDispatcher>()
             .Verify(s => s.Send(It.IsAny<CreateExternalWorkspaceCommand>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -1079,7 +1079,7 @@ public class AzureDevOpsInitManagerTests
 
         // Assert
         result.IsFailure.Should().BeTrue();
-        result.Error.Should().Be("Workspace OLDWS was released to Wayd, so no connection syncs it. It can be neither taken over nor set up again.");
+        result.Error.Should().Be("Workspace OLDWS was released to Wayd. Adopt it to sync it from this connection again.");
         _mocker.GetMock<IDispatcher>()
             .Verify(s => s.Send(It.IsAny<TakeOverAzureDevOpsWorkspaceCommand>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -1202,6 +1202,107 @@ public class AzureDevOpsInitManagerTests
         // Assert
         result.IsFailure.Should().BeTrue();
         result.Error.Should().Contain("another organization");
+    }
+
+    [Fact]
+    public async Task AdoptWorkspaceIntegration_HappyPath_AdoptsThenLinksTheWorkspace()
+    {
+        // Arrange
+        var (connectionId, wsExternalId, _, wpInternalId) = ArrangeTakeOver();
+        var wsInternalId = Guid.CreateVersion7();
+        SetupExistingWorkspaces(ExistingWorkspace(wsInternalId, wsExternalId, wpInternalId, ownership: Ownership.Owned, systemId: null));
+
+        var sequence = new List<string>();
+        var dispatcher = _mocker.GetMock<IDispatcher>();
+        dispatcher
+            .Setup(s => s.Send(It.IsAny<AdoptExternalWorkspaceCommand>(), It.IsAny<CancellationToken>()))
+            .Callback(() => sequence.Add(nameof(AdoptExternalWorkspaceCommand)))
+            .ReturnsAsync(Result.Success());
+        dispatcher
+            .Setup(s => s.Send(It.IsAny<TakeOverAzureDevOpsWorkspaceCommand>(), It.IsAny<CancellationToken>()))
+            .Callback(() => sequence.Add(nameof(TakeOverAzureDevOpsWorkspaceCommand)))
+            .ReturnsAsync(Result.Success());
+
+        // Act
+        var result = await _sut.AdoptWorkspaceIntegration(connectionId, wsExternalId, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        result.Value.Should().Be(wsInternalId);
+        sequence.Should().Equal(nameof(AdoptExternalWorkspaceCommand), nameof(TakeOverAzureDevOpsWorkspaceCommand));
+        dispatcher.Verify(s => s.Send(It.Is<AdoptExternalWorkspaceCommand>(c =>
+            c.WorkspaceId == wsInternalId && c.Connector == Connector.AzureDevOps && c.SystemId == "test-system-id" && c.ExternalId == wsExternalId.ToString()), It.IsAny<CancellationToken>()), Times.Once);
+        dispatcher.Verify(s => s.Send(It.IsAny<SetSystemIdOnExternalWorkspacesCommand>(), It.IsAny<CancellationToken>()), Times.Never);
+        dispatcher.Verify(s => s.Send(It.IsAny<CreateExternalWorkspaceCommand>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task AdoptWorkspaceIntegration_WhenTheWorkspaceIsStillManaged_ReturnsFailure()
+    {
+        // Arrange
+        var (connectionId, wsExternalId, _, wpInternalId) = ArrangeTakeOver();
+        SetupExistingWorkspaces(ExistingWorkspace(Guid.CreateVersion7(), wsExternalId, wpInternalId));
+
+        // Act
+        var result = await _sut.AdoptWorkspaceIntegration(connectionId, wsExternalId, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Contain("taken over rather than adopted");
+        var dispatcher = _mocker.GetMock<IDispatcher>();
+        dispatcher.Verify(s => s.Send(It.IsAny<AdoptExternalWorkspaceCommand>(), It.IsAny<CancellationToken>()), Times.Never);
+        dispatcher.Verify(s => s.Send(It.IsAny<TakeOverAzureDevOpsWorkspaceCommand>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task AdoptWorkspaceIntegration_WhenTheAdoptionFails_DoesNotLinkTheWorkspace()
+    {
+        // Arrange
+        var (connectionId, wsExternalId, _, wpInternalId) = ArrangeTakeOver();
+        SetupExistingWorkspaces(ExistingWorkspace(Guid.CreateVersion7(), wsExternalId, wpInternalId, ownership: Ownership.Owned));
+        var dispatcher = _mocker.GetMock<IDispatcher>();
+        dispatcher
+            .Setup(s => s.Send(It.IsAny<AdoptExternalWorkspaceCommand>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure("The record was released from a different external record and cannot be adopted as this one."));
+
+        // Act
+        var result = await _sut.AdoptWorkspaceIntegration(connectionId, wsExternalId, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Contain("different external record");
+        dispatcher.Verify(s => s.Send(It.IsAny<TakeOverAzureDevOpsWorkspaceCommand>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task AdoptWorkspaceIntegration_WhenLinkingFailsAfterTheAdoption_ReturnsFailure_AndATakeOverFinishesIt()
+    {
+        // Arrange — the adoption saves on its own, so a failed link leaves the workspace managed with no holder
+        var (connectionId, wsExternalId, _, wpInternalId) = ArrangeTakeOver();
+        var wsInternalId = Guid.CreateVersion7();
+        SetupExistingWorkspaces(ExistingWorkspace(wsInternalId, wsExternalId, wpInternalId, ownership: Ownership.Owned));
+        var dispatcher = _mocker.GetMock<IDispatcher>();
+        dispatcher
+            .Setup(s => s.Send(It.IsAny<AdoptExternalWorkspaceCommand>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success());
+        dispatcher
+            .SetupSequence(s => s.Send(It.IsAny<TakeOverAzureDevOpsWorkspaceCommand>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure("The connection changed while the workspace was being taken over. Try again."))
+            .ReturnsAsync(Result.Success());
+
+        // Act
+        var adoptResult = await _sut.AdoptWorkspaceIntegration(connectionId, wsExternalId, TestContext.Current.CancellationToken);
+        SetupExistingWorkspaces(ExistingWorkspace(wsInternalId, wsExternalId, wpInternalId, ownership: Ownership.Managed));
+        var retryAsAdopt = await _sut.AdoptWorkspaceIntegration(connectionId, wsExternalId, TestContext.Current.CancellationToken);
+        var retryAsTakeOver = await _sut.TakeOverWorkspaceIntegration(connectionId, wsExternalId, TestContext.Current.CancellationToken);
+
+        // Assert
+        adoptResult.IsFailure.Should().BeTrue();
+        adoptResult.Error.Should().Contain("Try again");
+        retryAsAdopt.IsFailure.Should().BeTrue("the workspace is managed again, so the Projects list offers Take Over");
+        retryAsTakeOver.IsSuccess.Should().BeTrue(retryAsTakeOver.IsFailure ? retryAsTakeOver.Error : null);
+        retryAsTakeOver.Value.Should().Be(wsInternalId);
+        dispatcher.Verify(s => s.Send(It.IsAny<AdoptExternalWorkspaceCommand>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     #endregion

@@ -3,6 +3,7 @@ using Wayd.Common.Application.Links;
 using Wayd.Common.Application.Models;
 using Wayd.Work.Domain;
 using Wayd.Common.Application.Requests.WorkManagement.Commands;
+using Wayd.Common.Domain.Enums;
 using Wayd.Common.Domain.Enums.AppIntegrations;
 using Wayd.Common.Domain.Enums.Organization;
 using Wayd.Common.Domain.Enums.Planning;
@@ -48,7 +49,7 @@ public sealed class SyncAzureDevOpsIterationsCommandHandler(IWorkDbContext workD
             var projectIterations = await _workDbContext.Iterations
             .Include(i => i.ExternalMetadata)
             .Where(i => i.OwnershipInfo.SystemId == request.SystemId
-            && i.ExternalMetadata.Any(em => em.Name == "ProjectId" && em.Value == azdoProjectId.ToString()))
+            && i.ExternalMetadata.Any(em => em.Name == IterationMetadataNames.ProjectId && em.Value == azdoProjectId.ToString()))
             .ToListAsync(cancellationToken);
 
             // Delete iterations that are no longer present for this project.
@@ -90,8 +91,11 @@ public sealed class SyncAzureDevOpsIterationsCommandHandler(IWorkDbContext workD
         if (projectIterations.Count == 0)
             return;
 
+        // A released iteration belongs to Wayd's users now, so the source no longer listing it removes nothing.
         var iterationsToDelete = projectIterations
-        .Where(pi => pi.OwnershipInfo.ExternalId != null && !externalIdsToKeep.Contains(pi.OwnershipInfo.ExternalId))
+        .Where(pi => pi.OwnershipInfo.Ownership == Ownership.Managed
+            && pi.OwnershipInfo.ExternalId != null
+            && !externalIdsToKeep.Contains(pi.OwnershipInfo.ExternalId))
         .ToList();
 
         if (iterationsToDelete.Count == 0)
@@ -168,6 +172,20 @@ public sealed class SyncAzureDevOpsIterationsCommandHandler(IWorkDbContext workD
             var externalIdString = externalIteration.Id.ToString();
             if (existingByExternalId.TryGetValue(externalIdString, out var existingIteration))
             {
+                // Released with its workspace, which a connection has since adopted: the sync writes it again.
+                if (existingIteration.OwnershipInfo.Ownership == Ownership.Owned)
+                {
+                    var adoptResult = existingIteration.Adopt(
+                        new ExternalReference(Connector.AzureDevOps, systemId, externalIdString),
+                        EventActor.Sync(null),
+                        _dateTimeProvider.Now);
+                    if (adoptResult.IsFailure)
+                    {
+                        _logger.LogError("Failed to adopt iteration {IterationId} for SystemId {SystemId} and Azdo Project {AzdoProjectId}: {Error}", existingIteration.Id, systemId, azdoProjectId, adoptResult.Error);
+                        return Result.Failure($"Failed to update iterations for SystemId {systemId} and Azdo Project {azdoProjectId}.");
+                    }
+                }
+
                 var previousTeamId = existingIteration.TeamId;
                 var updateResult = existingIteration.Update(
                     externalIteration.Name,
@@ -206,7 +224,7 @@ public sealed class SyncAzureDevOpsIterationsCommandHandler(IWorkDbContext workD
 
                 List<KeyValueObjectMetadata> externalMetadata =
                 [
-                    new(Guid.Empty, "ProjectId", azdoProjectId.ToString()),
+                    new(Guid.Empty, IterationMetadataNames.ProjectId, azdoProjectId.ToString()),
                     new(Guid.Empty, "Identifier", externalIteration.Metadata.Identifier.ToString()),
                     new(Guid.Empty, "Path", externalIteration.Metadata.Path)
                 ];

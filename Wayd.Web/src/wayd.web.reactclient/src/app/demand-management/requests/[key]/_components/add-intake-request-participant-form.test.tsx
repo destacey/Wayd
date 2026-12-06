@@ -19,7 +19,7 @@ vi.mock(import('@/src/components/contexts/auth'), async (importOriginal) => ({
     default: () => ({ hasPermissionClaim: mockHasPermissionClaim }),
   } satisfies Partial<
     Record<keyof typeof import('@/src/components/contexts/auth'), unknown>
-  >),
+  > as unknown as Partial<typeof import('@/src/components/contexts/auth')>),
 }))
 
 vi.mock(
@@ -33,6 +33,8 @@ vi.mock(
         keyof typeof import('@/src/components/contexts/messaging'),
         unknown
       >
+    > as unknown as Partial<
+      typeof import('@/src/components/contexts/messaging')
     >),
   }),
 )
@@ -63,6 +65,8 @@ vi.mock(
         keyof typeof import('@/src/store/features/demand-management/demand-management-api'),
         unknown
       >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/demand-management/demand-management-api')
     >),
   }),
 )

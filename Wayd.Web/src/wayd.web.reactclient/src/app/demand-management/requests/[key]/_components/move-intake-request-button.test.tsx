@@ -19,6 +19,8 @@ vi.mock(
         keyof typeof import('@/src/components/contexts/messaging'),
         unknown
       >
+    > as unknown as Partial<
+      typeof import('@/src/components/contexts/messaging')
     >),
   }),
 )
@@ -75,6 +77,8 @@ vi.mock(
         keyof typeof import('@/src/store/features/demand-management/demand-management-api'),
         unknown
       >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/demand-management/demand-management-api')
     >),
   }),
 )

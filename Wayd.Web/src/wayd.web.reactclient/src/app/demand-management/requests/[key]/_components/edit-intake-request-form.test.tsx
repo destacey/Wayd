@@ -26,7 +26,7 @@ vi.mock(import('@/src/components/contexts/auth'), async (importOriginal) => ({
     default: () => ({ hasPermissionClaim: mockHasPermissionClaim }),
   } satisfies Partial<
     Record<keyof typeof import('@/src/components/contexts/auth'), unknown>
-  >),
+  > as unknown as Partial<typeof import('@/src/components/contexts/auth')>),
 }))
 
 // The markdown renderer and editor have their own suites; plain stand-ins keep this one on the form.
@@ -38,7 +38,7 @@ vi.mock(import('@/src/components/common/markdown'), async (importOriginal) => ({
     ),
   } satisfies Partial<
     Record<keyof typeof import('@/src/components/common/markdown'), unknown>
-  >),
+  > as unknown as Partial<typeof import('@/src/components/common/markdown')>),
 }))
 
 vi.mock(
@@ -52,6 +52,8 @@ vi.mock(
         keyof typeof import('@/src/components/contexts/messaging'),
         unknown
       >
+    > as unknown as Partial<
+      typeof import('@/src/components/contexts/messaging')
     >),
   }),
 )
@@ -119,6 +121,8 @@ vi.mock(
         keyof typeof import('@/src/store/features/demand-management/demand-management-api'),
         unknown
       >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/demand-management/demand-management-api')
     >),
   }),
 )

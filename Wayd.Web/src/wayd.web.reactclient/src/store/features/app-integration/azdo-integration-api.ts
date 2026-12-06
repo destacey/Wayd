@@ -36,76 +36,70 @@ export interface TakeOverAzdoWorkspaceRequest {
   workspaceExternalId: string
 }
 
+/**
+ * What a change to one connection's organization configuration reaches: its
+ * projects, processes and teams on its page and in the list, and which of its
+ * projects already have a workspace.
+ */
+const connectionConfiguration = (id: string) => [
+  { type: QueryTags.AzdoConnectionDetail, id },
+  { type: QueryTags.ConnectionDetail, id },
+  { type: QueryTags.Connection, id },
+  { type: QueryTags.AzdoConnectionTeam, id },
+]
+
+/**
+ * Setting up, taking over or adopting a project first refreshes the
+ * connection's organization and may create its work process, each in its own
+ * save, and only then can fail. So these refetch even when refused, and reach
+ * the workspaces and work processes Work Management shows.
+ */
+const projectSetup = [
+  QueryTags.AzdoConnectionDetail,
+  QueryTags.ConnectionDetail,
+  QueryTags.Connection,
+  QueryTags.AzdoConnectionTeam,
+  QueryTags.Workspace,
+  QueryTags.WorkProcess,
+]
+
 export const azdoIntegrationApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     syncAzdoConnectionOrganization: builder.mutation<void, string>({
-      queryFn: async (connectionId) => {
-        try {
-          const data =
-            await azureDevOpsConnectionsSyncOrganizationConfiguration(
-              connectionId,
-            )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [
-          { type: QueryTags.AzdoConnectionDetail, id: arg },
-          { type: QueryTags.ConnectionDetail, id: arg },
-          { type: QueryTags.Connection, id: arg },
-        ]
-      },
+      queryFn: (connectionId) =>
+        fromApi(() =>
+          azureDevOpsConnectionsSyncOrganizationConfiguration(connectionId),
+        ),
+      invalidatesTags: unlessRefused((result, connectionId) =>
+        connectionConfiguration(connectionId),
+      ),
     }),
 
     setAzdoWorkspaceSync: builder.mutation<void, SetAzdoWorkspaceSyncRequest>({
-      queryFn: async (request) => {
-        try {
-          const data = await azureDevOpsConnectionsSetWorkspaceSync(
+      queryFn: (request) =>
+        fromApi(() =>
+          azureDevOpsConnectionsSetWorkspaceSync(
             request.connectionId,
             request.workspaceExternalId,
             { isEnabled: request.isEnabled },
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [
-          { type: QueryTags.AzdoConnectionDetail, id: arg.connectionId },
-          { type: QueryTags.ConnectionDetail, id: arg.connectionId },
-          { type: QueryTags.Connection, id: arg.connectionId },
-        ]
-      },
+          ),
+        ),
+      invalidatesTags: unlessRefused((result, { connectionId }) => [
+        { type: QueryTags.ConnectionDetail, id: connectionId },
+        { type: QueryTags.Connection, id: connectionId },
+      ]),
     }),
 
+    // See projectSetup for why a refusal refetches too.
     initAzdoConnectionWorkspace: builder.mutation<
       void,
       InitWorkspaceIntegrationRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await azureDevOpsConnectionsInitWorkspaceIntegration(
-            request.id,
-            request,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [
-          { type: QueryTags.AzdoConnectionDetail, id: arg.id },
-          { type: QueryTags.ConnectionDetail, id: arg.id },
-          { type: QueryTags.Connection, id: arg.id },
-        ]
-      },
+      queryFn: (request) =>
+        fromApi(() =>
+          azureDevOpsConnectionsInitWorkspaceIntegration(request.id, request),
+        ),
+      invalidatesTags: projectSetup,
     }),
 
     // Tagged with the connection's detail so refreshing projects, setting one up or taking one over refetches it.
@@ -122,6 +116,9 @@ export const azdoIntegrationApi = apiSlice.injectEndpoints({
       ],
     }),
 
+    // Every cached connection, not only this one: the take over also changes
+    // whichever connection held the workspace, and the request does not name
+    // it. See projectSetup for why a refusal refetches too.
     takeOverAzdoWorkspace: builder.mutation<void, TakeOverAzdoWorkspaceRequest>(
       {
         queryFn: (request) =>
@@ -131,16 +128,11 @@ export const azdoIntegrationApi = apiSlice.injectEndpoints({
               request.workspaceExternalId,
             ),
           ),
-        // Every cached connection, not only this one: the take over also changes whichever connections held
-        // the workspace, and the request does not name them.
-        invalidatesTags: unlessRefused([
-          QueryTags.AzdoConnectionDetail,
-          QueryTags.ConnectionDetail,
-          QueryTags.Connection,
-        ]),
+        invalidatesTags: projectSetup,
       },
     ),
 
+    // See projectSetup for why a refusal refetches too.
     adoptAzdoWorkspace: builder.mutation<void, TakeOverAzdoWorkspaceRequest>({
       queryFn: (request) =>
         fromApi(() =>
@@ -149,37 +141,21 @@ export const azdoIntegrationApi = apiSlice.injectEndpoints({
             request.workspaceExternalId,
           ),
         ),
-      // The workspace goes back to being synced, so its own page changes as well as the connection's.
-      invalidatesTags: unlessRefused([
-        QueryTags.AzdoConnectionDetail,
-        QueryTags.ConnectionDetail,
-        QueryTags.Connection,
-        QueryTags.Workspace,
-      ]),
+      invalidatesTags: projectSetup,
     }),
 
     getAzdoConnectionTeams: builder.query<
       AzureDevOpsWorkspaceTeamDto[],
       GetAzdoConnectionTeamsRequest
     >({
-      queryFn: async (request: GetAzdoConnectionTeamsRequest) => {
-        try {
-          const data = await azureDevOpsConnectionsGetConnectionTeams(
-            request.connectionId,
-            { workspaceId: request.workspaceId ?? undefined },
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      providesTags: (result, error, arg) => [
-        QueryTags.AzdoConnectionTeam,
-        ...(result?.map(() => ({
-          type: QueryTags.AzdoConnectionTeam,
-          id: arg.connectionId,
-        })) ?? []),
+      queryFn: ({ connectionId, workspaceId }) =>
+        fromApi(() =>
+          azureDevOpsConnectionsGetConnectionTeams(connectionId, {
+            workspaceId: workspaceId ?? undefined,
+          }),
+        ),
+      providesTags: (result, error, { connectionId }) => [
+        { type: QueryTags.AzdoConnectionTeam, id: connectionId },
       ],
     }),
 
@@ -187,36 +163,29 @@ export const azdoIntegrationApi = apiSlice.injectEndpoints({
       void,
       AzdoConnectionTeamMappingsRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await azureDevOpsConnectionsMapConnectionTeams(
+      queryFn: (request) =>
+        fromApi(() =>
+          azureDevOpsConnectionsMapConnectionTeams(
             request.connectionId,
             request,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [{ type: QueryTags.AzdoConnectionTeam, id: arg.connectionId }]
-      },
+          ),
+        ),
+      // The mappings are the connection's own, and its details carry them.
+      // Work Management reads them only when the next sync assigns work items
+      // to teams, so none of its pages change yet.
+      invalidatesTags: unlessRefused((result, { connectionId }) => [
+        { type: QueryTags.AzdoConnectionTeam, id: connectionId },
+        { type: QueryTags.ConnectionDetail, id: connectionId },
+      ]),
     }),
 
+    // Tries the credentials typed into the form and saves nothing.
     testAzdoConfiguration: builder.mutation<
       void,
       TestAzureDevOpsConnectionRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await azureDevOpsConnectionsTestConfig(request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (request) =>
+        fromApi(() => azureDevOpsConnectionsTestConfig(request)),
     }),
   }),
 })

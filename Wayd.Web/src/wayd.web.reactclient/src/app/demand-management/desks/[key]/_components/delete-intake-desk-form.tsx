@@ -4,7 +4,6 @@ import { useMessage } from '@/src/components/contexts/messaging'
 import { useConfirmModal } from '@/src/hooks'
 import { IntakeDeskDto } from '@/src/services/api/wayd.schemas'
 import { useDeleteIntakeDeskMutation } from '@/src/store/features/demand-management/demand-management-api'
-import { toApiError } from '@/src/utils'
 import { Modal, Typography } from 'antd'
 import { FC } from 'react'
 
@@ -30,20 +29,14 @@ const DeleteIntakeDeskForm: FC<DeleteIntakeDeskFormProps> = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        await deleteDesk(desk.id).unwrap()
-        messageApi.success('Desk deleted.')
-        return true
-      } catch (error) {
-        messageApi.error(
-          toApiError(error).detail ?? 'Failed to delete the desk.',
-        )
-        return false
-      }
+      await deleteDesk(desk.id).unwrap()
+      messageApi.success('Desk deleted.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,
     errorMessage: 'Failed to delete the desk.',
+    permission: 'Permissions.IntakeRequests.Administer',
   })
 
   return (

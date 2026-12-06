@@ -8,7 +8,6 @@ import {
   useGetIntakeEmployeeOptionsQuery,
   useUpdateIntakeDeskMutation,
 } from '@/src/store/features/demand-management/demand-management-api'
-import { toApiError, toFormErrors } from '@/src/utils'
 import { Form, Modal } from 'antd'
 import { FC, useState } from 'react'
 import { memberIds, toUpdateRequest } from './desk-update'
@@ -54,34 +53,23 @@ const EditIntakeDeskMembersForm: FC<EditIntakeDeskMembersFormProps> = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditIntakeDeskMembersFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          await updateDesk(
-            toUpdateRequest(desk, {
-              members: [
-                ...(values.adminIds ?? []).map((employeeId) => ({
-                  employeeId,
-                  role: IntakeDeskRole.Admin,
-                })),
-                ...(values.agentIds ?? []).map((employeeId) => ({
-                  employeeId,
-                  role: IntakeDeskRole.Agent,
-                })),
-              ],
-            }),
-          ).unwrap()
-          messageApi.success('Members updated.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(apiError.detail ?? 'Failed to update the members.')
-          }
-          return false
-        }
+      onSubmit: async (values) => {
+        await updateDesk(
+          toUpdateRequest(desk, {
+            members: [
+              ...(values.adminIds ?? []).map((employeeId) => ({
+                employeeId,
+                role: IntakeDeskRole.Admin,
+              })),
+              ...(values.agentIds ?? []).map((employeeId) => ({
+                employeeId,
+                role: IntakeDeskRole.Agent,
+              })),
+            ],
+          }),
+        ).unwrap()
+        messageApi.success('Members updated.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

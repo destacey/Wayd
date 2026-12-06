@@ -1,46 +1,65 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { failedSubmits } from '@/src/services/api-response-error-test-utils'
 import ChangeIntakeDeskScoringModelForm from './change-intake-desk-scoring-model-form'
-import type { UseModalFormOptions } from '@/src/hooks'
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: vi.fn(), success: vi.fn() }),
+const mockError = vi.fn()
+
+// Only the permission check the hook makes; the rest of the auth context is unused.
+const mockHasPermissionClaim = vi.fn(() => true)
+
+vi.mock(import('@/src/components/contexts/auth'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...({
+    default: () => ({ hasPermissionClaim: mockHasPermissionClaim }),
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/components/contexts/auth'), unknown>
+  >),
 }))
 
-vi.mock(import('@/src/hooks'), async () => {
-  const { Form } = await vi.importActual<typeof import('antd')>('antd')
-  return {
-    useModalForm: <TValues,>({
-      onSubmit,
-      onComplete,
-    }: UseModalFormOptions<TValues>) => {
-      const [form] = Form.useForm<TValues>()
-      return {
-        form,
-        isOpen: true,
-        isValid: true,
-        isSaving: false,
-        handleOk: async () => {
-          const values = await form.validateFields().catch(() => null)
-          if (values && (await onSubmit(values, form))) onComplete()
-        },
-        handleCancel: vi.fn(),
-      }
-    },
-  }
-})
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMessage: () => ({ error: mockError, success: vi.fn() }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/components/contexts/messaging'),
+        unknown
+      >
+    >),
+  }),
+)
+
+vi.mock(import('@/src/hooks'), async (importOriginal) =>
+  (await import('@/src/hooks/use-modal-form-test-utils')).alwaysValidModalForm(
+    importOriginal,
+  ),
+)
 
 const mockChangeScoringModel = vi.fn()
-vi.mock('@/src/store/features/demand-management/demand-management-api', () => ({
-  useChangeIntakeDeskScoringModelMutation: () => [mockChangeScoringModel],
-  useGetIntakeScoringModelChoicesQuery: () => ({
-    data: [
-      { id: 'm-1', key: 1, name: 'WSJF', description: '' },
-      { id: 'm-2', key: 2, name: 'Weighted Criteria', description: '' },
-    ],
-    isLoading: false,
+vi.mock(
+  import('@/src/store/features/demand-management/demand-management-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useChangeIntakeDeskScoringModelMutation: () => [mockChangeScoringModel],
+      useGetIntakeScoringModelChoicesQuery: () => ({
+        data: [
+          { id: 'm-1', key: 1, name: 'WSJF', description: '' },
+          { id: 'm-2', key: 2, name: 'Weighted Criteria', description: '' },
+        ],
+        isLoading: false,
+      }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/demand-management/demand-management-api'),
+        unknown
+      >
+    >),
   }),
-}))
+)
 
 const renderForm = async (scoringModel?: { id: string; name: string }) =>
   await act(async () =>
@@ -104,4 +123,23 @@ describe('ChangeIntakeDeskScoringModelForm', () => {
     // Assert
     expect(screen.getByTitle('Old Model (Archived)')).toBeInTheDocument()
   })
+
+  it.each(failedSubmits('Failed to change the scoring model.'))(
+    'stays open when the save fails: %s',
+    async (_, error, shown) => {
+      // Arrange
+      mockError.mockClear()
+      mockChangeScoringModel.mockReturnValue({
+        unwrap: () => Promise.reject(error),
+      })
+      await renderForm({ id: 'm-1', name: 'Value' })
+
+      // Act
+      await submit()
+
+      // Assert
+      await waitFor(() => expect(mockError).toHaveBeenCalledWith(shown))
+      expect(mockError).toHaveBeenCalledTimes(1)
+    },
+  )
 })

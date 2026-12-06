@@ -1,73 +1,101 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { failedSubmits } from '@/src/services/api-response-error-test-utils'
 import {
   IntakeDeskRole,
   IntakeDeskVisibility,
 } from '@/src/services/api/wayd.schemas'
 import EditIntakeDeskMembersForm from './edit-intake-desk-members-form'
-import type { UseModalFormOptions } from '@/src/hooks'
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: vi.fn(), success: vi.fn() }),
+const mockError = vi.fn()
+
+// Only the permission check the hook makes; the rest of the auth context is unused.
+const mockHasPermissionClaim = vi.fn(() => true)
+
+vi.mock(import('@/src/components/contexts/auth'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...({
+    default: () => ({ hasPermissionClaim: mockHasPermissionClaim }),
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/components/contexts/auth'), unknown>
+  >),
 }))
 
-// Under jsdom, Form.useWatch does not refire after typing, so keep the form instance real and submit through
-// validateFields, which, like the real hook, returns only the fields that are mounted.
-vi.mock(import('@/src/hooks'), async () => {
-  const { Form } = await vi.importActual<typeof import('antd')>('antd')
-  return {
-    useModalForm: <TValues,>({
-      onSubmit,
-      onComplete,
-    }: UseModalFormOptions<TValues>) => {
-      const [form] = Form.useForm<TValues>()
-      return {
-        form,
-        isOpen: true,
-        isValid: true,
-        isSaving: false,
-        handleOk: async () => {
-          const values = await form.validateFields().catch(() => null)
-          if (values && (await onSubmit(values, form))) onComplete()
-        },
-        handleCancel: vi.fn(),
-      }
-    },
-  }
-})
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMessage: () => ({ error: mockError, success: vi.fn() }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/components/contexts/messaging'),
+        unknown
+      >
+    >),
+  }),
+)
+
+vi.mock(import('@/src/hooks'), async (importOriginal) =>
+  (await import('@/src/hooks/use-modal-form-test-utils')).alwaysValidModalForm(
+    importOriginal,
+  ),
+)
 
 // The employee picker is an antd Select, which jsdom drives poorly; each stand-in picks the employees its
 // test names, and shows whether it is disabled.
 let mockPicks: Record<string, string[]> = {}
-vi.mock('@/src/components/common/organizations', () => ({
-  EmployeeSelect: ({
-    id,
-    disabled,
-    onChange,
-  }: {
-    id: string
-    disabled?: boolean
-    onChange: (value: string[]) => void
-  }) => {
-    // Form.Item prefixes the field name with the form's name.
-    const field = id.split('_').pop() ?? id
-    return (
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => onChange(mockPicks[field] ?? [])}
+vi.mock(
+  import('@/src/components/common/organizations'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      EmployeeSelect: ({
+        id,
+        disabled,
+        onChange,
+      }: {
+        id: string
+        disabled?: boolean
+        onChange: (value: string[]) => void
+      }) => {
+        // Form.Item prefixes the field name with the form's name.
+        const field = id.split('_').pop() ?? id
+        return (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => onChange(mockPicks[field] ?? [])}
+          >
+            {`pick ${field}`}
+          </button>
+        )
+      },
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/components/common/organizations'),
+        unknown
       >
-        {`pick ${field}`}
-      </button>
-    )
-  },
-}))
+    >),
+  }),
+)
 
 const mockUpdate = vi.fn()
-vi.mock('@/src/store/features/demand-management/demand-management-api', () => ({
-  useUpdateIntakeDeskMutation: () => [mockUpdate],
-  useGetIntakeEmployeeOptionsQuery: () => ({ data: [] }),
-}))
+vi.mock(
+  import('@/src/store/features/demand-management/demand-management-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useUpdateIntakeDeskMutation: () => [mockUpdate],
+      useGetIntakeEmployeeOptionsQuery: () => ({ data: [] }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/demand-management/demand-management-api'),
+        unknown
+      >
+    >),
+  }),
+)
 
 const desk = (overrides: Record<string, unknown> = {}) =>
   ({
@@ -182,4 +210,21 @@ describe('EditIntakeDeskMembersForm', () => {
       expect.objectContaining({ expectedRevision: 4 }),
     )
   })
+
+  it.each(failedSubmits('Failed to update the members.'))(
+    'stays open when the save fails: %s',
+    async (_, error, shown) => {
+      // Arrange
+      mockError.mockClear()
+      mockUpdate.mockReturnValue({ unwrap: () => Promise.reject(error) })
+      await renderForm()
+
+      // Act
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      // Assert
+      await waitFor(() => expect(mockError).toHaveBeenCalledWith(shown))
+      expect(mockError).toHaveBeenCalledTimes(1)
+    },
+  )
 })

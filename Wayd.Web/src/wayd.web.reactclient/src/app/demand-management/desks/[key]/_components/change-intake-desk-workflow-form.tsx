@@ -8,7 +8,7 @@ import {
   useGetIntakeWorkflowChoicesQuery,
   usePreviewIntakeDeskWorkflowChangeQuery,
 } from '@/src/store/features/demand-management/demand-management-api'
-import { toApiError } from '@/src/utils'
+import { apiErrorMessage, formErrorFeedback } from '@/src/utils'
 import {
   Alert,
   Descriptions,
@@ -129,8 +129,13 @@ const ChangeIntakeDeskWorkflowForm: FC<ChangeIntakeDeskWorkflowFormProps> = ({
       onFormComplete()
     } catch (error) {
       // Back to the mapping with the choices kept and the counts refreshed: the likely refusal names the
-      // requests that cannot land where they are mapped, and requests may have moved since the preview.
-      setRefusal(toApiError(error).detail ?? 'Failed to change the workflow.')
+      // requests that cannot land where they are mapped, and requests may have moved since the preview. No
+      // field here holds a request property, so a 422 shows its own messages.
+      setRefusal(
+        formErrorFeedback(error, 'Failed to change the workflow.', {
+          fieldNames: [],
+        }).message,
+      )
       refetchPreview()
       setStage(affected > 0 ? 'mapping' : 'workflow')
     }
@@ -206,10 +211,10 @@ const ChangeIntakeDeskWorkflowForm: FC<ChangeIntakeDeskWorkflowFormProps> = ({
               <Alert
                 type="error"
                 showIcon
-                title={
-                  toApiError(previewError).detail ??
-                  'The change could not be previewed.'
-                }
+                title={apiErrorMessage(
+                  previewError,
+                  'The change could not be previewed.',
+                )}
               />
             )}
             {preview && !isPreviewLoading && (

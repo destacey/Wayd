@@ -7,7 +7,6 @@ import {
   useChangeIntakeDeskScoringModelMutation,
   useGetIntakeScoringModelChoicesQuery,
 } from '@/src/store/features/demand-management/demand-management-api'
-import { toApiError, toFormErrors } from '@/src/utils'
 import { Form, Modal, Select, Typography } from 'antd'
 import { FC } from 'react'
 
@@ -37,26 +36,13 @@ const ChangeIntakeDeskScoringModelForm: FC<
 
   const { form, isOpen, isSaving, handleOk, handleCancel } =
     useModalForm<ChangeScoringModelFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          await changeScoringModel({
-            deskId: desk.id,
-            scoringModelId: values.scoringModelId,
-          }).unwrap()
-          messageApi.success('Scoring model changed.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ?? 'Failed to change the scoring model.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values) => {
+        await changeScoringModel({
+          deskId: desk.id,
+          scoringModelId: values.scoringModelId,
+        }).unwrap()
+        messageApi.success('Scoring model changed.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

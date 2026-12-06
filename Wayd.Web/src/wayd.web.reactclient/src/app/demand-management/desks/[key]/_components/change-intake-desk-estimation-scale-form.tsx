@@ -12,7 +12,7 @@ import {
   useGetIntakeDeskOpenEstimatesQuery,
   useGetIntakeEstimationScaleChoicesQuery,
 } from '@/src/store/features/demand-management/demand-management-api'
-import { toApiError, toFormErrors } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 import {
   Alert,
   Button,
@@ -103,30 +103,17 @@ const ChangeIntakeDeskEstimationScaleForm: FC<
 
   const { form, isOpen, isSaving, handleOk, handleCancel } =
     useModalForm<ChangeEstimationScaleFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          await changeEstimationScale({
-            deskId: desk.id,
-            estimationScaleId: values.estimationScaleId,
-            // A choice made and then hidden by switching back is not a decision.
-            openEstimates: decides
-              ? (values.openEstimates ?? ScaleChangeEstimateHandling.Keep)
-              : ScaleChangeEstimateHandling.Keep,
-          }).unwrap()
-          messageApi.success('Estimation scale changed.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ?? 'Failed to change the estimation scale.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values) => {
+        await changeEstimationScale({
+          deskId: desk.id,
+          estimationScaleId: values.estimationScaleId,
+          // A choice made and then hidden by switching back is not a decision.
+          openEstimates: decides
+            ? (values.openEstimates ?? ScaleChangeEstimateHandling.Keep)
+            : ScaleChangeEstimateHandling.Keep,
+        }).unwrap()
+        messageApi.success('Estimation scale changed.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
@@ -202,10 +189,10 @@ const ChangeIntakeDeskEstimationScaleForm: FC<
           <Alert
             type="error"
             showIcon
-            title={
-              toApiError(openEstimatesError).detail ??
-              "The open requests' estimates could not be loaded."
-            }
+            title={apiErrorMessage(
+              openEstimatesError,
+              "The open requests' estimates could not be loaded.",
+            )}
             action={
               <Button size="small" onClick={() => refetchOpenEstimates()}>
                 Retry

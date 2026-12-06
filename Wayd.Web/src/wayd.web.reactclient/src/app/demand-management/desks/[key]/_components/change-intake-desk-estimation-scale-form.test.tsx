@@ -1,68 +1,89 @@
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { refused } from '@/src/services/api-response-error-test-utils'
 import ChangeIntakeDeskEstimationScaleForm from './change-intake-desk-estimation-scale-form'
-import type { UseModalFormOptions } from '@/src/hooks'
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: vi.fn(), success: vi.fn() }),
+const mockError = vi.fn()
+
+// Only the permission check the hook makes; the rest of the auth context is unused.
+const mockHasPermissionClaim = vi.fn(() => true)
+
+vi.mock(import('@/src/components/contexts/auth'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...({
+    default: () => ({ hasPermissionClaim: mockHasPermissionClaim }),
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/components/contexts/auth'), unknown>
+  >),
 }))
 
-vi.mock(import('@/src/hooks'), async () => {
-  const { Form } = await vi.importActual<typeof import('antd')>('antd')
-  return {
-    useModalForm: <TValues,>({
-      onSubmit,
-      onComplete,
-    }: UseModalFormOptions<TValues>) => {
-      const [form] = Form.useForm<TValues>()
-      return {
-        form,
-        isOpen: true,
-        isValid: true,
-        isSaving: false,
-        handleOk: async () => {
-          const values = await form.validateFields().catch(() => null)
-          if (values && (await onSubmit(values, form))) onComplete()
-        },
-        handleCancel: vi.fn(),
-      }
-    },
-  }
-})
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMessage: () => ({ error: mockError, success: vi.fn() }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/components/contexts/messaging'),
+        unknown
+      >
+    >),
+  }),
+)
+
+vi.mock(import('@/src/hooks'), async (importOriginal) =>
+  (await import('@/src/hooks/use-modal-form-test-utils')).alwaysValidModalForm(
+    importOriginal,
+  ),
+)
 
 const mockChangeEstimationScale = vi.fn()
 const mockOpenEstimates = vi.fn()
 const mockOpenEstimatesState = vi.fn()
 const mockRefetchOpenEstimates = vi.fn()
-vi.mock('@/src/store/features/demand-management/demand-management-api', () => ({
-  useChangeIntakeDeskEstimationScaleMutation: () => [mockChangeEstimationScale],
-  useGetIntakeDeskOpenEstimatesQuery: () => ({
-    data: mockOpenEstimates(),
-    isFetching: false,
-    error: undefined,
-    refetch: mockRefetchOpenEstimates,
-    ...mockOpenEstimatesState(),
+vi.mock(
+  import('@/src/store/features/demand-management/demand-management-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useChangeIntakeDeskEstimationScaleMutation: () => [
+        mockChangeEstimationScale,
+      ],
+      useGetIntakeDeskOpenEstimatesQuery: () => ({
+        data: mockOpenEstimates(),
+        isFetching: false,
+        error: undefined,
+        refetch: mockRefetchOpenEstimates,
+        ...mockOpenEstimatesState(),
+      }),
+      useGetIntakeEstimationScaleChoicesQuery: () => ({
+        data: [
+          {
+            id: 's-1',
+            key: 1,
+            name: 'T-Shirt Sizes',
+            versionNumber: 2,
+            estimateValues: ['S', 'M', 'L'],
+          },
+          {
+            id: 's-2',
+            key: 2,
+            name: 'Fibonacci',
+            versionNumber: 1,
+            estimateValues: ['1', '2', '3', '5'],
+          },
+        ],
+        isLoading: false,
+      }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/demand-management/demand-management-api'),
+        unknown
+      >
+    >),
   }),
-  useGetIntakeEstimationScaleChoicesQuery: () => ({
-    data: [
-      {
-        id: 's-1',
-        key: 1,
-        name: 'T-Shirt Sizes',
-        versionNumber: 2,
-        estimateValues: ['S', 'M', 'L'],
-      },
-      {
-        id: 's-2',
-        key: 2,
-        name: 'Fibonacci',
-        versionNumber: 1,
-        estimateValues: ['1', '2', '3', '5'],
-      },
-    ],
-    isLoading: false,
-  }),
-}))
+)
 
 const renderForm = async (estimationScale?: {
   id: string
@@ -308,6 +329,22 @@ describe('ChangeIntakeDeskEstimationScaleForm', () => {
       ).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Change' })).toBeDisabled()
       expect(mockRefetchOpenEstimates).toHaveBeenCalled()
+    })
+
+    it('says why the estimates failed when the API gives a reason', async () => {
+      // Arrange
+      mockOpenEstimatesState.mockReturnValue({
+        data: undefined,
+        error: refused({ status: 400, detail: 'The desk was deleted.' }),
+      })
+      await renderForm({ id: 's-old', name: 'Old Scale' })
+
+      // Act
+      await userEvent.click(screen.getByRole('combobox'))
+      await userEvent.click(await screen.findByTitle('T-Shirt Sizes'))
+
+      // Assert
+      expect(screen.getByText('The desk was deleted.')).toBeInTheDocument()
     })
   })
 })

@@ -11,7 +11,7 @@ import {
   StatusCategory,
 } from '@/src/services/api/wayd.schemas'
 import { useRemoveIntakeRequestOutcomeMutation } from '@/src/store/features/demand-management/demand-management-api'
-import { toApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 import { Alert, Button, Flex, Popconfirm, Tag, Typography } from 'antd'
 import dayjs from 'dayjs'
 import NextLink from 'next/link'
@@ -130,8 +130,7 @@ const IntakeRequestOutcomes: FC<IntakeRequestOutcomesProps> = ({ request }) => {
       }).unwrap()
       messageApi.success('Outcome removed.')
     } catch (error) {
-      const apiError = toApiError(error)
-      messageApi.error(apiError.detail ?? 'Failed to remove the outcome.')
+      messageApi.error(apiErrorMessage(error, 'Failed to remove the outcome.'))
     }
   }
 

@@ -12,7 +12,6 @@ import {
   useGetIntakeRequestStatusOptionsQuery,
   useGetIntakeRequestsQuery,
 } from '@/src/store/features/demand-management/demand-management-api'
-import { toApiError, toFormErrors } from '@/src/utils'
 import { Alert, Form, Input, Modal, Select } from 'antd'
 import { FC } from 'react'
 
@@ -86,34 +85,23 @@ const ChangeIntakeRequestStatusForm: FC<ChangeIntakeRequestStatusFormProps> = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<ChangeStatusFormValues>({
-      onSubmit: async (values, form) => {
+      onSubmit: async (values) => {
         const chosen = option(values.statusId)
         const question = values.question?.trim()
-        try {
-          await changeStatus({
-            requestId: request.summary.id,
-            statusId: values.statusId,
-            reason: values.reason?.trim() || undefined,
-            duplicateOfId: chosen?.needsSurvivingRequest
-              ? values.duplicateOfId
+        await changeStatus({
+          requestId: request.summary.id,
+          statusId: values.statusId,
+          reason: values.reason?.trim() || undefined,
+          duplicateOfId: chosen?.needsSurvivingRequest
+            ? values.duplicateOfId
+            : undefined,
+          reply:
+            asksTheRequester(chosen) && question
+              ? { body: question }
               : undefined,
-            reply:
-              asksTheRequester(chosen) && question
-                ? { body: question }
-                : undefined,
-          }).unwrap()
-          messageApi.success('Status changed.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(apiError.detail ?? 'Failed to change the status.')
-          }
-          return false
-        }
+        }).unwrap()
+        messageApi.success('Status changed.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

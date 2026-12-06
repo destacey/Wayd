@@ -1,6 +1,10 @@
 import React from 'react'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 import {
   DeliverySignal,
   IntakeRequestDetailsDto,
@@ -12,23 +16,47 @@ import {
 import IntakeRequestOutcomes from './intake-request-outcomes'
 import { asInstant } from '@/src/utils/instant'
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: vi.fn(), success: vi.fn() }),
-}))
+const mockError = vi.fn()
+
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMessage: () => ({ error: mockError, success: vi.fn() }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/components/contexts/messaging'),
+        unknown
+      >
+    >),
+  }),
+)
 
 const mockRemove = vi.fn()
-vi.mock('@/src/store/features/demand-management/demand-management-api', () => ({
-  useRemoveIntakeRequestOutcomeMutation: () => [
-    mockRemove,
-    { isLoading: false },
-  ],
-  useSetIntakeRequestOutcomeDeliverablesMutation: () => [vi.fn()],
-  useGetIntakeRequestProjectDeliverablesQuery: () => ({
-    data: [],
-    isFetching: false,
-    isError: false,
+vi.mock(
+  import('@/src/store/features/demand-management/demand-management-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useRemoveIntakeRequestOutcomeMutation: () => [
+        mockRemove,
+        { isLoading: false },
+      ],
+      useSetIntakeRequestOutcomeDeliverablesMutation: () => [vi.fn()],
+      useGetIntakeRequestProjectDeliverablesQuery: () => ({
+        data: [],
+        isFetching: false,
+        isError: false,
+      }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/demand-management/demand-management-api'),
+        unknown
+      >
+    >),
   }),
-}))
+)
 
 const agent = { id: 'e-9', key: 9, name: 'Morgan Agent' }
 
@@ -65,6 +93,7 @@ const request = (
 describe('IntakeRequestOutcomes', () => {
   beforeEach(() => {
     mockRemove.mockReset()
+    mockError.mockClear()
   })
 
   it('links each project and says when one has been deleted', () => {
@@ -331,4 +360,29 @@ describe('IntakeRequestOutcomes', () => {
       targetId: 'p-1',
     })
   })
+
+  it.each(failedSubmits('Failed to remove the outcome.'))(
+    'says why a remove failed: %s',
+    async (_, error, shown) => {
+      // Arrange
+      mockRemove.mockReturnValue({ unwrap: () => Promise.reject(error) })
+      render(
+        <IntakeRequestOutcomes
+          request={request(true, [request(true).outcomes[0]])}
+        />,
+      )
+
+      // Act
+      await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
+      await userEvent.click(
+        within(
+          document.querySelector('.ant-popconfirm') as HTMLElement,
+        ).getByRole('button', { name: 'Remove' }),
+      )
+
+      // Assert
+      await waitFor(() => expect(mockError).toHaveBeenCalledWith(shown))
+      expect(mockError).toHaveBeenCalledTimes(1)
+    },
+  )
 })

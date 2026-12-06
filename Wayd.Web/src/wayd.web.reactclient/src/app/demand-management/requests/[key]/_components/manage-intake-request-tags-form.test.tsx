@@ -1,11 +1,14 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
+import {
   IntakeRequestDetailsDto,
   IntakeRequestTagCategoryDto,
 } from '@/src/services/api/wayd.schemas'
 import ManageIntakeRequestTagsForm from './manage-intake-request-tags-form'
-import type { UseModalFormOptions } from '@/src/hooks'
 
 const tag = (id: string, name: string) => ({
   id,
@@ -70,6 +73,10 @@ const request = {
   },
 } as unknown as IntakeRequestDetailsDto
 
+/** What a mutation trigger returns, for a call that succeeds or fails. */
+const succeeds = (data: unknown) => ({ unwrap: () => Promise.resolve(data) })
+const fails = (error: unknown) => ({ unwrap: () => Promise.reject(error) })
+
 const mockTag = vi.fn()
 const mockUntag = vi.fn()
 const mockTagByName = vi.fn()
@@ -77,60 +84,78 @@ let mockAllowsFreeTags = false
 const mockError = vi.fn()
 const mockComplete = vi.fn()
 
-// The form instance is real so antd's Form binds to it; handleOk runs the real submit so the diff is
-// exercised end to end.
-vi.mock(import('@/src/hooks'), async () => {
-  const { Form: AntForm } = await vi.importActual<typeof import('antd')>('antd')
-  return {
-    useModalForm: <TValues,>({
-      onSubmit,
-      onComplete,
-    }: UseModalFormOptions<TValues>) => {
-      const [form] = AntForm.useForm<TValues>()
-      return {
-        form,
-        isOpen: true,
-        isValid: true,
-        isSaving: false,
-        handleOk: async () => {
-          if (await onSubmit(form.getFieldsValue(), form)) onComplete()
-        },
-        handleCancel: vi.fn(),
-      }
-    },
-  }
-})
+const mockHasPermissionClaim = vi.fn(() => true)
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: mockError, success: vi.fn() }),
+// Only the permission check the hook makes; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...({
+    default: () => ({ hasPermissionClaim: mockHasPermissionClaim }),
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/components/contexts/auth'), unknown>
+  >),
 }))
 
-vi.mock('@/src/store/features/demand-management/demand-management-api', () => ({
-  useGetIntakeRequestTagCategoriesQuery: (args?: { deskId?: string }) => ({
-    // With the desk, what it offers; without, every category.
-    data: args?.deskId ? [AREA, SEGMENT] : [AREA, SEGMENT, OLD_AREA, UNRELATED],
-    isLoading: false,
+vi.mock(import('@/src/hooks'), async (importOriginal) =>
+  (await import('@/src/hooks/use-modal-form-test-utils')).alwaysValidModalForm(
+    importOriginal,
+  ),
+)
+
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMessage: () => ({ error: mockError, success: vi.fn() }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/components/contexts/messaging'),
+        unknown
+      >
+    >),
   }),
-  useTagIntakeRequestMutation: () => [mockTag],
-  useUntagIntakeRequestMutation: () => [mockUntag],
-  useTagIntakeRequestByNameMutation: () => [mockTagByName],
-  useGetIntakeDeskQuery: () => ({
-    data: { id: 'd-1', allowsFreeTags: mockAllowsFreeTags },
-    isLoading: false,
+)
+
+vi.mock(
+  import('@/src/store/features/demand-management/demand-management-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useGetIntakeRequestTagCategoriesQuery: (args?: { deskId?: string }) => ({
+        // With the desk, what it offers; without, every category.
+        data: args?.deskId
+          ? [AREA, SEGMENT]
+          : [AREA, SEGMENT, OLD_AREA, UNRELATED],
+        isLoading: false,
+      }),
+      useTagIntakeRequestMutation: () => [mockTag],
+      useUntagIntakeRequestMutation: () => [mockUntag],
+      useTagIntakeRequestByNameMutation: () => [mockTagByName],
+      useGetIntakeDeskQuery: () => ({
+        data: { id: 'd-1', allowsFreeTags: mockAllowsFreeTags },
+        isLoading: false,
+      }),
+      useSearchIntakeRequestTagsQuery: () => ({
+        data: [
+          {
+            id: 't-followup',
+            name: 'follow up',
+            isFree: true,
+            isActive: true,
+            requestCount: 2,
+          },
+        ],
+        isLoading: false,
+      }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/demand-management/demand-management-api'),
+        unknown
+      >
+    >),
   }),
-  useSearchIntakeRequestTagsQuery: () => ({
-    data: [
-      {
-        id: 't-followup',
-        name: 'follow up',
-        isFree: true,
-        isActive: true,
-        requestCount: 2,
-      },
-    ],
-    isLoading: false,
-  }),
-}))
+)
 
 const renderForm = async () =>
   await act(async () =>
@@ -174,9 +199,10 @@ const save = async () => {
 
 describe('ManageIntakeRequestTagsForm', () => {
   beforeEach(() => {
-    mockTag.mockReset().mockResolvedValue({ data: undefined })
-    mockUntag.mockReset().mockResolvedValue({ data: undefined })
-    mockTagByName.mockReset().mockResolvedValue({ data: 't-new' })
+    mockError.mockClear()
+    mockTag.mockReset().mockReturnValue(succeeds(null))
+    mockUntag.mockReset().mockReturnValue(succeeds(null))
+    mockTagByName.mockReset().mockReturnValue(succeeds('t-new'))
     mockAllowsFreeTags = false
     mockError.mockReset()
     mockComplete.mockReset()
@@ -246,21 +272,58 @@ describe('ManageIntakeRequestTagsForm', () => {
     expect(mockUntag).not.toHaveBeenCalled()
   })
 
-  it('says how many changes were saved and closes when one fails part-way', async () => {
-    // Arrange
-    mockTag.mockResolvedValue({
-      error: { detail: 'This desk does not use that tag category.' },
-    })
-    await renderForm()
+  it.each([
+    [
+      'a 400 names its detail',
+      refused({
+        status: 400,
+        detail: 'This desk does not use that tag category.',
+      }),
+      'This desk does not use that tag category. 1 of 2 changes were saved — reopen Manage Tags to see the current tags.',
+    ],
+    [
+      'a 500 names the fallback',
+      refused({ status: 500, detail: 'NullReferenceException' }),
+      'An error occurred while updating the request tags. 1 of 2 changes were saved — reopen Manage Tags to see the current tags.',
+    ],
+  ])(
+    'says how many changes were saved and closes when one fails part-way: %s',
+    async (_, error, shown) => {
+      // Arrange — the removal goes first and succeeds; the tag that replaces it fails.
+      mockTag.mockReturnValue(fails(error))
+      await renderForm()
 
-    // Act
-    await selectOption('Segment', 'SMB')
-    await save()
+      // Act
+      await selectOption('Segment', 'SMB')
+      await save()
 
-    // Assert
-    expect(mockError).toHaveBeenCalledWith(
-      expect.stringContaining('1 of 2 changes were saved'),
-    )
-    expect(mockComplete).toHaveBeenCalled()
-  })
+      // Assert
+      await waitFor(() => expect(mockError).toHaveBeenCalledWith(shown))
+      expect(mockError).toHaveBeenCalledTimes(1)
+      expect(mockComplete).toHaveBeenCalled()
+    },
+  )
+
+  it.each(
+    failedSubmits(
+      'An error occurred while updating the tags. Please try again.',
+    ),
+  )(
+    'leaves a failure that saved nothing to the form: %s',
+    async (_, error, shown) => {
+      // Arrange — the first change, the removal, fails.
+      mockUntag.mockReturnValue(fails(error))
+      await renderForm()
+
+      // Act
+      await selectOption('Segment', 'SMB')
+      await save()
+
+      // Assert
+      await waitFor(() => expect(mockError).toHaveBeenCalledWith(shown))
+      expect(mockError).toHaveBeenCalledTimes(1)
+      expect(mockTag).not.toHaveBeenCalled()
+      expect(mockComplete).not.toHaveBeenCalled()
+    },
+  )
 })

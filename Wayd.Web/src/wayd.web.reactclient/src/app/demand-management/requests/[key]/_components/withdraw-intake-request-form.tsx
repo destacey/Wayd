@@ -4,7 +4,6 @@ import { useMessage } from '@/src/components/contexts/messaging'
 import { useModalForm } from '@/src/hooks'
 import { IntakeRequestDetailsDto } from '@/src/services/api/wayd.schemas'
 import { useWithdrawIntakeRequestMutation } from '@/src/store/features/demand-management/demand-management-api'
-import { toApiError, toFormErrors } from '@/src/utils'
 import { Form, Input, Modal, Typography } from 'antd'
 import { FC } from 'react'
 
@@ -36,26 +35,13 @@ const WithdrawIntakeRequestForm: FC<WithdrawIntakeRequestFormProps> = ({
 
   const { form, isOpen, isSaving, handleOk, handleCancel } =
     useModalForm<WithdrawFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          await withdraw({
-            requestId: request.summary.id,
-            note: values.note?.trim() || undefined,
-          }).unwrap()
-          messageApi.success('Request withdrawn.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ?? 'Failed to withdraw the request.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values) => {
+        await withdraw({
+          requestId: request.summary.id,
+          note: values.note?.trim() || undefined,
+        }).unwrap()
+        messageApi.success('Request withdrawn.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

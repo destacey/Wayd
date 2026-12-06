@@ -1,50 +1,71 @@
 import React from 'react'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 import { IntakeRequestDetailsDto } from '@/src/services/api/wayd.schemas'
 import AddIntakeRequestParticipantForm from './add-intake-request-participant-form'
-import type { UseModalFormOptions } from '@/src/hooks'
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: vi.fn(), success: vi.fn() }),
+const mockError = vi.fn()
+
+const mockHasPermissionClaim = vi.fn(() => true)
+
+// Only the permission check the hook makes; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...({
+    default: () => ({ hasPermissionClaim: mockHasPermissionClaim }),
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/components/contexts/auth'), unknown>
+  >),
 }))
 
-// Under jsdom, Form.useWatch does not refire after typing, so the real hook's validity never updates; as the
-// other form suites do, keep the form instance real and submit through validateFields.
-vi.mock(import('@/src/hooks'), async () => {
-  const { Form } = await vi.importActual<typeof import('antd')>('antd')
-  return {
-    useModalForm: <TValues,>({
-      onSubmit,
-      onComplete,
-    }: UseModalFormOptions<TValues>) => {
-      const [form] = Form.useForm<TValues>()
-      return {
-        form,
-        isOpen: true,
-        isValid: true,
-        isSaving: false,
-        handleOk: async () => {
-          if (await onSubmit(await form.validateFields(), form)) onComplete()
-        },
-        handleCancel: vi.fn(),
-      }
-    },
-  }
-})
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMessage: () => ({ error: mockError, success: vi.fn() }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/components/contexts/messaging'),
+        unknown
+      >
+    >),
+  }),
+)
+
+vi.mock(import('@/src/hooks'), async (importOriginal) =>
+  (await import('@/src/hooks/use-modal-form-test-utils')).alwaysValidModalForm(
+    importOriginal,
+  ),
+)
 
 const mockAdd = vi.fn()
-vi.mock('@/src/store/features/demand-management/demand-management-api', () => ({
-  useAddIntakeRequestParticipantMutation: () => [mockAdd],
-  useGetIntakeEmployeeOptionsQuery: () => ({
-    data: [
-      { id: 'e-1', key: 1, name: 'Avery Requester' },
-      { id: 'e-2', key: 2, name: 'Blake Submitter' },
-      { id: 'e-3', key: 3, name: 'Casey Participant' },
-      { id: 'e-4', key: 4, name: 'Drew Newcomer' },
-    ],
+vi.mock(
+  import('@/src/store/features/demand-management/demand-management-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useAddIntakeRequestParticipantMutation: () => [mockAdd],
+      useGetIntakeEmployeeOptionsQuery: () => ({
+        data: [
+          { id: 'e-1', key: 1, name: 'Avery Requester' },
+          { id: 'e-2', key: 2, name: 'Blake Submitter' },
+          { id: 'e-3', key: 3, name: 'Casey Participant' },
+          { id: 'e-4', key: 4, name: 'Drew Newcomer' },
+        ],
+      }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/demand-management/demand-management-api'),
+        unknown
+      >
+    >),
   }),
-}))
+)
 
 const request = {
   summary: {
@@ -75,6 +96,7 @@ const openPicker = async () => {
 describe('AddIntakeRequestParticipantForm', () => {
   beforeEach(() => {
     mockAdd.mockReset()
+    mockError.mockClear()
   })
 
   it('offers only people who are not already on the request', async () => {
@@ -125,4 +147,66 @@ describe('AddIntakeRequestParticipantForm', () => {
     })
     expect(onFormComplete).toHaveBeenCalled()
   })
+
+  it('marks the field a 422 names', async () => {
+    // Arrange
+    mockAdd.mockReturnValue({
+      unwrap: () =>
+        Promise.reject(
+          refused({
+            status: 422,
+            errors: { EmployeeId: ['That person cannot see this request.'] },
+          }),
+        ),
+    })
+    await act(async () =>
+      render(
+        <AddIntakeRequestParticipantForm
+          request={request}
+          onFormComplete={vi.fn()}
+          onFormCancel={vi.fn()}
+        />,
+      ),
+    )
+    await openPicker()
+    await userEvent.click(screen.getByTitle('Drew Newcomer'))
+
+    // Act
+    await act(async () => {
+      await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+    })
+
+    // Assert
+    expect(
+      await screen.findByText('That person cannot see this request.'),
+    ).toBeInTheDocument()
+  })
+
+  it.each(failedSubmits('Failed to add the participant.'))(
+    'stays open when the save fails: %s',
+    async (_, error, shown) => {
+      // Arrange
+      mockAdd.mockReturnValue({ unwrap: () => Promise.reject(error) })
+      await act(async () =>
+        render(
+          <AddIntakeRequestParticipantForm
+            request={request}
+            onFormComplete={vi.fn()}
+            onFormCancel={vi.fn()}
+          />,
+        ),
+      )
+      await openPicker()
+      await userEvent.click(screen.getByTitle('Drew Newcomer'))
+
+      // Act
+      await act(async () => {
+        await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+      })
+
+      // Assert
+      await waitFor(() => expect(mockError).toHaveBeenCalledWith(shown))
+      expect(mockError).toHaveBeenCalledTimes(1)
+    },
+  )
 })

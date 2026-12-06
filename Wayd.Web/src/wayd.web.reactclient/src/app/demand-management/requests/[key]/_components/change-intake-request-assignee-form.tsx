@@ -8,7 +8,6 @@ import {
   useChangeIntakeRequestAssigneeMutation,
   useGetIntakeDeskQuery,
 } from '@/src/store/features/demand-management/demand-management-api'
-import { toApiError } from '@/src/utils'
 import { Button, ConfigProvider, Form, Grid, Modal, Typography } from 'antd'
 import { FC } from 'react'
 import { deskPhrase } from '../../../_components/desk-status'
@@ -54,21 +53,14 @@ const ChangeIntakeRequestAssigneeForm: FC<
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<AssigneeFormValues>({
       onSubmit: async (values) => {
-        try {
-          await changeAssignee({
-            requestId: summary.id,
-            assigneeId: values.assigneeId || undefined,
-          }).unwrap()
-          messageApi.success(
-            values.assigneeId ? 'Request assigned.' : 'Request unassigned.',
-          )
-          return true
-        } catch (error) {
-          messageApi.error(
-            toApiError(error).detail ?? 'Failed to change the assignee.',
-          )
-          return false
-        }
+        await changeAssignee({
+          requestId: summary.id,
+          assigneeId: values.assigneeId || undefined,
+        }).unwrap()
+        messageApi.success(
+          values.assigneeId ? 'Request assigned.' : 'Request unassigned.',
+        )
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

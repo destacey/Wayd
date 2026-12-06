@@ -6,7 +6,7 @@ import {
   useChangeIntakeRequestStatusMutation,
   useGetIntakeRequestStatusOptionsQuery,
 } from '@/src/store/features/demand-management/demand-management-api'
-import { toApiError } from '@/src/utils'
+import { formErrorFeedback } from '@/src/utils'
 import { DownOutlined } from '@ant-design/icons'
 import { Button, Dropdown } from 'antd'
 import { FC, useState } from 'react'
@@ -58,8 +58,11 @@ const MoveIntakeRequestButton: FC<MoveIntakeRequestButtonProps> = ({
       await changeStatus({ requestId: request.summary.id, statusId }).unwrap()
       messageApi.success(`Moved to ${option.name}.`)
     } catch (error) {
+      // A click has no field to mark, so a 422 shows its own messages.
       messageApi.error(
-        toApiError(error).detail ?? 'Failed to change the status.',
+        formErrorFeedback(error, 'Failed to change the status.', {
+          fieldNames: [],
+        }).message,
       )
     }
   }

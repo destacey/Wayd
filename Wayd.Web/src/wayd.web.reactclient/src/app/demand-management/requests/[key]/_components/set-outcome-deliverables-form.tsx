@@ -4,7 +4,7 @@ import { useMessage } from '@/src/components/contexts/messaging'
 import { useModalForm } from '@/src/hooks'
 import { IntakeRequestOutcomeDto } from '@/src/services/api/wayd.schemas'
 import { useSetIntakeRequestOutcomeDeliverablesMutation } from '@/src/store/features/demand-management/demand-management-api'
-import { toApiError, toFormErrors } from '@/src/utils'
+import { apiErrorMessage, toApiResponseError } from '@/src/utils'
 import { Form, Modal, Typography } from 'antd'
 import { FC } from 'react'
 import OutcomeDeliverablesSelect from './outcome-deliverables-select'
@@ -44,7 +44,7 @@ const SetOutcomeDeliverablesForm: FC<SetOutcomeDeliverablesFormProps> = ({
 
   const { form, isOpen, isSaving, handleOk, handleCancel } =
     useModalForm<SetOutcomeDeliverablesFormValues>({
-      onSubmit: async (values, form) => {
+      onSubmit: async (values) => {
         try {
           await setDeliverables({
             requestId,
@@ -55,24 +55,16 @@ const SetOutcomeDeliverablesForm: FC<SetOutcomeDeliverablesFormProps> = ({
           messageApi.success('Deliverables updated.')
           return true
         } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 409) {
-            // Another change landed first; the request reloads, and closing lets the agent start from it.
-            messageApi.error(
-              apiError.detail ??
-                'The deliverables changed since you opened this. Open it again to see them.',
-            )
-            return true
-          }
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ?? 'Failed to update the deliverables.',
-            )
-          }
-          return false
+          // Another change landed first; the request reloads, and closing lets the agent start from it rather
+          // than resend a mapping the server has already refused. Anything else is the hook's.
+          if (toApiResponseError(error)?.status !== 409) throw error
+          messageApi.error(
+            apiErrorMessage(
+              error,
+              'The deliverables changed since you opened this. Open it again to see them.',
+            ),
+          )
+          return true
         }
       },
       onComplete: onFormComplete,

@@ -7,7 +7,7 @@ import {
   IntakeRequestSubstanceDto,
 } from '@/src/services/api/wayd.schemas'
 import { useRemoveIntakeRequestParticipantMutation } from '@/src/store/features/demand-management/demand-management-api'
-import { toApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 import { Button, Flex, Popconfirm, Tag, Typography } from 'antd'
 import dayjs from 'dayjs'
 import { FC } from 'react'
@@ -75,8 +75,9 @@ const IntakeRequestParticipants: FC<IntakeRequestParticipantsProps> = ({
       }).unwrap()
       messageApi.success('Participant removed.')
     } catch (error) {
-      const apiError = toApiError(error)
-      messageApi.error(apiError.detail ?? 'Failed to remove the participant.')
+      messageApi.error(
+        apiErrorMessage(error, 'Failed to remove the participant.'),
+      )
     }
   }
 

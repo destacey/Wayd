@@ -1,6 +1,10 @@
 import React from 'react'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 import type { FormInstance } from 'antd'
 import {
   IntakeRequestDetailsDto,
@@ -9,48 +13,64 @@ import {
   NeedByBasisFamily,
 } from '@/src/services/api/wayd.schemas'
 import EditIntakeRequestForm from './edit-intake-request-form'
-import type { UseModalFormOptions } from '@/src/hooks'
 import { asCalendarDate } from '@/src/utils/calendar-date'
 
-// The markdown renderer and editor have their own suites; plain stand-ins keep this one on the form.
-vi.mock('@/src/components/common/markdown', () => ({
-  MarkdownEditor: ({ value }: { value?: string }) => (
-    <textarea aria-label="markdown" readOnly value={value ?? ''} />
-  ),
+const mockError = vi.fn()
+
+const mockHasPermissionClaim = vi.fn(() => true)
+
+// Only the permission check the hook makes; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...({
+    default: () => ({ hasPermissionClaim: mockHasPermissionClaim }),
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/components/contexts/auth'), unknown>
+  >),
 }))
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: vi.fn(), success: vi.fn() }),
+// The markdown renderer and editor have their own suites; plain stand-ins keep this one on the form.
+vi.mock(import('@/src/components/common/markdown'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...({
+    MarkdownEditor: ({ value }: { value?: string }) => (
+      <textarea aria-label="markdown" readOnly value={value ?? ''} />
+    ),
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/components/common/markdown'), unknown>
+  >),
 }))
+
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMessage: () => ({ error: mockError, success: vi.fn() }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/components/contexts/messaging'),
+        unknown
+      >
+    >),
+  }),
+)
 
 const formHolder: { current?: FormInstance } = {}
 
-// Under jsdom, Form.useWatch does not refire after typing, so the real hook's validity never updates; as the
-// other form suites do, keep the form instance real and submit through validateFields, which, like the real hook,
-// returns only the fields that are mounted.
-vi.mock(import('@/src/hooks'), async () => {
-  const { Form } = await vi.importActual<typeof import('antd')>('antd')
-  const { useEffect } = await vi.importActual<typeof import('react')>('react')
+// The real hook, valid from the start; the form instance is kept so a test can set a value no control here
+// reaches under jsdom.
+vi.mock(import('@/src/hooks'), async (importOriginal) => {
+  const hooks = await (
+    await import('@/src/hooks/use-modal-form-test-utils')
+  ).alwaysValidModalForm(importOriginal)
   return {
-    useModalForm: <TValues,>({
-      onSubmit,
-      onComplete,
-    }: UseModalFormOptions<TValues>) => {
-      const [form] = Form.useForm<TValues>()
-      useEffect(() => {
-        formHolder.current = form
-      }, [form])
-      return {
-        form,
-        isOpen: true,
-        isValid: true,
-        isSaving: false,
-        handleOk: async () => {
-          if (await onSubmit(await form.validateFields(), form)) onComplete()
-        },
-        handleCancel: vi.fn(),
-      }
-    },
+    ...hooks,
+    useModalForm: ((options) => {
+      const result = hooks.useModalForm(options)
+      formHolder.current = result.form as FormInstance
+      return result
+    }) as typeof hooks.useModalForm,
   }
 })
 
@@ -65,32 +85,43 @@ let mockDeskChannels: {
 // Every channel, archived ones included; undefined while it loads.
 let mockAllChannels:
   { id: string; name: string; order: number; isActive: boolean }[] | undefined
-vi.mock('@/src/store/features/demand-management/demand-management-api', () => ({
-  useUpdateIntakeRequestMutation: () => [mockUpdate],
-  useGetNeedByBasesQuery: () => ({
-    data: [
-      {
-        id: 4,
-        code: 'Commitment',
-        name: 'Commitment',
-        description: 'A commitment someone here made.',
-        order: 4,
-        family: 'ChosenByUs',
-        recordsCommitment: true,
-      },
-    ],
+vi.mock(
+  import('@/src/store/features/demand-management/demand-management-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useUpdateIntakeRequestMutation: () => [mockUpdate],
+      useGetNeedByBasesQuery: () => ({
+        data: [
+          {
+            id: 4,
+            code: 'Commitment',
+            name: 'Commitment',
+            description: 'A commitment someone here made.',
+            order: 4,
+            family: 'ChosenByUs',
+            recordsCommitment: true,
+          },
+        ],
+      }),
+      useGetNeedByBasisFamiliesQuery: () => ({
+        data: [{ id: 2, code: 'ChosenByUs', name: 'We chose it', order: 2 }],
+      }),
+      // Active employees only; the committer below has left.
+      useGetIntakeEmployeeOptionsQuery: () => ({
+        data: [{ id: 'e-1', key: 1, name: 'Avery Example' }],
+      }),
+      useGetIntakeChannelsQuery: (args?: { deskId?: string }) => ({
+        data: args?.deskId ? mockDeskChannels : mockAllChannels,
+      }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/demand-management/demand-management-api'),
+        unknown
+      >
+    >),
   }),
-  useGetNeedByBasisFamiliesQuery: () => ({
-    data: [{ id: 2, code: 'ChosenByUs', name: 'We chose it', order: 2 }],
-  }),
-  // Active employees only; the committer below has left.
-  useGetIntakeEmployeeOptionsQuery: () => ({
-    data: [{ id: 'e-1', key: 1, name: 'Avery Example' }],
-  }),
-  useGetIntakeChannelsQuery: (args?: { deskId?: string }) => ({
-    data: args?.deskId ? mockDeskChannels : mockAllChannels,
-  }),
-}))
+)
 
 const request = {
   summary: {
@@ -137,6 +168,7 @@ const renderForm = async (r: IntakeRequestDetailsDto = request) =>
 describe('EditIntakeRequestForm', () => {
   beforeEach(() => {
     mockUpdate.mockReset()
+    mockError.mockClear()
     mockDeskChannels = [
       { id: 'c-1', name: 'Security', order: 1, isActive: true },
     ]
@@ -188,10 +220,12 @@ describe('EditIntakeRequestForm', () => {
     // Arrange
     mockUpdate.mockReturnValue({
       unwrap: () =>
-        Promise.reject({
-          status: 422,
-          errors: { 'NeedBy.Reference': ['Reference is too long.'] },
-        }),
+        Promise.reject(
+          refused({
+            status: 422,
+            errors: { 'NeedBy.Reference': ['Reference is too long.'] },
+          }),
+        ),
     })
     await renderForm()
 
@@ -293,4 +327,22 @@ describe('EditIntakeRequestForm', () => {
       errorFields: [{ name: ['channelId'], errors: ['Choose a channel.'] }],
     })
   })
+
+  it.each(failedSubmits('Failed to update the request.'))(
+    'stays open when the save fails: %s',
+    async (_, error, shown) => {
+      // Arrange
+      mockUpdate.mockReturnValue({ unwrap: () => Promise.reject(error) })
+      await renderForm()
+
+      // Act
+      await act(async () => {
+        await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+      })
+
+      // Assert
+      await waitFor(() => expect(mockError).toHaveBeenCalledWith(shown))
+      expect(mockError).toHaveBeenCalledTimes(1)
+    },
+  )
 })

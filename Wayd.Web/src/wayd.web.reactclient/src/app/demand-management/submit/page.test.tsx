@@ -77,13 +77,21 @@ const desk = (id: string, name: string, description: string) => ({
   ],
 })
 
-let mockDesks: any[] = []
+let mockDesks: any[] | undefined = []
+let mockDesksQuery: { error?: unknown; isFetching?: boolean } = {}
+const mockRefetchDesks = vi.fn()
 // The channels the chosen desk offers.
 let mockChannels: any[] = []
 const mockCreate = vi.fn()
 
 vi.mock('@/src/store/features/demand-management/demand-management-api', () => ({
-  useGetIntakeDesksQuery: () => ({ data: mockDesks, isLoading: false }),
+  useGetIntakeDesksQuery: () => ({
+    data: mockDesks,
+    isLoading: false,
+    isFetching: false,
+    ...mockDesksQuery,
+    refetch: mockRefetchDesks,
+  }),
   useGetIntakeChannelsQuery: () => ({ data: mockChannels }),
   useGetIntakeEmployeeOptionsQuery: () => ({
     data: [
@@ -117,6 +125,8 @@ describe('SubmitIntakeRequestPage', () => {
   beforeEach(() => {
     mockEmployeeId = 'e-1'
     mockDesks = []
+    mockDesksQuery = {}
+    mockRefetchDesks.mockClear()
     mockChannels = [{ id: 'c-1', name: 'Security', order: 1, isActive: true }]
     mockCreate.mockReset()
     mockPush.mockReset()
@@ -502,4 +512,36 @@ describe('SubmitIntakeRequestPage', () => {
       expect(mockPush).not.toHaveBeenCalled()
     },
   )
+
+  it('offers a retry, rather than saying no desk is open, when the desks fail to load', async () => {
+    // Arrange
+    mockDesks = undefined
+    mockDesksQuery = { error: refused({ status: 500 }) }
+    await renderPage()
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    // Assert
+    expect(screen.getByText('Failed to load the desks')).toBeInTheDocument()
+    expect(
+      screen.queryByText('No desk is taking requests right now.'),
+    ).toBeNull()
+    expect(mockRefetchDesks).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the skeleton, not the error, while a retry of the desks runs', async () => {
+    // Arrange
+    mockDesks = undefined
+    mockDesksQuery = { error: refused({ status: 500 }), isFetching: true }
+
+    // Act
+    await renderPage()
+
+    // Assert
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+    expect(
+      screen.queryByText('No desk is taking requests right now.'),
+    ).toBeNull()
+  })
 })

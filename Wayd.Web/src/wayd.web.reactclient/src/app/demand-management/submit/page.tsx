@@ -27,6 +27,7 @@ import {
   Flex,
   Form,
   Grid,
+  Result,
   Skeleton,
   Steps,
   Tag,
@@ -149,7 +150,13 @@ const SubmitIntakeRequestPage: FC = () => {
   const [createRequest] = useCreateIntakeRequestMutation()
 
   const { employeeId, hasLinkedEmployee } = useLinkedEmployee()
-  const { data: desks, isLoading: desksLoading } = useGetIntakeDesksQuery({
+  const {
+    data: desks,
+    isLoading: desksLoading,
+    isFetching: desksFetching,
+    error: desksError,
+    refetch: refetchDesks,
+  } = useGetIntakeDesksQuery({
     submittableOnly: true,
   })
   const { data: employees } = useGetIntakeEmployeeOptionsQuery()
@@ -243,6 +250,22 @@ const SubmitIntakeRequestPage: FC = () => {
       )
     }
     if (desksLoading) return <Skeleton active paragraph={{ rows: 6 }} />
+    // Before the empty check: a failed load would otherwise say no desk is taking requests.
+    if (desksError && !desks) {
+      if (desksFetching) return <Skeleton active paragraph={{ rows: 6 }} />
+      return (
+        <Result
+          status="error"
+          title="Failed to load the desks"
+          subTitle="Something went wrong fetching the desks taking requests."
+          extra={
+            <Button type="primary" onClick={() => refetchDesks()}>
+              Retry
+            </Button>
+          }
+        />
+      )
+    }
     if (!desks?.length) {
       return (
         <Alert

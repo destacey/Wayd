@@ -1,10 +1,7 @@
 import React from 'react'
 import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import {
-  failedSubmits,
-  refused,
-} from '@/src/services/api-response-error-test-utils'
+import { failedSubmits } from '@/src/services/api-response-error-test-utils'
 import {
   IntakeRequestDetailsDto,
   IntakeRequestSubstanceDto,

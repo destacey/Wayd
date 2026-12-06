@@ -40,6 +40,7 @@ import { use, useMemo, useState } from 'react'
 import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
 import { MarkdownEditor, MarkdownRenderer } from '@/src/components/common/markdown'
 import { EmployeeSelect } from '@/src/components/common/organizations'
+import { withCurrentOptions } from '@/src/app/product-management/incidents/_components/with-current-options'
 import IncidentDiscussion from '@/src/app/product-management/incidents/_components/incident-discussion'
 import IncidentStatusStepper from '@/src/app/product-management/incidents/_components/incident-status-stepper'
 import IncidentWorkItemsSection from '@/src/app/product-management/incidents/_components/incident-work-items-section'
@@ -157,20 +158,34 @@ const IncidentDetailsPage = (props: { params: Promise<{ key: string }> }) => {
   }
 
   const selectedSet = severitySets?.find((set) => set.isSelected)
-  const severityOptions = (selectedSet?.levels ?? [])
-    .map((level) => ({ value: level.id, label: level.name }))
-    .sort((a, b) => caseInsensitiveCompare(a.label, b.label))
-  const productOptions = (products ?? [])
-    .map((product) => ({ value: product.id, label: product.name }))
-    .sort((a, b) => caseInsensitiveCompare(a.label, b.label))
-  const releaseOptions = (releases ?? [])
-    .map((release) => ({
+  // Each edit select also offers what the incident holds now, which its list may not have yet, or ever.
+  const severityOptions = withCurrentOptions(
+    (selectedSet?.levels ?? []).map((level) => ({
+      value: level.id,
+      label: level.name,
+    })),
+    [incident.severityLevel],
+  ).sort((a, b) => caseInsensitiveCompare(a.label, b.label))
+  const productOptions = withCurrentOptions(
+    (products ?? []).map((product) => ({
+      value: product.id,
+      label: product.name,
+    })),
+    incident.products,
+  ).sort((a, b) => caseInsensitiveCompare(a.label, b.label))
+  const releaseOptions = withCurrentOptions(
+    (releases ?? []).map((release) => ({
       value: release.id,
       label: release.name
         ? `${release.version} — ${release.name}`
         : release.version,
-    }))
-    .sort((a, b) => caseInsensitiveCompare(a.label, b.label))
+    })),
+    incident.releases,
+  ).sort((a, b) => caseInsensitiveCompare(a.label, b.label))
+  const editEmployeeOptions = withCurrentOptions(employeeOptions, [
+    incident.reportedBy,
+    incident.commander,
+  ])
 
   const startEditing = () => {
     form.setFieldsValue({
@@ -540,10 +555,10 @@ const IncidentDetailsPage = (props: { params: Promise<{ key: string }> }) => {
                       { required: true, message: 'Who reported it is required.' },
                     ]}
                   >
-                    <EmployeeSelect employees={employeeOptions} />
+                    <EmployeeSelect employees={editEmployeeOptions} />
                   </Form.Item>
                   <Form.Item name="commanderEmployeeId" label="Commander">
-                    <EmployeeSelect employees={employeeOptions} />
+                    <EmployeeSelect employees={editEmployeeOptions} />
                   </Form.Item>
                 </Form>
               </div>

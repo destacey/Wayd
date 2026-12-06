@@ -1,5 +1,5 @@
 import { ComponentType, Suspense, act } from 'react'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App, Modal } from 'antd'
 import { notFound } from 'next/navigation'
@@ -322,6 +322,21 @@ describe('IncidentDetailsPage editing', () => {
     await userEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0])
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   }
+
+  it('names what the incident holds before the lists that offer it arrive', async () => {
+    // Arrange — every list is empty here, as on a first render.
+    await renderPage()
+
+    // Act
+    await userEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0])
+
+    // Assert
+    const form = document.querySelector('form') as HTMLElement
+    for (const name of ['Riley Reporter', 'Addison Waldow', 'High']) {
+      expect(within(form).getByTitle(name)).toBeInTheDocument()
+    }
+    expect(within(form).queryByText(incident.reportedBy.id)).toBeNull()
+  })
 
   it('leaves the reload to the save it made', async () => {
     // Arrange / Act

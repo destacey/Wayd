@@ -8,6 +8,7 @@ import {
 } from '@/src/services/api/wayd.schemas'
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
+import { fromApi } from '../from-api'
 import dayjs from 'dayjs'
 import { toInstant } from '@/src/utils/instant'
 
@@ -31,55 +32,51 @@ export const deliveryOverviewApi = apiSlice.injectEndpoints({
      * Version activity over one window, for a product subtree or the whole catalog.
      *
      * Tagged against versions rather than deployments: this measures what was cut and shipped, so
-     * recording a deployment cannot move it.
+     * recording a deployment cannot move it. Also against the product lists: it has a row, by name,
+     * for every product in the catalog subtree, so creating, deleting, renaming or moving one changes it.
      */
     getDeliveryOverview: builder.query<
       DeliveryOverviewDto,
       GetDeliveryOverviewRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await deliveryOverviewGetDeliveryOverview({
+      queryFn: (request) =>
+        fromApi(() =>
+          deliveryOverviewGetDeliveryOverview({
             // Local midnight, not `new Date('YYYY-MM-DD')`, which is UTC midnight and so the previous
             // day anywhere west of Greenwich.
             from: toInstant(dayjs(request.from)),
             to: toInstant(dayjs(request.to)),
             productId: request.productId,
             timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      providesTags: () => [{ type: QueryTags.Version, id: 'LIST' }],
+          }),
+        ),
+      providesTags: () => [
+        { type: QueryTags.Version, id: 'LIST' },
+        { type: QueryTags.Product, id: 'LIST' },
+      ],
     }),
 
     /**
      * What has happened to versions and packages lately.
      *
-     * Tagged against versions and packages both, since either changing reorders the feed.
+     * Tagged against versions and packages both, since either changing reorders the feed, and against
+     * the product lists, since each event names its product.
      */
     getRecentDeliveryEvents: builder.query<
       RecentDeliveryEventDto[],
       { take?: number; productId?: string } | undefined
     >({
-      queryFn: async (request = {}) => {
-        try {
-          const data = await deliveryOverviewGetRecentDeliveryEvents({
+      queryFn: (request = {}) =>
+        fromApi(() =>
+          deliveryOverviewGetRecentDeliveryEvents({
             take: request.take,
             productId: request.productId,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: () => [
         { type: QueryTags.Version, id: 'LIST' },
         { type: QueryTags.ReleasePackage, id: 'LIST' },
+        { type: QueryTags.Product, id: 'LIST' },
       ],
     }),
   }),

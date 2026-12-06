@@ -8,7 +8,6 @@ import {
   IncidentWorkflowAction,
 } from '@/src/services/api/wayd.schemas'
 import { useApplyIncidentWorkflowActionMutation } from '@/src/store/features/product-management/incidents-api'
-import { toApiError, toFormErrors } from '@/src/utils'
 import { Form, Input, Modal } from 'antd'
 
 const { Item } = Form
@@ -34,34 +33,20 @@ const CancelIncidentForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<CancelIncidentFormValues>({
-      onSubmit: async (values: CancelIncidentFormValues, form) => {
-        try {
-          const request: ApplyIncidentWorkflowActionRequest = {
-            action: IncidentWorkflowAction.Cancel,
-            reason: values.reason,
-          }
-
-          const response = await applyAction({
-            id: incident.id,
-            idOrKey: String(incident.key),
-            request,
-          })
-          if (response.error) throw response.error
-
-          messageApi.success('Incident canceled.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ?? 'Could not cancel this incident.',
-            )
-          }
-          return false
+      onSubmit: async (values: CancelIncidentFormValues) => {
+        const request: ApplyIncidentWorkflowActionRequest = {
+          action: IncidentWorkflowAction.Cancel,
+          reason: values.reason,
         }
+
+        await applyAction({
+          id: incident.id,
+          idOrKey: String(incident.key),
+          request,
+        }).unwrap()
+
+        messageApi.success('Incident canceled.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

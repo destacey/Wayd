@@ -11,7 +11,6 @@ import { useGetIncidentSeveritySetsQuery } from '@/src/store/features/product-ma
 import { useCreateIncidentMutation } from '@/src/store/features/product-management/incidents-api'
 import { useGetEmployeesQuery } from '@/src/store/features/organizations/employee-api'
 import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
-import { toApiError, toFormErrors } from '@/src/utils'
 import { DatePicker, Form, Input, Modal, Select } from 'antd'
 import { Dayjs } from 'dayjs'
 import { useRouter } from 'next/navigation'
@@ -78,49 +77,34 @@ export function CreateIncidentForm({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<CreateIncidentFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          const request: CreateIncidentRequest = {
-            title: values.title,
-            symptoms: values.symptoms,
-            remediation: values.remediation,
-            rootCause: values.rootCause,
-            severityLevelId: values.severityLevelId,
-            noticedAt: values.noticedAt
-              ? toInstant(values.noticedAt)
-              : undefined,
-            startedAt: values.startedAt
-              ? toInstant(values.startedAt)
-              : undefined,
-            recoveredAt: values.recoveredAt
-              ? toInstant(values.recoveredAt)
-              : undefined,
-            productIds: values.productIds ?? [],
-            releaseIds: values.releaseIds ?? [],
-            reportedByEmployeeId: values.reportedByEmployeeId,
-            commanderEmployeeId: values.commanderEmployeeId,
-          }
-          const response = await createIncident(request)
-          if (response.error) throw response.error
-
-          messageApi.success(
-            `Incident opened. Incident key: ${response.data!.key}`,
-          )
-          router.push(`/product-management/incidents/${response.data!.key}`)
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while opening the incident. Please try again.',
-            )
-          }
-          return false
+      onSubmit: async (values) => {
+        const request: CreateIncidentRequest = {
+          title: values.title,
+          symptoms: values.symptoms,
+          remediation: values.remediation,
+          rootCause: values.rootCause,
+          severityLevelId: values.severityLevelId,
+          noticedAt: values.noticedAt
+            ? toInstant(values.noticedAt)
+            : undefined,
+          startedAt: values.startedAt
+            ? toInstant(values.startedAt)
+            : undefined,
+          recoveredAt: values.recoveredAt
+            ? toInstant(values.recoveredAt)
+            : undefined,
+          productIds: values.productIds ?? [],
+          releaseIds: values.releaseIds ?? [],
+          reportedByEmployeeId: values.reportedByEmployeeId,
+          commanderEmployeeId: values.commanderEmployeeId,
         }
+        const created = await createIncident(request).unwrap()
+
+        messageApi.success(
+          `Incident opened. Incident key: ${created.key}`,
+        )
+        router.push(`/product-management/incidents/${created.key}`)
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

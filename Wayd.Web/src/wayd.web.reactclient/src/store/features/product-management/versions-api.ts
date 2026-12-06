@@ -34,6 +34,7 @@ import {
   StatusCategory,
 } from '@/src/services/api/wayd.schemas'
 import { QueryTags } from '../query-tags'
+import { fromApi, unlessRefused } from '../from-api'
 
 export interface GetVersionsRequest {
   productId?: string
@@ -57,7 +58,14 @@ export const versionTags = (id: string, cacheKey: number) => [
   { type: QueryTags.Version, id },
   { type: QueryTags.StatusHistory, id },
   { type: QueryTags.StatusHistory, id: String(cacheKey) },
+  { type: QueryTags.ActivityLog, id },
 ]
+
+/**
+ * Every release: a release lists each version it carries with the version's released date, and cannot
+ * name which releases carry this one.
+ */
+const releasedDateTags = [QueryTags.Release]
 
 /**
  * Tags a date correction invalidates for one version: the record, and the lifecycle actions its
@@ -70,6 +78,8 @@ export const correctedVersionDatesTags = (id: string, cacheKey: number) => [
   { type: QueryTags.Version, id },
   { type: QueryTags.WorkflowActions, id },
   { type: QueryTags.WorkflowActions, id: String(cacheKey) },
+  { type: QueryTags.ActivityLog, id },
+  ...releasedDateTags,
 ]
 
 export const versionsApi = apiSlice.injectEndpoints({
@@ -83,44 +93,26 @@ export const versionsApi = apiSlice.injectEndpoints({
      * broader filter: every package carrying *any* version of a product.)
      */
     getVersions: builder.query<VersionDto[], GetVersionsRequest | undefined>({
-      queryFn: async (request = {}) => {
-        try {
-          const data = await versionsGetVersions({
+      queryFn: (request = {}) =>
+        fromApi(() =>
+          versionsGetVersions({
             productId: request.productId,
             statusCategory: request.statusCategory,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: () => [{ type: QueryTags.Version, id: 'LIST' }],
     }),
     getVersion: builder.query<VersionDto, string>({
-      queryFn: async (id) => {
-        try {
-          const data = await versionsGetVersion(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (id) => fromApi(() => versionsGetVersion(id)),
+      // Tag by both the resolved id and the original arg (key). The detail page fetches by key, while
+      // every mutation names the version by id: without the id tag the page would never refetch.
       providesTags: (result, error, arg) => [
+        ...(result ? [{ type: QueryTags.Version, id: result.id }] : []),
         { type: QueryTags.Version, id: arg },
       ],
     }),
     getVersionStatusHistory: builder.query<StatusTransitionDto[], string>({
-      queryFn: async (id) => {
-        try {
-          const data = await versionsGetStatusHistory(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (id) => fromApi(() => versionsGetStatusHistory(id)),
       providesTags: (result, error, arg) => [
         { type: QueryTags.StatusHistory, id: arg },
       ],
@@ -130,15 +122,7 @@ export const versionsApi = apiSlice.injectEndpoints({
      * reassignment records a transition, which is what moves the version onto another workflow.
      */
     getVersionStatusWorkflow: builder.query<StatusWorkflowDetailsDto, string>({
-      queryFn: async (idOrKey) => {
-        try {
-          const data = await versionsGetStatusWorkflow(idOrKey)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (idOrKey) => fromApi(() => versionsGetStatusWorkflow(idOrKey)),
       providesTags: (result, error, arg) => [
         ...(result ? [{ type: QueryTags.StatusWorkflow, id: result.id }] : []),
         { type: QueryTags.StatusHistory, id: arg },
@@ -155,63 +139,39 @@ export const versionsApi = apiSlice.injectEndpoints({
       DeliveryWorkflowActionDto[],
       string
     >({
-      queryFn: async (idOrKey) => {
-        try {
-          const data = await versionsGetWorkflowActions(idOrKey)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (idOrKey) => fromApi(() => versionsGetWorkflowActions(idOrKey)),
       providesTags: (result, error, arg) => [
         { type: QueryTags.StatusHistory, id: arg },
         { type: QueryTags.WorkflowActions, id: arg },
       ],
     }),
     planVersion: builder.mutation<ObjectIdAndKey, PlanVersionRequest>({
-      queryFn: async (request) => {
-        try {
-          const data = await versionsPlan(request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [{ type: QueryTags.Version, id: 'LIST' }],
+      queryFn: (request) => fromApi(() => versionsPlan(request)),
+      invalidatesTags: unlessRefused([{ type: QueryTags.Version, id: 'LIST' }]),
     }),
     updateVersion: builder.mutation<
       void,
       { id: string; cacheKey: number; request: UpdateVersionRequest }
     >({
-      queryFn: async ({ id, request }) => {
-        try {
-          const data = await versionsUpdate(id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) =>
-        versionTags(arg.id, arg.cacheKey),
+      queryFn: ({ id, request }) => fromApi(() => versionsUpdate(id, request)),
+      // Releases, packages and deployments show the version's number, and cannot be named from here.
+      // Deployments carry the rollout with them.
+      invalidatesTags: unlessRefused((result, arg) => [
+        ...versionTags(arg.id, arg.cacheKey),
+        QueryTags.Release,
+        QueryTags.ReleasePackage,
+        QueryTags.Deployment,
+      ]),
     }),
     moveVersionTargetDate: builder.mutation<
       void,
       { id: string; cacheKey: number; request: MoveVersionTargetDateRequest }
     >({
-      queryFn: async ({ id, request }) => {
-        try {
-          const data = await versionsMoveTargetDate(id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) =>
+      queryFn: ({ id, request }) =>
+        fromApi(() => versionsMoveTargetDate(id, request)),
+      invalidatesTags: unlessRefused((result, arg) =>
         versionTags(arg.id, arg.cacheKey),
+      ),
     }),
     /**
      * Corrects recorded dates without moving the version's status.
@@ -222,65 +182,41 @@ export const versionsApi = apiSlice.injectEndpoints({
       void,
       { id: string; cacheKey: number; request: CorrectVersionDatesRequest }
     >({
-      queryFn: async ({ id, request }) => {
-        try {
-          const data = await versionsCorrectDates(id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) =>
+      queryFn: ({ id, request }) =>
+        fromApi(() => versionsCorrectDates(id, request)),
+      invalidatesTags: unlessRefused((result, arg) =>
         correctedVersionDatesTags(arg.id, arg.cacheKey),
+      ),
     }),
     cutVersion: builder.mutation<
       void,
       { id: string; cacheKey: number; request: CutVersionRequest }
     >({
-      queryFn: async ({ id, request }) => {
-        try {
-          const data = await versionsCut(id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) =>
+      queryFn: ({ id, request }) => fromApi(() => versionsCut(id, request)),
+      invalidatesTags: unlessRefused((result, arg) =>
         versionTags(arg.id, arg.cacheKey),
+      ),
     }),
     markVersionReleased: builder.mutation<
       void,
       { id: string; cacheKey: number; request: MarkVersionReleasedRequest }
     >({
-      queryFn: async ({ id, request }) => {
-        try {
-          const data = await versionsMarkReleased(id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) =>
-        versionTags(arg.id, arg.cacheKey),
+      queryFn: ({ id, request }) =>
+        fromApi(() => versionsMarkReleased(id, request)),
+      invalidatesTags: unlessRefused((result, arg) => [
+        ...versionTags(arg.id, arg.cacheKey),
+        ...releasedDateTags,
+      ]),
     }),
     withdrawVersion: builder.mutation<
       void,
       { id: string; cacheKey: number; request: WithdrawVersionRequest }
     >({
-      queryFn: async ({ id, request }) => {
-        try {
-          const data = await versionsWithdraw(id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) =>
+      queryFn: ({ id, request }) =>
+        fromApi(() => versionsWithdraw(id, request)),
+      invalidatesTags: unlessRefused((result, arg) =>
         versionTags(arg.id, arg.cacheKey),
+      ),
     }),
     /**
      * Deletes a version and every deployment of it, so the deployment list and the delivery measures
@@ -288,20 +224,14 @@ export const versionsApi = apiSlice.injectEndpoints({
      * page, still mounted until the redirect lands, and every one of those queries 404s.
      */
     deleteVersion: builder.mutation<void, string>({
-      queryFn: async (id) => {
-        try {
-          const data = await versionsDelete(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [
+      queryFn: (id) => fromApi(() => versionsDelete(id)),
+      // The environments too, whose deployment counts drop.
+      invalidatesTags: unlessRefused([
         { type: QueryTags.Version, id: 'LIST' },
         { type: QueryTags.Deployment, id: 'LIST' },
         { type: QueryTags.DeliveryMetrics, id: 'LIST' },
-      ],
+        { type: QueryTags.DeploymentEnvironment, id: 'LIST' },
+      ]),
     }),
     /**
      * Records that a version marked as shipped did not in fact ship.
@@ -313,35 +243,24 @@ export const versionsApi = apiSlice.injectEndpoints({
       void,
       { id: string; cacheKey: number; request: RevertVersionReleaseRequest }
     >({
-      queryFn: async ({ id, request }) => {
-        try {
-          const data = await versionsRevert(id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) =>
-        versionTags(arg.id, arg.cacheKey),
+      queryFn: ({ id, request }) => fromApi(() => versionsRevert(id, request)),
+      invalidatesTags: unlessRefused((result, arg) => [
+        ...versionTags(arg.id, arg.cacheKey),
+        ...releasedDateTags,
+      ]),
     }),
 
     getVersionActivities: builder.query<
       PagedResponseOfActivityLogDto,
       { idOrKey: string | number; page?: number; pageSize?: number }
     >({
-      queryFn: async ({ idOrKey, page, pageSize }) => {
-        try {
-          const data = await versionsGetActivities(String(idOrKey), {
+      queryFn: ({ idOrKey, page, pageSize }) =>
+        fromApi(() =>
+          versionsGetActivities(String(idOrKey), {
             page: page,
             pageSize: pageSize,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: (result, error, { idOrKey }) => [
         { type: QueryTags.ActivityLog, id: String(idOrKey) },
       ],

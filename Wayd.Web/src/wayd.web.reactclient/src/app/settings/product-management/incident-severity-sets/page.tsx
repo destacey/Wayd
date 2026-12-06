@@ -16,7 +16,7 @@ import {
   useGetIncidentSeveritySetsQuery,
   useSelectIncidentSeveritySetMutation,
 } from '@/src/store/features/product-management/incident-severity-sets-api'
-import { isApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 import { Button, Tag } from 'antd'
 import { useEffect, useState } from 'react'
 import {
@@ -33,6 +33,7 @@ const IncidentSeveritySetsPage = () => {
   const {
     data: sets,
     isLoading,
+    isFetching,
     error,
     refetch,
   } = useGetIncidentSeveritySetsQuery(true)
@@ -52,8 +53,7 @@ const IncidentSeveritySetsPage = () => {
   useEffect(() => {
     if (error) {
       messageApi.error(
-        (isApiError(error) ? error.detail : undefined) ??
-          'An error occurred while loading severity sets',
+        apiErrorMessage(error, 'An error occurred while loading severity sets'),
       )
     }
   }, [error, messageApi])
@@ -111,12 +111,10 @@ const IncidentSeveritySetsPage = () => {
                   .unwrap()
                   .then(() => {
                     messageApi.success('Severity set selected.')
-                    refetch()
                   })
                   .catch((err) => {
                     messageApi.error(
-                      (isApiError(err) ? err.detail : undefined) ??
-                        'Could not select severity set',
+                      apiErrorMessage(err, 'Could not select severity set'),
                     )
                   })
               }}
@@ -151,11 +149,8 @@ const IncidentSeveritySetsPage = () => {
             <IncidentSeveritySetPanel
               key={selectedSet.id}
               set={selectedSet}
-              onChanged={() => refetch()}
-              onDeleted={() => {
-                clear()
-                refetch()
-              }}
+              isCurrent={!isFetching && !error}
+              onDeleted={clear}
             />
           ) : null
         }
@@ -177,10 +172,7 @@ const IncidentSeveritySetsPage = () => {
       <CreateIncidentSeveritySetForm
         open={openCreate}
         onClose={() => setOpenCreate(false)}
-        onCreated={() => {
-          setOpenCreate(false)
-          refetch()
-        }}
+        onCreated={() => setOpenCreate(false)}
       />
     </div>
   )

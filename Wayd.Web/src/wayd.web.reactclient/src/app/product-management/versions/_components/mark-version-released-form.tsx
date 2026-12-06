@@ -8,7 +8,6 @@ import {
   VersionDto,
 } from '@/src/services/api/wayd.schemas'
 import { useMarkVersionReleasedMutation } from '@/src/store/features/product-management/versions-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { DatePicker, Form, Modal } from 'antd'
 import dayjs, { Dayjs } from 'dayjs'
 
@@ -42,35 +41,20 @@ const MarkVersionReleasedForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<MarkVersionReleasedFormValues>({
-      onSubmit: async (values: MarkVersionReleasedFormValues, form) => {
-        try {
-          const request = {
-            id: version.id,
-            releasedAt: toInstant(values.releasedAt),
-          } as MarkVersionReleasedRequest
+      onSubmit: async (values: MarkVersionReleasedFormValues) => {
+        const request = {
+          id: version.id,
+          releasedAt: toInstant(values.releasedAt),
+        } as MarkVersionReleasedRequest
 
-          const response = await markReleased({
-            id: version.id,
-            cacheKey: version.key,
-            request,
-          })
-          if (response.error) throw response.error
+        await markReleased({
+          id: version.id,
+          cacheKey: version.key,
+          request,
+        }).unwrap()
 
-          messageApi.success('Version marked as released.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while releasing. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Version marked as released.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

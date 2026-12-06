@@ -9,7 +9,6 @@ import {
 import { useSetReleaseContentsMutation } from '@/src/store/features/product-management/releases-api'
 import { useGetReleasePackagesQuery } from '@/src/store/features/product-management/release-packages-api'
 import { useGetVersionsQuery } from '@/src/store/features/product-management/versions-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Alert, Form, Modal } from 'antd'
 import ContentsEditor, { type ContentsDraft } from './contents-editor'
 
@@ -52,40 +51,30 @@ const SetReleaseContentsForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<SetReleaseContentsFormValues>({
-      onSubmit: async (values: SetReleaseContentsFormValues, form) => {
-        try {
-          const request = {
-            versionIds: values.contents?.versionIds ?? [],
-            packageIds: values.contents?.packageIds ?? [],
-          } as SetReleaseContentsRequest
+      onSubmit: async (values: SetReleaseContentsFormValues) => {
+        const request = {
+          versionIds: values.contents?.versionIds ?? [],
+          packageIds: values.contents?.packageIds ?? [],
+        } as SetReleaseContentsRequest
 
-          const response = await setContents({
-            id: release.id,
-            cacheKey: release.key,
-            request,
-          })
-          if (response.error) throw response.error
+        await setContents({
+          id: release.id,
+          cacheKey: release.key,
+          request,
+        }).unwrap()
 
-          messageApi.success('Release contents updated successfully.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while updating the contents. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Release contents updated successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
       errorMessage:
         'An error occurred while updating the contents. Please try again.',
+      // One picker holds both lists the request sends.
+      fieldFor: (key) =>
+        key.startsWith('versionIds') || key.startsWith('packageIds')
+          ? 'contents'
+          : undefined,
       permission: 'Permissions.Releases.Update',
     })
 

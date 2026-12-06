@@ -25,6 +25,7 @@ import {
   PagedResponseOfActivityLogDto,
 } from '@/src/services/api/wayd.schemas'
 import { QueryTags } from '../query-tags'
+import { fromApi, unlessRefused } from '../from-api'
 
 export interface GetDeploymentsRequest {
   versionId?: string
@@ -52,6 +53,28 @@ export const deploymentTags = (id: string, cacheKey: number) => [
   { type: QueryTags.StatusHistory, id },
   { type: QueryTags.StatusHistory, id: String(cacheKey) },
   { type: QueryTags.DeliveryMetrics, id: 'LIST' },
+  { type: QueryTags.ActivityLog, id },
+]
+
+/**
+ * What a succeeded deployment can also change. One into production marks its version, or its
+ * package and the versions it changes, as released — moving their status, history, Activity and
+ * workflow actions, the released dates the releases carrying them show, and the delivery overview.
+ * The client knows neither which records those are nor, here, the environment's category, so every
+ * one is refreshed.
+ */
+export const productionReleaseTags = [
+  QueryTags.Version,
+  QueryTags.ReleasePackage,
+  QueryTags.Release,
+  QueryTags.StatusHistory,
+  QueryTags.WorkflowActions,
+  QueryTags.ActivityLog,
+]
+
+/** The environments, whose deployment counts move when a deployment is added or removed. */
+const environmentCountTags = [
+  { type: QueryTags.DeploymentEnvironment, id: 'LIST' },
 ]
 
 export const deploymentsApi = apiSlice.injectEndpoints({
@@ -60,9 +83,9 @@ export const deploymentsApi = apiSlice.injectEndpoints({
       DeploymentDto[],
       GetDeploymentsRequest | undefined
     >({
-      queryFn: async (request = {}) => {
-        try {
-          const data = await deploymentsGetDeployments({
+      queryFn: (request = {}) =>
+        fromApi(() =>
+          deploymentsGetDeployments({
             versionId: request.versionId,
             packageId: request.packageId,
             environmentId: request.environmentId,
@@ -70,39 +93,21 @@ export const deploymentsApi = apiSlice.injectEndpoints({
             startedOnOrAfter: request.startedOnOrAfter
               ? toInstant(new Date(request.startedOnOrAfter))
               : undefined,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: () => [{ type: QueryTags.Deployment, id: 'LIST' }],
     }),
     getDeployment: builder.query<DeploymentDto, string>({
-      queryFn: async (id) => {
-        try {
-          const data = await deploymentsGetDeployment(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (id) => fromApi(() => deploymentsGetDeployment(id)),
+      // Tag by both the resolved id and the original arg (key). The detail page fetches by key, while
+      // every mutation names the deployment by id: without the id tag the page would never refetch.
       providesTags: (result, error, arg) => [
+        ...(result ? [{ type: QueryTags.Deployment, id: result.id }] : []),
         { type: QueryTags.Deployment, id: arg },
       ],
     }),
     getDeploymentStatusHistory: builder.query<StatusTransitionDto[], string>({
-      queryFn: async (id) => {
-        try {
-          const data = await deploymentsGetStatusHistory(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (id) => fromApi(() => deploymentsGetStatusHistory(id)),
       providesTags: (result, error, arg) => [
         { type: QueryTags.StatusHistory, id: arg },
       ],
@@ -115,118 +120,74 @@ export const deploymentsApi = apiSlice.injectEndpoints({
       StatusWorkflowDetailsDto,
       string
     >({
-      queryFn: async (idOrKey) => {
-        try {
-          const data = await deploymentsGetStatusWorkflow(idOrKey)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (idOrKey) =>
+        fromApi(() => deploymentsGetStatusWorkflow(idOrKey)),
       providesTags: (result, error, arg) => [
         ...(result ? [{ type: QueryTags.StatusWorkflow, id: result.id }] : []),
         { type: QueryTags.StatusHistory, id: arg },
       ],
     }),
     startDeployment: builder.mutation<ObjectIdAndKey, StartDeploymentRequest>({
-      queryFn: async (request) => {
-        try {
-          const data = await deploymentsStart(request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [
+      queryFn: (request) => fromApi(() => deploymentsStart(request)),
+      invalidatesTags: unlessRefused([
         { type: QueryTags.Deployment, id: 'LIST' },
         { type: QueryTags.DeliveryMetrics, id: 'LIST' },
-      ],
+        ...environmentCountTags,
+      ]),
     }),
     succeedDeployment: builder.mutation<
       void,
       { id: string; cacheKey: number; request: SucceedDeploymentRequest }
     >({
-      queryFn: async ({ id, request }) => {
-        try {
-          const data = await deploymentsSucceed(id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) =>
-        deploymentTags(arg.id, arg.cacheKey),
+      queryFn: ({ id, request }) =>
+        fromApi(() => deploymentsSucceed(id, request)),
+      invalidatesTags: unlessRefused((result, arg) => [
+        ...deploymentTags(arg.id, arg.cacheKey),
+        ...productionReleaseTags,
+      ]),
     }),
     failDeployment: builder.mutation<
       void,
       { id: string; cacheKey: number; request: FailDeploymentRequest }
     >({
-      queryFn: async ({ id, request }) => {
-        try {
-          const data = await deploymentsFail(id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) =>
+      queryFn: ({ id, request }) => fromApi(() => deploymentsFail(id, request)),
+      invalidatesTags: unlessRefused((result, arg) =>
         deploymentTags(arg.id, arg.cacheKey),
+      ),
     }),
     rollBackDeployment: builder.mutation<
       void,
       { id: string; cacheKey: number; request: RollBackDeploymentRequest }
     >({
-      queryFn: async ({ id, request }) => {
-        try {
-          const data = await deploymentsRollBack(id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) =>
+      queryFn: ({ id, request }) =>
+        fromApi(() => deploymentsRollBack(id, request)),
+      invalidatesTags: unlessRefused((result, arg) =>
         deploymentTags(arg.id, arg.cacheKey),
+      ),
     }),
 
     // Only lists: invalidating the deleted record's own tags refetches its page, still mounted until
     // the redirect lands, and every one of those queries 404s.
     deleteDeployment: builder.mutation<void, string>({
-      queryFn: async (id) => {
-        try {
-          const data = await deploymentsDelete(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [
+      queryFn: (id) => fromApi(() => deploymentsDelete(id)),
+      invalidatesTags: unlessRefused([
         { type: QueryTags.Deployment, id: 'LIST' },
         { type: QueryTags.DeliveryMetrics, id: 'LIST' },
-      ],
+        ...environmentCountTags,
+      ]),
     }),
 
     getDeploymentActivities: builder.query<
       PagedResponseOfActivityLogDto,
       { idOrKey: string | number; page?: number; pageSize?: number }
     >({
-      queryFn: async ({ idOrKey, page, pageSize }) => {
-        try {
-          const data = await deploymentsGetActivities(String(idOrKey), {
+      queryFn: ({ idOrKey, page, pageSize }) =>
+        fromApi(() =>
+          deploymentsGetActivities(String(idOrKey), {
             page: page,
             pageSize: pageSize,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: (result, error, { idOrKey }) => [
         { type: QueryTags.ActivityLog, id: String(idOrKey) },
       ],

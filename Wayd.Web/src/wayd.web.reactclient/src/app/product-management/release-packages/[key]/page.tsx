@@ -5,7 +5,6 @@ import { RecordLayout } from '@/src/components/common/record'
 import type { RecordSection } from '@/src/components/common/record'
 import { StatusHistoryTag } from '@/src/components/common/status-workflows'
 import useAuth from '@/src/components/contexts/auth'
-import { useMessage } from '@/src/components/contexts/messaging'
 import { authorizePage, requireFeatureFlag } from '@/src/components/hoc'
 import { useDocumentTitle } from '@/src/hooks'
 import {
@@ -24,8 +23,9 @@ import {
 import { useGetDeploymentsQuery } from '@/src/store/features/product-management/deployments-api'
 import { Button, MenuProps, Result } from 'antd'
 import type { ItemType } from 'antd/es/menu/interface'
+import { toApiResponseError } from '@/src/utils'
 import { notFound, useRouter, useSearchParams } from 'next/navigation'
-import { use, useEffect, useState } from 'react'
+import { use, useState } from 'react'
 import { DeploymentsGrid } from '../../deployments/_components'
 import CorrectReleasePackageDatesForm from '../_components/correct-release-package-dates-form'
 import MarkReleasePackageReleasedForm from '../_components/mark-release-package-released-form'
@@ -70,12 +70,11 @@ const ReleasePackageDetailsPage = (props: {
   const canDeletePackage = hasPermissionClaim('Permissions.Delivery.Delete')
   const canViewDeployments = hasPermissionClaim('Permissions.Delivery.View')
 
-  const messageApi = useMessage()
-
   const {
     data: releasePackage,
     error,
     isLoading,
+    isFetching,
     refetch,
   } = useGetReleasePackageQuery(key)
 
@@ -123,20 +122,21 @@ const ReleasePackageDetailsPage = (props: {
     releasePackage ? `${releasePackage.version} - Package` : 'Release Package',
   )
 
-  const isNotFound = (error as { status?: number })?.status === 404
-
-  useEffect(() => {
-    if (error && !isNotFound) {
-      console.error(error)
-      messageApi.error('Failed to load the release package.')
-    }
-  }, [error, isNotFound, messageApi])
-
-  if (isNotFound) {
+  if (toApiResponseError(error)?.status === 404) {
     notFound()
   }
 
+  // Checked before the error: a Retry keeps the error until it settles, and
+  // the skeleton is what shows it is under way.
+  if (isLoading) {
+    return <ReleasePackageDetailsLoading />
+  }
+
+  // A failed refetch counts too: Set Manifest saves every line from the package
+  // it opens on, so a dialog opened on the copy from before the failure would
+  // undo whatever the refetch was for.
   if (error) {
+    if (isFetching) return <ReleasePackageDetailsLoading />
     return (
       <Result
         status="error"
@@ -151,7 +151,7 @@ const ReleasePackageDetailsPage = (props: {
     )
   }
 
-  if (isLoading || !releasePackage) {
+  if (!releasePackage) {
     return <ReleasePackageDetailsLoading />
   }
 
@@ -173,6 +173,8 @@ const ReleasePackageDetailsPage = (props: {
       edits.push({
         key: 'edit-manifest',
         label: 'Edit Manifest',
+        // Saves every line from the package as loaded, so not while a reload is on the way.
+        disabled: isFetching,
         onClick: () => setIsManifestOpen(true),
       })
     }

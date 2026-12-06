@@ -12,7 +12,7 @@ import { authorizePage, requireFeatureFlag } from '@/src/components/hoc'
 import { useDocumentTitle } from '@/src/hooks'
 import { DeploymentEnvironmentDto } from '@/src/services/api/wayd.schemas'
 import { useGetDeploymentEnvironmentsQuery } from '@/src/store/features/product-management/deployment-environments-api'
-import { isApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 import { Button } from 'antd'
 import { useEffect, useState } from 'react'
 import {
@@ -45,10 +45,11 @@ const DeploymentEnvironmentsPage = () => {
   useEffect(() => {
     if (error) {
       messageApi.error(
-        (isApiError(error) ? error.detail : undefined) ??
+        apiErrorMessage(
+          error,
           'An error occurred while loading deployment environments',
+        ),
       )
-      console.error(error)
     }
   }, [error, messageApi])
 

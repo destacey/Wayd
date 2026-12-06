@@ -7,7 +7,7 @@ import {
   useLinkIncidentTeamsChatMutation,
 } from '@/src/store/features/product-management/incidents-api'
 import { IncidentDto } from '@/src/services/api/wayd.schemas'
-import { toApiError, toFormErrors } from '@/src/utils'
+import { apiErrorMessage, formErrorFeedback } from '@/src/utils'
 import { CloseOutlined, EditOutlined } from '@ant-design/icons'
 import { Button, Divider, Flex, Form, Input, Modal, Tabs, Typography } from 'antd'
 import type { FormInstance } from 'antd'
@@ -78,11 +78,13 @@ const IncidentTeamsChat = ({
       messageApi.success(success)
       done()
     } catch (error) {
-      const apiError = toApiError(error)
-      if (apiError.errors) {
-        target.setFields(toFormErrors(apiError.errors))
-      }
-      messageApi.error(apiError.detail ?? 'Could not link the Teams chat.')
+      const { fields, message } = formErrorFeedback(
+        error,
+        'Could not link the Teams chat.',
+        { fieldNames: target.getFieldsError().map((field) => field.name) },
+      )
+      if (fields.length > 0) target.setFields(fields)
+      messageApi.error(message)
     }
   }
 
@@ -96,7 +98,7 @@ const IncidentTeamsChat = ({
       close()
     } catch (error) {
       messageApi.error(
-        toApiError(error).detail ?? 'Could not create the Teams chat.',
+        apiErrorMessage(error, 'Could not create the Teams chat.'),
       )
     }
   }
@@ -108,7 +110,7 @@ const IncidentTeamsChat = ({
       setRemoving(false)
     } catch (error) {
       messageApi.error(
-        toApiError(error).detail ?? 'Could not remove the Teams chat.',
+        apiErrorMessage(error, 'Could not remove the Teams chat.'),
       )
     }
   }

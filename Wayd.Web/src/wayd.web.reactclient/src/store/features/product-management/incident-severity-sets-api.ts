@@ -8,6 +8,7 @@ import {
 } from '@/src/services/api/incident-severity-sets'
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
+import { fromApi, unlessRefused } from '../from-api'
 import {
   CreateIncidentSeveritySetRequest,
   IncidentSeveritySetDto,
@@ -22,17 +23,12 @@ export const incidentSeveritySetsApi = apiSlice.injectEndpoints({
       IncidentSeveritySetDto[],
       boolean | void
     >({
-      queryFn: async (includeInactive) => {
-        try {
-          const data = await incidentSeveritySetsGetSets({
+      queryFn: (includeInactive) =>
+        fromApi(() =>
+          incidentSeveritySetsGetSets({
             includeInactive: includeInactive || undefined,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: () => [
         { type: QueryTags.IncidentSeveritySet, id: 'LIST' },
       ],
@@ -42,90 +38,55 @@ export const incidentSeveritySetsApi = apiSlice.injectEndpoints({
       string,
       CreateIncidentSeveritySetRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await incidentSeveritySetsCreate(request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [
+      queryFn: (request) => fromApi(() => incidentSeveritySetsCreate(request)),
+      invalidatesTags: unlessRefused([
         { type: QueryTags.IncidentSeveritySet, id: 'LIST' },
-      ],
+      ]),
     }),
 
     updateIncidentSeveritySet: builder.mutation<
       void,
       UpdateIncidentSeveritySetRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await incidentSeveritySetsUpdate(request.id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [
+      queryFn: (request) =>
+        fromApi(() => incidentSeveritySetsUpdate(request.id, request)),
+      // A level's name and color show on every incident given it, and on the products and releases
+      // those incidents are active against, none of which can be named from here.
+      invalidatesTags: unlessRefused([
         { type: QueryTags.IncidentSeveritySet, id: 'LIST' },
-      ],
+        QueryTags.Incident,
+        QueryTags.Product,
+        QueryTags.Release,
+      ]),
     }),
 
     setIncidentSeveritySetActiveStatus: builder.mutation<
       void,
       SetIncidentSeveritySetActiveStatusRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await incidentSeveritySetsSetActiveStatus(
-            request.id,
-            request,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [
+      queryFn: (request) =>
+        fromApi(() => incidentSeveritySetsSetActiveStatus(request.id, request)),
+      invalidatesTags: unlessRefused([
         { type: QueryTags.IncidentSeveritySet, id: 'LIST' },
-      ],
+      ]),
     }),
 
     selectIncidentSeveritySet: builder.mutation<
       void,
       SelectIncidentSeveritySetRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await incidentSeveritySetsSelectSet(request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [
+      queryFn: (request) =>
+        fromApi(() => incidentSeveritySetsSelectSet(request)),
+      invalidatesTags: unlessRefused([
         { type: QueryTags.IncidentSeveritySet, id: 'LIST' },
-      ],
+      ]),
     }),
 
     deleteIncidentSeveritySet: builder.mutation<void, string>({
-      queryFn: async (id) => {
-        try {
-          const data = await incidentSeveritySetsDelete(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [
+      queryFn: (id) => fromApi(() => incidentSeveritySetsDelete(id)),
+      invalidatesTags: unlessRefused([
         { type: QueryTags.IncidentSeveritySet, id: 'LIST' },
-      ],
+      ]),
     }),
   }),
 })

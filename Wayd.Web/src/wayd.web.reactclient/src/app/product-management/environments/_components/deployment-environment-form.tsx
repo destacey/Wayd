@@ -12,7 +12,6 @@ import {
   useCreateDeploymentEnvironmentMutation,
   useUpdateDeploymentEnvironmentMutation,
 } from '@/src/store/features/product-management/deployment-environments-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Alert, Form, Input, InputNumber, Modal, Select } from 'antd'
 
 const { Item } = Form
@@ -66,45 +65,31 @@ const DeploymentEnvironmentForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<DeploymentEnvironmentFormValues>({
-      onSubmit: async (values: DeploymentEnvironmentFormValues, form) => {
-        try {
-          const response = isEdit
-            ? await updateEnvironment({
+      onSubmit: async (values: DeploymentEnvironmentFormValues) => {
+        const response = isEdit
+          ? await updateEnvironment({
+              id: environment.id,
+              request: {
                 id: environment.id,
-                request: {
-                  id: environment.id,
-                  name: values.name,
-                  category: values.category,
-                  ringOrder: values.ringOrder,
-                } as UpdateDeploymentEnvironmentRequest,
-              })
-            : await createEnvironment({
                 name: values.name,
                 category: values.category,
                 ringOrder: values.ringOrder,
-              } as CreateDeploymentEnvironmentRequest)
+              } as UpdateDeploymentEnvironmentRequest,
+            })
+          : await createEnvironment({
+              name: values.name,
+              category: values.category,
+              ringOrder: values.ringOrder,
+            } as CreateDeploymentEnvironmentRequest)
 
-          if (response.error) throw response.error
+        if (response.error) throw response.error
 
-          messageApi.success(
-            isEdit
-              ? 'Environment updated successfully.'
-              : 'Environment created successfully.',
-          )
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                `An error occurred while ${isEdit ? 'updating' : 'creating'} the environment. Please try again.`,
-            )
-          }
-          return false
-        }
+        messageApi.success(
+          isEdit
+            ? 'Environment updated successfully.'
+            : 'Environment created successfully.',
+        )
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

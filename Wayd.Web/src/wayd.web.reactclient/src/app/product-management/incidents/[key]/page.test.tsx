@@ -1,7 +1,12 @@
 import { ComponentType, Suspense, act } from 'react'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App, Modal } from 'antd'
+import { notFound } from 'next/navigation'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 import {
   IncidentWorkflowAction,
   ProductStatusAlias,
@@ -47,11 +52,15 @@ vi.mock(import('antd'), async (importOriginal) => {
   }
 })
 
-vi.mock('next/navigation', () => ({
-  notFound: vi.fn(),
+vi.mock(import('next/navigation'), () => ({
+  notFound: vi.fn() as unknown as typeof import('next/navigation').notFound,
   usePathname: () => '/product-management/incidents/1',
-  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useRouter: (() => ({
+    replace: vi.fn(),
+    push: vi.fn(),
+  })) as unknown as typeof import('next/navigation').useRouter,
+  useSearchParams: (() =>
+    new URLSearchParams()) as unknown as typeof import('next/navigation').useSearchParams,
 }))
 
 vi.mock(import('@/src/components/common'), async (importOriginal) => {
@@ -83,26 +92,50 @@ vi.mock(import('@/src/components/common'), async (importOriginal) => {
   }
 })
 
-vi.mock('@/src/components/common/follow-button', () => ({
+vi.mock(import('@/src/components/common/follow-button'), () => ({
   default: () => null,
 }))
 
 vi.mock(
-  '@/src/app/product-management/incidents/_components/incident-facts',
+  import('@/src/app/product-management/incidents/_components/incident-facts'),
   () => ({
-    default: () => null,
+    default: (() =>
+      null) as unknown as typeof import('@/src/app/product-management/incidents/_components/incident-facts').default,
   }),
 )
 
-vi.mock('@/src/components/contexts/auth', () => ({
-  default: () => ({
+// Only what the page reads; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), () => ({
+  default: (() => ({
     hasPermissionClaim: () => true,
     user: undefined,
-  }),
+  })) as unknown as typeof import('@/src/components/contexts/auth').default,
 }))
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: vi.fn(), success: vi.fn() }),
+const mockError = vi.fn()
+const mockSuccess = vi.fn()
+
+vi.mock(import('@/src/components/contexts/messaging'), () => ({
+  useMessage: (() => ({
+    error: mockError,
+    success: mockSuccess,
+  })) as unknown as typeof import('@/src/components/contexts/messaging').useMessage,
+}))
+
+// Stands in for the skeleton, so a test can tell it from rendering nothing.
+vi.mock(import('@/src/components/common/record'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  RecordLoading: (() => (
+    <div>Loading the incident</div>
+  )) as unknown as typeof import('@/src/components/common/record').RecordLoading,
+}))
+
+// The editor needs a browser layout jsdom lacks.
+vi.mock(import('@/src/components/common/markdown'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  MarkdownEditor: (() => (
+    <textarea />
+  )) as unknown as typeof import('@/src/components/common/markdown').MarkdownEditor,
 }))
 
 vi.mock(import('@/src/hooks'), async (importOriginal) => ({
@@ -110,49 +143,82 @@ vi.mock(import('@/src/hooks'), async (importOriginal) => ({
   useDocumentTitle: vi.fn(),
 }))
 
-vi.mock('@/src/components/hoc', () => ({
-  authorizePage: (Component: ComponentType) => Component,
-  requireFeatureFlag: (Component: ComponentType) => Component,
+vi.mock(import('@/src/components/hoc'), () => ({
+  authorizePage: ((Component: ComponentType) =>
+    Component) as unknown as typeof import('@/src/components/hoc').authorizePage,
+  requireFeatureFlag: ((Component: ComponentType) =>
+    Component) as unknown as typeof import('@/src/components/hoc').requireFeatureFlag,
 }))
 
-vi.mock('@/src/store/features/product-management/incidents-api', () => ({
-  useGetIncidentQuery: () => ({
-    data: incident,
-    error: undefined,
-    isLoading: false,
-    refetch: vi.fn(),
-  }),
-  useUpdateIncidentDetailsMutation: () => [vi.fn(), { isLoading: false }],
-  useApplyIncidentWorkflowActionMutation: () => [
-    vi.fn(),
-    { isLoading: false },
-  ],
-  useGetIncidentWorkflowActionsQuery: () => ({
-    data: [{ action: IncidentWorkflowAction.BeginResponding }],
-    isError: false,
-    isLoading: false,
-  }),
-  useGetIncidentStatusWorkflowQuery: () => ({ data: undefined }),
-}))
+interface IncidentQueryState {
+  data?: typeof incident
+  error?: unknown
+  isLoading?: boolean
+  isFetching?: boolean
+}
 
-vi.mock('@/src/store/features/product-management/products-api', () => ({
-  useGetProductsQuery: () => ({ data: [] }),
-}))
-
-vi.mock('@/src/store/features/product-management/releases-api', () => ({
-  useGetReleasesQuery: () => ({ data: [] }),
-}))
+let mockIncidentQuery: IncidentQueryState = { data: incident }
+const mockRefetch = vi.fn()
+const mockUpdateDetails = vi.fn()
 
 vi.mock(
-  '@/src/store/features/product-management/incident-severity-sets-api',
-  () => ({
-    useGetIncidentSeveritySetsQuery: () => ({ data: [] }),
-  }),
+  import('@/src/store/features/product-management/incidents-api'),
+  () =>
+    ({
+      useGetIncidentQuery: (() => ({
+        isLoading: false,
+        isFetching: false,
+        ...mockIncidentQuery,
+        refetch: mockRefetch,
+      })) as unknown as typeof import('@/src/store/features/product-management/incidents-api').useGetIncidentQuery,
+      useUpdateIncidentDetailsMutation: (() => [
+        mockUpdateDetails,
+        { isLoading: false },
+      ]) as unknown as typeof import('@/src/store/features/product-management/incidents-api').useUpdateIncidentDetailsMutation,
+      useApplyIncidentWorkflowActionMutation: () => [
+        vi.fn(),
+        { isLoading: false },
+      ],
+      useGetIncidentWorkflowActionsQuery: () => ({
+        data: [{ action: IncidentWorkflowAction.BeginResponding }],
+        isError: false,
+        isLoading: false,
+      }),
+      useGetIncidentStatusWorkflowQuery: () => ({ data: undefined }),
+    }) as unknown as typeof import('@/src/store/features/product-management/incidents-api'),
 )
 
-vi.mock('@/src/store/features/organizations/employee-api', () => ({
-  useGetEmployeesQuery: () => ({ data: [] }),
-}))
+vi.mock(
+  import('@/src/store/features/product-management/products-api'),
+  () =>
+    ({
+      useGetProductsQuery: () => ({ data: [] }),
+    }) as unknown as typeof import('@/src/store/features/product-management/products-api'),
+)
+
+vi.mock(
+  import('@/src/store/features/product-management/releases-api'),
+  () =>
+    ({
+      useGetReleasesQuery: () => ({ data: [] }),
+    }) as unknown as typeof import('@/src/store/features/product-management/releases-api'),
+)
+
+vi.mock(
+  import('@/src/store/features/product-management/incident-severity-sets-api'),
+  () =>
+    ({
+      useGetIncidentSeveritySetsQuery: () => ({ data: [] }),
+    }) as unknown as typeof import('@/src/store/features/product-management/incident-severity-sets-api'),
+)
+
+vi.mock(
+  import('@/src/store/features/organizations/employee-api'),
+  () =>
+    ({
+      useGetEmployeesQuery: () => ({ data: [] }),
+    }) as unknown as typeof import('@/src/store/features/organizations/employee-api'),
+)
 
 const renderPage = () =>
   act(async () => {
@@ -164,6 +230,192 @@ const renderPage = () =>
       </App>,
     )
   })
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  mockIncidentQuery = { data: incident }
+  mockUpdateDetails.mockReturnValue({ unwrap: () => Promise.resolve(null) })
+})
+
+describe('IncidentDetailsPage loading', () => {
+  it.each([
+    ['a 500', refused({ status: 500, detail: 'NullReferenceException' })],
+    ['a network failure', new TypeError('Failed to fetch')],
+  ])('offers a retry for %s, without the server text', async (_case, error) => {
+    // Arrange
+    mockIncidentQuery = { error }
+    await renderPage()
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    // Assert
+    expect(screen.getByText('Failed to load the incident')).toBeInTheDocument()
+    expect(screen.queryByText('NullReferenceException')).not.toBeInTheDocument()
+    expect(mockRefetch).toHaveBeenCalled()
+    expect(mockError).not.toHaveBeenCalled()
+    expect(notFound).not.toHaveBeenCalled()
+  })
+
+  it('shows the loading skeleton, not the error, while a retry runs', async () => {
+    // Arrange — RTK Query reports loading again while retrying a load that
+    // never returned data, and keeps the error until it settles.
+    mockIncidentQuery = {
+      error: refused({ status: 500 }),
+      isLoading: true,
+      isFetching: true,
+    }
+
+    // Act
+    await renderPage()
+
+    // Assert
+    expect(screen.getByText('Loading the incident')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Retry' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows not found for a 404', async () => {
+    // Arrange
+    mockIncidentQuery = { error: refused({ status: 404 }) }
+
+    // Act
+    await renderPage()
+
+    // Assert
+    expect(notFound).toHaveBeenCalled()
+  })
+
+  it('offers a retry rather than the earlier copy when a refetch fails', async () => {
+    // Arrange — the inline edit saves the whole incident, so editing a copy
+    // from before the failure would undo whatever changed it.
+    mockIncidentQuery = { data: incident, error: refused({ status: 500 }) }
+
+    // Act
+    await renderPage()
+
+    // Assert
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
+    expect(screen.queryByText('Checkout latency')).not.toBeInTheDocument()
+  })
+
+  it('shows the loading skeleton while retrying a failed refetch', async () => {
+    // Arrange
+    mockIncidentQuery = {
+      data: incident,
+      error: refused({ status: 500 }),
+      isFetching: true,
+    }
+
+    // Act
+    await renderPage()
+
+    // Assert
+    expect(screen.getByText('Loading the incident')).toBeInTheDocument()
+  })
+})
+
+describe('IncidentDetailsPage editing', () => {
+  const saveEdit = async () => {
+    await renderPage()
+    await userEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0])
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  }
+
+  it('names what the incident holds before the lists that offer it arrive', async () => {
+    // Arrange — every list is empty here, as on a first render.
+    await renderPage()
+
+    // Act
+    await userEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0])
+
+    // Assert
+    const form = document.querySelector('form') as HTMLElement
+    for (const name of ['Riley Reporter', 'Addison Waldow', 'High']) {
+      expect(within(form).getByTitle(name)).toBeInTheDocument()
+    }
+    expect(within(form).queryByText(incident.reportedBy.id)).toBeNull()
+  })
+
+  it('leaves the reload to the save it made', async () => {
+    // Arrange / Act
+    await saveEdit()
+
+    // Assert — the save's tags already refetch the incident; a refetch here
+    // would load it twice.
+    await waitFor(() =>
+      expect(mockSuccess).toHaveBeenCalledWith('Incident updated.'),
+    )
+    expect(mockRefetch).not.toHaveBeenCalled()
+  })
+
+  it('marks the fields a 422 names', async () => {
+    // Arrange
+    mockUpdateDetails.mockReturnValue({
+      unwrap: () =>
+        Promise.reject(
+          refused({
+            status: 422,
+            errors: { Title: ['Title must be 128 characters or fewer.'] },
+          }),
+        ),
+    })
+
+    // Act
+    await saveEdit()
+
+    // Assert
+    expect(
+      await screen.findByText('Title must be 128 characters or fewer.'),
+    ).toBeInTheDocument()
+    expect(mockError).toHaveBeenCalledTimes(1)
+    expect(mockError).toHaveBeenCalledWith(
+      'Correct the validation error(s) to continue.',
+    )
+  })
+
+  it('shows the messages of a 422 that names none of its fields', async () => {
+    // Arrange
+    mockUpdateDetails.mockReturnValue({
+      unwrap: () =>
+        Promise.reject(
+          refused({
+            status: 422,
+            errors: { Id: ['The incident id is required.'] },
+          }),
+        ),
+    })
+
+    // Act
+    await saveEdit()
+
+    // Assert
+    await waitFor(() =>
+      expect(mockError).toHaveBeenCalledWith('The incident id is required.'),
+    )
+  })
+
+  it.each(failedSubmits('Failed to update incident.'))(
+    '%s',
+    async (_case, error, toast) => {
+      // Arrange
+      mockUpdateDetails.mockReturnValue({
+        unwrap: () => Promise.reject(error),
+      })
+
+      // Act
+      await saveEdit()
+
+      // Assert — one toast, and the form stays open to try again.
+      await waitFor(() => expect(mockError).toHaveBeenCalledWith(toast))
+      expect(mockError).toHaveBeenCalledTimes(1)
+      expect(mockUpdateDetails).toHaveBeenCalled()
+      expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument()
+      expect(mockSuccess).not.toHaveBeenCalled()
+    },
+  )
+})
 
 describe('IncidentDetailsPage status confirmation', () => {
   it('confirms a status transition with the themed app modal', async () => {

@@ -7,7 +7,6 @@ import {
   SetDeploymentEnvironmentActiveRequest,
 } from '@/src/services/api/wayd.schemas'
 import { useSetDeploymentEnvironmentActiveMutation } from '@/src/store/features/product-management/deployment-environments-api'
-import { isApiError, type ApiError } from '@/src/utils'
 import { Alert, Modal, Typography } from 'antd'
 
 const { Paragraph, Text } = Typography
@@ -42,30 +41,20 @@ const SetEnvironmentActiveForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const response = await setActive({
+      const response = await setActive({
+        id: environment.id,
+        request: {
           id: environment.id,
-          request: {
-            id: environment.id,
-            isActive,
-          } as SetDeploymentEnvironmentActiveRequest,
-        })
+          isActive,
+        } as SetDeploymentEnvironmentActiveRequest,
+      })
 
-        if (response.error) throw response.error
+      if (response.error) throw response.error
 
-        messageApi.success(
-          isActive ? 'Environment reinstated.' : 'Environment retired.',
-        )
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          apiError.detail ??
-            `An error occurred while ${isActive ? 'reinstating' : 'retiring'} the environment. Please try again.`,
-        )
-        console.error(error)
-        return false
-      }
+      messageApi.success(
+        isActive ? 'Environment reinstated.' : 'Environment retired.',
+      )
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

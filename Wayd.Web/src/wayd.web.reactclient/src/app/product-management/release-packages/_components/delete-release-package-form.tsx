@@ -4,7 +4,6 @@ import { useMessage } from '@/src/components/contexts/messaging'
 import { useConfirmModal } from '@/src/hooks'
 import { ReleasePackageDto } from '@/src/services/api/wayd.schemas'
 import { useDeleteReleasePackageMutation } from '@/src/store/features/product-management/release-packages-api'
-import { isApiError, type ApiError } from '@/src/utils'
 import { Alert, Modal, Typography } from 'antd'
 
 const { Paragraph, Text } = Typography
@@ -27,21 +26,10 @@ const DeleteReleasePackageForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const response = await deleteReleasePackage(releasePackage.id)
-        if (response.error) throw response.error
+      await deleteReleasePackage(releasePackage.id).unwrap()
 
-        messageApi.success('Package deleted.')
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          apiError.detail ??
-            'An error occurred while deleting the package. Please try again.',
-        )
-        console.error(error)
-        return false
-      }
+      messageApi.success('Package deleted.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

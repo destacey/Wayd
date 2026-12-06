@@ -1,16 +1,26 @@
 'use client'
 
 import { PageTitle, ViewAllLink } from '@/src/components/common'
-import { useMessage } from '@/src/components/contexts/messaging'
 import { authorizePage, requireFeatureFlag } from '@/src/components/hoc'
 import { useDocumentTitle } from '@/src/hooks'
 import {
   useGetDeliveryOverviewQuery,
   useGetRecentDeliveryEventsQuery,
 } from '@/src/store/features/product-management/delivery-overview-api'
-import { Card, Col, Empty, Row, Select, Skeleton, Space } from 'antd'
+import {
+  Alert,
+  Button,
+  Card,
+  Col,
+  Empty,
+  Result,
+  Row,
+  Select,
+  Skeleton,
+  Space,
+} from 'antd'
 import dayjs from 'dayjs'
-import { FC, useEffect, useState } from 'react'
+import { FC, useState } from 'react'
 import { ProductTreeSelect } from '../_components'
 import {
   DeliveryOverviewTiles,
@@ -31,8 +41,6 @@ const DeliveryPage: FC = () => {
   const [windowDays, setWindowDays] = useState<number>(14)
   const [productId, setProductId] = useState<string | undefined>()
 
-  const messageApi = useMessage()
-
   const to = dayjs().format('YYYY-MM-DD')
   const from = dayjs()
     .subtract(windowDays - 1, 'day')
@@ -41,19 +49,19 @@ const DeliveryPage: FC = () => {
   const {
     data: overview,
     isLoading,
+    isFetching,
     error,
+    refetch,
   } = useGetDeliveryOverviewQuery({ from, to, productId })
 
   // Not bounded by the window: the feed answers "what just happened", and an empty fortnight should
   // still show the last thing that did.
-  const { data: recent } = useGetRecentDeliveryEventsQuery({ take: 8, productId })
-
-  useEffect(() => {
-    if (error) {
-      console.error(error)
-      messageApi.error('Failed to load delivery activity.')
-    }
-  }, [error, messageApi])
+  const {
+    data: recent,
+    isError: recentFailed,
+    isFetching: recentFetching,
+    refetch: refetchRecent,
+  } = useGetRecentDeliveryEventsQuery({ take: 8, productId })
 
   const filters = (
     <Space wrap>
@@ -97,7 +105,22 @@ const DeliveryPage: FC = () => {
         tooltip="Versions cut and released over the window, for a product and everything beneath it. Measures what was shipped, not what reached an environment — deployments and the DORA measures are on Delivery Metrics."
       />
 
-      {isLoading || !overview ? (
+      {/* Loading before the error: a Retry keeps the error until it settles. A
+          failure is said plainly, never shown as a window with nothing released. */}
+      {isLoading || (error && isFetching) ? (
+        <Skeleton active />
+      ) : error ? (
+        <Result
+          status="error"
+          title="Failed to load delivery activity"
+          subTitle="Something went wrong fetching the versions for this window."
+          extra={
+            <Button type="primary" onClick={() => refetch()}>
+              Retry
+            </Button>
+          }
+        />
+      ) : !overview ? (
         <Skeleton active />
       ) : (
         <Space orientation="vertical" size={16} style={{ width: '100%' }}>
@@ -148,7 +171,23 @@ const DeliveryPage: FC = () => {
                   <ViewAllLink href="/product-management/versions" />
                 }
               >
-                <RecentDeliveryActivity events={recent ?? []} />
+                {/* An empty feed would read as nothing having happened lately. */}
+                {recentFailed && !recentFetching ? (
+                  <Alert
+                    type="error"
+                    showIcon
+                    title="Recent activity could not be loaded."
+                    action={
+                      <Button size="small" onClick={() => refetchRecent()}>
+                        Retry
+                      </Button>
+                    }
+                  />
+                ) : !recent || recentFailed ? (
+                  <Skeleton active />
+                ) : (
+                  <RecentDeliveryActivity events={recent} />
+                )}
               </Card>
             </Col>
           </Row>

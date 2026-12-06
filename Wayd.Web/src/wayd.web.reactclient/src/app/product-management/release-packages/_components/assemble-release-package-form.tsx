@@ -9,12 +9,7 @@ import {
 import { useAssembleReleasePackageMutation } from '@/src/store/features/product-management/release-packages-api'
 import { useGetVersionsQuery } from '@/src/store/features/product-management/versions-api'
 import { useGetProductsQuery } from '@/src/store/features/product-management/products-api'
-import {
-  toFormErrors,
-  isApiError,
-  toCalendarDate,
-  type ApiError,
-} from '@/src/utils'
+import { toCalendarDate } from '@/src/utils'
 import { DatePicker, Form, Input, Modal } from 'antd'
 import { Dayjs } from 'dayjs'
 import ManifestEditor, {
@@ -55,54 +50,42 @@ const AssembleReleasePackageForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<AssembleReleasePackageFormValues>({
-      onSubmit: async (values: AssembleReleasePackageFormValues, form) => {
-        try {
-          // Typed, never cast: the version link is the field the double-count rule reads, and a cast
-          // hides a rename of it on the API side — the request binds nothing and every line records
-          // a null version record.
-          const components: ManifestEntryRequest[] = values.components.map(
-            (entry) => ({
-              productId: entry.productId,
-              versionId: entry.versionId,
-              version: entry.version,
-              kind: entry.kind,
-            }),
-          )
+      onSubmit: async (values: AssembleReleasePackageFormValues) => {
+        // Typed, never cast: the version link is the field the double-count rule reads, and a cast
+        // hides a rename of it on the API side — the request binds nothing and every line records
+        // a null version record.
+        const components: ManifestEntryRequest[] = values.components.map(
+          (entry) => ({
+            productId: entry.productId,
+            versionId: entry.versionId,
+            version: entry.version,
+            kind: entry.kind,
+          }),
+        )
 
-          const request: AssembleReleasePackageRequest = {
-            version: values.version,
-            name: values.name,
-            targetDate: values.targetDate
-              ? toCalendarDate(values.targetDate)
-              : undefined,
-            components,
-          }
-
-          const response = await assembleReleasePackage(request)
-          if (response.error) throw response.error
-
-          messageApi.success(
-            `Release package created successfully. Package key: ${response.data!.key}`,
-          )
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while assembling the package. Please try again.',
-            )
-          }
-          return false
+        const request: AssembleReleasePackageRequest = {
+          version: values.version,
+          name: values.name,
+          targetDate: values.targetDate
+            ? toCalendarDate(values.targetDate)
+            : undefined,
+          components,
         }
+
+        const created = await assembleReleasePackage(request).unwrap()
+
+        messageApi.success(
+          `Release package created successfully. Package key: ${created.key}`,
+        )
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
       errorMessage:
         'An error occurred while assembling the package. Please try again.',
+      // One editor holds every line, so an error on any of them belongs on it.
+      fieldFor: (key) =>
+        key.startsWith('components') ? 'components' : undefined,
       permission: 'Permissions.Delivery.Create',
     })
 

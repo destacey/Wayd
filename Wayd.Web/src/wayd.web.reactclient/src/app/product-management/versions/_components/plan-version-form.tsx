@@ -13,7 +13,6 @@ import {
   useMarkVersionReleasedMutation,
   usePlanVersionMutation,
 } from '@/src/store/features/product-management/versions-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { ProductTreeSelect } from '../../_components'
 import { DatePicker, Form, Input, Modal } from 'antd'
 import { Dayjs } from 'dayjs'
@@ -61,80 +60,61 @@ const PlanVersionForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<PlanVersionFormValues>({
-      onSubmit: async (values: PlanVersionFormValues, form) => {
-        try {
-          const request = {
-            productId: values.productId,
-            version: values.version,
-            name: values.name,
-            targetDate: values.targetDate
-              ? toCalendarDate(values.targetDate)
-              : undefined,
-          } as PlanVersionRequest
+      onSubmit: async (values: PlanVersionFormValues) => {
+        const request = {
+          productId: values.productId,
+          version: values.version,
+          name: values.name,
+          targetDate: values.targetDate
+            ? toCalendarDate(values.targetDate)
+            : undefined,
+        } as PlanVersionRequest
 
-          const response = await planVersion(request)
-          if (response.error) throw response.error
+        const { id, key } = await planVersion(request).unwrap()
 
-          const { id, key } = response.data!
-
-          // Recorded as separate steps because that is what they are: each is the same endpoint a
-          // person would reach for later, and the aggregate applies its own guards to each. A
-          // version created after the fact is not a different kind of version, only one whose steps
-          // are being entered at once.
-          //
-          // The version exists from here on, so a failure below is reported against it by key rather
-          // than as a failure to create — retrying the whole form would make a second version.
-          if (values.cutAt) {
-            const cut = await cutVersion({
+        // Recorded as separate steps because that is what they are: each is the same endpoint a
+        // person would reach for later, and the aggregate applies its own guards to each. A
+        // version created after the fact is not a different kind of version, only one whose steps
+        // are being entered at once.
+        //
+        // The version exists from here on, so a failure below is reported against it by key rather
+        // than as a failure to create — retrying the whole form would make a second version.
+        if (values.cutAt) {
+          const cut = await cutVersion({
+            id,
+            cacheKey: key,
+            request: {
               id,
-              cacheKey: key,
-              request: {
-                id,
-                cutAt: toInstant(values.cutAt),
-              } as CutVersionRequest,
-            })
-            if (cut.error) {
-              messageApi.error(
-                `Version ${key} was created, but recording the cut failed. Set it from the version.`,
-              )
-              return true
-            }
-          }
-
-          if (values.releasedAt) {
-            const released = await markReleased({
-              id,
-              cacheKey: key,
-              request: {
-                id,
-                releasedAt: toInstant(values.releasedAt),
-              } as MarkVersionReleasedRequest,
-            })
-            if (released.error) {
-              messageApi.error(
-                `Version ${key} was created, but recording the release failed. Set it from the version.`,
-              )
-              return true
-            }
-          }
-
-          messageApi.success(
-            `Version created successfully. Version key: ${key}`,
-          )
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
+              cutAt: toInstant(values.cutAt),
+            } as CutVersionRequest,
+          })
+          if (cut.error) {
             messageApi.error(
-              apiError.detail ??
-                'An error occurred while planning the version. Please try again.',
+              `Version ${key} was created, but recording the cut failed. Set it from the version.`,
             )
+            return true
           }
-          return false
         }
+
+        if (values.releasedAt) {
+          const released = await markReleased({
+            id,
+            cacheKey: key,
+            request: {
+              id,
+              releasedAt: toInstant(values.releasedAt),
+            } as MarkVersionReleasedRequest,
+          })
+          if (released.error) {
+            messageApi.error(
+              `Version ${key} was created, but recording the release failed. Set it from the version.`,
+            )
+            return true
+          }
+        }
+
+        messageApi.success(`Version created successfully. Version key: ${key}`)
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

@@ -34,12 +34,21 @@ import {
   StatusCategory,
 } from '@/src/services/api/wayd.schemas'
 import { QueryTags } from '../query-tags'
+import { fromApi, unlessRefused } from '../from-api'
 
 export interface GetReleasesRequest {
   productId?: string
   statusCategory?: StatusCategory[]
   containingVersionId?: string
 }
+
+/**
+ * The release's Activity, which every change to it adds to. The detail page reads Activity by the
+ * release's id.
+ */
+const releaseActivityTags = (id: string) => [
+  { type: QueryTags.ActivityLog, id },
+]
 
 /**
  * Tags every query and mutation touches for one release.
@@ -58,6 +67,7 @@ export const releaseTags = (id: string, cacheKey: number) => [
   { type: QueryTags.Release, id },
   { type: QueryTags.StatusHistory, id },
   { type: QueryTags.StatusHistory, id: String(cacheKey) },
+  ...releaseActivityTags(id),
 ]
 
 export const releasesApi = apiSlice.injectEndpoints({
@@ -74,45 +84,27 @@ export const releasesApi = apiSlice.injectEndpoints({
      * answerable from a version.
      */
     getReleases: builder.query<ReleaseDto[], GetReleasesRequest | undefined>({
-      queryFn: async (request = {}) => {
-        try {
-          const data = await releasesGetReleases({
+      queryFn: (request = {}) =>
+        fromApi(() =>
+          releasesGetReleases({
             productId: request.productId,
             statusCategory: request.statusCategory,
             containingVersionId: request.containingVersionId,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: () => [{ type: QueryTags.Release, id: 'LIST' }],
     }),
     getRelease: builder.query<ReleaseDto, string>({
-      queryFn: async (idOrKey) => {
-        try {
-          const data = await releasesGetRelease(idOrKey)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (idOrKey) => fromApi(() => releasesGetRelease(idOrKey)),
+      // Tag by both the resolved id and the original arg (key). The detail page fetches by key, while
+      // every mutation names the release by id: without the id tag the page would never refetch.
       providesTags: (result, error, arg) => [
+        ...(result ? [{ type: QueryTags.Release, id: result.id }] : []),
         { type: QueryTags.Release, id: arg },
       ],
     }),
     getReleaseStatusHistory: builder.query<StatusTransitionDto[], string>({
-      queryFn: async (idOrKey) => {
-        try {
-          const data = await releasesGetStatusHistory(idOrKey)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (idOrKey) => fromApi(() => releasesGetStatusHistory(idOrKey)),
       providesTags: (result, error, arg) => [
         { type: QueryTags.StatusHistory, id: arg },
       ],
@@ -122,15 +114,7 @@ export const releasesApi = apiSlice.injectEndpoints({
      * reassignment records a transition, which is what moves the release onto another workflow.
      */
     getReleaseStatusWorkflow: builder.query<StatusWorkflowDetailsDto, string>({
-      queryFn: async (idOrKey) => {
-        try {
-          const data = await releasesGetStatusWorkflow(idOrKey)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (idOrKey) => fromApi(() => releasesGetStatusWorkflow(idOrKey)),
       providesTags: (result, error, arg) => [
         ...(result ? [{ type: QueryTags.StatusWorkflow, id: result.id }] : []),
         { type: QueryTags.StatusHistory, id: arg },
@@ -146,46 +130,25 @@ export const releasesApi = apiSlice.injectEndpoints({
       DeliveryWorkflowActionDto[],
       string
     >({
-      queryFn: async (idOrKey) => {
-        try {
-          const data = await releasesGetWorkflowActions(idOrKey)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (idOrKey) => fromApi(() => releasesGetWorkflowActions(idOrKey)),
       providesTags: (result, error, arg) => [
         { type: QueryTags.StatusHistory, id: arg },
       ],
     }),
     planRelease: builder.mutation<ObjectIdAndKey, PlanReleaseRequest>({
-      queryFn: async (request) => {
-        try {
-          const data = await releasesPlan(request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [{ type: QueryTags.Release, id: 'LIST' }],
+      queryFn: (request) => fromApi(() => releasesPlan(request)),
+      invalidatesTags: unlessRefused([{ type: QueryTags.Release, id: 'LIST' }]),
     }),
     updateRelease: builder.mutation<
       void,
       { id: string; cacheKey: number; request: UpdateReleaseRequest }
     >({
-      queryFn: async ({ id, request }) => {
-        try {
-          const data = await releasesUpdate(id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) =>
-        releaseTags(arg.id, arg.cacheKey),
+      queryFn: ({ id, request }) => fromApi(() => releasesUpdate(id, request)),
+      // Every incident: those linking the release show its label, and the incidents filter lists it.
+      invalidatesTags: unlessRefused((result, arg) => [
+        ...releaseTags(arg.id, arg.cacheKey),
+        QueryTags.Incident,
+      ]),
     }),
     /**
      * Replaces everything the release announces, both routes at once.
@@ -198,33 +161,21 @@ export const releasesApi = apiSlice.injectEndpoints({
       void,
       { id: string; cacheKey: number; request: SetReleaseContentsRequest }
     >({
-      queryFn: async ({ id, request }) => {
-        try {
-          const data = await releasesSetContents(id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) =>
+      queryFn: ({ id, request }) =>
+        fromApi(() => releasesSetContents(id, request)),
+      invalidatesTags: unlessRefused((result, arg) =>
         releaseTags(arg.id, arg.cacheKey),
+      ),
     }),
     moveReleaseTargetDate: builder.mutation<
       void,
       { id: string; cacheKey: number; request: MoveReleaseTargetDateRequest }
     >({
-      queryFn: async ({ id, request }) => {
-        try {
-          const data = await releasesMoveTargetDate(id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) =>
+      queryFn: ({ id, request }) =>
+        fromApi(() => releasesMoveTargetDate(id, request)),
+      invalidatesTags: unlessRefused((result, arg) =>
         releaseTags(arg.id, arg.cacheKey),
+      ),
     }),
     /**
      * Corrects recorded dates without moving the release's status.
@@ -235,51 +186,33 @@ export const releasesApi = apiSlice.injectEndpoints({
       void,
       { id: string; request: CorrectReleaseDatesRequest }
     >({
-      queryFn: async ({ id, request }) => {
-        try {
-          const data = await releasesCorrectDates(id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+      queryFn: ({ id, request }) =>
+        fromApi(() => releasesCorrectDates(id, request)),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.Release, id: 'LIST' },
         { type: QueryTags.Release, id: arg.id },
-      ],
+        ...releaseActivityTags(arg.id),
+      ]),
     }),
     markReleaseReleased: builder.mutation<
       void,
       { id: string; cacheKey: number; request: MarkReleaseReleasedRequest }
     >({
-      queryFn: async ({ id, request }) => {
-        try {
-          const data = await releasesMarkReleased(id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) =>
+      queryFn: ({ id, request }) =>
+        fromApi(() => releasesMarkReleased(id, request)),
+      invalidatesTags: unlessRefused((result, arg) =>
         releaseTags(arg.id, arg.cacheKey),
+      ),
     }),
     withdrawRelease: builder.mutation<
       void,
       { id: string; cacheKey: number; request: WithdrawReleaseRequest }
     >({
-      queryFn: async ({ id, request }) => {
-        try {
-          const data = await releasesWithdraw(id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) =>
+      queryFn: ({ id, request }) =>
+        fromApi(() => releasesWithdraw(id, request)),
+      invalidatesTags: unlessRefused((result, arg) =>
         releaseTags(arg.id, arg.cacheKey),
+      ),
     }),
     /**
      * Deletes a release. The packages it listed become deletable once no release lists them, so their
@@ -287,19 +220,11 @@ export const releasesApi = apiSlice.injectEndpoints({
      * its page, still mounted until the redirect lands, and every one of those queries 404s.
      */
     deleteRelease: builder.mutation<void, string>({
-      queryFn: async (id) => {
-        try {
-          const data = await releasesDelete(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [
+      queryFn: (id) => fromApi(() => releasesDelete(id)),
+      invalidatesTags: unlessRefused([
         { type: QueryTags.Release, id: 'LIST' },
         { type: QueryTags.ReleasePackage, id: 'LIST' },
-      ],
+      ]),
     }),
     /**
      * Records that a release marked as announced was not in fact announced.
@@ -311,35 +236,23 @@ export const releasesApi = apiSlice.injectEndpoints({
       void,
       { id: string; cacheKey: number; request: RevertReleaseRequest }
     >({
-      queryFn: async ({ id, request }) => {
-        try {
-          const data = await releasesRevert(id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) =>
+      queryFn: ({ id, request }) => fromApi(() => releasesRevert(id, request)),
+      invalidatesTags: unlessRefused((result, arg) =>
         releaseTags(arg.id, arg.cacheKey),
+      ),
     }),
 
     getReleaseActivities: builder.query<
       PagedResponseOfActivityLogDto,
       { idOrKey: string | number; page?: number; pageSize?: number }
     >({
-      queryFn: async ({ idOrKey, page, pageSize }) => {
-        try {
-          const data = await releasesGetActivities(String(idOrKey), {
+      queryFn: ({ idOrKey, page, pageSize }) =>
+        fromApi(() =>
+          releasesGetActivities(String(idOrKey), {
             page: page,
             pageSize: pageSize,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: (result, error, { idOrKey }) => [
         { type: QueryTags.ActivityLog, id: String(idOrKey) },
       ],

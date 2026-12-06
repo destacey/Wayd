@@ -11,7 +11,6 @@ import {
   useFailDeploymentMutation,
   useSucceedDeploymentMutation,
 } from '@/src/store/features/product-management/deployments-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { DatePicker, Form, Input, Modal } from 'antd'
 import dayjs, { Dayjs } from 'dayjs'
 
@@ -58,46 +57,32 @@ const CompleteDeploymentForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<CompleteDeploymentFormValues>({
-      onSubmit: async (values: CompleteDeploymentFormValues, form) => {
-        try {
-          const completedAt = values.completedAt?.toDate()
+      onSubmit: async (values: CompleteDeploymentFormValues) => {
+        const completedAt = values.completedAt?.toDate()
 
-          const response = isFailure
-            ? await failDeployment({
-                id: deployment.id,
-                cacheKey: deployment.key,
-                request: {
-                  reason: values.reason,
-                  completedAt,
-                } as FailDeploymentRequest,
-              })
-            : await succeedDeployment({
-                id: deployment.id,
-                cacheKey: deployment.key,
-                request: { completedAt } as SucceedDeploymentRequest,
-              })
+        const response = isFailure
+          ? await failDeployment({
+              id: deployment.id,
+              cacheKey: deployment.key,
+              request: {
+                reason: values.reason,
+                completedAt,
+              } as FailDeploymentRequest,
+            })
+          : await succeedDeployment({
+              id: deployment.id,
+              cacheKey: deployment.key,
+              request: { completedAt } as SucceedDeploymentRequest,
+            })
 
-          if (response.error) throw response.error
+        if (response.error) throw response.error
 
-          messageApi.success(
-            isFailure
-              ? 'Deployment recorded as failed.'
-              : 'Deployment recorded as succeeded.',
-          )
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                `An error occurred while ${gerund} the deployment. Please try again.`,
-            )
-          }
-          return false
-        }
+        messageApi.success(
+          isFailure
+            ? 'Deployment recorded as failed.'
+            : 'Deployment recorded as succeeded.',
+        )
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

@@ -7,7 +7,6 @@ import {
   WithdrawReleaseRequest,
 } from '@/src/services/api/wayd.schemas'
 import { useWithdrawReleaseMutation } from '@/src/store/features/product-management/releases-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Alert, Flex, Form, Input, Modal } from 'antd'
 
 const { Item } = Form
@@ -40,32 +39,17 @@ const WithdrawReleaseForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<WithdrawReleaseFormValues>({
-      onSubmit: async (values: WithdrawReleaseFormValues, form) => {
-        try {
-          const request = { reason: values.reason } as WithdrawReleaseRequest
+      onSubmit: async (values: WithdrawReleaseFormValues) => {
+        const request = { reason: values.reason } as WithdrawReleaseRequest
 
-          const response = await withdrawRelease({
-            id: release.id,
-            cacheKey: release.key,
-            request,
-          })
-          if (response.error) throw response.error
+        await withdrawRelease({
+          id: release.id,
+          cacheKey: release.key,
+          request,
+        }).unwrap()
 
-          messageApi.success('Release withdrawn.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while withdrawing the release. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Release withdrawn.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

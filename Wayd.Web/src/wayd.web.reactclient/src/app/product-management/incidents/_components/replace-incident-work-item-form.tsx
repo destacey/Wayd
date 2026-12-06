@@ -14,7 +14,6 @@ import { LoadingOutlined, SearchOutlined } from '@ant-design/icons'
 import { Flex, Input, Modal, Radio, Typography } from 'antd'
 import { ChangeEvent, useState } from 'react'
 import { useMessage } from '@/src/components/contexts/messaging'
-import { toApiError } from '@/src/utils'
 
 const { Text } = Typography
 
@@ -37,10 +36,19 @@ const ReplaceIncidentWorkItemForm = ({
   const [searchQuery, setSearchQuery] = useState('')
   const [replacementId, setReplacementId] = useState<string | null>(null)
 
-  const { data: existingWorkItemsData } = useGetIncidentWorkItemsQuery({
+  const {
+    data: existingWorkItemsData,
+    isFetching: existingWorkItemsQueryIsFetching,
+    isError: existingWorkItemsQueryIsError,
+  } = useGetIncidentWorkItemsQuery({
     idOrKey,
     incidentId,
   })
+  // Save sends the whole list built from these links, so only from a current copy of them.
+  const linksCurrent =
+    !!existingWorkItemsData &&
+    !existingWorkItemsQueryIsFetching &&
+    !existingWorkItemsQueryIsError
 
   const debouncedSearch = useDebounce(searchQuery, 500)
   const { data: searchResult, isFetching: isSearching } =
@@ -71,27 +79,19 @@ const ReplaceIncidentWorkItemForm = ({
         id === workItem.id ? replacementId : id,
       )
 
-      try {
-        const request: ManageIncidentWorkItemsRequest = {
-          incidentId,
-          workItemIds,
-        }
-        await manageIncidentWorkItems(request).unwrap()
-        messageApi.success('Work item link updated.')
-        return true
-      } catch (error) {
-        const apiError = toApiError(error)
-        messageApi.error(
-          `Failed to update work item link. Error: ${apiError.detail ?? ''}`,
-        )
-        console.error(error)
-        return false
+      const request: ManageIncidentWorkItemsRequest = {
+        incidentId,
+        workItemIds,
       }
+      await manageIncidentWorkItems(request).unwrap()
+      messageApi.success('Work item link updated.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,
     errorMessage:
       'An error occurred while updating the work item link. Please try again.',
+    permission: 'Permissions.Incidents.Update',
   })
 
   const handleSearch = (e: ChangeEvent<HTMLInputElement>) => {
@@ -108,7 +108,7 @@ const ReplaceIncidentWorkItemForm = ({
       okText="Save"
       confirmLoading={isSaving}
       onCancel={handleCancel}
-      okButtonProps={{ disabled: !replacementId }}
+      okButtonProps={{ disabled: !replacementId || !linksCurrent }}
       keyboard={false}
       destroyOnHidden
     >

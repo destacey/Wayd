@@ -193,25 +193,43 @@ vi.mock('@/src/components/hoc', () => ({
   requireFeatureFlag: (Component: React.ComponentType<any>) => Component,
 }))
 
-vi.mock('@/src/store/features/product-management/versions-api', () => ({
-  useGetVersionsQuery: () => ({
-    data: [],
-    isLoading: false,
-    refetch: vi.fn(),
-  }),
-  usePlanVersionMutation: () => [vi.fn()],
-  useCutVersionMutation: () => [vi.fn()],
-  useMarkVersionReleasedMutation: () => [vi.fn()],
-}))
+/** What the releases and versions queries report; a test replaces one to fail it. */
+interface ListQueryState {
+  data?: unknown[]
+  isLoading: boolean
+  isFetching?: boolean
+  isError?: boolean
+}
+let mockReleasesQuery: ListQueryState
+let mockVersionsQuery: ListQueryState
+const mockRefetchReleases = vi.fn()
+const mockRefetchVersions = vi.fn()
 
-vi.mock('@/src/store/features/product-management/releases-api', () => ({
-  useGetReleasesQuery: () => ({
-    data: [],
-    isLoading: false,
-    refetch: vi.fn(),
-  }),
-  usePlanReleaseMutation: () => [vi.fn()],
-}))
+vi.mock(
+  import('@/src/store/features/product-management/versions-api'),
+  () =>
+    ({
+      useGetVersionsQuery: () => ({
+        ...mockVersionsQuery,
+        refetch: mockRefetchVersions,
+      }),
+      usePlanVersionMutation: () => [vi.fn()],
+      useCutVersionMutation: () => [vi.fn()],
+      useMarkVersionReleasedMutation: () => [vi.fn()],
+    }) as unknown as typeof import('@/src/store/features/product-management/versions-api'),
+)
+
+vi.mock(
+  import('@/src/store/features/product-management/releases-api'),
+  () =>
+    ({
+      useGetReleasesQuery: () => ({
+        ...mockReleasesQuery,
+        refetch: mockRefetchReleases,
+      }),
+      usePlanReleaseMutation: () => [vi.fn()],
+    }) as unknown as typeof import('@/src/store/features/product-management/releases-api'),
+)
 
 const mockRefetch = vi.fn()
 
@@ -268,7 +286,11 @@ describe('ProductDetailsPage', () => {
     mockSearchParams = new URLSearchParams()
     mockMissingPermissions = []
     mockProductQuery = { data: product, error: undefined, isLoading: false }
+    mockReleasesQuery = { data: [], isLoading: false }
+    mockVersionsQuery = { data: [], isLoading: false }
     mockRefetch.mockClear()
+    mockRefetchReleases.mockClear()
+    mockRefetchVersions.mockClear()
     vi.mocked(notFound).mockClear()
   })
 
@@ -591,5 +613,60 @@ describe('ProductDetailsPage', () => {
         screen.queryByRole('heading', { name: /Storefront Web/ }),
       ).toBeNull()
     })
+  })
+})
+
+describe('ProductDetailsPage release and version sections', () => {
+  beforeEach(() => {
+    mockMissingPermissions = []
+    mockProductQuery = { data: product, error: undefined, isLoading: false }
+    mockReleasesQuery = { data: [], isLoading: false }
+    mockVersionsQuery = { data: [], isLoading: false }
+    mockRefetchReleases.mockClear()
+    mockRefetchVersions.mockClear()
+  })
+
+  it.each([
+    [
+      'releases',
+      'The releases could not be loaded.',
+      () => (mockReleasesQuery = { isLoading: false, isError: true }),
+      () => mockRefetchReleases,
+    ],
+    [
+      'versions',
+      'The versions could not be loaded.',
+      () => (mockVersionsQuery = { isLoading: false, isError: true }),
+      () => mockRefetchVersions,
+    ],
+  ])(
+    'offers a retry when the %s fail, rather than saying there are none',
+    async (section, message, fail, refetch) => {
+      // Arrange
+      fail()
+      mockSearchParams = new URLSearchParams(`section=${section}`)
+      await renderPage()
+
+      // Act
+      await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+      // Assert
+      expect(screen.getByText(message)).toBeInTheDocument()
+      expect(refetch()).toHaveBeenCalled()
+    },
+  )
+
+  it('shows the releases grid again while a retry runs', async () => {
+    // Arrange
+    mockReleasesQuery = { isLoading: true, isError: true, isFetching: true }
+    mockSearchParams = new URLSearchParams('section=releases')
+
+    // Act
+    await renderPage()
+
+    // Assert
+    expect(
+      screen.queryByText('The releases could not be loaded.'),
+    ).not.toBeInTheDocument()
   })
 })

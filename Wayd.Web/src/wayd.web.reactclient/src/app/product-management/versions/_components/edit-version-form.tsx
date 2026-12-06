@@ -8,7 +8,6 @@ import {
   UpdateVersionRequest,
 } from '@/src/services/api/wayd.schemas'
 import { useUpdateVersionMutation } from '@/src/store/features/product-management/versions-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Form, Input, Modal } from 'antd'
 
 const { Item } = Form
@@ -42,36 +41,21 @@ const EditVersionForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditVersionFormValues>({
-      onSubmit: async (values: EditVersionFormValues, form) => {
-        try {
-          const request = {
-            id: version.id,
-            version: values.version,
-            name: values.name,
-            notes: values.notes,
-            // Passed through rather than edited. The update is a whole-record overwrite, so omitting
-            // this would clear an ordering an import had set — and there is no way to set one here.
-            sequence: version.sequence,
-          } as UpdateVersionRequest
+      onSubmit: async (values: EditVersionFormValues) => {
+        const request = {
+          id: version.id,
+          version: values.version,
+          name: values.name,
+          notes: values.notes,
+          // Passed through rather than edited. The update is a whole-record overwrite, so omitting
+          // this would clear an ordering an import had set — and there is no way to set one here.
+          sequence: version.sequence,
+        } as UpdateVersionRequest
 
-          const response = await updateVersion({ id: version.id, cacheKey: version.key, request })
-          if (response.error) throw response.error
+        await updateVersion({ id: version.id, cacheKey: version.key, request }).unwrap()
 
-          messageApi.success('Version updated successfully.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while updating the version. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Version updated successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

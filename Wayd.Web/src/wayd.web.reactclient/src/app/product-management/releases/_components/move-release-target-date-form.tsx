@@ -7,12 +7,7 @@ import {
   ReleaseDto,
 } from '@/src/services/api/wayd.schemas'
 import { useMoveReleaseTargetDateMutation } from '@/src/store/features/product-management/releases-api'
-import {
-  toFormErrors,
-  isApiError,
-  parseCalendarDate,
-  type ApiError,
-} from '@/src/utils'
+import { parseCalendarDate } from '@/src/utils'
 import { DatePicker, Form, Modal } from 'antd'
 import { Dayjs } from 'dayjs'
 import { toCalendarDate } from '@/src/utils/calendar-date'
@@ -46,38 +41,23 @@ const MoveReleaseTargetDateForm = ({
 
   const { form, isOpen, isSaving, handleOk, handleCancel } =
     useModalForm<MoveReleaseTargetDateFormValues>({
-      onSubmit: async (values: MoveReleaseTargetDateFormValues, form) => {
-        try {
-          const request = {
-            targetDate: values.targetDate
-              ? toCalendarDate(values.targetDate)
-              : undefined,
-          } as MoveReleaseTargetDateRequest
+      onSubmit: async (values: MoveReleaseTargetDateFormValues) => {
+        const request = {
+          targetDate: values.targetDate
+            ? toCalendarDate(values.targetDate)
+            : undefined,
+        } as MoveReleaseTargetDateRequest
 
-          const response = await moveTargetDate({
-            id: release.id,
-            cacheKey: release.key,
-            request,
-          })
-          if (response.error) throw response.error
+        await moveTargetDate({
+          id: release.id,
+          cacheKey: release.key,
+          request,
+        }).unwrap()
 
-          messageApi.success(
-            values.targetDate ? 'Target date moved.' : 'Target date cleared.',
-          )
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while moving the target date. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success(
+          values.targetDate ? 'Target date moved.' : 'Target date cleared.',
+        )
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

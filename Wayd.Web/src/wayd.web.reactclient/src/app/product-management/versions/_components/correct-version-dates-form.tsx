@@ -7,12 +7,7 @@ import {
   VersionDto,
 } from '@/src/services/api/wayd.schemas'
 import { useCorrectVersionDatesMutation } from '@/src/store/features/product-management/versions-api'
-import {
-  toFormErrors,
-  isApiError,
-  parseCalendarDate,
-  type ApiError,
-} from '@/src/utils'
+import { parseCalendarDate } from '@/src/utils'
 import { Alert, DatePicker, Flex, Form, Modal } from 'antd'
 import dayjs, { Dayjs } from 'dayjs'
 import { toCalendarDate } from '@/src/utils/calendar-date'
@@ -58,40 +53,25 @@ const CorrectVersionDatesForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<CorrectVersionDatesFormValues>({
-      onSubmit: async (values: CorrectVersionDatesFormValues, form) => {
-        try {
-          // Every value is sent, so one left empty is cleared rather than left alone.
-          const request = {
-            id: version.id,
-            targetDate: values.targetDate
-              ? toCalendarDate(values.targetDate)
-              : undefined,
-            cutAt: values.cutAt?.toDate(),
-            releasedAt: values.releasedAt?.toDate(),
-          } as CorrectVersionDatesRequest
+      onSubmit: async (values: CorrectVersionDatesFormValues) => {
+        // Every value is sent, so one left empty is cleared rather than left alone.
+        const request = {
+          id: version.id,
+          targetDate: values.targetDate
+            ? toCalendarDate(values.targetDate)
+            : undefined,
+          cutAt: values.cutAt?.toDate(),
+          releasedAt: values.releasedAt?.toDate(),
+        } as CorrectVersionDatesRequest
 
-          const response = await correctVersionDates({
-            id: version.id,
-            cacheKey: version.key,
-            request,
-          })
-          if (response.error) throw response.error
+        await correctVersionDates({
+          id: version.id,
+          cacheKey: version.key,
+          request,
+        }).unwrap()
 
-          messageApi.success('Version dates corrected successfully.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while correcting the version dates. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Version dates corrected successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

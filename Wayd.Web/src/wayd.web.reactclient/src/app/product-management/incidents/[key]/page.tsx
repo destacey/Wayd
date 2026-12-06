@@ -36,10 +36,11 @@ import type { MenuProps } from 'antd'
 import type { ItemType } from 'antd/es/menu/interface'
 import dayjs, { Dayjs } from 'dayjs'
 import { notFound } from 'next/navigation'
-import { use, useEffect, useMemo, useState } from 'react'
+import { use, useMemo, useState } from 'react'
 import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
 import { MarkdownEditor, MarkdownRenderer } from '@/src/components/common/markdown'
 import { EmployeeSelect } from '@/src/components/common/organizations'
+import { withCurrentOptions } from '@/src/app/product-management/incidents/_components/with-current-options'
 import IncidentDiscussion from '@/src/app/product-management/incidents/_components/incident-discussion'
 import IncidentStatusStepper from '@/src/app/product-management/incidents/_components/incident-status-stepper'
 import IncidentWorkItemsSection from '@/src/app/product-management/incidents/_components/incident-work-items-section'
@@ -54,7 +55,11 @@ import {
   IncidentWorkflowAction,
   ApplyIncidentWorkflowActionRequest,
 } from '@/src/services/api/wayd.schemas'
-import { toApiError, toFormErrors } from '@/src/utils'
+import {
+  apiErrorMessage,
+  formErrorFeedback,
+  toApiResponseError,
+} from '@/src/utils'
 import { toInstant } from '@/src/utils/instant'
 
 const { TextArea } = Input
@@ -93,7 +98,13 @@ const IncidentDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     [],
   )
 
-  const { data: incident, error, isLoading, refetch } = useGetIncidentQuery(key)
+  const {
+    data: incident,
+    error,
+    isLoading,
+    isFetching,
+    refetch,
+  } = useGetIncidentQuery(key)
   const [updateDetails, { isLoading: saving }] =
     useUpdateIncidentDetailsMutation()
   const [applyWorkflowAction, { isLoading: applyingWorkflow }] =
@@ -114,20 +125,20 @@ const IncidentDetailsPage = (props: { params: Promise<{ key: string }> }) => {
 
   useDocumentTitle(incident ? `Incident ${incident.key}` : 'Incident')
 
-  const isNotFound = (error as { status?: number })?.status === 404
-
-  useEffect(() => {
-    if (error && !isNotFound) {
-      console.error(error)
-      messageApi.error('Failed to load incident.')
-    }
-  }, [error, isNotFound, messageApi])
-
-  if (isNotFound) {
+  if (toApiResponseError(error)?.status === 404) {
     notFound()
   }
 
+  // Checked before the error: a Retry keeps the error until it settles, and
+  // the skeleton is what shows it is under way.
+  if (isLoading) {
+    return <RecordLoading title="Incident" />
+  }
+
+  // A failed refetch counts too: the inline edit saves the whole incident, so
+  // editing the copy from before the failure would undo whatever changed it.
   if (error) {
+    if (isFetching) return <RecordLoading title="Incident" />
     return (
       <Result
         status="error"
@@ -142,25 +153,39 @@ const IncidentDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     )
   }
 
-  if (isLoading || !incident) {
+  if (!incident) {
     return <RecordLoading title="Incident" />
   }
 
   const selectedSet = severitySets?.find((set) => set.isSelected)
-  const severityOptions = (selectedSet?.levels ?? [])
-    .map((level) => ({ value: level.id, label: level.name }))
-    .sort((a, b) => caseInsensitiveCompare(a.label, b.label))
-  const productOptions = (products ?? [])
-    .map((product) => ({ value: product.id, label: product.name }))
-    .sort((a, b) => caseInsensitiveCompare(a.label, b.label))
-  const releaseOptions = (releases ?? [])
-    .map((release) => ({
+  // Each edit select also offers what the incident holds now, which its list may not have yet, or ever.
+  const severityOptions = withCurrentOptions(
+    (selectedSet?.levels ?? []).map((level) => ({
+      value: level.id,
+      label: level.name,
+    })),
+    [incident.severityLevel],
+  ).sort((a, b) => caseInsensitiveCompare(a.label, b.label))
+  const productOptions = withCurrentOptions(
+    (products ?? []).map((product) => ({
+      value: product.id,
+      label: product.name,
+    })),
+    incident.products,
+  ).sort((a, b) => caseInsensitiveCompare(a.label, b.label))
+  const releaseOptions = withCurrentOptions(
+    (releases ?? []).map((release) => ({
       value: release.id,
       label: release.name
         ? `${release.version} — ${release.name}`
         : release.version,
-    }))
-    .sort((a, b) => caseInsensitiveCompare(a.label, b.label))
+    })),
+    incident.releases,
+  ).sort((a, b) => caseInsensitiveCompare(a.label, b.label))
+  const editEmployeeOptions = withCurrentOptions(employeeOptions, [
+    incident.reportedBy,
+    incident.commander,
+  ])
 
   const startEditing = () => {
     form.setFieldsValue({
@@ -183,7 +208,9 @@ const IncidentDetailsPage = (props: { params: Promise<{ key: string }> }) => {
   }
 
   const save = async () => {
-    const values = await form.validateFields()
+    // The form marks its own invalid fields.
+    const values = await form.validateFields().catch(() => undefined)
+    if (!values) return
     try {
       await updateDetails({
         id: incident.id,
@@ -206,13 +233,14 @@ const IncidentDetailsPage = (props: { params: Promise<{ key: string }> }) => {
       }).unwrap()
       messageApi.success('Incident updated.')
       setEditing(false)
-      refetch()
     } catch (error) {
-      const apiError = toApiError(error)
-      if (apiError.errors) {
-        form.setFields(toFormErrors(apiError.errors))
-      }
-      messageApi.error(apiError.detail ?? 'Failed to update incident.')
+      const { fields, message } = formErrorFeedback(
+        error,
+        'Failed to update incident.',
+        { fieldNames: form.getFieldsError().map((field) => field.name) },
+      )
+      if (fields.length > 0) form.setFields(fields)
+      messageApi.error(message)
     }
   }
 
@@ -236,10 +264,9 @@ const IncidentDetailsPage = (props: { params: Promise<{ key: string }> }) => {
         request,
       }).unwrap()
       messageApi.success(successMessage)
-      refetch()
     } catch (err) {
       messageApi.error(
-        toApiError(err).detail ?? 'Could not update incident status.',
+        apiErrorMessage(err, 'Could not update incident status.'),
       )
       throw err
     }
@@ -528,10 +555,10 @@ const IncidentDetailsPage = (props: { params: Promise<{ key: string }> }) => {
                       { required: true, message: 'Who reported it is required.' },
                     ]}
                   >
-                    <EmployeeSelect employees={employeeOptions} />
+                    <EmployeeSelect employees={editEmployeeOptions} />
                   </Form.Item>
                   <Form.Item name="commanderEmployeeId" label="Commander">
-                    <EmployeeSelect employees={employeeOptions} />
+                    <EmployeeSelect employees={editEmployeeOptions} />
                   </Form.Item>
                 </Form>
               </div>
@@ -574,10 +601,7 @@ const IncidentDetailsPage = (props: { params: Promise<{ key: string }> }) => {
       {cancelOpen ? (
         <CancelIncidentForm
           incident={incident}
-          onFormComplete={() => {
-            setCancelOpen(false)
-            refetch()
-          }}
+          onFormComplete={() => setCancelOpen(false)}
           onFormCancel={() => setCancelOpen(false)}
         />
       ) : null}

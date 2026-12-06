@@ -14,6 +14,7 @@ const KEY = 8
 
 const idsOf = (type: QueryTags) =>
   correctedVersionDatesTags(ID, KEY)
+    .flatMap((tag) => (typeof tag === 'string' ? [] : [tag]))
     .filter((tag) => tag.type === type)
     .map((tag) => String(tag.id))
 

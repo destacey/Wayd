@@ -7,7 +7,6 @@ import {
   WithdrawVersionRequest,
 } from '@/src/services/api/wayd.schemas'
 import { useWithdrawVersionMutation } from '@/src/store/features/product-management/versions-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Form, Input, Modal } from 'antd'
 
 const { Item } = Form
@@ -40,31 +39,16 @@ const WithdrawVersionForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<WithdrawVersionFormValues>({
-      onSubmit: async (values: WithdrawVersionFormValues, form) => {
-        try {
-          const request = {
-            id: version.id,
-            reason: values.reason,
-          } as WithdrawVersionRequest
+      onSubmit: async (values: WithdrawVersionFormValues) => {
+        const request = {
+          id: version.id,
+          reason: values.reason,
+        } as WithdrawVersionRequest
 
-          const response = await withdrawVersion({ id: version.id, cacheKey: version.key, request })
-          if (response.error) throw response.error
+        await withdrawVersion({ id: version.id, cacheKey: version.key, request }).unwrap()
 
-          messageApi.success('Version withdrawn.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while withdrawing the version. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Version withdrawn.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

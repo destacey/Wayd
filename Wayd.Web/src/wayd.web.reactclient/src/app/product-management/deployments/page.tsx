@@ -4,6 +4,7 @@ import { PageTitle } from '@/src/components/common'
 import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
 import useAuth from '@/src/components/contexts/auth'
 import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 import { authorizePage, requireFeatureFlag } from '@/src/components/hoc'
 import { useDocumentTitle } from '@/src/hooks'
 import { EnvironmentCategory } from '@/src/services/api/wayd.schemas'
@@ -48,8 +49,7 @@ const DeploymentsPage: FC = () => {
 
   useEffect(() => {
     if (error) {
-      console.error(error)
-      messageApi.error('Failed to load deployments.')
+      messageApi.error(apiErrorMessage(error, 'Failed to load deployments.'))
     }
   }, [error, messageApi])
 

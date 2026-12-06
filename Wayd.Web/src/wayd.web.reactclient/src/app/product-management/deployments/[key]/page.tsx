@@ -5,7 +5,6 @@ import { RecordLayout } from '@/src/components/common/record'
 import type { RecordSection } from '@/src/components/common/record'
 import { StatusHistoryTag } from '@/src/components/common/status-workflows'
 import useAuth from '@/src/components/contexts/auth'
-import { useMessage } from '@/src/components/contexts/messaging'
 import { authorizePage, requireFeatureFlag } from '@/src/components/hoc'
 import { useDocumentTitle } from '@/src/hooks'
 import {
@@ -22,8 +21,9 @@ import {
 } from '@/src/components/common/activities'
 import { Button, MenuProps, Result, Typography } from 'antd'
 import type { ItemType } from 'antd/es/menu/interface'
+import { toApiResponseError } from '@/src/utils'
 import { notFound, useRouter, useSearchParams } from 'next/navigation'
-import { use, useEffect, useState } from 'react'
+import { use, useState } from 'react'
 import CompleteDeploymentForm, {
   type DeploymentOutcome,
 } from '../_components/complete-deployment-form'
@@ -68,12 +68,11 @@ const DeploymentDetailsPage = (props: { params: Promise<{ key: string }> }) => {
   const canUpdateDeployment = hasPermissionClaim('Permissions.Delivery.Update')
   const canDeleteDeployment = hasPermissionClaim('Permissions.Delivery.Delete')
 
-  const messageApi = useMessage()
-
   const {
     data: deployment,
     error,
     isLoading,
+    isFetching,
     refetch,
   } = useGetDeploymentQuery(key)
 
@@ -101,20 +100,21 @@ const DeploymentDetailsPage = (props: { params: Promise<{ key: string }> }) => {
 
   useDocumentTitle(deployment ? `Deployment ${deployment.key}` : 'Deployment')
 
-  const isNotFound = (error as { status?: number })?.status === 404
-
-  useEffect(() => {
-    if (error && !isNotFound) {
-      console.error(error)
-      messageApi.error('Failed to load the deployment.')
-    }
-  }, [error, isNotFound, messageApi])
-
-  if (isNotFound) {
+  if (toApiResponseError(error)?.status === 404) {
     notFound()
   }
 
+  // Checked before the error: a Retry keeps the error until it settles, and
+  // the skeleton is what shows it is under way.
+  if (isLoading) {
+    return <DeploymentDetailsLoading />
+  }
+
+  // A failed refetch counts too: the deployment's dialogs act on the copy they
+  // open on, so one opened on the copy from before the failure would act on what
+  // the refetch replaced.
   if (error) {
+    if (isFetching) return <DeploymentDetailsLoading />
     return (
       <Result
         status="error"
@@ -129,7 +129,7 @@ const DeploymentDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     )
   }
 
-  if (isLoading || !deployment) {
+  if (!deployment) {
     return <DeploymentDetailsLoading />
   }
 

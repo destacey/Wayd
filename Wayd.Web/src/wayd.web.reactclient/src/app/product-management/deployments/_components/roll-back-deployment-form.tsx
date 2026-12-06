@@ -7,7 +7,6 @@ import {
   RollBackDeploymentRequest,
 } from '@/src/services/api/wayd.schemas'
 import { useRollBackDeploymentMutation } from '@/src/store/features/product-management/deployments-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { DatePicker, Form, Input, Modal } from 'antd'
 import dayjs, { Dayjs } from 'dayjs'
 
@@ -45,35 +44,20 @@ const RollBackDeploymentForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<RollBackDeploymentFormValues>({
-      onSubmit: async (values: RollBackDeploymentFormValues, form) => {
-        try {
-          const request = {
-            reason: values.reason,
-            rolledBackAt: values.rolledBackAt?.toDate(),
-          } as RollBackDeploymentRequest
+      onSubmit: async (values: RollBackDeploymentFormValues) => {
+        const request = {
+          reason: values.reason,
+          rolledBackAt: values.rolledBackAt?.toDate(),
+        } as RollBackDeploymentRequest
 
-          const response = await rollBackDeployment({
-            id: deployment.id,
-            cacheKey: deployment.key,
-            request,
-          })
-          if (response.error) throw response.error
+        await rollBackDeployment({
+          id: deployment.id,
+          cacheKey: deployment.key,
+          request,
+        }).unwrap()
 
-          messageApi.success('Deployment rolled back.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while rolling back the deployment. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Deployment rolled back.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

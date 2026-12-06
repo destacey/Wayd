@@ -8,7 +8,6 @@ import { useStartDeploymentMutation } from '@/src/store/features/product-managem
 import { useGetDeploymentEnvironmentsQuery } from '@/src/store/features/product-management/deployment-environments-api'
 import { useGetReleasePackagesQuery } from '@/src/store/features/product-management/release-packages-api'
 import { useGetVersionsQuery } from '@/src/store/features/product-management/versions-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { DatePicker, Form, Input, Modal, Segmented, Select } from 'antd'
 import { Dayjs } from 'dayjs'
 import { useState } from 'react'
@@ -62,38 +61,23 @@ const StartDeploymentForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<StartDeploymentFormValues>({
-      onSubmit: async (values: StartDeploymentFormValues, form) => {
-        try {
-          const request = {
-            // Only the side the toggle names is sent. Carrying the other would be the exact
-            // both-set case the API refuses.
-            versionId: subject === 'Version' ? values.versionId : undefined,
-            packageId: subject === 'Package' ? values.packageId : undefined,
-            environmentId: values.environmentId,
-            artifactId: values.artifactId,
-            startedAt: values.startedAt?.toDate(),
-          } as StartDeploymentRequest
+      onSubmit: async (values: StartDeploymentFormValues) => {
+        const request = {
+          // Only the side the toggle names is sent. Carrying the other would be the exact
+          // both-set case the API refuses.
+          versionId: subject === 'Version' ? values.versionId : undefined,
+          packageId: subject === 'Package' ? values.packageId : undefined,
+          environmentId: values.environmentId,
+          artifactId: values.artifactId,
+          startedAt: values.startedAt?.toDate(),
+        } as StartDeploymentRequest
 
-          const response = await startDeployment(request)
-          if (response.error) throw response.error
+        const created = await startDeployment(request).unwrap()
 
-          messageApi.success(
-            `Deployment started. Deployment key: ${response.data!.key}`,
-          )
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while starting the deployment. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success(
+          `Deployment started. Deployment key: ${created.key}`,
+        )
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

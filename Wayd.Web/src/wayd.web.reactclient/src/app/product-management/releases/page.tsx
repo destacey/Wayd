@@ -3,6 +3,7 @@
 import { PageTitle } from '@/src/components/common'
 import useAuth from '@/src/components/contexts/auth'
 import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 import { authorizePage, requireFeatureFlag } from '@/src/components/hoc'
 import { useDocumentTitle } from '@/src/hooks'
 import { useGetReleasesQuery } from '@/src/store/features/product-management/releases-api'
@@ -29,8 +30,7 @@ const ReleasesPage: FC = () => {
 
   useEffect(() => {
     if (error) {
-      console.error(error)
-      messageApi.error('Failed to load releases.')
+      messageApi.error(apiErrorMessage(error, 'Failed to load releases.'))
     }
   }, [error, messageApi])
 

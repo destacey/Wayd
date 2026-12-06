@@ -45,7 +45,11 @@ ENV WAYD_STATIC_HANDLERS=true
 RUN dotnet build "Wayd.Web.Api.csproj" -c Release -o /app/build
 
 FROM build AS publish
-RUN dotnet publish "Wayd.Web.Api.csproj" -c Release -o /app/publish /p:UseAppHost=false
+# For the architecture being built only: without a runtime identifier the publish carries every platform's
+# native assets (about 500 MB, mostly SkiaSharp) into /app/runtimes.
+ARG TARGETARCH
+RUN dotnet publish "Wayd.Web.Api.csproj" -c Release --os linux -a "$TARGETARCH" --self-contained false \
+    -o /app/publish /p:UseAppHost=false
 
 FROM base AS final
 WORKDIR /app

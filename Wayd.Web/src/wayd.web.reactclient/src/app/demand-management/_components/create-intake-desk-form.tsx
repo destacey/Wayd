@@ -12,7 +12,6 @@ import {
   useGetIntakeDeskVisibilitiesQuery,
   useGetIntakeEmployeeOptionsQuery,
 } from '@/src/store/features/demand-management/demand-management-api'
-import { toApiError, toFormErrors } from '@/src/utils'
 import { Flex, Form, Input, Modal, Radio, Switch, Typography } from 'antd'
 import { FC } from 'react'
 
@@ -55,40 +54,29 @@ const CreateIntakeDeskForm: FC<CreateIntakeDeskFormProps> = ({
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<CreateIntakeDeskFormValues>({
       onSubmit: async (values, form) => {
-        try {
-          await createDesk({
-            name: values.name.trim(),
-            description: values.description.trim(),
-            visibility: values.visibility,
-            isRequesterSelectable: values.isRequesterSelectable,
-            isOpen: values.isOpen,
-            // Asked only for a private desk, so on any other the field is unmounted and the form omits
-            // it; send the API's own default rather than nothing.
-            requesterMayAddParticipants:
-              values.requesterMayAddParticipants ?? true,
-            members: [
-              ...(values.adminIds ?? []).map((employeeId) => ({
-                employeeId,
-                role: IntakeDeskRole.Admin,
-              })),
-              ...(values.agentIds ?? []).map((employeeId) => ({
-                employeeId,
-                role: IntakeDeskRole.Agent,
-              })),
-            ],
-          }).unwrap()
-          messageApi.success('Desk created.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(apiError.detail ?? 'Failed to create the desk.')
-          }
-          return false
-        }
+        await createDesk({
+          name: values.name.trim(),
+          description: values.description.trim(),
+          visibility: values.visibility,
+          isRequesterSelectable: values.isRequesterSelectable,
+          isOpen: values.isOpen,
+          // Asked only for a private desk, so on any other the field is unmounted and the form omits
+          // it; send the API's own default rather than nothing.
+          requesterMayAddParticipants:
+            values.requesterMayAddParticipants ?? true,
+          members: [
+            ...(values.adminIds ?? []).map((employeeId) => ({
+              employeeId,
+              role: IntakeDeskRole.Admin,
+            })),
+            ...(values.agentIds ?? []).map((employeeId) => ({
+              employeeId,
+              role: IntakeDeskRole.Agent,
+            })),
+          ],
+        }).unwrap()
+        messageApi.success('Desk created.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

@@ -15,8 +15,8 @@ import {
   useGetIntakeRequestsQuery,
   useGetNeedByBasesQuery,
 } from '@/src/store/features/demand-management/demand-management-api'
-import { toApiError } from '@/src/utils'
-import { Alert, Button, Space } from 'antd'
+import { toApiResponseError } from '@/src/utils'
+import { Button, Result, Space } from 'antd'
 import type { ItemType } from 'antd/es/menu/interface'
 import { notFound, useRouter, useSearchParams } from 'next/navigation'
 import type { RowSelectionState } from '@tanstack/react-table'
@@ -71,7 +71,13 @@ const IntakeDeskDetailsPage = (props: { params: Promise<{ key: string }> }) => {
   // Sessions are Planning Poker's, so the section needs what opening one needs.
   const showPoker = pokerEnabled && hasPermissionClaim(POKER_VIEW_PERMISSION)
 
-  const { data: desk, error, refetch } = useGetIntakeDeskQuery(key)
+  const {
+    data: desk,
+    error,
+    isLoading,
+    isFetching,
+    refetch,
+  } = useGetIntakeDeskQuery(key)
   const { data: visibilities } = useGetIntakeDeskVisibilitiesQuery()
   const { data: needByBases } = useGetNeedByBasesQuery()
   const requestsQuery = useGetIntakeRequestsQuery(
@@ -85,23 +91,36 @@ const IntakeDeskDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     },
   )
 
-  if (error && toApiError(error).status === 404) {
+  if (toApiResponseError(error)?.status === 404) {
     return notFound()
   }
 
+  // Checked before the error: a Retry keeps the error until it settles, and
+  // the skeleton is what shows it is under way.
+  if (isLoading) {
+    return <IntakeDeskDetailsLoading />
+  }
+
+  // A failed refetch counts too: Edit Members, Edit Triagers and Edit Settings
+  // save whole lists from the desk they open on, so one opened on the copy from
+  // before the failure would undo whatever the refetch was for.
+  if (error) {
+    if (isFetching) return <IntakeDeskDetailsLoading />
+    return (
+      <Result
+        status="error"
+        title="Failed to load the desk"
+        subTitle="Something went wrong fetching this desk."
+        extra={
+          <Button type="primary" onClick={() => refetch()}>
+            Retry
+          </Button>
+        }
+      />
+    )
+  }
+
   if (!desk) {
-    if (error) {
-      return (
-        <div className="page-gutters">
-          <Alert
-            type="error"
-            showIcon
-            title="The desk could not be loaded."
-            action={<Button onClick={() => refetch()}>Try again</Button>}
-          />
-        </div>
-      )
-    }
     return <IntakeDeskDetailsLoading />
   }
 
@@ -141,16 +160,29 @@ const IntakeDeskDetailsPage = (props: { params: Promise<{ key: string }> }) => {
         Start Poker Session
       </Button>
     ) : activeSection === DeskSection.Members && desk.canManage ? (
+      // Each dialog saves the whole list from the desk as loaded, so not while a reload is on the way.
       <Space size="small">
-        <Button size="small" onClick={() => setDialog('triagers')}>
+        <Button
+          size="small"
+          disabled={isFetching}
+          onClick={() => setDialog('triagers')}
+        >
           Edit Triagers
         </Button>
-        <Button size="small" onClick={() => setDialog('members')}>
+        <Button
+          size="small"
+          disabled={isFetching}
+          onClick={() => setDialog('members')}
+        >
           Edit Members
         </Button>
       </Space>
     ) : activeSection === DeskSection.Settings && desk.canManage ? (
-      <Button size="small" onClick={() => setDialog('settings')}>
+      <Button
+        size="small"
+        disabled={isFetching}
+        onClick={() => setDialog('settings')}
+      >
         Edit Settings
       </Button>
     ) : undefined
@@ -161,19 +193,36 @@ const IntakeDeskDetailsPage = (props: { params: Promise<{ key: string }> }) => {
         return (
           <>
             <UnownedDeskAlert desk={desk} />
-            <IntakeRequestsGrid
-              requests={requestsQuery.data}
-              isLoading={requestsQuery.isLoading}
-              refetch={requestsQuery.refetch}
-              needByBases={needByBases}
-              persistStateKey="demand-management-desk-requests"
-              csvFileName={`desk-${desk.key}-requests`}
-              emptyMessage="No requests you can see on this desk"
-              rowSelection={canStartPoker ? rowSelection : undefined}
-              onRowSelectionChange={
-                canStartPoker ? setRowSelection : undefined
-              }
-            />
+            {/* Without this, a failed load reads as a desk with no requests. */}
+            {requestsQuery.error && !requestsQuery.isFetching ? (
+              <Result
+                status="error"
+                title="Failed to load the desk's requests"
+                subTitle="Something went wrong fetching the requests on this desk."
+                extra={
+                  <Button
+                    type="primary"
+                    onClick={() => requestsQuery.refetch()}
+                  >
+                    Retry
+                  </Button>
+                }
+              />
+            ) : (
+              <IntakeRequestsGrid
+                requests={requestsQuery.data}
+                isLoading={requestsQuery.isLoading}
+                refetch={requestsQuery.refetch}
+                needByBases={needByBases}
+                persistStateKey="demand-management-desk-requests"
+                csvFileName={`desk-${desk.key}-requests`}
+                emptyMessage="No requests you can see on this desk"
+                rowSelection={canStartPoker ? rowSelection : undefined}
+                onRowSelectionChange={
+                  canStartPoker ? setRowSelection : undefined
+                }
+              />
+            )}
           </>
         )
       case DeskSection.PokerSessions:

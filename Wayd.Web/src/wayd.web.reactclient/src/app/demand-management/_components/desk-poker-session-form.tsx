@@ -8,7 +8,6 @@ import {
   useGetIntakeRequestsQuery,
   useStartIntakeDeskPokerSessionMutation,
 } from '@/src/store/features/demand-management/demand-management-api'
-import { toApiError, toFormErrors } from '@/src/utils'
 import { Form, Input, Modal, Select, Typography } from 'antd'
 import { FC, useRef } from 'react'
 
@@ -67,39 +66,23 @@ const DeskPokerSessionForm: FC<DeskPokerSessionFormProps> = ({
 
   const { form, isOpen, isSaving, handleOk, handleCancel } =
     useModalForm<DeskPokerSessionFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          if (session) {
-            await addRequests({
-              deskId: desk.id,
-              sessionId: session.id,
-              requestIds: values.requestIds,
-            }).unwrap()
-            messageApi.success('Requests added to the session.')
-          } else {
-            started.current = await startSession({
-              deskId: desk.id,
-              name: values.name,
-              requestIds: values.requestIds ?? [],
-            }).unwrap()
-            messageApi.success('Poker session started.')
-          }
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                (session
-                  ? 'Failed to add the requests.'
-                  : 'Failed to start the session.'),
-            )
-          }
-          return false
+      onSubmit: async (values) => {
+        if (session) {
+          await addRequests({
+            deskId: desk.id,
+            sessionId: session.id,
+            requestIds: values.requestIds,
+          }).unwrap()
+          messageApi.success('Requests added to the session.')
+        } else {
+          started.current = await startSession({
+            deskId: desk.id,
+            name: values.name,
+            requestIds: values.requestIds ?? [],
+          }).unwrap()
+          messageApi.success('Poker session started.')
         }
+        return true
       },
       onComplete: () => onFormComplete(started.current),
       onCancel: onFormCancel,

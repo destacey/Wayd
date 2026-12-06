@@ -40,7 +40,6 @@ import { use, useMemo, useState } from 'react'
 import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
 import { MarkdownEditor, MarkdownRenderer } from '@/src/components/common/markdown'
 import { EmployeeSelect } from '@/src/components/common/organizations'
-import { withCurrentOptions } from '@/src/app/product-management/incidents/_components/with-current-options'
 import IncidentDiscussion from '@/src/app/product-management/incidents/_components/incident-discussion'
 import IncidentStatusStepper from '@/src/app/product-management/incidents/_components/incident-status-stepper'
 import IncidentWorkItemsSection from '@/src/app/product-management/incidents/_components/incident-work-items-section'
@@ -59,6 +58,7 @@ import {
   apiErrorMessage,
   formErrorFeedback,
   toApiResponseError,
+  withCurrentOptions,
 } from '@/src/utils'
 import { toInstant } from '@/src/utils/instant'
 

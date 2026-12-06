@@ -6,7 +6,6 @@ import {
   useCreateIntakeChannelMutation,
   useUpdateIntakeChannelMutation,
 } from '@/src/store/features/demand-management/demand-management-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Form, Input, Modal } from 'antd'
 import { useModalForm } from '@/src/hooks'
 import { useEffect } from 'react'
@@ -43,34 +42,20 @@ const IntakeChannelForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<IntakeChannelFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          const description = values.description?.trim() || undefined
-          if (channel) {
-            await updateChannel({
-              id: channel.id,
-              name: values.name,
-              description,
-            }).unwrap()
-            messageApi.success('Channel updated.')
-          } else {
-            await createChannel({ name: values.name, description }).unwrap()
-            messageApi.success('Channel added.')
-          }
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                `An error occurred while ${action} the channel. Please try again.`,
-            )
-          }
-          return false
+      onSubmit: async (values) => {
+        const description = values.description?.trim() || undefined
+        if (channel) {
+          await updateChannel({
+            id: channel.id,
+            name: values.name,
+            description,
+          }).unwrap()
+          messageApi.success('Channel updated.')
+        } else {
+          await createChannel({ name: values.name, description }).unwrap()
+          messageApi.success('Channel added.')
         }
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

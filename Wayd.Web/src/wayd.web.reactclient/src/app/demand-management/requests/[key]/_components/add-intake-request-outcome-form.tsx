@@ -9,7 +9,6 @@ import {
 import { useAddIntakeRequestOutcomeMutation } from '@/src/store/features/demand-management/demand-management-api'
 import { useGetProjectOptionsQuery } from '@/src/store/features/ppm/projects-api'
 import { useSearchWorkItemsQuery } from '@/src/store/features/work-management/workspace-api'
-import { toApiError, toFormErrors } from '@/src/utils'
 import { Form, Input, Modal, Radio, Select, Typography } from 'antd'
 import { FC, useState } from 'react'
 import OutcomeDeliverablesSelect from './outcome-deliverables-select'
@@ -70,33 +69,22 @@ const AddIntakeRequestOutcomeForm: FC<AddIntakeRequestOutcomeFormProps> = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<AddOutcomeFormValues>({
-      onSubmit: async (values, form) => {
+      onSubmit: async (values) => {
         const isWorkItem = values.kind === IntakeRequestOutcomeKind.WorkItem
         const isScope =
           values.kind === IntakeRequestOutcomeKind.ExistingProjectScope
-        try {
-          await addOutcome({
-            requestId: request.summary.id,
-            request: {
-              kind: values.kind,
-              projectId: isWorkItem ? undefined : values.projectId,
-              workItemId: isWorkItem ? values.workItemId : undefined,
-              note: values.note,
-              deliverableIds: isScope ? values.deliverableIds : undefined,
-            },
-          }).unwrap()
-          messageApi.success('Outcome added.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(apiError.detail ?? 'Failed to add the outcome.')
-          }
-          return false
-        }
+        await addOutcome({
+          requestId: request.summary.id,
+          request: {
+            kind: values.kind,
+            projectId: isWorkItem ? undefined : values.projectId,
+            workItemId: isWorkItem ? values.workItemId : undefined,
+            note: values.note,
+            deliverableIds: isScope ? values.deliverableIds : undefined,
+          },
+        }).unwrap()
+        messageApi.success('Outcome added.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

@@ -1,5 +1,6 @@
 import React from 'react'
 import { render, screen } from '@testing-library/react'
+import { refused } from '@/src/services/api-response-error-test-utils'
 import userEvent from '@testing-library/user-event'
 import IntakeRequestsPage from './page'
 
@@ -26,9 +27,19 @@ vi.mock('@/src/components/contexts/auth', () => ({
   }),
 }))
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: vi.fn(), success: vi.fn() }),
-}))
+const mockError = vi.fn()
+
+// Only the toasts the page shows; the rest of the message API is unused.
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    useMessage: (() => ({
+      error: mockError,
+      success: vi.fn(),
+    })) as unknown as typeof import('@/src/components/contexts/messaging').useMessage,
+  }),
+)
 
 let mockEmployeeId: string | null = 'e-1'
 vi.mock('@/src/hooks', () => ({
@@ -102,7 +113,8 @@ describe('IntakeRequestsPage', () => {
   beforeEach(() => {
     mockClaims = new Set()
     mockEmployeeId = 'e-1'
-    mockRequestsQuery.mockClear()
+    mockRequestsQuery.mockReset()
+    mockError.mockClear()
     mockReplace.mockClear()
     mockSearch = new URLSearchParams()
     mockDesks = []
@@ -417,5 +429,33 @@ describe('IntakeRequestsPage', () => {
         'unsized',
       ])
     })
+  })
+
+  it.each([
+    [
+      'a 400 shows its detail',
+      refused({ status: 400, detail: 'The filter is not valid.' }),
+      'The filter is not valid.',
+    ],
+    [
+      'a 500 shows the fallback',
+      refused({ status: 500, detail: 'NullReferenceException' }),
+      'Failed to load requests.',
+    ],
+  ])('says why the list failed to load: %s', (_, error, shown) => {
+    // Arrange
+    mockRequestsQuery.mockReturnValue({
+      currentData: [],
+      isFetching: false,
+      refetch: vi.fn(),
+      error,
+    } as any)
+
+    // Act
+    render(<IntakeRequestsPage />)
+
+    // Assert
+    expect(mockError).toHaveBeenCalledWith(shown)
+    expect(mockError).toHaveBeenCalledTimes(1)
   })
 })

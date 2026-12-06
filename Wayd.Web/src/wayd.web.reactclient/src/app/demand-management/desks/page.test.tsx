@@ -1,5 +1,6 @@
 import React from 'react'
 import { render, screen } from '@testing-library/react'
+import { refused } from '@/src/services/api-response-error-test-utils'
 import IntakeDesksPage from './page'
 
 vi.mock('@/src/components/common', () => ({
@@ -24,9 +25,19 @@ vi.mock('@/src/components/contexts/auth', () => ({
   }),
 }))
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: vi.fn(), success: vi.fn() }),
-}))
+const mockError = vi.fn()
+
+// Only the toasts the page shows; the rest of the message API is unused.
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    useMessage: (() => ({
+      error: mockError,
+      success: vi.fn(),
+    })) as unknown as typeof import('@/src/components/contexts/messaging').useMessage,
+  }),
+)
 
 vi.mock('@/src/hooks', () => ({
   useDocumentTitle: vi.fn(),
@@ -59,9 +70,11 @@ vi.mock('../_components/create-intake-desk-form', () => ({
 }))
 
 let mockDesks: any[] = []
+let mockDesksError: unknown
 vi.mock('@/src/store/features/demand-management/demand-management-api', () => ({
   useGetIntakeDesksQuery: () => ({
     data: mockDesks,
+    error: mockDesksError,
     isLoading: false,
     refetch: vi.fn(),
   }),
@@ -88,6 +101,8 @@ describe('IntakeDesksPage', () => {
   beforeEach(() => {
     mockClaims = new Set()
     mockDesks = []
+    mockDesksError = undefined
+    mockError.mockClear()
   })
 
   it('offers Create Desk only to the Demand Management Admin', () => {
@@ -143,5 +158,28 @@ describe('IntakeDesksPage', () => {
     // Assert
     expect(screen.getAllByText('No members')).toHaveLength(1)
     expect(screen.getByText('2 waiting')).toBeInTheDocument()
+  })
+
+  it.each([
+    [
+      'a 400 shows its detail',
+      refused({ status: 400, detail: 'The filter is not valid.' }),
+      'The filter is not valid.',
+    ],
+    [
+      'a 500 shows the fallback',
+      refused({ status: 500, detail: 'NullReferenceException' }),
+      'Failed to load desks.',
+    ],
+  ])('says why the list failed to load: %s', (_, error, shown) => {
+    // Arrange
+    mockDesksError = error
+
+    // Act
+    render(<IntakeDesksPage />)
+
+    // Assert
+    expect(mockError).toHaveBeenCalledWith(shown)
+    expect(mockError).toHaveBeenCalledTimes(1)
   })
 })

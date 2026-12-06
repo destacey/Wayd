@@ -7,7 +7,6 @@ import {
   useMergeIntakeRequestTagMutation,
   useSearchIntakeRequestTagsQuery,
 } from '@/src/store/features/demand-management/demand-management-api'
-import { toApiError } from '@/src/utils'
 import { Form, Modal, Select, Typography } from 'antd'
 import { useModalForm } from '@/src/hooks'
 
@@ -42,20 +41,12 @@ const MergeFreeTagForm = ({
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<MergeFreeTagFormValues>({
       onSubmit: async (values) => {
-        try {
-          await mergeTag({
-            id: tag.id,
-            targetTagId: values.targetTagId,
-          }).unwrap()
-          messageApi.success('Tags merged.')
-          return true
-        } catch (error) {
-          messageApi.error(
-            toApiError(error).detail ??
-              'An error occurred while merging the tags. Please try again.',
-          )
-          return false
-        }
+        await mergeTag({
+          id: tag.id,
+          targetTagId: values.targetTagId,
+        }).unwrap()
+        messageApi.success('Tags merged.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

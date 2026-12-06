@@ -12,7 +12,6 @@ import {
   useGetIntakeRequestArrivalStatusesQuery,
   useRerouteIntakeRequestMutation,
 } from '@/src/store/features/demand-management/demand-management-api'
-import { toApiError, toFormErrors } from '@/src/utils'
 import { Alert, Checkbox, Form, Modal, Select, Typography } from 'antd'
 import type { FormInstance } from 'antd'
 import { FC, useEffect } from 'react'
@@ -145,26 +144,15 @@ const RerouteIntakeRequestForm: FC<RerouteIntakeRequestFormProps> = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<RerouteFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          await reroute({
-            requestId: request.summary.id,
-            deskId: values.deskId,
-            statusId: values.statusId,
-            confirmWiderVisibility: values.confirmWiderVisibility ?? false,
-          }).unwrap()
-          messageApi.success('Request moved.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(apiError.detail ?? 'Failed to move the request.')
-          }
-          return false
-        }
+      onSubmit: async (values) => {
+        await reroute({
+          requestId: request.summary.id,
+          deskId: values.deskId,
+          statusId: values.statusId,
+          confirmWiderVisibility: values.confirmWiderVisibility ?? false,
+        }).unwrap()
+        messageApi.success('Request moved.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

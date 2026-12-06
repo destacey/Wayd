@@ -4,7 +4,6 @@ import { useMessage } from '@/src/components/contexts/messaging'
 import { useSetIntakeRequestTagCategoryActiveMutation } from '@/src/store/features/demand-management/demand-management-api'
 import { Modal } from 'antd'
 import { useConfirmModal } from '@/src/hooks'
-import { toApiError } from '@/src/utils'
 import { TagCategoryActionTarget } from './types'
 
 export interface ChangeTagCategoryActiveFormProps {
@@ -36,20 +35,11 @@ const ChangeTagCategoryActiveForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        await setTagCategoryActive({ id: category.id, isActive }).unwrap()
-        messageApi.success(
-          isActive ? 'Tag category activated.' : 'Tag category deactivated.',
-        )
-        return true
-      } catch (error) {
-        messageApi.error(
-          toApiError(error).detail ??
-            `An unexpected error occurred while ${gerund} the tag category.`,
-        )
-        console.error(error)
-        return false
-      }
+      await setTagCategoryActive({ id: category.id, isActive }).unwrap()
+      messageApi.success(
+        isActive ? 'Tag category activated.' : 'Tag category deactivated.',
+      )
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

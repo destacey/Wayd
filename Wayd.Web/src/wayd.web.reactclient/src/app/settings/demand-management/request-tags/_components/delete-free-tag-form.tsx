@@ -5,7 +5,6 @@ import { IntakeRequestTagListItemDto } from '@/src/services/api/wayd.schemas'
 import { useDeleteFreeIntakeRequestTagMutation } from '@/src/store/features/demand-management/demand-management-api'
 import { Alert, Modal, Typography } from 'antd'
 import { useConfirmModal } from '@/src/hooks'
-import { toApiError } from '@/src/utils'
 
 export interface DeleteFreeTagFormProps {
   tag: IntakeRequestTagListItemDto
@@ -29,18 +28,9 @@ const DeleteFreeTagForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        await deleteFreeTag(tag.id).unwrap()
-        messageApi.success('Tag deleted.')
-        return true
-      } catch (error) {
-        messageApi.error(
-          toApiError(error).detail ??
-            'An unexpected error occurred while deleting the tag.',
-        )
-        console.error(error)
-        return false
-      }
+      await deleteFreeTag(tag.id).unwrap()
+      messageApi.success('Tag deleted.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

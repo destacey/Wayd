@@ -12,7 +12,6 @@ import {
   useGetIntakeDeskVisibilitiesQuery,
   useUpdateIntakeDeskMutation,
 } from '@/src/store/features/demand-management/demand-management-api'
-import { toApiError, toFormErrors } from '@/src/utils'
 import {
   Checkbox,
   Flex,
@@ -90,44 +89,33 @@ const EditIntakeDeskSettingsForm: FC<EditIntakeDeskSettingsFormProps> = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditIntakeDeskSettingsFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          await updateDesk(
-            toUpdateRequest(desk, {
-              name: values.name.trim(),
-              description: values.description.trim(),
-              visibility: values.visibility,
-              isRequesterSelectable: values.isRequesterSelectable,
-              isOpen: values.isOpen,
-              // Asked only for a private desk; on any other it keeps what it has.
-              requesterMayAddParticipants:
-                values.requesterMayAddParticipants ??
-                desk.requesterMayAddParticipants,
-              offersAllChannels: values.offersAllChannels,
-              // Asked only when the desk chooses its channels.
-              channelIds: values.offersAllChannels
-                ? []
-                : (values.channelIds ?? desk.channelIds),
-              offersAllTagCategories: values.offersAllTagCategories,
-              // Asked only when the desk chooses its categories.
-              tagCategoryIds: values.offersAllTagCategories
-                ? []
-                : (values.tagCategoryIds ?? desk.tagCategoryIds),
-              allowsFreeTags: values.allowsFreeTags,
-            }),
-          ).unwrap()
-          messageApi.success('Desk updated.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(apiError.detail ?? 'Failed to update the desk.')
-          }
-          return false
-        }
+      onSubmit: async (values) => {
+        await updateDesk(
+          toUpdateRequest(desk, {
+            name: values.name.trim(),
+            description: values.description.trim(),
+            visibility: values.visibility,
+            isRequesterSelectable: values.isRequesterSelectable,
+            isOpen: values.isOpen,
+            // Asked only for a private desk; on any other it keeps what it has.
+            requesterMayAddParticipants:
+              values.requesterMayAddParticipants ??
+              desk.requesterMayAddParticipants,
+            offersAllChannels: values.offersAllChannels,
+            // Asked only when the desk chooses its channels.
+            channelIds: values.offersAllChannels
+              ? []
+              : (values.channelIds ?? desk.channelIds),
+            offersAllTagCategories: values.offersAllTagCategories,
+            // Asked only when the desk chooses its categories.
+            tagCategoryIds: values.offersAllTagCategories
+              ? []
+              : (values.tagCategoryIds ?? desk.tagCategoryIds),
+            allowsFreeTags: values.allowsFreeTags,
+          }),
+        ).unwrap()
+        messageApi.success('Desk updated.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

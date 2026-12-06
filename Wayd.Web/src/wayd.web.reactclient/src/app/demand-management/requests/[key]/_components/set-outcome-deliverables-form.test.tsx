@@ -1,6 +1,10 @@
 import React from 'react'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 import {
   IntakeRequestOutcomeDto,
   IntakeRequestOutcomeKind,
@@ -8,58 +12,72 @@ import {
   StatusCategory,
 } from '@/src/services/api/wayd.schemas'
 import SetOutcomeDeliverablesForm from './set-outcome-deliverables-form'
-import type { UseModalFormOptions } from '@/src/hooks'
 
 const mockError = vi.fn()
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: mockError, success: vi.fn() }),
+const mockHasPermissionClaim = vi.fn(() => true)
+
+// Only the permission check the hook makes; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...({
+    default: () => ({ hasPermissionClaim: mockHasPermissionClaim }),
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/components/contexts/auth'), unknown>
+  > as unknown as Partial<typeof import('@/src/components/contexts/auth')>),
 }))
 
-// As in the other form suites: keep the form real and submit through validateFields.
-vi.mock(import('@/src/hooks'), async () => {
-  const { Form } = await vi.importActual<typeof import('antd')>('antd')
-  return {
-    useModalForm: <TValues,>({
-      onSubmit,
-      onComplete,
-    }: UseModalFormOptions<TValues>) => {
-      const [form] = Form.useForm<TValues>()
-      return {
-        form,
-        isOpen: true,
-        isValid: true,
-        isSaving: false,
-        handleOk: async () => {
-          let values: TValues
-          try {
-            values = await form.validateFields()
-          } catch {
-            return
-          }
-          if (await onSubmit(values, form)) onComplete()
-        },
-        handleCancel: vi.fn(),
-      }
-    },
-  }
-})
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMessage: () => ({ error: mockError, success: vi.fn() }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/components/contexts/messaging'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/components/contexts/messaging')
+    >),
+  }),
+)
+
+vi.mock(import('@/src/hooks'), async (importOriginal) =>
+  (await import('@/src/hooks/use-modal-form-test-utils')).alwaysValidModalForm(
+    importOriginal,
+  ),
+)
 
 const mockSet = vi.fn()
-vi.mock('@/src/store/features/demand-management/demand-management-api', () => ({
-  useSetIntakeRequestOutcomeDeliverablesMutation: () => [mockSet],
-  useGetIntakeRequestProjectDeliverablesQuery: () => ({
-    data: [
-      {
-        id: 'd-2',
-        name: 'Reports',
-        statusCategory: StatusCategory.Proposed,
-        statusAlias: ProjectDeliverableStatusAlias.NotStarted,
-      },
-    ],
-    isFetching: false,
-    isError: false,
+vi.mock(
+  import('@/src/store/features/demand-management/demand-management-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useSetIntakeRequestOutcomeDeliverablesMutation: () => [mockSet],
+      useGetIntakeRequestProjectDeliverablesQuery: () => ({
+        data: [
+          {
+            id: 'd-2',
+            name: 'Reports',
+            statusCategory: StatusCategory.Proposed,
+            statusAlias: ProjectDeliverableStatusAlias.NotStarted,
+          },
+        ],
+        isFetching: false,
+        isError: false,
+      }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/demand-management/demand-management-api'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/demand-management/demand-management-api')
+    >),
   }),
-}))
+)
 
 const outcome = {
   kind: IntakeRequestOutcomeKind.ExistingProjectScope,
@@ -163,7 +181,9 @@ describe('SetOutcomeDeliverablesForm', () => {
     // Arrange
     mockSet.mockReturnValue({
       unwrap: () =>
-        Promise.reject({ status: 409, detail: 'The deliverables changed.' }),
+        Promise.reject(
+          refused({ status: 409, detail: 'The deliverables changed.' }),
+        ),
     })
     const onFormComplete = vi.fn()
     await renderForm(onFormComplete, { ...outcome, note: 'Export' })
@@ -173,6 +193,29 @@ describe('SetOutcomeDeliverablesForm', () => {
 
     // Assert
     expect(mockError).toHaveBeenCalledWith('The deliverables changed.')
+    expect(mockError).toHaveBeenCalledTimes(1)
     expect(onFormComplete).toHaveBeenCalled()
   })
+
+  it.each(
+    failedSubmits('Failed to update the deliverables.').filter(
+      ([, error]) => error.status !== 409,
+    ),
+  )(
+    'stays open when any other failure ends the save: %s',
+    async (_, error, shown) => {
+      // Arrange
+      mockSet.mockReturnValue({ unwrap: () => Promise.reject(error) })
+      const onFormComplete = vi.fn()
+      await renderForm(onFormComplete, { ...outcome, note: 'Export' })
+
+      // Act
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      // Assert
+      await waitFor(() => expect(mockError).toHaveBeenCalledWith(shown))
+      expect(mockError).toHaveBeenCalledTimes(1)
+      expect(onFormComplete).not.toHaveBeenCalled()
+    },
+  )
 })

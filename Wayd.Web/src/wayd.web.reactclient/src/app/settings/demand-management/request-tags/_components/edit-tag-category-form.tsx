@@ -2,7 +2,6 @@
 
 import { useMessage } from '@/src/components/contexts/messaging'
 import { useUpdateIntakeRequestTagCategoryMutation } from '@/src/store/features/demand-management/demand-management-api'
-import { toApiError, toFormErrors } from '@/src/utils'
 import { Form, Input, Modal } from 'antd'
 import { useModalForm } from '@/src/hooks'
 import { useEffect } from 'react'
@@ -38,28 +37,14 @@ const EditTagCategoryForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditTagCategoryFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          await updateTagCategory({
-            id: category.id,
-            name: values.name,
-            description: values.description?.trim() || undefined,
-          }).unwrap()
-          messageApi.success('Tag category updated.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while updating the tag category. Please try again.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values) => {
+        await updateTagCategory({
+          id: category.id,
+          name: values.name,
+          description: values.description?.trim() || undefined,
+        }).unwrap()
+        messageApi.success('Tag category updated.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

@@ -11,7 +11,7 @@ import {
   useTagIntakeRequestMutation,
   useUntagIntakeRequestMutation,
 } from '@/src/store/features/demand-management/demand-management-api'
-import { isApiError, type ApiError } from '@/src/utils'
+import { formErrorFeedback } from '@/src/utils'
 
 export interface ManageIntakeRequestTagsFormProps {
   request: IntakeRequestDetailsDto
@@ -74,40 +74,37 @@ const ManageIntakeRequestTagsForm = ({
       // Removals first: in a single-value category, tagging first would replace the tag and the untag would
       // then strip the new one.
       for (const tagId of removed) {
-        const response = await untagRequest({ requestId: summary.id, tagId })
-        if (response.error) throw response.error
+        await untagRequest({ requestId: summary.id, tagId }).unwrap()
         applied++
       }
       for (const tagId of added) {
-        const response = await tagRequest({ requestId: summary.id, tagId })
-        if (response.error) throw response.error
+        await tagRequest({ requestId: summary.id, tagId }).unwrap()
         applied++
       }
       // Typed names last: the server applies a matching tag or creates the free tag.
       for (const name of addedNames) {
-        const response = await tagRequestByName({ requestId: summary.id, name })
-        if (response.error) throw response.error
+        await tagRequestByName({ requestId: summary.id, name }).unwrap()
         applied++
       }
 
       messageApi.success('Request tags updated.')
       return true
     } catch (error) {
-      const apiError: ApiError = isApiError(error) ? error : {}
-      const detail =
-        apiError.detail ??
-        'An error occurred while updating the request tags. Please try again.'
+      // Nothing saved: the form's hook reports the failure.
+      if (applied === 0) throw error
 
-      if (applied > 0) {
-        messageApi.error(
-          `${detail} ${applied} of ${total} changes were saved — reopen Manage Tags to see the current tags.`,
-        )
-        // The form's baseline is now behind the server, so a second save from it would undo what applied.
-        onFormComplete()
-        return false
-      }
-
-      messageApi.error(detail)
+      // No field holds the tag a request named, so a 422 shows its messages.
+      const { message } = formErrorFeedback(
+        error,
+        'An error occurred while updating the request tags.',
+        { fieldNames: [] },
+      )
+      const sentence = /[.!?]$/.test(message) ? message : `${message}.`
+      messageApi.error(
+        `${sentence} ${applied} of ${total} changes were saved — reopen Manage Tags to see the current tags.`,
+      )
+      // The form's baseline is now behind the server, so a second save from it would undo what applied.
+      onFormComplete()
       return false
     }
   }

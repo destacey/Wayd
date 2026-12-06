@@ -1,21 +1,53 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 import ScoreIntakeRequestForm from './score-intake-request-form'
 import { asCalendarDate } from '@/src/utils/calendar-date'
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: vi.fn(), success: vi.fn() }),
-}))
+const mockError = vi.fn()
+
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMessage: () => ({ error: mockError, success: vi.fn() }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/components/contexts/messaging'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/components/contexts/messaging')
+    >),
+  }),
+)
 
 const mockScore = vi.fn()
 const mockPreview = vi.fn()
-vi.mock('@/src/store/features/demand-management/demand-management-api', () => ({
-  useScoreIntakeRequestMutation: () => [mockScore, { isLoading: false }],
-  usePreviewIntakeRequestScoreMutation: () => [
-    mockPreview,
-    { isLoading: false },
-  ],
-}))
+vi.mock(
+  import('@/src/store/features/demand-management/demand-management-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useScoreIntakeRequestMutation: () => [mockScore, { isLoading: false }],
+      usePreviewIntakeRequestScoreMutation: () => [
+        mockPreview,
+        { isLoading: false },
+      ],
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/demand-management/demand-management-api'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/demand-management/demand-management-api')
+    >),
+  }),
+)
 
 const model = {
   id: 'm-1',
@@ -73,6 +105,7 @@ const renderForm = async (currentScore?: any) =>
 describe('ScoreIntakeRequestForm', () => {
   beforeEach(() => {
     mockScore.mockReset()
+    mockError.mockClear()
     mockScore.mockReturnValue({ unwrap: () => Promise.resolve('s-1') })
     mockPreview.mockReset()
   })
@@ -121,10 +154,12 @@ describe('ScoreIntakeRequestForm', () => {
     // Arrange
     mockScore.mockReturnValue({
       unwrap: () =>
-        Promise.reject({
-          status: 422,
-          errors: { 'ratings[1].Value': ['Enter a number.'] },
-        }),
+        Promise.reject(
+          refused({
+            status: 422,
+            errors: { 'ratings[1].Value': ['Enter a number.'] },
+          }),
+        ),
     })
     await renderForm({
       ratings: [
@@ -204,5 +239,77 @@ describe('ScoreIntakeRequestForm', () => {
     expect(
       screen.getByText(/Dana Lead promised it to Acme renewal/),
     ).toBeInTheDocument()
+  })
+
+  it.each([
+    ...failedSubmits('The score could not be recorded.'),
+    [
+      'a 422 naming no criterion shows its messages',
+      refused({ status: 422, errors: { '': ['The scoring model changed.'] } }),
+      'The scoring model changed.',
+    ] as const,
+  ])(
+    'stays open when the score is not recorded: %s',
+    async (_, error, shown) => {
+      // Arrange
+      mockScore.mockReturnValue({ unwrap: () => Promise.reject(error) })
+      const onFormComplete = vi.fn()
+      await act(async () =>
+        render(
+          <ScoreIntakeRequestForm
+            requestId="r-1"
+            scoringModel={model}
+            modelArchived={false}
+            needBy={undefined}
+            currentScore={
+              {
+                ratings: [
+                  {
+                    criterionId: 'c-bv',
+                    ratingValue: 8,
+                    ratingLevelId: 'l-high',
+                  },
+                  { criterionId: 'c-js', ratingValue: 2 },
+                ],
+              } as any
+            }
+            onFormComplete={onFormComplete}
+            onFormCancel={vi.fn()}
+          />,
+        ),
+      )
+
+      // Act
+      await userEvent.click(screen.getByRole('button', { name: 'Save Score' }))
+
+      // Assert
+      await waitFor(() => expect(mockError).toHaveBeenCalledWith(shown))
+      expect(mockError).toHaveBeenCalledTimes(1)
+      expect(onFormComplete).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each(
+    failedSubmits(
+      'The score could not be previewed. Check the ratings and try again.',
+    ),
+  )('says why a preview failed: %s', async (_, error, shown) => {
+    // Arrange
+    mockPreview.mockReturnValue({ unwrap: () => Promise.reject(error) })
+    await renderForm({
+      ratings: [
+        { criterionId: 'c-bv', ratingValue: 8, ratingLevelId: 'l-high' },
+        { criterionId: 'c-js', ratingValue: 2 },
+      ],
+    })
+
+    // Act
+    await userEvent.click(
+      screen.getByText('Preview', { selector: 'a, button, span' }),
+    )
+
+    // Assert
+    expect(await screen.findByText(shown)).toBeInTheDocument()
+    expect(mockError).not.toHaveBeenCalled()
   })
 })

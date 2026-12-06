@@ -1,44 +1,50 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 import IntakeChannelForm from './intake-channel-form'
-import type { UseModalFormOptions } from '@/src/hooks'
 
 const mockError = vi.fn()
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: mockError, success: vi.fn() }),
+const mockHasPermissionClaim = vi.fn(() => true)
+
+// Only the toasts the component shows; the rest of the message API is unused.
+vi.mock(import('@/src/components/contexts/messaging'), () => ({
+  useMessage: (() => ({
+    error: mockError,
+    success: vi.fn(),
+  })) as unknown as typeof import('@/src/components/contexts/messaging').useMessage,
 }))
 
-// Form.useWatch does not refire under jsdom, so keep the form real and submit through validateFields.
-vi.mock(import('@/src/hooks'), async () => {
-  const { Form } = await vi.importActual<typeof import('antd')>('antd')
-  return {
-    useModalForm: <TValues,>({
-      onSubmit,
-      onComplete,
-    }: UseModalFormOptions<TValues>) => {
-      const [form] = Form.useForm<TValues>()
-      return {
-        form,
-        isOpen: true,
-        isValid: true,
-        isSaving: false,
-        handleOk: async () => {
-          const values = await form.validateFields().catch(() => null)
-          if (values && (await onSubmit(values, form))) onComplete()
-        },
-        handleCancel: vi.fn(),
-      }
-    },
-  }
-})
+// Only the permission check the hook makes; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), () => ({
+  default: (() => ({
+    hasPermissionClaim: mockHasPermissionClaim,
+  })) as unknown as typeof import('@/src/components/contexts/auth').default,
+}))
+
+vi.mock(import('@/src/hooks'), async (importOriginal) =>
+  (await import('@/src/hooks/use-modal-form-test-utils')).alwaysValidModalForm(
+    importOriginal,
+  ),
+)
+
+vi.mock(
+  import('@/src/store/features/demand-management/demand-management-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    useCreateIntakeChannelMutation: (() => [
+      mockCreate,
+    ]) as unknown as typeof import('@/src/store/features/demand-management/demand-management-api').useCreateIntakeChannelMutation,
+    useUpdateIntakeChannelMutation: (() => [
+      mockUpdate,
+    ]) as unknown as typeof import('@/src/store/features/demand-management/demand-management-api').useUpdateIntakeChannelMutation,
+  }),
+)
 
 const mockCreate = vi.fn()
 const mockUpdate = vi.fn()
-vi.mock('@/src/store/features/demand-management/demand-management-api', () => ({
-  useCreateIntakeChannelMutation: () => [mockCreate],
-  useUpdateIntakeChannelMutation: () => [mockUpdate],
-}))
-
 const channel = {
   id: 'c-1',
   name: 'Support',
@@ -107,15 +113,7 @@ describe('IntakeChannelForm', () => {
     })
   })
 
-  it('shows why the API refused a change and stays open', async () => {
-    // Arrange
-    mockUpdate.mockReturnValue({
-      unwrap: () =>
-        Promise.reject({
-          status: 400,
-          detail: 'A channel with this name already exists.',
-        }),
-    })
+  const renderEdit = async () => {
     const onComplete = vi.fn()
     await act(async () =>
       render(
@@ -126,14 +124,62 @@ describe('IntakeChannelForm', () => {
         />,
       ),
     )
+    return onComplete
+  }
+
+  it('asks for the permission the API requires', async () => {
+    // Arrange / Act
+    await renderEdit()
+
+    // Assert
+    expect(mockHasPermissionClaim).toHaveBeenCalledWith(
+      'Permissions.IntakeRequests.Administer',
+    )
+  })
+
+  it('marks the name when the API refuses it', async () => {
+    // Arrange
+    mockUpdate.mockReturnValue({
+      unwrap: () =>
+        Promise.reject(
+          refused({
+            status: 422,
+            errors: { Name: ['A channel with this name already exists.'] },
+          }),
+        ),
+    })
+    const onComplete = await renderEdit()
+
+    // Act
+    await act(() =>
+      userEvent.click(screen.getByRole('button', { name: 'Save' })),
+    )
+
+    // Assert
+    expect(
+      await screen.findByText('A channel with this name already exists.'),
+    ).toBeInTheDocument()
+    expect(mockError).toHaveBeenCalledWith(
+      'Correct the validation error(s) to continue.',
+    )
+    expect(onComplete).not.toHaveBeenCalled()
+  })
+
+  it.each(
+    failedSubmits(
+      'An error occurred while updating the channel. Please try again.',
+    ),
+  )('stays open when the save fails: %s', async (_, error, shown) => {
+    // Arrange
+    mockUpdate.mockReturnValue({ unwrap: () => Promise.reject(error) })
+    const onComplete = await renderEdit()
 
     // Act
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     // Assert
-    expect(mockError).toHaveBeenCalledWith(
-      'A channel with this name already exists.',
-    )
+    await waitFor(() => expect(mockError).toHaveBeenCalledWith(shown))
+    expect(mockError).toHaveBeenCalledTimes(1)
     expect(onComplete).not.toHaveBeenCalled()
   })
 })

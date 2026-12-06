@@ -8,7 +8,6 @@ import {
   useAddIntakeRequestParticipantMutation,
   useGetIntakeEmployeeOptionsQuery,
 } from '@/src/store/features/demand-management/demand-management-api'
-import { toApiError, toFormErrors } from '@/src/utils'
 import { Form, Modal, Typography } from 'antd'
 import { FC } from 'react'
 
@@ -48,26 +47,13 @@ const AddIntakeRequestParticipantForm: FC<
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<AddParticipantFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          await addParticipant({
-            requestId: request.summary.id,
-            employeeId: values.employeeId,
-          }).unwrap()
-          messageApi.success('Participant added.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ?? 'Failed to add the participant.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values) => {
+        await addParticipant({
+          requestId: request.summary.id,
+          employeeId: values.employeeId,
+        }).unwrap()
+        messageApi.success('Participant added.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

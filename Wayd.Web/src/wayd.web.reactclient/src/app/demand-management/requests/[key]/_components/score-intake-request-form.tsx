@@ -11,7 +11,11 @@ import {
   usePreviewIntakeRequestScoreMutation,
   useScoreIntakeRequestMutation,
 } from '@/src/store/features/demand-management/demand-management-api'
-import { errorsByField, toApiError } from '@/src/utils'
+import {
+  errorsByField,
+  formErrorFeedback,
+  toApiResponseError,
+} from '@/src/utils'
 import {
   Alert,
   Card,
@@ -121,8 +125,11 @@ const ScoreIntakeRequestForm: FC<ScoreIntakeRequestFormProps> = ({
     } catch (error) {
       setPreview(null)
       setPreviewError(
-        toApiError(error).detail ??
+        formErrorFeedback(
+          error,
           'The score could not be previewed. Check the ratings and try again.',
+          { fieldNames: [] },
+        ).message,
       )
     }
   }
@@ -133,15 +140,16 @@ const ScoreIntakeRequestForm: FC<ScoreIntakeRequestFormProps> = ({
       messageApi.success('Score recorded.')
       onFormComplete()
     } catch (error) {
-      const apiError = toApiError(error)
+      const response = toApiResponseError(error)
       // `ratings[i]` is the i-th criterion sent, in the order shown.
-      const errors = apiError.errors
-        ? errorsByField(apiError.errors, (key) => {
-            const match = /^ratings\[(\d+)\]/.exec(key)
-            return match ? criteria[Number(match[1])]?.id : undefined
-          })
-        : {}
-      if (apiError.status === 422 && Object.keys(errors).length > 0) {
+      const errors =
+        response?.status === 422 && response.errors
+          ? errorsByField(response.errors, (key) => {
+              const match = /^ratings\[(\d+)\]/.exec(key)
+              return match ? criteria[Number(match[1])]?.id : undefined
+            })
+          : {}
+      if (Object.keys(errors).length > 0) {
         setRatingErrors(
           Object.fromEntries(
             Object.entries(errors).map(([id, e]) => [id, e.join(' ')]),
@@ -149,7 +157,12 @@ const ScoreIntakeRequestForm: FC<ScoreIntakeRequestFormProps> = ({
         )
         messageApi.error('Correct the validation error(s) to continue.')
       } else {
-        messageApi.error(apiError.detail ?? 'The score could not be recorded.')
+        // A 422 naming no criterion shows its own messages.
+        messageApi.error(
+          formErrorFeedback(error, 'The score could not be recorded.', {
+            fieldNames: [],
+          }).message,
+        )
       }
     }
   }

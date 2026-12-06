@@ -1,39 +1,65 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 import ChangeIntakeRequestEstimateForm from './change-intake-request-estimate-form'
-import type { UseModalFormOptions } from '@/src/hooks'
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: vi.fn(), success: vi.fn() }),
+const mockError = vi.fn()
+
+const mockHasPermissionClaim = vi.fn(() => true)
+
+// Only the permission check the hook makes; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...({
+    default: () => ({ hasPermissionClaim: mockHasPermissionClaim }),
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/components/contexts/auth'), unknown>
+  > as unknown as Partial<typeof import('@/src/components/contexts/auth')>),
 }))
 
-vi.mock(import('@/src/hooks'), async () => {
-  const { Form } = await vi.importActual<typeof import('antd')>('antd')
-  return {
-    useModalForm: <TValues,>({
-      onSubmit,
-      onComplete,
-    }: UseModalFormOptions<TValues>) => {
-      const [form] = Form.useForm<TValues>()
-      return {
-        form,
-        isOpen: true,
-        isValid: true,
-        isSaving: false,
-        handleOk: async () => {
-          const values = await form.validateFields().catch(() => null)
-          if (values && (await onSubmit(values, form))) onComplete()
-        },
-        handleCancel: vi.fn(),
-      }
-    },
-  }
-})
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMessage: () => ({ error: mockError, success: vi.fn() }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/components/contexts/messaging'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/components/contexts/messaging')
+    >),
+  }),
+)
+
+vi.mock(import('@/src/hooks'), async (importOriginal) =>
+  (await import('@/src/hooks/use-modal-form-test-utils')).alwaysValidModalForm(
+    importOriginal,
+  ),
+)
 
 const mockChangeEstimate = vi.fn()
-vi.mock('@/src/store/features/demand-management/demand-management-api', () => ({
-  useChangeIntakeRequestEstimateMutation: () => [mockChangeEstimate],
-}))
+vi.mock(
+  import('@/src/store/features/demand-management/demand-management-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useChangeIntakeRequestEstimateMutation: () => [mockChangeEstimate],
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/demand-management/demand-management-api'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/demand-management/demand-management-api')
+    >),
+  }),
+)
 
 const estimateOn = (value: string, versionId: string, scaleName: string) => ({
   value,
@@ -77,6 +103,7 @@ const submit = async () => {
 describe('ChangeIntakeRequestEstimateForm', () => {
   beforeEach(() => {
     mockChangeEstimate.mockReset()
+    mockError.mockClear()
     mockChangeEstimate.mockReturnValue({ unwrap: () => Promise.resolve() })
   })
 
@@ -155,4 +182,50 @@ describe('ChangeIntakeRequestEstimateForm', () => {
       value: 'M',
     })
   })
+
+  it('marks the field a 422 names', async () => {
+    // Arrange
+    mockChangeEstimate.mockReturnValue({
+      unwrap: () =>
+        Promise.reject(
+          refused({
+            status: 422,
+            errors: { Value: ['That value is not on the scale.'] },
+          }),
+        ),
+    })
+    await renderForm()
+    await userEvent.click(screen.getByText('M'))
+
+    // Act
+    await act(async () => {
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    })
+
+    // Assert
+    expect(
+      await screen.findByText('That value is not on the scale.'),
+    ).toBeInTheDocument()
+  })
+
+  it.each(failedSubmits('Failed to change the estimate.'))(
+    'says once why the save failed: %s',
+    async (_, error, shown) => {
+      // Arrange
+      mockChangeEstimate.mockReturnValue({
+        unwrap: () => Promise.reject(error),
+      })
+      await renderForm()
+      await userEvent.click(screen.getByText('M'))
+
+      // Act
+      await act(async () => {
+        await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+      })
+
+      // Assert
+      await waitFor(() => expect(mockError).toHaveBeenCalledWith(shown))
+      expect(mockError).toHaveBeenCalledTimes(1)
+    },
+  )
 })

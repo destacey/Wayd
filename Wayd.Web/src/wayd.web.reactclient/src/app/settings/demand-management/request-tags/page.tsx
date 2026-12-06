@@ -19,7 +19,7 @@ import {
   useGetIntakeRequestTagCategoriesQuery,
   useReorderIntakeRequestTagCategoriesMutation,
 } from '@/src/store/features/demand-management/demand-management-api'
-import { toApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 import { FreeTagsHeading } from '@/src/components/common/tags'
 import { Button, Typography } from 'antd'
 import Link from 'next/link'
@@ -45,6 +45,7 @@ const RequestTagsPage = () => {
   const {
     data: categories,
     isLoading,
+    isFetching,
     error,
     refetch,
   } = useGetIntakeRequestTagCategoriesQuery({ includeInactive: true })
@@ -54,10 +55,11 @@ const RequestTagsPage = () => {
   useEffect(() => {
     if (error) {
       messageApi.error(
-        toApiError(error).detail ??
+        apiErrorMessage(
+          error,
           'An error occurred while loading the tag categories',
+        ),
       )
-      console.error(error)
     }
   }, [error, messageApi])
 
@@ -134,7 +136,8 @@ const RequestTagsPage = () => {
   ]
 
   // The whole list travels, as the API requires; the grid allows dragging only
-  // when nothing is sorted, filtered or searched.
+  // when nothing is sorted, filtered or searched. A refused order means the
+  // list was out of date, and the mutation reloads it.
   const onRowReorder = async (
     event: RowReorderEvent<IntakeRequestTagCategoryDto>,
   ) => {
@@ -144,10 +147,11 @@ const RequestTagsPage = () => {
       }).unwrap()
     } catch (error) {
       messageApi.error(
-        toApiError(error).detail ??
+        apiErrorMessage(
+          error,
           'An error occurred while reordering the tag categories',
+        ),
       )
-      refetch()
     }
   }
 
@@ -175,7 +179,9 @@ const RequestTagsPage = () => {
         persistStateKey="settings-intake-request-tag-categories"
         csvFileName="intake-request-tag-categories"
         getRowId={(category: IntakeRequestTagCategoryDto) => category.id}
-        onRowReorder={onRowReorder}
+        // The order sent is the whole list as shown, so not while it reloads or
+        // after a failed reload: it would undo an order saved in between.
+        onRowReorder={isFetching || error ? undefined : onRowReorder}
       />
 
       {dialogs}

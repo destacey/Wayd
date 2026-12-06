@@ -1,37 +1,48 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 import { StatusCategory } from '@/src/services/api/wayd.schemas'
 import ChangeIntakeRequestStatusForm from './change-intake-request-status-form'
-import type { UseModalFormOptions } from '@/src/hooks'
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: vi.fn(), success: vi.fn() }),
+const mockError = vi.fn()
+
+const mockHasPermissionClaim = vi.fn(() => true)
+
+// Only the permission check the hook makes; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...({
+    default: () => ({ hasPermissionClaim: mockHasPermissionClaim }),
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/components/contexts/auth'), unknown>
+  > as unknown as Partial<typeof import('@/src/components/contexts/auth')>),
 }))
 
-// Under jsdom, Form.useWatch does not refire after typing, so keep the form instance real and submit through
-// validateFields, which, like the real hook, returns only the fields that are mounted.
-vi.mock(import('@/src/hooks'), async () => {
-  const { Form } = await vi.importActual<typeof import('antd')>('antd')
-  return {
-    useModalForm: <TValues,>({
-      onSubmit,
-      onComplete,
-    }: UseModalFormOptions<TValues>) => {
-      const [form] = Form.useForm<TValues>()
-      return {
-        form,
-        isOpen: true,
-        isValid: true,
-        isSaving: false,
-        handleOk: async () => {
-          const values = await form.validateFields().catch(() => null)
-          if (values && (await onSubmit(values, form))) onComplete()
-        },
-        handleCancel: vi.fn(),
-      }
-    },
-  }
-})
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMessage: () => ({ error: mockError, success: vi.fn() }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/components/contexts/messaging'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/components/contexts/messaging')
+    >),
+  }),
+)
+
+vi.mock(import('@/src/hooks'), async (importOriginal) =>
+  (await import('@/src/hooks/use-modal-form-test-utils')).alwaysValidModalForm(
+    importOriginal,
+  ),
+)
 
 const option = (
   id: string,
@@ -70,15 +81,28 @@ const mockRequests = [
   { id: 'r-7', key: 7, title: 'Export invoices', desk: { id: 'd-it' } },
   { id: 'r-9', key: 9, title: 'Board pack', desk: { id: 'd-secret' } },
 ]
-vi.mock('@/src/store/features/demand-management/demand-management-api', () => ({
-  useChangeIntakeRequestStatusMutation: () => [mockChangeStatus],
-  useGetIntakeRequestStatusOptionsQuery: () => ({
-    data: mockOptions,
-    isLoading: false,
-    isError: false,
+vi.mock(
+  import('@/src/store/features/demand-management/demand-management-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useChangeIntakeRequestStatusMutation: () => [mockChangeStatus],
+      useGetIntakeRequestStatusOptionsQuery: () => ({
+        data: mockOptions,
+        isLoading: false,
+        isError: false,
+      }),
+      useGetIntakeRequestsQuery: () => ({ data: mockRequests }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/demand-management/demand-management-api'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/demand-management/demand-management-api')
+    >),
   }),
-  useGetIntakeRequestsQuery: () => ({ data: mockRequests }),
-}))
+)
 
 const request = {
   summary: {
@@ -113,6 +137,7 @@ const submit = async () => {
 describe('ChangeIntakeRequestStatusForm', () => {
   beforeEach(() => {
     mockChangeStatus.mockReset()
+    mockError.mockClear()
     mockChangeStatus.mockReturnValue({ unwrap: () => Promise.resolve() })
   })
 
@@ -197,18 +222,49 @@ describe('ChangeIntakeRequestStatusForm', () => {
       screen.getByRole('textbox', { name: 'Question for the Requester' }),
       '  Could you add the budget? ',
     )
+    // Read before saving: a saved form resets, which brings the Reason field back.
+    const reason = screen.queryByRole('textbox', { name: 'Reason' })
 
     // Act
     await submit()
 
     // Assert
-    expect(screen.queryByRole('textbox', { name: 'Reason' })).toBeNull()
+    expect(reason).toBeNull()
     expect(mockChangeStatus).toHaveBeenCalledWith(
       expect.objectContaining({
         statusId: 's-waiting',
         reply: { body: 'Could you add the budget?' },
       }),
     )
+  })
+
+  it('marks the question when a 422 names the reply', async () => {
+    // Arrange
+    mockChangeStatus.mockReturnValue({
+      unwrap: () =>
+        Promise.reject(
+          refused({
+            status: 422,
+            errors: { 'Reply.Body': ['The question is too long.'] },
+          }),
+        ),
+    })
+    await renderForm()
+    await choose(0, 'Waiting on Requester')
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Question for the Requester' }),
+      'Could you add the budget?',
+    )
+
+    // Act
+    await act(async () => {
+      await submit()
+    })
+
+    // Assert
+    expect(
+      screen.getByRole('textbox', { name: 'Question for the Requester' }),
+    ).toHaveAttribute('aria-invalid', 'true')
   })
 
   it('moves to Waiting on Requester without a reply when no question is written', async () => {
@@ -329,7 +385,9 @@ describe('ChangeIntakeRequestStatusForm', () => {
     // Arrange
     mockChangeStatus.mockReturnValue({
       unwrap: () =>
-        Promise.reject({ status: 422, errors: { Reason: ['Too long.'] } }),
+        Promise.reject(
+          refused({ status: 422, errors: { Reason: ['Too long.'] } }),
+        ),
     })
     await renderForm()
     await choose(0, 'In Review')
@@ -343,4 +401,23 @@ describe('ChangeIntakeRequestStatusForm', () => {
       'true',
     )
   })
+
+  it.each(failedSubmits('Failed to change the status.'))(
+    'says once why the save failed: %s',
+    async (_, error, shown) => {
+      // Arrange
+      mockChangeStatus.mockReturnValue({ unwrap: () => Promise.reject(error) })
+      await renderForm()
+      await choose(0, 'In Review')
+
+      // Act
+      await act(async () => {
+        await userEvent.click(screen.getByRole('button', { name: 'Change' }))
+      })
+
+      // Assert
+      await waitFor(() => expect(mockError).toHaveBeenCalledWith(shown))
+      expect(mockError).toHaveBeenCalledTimes(1)
+    },
+  )
 })

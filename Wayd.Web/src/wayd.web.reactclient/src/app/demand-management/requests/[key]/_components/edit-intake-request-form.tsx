@@ -14,7 +14,6 @@ import {
   useGetNeedByBasisFamiliesQuery,
   useUpdateIntakeRequestMutation,
 } from '@/src/store/features/demand-management/demand-management-api'
-import { toApiError, toFormErrors } from '@/src/utils'
 import { Form, Modal } from 'antd'
 import { FC, useEffect } from 'react'
 import { NeedByFields } from '../../../_components/need-by-fields'
@@ -85,43 +84,33 @@ const EditIntakeRequestForm: FC<EditIntakeRequestFormProps> = ({
         isActive: true,
       })
     : undefined
+  // Merged before the desk's channels arrive too, so the select names the channel rather than its id.
   const channels =
-    deskChannels && current && !deskChannels.some((c) => c.id === current.id)
-      ? [...deskChannels, current]
+    current && !deskChannels?.some((c) => c.id === current.id)
+      ? [...(deskChannels ?? []), current]
       : deskChannels
   // A recorded channel can be changed but not removed, unless the desk offers none.
   const channelRequired = (deskChannels?.length ?? 0) > 0
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditIntakeRequestFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          await updateRequest({
-            id: request.summary.id,
-            title: values.title.trim(),
-            description: values.description,
-            expectedBenefits: values.expectedBenefits || undefined,
-            channelId: values.channelId ?? undefined,
-            needBy: toNeedByRequest(values.needBy, bases),
-          }).unwrap()
-          messageApi.success('Request updated.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(
-              toFormErrors(apiError.errors, { fieldFor: needByFieldFor }),
-            )
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(apiError.detail ?? 'Failed to update the request.')
-          }
-          return false
-        }
+      onSubmit: async (values) => {
+        await updateRequest({
+          id: request.summary.id,
+          title: values.title.trim(),
+          description: values.description,
+          expectedBenefits: values.expectedBenefits || undefined,
+          channelId: values.channelId ?? undefined,
+          needBy: toNeedByRequest(values.needBy, bases),
+        }).unwrap()
+        messageApi.success('Request updated.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
       errorMessage: 'Failed to update the request.',
+      // The API names the need-by fields `NeedBy.*`; the form nests them under `needBy`.
+      fieldFor: needByFieldFor,
     })
 
   useEffect(() => {

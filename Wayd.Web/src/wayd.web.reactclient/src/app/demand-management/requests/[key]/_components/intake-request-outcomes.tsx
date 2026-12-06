@@ -11,7 +11,7 @@ import {
   StatusCategory,
 } from '@/src/services/api/wayd.schemas'
 import { useRemoveIntakeRequestOutcomeMutation } from '@/src/store/features/demand-management/demand-management-api'
-import { toApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 import { Alert, Button, Flex, Popconfirm, Tag, Typography } from 'antd'
 import dayjs from 'dayjs'
 import NextLink from 'next/link'
@@ -105,13 +105,18 @@ const MetTag: FC<{ outcome: IntakeRequestOutcomeDto }> = ({ outcome }) => {
 
 export interface IntakeRequestOutcomesProps {
   request: IntakeRequestDetailsDto
+  /** Whether the request is reloading. Edit Deliverables saves the mapping it opened on, so it waits. */
+  isFetching?: boolean
 }
 
 /**
  * What the request became. Everyone who sees the request sees its outcomes; changing them needs an agent on
  * the desk while the request is accepted, which the server's `canChangeOutcomes` answers.
  */
-const IntakeRequestOutcomes: FC<IntakeRequestOutcomesProps> = ({ request }) => {
+const IntakeRequestOutcomes: FC<IntakeRequestOutcomesProps> = ({
+  request,
+  isFetching = false,
+}) => {
   const messageApi = useMessage()
   const [removeOutcome, { isLoading: isRemoving }] =
     useRemoveIntakeRequestOutcomeMutation()
@@ -130,8 +135,7 @@ const IntakeRequestOutcomes: FC<IntakeRequestOutcomesProps> = ({ request }) => {
       }).unwrap()
       messageApi.success('Outcome removed.')
     } catch (error) {
-      const apiError = toApiError(error)
-      messageApi.error(apiError.detail ?? 'Failed to remove the outcome.')
+      messageApi.error(apiErrorMessage(error, 'Failed to remove the outcome.'))
     }
   }
 
@@ -171,6 +175,7 @@ const IntakeRequestOutcomes: FC<IntakeRequestOutcomesProps> = ({ request }) => {
                             key="deliverables"
                             size="small"
                             type="text"
+                            disabled={isFetching}
                             onClick={() => setEditing(outcome)}
                           >
                             Edit Deliverables

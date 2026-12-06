@@ -13,6 +13,7 @@ import {
   useGetIntakeDeskVisibilitiesQuery,
   useGetIntakeDesksQuery,
 } from '@/src/store/features/demand-management/demand-management-api'
+import { apiErrorMessage } from '@/src/utils'
 import { Button, Flex } from 'antd'
 import Link from 'next/link'
 
@@ -43,8 +44,7 @@ const IntakeDesksPage: FC = () => {
 
   useEffect(() => {
     if (error) {
-      console.error(error)
-      messageApi.error('Failed to load desks.')
+      messageApi.error(apiErrorMessage(error, 'Failed to load desks.'))
     }
   }, [error, messageApi])
 

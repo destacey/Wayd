@@ -1,39 +1,50 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 import { IntakeDeskVisibility } from '@/src/services/api/wayd.schemas'
 import RerouteIntakeRequestForm, {
   wideningNotice,
 } from './reroute-intake-request-form'
-import type { UseModalFormOptions } from '@/src/hooks'
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: vi.fn(), success: vi.fn() }),
+const mockError = vi.fn()
+
+const mockHasPermissionClaim = vi.fn(() => true)
+
+// Only the permission check the hook makes; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...({
+    default: () => ({ hasPermissionClaim: mockHasPermissionClaim }),
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/components/contexts/auth'), unknown>
+  > as unknown as Partial<typeof import('@/src/components/contexts/auth')>),
 }))
 
-// Under jsdom, Form.useWatch does not refire after typing, so keep the form instance real and submit through
-// validateFields, which, like the real hook, returns only the fields that are mounted.
-vi.mock(import('@/src/hooks'), async () => {
-  const { Form } = await vi.importActual<typeof import('antd')>('antd')
-  return {
-    useModalForm: <TValues,>({
-      onSubmit,
-      onComplete,
-    }: UseModalFormOptions<TValues>) => {
-      const [form] = Form.useForm<TValues>()
-      return {
-        form,
-        isOpen: true,
-        isValid: true,
-        isSaving: false,
-        handleOk: async () => {
-          const values = await form.validateFields().catch(() => null)
-          if (values && (await onSubmit(values, form))) onComplete()
-        },
-        handleCancel: vi.fn(),
-      }
-    },
-  }
-})
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMessage: () => ({ error: mockError, success: vi.fn() }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/components/contexts/messaging'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/components/contexts/messaging')
+    >),
+  }),
+)
+
+vi.mock(import('@/src/hooks'), async (importOriginal) =>
+  (await import('@/src/hooks/use-modal-form-test-utils')).alwaysValidModalForm(
+    importOriginal,
+  ),
+)
 
 const desk = (
   id: string,
@@ -75,12 +86,25 @@ const mockDesks = [
   desk('d-other-private', 'Legal', IntakeDeskVisibility.Private),
   desk('d-summary', 'Finance', IntakeDeskVisibility.SummaryOnly),
 ]
-vi.mock('@/src/store/features/demand-management/demand-management-api', () => ({
-  useRerouteIntakeRequestMutation: () => [mockReroute],
-  useGetIntakeDesksQuery: () => ({ data: mockDesks }),
-  useGetIntakeRequestArrivalStatusesQuery: (args: { deskId: string }) =>
-    mockArrival(args),
-}))
+vi.mock(
+  import('@/src/store/features/demand-management/demand-management-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useRerouteIntakeRequestMutation: () => [mockReroute],
+      useGetIntakeDesksQuery: () => ({ data: mockDesks }),
+      useGetIntakeRequestArrivalStatusesQuery: (args: { deskId: string }) =>
+        mockArrival(args),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/demand-management/demand-management-api'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/demand-management/demand-management-api')
+    >),
+  }),
+)
 
 const request = (assignee?: { id: string; name: string }) =>
   ({
@@ -170,6 +194,7 @@ describe('wideningNotice', () => {
 describe('RerouteIntakeRequestForm', () => {
   beforeEach(() => {
     mockReroute.mockReset()
+    mockError.mockClear()
     mockReroute.mockReturnValue({ unwrap: () => Promise.resolve() })
     mockArrival.mockImplementation(() => arrival('s-submitted'))
   })
@@ -364,4 +389,48 @@ describe('RerouteIntakeRequestForm', () => {
       ),
     ).toBeInTheDocument()
   })
+
+  it('marks the field a 422 names', async () => {
+    // Arrange
+    mockReroute.mockReturnValue({
+      unwrap: () =>
+        Promise.reject(
+          refused({
+            status: 422,
+            errors: { DeskId: ['That desk is closed to new requests.'] },
+          }),
+        ),
+    })
+    await renderForm()
+    await chooseDesk('Legal')
+
+    // Act
+    await act(async () => {
+      await userEvent.click(screen.getByRole('button', { name: 'Move' }))
+    })
+
+    // Assert
+    expect(
+      await screen.findByText('That desk is closed to new requests.'),
+    ).toBeInTheDocument()
+  })
+
+  it.each(failedSubmits('Failed to move the request.'))(
+    'says once why the save failed: %s',
+    async (_, error, shown) => {
+      // Arrange
+      mockReroute.mockReturnValue({ unwrap: () => Promise.reject(error) })
+      await renderForm()
+      await chooseDesk('Legal')
+
+      // Act
+      await act(async () => {
+        await userEvent.click(screen.getByRole('button', { name: 'Move' }))
+      })
+
+      // Assert
+      await waitFor(() => expect(mockError).toHaveBeenCalledWith(shown))
+      expect(mockError).toHaveBeenCalledTimes(1)
+    },
+  )
 })

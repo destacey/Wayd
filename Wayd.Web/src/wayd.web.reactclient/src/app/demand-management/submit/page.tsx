@@ -18,7 +18,7 @@ import {
   useGetNeedByBasesQuery,
   useGetNeedByBasisFamiliesQuery,
 } from '@/src/store/features/demand-management/demand-management-api'
-import { toApiError, toFormErrors } from '@/src/utils'
+import { formErrorFeedback } from '@/src/utils'
 import {
   Alert,
   Button,
@@ -27,6 +27,7 @@ import {
   Flex,
   Form,
   Grid,
+  Result,
   Skeleton,
   Steps,
   Tag,
@@ -149,7 +150,13 @@ const SubmitIntakeRequestPage: FC = () => {
   const [createRequest] = useCreateIntakeRequestMutation()
 
   const { employeeId, hasLinkedEmployee } = useLinkedEmployee()
-  const { data: desks, isLoading: desksLoading } = useGetIntakeDesksQuery({
+  const {
+    data: desks,
+    isLoading: desksLoading,
+    isFetching: desksFetching,
+    error: desksError,
+    refetch: refetchDesks,
+  } = useGetIntakeDesksQuery({
     submittableOnly: true,
   })
   const { data: employees } = useGetIntakeEmployeeOptionsQuery()
@@ -213,18 +220,19 @@ const SubmitIntakeRequestPage: FC = () => {
       messageApi.success(`Request ${created.key} submitted.`)
       router.push(`/demand-management/requests/${created.key}`)
     } catch (error) {
-      const apiError = toApiError(error)
-      if (apiError.status === 422 && apiError.errors) {
-        const fieldErrors = toFormErrors(apiError.errors, {
+      // A 422 naming no field the form shows (the desk) shows its own messages instead.
+      const { fields, message } = formErrorFeedback(
+        error,
+        'Failed to submit the request.',
+        {
           fieldFor: needByFieldFor,
-        })
-        form.setFields(fieldErrors)
-        const errorStep = stepWithError(fieldErrors.map((f) => f.name))
-        if (errorStep !== undefined) setStep(errorStep)
-        messageApi.error('Correct the validation error(s) to continue.')
-      } else {
-        messageApi.error(apiError.detail ?? 'Failed to submit the request.')
-      }
+          fieldNames: STEPS.flatMap((s) => s.fields),
+        },
+      )
+      form.setFields(fields)
+      const errorStep = stepWithError(fields.map((f) => f.name))
+      if (errorStep !== undefined) setStep(errorStep)
+      messageApi.error(message)
     } finally {
       setIsSaving(false)
     }
@@ -242,6 +250,22 @@ const SubmitIntakeRequestPage: FC = () => {
       )
     }
     if (desksLoading) return <Skeleton active paragraph={{ rows: 6 }} />
+    // Before the empty check: a failed load would otherwise say no desk is taking requests.
+    if (desksError && !desks) {
+      if (desksFetching) return <Skeleton active paragraph={{ rows: 6 }} />
+      return (
+        <Result
+          status="error"
+          title="Failed to load the desks"
+          subTitle="Something went wrong fetching the desks taking requests."
+          extra={
+            <Button type="primary" onClick={() => refetchDesks()}>
+              Retry
+            </Button>
+          }
+        />
+      )
+    }
     if (!desks?.length) {
       return (
         <Alert

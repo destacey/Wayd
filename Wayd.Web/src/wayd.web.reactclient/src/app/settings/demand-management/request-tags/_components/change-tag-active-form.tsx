@@ -5,7 +5,6 @@ import { IntakeRequestTagOptionDto } from '@/src/services/api/wayd.schemas'
 import { useSetIntakeRequestTagActiveMutation } from '@/src/store/features/demand-management/demand-management-api'
 import { Modal } from 'antd'
 import { useConfirmModal } from '@/src/hooks'
-import { toApiError } from '@/src/utils'
 
 export interface ChangeTagActiveFormProps {
   categoryId: string
@@ -38,22 +37,13 @@ const ChangeTagActiveForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        await setTagActive({
-          categoryId,
-          tagId: tag.id,
-          isActive,
-        }).unwrap()
-        messageApi.success(isActive ? 'Tag activated.' : 'Tag deactivated.')
-        return true
-      } catch (error) {
-        messageApi.error(
-          toApiError(error).detail ??
-            `An unexpected error occurred while ${gerund} the tag.`,
-        )
-        console.error(error)
-        return false
-      }
+      await setTagActive({
+        categoryId,
+        tagId: tag.id,
+        isActive,
+      }).unwrap()
+      messageApi.success(isActive ? 'Tag activated.' : 'Tag deactivated.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

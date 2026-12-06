@@ -1,5 +1,6 @@
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { refused } from '@/src/services/api-response-error-test-utils'
 import ChangeIntakeDeskWorkflowForm from './change-intake-desk-workflow-form'
 
 const mockSuccess = vi.fn()
@@ -231,7 +232,7 @@ describe('ChangeIntakeDeskWorkflowForm', () => {
     const refusal =
       "Request 12 would move to 'Triage', which needs a reason it does not have. Choose another status for 'In Review'."
     mockChangeWorkflow.mockReturnValue({
-      unwrap: () => Promise.reject({ status: 400, detail: refusal }),
+      unwrap: () => Promise.reject(refused({ status: 400, detail: refusal })),
     })
     await renderForm()
     await chooseBoardReview()
@@ -245,6 +246,37 @@ describe('ChangeIntakeDeskWorkflowForm', () => {
     expect(screen.getByText(refusal)).toBeInTheDocument()
     expect(screen.getByText('In Review')).toBeInTheDocument()
     expect(mockRefetch).toHaveBeenCalled()
+    expect(mockSuccess).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [
+      "a 422's own messages, there being no field to mark",
+      refused({
+        status: 422,
+        errors: { Decisions: ['Every status needs somewhere to go.'] },
+      }),
+      'Every status needs somewhere to go.',
+    ],
+    [
+      'the fallback for a 500, not its detail',
+      refused({ status: 500, detail: 'NullReferenceException' }),
+      'Failed to change the workflow.',
+    ],
+  ])('shows %s on the mapping', async (_, error, shown) => {
+    // Arrange
+    mockChangeWorkflow.mockReturnValue({ unwrap: () => Promise.reject(error) })
+    await renderForm()
+    await chooseBoardReview()
+    await next()
+    await next()
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Change' }))
+
+    // Assert
+    expect(await screen.findByText(shown)).toBeInTheDocument()
+    expect(screen.queryByText('NullReferenceException')).not.toBeInTheDocument()
     expect(mockSuccess).not.toHaveBeenCalled()
   })
 })

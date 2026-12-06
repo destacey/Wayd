@@ -1,77 +1,101 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 import {
   IntakeDeskRole,
   IntakeDeskVisibility,
 } from '@/src/services/api/wayd.schemas'
 import EditIntakeDeskSettingsForm from './edit-intake-desk-settings-form'
-import type { UseModalFormOptions } from '@/src/hooks'
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: vi.fn(), success: vi.fn() }),
+const mockError = vi.fn()
+
+const mockHasPermissionClaim = vi.fn(() => true)
+
+// Only the permission check the hook makes; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...({
+    default: () => ({ hasPermissionClaim: mockHasPermissionClaim }),
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/components/contexts/auth'), unknown>
+  > as unknown as Partial<typeof import('@/src/components/contexts/auth')>),
 }))
 
-// Under jsdom, Form.useWatch does not refire after typing, so keep the form instance real and submit through
-// validateFields, which, like the real hook, returns only the fields that are mounted.
-vi.mock(import('@/src/hooks'), async () => {
-  const { Form } = await vi.importActual<typeof import('antd')>('antd')
-  return {
-    useModalForm: <TValues,>({
-      onSubmit,
-      onComplete,
-    }: UseModalFormOptions<TValues>) => {
-      const [form] = Form.useForm<TValues>()
-      return {
-        form,
-        isOpen: true,
-        isValid: true,
-        isSaving: false,
-        handleOk: async () => {
-          const values = await form.validateFields().catch(() => null)
-          if (values && (await onSubmit(values, form))) onComplete()
-        },
-        handleCancel: vi.fn(),
-      }
-    },
-  }
-})
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMessage: () => ({ error: mockError, success: vi.fn() }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/components/contexts/messaging'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/components/contexts/messaging')
+    >),
+  }),
+)
+
+vi.mock(import('@/src/hooks'), async (importOriginal) =>
+  (await import('@/src/hooks/use-modal-form-test-utils')).alwaysValidModalForm(
+    importOriginal,
+  ),
+)
 
 const mockUpdate = vi.fn()
-vi.mock('@/src/store/features/demand-management/demand-management-api', () => ({
-  useUpdateIntakeDeskMutation: () => [mockUpdate],
-  useGetIntakeChannelsQuery: () => ({
-    data: [
-      { id: 'c-1', name: 'Support', order: 1, isActive: true },
-      { id: 'c-2', name: 'Security', order: 2, isActive: true },
-      { id: 'c-3', name: 'Engineering', order: 3, isActive: false },
-    ],
+vi.mock(
+  import('@/src/store/features/demand-management/demand-management-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useUpdateIntakeDeskMutation: () => [mockUpdate],
+      useGetIntakeChannelsQuery: () => ({
+        data: [
+          { id: 'c-1', name: 'Support', order: 1, isActive: true },
+          { id: 'c-2', name: 'Security', order: 2, isActive: true },
+          { id: 'c-3', name: 'Engineering', order: 3, isActive: false },
+        ],
+      }),
+      useGetIntakeRequestTagCategoriesQuery: () => ({
+        data: [
+          { id: 'a-1', name: 'Area', isActive: true, tags: [] },
+          { id: 'a-2', name: 'Segment', isActive: true, tags: [] },
+          { id: 'a-3', name: 'Retired', isActive: false, tags: [] },
+        ],
+      }),
+      useGetIntakeDeskVisibilitiesQuery: () => ({
+        data: [
+          {
+            id: 1,
+            code: 'Open',
+            name: 'Open',
+            description: 'Anyone reads it.',
+            order: 1,
+          },
+          {
+            id: 3,
+            code: 'Private',
+            name: 'Private',
+            description: 'Only the desk.',
+            order: 3,
+          },
+        ],
+      }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/demand-management/demand-management-api'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/demand-management/demand-management-api')
+    >),
   }),
-  useGetIntakeRequestTagCategoriesQuery: () => ({
-    data: [
-      { id: 'a-1', name: 'Area', isActive: true, tags: [] },
-      { id: 'a-2', name: 'Segment', isActive: true, tags: [] },
-      { id: 'a-3', name: 'Retired', isActive: false, tags: [] },
-    ],
-  }),
-  useGetIntakeDeskVisibilitiesQuery: () => ({
-    data: [
-      {
-        id: 1,
-        code: 'Open',
-        name: 'Open',
-        description: 'Anyone reads it.',
-        order: 1,
-      },
-      {
-        id: 3,
-        code: 'Private',
-        name: 'Private',
-        description: 'Only the desk.',
-        order: 3,
-      },
-    ],
-  }),
-}))
+)
 
 const desk = (overrides: Record<string, unknown> = {}) =>
   ({
@@ -283,4 +307,49 @@ describe('EditIntakeDeskSettingsForm', () => {
       expect.objectContaining({ expectedRevision: 4 }),
     )
   })
+
+  it('marks the name when the API refuses it', async () => {
+    // Arrange
+    mockError.mockClear()
+    mockUpdate.mockReturnValue({
+      unwrap: () =>
+        Promise.reject(
+          refused({
+            status: 422,
+            errors: { Name: ['A desk with this name already exists.'] },
+          }),
+        ),
+    })
+    await renderForm()
+
+    // Act
+    await act(() =>
+      userEvent.click(screen.getByRole('button', { name: 'Save' })),
+    )
+
+    // Assert
+    expect(
+      await screen.findByText('A desk with this name already exists.'),
+    ).toBeInTheDocument()
+    expect(mockError).toHaveBeenCalledWith(
+      'Correct the validation error(s) to continue.',
+    )
+  })
+
+  it.each(failedSubmits('Failed to update the desk.'))(
+    'says once why the save failed: %s',
+    async (_, error, shown) => {
+      // Arrange
+      mockError.mockClear()
+      mockUpdate.mockReturnValue({ unwrap: () => Promise.reject(error) })
+      await renderForm()
+
+      // Act
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+      // Assert
+      await waitFor(() => expect(mockError).toHaveBeenCalledWith(shown))
+      expect(mockError).toHaveBeenCalledTimes(1)
+    },
+  )
 })

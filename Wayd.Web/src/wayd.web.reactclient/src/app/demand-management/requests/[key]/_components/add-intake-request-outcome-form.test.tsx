@@ -1,6 +1,10 @@
 import React from 'react'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 import {
   IntakeRequestDetailsDto,
   IntakeRequestOutcomeKind,
@@ -8,70 +12,110 @@ import {
   StatusCategory,
 } from '@/src/services/api/wayd.schemas'
 import AddIntakeRequestOutcomeForm from './add-intake-request-outcome-form'
-import type { UseModalFormOptions } from '@/src/hooks'
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: vi.fn(), success: vi.fn() }),
+const mockError = vi.fn()
+
+const mockHasPermissionClaim = vi.fn(() => true)
+
+// Only the permission check the hook makes; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...({
+    default: () => ({ hasPermissionClaim: mockHasPermissionClaim }),
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/components/contexts/auth'), unknown>
+  > as unknown as Partial<typeof import('@/src/components/contexts/auth')>),
 }))
 
-// What validateFields rejected with: jsdom does not render a field's error text after a failed submit.
-const mockValidationFailures: unknown[] = []
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMessage: () => ({ error: mockError, success: vi.fn() }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/components/contexts/messaging'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/components/contexts/messaging')
+    >),
+  }),
+)
 
-// Under jsdom, Form.useWatch does not refire after typing, so the real hook's validity never updates; as the
-// other form suites do, keep the form instance real and submit through validateFields.
-vi.mock(import('@/src/hooks'), async () => {
-  const { Form } = await vi.importActual<typeof import('antd')>('antd')
-  return {
-    // The search waits for typing to settle; the tests search at once.
-    useDebounce: <T,>(value: T) => value,
-    useModalForm: <TValues,>({
-      onSubmit,
-      onComplete,
-    }: UseModalFormOptions<TValues>) => {
-      const [form] = Form.useForm<TValues>()
-      return {
-        form,
-        isOpen: true,
-        isValid: true,
-        isSaving: false,
-        handleOk: async () => {
-          try {
-            if (await onSubmit(await form.validateFields(), form)) onComplete()
-          } catch (error) {
-            // A validation failure leaves the form open, as the real hook does.
-            mockValidationFailures.push(error)
-          }
-        },
-        handleCancel: vi.fn(),
-      }
-    },
-  }
-})
+vi.mock(import('@/src/hooks'), async (importOriginal) => ({
+  ...(await (
+    await import('@/src/hooks/use-modal-form-test-utils')
+  ).alwaysValidModalForm(importOriginal)),
+  // The search waits for typing to settle; the tests search at once.
+  useDebounce: (<T,>(value: T) =>
+    value) as typeof import('@/src/hooks').useDebounce,
+}))
 
 const mockAdd = vi.fn()
-vi.mock('@/src/store/features/demand-management/demand-management-api', () => ({
-  useAddIntakeRequestOutcomeMutation: () => [mockAdd],
-  useGetIntakeRequestProjectDeliverablesQuery: (args: unknown) =>
-    mockProjectDeliverables(args),
-}))
+vi.mock(
+  import('@/src/store/features/demand-management/demand-management-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useAddIntakeRequestOutcomeMutation: () => [mockAdd],
+      useGetIntakeRequestProjectDeliverablesQuery: (args: unknown) =>
+        mockProjectDeliverables(args),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/demand-management/demand-management-api'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/demand-management/demand-management-api')
+    >),
+  }),
+)
 
 const mockProjectDeliverables = vi.fn()
 
 const mockSearchWorkItems = vi.fn()
-vi.mock('@/src/store/features/work-management/workspace-api', () => ({
-  useSearchWorkItemsQuery: (term: string, options: { skip: boolean }) =>
-    mockSearchWorkItems(term, options),
-}))
-
-vi.mock('@/src/store/features/ppm/projects-api', () => ({
-  useGetProjectOptionsQuery: () => ({
-    data: [
-      { label: 'Atlas (ATLAS)', value: 'p-1' },
-      { label: 'Borealis (BOREAL)', value: 'p-2' },
-    ],
-    isLoading: false,
+vi.mock(
+  import('@/src/store/features/work-management/workspace-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useSearchWorkItemsQuery: (term: string, options: { skip: boolean }) =>
+        mockSearchWorkItems(term, options),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/work-management/workspace-api'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/work-management/workspace-api')
+    >),
   }),
-}))
+)
+
+vi.mock(
+  import('@/src/store/features/ppm/projects-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useGetProjectOptionsQuery: () => ({
+        data: [
+          { label: 'Atlas (ATLAS)', value: 'p-1' },
+          { label: 'Borealis (BOREAL)', value: 'p-2' },
+        ],
+        isLoading: false,
+      }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/ppm/projects-api'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/ppm/projects-api')
+    >),
+  }),
+)
 
 const request = {
   summary: { id: 'r-42', key: 42 },
@@ -101,7 +145,7 @@ const openProjectPicker = async () => {
 describe('AddIntakeRequestOutcomeForm', () => {
   beforeEach(() => {
     mockAdd.mockReset()
-    mockValidationFailures.length = 0
+    mockError.mockClear()
     mockProjectDeliverables.mockReset()
     mockProjectDeliverables.mockReturnValue({
       data: [
@@ -382,18 +426,61 @@ describe('AddIntakeRequestOutcomeForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add' }))
 
     // Assert
+    expect(
+      await screen.findByText(
+        'Choose the deliverables that meet this request, or say what the project absorbed from it.',
+      ),
+    ).toBeInTheDocument()
     expect(mockAdd).not.toHaveBeenCalled()
-    expect(mockValidationFailures).toContainEqual(
-      expect.objectContaining({
-        errorFields: [
-          expect.objectContaining({
-            name: ['note'],
-            errors: [
-              'Choose the deliverables that meet this request, or say what the project absorbed from it.',
-            ],
-          }),
-        ],
-      }),
-    )
   })
+
+  const addNewProject = async () => {
+    await openProjectPicker()
+    await userEvent.click(screen.getByTitle('Borealis (BOREAL)'))
+    await act(async () => {
+      await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+    })
+  }
+
+  it('marks the field a 422 names', async () => {
+    // Arrange
+    mockAdd.mockReturnValue({
+      unwrap: () =>
+        Promise.reject(
+          refused({
+            status: 422,
+            errors: { ProjectId: ['That project is closed.'] },
+          }),
+        ),
+    })
+    const onFormComplete = vi.fn()
+    await renderForm(onFormComplete)
+
+    // Act
+    await addNewProject()
+
+    // Assert
+    expect(
+      await screen.findByText('That project is closed.'),
+    ).toBeInTheDocument()
+    expect(onFormComplete).not.toHaveBeenCalled()
+  })
+
+  it.each(failedSubmits('Failed to add the outcome.'))(
+    'stays open when the add fails: %s',
+    async (_, error, shown) => {
+      // Arrange
+      mockAdd.mockReturnValue({ unwrap: () => Promise.reject(error) })
+      const onFormComplete = vi.fn()
+      await renderForm(onFormComplete)
+
+      // Act
+      await addNewProject()
+
+      // Assert
+      await waitFor(() => expect(mockError).toHaveBeenCalledWith(shown))
+      expect(mockError).toHaveBeenCalledTimes(1)
+      expect(onFormComplete).not.toHaveBeenCalled()
+    },
+  )
 })

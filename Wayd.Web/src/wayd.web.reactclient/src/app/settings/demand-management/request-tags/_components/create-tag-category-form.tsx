@@ -2,7 +2,6 @@
 
 import { useMessage } from '@/src/components/contexts/messaging'
 import { useCreateIntakeRequestTagCategoryMutation } from '@/src/store/features/demand-management/demand-management-api'
-import { toApiError, toFormErrors } from '@/src/utils'
 import { Form, Input, Modal, Switch } from 'antd'
 import { useModalForm } from '@/src/hooks'
 
@@ -31,28 +30,14 @@ const CreateTagCategoryForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<CreateTagCategoryFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          await createTagCategory({
-            name: values.name,
-            description: values.description?.trim() || undefined,
-            allowsMany: values.allowsMany ?? false,
-          }).unwrap()
-          messageApi.success('Tag category added.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while adding the tag category. Please try again.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values) => {
+        await createTagCategory({
+          name: values.name,
+          description: values.description?.trim() || undefined,
+          allowsMany: values.allowsMany ?? false,
+        }).unwrap()
+        messageApi.success('Tag category added.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

@@ -4,7 +4,6 @@ import { useMessage } from '@/src/components/contexts/messaging'
 import { useModalForm } from '@/src/hooks'
 import { IntakeDeskDto } from '@/src/services/api/wayd.schemas'
 import { useUpdateIntakeDeskMutation } from '@/src/store/features/demand-management/demand-management-api'
-import { toApiError, toFormErrors } from '@/src/utils'
 import { Alert, Form, Modal, Transfer } from 'antd'
 import { FC, useState } from 'react'
 import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
@@ -43,25 +42,12 @@ const EditIntakeDeskTriagersForm: FC<EditIntakeDeskTriagersFormProps> = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditIntakeDeskTriagersFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          await updateDesk(
-            toUpdateRequest(desk, { triagerIds: values.triagerIds ?? [] }),
-          ).unwrap()
-          messageApi.success('Triagers updated.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ?? 'Failed to update the triagers.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values) => {
+        await updateDesk(
+          toUpdateRequest(desk, { triagerIds: values.triagerIds ?? [] }),
+        ).unwrap()
+        messageApi.success('Triagers updated.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

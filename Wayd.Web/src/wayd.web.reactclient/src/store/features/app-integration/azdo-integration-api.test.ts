@@ -11,6 +11,9 @@ const getExistingWorkspaces = vi.fn()
 const getTeams = vi.fn()
 const initWorkspace = vi.fn()
 const takeOver = vi.fn()
+const adopt = vi.fn()
+const syncOrganization = vi.fn()
+const getActivities = vi.fn()
 const mapTeams = vi.fn()
 const setWorkspaceSync = vi.fn()
 const testConfig = vi.fn()
@@ -32,6 +35,11 @@ vi.mock(
         initWorkspace(...args),
       azureDevOpsConnectionsTakeOverWorkspace: (...args: unknown[]) =>
         takeOver(...args),
+      azureDevOpsConnectionsAdoptWorkspace: (...args: unknown[]) =>
+        adopt(...args),
+      azureDevOpsConnectionsSyncOrganizationConfiguration: (
+        ...args: unknown[]
+      ) => syncOrganization(...args),
       azureDevOpsConnectionsMapConnectionTeams: (...args: unknown[]) =>
         mapTeams(...args),
       azureDevOpsConnectionsSetWorkspaceSync: (...args: unknown[]) =>
@@ -49,11 +57,12 @@ vi.mock(
   }),
 )
 
-// The connection's own record, which these changes refetch.
+// The connection's own record and activity, which these changes refetch.
 vi.mock(import('@/src/services/api/connections'), async (importOriginal) => ({
   ...(await importOriginal()),
   ...({
     connectionsGetConnection: (...args: unknown[]) => getConnection(...args),
+    connectionsGetActivities: (...args: unknown[]) => getActivities(...args),
   } satisfies Partial<
     Record<keyof typeof import('@/src/services/api/connections'), unknown>
   > as unknown as Partial<typeof import('@/src/services/api/connections')>),
@@ -125,6 +134,7 @@ const clearCalls = () =>
     getTeams,
     getWorkspaces,
     getWorkProcesses,
+    getActivities,
   ].forEach((fn) => fn.mockClear())
 
 describe('azdoIntegrationApi', () => {
@@ -135,6 +145,42 @@ describe('azdoIntegrationApi', () => {
     getTeams.mockResolvedValue([])
     getWorkspaces.mockResolvedValue([])
     getWorkProcesses.mockResolvedValue([])
+    getActivities.mockResolvedValue({ items: [], totalCount: 0 })
+  })
+
+  describe('syncAzdoConnectionOrganization', () => {
+    it.each([
+      ['after a refresh', null],
+      // An older connection is linked to its organization in a save of its
+      // own before the refresh can fail.
+      ['after a refusal', refused({ status: 400, detail: 'Token expired.' })],
+    ])('refetches the connection and the workspaces %s', async (_, failure) => {
+      // Arrange
+      if (failure) syncOrganization.mockRejectedValue(failure)
+      else syncOrganization.mockResolvedValue(null)
+      const store = createStore()
+      const subscriptions = [
+        ...(await subscribeToConnection(store, 'c-2')),
+        store.dispatch(workspaceApi.endpoints.getWorkspaces.initiate(false)),
+      ]
+      await Promise.all(subscriptions)
+      clearCalls()
+
+      // Act
+      await store.dispatch(
+        azdoIntegrationApi.endpoints.syncAzdoConnectionOrganization.initiate(
+          'c-2',
+        ),
+      )
+      await flush()
+
+      // Assert
+      expect(getConnection).toHaveBeenCalledWith('c-2')
+      expect(getExistingWorkspaces).toHaveBeenCalledWith('c-2')
+      expect(getTeams).toHaveBeenCalledTimes(1)
+      expect(getWorkspaces).toHaveBeenCalledTimes(1)
+      subscriptions.forEach((s) => s.unsubscribe())
+    })
   })
 
   describe('initAzdoConnectionWorkspace', () => {
@@ -183,25 +229,73 @@ describe('azdoIntegrationApi', () => {
   })
 
   describe('takeOverAzdoWorkspace', () => {
-    it('refetches the connection that held the workspace, even when refused', async () => {
+    it.each([
+      ['after a take over', null],
+      ['even when refused', refused({ status: 400, detail: 'Released.' })],
+    ])(
+      'refetches both connections and their activity %s',
+      async (_, failure) => {
+        // Arrange
+        if (failure) takeOver.mockRejectedValue(failure)
+        else takeOver.mockResolvedValue(null)
+        const store = createStore()
+        const activity = store.dispatch(
+          connectionsApi.endpoints.getConnectionActivities.initiate({
+            idOrKey: 'c-5',
+          }),
+        )
+        const subscriptions = [
+          ...(await subscribeToConnection(store, 'c-1')),
+          ...(await subscribeToConnection(store, 'c-5')),
+          activity,
+        ]
+        await activity
+        clearCalls()
+
+        // Act
+        await store.dispatch(
+          azdoIntegrationApi.endpoints.takeOverAzdoWorkspace.initiate({
+            connectionId: 'c-1',
+            workspaceExternalId: 'p-8',
+          }),
+        )
+        await flush()
+
+        // Assert
+        expect(getConnection).toHaveBeenCalledWith('c-1')
+        expect(getConnection).toHaveBeenCalledWith('c-5')
+        expect(getExistingWorkspaces).toHaveBeenCalledWith('c-5')
+        expect(getActivities).toHaveBeenCalledTimes(1)
+        subscriptions.forEach((s) => s.unsubscribe())
+      },
+    )
+  })
+
+  describe('adoptAzdoWorkspace', () => {
+    it('refetches the connection and the workspaces, even when refused', async () => {
       // Arrange
-      takeOver.mockRejectedValue(refused({ status: 400, detail: 'Released.' }))
+      adopt.mockRejectedValue(refused({ status: 400, detail: 'Not released.' }))
       const store = createStore()
-      const subscriptions = await subscribeToConnection(store, 'c-5')
+      const subscriptions = [
+        ...(await subscribeToConnection(store, 'c-3')),
+        store.dispatch(workspaceApi.endpoints.getWorkspaces.initiate(false)),
+      ]
+      await Promise.all(subscriptions)
       clearCalls()
 
       // Act
       await store.dispatch(
-        azdoIntegrationApi.endpoints.takeOverAzdoWorkspace.initiate({
-          connectionId: 'c-1',
-          workspaceExternalId: 'p-8',
+        azdoIntegrationApi.endpoints.adoptAzdoWorkspace.initiate({
+          connectionId: 'c-3',
+          workspaceExternalId: 'p-6',
         }),
       )
       await flush()
 
       // Assert
-      expect(getConnection).toHaveBeenCalledWith('c-5')
-      expect(getExistingWorkspaces).toHaveBeenCalledWith('c-5')
+      expect(getConnection).toHaveBeenCalledWith('c-3')
+      expect(getExistingWorkspaces).toHaveBeenCalledWith('c-3')
+      expect(getWorkspaces).toHaveBeenCalledTimes(1)
       subscriptions.forEach((s) => s.unsubscribe())
     })
   })
@@ -263,8 +357,9 @@ describe('azdoIntegrationApi', () => {
       )
       await flush()
 
-      // Assert
+      // Assert — which projects have a workspace is unchanged.
       expect(getConnection).toHaveBeenCalledTimes(refetches)
+      expect(getExistingWorkspaces).not.toHaveBeenCalled()
       subscriptions.forEach((s) => s.unsubscribe())
     })
   })

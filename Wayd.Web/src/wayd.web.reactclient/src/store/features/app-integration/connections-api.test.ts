@@ -1,6 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit'
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
+import { azdoIntegrationApi } from './azdo-integration-api'
 import { connectionsApi } from './connections-api'
 import { refused } from '@/src/services/api-response-error-test-utils'
 
@@ -13,6 +14,7 @@ const deleteConnection = vi.fn()
 const activateConnection = vi.fn()
 const updateIdentity = vi.fn()
 const runSync = vi.fn()
+const getExistingWorkspaces = vi.fn()
 
 // The generated connections client, so each endpoint's calls can be counted.
 vi.mock(import('@/src/services/api/connections'), async (importOriginal) => ({
@@ -36,6 +38,26 @@ vi.mock(import('@/src/services/api/connections'), async (importOriginal) => ({
     Record<keyof typeof import('@/src/services/api/connections'), unknown>
   > as unknown as Partial<typeof import('@/src/services/api/connections')>),
 }))
+
+// Which projects of a connection already have a workspace, which names the
+// connection holding each.
+vi.mock(
+  import('@/src/services/api/azure-dev-ops-connections'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      azureDevOpsConnectionsGetExistingWorkspaces: (...args: unknown[]) =>
+        getExistingWorkspaces(...args),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/services/api/azure-dev-ops-connections'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/services/api/azure-dev-ops-connections')
+    >),
+  }),
+)
 
 const createStore = () =>
   configureStore({
@@ -62,7 +84,24 @@ describe('connectionsApi', () => {
     getConnection.mockImplementation(async (id: string) => connection(id))
     getIdentities.mockResolvedValue([])
     getSyncRuns.mockResolvedValue([])
+    getExistingWorkspaces.mockResolvedValue([])
   })
+
+  const subscribeToExistingWorkspaces = async (
+    store: ReturnType<typeof createStore>,
+    ...connectionIds: string[]
+  ) => {
+    const subscriptions = connectionIds.map((connectionId) =>
+      store.dispatch(
+        azdoIntegrationApi.endpoints.getAzdoExistingWorkspaces.initiate(
+          connectionId,
+        ),
+      ),
+    )
+    await Promise.all(subscriptions)
+    getExistingWorkspaces.mockClear()
+    return subscriptions
+  }
 
   it('returns a failed load as the error, without logging it', async () => {
     // Arrange
@@ -138,6 +177,23 @@ describe('connectionsApi', () => {
       expect(getIdentities).toHaveBeenCalledTimes(1)
       identities.unsubscribe()
     })
+
+    it('refetches the existing workspaces of other connections, which name it as a holder', async () => {
+      // Arrange
+      updateConnection.mockResolvedValue(null)
+      const store = createStore()
+      const subscriptions = await subscribeToExistingWorkspaces(store, 'c-4')
+
+      // Act
+      await store.dispatch(
+        connectionsApi.endpoints.updateConnection.initiate(azdoUpdate('c-1')),
+      )
+      await flush()
+
+      // Assert
+      expect(getExistingWorkspaces).toHaveBeenCalledWith('c-4')
+      subscriptions.forEach((s) => s.unsubscribe())
+    })
   })
 
   describe('deleteConnection', () => {
@@ -167,6 +223,36 @@ describe('connectionsApi', () => {
       list.unsubscribe()
       detail.unsubscribe()
     })
+
+    it.each([
+      ['after a delete', null, ['c-4']],
+      ['not when refused', refused({ status: 400 }), []],
+    ])(
+      "refetches other connections' existing workspaces %s, never the deleted one's",
+      async (_, failure, refetched) => {
+        // Arrange
+        if (failure) deleteConnection.mockRejectedValue(failure)
+        else deleteConnection.mockResolvedValue(null)
+        const store = createStore()
+        const subscriptions = await subscribeToExistingWorkspaces(
+          store,
+          'c-7',
+          'c-4',
+        )
+
+        // Act
+        await store.dispatch(
+          connectionsApi.endpoints.deleteConnection.initiate('c-7'),
+        )
+        await flush()
+
+        // Assert
+        expect(getExistingWorkspaces.mock.calls.map(([id]) => id)).toEqual(
+          refetched,
+        )
+        subscriptions.forEach((s) => s.unsubscribe())
+      },
+    )
   })
 
   describe('activateConnection', () => {
@@ -184,8 +270,13 @@ describe('connectionsApi', () => {
       const other = store.dispatch(
         connectionsApi.endpoints.getConnection.initiate('c-9'),
       )
-      await Promise.all([changed, other])
+      // The list without disabled connections, which activating adds to.
+      const list = store.dispatch(
+        connectionsApi.endpoints.getConnections.initiate(false),
+      )
+      await Promise.all([changed, other, list])
       getConnection.mockClear()
+      getConnections.mockClear()
 
       // Act
       await store.dispatch(
@@ -196,8 +287,10 @@ describe('connectionsApi', () => {
       // Assert
       expect(getConnection).toHaveBeenCalledTimes(refetches)
       if (refetches) expect(getConnection).toHaveBeenCalledWith('c-2')
+      expect(getConnections).toHaveBeenCalledTimes(refetches)
       changed.unsubscribe()
       other.unsubscribe()
+      list.unsubscribe()
     })
   })
 

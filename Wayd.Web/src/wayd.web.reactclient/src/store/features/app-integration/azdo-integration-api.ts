@@ -37,22 +37,25 @@ export interface TakeOverAzdoWorkspaceRequest {
 }
 
 /**
- * What a change to one connection's organization configuration reaches: its
- * projects, processes and teams on its page and in the list, and which of its
- * projects already have a workspace.
+ * What refreshing one connection's organization configuration reaches: its
+ * projects, processes and teams on its page and in the list, which of its
+ * projects already have a workspace, and the workspaces whose project moved to
+ * another process.
  */
 const connectionConfiguration = (id: string) => [
   { type: QueryTags.AzdoConnectionDetail, id },
   { type: QueryTags.ConnectionDetail, id },
   { type: QueryTags.Connection, id },
   { type: QueryTags.AzdoConnectionTeam, id },
+  QueryTags.Workspace,
 ]
 
 /**
  * Setting up, taking over or adopting a project first refreshes the
  * connection's organization and may create its work process, each in its own
  * save, and only then can fail. So these refetch even when refused, and reach
- * the workspaces and work processes Work Management shows.
+ * the workspaces and work processes Work Management shows, and the activity of
+ * the connections a take over moves the workspace between.
  */
 const projectSetup = [
   QueryTags.AzdoConnectionDetail,
@@ -61,6 +64,7 @@ const projectSetup = [
   QueryTags.AzdoConnectionTeam,
   QueryTags.Workspace,
   QueryTags.WorkProcess,
+  QueryTags.ActivityLog,
 ]
 
 export const azdoIntegrationApi = apiSlice.injectEndpoints({
@@ -70,9 +74,11 @@ export const azdoIntegrationApi = apiSlice.injectEndpoints({
         fromApi(() =>
           azureDevOpsConnectionsSyncOrganizationConfiguration(connectionId),
         ),
-      invalidatesTags: unlessRefused((result, connectionId) =>
+      // Not unlessRefused: a connection that predates the organization's
+      // system id is linked to it in a save of its own before the refresh can
+      // fail.
+      invalidatesTags: (result, error, connectionId) =>
         connectionConfiguration(connectionId),
-      ),
     }),
 
     setAzdoWorkspaceSync: builder.mutation<void, SetAzdoWorkspaceSyncRequest>({

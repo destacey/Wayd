@@ -94,11 +94,12 @@ export const connectionsApi = apiSlice.injectEndpoints({
       // A changed organization or tenant can link the connection to another
       // outside system, which changes the projects that already have a
       // workspace and the identities it lists. Other connections to the same
-      // system show its name in the list.
+      // system show its name in the list, and in their projects as the one
+      // holding a workspace.
       invalidatesTags: unlessRefused((result, { id }) => [
         ...connectionRecord(id),
         CONNECTION_LIST,
-        { type: QueryTags.AzdoConnectionDetail, id },
+        QueryTags.AzdoConnectionDetail,
         { type: QueryTags.ConnectionIdentity, id },
         { type: QueryTags.Incident },
       ]),
@@ -107,21 +108,40 @@ export const connectionsApi = apiSlice.injectEndpoints({
     deleteConnection: builder.mutation<void, string>({
       queryFn: (id) => fromApi(() => connectionsDeleteConnection(id)),
       // Not the connection's own tags: its page is still mounted until the
-      // redirect lands, and a refetch would 404 and flash not-found. Another
-      // connection to the same organization may now list one of its projects
-      // as having a workspace.
+      // redirect lands, and a refetch would 404 and flash not-found.
       invalidatesTags: unlessRefused([
         CONNECTION_LIST,
-        QueryTags.AzdoConnectionDetail,
         { type: QueryTags.Incident },
       ]),
+      // Another connection to the same organization may now list one of its
+      // projects as having a workspace. The deleted one's own projects check
+      // is left alone: it would be refused and show a failure until the
+      // redirect lands.
+      onQueryStarted: async (id, { dispatch, getState, queryFulfilled }) => {
+        const deleted = await queryFulfilled.then(
+          () => true,
+          () => false,
+        )
+        if (!deleted) return
+        const others = apiSlice.util
+          .selectInvalidatedBy(getState(), [QueryTags.AzdoConnectionDetail])
+          .map(({ originalArgs }) => originalArgs as string)
+          .filter((connectionId) => connectionId !== id)
+          .map((connectionId) => ({
+            type: QueryTags.AzdoConnectionDetail,
+            id: connectionId,
+          }))
+        dispatch(apiSlice.util.invalidateTags(others))
+      },
     }),
 
     activateConnection: builder.mutation<void, string>({
       queryFn: (id) => fromApi(() => connectionsActivateConnection(id)),
-      // Active state decides whether incidents offer a Teams chat.
+      // Active state decides whether incidents offer a Teams chat, and whether
+      // the list without disabled connections includes it.
       invalidatesTags: unlessRefused((result, id) => [
         ...connectionRecord(id),
+        CONNECTION_LIST,
         { type: QueryTags.Incident },
       ]),
     }),
@@ -130,6 +150,7 @@ export const connectionsApi = apiSlice.injectEndpoints({
       queryFn: (id) => fromApi(() => connectionsDeactivateConnection(id)),
       invalidatesTags: unlessRefused((result, id) => [
         ...connectionRecord(id),
+        CONNECTION_LIST,
         { type: QueryTags.Incident },
       ]),
     }),

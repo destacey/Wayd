@@ -135,6 +135,32 @@ export const azureDevOpsConnectionsTakeOverWorkspace = async (id: string,
 );}
 
 
+export const getAzureDevOpsConnectionsAdoptWorkspaceUrl = (id: string,
+    workspaceExternalId: string,) => {
+
+
+
+
+  return `/api/app-integrations/connections/azure-devops/${encodeURIComponent(String(id))}/workspaces/${encodeURIComponent(String(workspaceExternalId))}/adopt`
+}
+
+/**
+ * Hands the released workspace back to a sync as the project it was released from, and links the connection to it. The workspace keeps its id, key and work items, and the connection's next sync adopts the project's released iterations too. The project's work process is set up first when the connection does not have it yet.
+ * @summary Adopt an Azure DevOps project's Wayd workspace that was released to Wayd.
+ */
+export const azureDevOpsConnectionsAdoptWorkspace = async (id: string,
+    workspaceExternalId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getAzureDevOpsConnectionsAdoptWorkspaceUrl(id,workspaceExternalId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
 export const getAzureDevOpsConnectionsSetWorkspaceSyncUrl = (id: string,
     workspaceExternalId: string,) => {
 

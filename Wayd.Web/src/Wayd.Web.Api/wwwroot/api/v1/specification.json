@@ -7173,6 +7173,47 @@
         ]
       }
     },
+    "/api/work/workspaces/{id}/release": {
+      "post": {
+        "tags": [
+          "Workspaces"
+        ],
+        "summary": "Release a synced workspace to Wayd.",
+        "description": "Hands a workspace whose `ownership` is `Managed` to Wayd, together with the synced iterations of its project: no sync writes them from then on. Refused while any connection still syncs the workspace, a paused one included; delete that connection first. The workspace keeps its id, key, work items and link to its outside project, so a connection to the same project can adopt it again later instead of creating a second workspace.",
+        "operationId": "Workspaces_Release",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
     "/api/work/workspaces/{id}/work-items/{workItemId}/update-project": {
       "put": {
         "tags": [
@@ -39158,6 +39199,108 @@
         ]
       }
     },
+    "/api/organization/employees/{id}/release": {
+      "post": {
+        "tags": [
+          "Employees"
+        ],
+        "summary": "Release an employee from its people sync.",
+        "description": "Hands an employee whose `ownership` is `Managed` to Wayd's admins: its people sync stops writing it and it can be updated like any employee Wayd owns. `accessEndDate` is required and must be today or later; once it has passed the employee is deactivated. Whether the employee is active does not change; use Employees_Activate to give an inactive one access back. The employee keeps its link to the people system's record, so if the sync still sends it on the connection's configured key, the sync adopts it again. Refused for an employee Wayd already owns.",
+        "operationId": "Employees_Release",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseEmployeeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/organization/employees/{id}/activate": {
+      "post": {
+        "tags": [
+          "Employees"
+        ],
+        "summary": "Activate an employee Wayd owns.",
+        "description": "Gives an inactive employee whose `ownership` is `Owned` its access back; its linked user follows within the hour. Pass `accessEndDate` (today or later) to move the employee's last day of access at the same time, which is required when its current one is missing or has passed, as it is for most inactive owned employees. Refused for an employee whose `ownership` is `Managed`, whose people system decides whether it is active. An employee that is already active, given no date, is left as it is.",
+        "operationId": "Employees_Activate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivateEmployeeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
     "/api/organization/employees/{id}/direct-reports": {
       "get": {
         "tags": [
@@ -52109,6 +52252,56 @@
         ]
       }
     },
+    "/api/app-integrations/connections/azure-devops/{id}/workspaces/{workspaceExternalId}/adopt": {
+      "post": {
+        "tags": [
+          "AzureDevOpsConnections"
+        ],
+        "summary": "Adopt an Azure DevOps project's Wayd workspace that was released to Wayd.",
+        "description": "Hands the released workspace back to a sync as the project it was released from, and links the connection to it. The workspace keeps its id, key and work items, and the connection's next sync adopts the project's released iterations too. The project's work process is set up first when the connection does not have it yet.",
+        "operationId": "AzureDevOpsConnections_AdoptWorkspace",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "workspaceExternalId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
     "/api/app-integrations/connections/azure-devops/{id}/workspaces/{workspaceExternalId}/sync": {
       "put": {
         "tags": [
@@ -58297,6 +58490,21 @@
   },
   "components": {
     "schemas": {
+      "ActivateEmployeeRequest": {
+        "type": "object",
+        "properties": {
+          "accessEndDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A new last day of access, in `YYYY-MM-DD` form: today or later in the system's time zone. Omit it to keep\nthe employee's current access end date, which must not have passed.",
+            "format": "date"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Gives an inactive employee Wayd owns its access back."
+      },
       "ActiveIncidentLinkDto": {
         "required": [
           "key",
@@ -84718,6 +84926,24 @@
         },
         "additionalProperties": false,
         "description": "What was announced to customers, and the versions and packages that carried it."
+      },
+      "ReleaseEmployeeRequest": {
+        "required": [
+          "accessEndDate"
+        ],
+        "type": "object",
+        "properties": {
+          "accessEndDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day the employee keeps access, in `YYYY-MM-DD` form: today or later in the system's time zone.\nRequired, as for every employee Wayd owns. Once the day has passed the employee is deactivated, and any user\nlinked to it with it.",
+            "format": "date"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Releases an employee from its people sync to Wayd's admins."
       },
       "ReleaseFrequencyDto": {
         "required": [

@@ -11,7 +11,7 @@ import {
 } from '@/src/store/features/app-integration/azdo-integration-api'
 import { useGetTeamOptionsQuery } from '@/src/store/features/organizations/team-api'
 import { Flex, Form, Input, Modal, Select, Spin, Typography } from 'antd'
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useModalForm } from '@/src/hooks'
 
 const { Item, List } = Form
@@ -66,16 +66,18 @@ const MapAzdoWorkspaceTeamsForm = ({
     data: connectionTeamsData,
     isFetching: connectionTeamsFetching,
     error: connectionTeamsError,
-  } = useGetAzdoConnectionTeamsQuery({
-    connectionId: connectionId,
-    workspaceId: workspaceId,
-  })
+  } = useGetAzdoConnectionTeamsQuery(
+    { connectionId: connectionId, workspaceId: workspaceId },
+    // Each opening loads afresh, rather than show a copy, or a failure, from
+    // the last time.
+    { refetchOnMountOrArgChange: true },
+  )
 
   const {
     data: teamOptionsData,
     isFetching: teamOptionsFetching,
     error: teamOptionsError,
-  } = useGetTeamOptionsQuery(true)
+  } = useGetTeamOptionsQuery(true, { refetchOnMountOrArgChange: true })
 
   const isReloading = connectionTeamsFetching || teamOptionsFetching
 
@@ -103,21 +105,54 @@ const MapAzdoWorkspaceTeamsForm = ({
       permission: 'Permissions.Connections.Update',
     })
 
-  // A failed reload closes the dialog rather than leave the earlier list to
+  // A failure cached from an earlier opening is being retried, so only one
+  // that arrives while the dialog is open counts.
+  const [openingErrors] = useState(() => ({
+    connectionTeams: connectionTeamsError,
+    teamOptions: teamOptionsError,
+  }))
+  const connectionTeamsFailed =
+    !!connectionTeamsError &&
+    connectionTeamsError !== openingErrors.connectionTeams
+  const teamOptionsFailed =
+    !!teamOptionsError && teamOptionsError !== openingErrors.teamOptions
+
+  // A failed load closes the dialog rather than leave the earlier list to
   // save over whatever the reload was for, or offer teams that never loaded.
   useEffect(() => {
-    if (connectionTeamsError || teamOptionsError) {
+    if (connectionTeamsFailed || teamOptionsFailed) {
       messageApi.error(
-        connectionTeamsError
+        connectionTeamsFailed
           ? 'Failed to load the Azure DevOps teams.'
           : 'Failed to load the Wayd teams.',
       )
       onFormCancel()
     }
-  }, [connectionTeamsError, teamOptionsError, onFormCancel, messageApi])
+  }, [connectionTeamsFailed, teamOptionsFailed, onFormCancel, messageApi])
+
+  // The Wayd team each row was last given from the server, by Azure DevOps team.
+  const seeded = useRef(new Map<string, string | null>())
 
   useEffect(() => {
     if (!connectionTeamsData) return
+    // A reload, such as the one after a failed save, keeps the teams the
+    // admin has picked.
+    const current: AzdoTeamMapping[] = form.getFieldValue('teamMappings') ?? []
+    const picked = new Map(
+      current
+        .filter(
+          ({ teamId, internalTeamId }) =>
+            seeded.current.has(teamId) &&
+            (internalTeamId ?? null) !== seeded.current.get(teamId),
+        )
+        .map(({ teamId, internalTeamId }) => [teamId, internalTeamId ?? null]),
+    )
+    seeded.current = new Map(
+      connectionTeamsData.map(({ teamId, internalTeamId }) => [
+        teamId,
+        internalTeamId ?? null,
+      ]),
+    )
     form.setFieldsValue({
       teamMappings: connectionTeamsData
         .slice()
@@ -125,7 +160,9 @@ const MapAzdoWorkspaceTeamsForm = ({
         .map((team) => ({
           teamId: team.teamId,
           teamName: team.teamName,
-          internalTeamId: team.internalTeamId,
+          internalTeamId: picked.has(team.teamId)
+            ? (picked.get(team.teamId) ?? null)
+            : team.internalTeamId,
         })),
     })
   }, [connectionTeamsData, form])
@@ -135,9 +172,11 @@ const MapAzdoWorkspaceTeamsForm = ({
       title="Map Workspace Teams"
       open={isOpen}
       onOk={handleOk}
-      // Saving sends the whole list, so not one seeded from a stale copy.
+      // Saving sends the whole list, so not one seeded from a stale copy, nor
+      // before the teams it can map to have loaded.
       okButtonProps={{
-        disabled: !isValid || isReloading || !connectionTeamsData,
+        disabled:
+          !isValid || isReloading || !connectionTeamsData || !teamOptionsData,
       }}
       okText="Save"
       confirmLoading={isSaving}

@@ -89,6 +89,17 @@ const removeLegacy = async () => {
   })
 }
 
+/** Picks Atlas, linked to nothing yet, from the team list. */
+const addAtlas = async () => {
+  await act(async () => {
+    fireEvent.mouseDown(screen.getByRole('combobox'))
+  })
+  const atlas = await screen.findByTitle('Atlas')
+  await act(async () => {
+    fireEvent.click(atlas)
+  })
+}
+
 const clickSave = () =>
   userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
@@ -123,10 +134,11 @@ describe('ManageProductTeamsForm', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
   })
 
-  it('saves the whole set the form holds', async () => {
+  it('saves the whole set the form holds, adding and removing in one change', async () => {
     // Arrange
     await renderForm()
     await removeLegacy()
+    await addAtlas()
 
     // Act
     await clickSave()
@@ -135,7 +147,7 @@ describe('ManageProductTeamsForm', () => {
     await waitFor(() => expect(onFormComplete).toHaveBeenCalled())
     expect(setTeams).toHaveBeenCalledWith({
       productId: 'web',
-      teamIds: ['payments'],
+      teamIds: ['payments', 'atlas'],
     })
   })
 
@@ -181,6 +193,7 @@ describe('ManageProductTeamsForm', () => {
 
     // Assert
     await waitFor(() => expect(messageError).toHaveBeenCalledWith(shown))
+    expect(messageError).toHaveBeenCalledTimes(1)
     expect(onFormComplete).not.toHaveBeenCalled()
   })
 })

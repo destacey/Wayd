@@ -139,6 +139,7 @@ public partial class EventCoverageTests
         // Work
         typeof(Iteration),
         typeof(WorkProcess),
+        typeof(Workspace),
     ];
 
     /// <summary>
@@ -183,6 +184,18 @@ public partial class EventCoverageTests
         ["Project.SetTaskDeliverables(PpmActor, ProjectAncestryRoles, Guid, IReadOnlyCollection<Guid>)"] = "#950.",
         ["WorkProcess.CreateExternal(String, String, Connector, Guid, Instant)"] = "#955.",
         ["WorkProcess.Update(String, String, Instant)"] = "#955.",
+        ["Workspace.Create(WorkspaceKey, String, String, Guid, Instant)"] = "#955.",
+        ["Workspace.CreateExternal(WorkspaceKey, String, String, OwnershipInfo, Guid, Instant)"] = "#955.",
+        ["Workspace.Update(String, String, Instant)"] = "#955.",
+        ["Workspace.SetSystemId(String)"] = "#955.",
+        ["Workspace.ChangeWorkProcess(Guid, Instant)"] = "#955.",
+        ["Workspace.Activate(WorkspaceActivatableArgs)"] = "#955.",
+        ["Workspace.Deactivate(Instant)"] = "#955.",
+        ["Workspace.AddWorkItem(WorkItem)"] = "Adds to the work items, which are deliberately unevented (see UneventedAggregates).",
+        ["Workspace.RemoveWorkItems(IEnumerable<Guid>)"] = "Removes from the work items, which are deliberately unevented (see UneventedAggregates).",
+        ["Workspace.SetWorkItemHistoryWatermark(String)"] = "Sync bookkeeping on where the workspace's sync stands, not a fact about the workspace.",
+        ["Workspace.WorkItemHistoryReadToEnd(Instant)"] = "Sync bookkeeping on where the workspace's sync stands, not a fact about the workspace.",
+        ["Workspace.FullSyncCompleted()"] = "Sync bookkeeping on where the workspace's sync stands, not a fact about the workspace.",
         ["AzureDevOpsBoardsConnection.SetSystemId(String)"] = "#956.",
         ["AzureDevOpsBoardsConnection.SyncWorkspaces(IEnumerable<AzureDevOpsBoardsWorkspace>, Instant)"] = "#956.",
         ["AzureDevOpsBoardsConnection.SyncProcesses(IEnumerable<AzureDevOpsBoardsWorkProcess>, Instant)"] = "#956.",
@@ -264,7 +277,6 @@ public partial class EventCoverageTests
         [typeof(WorkItemReference)] = "#952.",
         [typeof(WorkType)] = "#955.",
         [typeof(WorkTypeHierarchy)] = "#955.",
-        [typeof(Workspace)] = "#955.",
     };
 
     /// <summary>
@@ -312,6 +324,10 @@ public partial class EventCoverageTests
     /// </summary>
     private static readonly Dictionary<string, string> SetBasedWriteMigrations = new()
     {
+        ["20261006140232_AddWorkItemSourceRevisions.cs"] =
+            "Clears each workspace's history watermark so the next sync reads every revision again; sync bookkeeping, not a fact about the workspace.",
+        ["20261107200035_Move-WorkItems-OntoStatusWorkflows.cs"] =
+            "Restores NeedsFullSync in Down only; sync bookkeeping, not a fact about the workspace.",
         ["20261127185513_Baseline-Employee-Ownership.cs"] =
             "Hands each employee to the active people connection's system, which wrote it before ownership existed, and records each as an EmployeeAdoptedEvent in the activity log itself: #1602.",
         ["20261127161348_Move-WorkProcess-To-OwnershipInfo.cs"] =

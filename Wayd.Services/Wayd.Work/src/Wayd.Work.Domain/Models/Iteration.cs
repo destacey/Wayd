@@ -109,7 +109,7 @@ public sealed class Iteration : BaseAuditableEntity, IHasIdAndKey, ISimpleIterat
     /// <summary>
     /// The ownership information for this iteration.
     /// </summary>
-    public OwnershipInfo OwnershipInfo { get; private init; } = default!;
+    public OwnershipInfo OwnershipInfo { get; private set; } = default!;
 
     /// <summary>
     /// Gets a read-only collection of external metadata associated with the object.
@@ -324,6 +324,61 @@ public sealed class Iteration : BaseAuditableEntity, IHasIdAndKey, ISimpleIterat
     {
         Completed = completed;
         AddDomainEvent(new SprintCompletedEvent(Id, Key, completed, actor, timestamp));
+    }
+
+    /// <summary>
+    /// Hands the managed iteration to Wayd's users, as part of releasing its workspace: a sync that still read its
+    /// project would adopt it straight back. The external reference and metadata are kept, so a later sync of the
+    /// same project adopts the iteration instead of creating a second one.
+    /// </summary>
+    /// <param name="actor">Who released the iteration, for the event.</param>
+    /// <param name="timestamp">The timestamp of the change.</param>
+    /// <returns>Success, or a failure when the iteration is not managed.</returns>
+    public Result Release(EventActor actor, Instant timestamp)
+    {
+        var released = OwnershipInfo.Release();
+        if (released.IsFailure)
+            return Result.Failure(released.Error);
+
+        OwnershipInfo = released.Value;
+
+        var reference = OwnershipInfo;
+        AddKeyedDomainEvent(() => new IterationReleasedEvent(Id, Key, reference.Connector!.Value, reference.SystemId, reference.ExternalId!, actor, timestamp));
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Hands an iteration Wayd owns to the sync of the given outside record, keeping its id and key. An iteration
+    /// released from a sync can only be adopted as the record it was released from.
+    /// </summary>
+    /// <param name="reference">The outside record the iteration corresponds to.</param>
+    /// <param name="actor">Who adopted the iteration, for the event.</param>
+    /// <param name="timestamp">The timestamp of the change.</param>
+    /// <returns>Success, or the reason the iteration cannot be adopted.</returns>
+    public Result Adopt(ExternalReference reference, EventActor actor, Instant timestamp)
+    {
+        var previous = OwnershipInfo;
+        var adopted = previous.Adopt(reference);
+        if (adopted.IsFailure)
+            return Result.Failure(adopted.Error);
+
+        OwnershipInfo = adopted.Value;
+
+        var current = OwnershipInfo;
+        AddKeyedDomainEvent(() => new IterationAdoptedEvent(
+            Id,
+            Key,
+            previous.Connector,
+            previous.SystemId,
+            previous.ExternalId,
+            current.Connector!.Value,
+            current.SystemId,
+            current.ExternalId!,
+            actor,
+            timestamp));
+
+        return Result.Success();
     }
 
     /// <summary>

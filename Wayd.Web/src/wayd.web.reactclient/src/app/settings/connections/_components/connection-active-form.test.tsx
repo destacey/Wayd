@@ -106,15 +106,22 @@ describe('ConnectionActiveForm', () => {
     },
   )
 
-  it.each(failedSubmits('Failed to deactivate the connection.'))(
-    '%s once and stays open',
-    async (_, error, toast) => {
+  it.each([
+    ...failedSubmits('Failed to deactivate the connection.').map(
+      (row) => [...row, true, 'Deactivate', mockDeactivate] as const,
+    ),
+    ...failedSubmits('Failed to activate the connection.').map(
+      (row) => [...row, false, 'Activate', mockActivate] as const,
+    ),
+  ])(
+    '%s once and stays open (active: %s)',
+    async (_, error, toast, isActive, ok, mutation) => {
       // Arrange
-      mockDeactivate.mockReturnValue({ unwrap: () => Promise.reject(error) })
-      await renderForm(true)
+      mutation.mockReturnValue({ unwrap: () => Promise.reject(error) })
+      await renderForm(isActive)
 
       // Act
-      await userEvent.click(screen.getByRole('button', { name: 'Deactivate' }))
+      await userEvent.click(screen.getByRole('button', { name: ok }))
 
       // Assert
       await waitFor(() => expect(mockError).toHaveBeenCalledWith(toast))

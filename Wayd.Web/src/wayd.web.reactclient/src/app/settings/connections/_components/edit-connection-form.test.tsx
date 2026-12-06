@@ -448,7 +448,12 @@ describe('EditConnectionForm', () => {
     // Assert
     expect(screen.getByLabelText('Name')).toHaveValue('Renamed Boards')
     expect(screen.getByLabelText('Personal Access Token')).toHaveValue(FAKE_PAT)
+    expect(screen.getByLabelText('Personal Access Token')).toHaveAttribute(
+      'type',
+      'password',
+    )
     expect(JSON.stringify(mockError.mock.calls)).not.toContain(FAKE_PAT)
+    expect(mockSuccess).not.toHaveBeenCalled()
     expect(JSON.stringify(consoleError.mock.calls)).not.toContain(FAKE_PAT)
   })
 

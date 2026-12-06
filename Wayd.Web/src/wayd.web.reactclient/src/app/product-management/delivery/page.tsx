@@ -183,8 +183,10 @@ const DeliveryPage: FC = () => {
                       </Button>
                     }
                   />
+                ) : !recent || recentFailed ? (
+                  <Skeleton active />
                 ) : (
-                  <RecentDeliveryActivity events={recent ?? []} />
+                  <RecentDeliveryActivity events={recent} />
                 )}
               </Card>
             </Col>

@@ -169,4 +169,26 @@ describe('DeliveryPage', () => {
     expect(screen.queryByText('Recent feed')).not.toBeInTheDocument()
     expect(refetchRecent).toHaveBeenCalled()
   })
+
+  it.each([
+    ['before it arrives', { isLoading: true, isFetching: true }],
+    [
+      'while a retry runs',
+      { error: refused({ status: 500 }), isError: true, isFetching: true },
+    ],
+  ])('shows a skeleton rather than an empty feed %s', (_case, state) => {
+    // Arrange — the feed's own empty state says nothing happened lately.
+    mockRecent = state
+
+    // Act
+    const { container } = render(<DeliveryPage />)
+
+    // Assert — the overview has loaded, so the only skeleton is the feed's.
+    expect(container.querySelector('.ant-skeleton')).toBeInTheDocument()
+    expect(screen.queryByText('Recent feed')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('Recent activity could not be loaded.'),
+    ).not.toBeInTheDocument()
+    expect(screen.getByText('Overview tiles')).toBeInTheDocument()
+  })
 })

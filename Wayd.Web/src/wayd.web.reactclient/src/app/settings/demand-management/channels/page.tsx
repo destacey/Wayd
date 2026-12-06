@@ -19,7 +19,7 @@ import {
   useGetIntakeChannelsQuery,
   useReorderIntakeChannelsMutation,
 } from '@/src/store/features/demand-management/demand-management-api'
-import { isApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 import { Button, Typography } from 'antd'
 import { useEffect, useMemo, useState } from 'react'
 import { IntakeChannelForm, useIntakeChannelActions } from './_components'
@@ -49,10 +49,8 @@ const IntakeChannelsPage = () => {
   useEffect(() => {
     if (error) {
       messageApi.error(
-        (isApiError(error) ? error.detail : undefined) ??
-          'An error occurred while loading the channels',
+        apiErrorMessage(error, 'An error occurred while loading the channels'),
       )
-      console.error(error)
     }
   }, [error, messageApi])
 
@@ -96,7 +94,8 @@ const IntakeChannelsPage = () => {
   )
 
   // The whole list travels, as the API requires; the grid allows dragging only
-  // when nothing is sorted, filtered or searched.
+  // when nothing is sorted, filtered or searched. A refused order means the
+  // list was out of date, and the mutation reloads it.
   const onRowReorder = async (event: RowReorderEvent<IntakeChannelDto>) => {
     try {
       await reorderChannels({
@@ -104,10 +103,11 @@ const IntakeChannelsPage = () => {
       }).unwrap()
     } catch (error) {
       messageApi.error(
-        (isApiError(error) ? error.detail : undefined) ??
+        apiErrorMessage(
+          error,
           'An error occurred while reordering the channels',
+        ),
       )
-      refetch()
     }
   }
 

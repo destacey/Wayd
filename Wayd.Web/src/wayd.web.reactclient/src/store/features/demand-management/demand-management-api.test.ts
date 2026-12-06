@@ -20,6 +20,10 @@ const updateDesk = vi.fn()
 const changeEstimationScale = vi.fn()
 const mergeTag = vi.fn()
 const deleteFreeTag = vi.fn()
+const getChannels = vi.fn()
+const reorderChannels = vi.fn()
+const getTagCategories = vi.fn()
+const reorderTagCategories = vi.fn()
 
 vi.mock(
   import('@/src/services/api/intake-requests'),
@@ -52,6 +56,28 @@ vi.mock(import('@/src/services/api/intake-desks'), async (importOriginal) => ({
   intakeDesksChangeEstimationScale: (...args: unknown[]) =>
     changeEstimationScale(...args),
 }))
+
+vi.mock(
+  import('@/src/services/api/intake-channels'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    intakeChannelsGetIntakeChannels: (...args: unknown[]) =>
+      getChannels(...args),
+    intakeChannelsReorder: (...args: unknown[]) => reorderChannels(...args),
+  }),
+)
+
+vi.mock(
+  import('@/src/services/api/intake-request-tag-categories'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    intakeRequestTagCategoriesGetIntakeRequestTagCategories: (
+      ...args: unknown[]
+    ) => getTagCategories(...args),
+    intakeRequestTagCategoriesReorder: (...args: unknown[]) =>
+      reorderTagCategories(...args),
+  }),
+)
 
 vi.mock(
   import('@/src/services/api/intake-request-tags'),
@@ -524,5 +550,80 @@ describe('demandManagementApi', () => {
       expect(getActivities).not.toHaveBeenCalled()
       subscription.unsubscribe()
     })
+  })
+
+  describe('reordering', () => {
+    it.each([
+      ['after a reorder', undefined],
+      [
+        'after a refused reorder, whose list was out of date',
+        refused({ status: 400 }),
+      ],
+    ])('refetches the channels %s', async (_, failure) => {
+      // Arrange
+      getChannels.mockResolvedValue([])
+      if (failure) reorderChannels.mockRejectedValue(failure)
+      else reorderChannels.mockResolvedValue(null)
+      const store = createStore()
+      const subscription = store.dispatch(
+        demandManagementApi.endpoints.getIntakeChannels.initiate({
+          includeArchived: true,
+        }),
+      )
+      await subscription
+      getChannels.mockClear()
+
+      // Act
+      await store.dispatch(
+        demandManagementApi.endpoints.reorderIntakeChannels.initiate({
+          orderedChannelIds: ['c-2', 'c-1'],
+        }),
+      )
+      await flush()
+
+      // Assert
+      expect(getChannels).toHaveBeenCalledTimes(1)
+      subscription.unsubscribe()
+    })
+
+    it.each([
+      ['after a reorder', undefined, 1],
+      ['but not the requests after a refused one', refused({ status: 400 }), 0],
+    ])(
+      'refetches the tag categories %s',
+      async (_, failure, requestRefetches) => {
+        // Arrange — requests list their tags in category order.
+        getTagCategories.mockResolvedValue([])
+        getIntakeRequest.mockResolvedValue(details('r-1'))
+        if (failure) reorderTagCategories.mockRejectedValue(failure)
+        else reorderTagCategories.mockResolvedValue(null)
+        const store = createStore()
+        const categories = store.dispatch(
+          demandManagementApi.endpoints.getIntakeRequestTagCategories.initiate({
+            includeInactive: true,
+          }),
+        )
+        const request = store.dispatch(
+          demandManagementApi.endpoints.getIntakeRequest.initiate('7'),
+        )
+        await Promise.all([categories, request])
+        getTagCategories.mockClear()
+        getIntakeRequest.mockClear()
+
+        // Act
+        await store.dispatch(
+          demandManagementApi.endpoints.reorderIntakeRequestTagCategories.initiate(
+            { orderedCategoryIds: ['a-2', 'a-1'] },
+          ),
+        )
+        await flush()
+
+        // Assert
+        expect(getTagCategories).toHaveBeenCalledTimes(1)
+        expect(getIntakeRequest).toHaveBeenCalledTimes(requestRefetches)
+        categories.unsubscribe()
+        request.unsubscribe()
+      },
+    )
   })
 })

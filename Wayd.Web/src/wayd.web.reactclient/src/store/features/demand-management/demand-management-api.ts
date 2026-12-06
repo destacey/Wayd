@@ -1008,7 +1008,9 @@ export const demandManagementApi = apiSlice.injectEndpoints({
     reorderIntakeChannels: builder.mutation<void, ReorderIntakeChannelsRequest>(
       {
         queryFn: (request) => fromApi(() => intakeChannelsReorder(request)),
-        invalidatesTags: unlessRefused([channelListTag]),
+        // Refreshes even when refused: the API refuses an order that does not list exactly the current
+        // channels, which means the list it was dragged from is out of date.
+        invalidatesTags: [channelListTag],
       },
     ),
 
@@ -1070,10 +1072,12 @@ export const demandManagementApi = apiSlice.injectEndpoints({
     >({
       queryFn: (request) =>
         fromApi(() => intakeRequestTagCategoriesReorder(request)),
-      invalidatesTags: unlessRefused([
+      // The list refreshes even when refused: the API refuses an order that does not list exactly the current
+      // categories, which means the list it was dragged from is out of date. Requests change only on success.
+      invalidatesTags: (result, error, arg) => [
         tagCategoryListTag,
-        QueryTags.IntakeRequest,
-      ]),
+        ...unlessRefused([QueryTags.IntakeRequest])(result, error, arg),
+      ],
     }),
 
     deleteIntakeRequestTagCategory: builder.mutation<void, string>({

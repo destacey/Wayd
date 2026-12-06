@@ -3,13 +3,12 @@
 import { PageActions } from '@/src/components/common'
 import { RecordLayout, RecordSection } from '@/src/components/common/record'
 import useAuth from '@/src/components/contexts/auth'
-import { useMessage } from '@/src/components/contexts/messaging'
 import { authorizePage, requireFeatureFlag } from '@/src/components/hoc'
 import { useDocumentTitle } from '@/src/hooks/use-document-title'
 import { useGetIntakeRequestTagCategoriesQuery } from '@/src/store/features/demand-management/demand-management-api'
-import { toApiError } from '@/src/utils'
 import { notFound, useRouter } from 'next/navigation'
-import { use, useEffect } from 'react'
+import { Button, Result } from 'antd'
+import { use } from 'react'
 import { TagCategoryTagsList, useTagCategoryActions } from '../_components'
 import TagCategoryDetailsLoading from './loading'
 import { TagCategoryFacts } from './_components'
@@ -21,7 +20,6 @@ enum TagCategorySections {
 const TagCategoryDetailsPage = (props: { params: Promise<{ id: string }> }) => {
   const { id } = use(props.params)
 
-  const messageApi = useMessage()
   const router = useRouter()
 
   // The list is the only read of a category — there is no per-record endpoint —
@@ -30,6 +28,7 @@ const TagCategoryDetailsPage = (props: { params: Promise<{ id: string }> }) => {
   const {
     data: categories,
     isLoading,
+    isFetching,
     error,
     refetch,
   } = useGetIntakeRequestTagCategoriesQuery({ includeInactive: true })
@@ -52,20 +51,29 @@ const TagCategoryDetailsPage = (props: { params: Promise<{ id: string }> }) => {
     onDeleted: () => router.push('/settings/demand-management/request-tags'),
   })
 
-  useEffect(() => {
-    if (error) {
-      messageApi.error(
-        toApiError(error).detail ??
-          'An error occurred while loading the tag category',
-      )
-      console.error(error)
-    }
-  }, [error, messageApi])
-
+  // Checked before the error: a Retry keeps the error until it settles, and
+  // the skeleton is what shows it is under way.
   if (isLoading) {
     return <TagCategoryDetailsLoading />
   }
 
+  if (error) {
+    if (isFetching) return <TagCategoryDetailsLoading />
+    return (
+      <Result
+        status="error"
+        title="Failed to load the tag category"
+        subTitle="Something went wrong fetching the tag categories."
+        extra={
+          <Button type="primary" onClick={() => refetch()}>
+            Retry
+          </Button>
+        }
+      />
+    )
+  }
+
+  // The list has no 404: a category is missing only from a list that loaded.
   if (!category) {
     return notFound()
   }

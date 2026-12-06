@@ -19,7 +19,7 @@ import {
   useGetIntakeRequestTagCategoriesQuery,
   useReorderIntakeRequestTagCategoriesMutation,
 } from '@/src/store/features/demand-management/demand-management-api'
-import { toApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 import { FreeTagsHeading } from '@/src/components/common/tags'
 import { Button, Typography } from 'antd'
 import Link from 'next/link'
@@ -54,10 +54,11 @@ const RequestTagsPage = () => {
   useEffect(() => {
     if (error) {
       messageApi.error(
-        toApiError(error).detail ??
+        apiErrorMessage(
+          error,
           'An error occurred while loading the tag categories',
+        ),
       )
-      console.error(error)
     }
   }, [error, messageApi])
 
@@ -134,7 +135,8 @@ const RequestTagsPage = () => {
   ]
 
   // The whole list travels, as the API requires; the grid allows dragging only
-  // when nothing is sorted, filtered or searched.
+  // when nothing is sorted, filtered or searched. A refused order means the
+  // list was out of date, and the mutation reloads it.
   const onRowReorder = async (
     event: RowReorderEvent<IntakeRequestTagCategoryDto>,
   ) => {
@@ -144,10 +146,11 @@ const RequestTagsPage = () => {
       }).unwrap()
     } catch (error) {
       messageApi.error(
-        toApiError(error).detail ??
+        apiErrorMessage(
+          error,
           'An error occurred while reordering the tag categories',
+        ),
       )
-      refetch()
     }
   }
 

@@ -203,8 +203,105 @@ describe('RemoveTeamMemberForm', () => {
   })
 
   it.each([
-    ['a 409 shows its detail', refused(409, 'The member was already removed.'), 'The member was already removed.'],
-    ["a 500 shows the form's message", refused(500, 'NullReferenceException'), 'Failed to remove team member.'],
+    ['a 422', refused(422, 'The allocation change is invalid.')],
+    ['a 500', refused(500, 'NullReferenceException')],
+  ])(
+    'says the allocation could not be ended, not that the removal failed: %s',
+    async (_, error) => {
+      // Arrange
+      mockAllocations = [allocation()]
+      mockChangeAllocations.mockResolvedValue({ error })
+      const onFormComplete = vi.fn()
+      renderForm(onFormComplete)
+
+      // Act
+      await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
+
+      // Assert
+      await waitFor(() =>
+        expect(mockMessageError).toHaveBeenCalledWith(
+          'Could not end the allocation, so the member was not removed.',
+        ),
+      )
+      expect(mockRemoveTeamMember).not.toHaveBeenCalled()
+      expect(onFormComplete).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each([
+    [
+      "a 500 shows the form's message",
+      refused(500, 'NullReferenceException'),
+      'Failed to remove team member. Their allocation to this team was ended from today.',
+    ],
+    [
+      'a 409 shows its detail',
+      refused(409, 'The member was already removed.'),
+      'The member was already removed. Their allocation to this team was ended from today.',
+    ],
+    [
+      'a detail without a full stop gets one',
+      refused(409, 'The member was already removed'),
+      'The member was already removed. Their allocation to this team was ended from today.',
+    ],
+  ])(
+    'says the allocation was ended when the removal then fails: %s',
+    async (_, error, shown) => {
+      // Arrange
+      mockAllocations = [allocation()]
+      mockRemoveTeamMember.mockResolvedValue({ error })
+      const onFormComplete = vi.fn()
+      renderForm(onFormComplete)
+
+      // Act
+      await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
+
+      // Assert
+      await waitFor(() => expect(mockMessageError).toHaveBeenCalledWith(shown))
+      expect(mockChangeAllocations).toHaveBeenCalledTimes(1)
+      expect(mockMessageSuccess).not.toHaveBeenCalled()
+      expect(onFormComplete).not.toHaveBeenCalled()
+      expect(
+        screen.getByText('Their allocation to this team was ended from today.'),
+      ).toBeInTheDocument()
+      expect(screen.queryByText(endAllocationLabel)).not.toBeInTheDocument()
+    },
+  )
+
+  it('retries only the removal once the allocation has ended', async () => {
+    // Arrange
+    mockAllocations = [allocation()]
+    mockRemoveTeamMember
+      .mockResolvedValueOnce({ error: refused(500, 'NullReferenceException') })
+      .mockResolvedValueOnce({ data: undefined })
+    const onFormComplete = vi.fn()
+    renderForm(onFormComplete)
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(mockMessageError).toHaveBeenCalled())
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
+
+    // Assert
+    await waitFor(() => expect(onFormComplete).toHaveBeenCalled())
+    expect(mockChangeAllocations).toHaveBeenCalledTimes(1)
+    expect(mockRemoveTeamMember).toHaveBeenCalledTimes(2)
+    expect(mockMessageSuccess).toHaveBeenCalledWith(
+      'Ada Lovelace removed from team.',
+    )
+  })
+
+  it.each([
+    [
+      'a 409 shows its detail',
+      refused(409, 'The member was already removed.'),
+      'The member was already removed.',
+    ],
+    [
+      "a 500 shows the form's message",
+      refused(500, 'NullReferenceException'),
+      'Failed to remove team member.',
+    ],
   ])(
     'stays open instead of claiming success when the removal fails: %s',
     async (_, error, shown) => {

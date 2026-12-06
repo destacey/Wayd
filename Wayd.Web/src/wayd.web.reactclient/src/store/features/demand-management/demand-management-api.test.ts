@@ -29,6 +29,8 @@ const reorderChannels = vi.fn()
 const getTagCategories = vi.fn()
 const reorderTagCategories = vi.fn()
 const getDiscussion = vi.fn()
+const score = vi.fn()
+const deleteTagCategory = vi.fn()
 
 vi.mock(import('@/src/services/api/discussions'), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -50,6 +52,7 @@ vi.mock(
     intakeRequestsCreate: (...args: unknown[]) => create(...args),
     intakeRequestsChangeStatus: (...args: unknown[]) => changeStatus(...args),
     intakeRequestsWithdraw: (...args: unknown[]) => withdraw(...args),
+    intakeRequestsScore: (...args: unknown[]) => score(...args),
     intakeRequestsGetStatusHistory: (...args: unknown[]) =>
       getStatusHistory(...args),
     intakeRequestsGetArrivalStatuses: (...args: unknown[]) =>
@@ -86,6 +89,8 @@ vi.mock(
     ) => getTagCategories(...args),
     intakeRequestTagCategoriesReorder: (...args: unknown[]) =>
       reorderTagCategories(...args),
+    intakeRequestTagCategoriesDelete: (...args: unknown[]) =>
+      deleteTagCategory(...args),
   }),
 )
 
@@ -591,6 +596,18 @@ describe('demandManagementApi', () => {
         },
       ],
       [
+        'a score, which the conversation shows as an entry',
+        (store: ReturnType<typeof createStore>) => {
+          score.mockResolvedValue('s-1')
+          return store.dispatch(
+            demandManagementApi.endpoints.scoreIntakeRequest.initiate({
+              requestId: 'r-1',
+              ratings: [],
+            }),
+          )
+        },
+      ],
+      [
         'a change across many requests that names none of them',
         (store: ReturnType<typeof createStore>) => {
           deleteFreeTag.mockResolvedValue(null)
@@ -634,6 +651,30 @@ describe('demandManagementApi', () => {
       expect(getDiscussion).not.toHaveBeenCalled()
       subscription.unsubscribe()
     })
+  })
+
+  it('refetches an open desk when a tag category it offered is deleted', async () => {
+    // Arrange — the delete takes the category off every desk that offered it.
+    getIntakeDesk.mockResolvedValue({ id: 'd-1', key: 1 })
+    deleteTagCategory.mockResolvedValue(null)
+    const store = createStore()
+    const subscription = store.dispatch(
+      demandManagementApi.endpoints.getIntakeDesk.initiate('1'),
+    )
+    await subscription
+    getIntakeDesk.mockClear()
+
+    // Act
+    await store.dispatch(
+      demandManagementApi.endpoints.deleteIntakeRequestTagCategory.initiate(
+        'c-1',
+      ),
+    )
+    await flush()
+
+    // Assert
+    expect(getIntakeDesk).toHaveBeenCalledTimes(1)
+    subscription.unsubscribe()
   })
 
   describe('reordering', () => {

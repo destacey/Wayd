@@ -459,9 +459,9 @@ export const demandManagementApi = apiSlice.injectEndpoints({
     scoreIntakeRequest: builder.mutation<string, ScoreIntakeRequestArgs>({
       queryFn: ({ requestId, ...request }) =>
         fromApi(() => intakeRequestsScore(requestId, request)),
-      // The desk's unscored count changes with it.
+      // The desk's unscored count changes with it, and the score is an entry in the request's Activity and conversation.
       invalidatesTags: unlessRefused((_result, { requestId }) => [
-        { type: QueryTags.ActivityLog, id: requestId },
+        ...requestTags(requestId),
         QueryTags.IntakeRequestScore,
         QueryTags.IntakeDesk,
       ]),
@@ -1082,7 +1082,11 @@ export const demandManagementApi = apiSlice.injectEndpoints({
 
     deleteIntakeRequestTagCategory: builder.mutation<void, string>({
       queryFn: (id) => fromApi(() => intakeRequestTagCategoriesDelete(id)),
-      invalidatesTags: unlessRefused([tagCategoryListTag]),
+      // Every desk that offered the category drops it, moving to a new revision.
+      invalidatesTags: unlessRefused([
+        tagCategoryListTag,
+        QueryTags.IntakeDesk,
+      ]),
     }),
 
     addIntakeRequestTag: builder.mutation<

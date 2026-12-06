@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import EmployeeFacts from './employee-facts'
 
 const mockDirectReports = vi.fn()
@@ -91,5 +91,53 @@ describe('EmployeeFacts', () => {
 
     // Assert
     expect(screen.queryByText('Job Title')).toBeNull()
+  })
+
+  it('names the people system that manages a synced employee, with no access end date', () => {
+    // Arrange / Act
+    render(
+      <EmployeeFacts
+        employee={{ ...employee, ownership: 'Managed', connector: 'Workday' }}
+      />,
+    )
+
+    // Assert
+    expect(screen.getByText('Ownership')).toBeInTheDocument()
+    expect(screen.getByText('Managed')).toBeInTheDocument()
+    expect(screen.getByText('· Workday')).toBeInTheDocument()
+    expect(screen.queryByText('Access End Date')).toBeNull()
+  })
+
+  it('shows the access end date of an employee Wayd owns', () => {
+    // Arrange / Act
+    render(
+      <EmployeeFacts
+        employee={{
+          ...employee,
+          ownership: 'Owned',
+          connector: 'Workday',
+          accessEndDate: '2026-12-31',
+        }}
+      />,
+    )
+
+    // Assert — a released employee keeps its connector, but no sync manages it
+    expect(screen.getByText('Owned')).toBeInTheDocument()
+    expect(screen.queryByText('· Workday')).toBeNull()
+    expect(screen.getByText('Access End Date')).toBeInTheDocument()
+    expect(screen.getByText('Dec 31, 2026')).toBeInTheDocument()
+  })
+
+  it('says when an employee Wayd owns has no access end date', () => {
+    // Arrange / Act — owned employees from before the rule may have none
+    render(
+      <EmployeeFacts
+        employee={{ ...employee, ownership: 'Owned', accessEndDate: null }}
+      />,
+    )
+
+    // Assert
+    const row = screen.getByText('Access End Date').parentElement!
+    expect(within(row).getByText('Not provided')).toBeInTheDocument()
   })
 })

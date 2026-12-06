@@ -10,6 +10,31 @@ vi.mock(import('next/navigation'), async (importOriginal) => ({
   notFound: vi.fn() as unknown as typeof import('next/navigation').notFound,
   usePathname: (() =>
     '/work/workspaces/AGL') as typeof import('next/navigation').usePathname,
+  // RecordLayout reads its section from the URL and navigates with replace.
+  useRouter: (() => ({
+    replace: vi.fn(),
+    push: vi.fn(),
+  })) as unknown as typeof import('next/navigation').useRouter,
+  useSearchParams: (() =>
+    new URLSearchParams()) as unknown as typeof import('next/navigation').useSearchParams,
+}))
+
+// The actions menu as plain buttons, so a test can click an item directly.
+vi.mock(import('@/src/components/common'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  PageActions: (({
+    actionItems,
+  }: {
+    actionItems: { key: string; label: string; onClick: () => void }[]
+  }) => (
+    <div>
+      {actionItems.map((item) => (
+        <button key={item.key} type="button" onClick={item.onClick}>
+          {item.label}
+        </button>
+      ))}
+    </div>
+  )) as unknown as typeof import('@/src/components/common').PageActions,
 }))
 
 // The page is wrapped for its permission; this suite is about its load states.
@@ -17,6 +42,16 @@ vi.mock(import('@/src/components/hoc'), async (importOriginal) => ({
   ...(await importOriginal()),
   authorizePage: (<T,>(Component: T) =>
     Component) as unknown as typeof import('@/src/components/hoc').authorizePage,
+}))
+
+const mockHasPermissionClaim = vi.fn()
+vi.mock('@/src/components/contexts/auth', () => ({
+  default: () => ({ hasPermissionClaim: mockHasPermissionClaim }),
+}))
+
+// The form is covered by its own tests; here it only has to open.
+vi.mock('./_components/release-workspace-form', () => ({
+  default: () => <div>Release form</div>,
 }))
 
 const mockError = vi.fn()
@@ -72,6 +107,60 @@ describe('WorkspaceDetailsPage', () => {
     vi.mocked(notFound).mockClear()
     mockError.mockClear()
     mockWorkItemsError = undefined
+    mockHasPermissionClaim.mockReturnValue(true)
+  })
+
+  const workspace = (ownership: 'Managed' | 'Owned') => ({
+    id: 'workspace-1',
+    key: 'AGL',
+    name: 'Agile',
+    ownership: { id: ownership === 'Managed' ? 1 : 0, name: ownership },
+    workProcess: { id: 1, name: 'Agile Process' },
+    isActive: true,
+  })
+
+  it('offers Release to Wayd for a synced workspace', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    mockWorkspaceQuery = { data: workspace('Managed') }
+    await renderPage()
+
+    // Act
+    await user.click(
+      await screen.findByRole('button', { name: 'Release to Wayd' }),
+    )
+
+    // Assert
+    expect(await screen.findByText('Release form')).toBeInTheDocument()
+  })
+
+  it('offers no Release for a workspace Wayd owns', async () => {
+    // Arrange
+    mockWorkspaceQuery = { data: workspace('Owned') }
+
+    // Act
+    await renderPage()
+
+    // Assert
+    expect(await screen.findByText('Agile')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Release to Wayd' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('offers no Release without permission to update workspaces', async () => {
+    // Arrange
+    mockHasPermissionClaim.mockReturnValue(false)
+    mockWorkspaceQuery = { data: workspace('Managed') }
+
+    // Act
+    await renderPage()
+
+    // Assert
+    expect(await screen.findByText('Agile')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Release to Wayd' }),
+    ).not.toBeInTheDocument()
   })
 
   it('offers a retry when the workspace fails to load', async () => {

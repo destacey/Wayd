@@ -14,6 +14,7 @@ import {
   azureDevOpsConnectionsMapConnectionTeams,
   azureDevOpsConnectionsSetWorkspaceSync,
   azureDevOpsConnectionsSyncOrganizationConfiguration,
+  azureDevOpsConnectionsAdoptWorkspace,
   azureDevOpsConnectionsTakeOverWorkspace,
   azureDevOpsConnectionsTestConfig,
 } from '@/src/services/api/azure-dev-ops-connections'
@@ -140,6 +141,23 @@ export const azdoIntegrationApi = apiSlice.injectEndpoints({
       },
     ),
 
+    adoptAzdoWorkspace: builder.mutation<void, TakeOverAzdoWorkspaceRequest>({
+      queryFn: (request) =>
+        fromApi(() =>
+          azureDevOpsConnectionsAdoptWorkspace(
+            request.connectionId,
+            request.workspaceExternalId,
+          ),
+        ),
+      // The workspace goes back to being synced, so its own page changes as well as the connection's.
+      invalidatesTags: unlessRefused([
+        QueryTags.AzdoConnectionDetail,
+        QueryTags.ConnectionDetail,
+        QueryTags.Connection,
+        QueryTags.Workspace,
+      ]),
+    }),
+
     getAzdoConnectionTeams: builder.query<
       AzureDevOpsWorkspaceTeamDto[],
       GetAzdoConnectionTeamsRequest
@@ -209,6 +227,7 @@ export const {
   useInitAzdoConnectionWorkspaceMutation,
   useGetAzdoExistingWorkspacesQuery,
   useTakeOverAzdoWorkspaceMutation,
+  useAdoptAzdoWorkspaceMutation,
   useGetAzdoConnectionTeamsQuery,
   useMapAzdoConnectionTeamsMutation,
   useTestAzdoConfigurationMutation,

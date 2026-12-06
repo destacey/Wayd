@@ -35,6 +35,8 @@ import EmployeeFacts from './_components/employee-facts'
 import EmployeeTeamsGrid from './_components/employee-teams-grid'
 import EmployeeWorkItems from './_components/employee-work-items'
 import EmployeeCapacity from './_components/employee-capacity'
+import ReleaseEmployeeForm from './_components/release-employee-form'
+import ActivateEmployeeForm from './_components/activate-employee-form'
 import dynamic from 'next/dynamic'
 
 const EmployeeCycleTimeReport = dynamic(
@@ -60,6 +62,10 @@ const EmployeeDetailsPage = (props: { params: Promise<{ key: string }> }) => {
 
   const [openDeleteEmployeeForm, setOpenDeleteEmployeeForm] =
     useState<boolean>(false)
+  const [openReleaseEmployeeForm, setOpenReleaseEmployeeForm] =
+    useState<boolean>(false)
+  const [openActivateEmployeeForm, setOpenActivateEmployeeForm] =
+    useState<boolean>(false)
 
   const messageApi = useMessage()
   const pathname = usePathname()
@@ -68,6 +74,7 @@ const EmployeeDetailsPage = (props: { params: Promise<{ key: string }> }) => {
 
   const { hasPermissionClaim } = useAuth()
   const canDeleteEmployee = hasPermissionClaim('Permissions.Employees.Delete')
+  const canUpdateEmployee = hasPermissionClaim('Permissions.Employees.Update')
 
   const { isEnabled: capacityEnabled } = useFeatureFlag(
     'team-capacity-management',
@@ -173,6 +180,26 @@ const EmployeeDetailsPage = (props: { params: Promise<{ key: string }> }) => {
 
   const actionsMenuItems: MenuProps['items'] = (() => {
     const items: ItemType[] = []
+    // A synced employee is released before Wayd's admins can manage it; an
+    // inactive one Wayd owns is activated here, since no sync will.
+    if (canUpdateEmployee && employeeData?.ownership === 'Managed') {
+      items.push({
+        key: 'release',
+        label: 'Release to Wayd',
+        onClick: () => setOpenReleaseEmployeeForm(true),
+      })
+    }
+    if (
+      canUpdateEmployee &&
+      employeeData?.ownership === 'Owned' &&
+      !employeeData.isActive
+    ) {
+      items.push({
+        key: 'activate',
+        label: 'Activate',
+        onClick: () => setOpenActivateEmployeeForm(true),
+      })
+    }
     if (canDeleteEmployee) {
       items.push({
         key: 'delete',
@@ -237,6 +264,25 @@ const EmployeeDetailsPage = (props: { params: Promise<{ key: string }> }) => {
       >
         {(section) => renderSectionContent(section as EmployeeTabs)}
       </RecordLayout>
+
+      {openReleaseEmployeeForm && (
+        <ReleaseEmployeeForm
+          employeeId={employeeData.id}
+          employeeName={employeeData.displayName}
+          onFormSave={() => setOpenReleaseEmployeeForm(false)}
+          onFormCancel={() => setOpenReleaseEmployeeForm(false)}
+        />
+      )}
+
+      {openActivateEmployeeForm && (
+        <ActivateEmployeeForm
+          employeeId={employeeData.id}
+          employeeName={employeeData.displayName}
+          accessEndDate={employeeData.accessEndDate}
+          onFormSave={() => setOpenActivateEmployeeForm(false)}
+          onFormCancel={() => setOpenActivateEmployeeForm(false)}
+        />
+      )}
 
       {/* Delete Employee Form */}
       {openDeleteEmployeeForm && (

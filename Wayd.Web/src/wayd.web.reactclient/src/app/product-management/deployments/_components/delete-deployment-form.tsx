@@ -4,7 +4,6 @@ import { useMessage } from '@/src/components/contexts/messaging'
 import { useConfirmModal } from '@/src/hooks'
 import { DeploymentDto } from '@/src/services/api/wayd.schemas'
 import { useDeleteDeploymentMutation } from '@/src/store/features/product-management/deployments-api'
-import { isApiError, type ApiError } from '@/src/utils'
 import { Alert, Modal, Typography } from 'antd'
 
 export interface DeleteDeploymentFormProps {
@@ -29,20 +28,10 @@ const DeleteDeploymentForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const response = await deleteDeployment(deployment.id)
-        if (response.error) throw response.error
+      await deleteDeployment(deployment.id).unwrap()
 
-        messageApi.success('Deployment deleted successfully.')
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          apiError.detail ??
-            'An error occurred while deleting the deployment. Please try again.',
-        )
-        return false
-      }
+      messageApi.success('Deployment deleted successfully.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

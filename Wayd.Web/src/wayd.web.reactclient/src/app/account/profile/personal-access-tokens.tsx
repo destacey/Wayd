@@ -173,26 +173,6 @@ const PersonalAccessTokens: FC = () => {
     ]
   }, [])
 
-  // An empty grid would read as having no tokens, so a failed load says so and offers a retry.
-  if (error) {
-    return (
-      <Alert
-        title="Error"
-        description={apiErrorMessage(
-          error,
-          'Failed to load personal access tokens',
-        )}
-        type="error"
-        showIcon
-        action={
-          <Button size="small" loading={isFetching} onClick={() => refetch()}>
-            Retry
-          </Button>
-        }
-      />
-    )
-  }
-
   return (
     <Flex vertical gap="middle">
       <Space vertical size={16}>
@@ -216,15 +196,35 @@ const PersonalAccessTokens: FC = () => {
         </Button>
       </Space>
 
-      <WaydGrid
-        columns={columns}
-        data={tokens}
-        isLoading={isLoading}
-        onRefresh={refresh}
-        persistStateKey="account-pats"
-        csvFileName="personal-access-tokens"
-        emptyMessage="No PATs found."
-      />
+      {/* An empty grid would read as having no tokens. The error replaces only
+          the grid: the dialogs below, the one-time secret among them, stay put
+          when the refetch after a create fails. */}
+      {error ? (
+        <Alert
+          title="Error"
+          description={apiErrorMessage(
+            error,
+            'Failed to load personal access tokens',
+          )}
+          type="error"
+          showIcon
+          action={
+            <Button size="small" loading={isFetching} onClick={() => refetch()}>
+              Retry
+            </Button>
+          }
+        />
+      ) : (
+        <WaydGrid
+          columns={columns}
+          data={tokens}
+          isLoading={isLoading}
+          onRefresh={refresh}
+          persistStateKey="account-pats"
+          csvFileName="personal-access-tokens"
+          emptyMessage="No PATs found."
+        />
+      )}
 
       {isCreateFormVisible && (
         <CreatePersonalAccessTokenForm

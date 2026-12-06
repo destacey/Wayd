@@ -14,7 +14,7 @@ vi.mock(import('@/src/components/contexts/auth'), () => ({
     default: () => ({ hasPermissionClaim: () => true }),
   } satisfies Partial<
     Record<keyof typeof import('@/src/components/contexts/auth'), unknown>
-  > as unknown as typeof import('@/src/components/contexts/auth')),
+  > as unknown as Partial<typeof import('@/src/components/contexts/auth')>),
 }))
 
 // Only the toasts the tab and its dialogs show.
@@ -111,6 +111,33 @@ describe('PersonalAccessTokens', () => {
     await userEvent.click(within(shown).getByRole('button', { name: 'Close' }))
     expect(screen.queryByText('secret-value')).not.toBeInTheDocument()
     expect(dialogTitled('Create Personal Access Token')).toBeUndefined()
+  })
+
+  it('keeps the new secret on screen when the list fails to reload', async () => {
+    // Arrange
+    mockCreateToken.mockReturnValue({
+      unwrap: () =>
+        Promise.resolve({
+          id: 't-1',
+          name: 'Reports',
+          token: 'secret-value',
+          expiresAt: '2027-01-01T00:00:00Z',
+          scope: 'Write',
+        }),
+    })
+    const { rerender } = render(<PersonalAccessTokens />)
+    await createToken()
+
+    // Act — the create's invalidation refetches the list, and that fails.
+    mockTokensQuery = { error: refused({ status: 500 }) }
+    rerender(<PersonalAccessTokens />)
+
+    // Assert
+    expect(
+      screen.getByText('Failed to load personal access tokens'),
+    ).toBeInTheDocument()
+    const shown = dialogTitled('Token Created Successfully')!
+    expect(within(shown).getAllByText('secret-value')).toHaveLength(1)
   })
 
   it('shows no secret, and keeps the create form, when the create fails', async () => {

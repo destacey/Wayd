@@ -85,8 +85,8 @@ export const usersApi = apiSlice.injectEndpoints({
     manageUserRoles: builder.mutation<void, AssignUserRolesRequest>({
       queryFn: (request) =>
         fromApi(() => usersManageUserRoles(request.userId, request)),
-      // A user's roles are listed on their record, on every role they joined or
-      // left, and on the caller's own profile when they changed their own.
+      // A user's roles are listed on their record and on every role they joined
+      // or left. Not the caller's profile: nobody may change their own roles.
       invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.UserRole, id: arg.userId },
         { type: QueryTags.User, id: arg.userId },
@@ -94,23 +94,24 @@ export const usersApi = apiSlice.injectEndpoints({
         { type: QueryTags.RoleUsers },
         { type: QueryTags.RoleUsersCount },
         { type: QueryTags.ActivityLog, id: arg.userId },
-        QueryTags.Profile,
       ]),
     }),
 
     manageRoleUsers: builder.mutation<void, ManageRoleUsersRequest>({
       queryFn: (request) => fromApi(() => usersManageRoleUsers(request)),
-      invalidatesTags: unlessRefused((result, arg) => [
-        { type: QueryTags.RoleUsers, id: arg.roleId },
+      // Invalidates even when refused: the server saves each user on its own,
+      // so a 400 for one user can follow changes already made to others.
+      // Every role's members grid lists each member's roles, so all of them.
+      invalidatesTags: (result, error, arg) => [
+        { type: QueryTags.RoleUsers },
         { type: QueryTags.RoleUsersCount, id: arg.roleId },
         { type: QueryTags.User, id: 'LIST' },
-        QueryTags.Profile,
         ...[...arg.userIdsToAdd, ...arg.userIdsToRemove].flatMap((id) => [
           { type: QueryTags.User, id },
           { type: QueryTags.UserRole, id },
           { type: QueryTags.ActivityLog, id },
         ]),
-      ]),
+      ],
     }),
 
     updateUser: builder.mutation<
@@ -140,12 +141,14 @@ export const usersApi = apiSlice.injectEndpoints({
 
     createUser: builder.mutation<string, CreateUserRequest>({
       queryFn: (request) => fromApi(() => usersCreateUser(request)),
-      // A new user is created with roles, so joins each role's members.
+      // A new user is created with roles, so joins each role's members; a new
+      // Entra user is staged for their first sign-in tenant.
       invalidatesTags: unlessRefused([
         { type: QueryTags.User, id: 'LIST' },
         { type: QueryTags.UserOption, id: 'LIST' },
         { type: QueryTags.RoleUsers },
         { type: QueryTags.RoleUsersCount },
+        { type: QueryTags.PendingTenantMigrations },
       ]),
     }),
 
@@ -238,10 +241,12 @@ export const usersApi = apiSlice.injectEndpoints({
     >({
       queryFn: ({ userId, tenantId }) =>
         fromApi(() => usersStageSignInTenant(userId, { tenantId })),
+      // A staged tenant lists the user among the provider's active migrations.
       invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.User, id: arg.userId },
         { type: QueryTags.User, id: 'LIST' },
         { type: QueryTags.ActivityLog, id: arg.userId },
+        { type: QueryTags.PendingTenantMigrations },
       ]),
     }),
 

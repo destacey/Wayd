@@ -14,42 +14,68 @@ const manageRoleUsers = vi.fn()
 const manageUserRoles = vi.fn()
 const deactivateUser = vi.fn()
 const cancelTenantMigration = vi.fn()
+const createUser = vi.fn()
+const stageSignInTenant = vi.fn()
 const getProfile = vi.fn()
 const getRoleUsers = vi.fn()
 const getPendingMigrations = vi.fn()
 const getMigrationCandidates = vi.fn()
 
+// The generated user client, so each endpoint's calls can be counted.
 vi.mock(import('@/src/services/api/users'), async (importOriginal) => ({
   ...(await importOriginal()),
-  usersGetUsers: (...args: unknown[]) => getUsers(...args),
-  usersGetUser: (...args: unknown[]) => getUser(...args),
-  usersGetRoles: (...args: unknown[]) => getRoles(...args),
-  usersUpdateUser: (...args: unknown[]) => updateUser(...args),
-  usersManageRoleUsers: (...args: unknown[]) => manageRoleUsers(...args),
-  usersManageUserRoles: (...args: unknown[]) => manageUserRoles(...args),
-  usersDeactivateUser: (...args: unknown[]) => deactivateUser(...args),
-  usersCancelTenantMigration: (...args: unknown[]) =>
-    cancelTenantMigration(...args),
+  ...({
+    usersGetUsers: (...args: unknown[]) => getUsers(...args),
+    usersGetUser: (...args: unknown[]) => getUser(...args),
+    usersGetRoles: (...args: unknown[]) => getRoles(...args),
+    usersUpdateUser: (...args: unknown[]) => updateUser(...args),
+    usersManageRoleUsers: (...args: unknown[]) => manageRoleUsers(...args),
+    usersManageUserRoles: (...args: unknown[]) => manageUserRoles(...args),
+    usersDeactivateUser: (...args: unknown[]) => deactivateUser(...args),
+    usersCancelTenantMigration: (...args: unknown[]) =>
+      cancelTenantMigration(...args),
+    usersCreateUser: (...args: unknown[]) => createUser(...args),
+    usersStageSignInTenant: (...args: unknown[]) => stageSignInTenant(...args),
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/services/api/users'), unknown>
+  > as unknown as Partial<typeof import('@/src/services/api/users')>),
 }))
 
+// The profile endpoint a user change invalidates, so its refetch can be counted.
 vi.mock(import('@/src/services/api/profile'), async (importOriginal) => ({
   ...(await importOriginal()),
-  profileGet: (...args: unknown[]) => getProfile(...args),
+  ...({
+    profileGet: (...args: unknown[]) => getProfile(...args),
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/services/api/profile'), unknown>
+  > as unknown as Partial<typeof import('@/src/services/api/profile')>),
 }))
 
+// The role members endpoint a user change invalidates, so its refetch can be counted.
 vi.mock(import('@/src/services/api/roles'), async (importOriginal) => ({
   ...(await importOriginal()),
-  rolesGetUsers: (...args: unknown[]) => getRoleUsers(...args),
+  ...({
+    rolesGetUsers: (...args: unknown[]) => getRoleUsers(...args),
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/services/api/roles'), unknown>
+  > as unknown as Partial<typeof import('@/src/services/api/roles')>),
 }))
 
+// The migration endpoints a user change invalidates, so their refetches can be counted.
 vi.mock(
   import('@/src/services/api/oidc-providers'),
   async (importOriginal) => ({
     ...(await importOriginal()),
-    oidcProvidersGetPendingMigrations: (...args: unknown[]) =>
-      getPendingMigrations(...args),
-    oidcProvidersGetMigrationCandidates: (...args: unknown[]) =>
-      getMigrationCandidates(...args),
+    ...({
+      oidcProvidersGetPendingMigrations: (...args: unknown[]) =>
+        getPendingMigrations(...args),
+      oidcProvidersGetMigrationCandidates: (...args: unknown[]) =>
+        getMigrationCandidates(...args),
+    } satisfies Partial<
+      Record<keyof typeof import('@/src/services/api/oidc-providers'), unknown>
+    > as unknown as Partial<
+      typeof import('@/src/services/api/oidc-providers')
+    >),
   }),
 )
 
@@ -265,16 +291,45 @@ describe('usersApi', () => {
       subscriptions.forEach((s) => s.unsubscribe())
     })
 
-    it('refetches nothing when the change is refused', async () => {
+    it('refetches even when refused, since users before the failure were saved', async () => {
       // Arrange
       getRoles.mockResolvedValue([])
-      manageRoleUsers.mockRejectedValue(refused({ status: 403 }))
+      manageRoleUsers.mockRejectedValue(
+        refused({ status: 400, detail: 'Failed to add user u-2 to role.' }),
+      )
       const store = createStore()
       const subscription = store.dispatch(
         usersApi.endpoints.getUserRoles.initiate({ id: 'u-1' }),
       )
       await subscription
       getRoles.mockClear()
+
+      // Act
+      await store.dispatch(
+        usersApi.endpoints.manageRoleUsers.initiate({
+          roleId: 'r-3',
+          userIdsToAdd: ['u-1', 'u-2'],
+          userIdsToRemove: [],
+        }),
+      )
+      await flush()
+
+      // Assert
+      expect(manageRoleUsers).toHaveBeenCalledTimes(1)
+      expect(getRoles).toHaveBeenCalledTimes(1)
+      subscription.unsubscribe()
+    })
+
+    it("refetches other roles' members grids, which list each member's roles", async () => {
+      // Arrange
+      getRoleUsers.mockResolvedValue([])
+      manageRoleUsers.mockResolvedValue(null)
+      const store = createStore()
+      const otherRole = store.dispatch(
+        rolesApi.endpoints.getRoleUsers.initiate('r-5'),
+      )
+      await otherRole
+      getRoleUsers.mockClear()
 
       // Act
       await store.dispatch(
@@ -287,23 +342,24 @@ describe('usersApi', () => {
       await flush()
 
       // Assert
-      expect(manageRoleUsers).toHaveBeenCalledTimes(1)
-      expect(getRoles).not.toHaveBeenCalled()
-      subscription.unsubscribe()
+      expect(getRoleUsers).toHaveBeenCalledWith('r-5')
+      otherRole.unsubscribe()
     })
   })
 
   describe('manageUserRoles', () => {
-    it("refetches the caller's profile, which lists their roles", async () => {
-      // Arrange
-      getProfile.mockResolvedValue(user('u-7', 'ada'))
+    it("refetches the user's record but not the caller's profile", async () => {
+      // Arrange — nobody may change their own roles, so the caller's profile
+      // cannot be the user changed.
+      getProfile.mockResolvedValue(user('u-1', 'me'))
+      getUser.mockResolvedValue(user('u-7', 'ada'))
       manageUserRoles.mockResolvedValue(null)
       const store = createStore()
-      const subscription = store.dispatch(
-        profileApi.endpoints.getProfile.initiate(),
-      )
-      await subscription
+      const profile = store.dispatch(profileApi.endpoints.getProfile.initiate())
+      const record = store.dispatch(usersApi.endpoints.getUser.initiate('u-7'))
+      await Promise.all([profile, record])
       getProfile.mockClear()
+      getUser.mockClear()
 
       // Act
       await store.dispatch(
@@ -315,9 +371,63 @@ describe('usersApi', () => {
       await flush()
 
       // Assert
-      expect(getProfile).toHaveBeenCalledTimes(1)
-      subscription.unsubscribe()
+      expect(getUser).toHaveBeenCalledWith('u-7')
+      expect(getProfile).not.toHaveBeenCalled()
+      profile.unsubscribe()
+      record.unsubscribe()
     })
+  })
+
+  describe("a provider's active migrations after a user is staged", () => {
+    const change = {
+      'staging their sign-in tenant': (
+        store: ReturnType<typeof createStore>,
+      ) => {
+        stageSignInTenant.mockResolvedValue(null)
+        return store.dispatch(
+          usersApi.endpoints.stageSignInTenant.initiate({
+            userId: 'u-1',
+            tenantId: 't-new',
+          }),
+        )
+      },
+      'creating an Entra user': (store: ReturnType<typeof createStore>) => {
+        createUser.mockResolvedValue('u-8')
+        return store.dispatch(
+          usersApi.endpoints.createUser.initiate({
+            firstName: 'Ada',
+            lastName: 'Lovelace',
+            email: 'ada@example.com',
+            loginProvider: 'MicrosoftEntraId',
+            roles: ['Basic'],
+          } as unknown as Parameters<
+            typeof usersApi.endpoints.createUser.initiate
+          >[0]),
+        )
+      },
+    }
+
+    it.each(Object.keys(change) as (keyof typeof change)[])(
+      'refetches after %s',
+      async (name) => {
+        // Arrange — the list is keyed by provider, which the change does not name.
+        getPendingMigrations.mockResolvedValue([])
+        const store = createStore()
+        const pending = store.dispatch(
+          oidcProvidersApi.endpoints.getPendingTenantMigrations.initiate('p-4'),
+        )
+        await pending
+        getPendingMigrations.mockClear()
+
+        // Act
+        await change[name](store)
+        await flush()
+
+        // Assert
+        expect(getPendingMigrations).toHaveBeenCalledTimes(1)
+        pending.unsubscribe()
+      },
+    )
   })
 
   describe("a provider's tenant migration lists after a change to a user", () => {

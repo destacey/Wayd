@@ -39,13 +39,14 @@ export const rolesApi = apiSlice.injectEndpoints({
     upsertRole: builder.mutation<string, CreateOrUpdateRoleRequest>({
       queryFn: (request) => fromApi(() => rolesCreateOrUpdate(request)),
       // Every user's roles list (with unassigned roles) shows each role by
-      // name, and a user's record names the roles they hold, so a new role or
-      // a renamed one reaches all of them.
+      // name, and a user's record and every members grid name the roles they
+      // hold, so a new role or a renamed one reaches all of them.
       invalidatesTags: unlessRefused((result, { id }) => [
         { type: QueryTags.Role, id: 'LIST' },
         ...(id ? [{ type: QueryTags.Role, id }] : []),
         { type: QueryTags.UserRole },
         { type: QueryTags.User },
+        { type: QueryTags.RoleUsers },
         QueryTags.Profile,
       ]),
     }),

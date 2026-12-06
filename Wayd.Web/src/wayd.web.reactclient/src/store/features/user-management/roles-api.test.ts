@@ -10,19 +10,31 @@ const updatePermissions = vi.fn()
 const deleteRole = vi.fn()
 const getUser = vi.fn()
 const getUserRoles = vi.fn()
+const getRoleUsers = vi.fn()
 
+// The generated role client, so each endpoint's calls can be counted.
 vi.mock(import('@/src/services/api/roles'), async (importOriginal) => ({
   ...(await importOriginal()),
-  rolesGetByIdWithPermissions: (...args: unknown[]) => getRole(...args),
-  rolesCreateOrUpdate: (...args: unknown[]) => upsertRole(...args),
-  rolesUpdatePermissions: (...args: unknown[]) => updatePermissions(...args),
-  rolesDelete: (...args: unknown[]) => deleteRole(...args),
+  ...({
+    rolesGetByIdWithPermissions: (...args: unknown[]) => getRole(...args),
+    rolesCreateOrUpdate: (...args: unknown[]) => upsertRole(...args),
+    rolesUpdatePermissions: (...args: unknown[]) => updatePermissions(...args),
+    rolesDelete: (...args: unknown[]) => deleteRole(...args),
+    rolesGetUsers: (...args: unknown[]) => getRoleUsers(...args),
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/services/api/roles'), unknown>
+  > as unknown as Partial<typeof import('@/src/services/api/roles')>),
 }))
 
+// The user endpoints a role change invalidates, so their refetches can be counted.
 vi.mock(import('@/src/services/api/users'), async (importOriginal) => ({
   ...(await importOriginal()),
-  usersGetUser: (...args: unknown[]) => getUser(...args),
-  usersGetRoles: (...args: unknown[]) => getUserRoles(...args),
+  ...({
+    usersGetUser: (...args: unknown[]) => getUser(...args),
+    usersGetRoles: (...args: unknown[]) => getUserRoles(...args),
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/services/api/users'), unknown>
+  > as unknown as Partial<typeof import('@/src/services/api/users')>),
 }))
 
 const createStore = () =>
@@ -76,6 +88,28 @@ describe('rolesApi', () => {
       expect(getUserRoles).toHaveBeenCalledTimes(refetches)
       userRecord.unsubscribe()
       userRoles.unsubscribe()
+    })
+
+    it("refetches every members grid, which lists each member's roles", async () => {
+      // Arrange
+      getRoleUsers.mockResolvedValue([])
+      upsertRole.mockResolvedValue('r-3')
+      const store = createStore()
+      const otherRole = store.dispatch(
+        rolesApi.endpoints.getRoleUsers.initiate('r-5'),
+      )
+      await otherRole
+      getRoleUsers.mockClear()
+
+      // Act
+      await store.dispatch(
+        rolesApi.endpoints.upsertRole.initiate({ id: 'r-3', name: 'Viewers' }),
+      )
+      await flush()
+
+      // Assert
+      expect(getRoleUsers).toHaveBeenCalledWith('r-5')
+      otherRole.unsubscribe()
     })
   })
 

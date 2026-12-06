@@ -3,6 +3,7 @@
 import { PageTitle } from '@/src/components/common'
 import useAuth from '@/src/components/contexts/auth'
 import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 import { authorizePage, requireFeatureFlag } from '@/src/components/hoc'
 import { useDocumentTitle } from '@/src/hooks'
 import { useGetIncidentFiguresQuery } from '@/src/store/features/product-management/incidents-api'
@@ -50,8 +51,9 @@ const IncidentsPage: FC = () => {
 
   useEffect(() => {
     if (figuresError) {
-      console.error(figuresError)
-      messageApi.error('Failed to load incident figures.')
+      messageApi.error(
+        apiErrorMessage(figuresError, 'Failed to load incident figures.'),
+      )
     }
   }, [figuresError, messageApi])
 

@@ -1,6 +1,8 @@
-using NodaTime;
+﻿using NodaTime;
 using NodaTime.Extensions;
 using NodaTime.Testing;
+using Wayd.Common.Domain.Enums;
+using Wayd.Common.Domain.Enums.AppIntegrations;
 using Wayd.Common.Domain.Enums.Organization;
 using Wayd.Common.Domain.Enums.Planning;
 using Wayd.Common.Domain.Events;
@@ -661,5 +663,93 @@ public class IterationTests
 
         // Assert
         resolved.Should().Be(new ResolvedSprintType(SprintType.Standard, SprintTypeSource.Default));
+    }
+
+    private static readonly ExternalReference SprintReference = new(Connector.AzureDevOps, "org-1", "b2e7d4a1-3c58-4f90-8e16-7a0d9c5b2f34");
+
+    private static Iteration CreateManagedSprint() =>
+        new IterationFaker()
+            .WithKey(42)
+            .WithOwnershipInfo(OwnershipInfo.CreateExternalOwned(SprintReference.Connector, SprintReference.SystemId, SprintReference.ExternalId))
+            .Generate();
+
+    [Fact]
+    public void Release_WhenManaged_HandsItToWayd_KeepsTheReference_AndRaisesReleased()
+    {
+        // Arrange
+        var iteration = CreateManagedSprint();
+
+        // Act
+        var result = iteration.Release(EventActor.System, _dateTimeProvider.Now);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        iteration.OwnershipInfo.Ownership.Should().Be(Ownership.Owned);
+        iteration.OwnershipInfo.GetExternalReference().Should().Be(SprintReference);
+
+        var released = iteration.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<IterationReleasedEvent>().Subject;
+        released.Id.Should().Be(iteration.Id);
+        released.Key.Should().Be(42);
+        released.Connector.Should().Be(SprintReference.Connector);
+        released.SystemId.Should().Be(SprintReference.SystemId);
+        released.ExternalId.Should().Be(SprintReference.ExternalId);
+    }
+
+    [Fact]
+    public void Release_WhenOwned_ReturnsFailure()
+    {
+        // Arrange
+        var iteration = new IterationFaker().WithKey(42).Generate();
+
+        // Act
+        var result = iteration.Release(EventActor.System, _dateTimeProvider.Now);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        iteration.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Adopt_AfterRelease_ReturnsItToManaged_WithTheSameIdAndKey_AndRaisesAdoptedWithBothEnds()
+    {
+        // Arrange
+        var iteration = CreateManagedSprint();
+        var id = iteration.Id;
+        iteration.Release(EventActor.System, _dateTimeProvider.Now);
+        iteration.ClearDomainEvents();
+
+        // Act
+        var result = iteration.Adopt(SprintReference, EventActor.Sync(null), _dateTimeProvider.Now);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        iteration.Id.Should().Be(id);
+        iteration.Key.Should().Be(42);
+        iteration.OwnershipInfo.Ownership.Should().Be(Ownership.Managed);
+        iteration.OwnershipInfo.GetExternalReference().Should().Be(SprintReference);
+
+        var adopted = iteration.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<IterationAdoptedEvent>().Subject;
+        adopted.PreviousConnector.Should().Be(SprintReference.Connector);
+        adopted.PreviousExternalId.Should().Be(SprintReference.ExternalId);
+        adopted.Connector.Should().Be(SprintReference.Connector);
+        adopted.SystemId.Should().Be(SprintReference.SystemId);
+        adopted.ExternalId.Should().Be(SprintReference.ExternalId);
+    }
+
+    [Fact]
+    public void Adopt_AsADifferentIteration_ReturnsFailure()
+    {
+        // Arrange
+        var iteration = CreateManagedSprint();
+        iteration.Release(EventActor.System, _dateTimeProvider.Now);
+        iteration.ClearDomainEvents();
+
+        // Act
+        var result = iteration.Adopt(SprintReference with { ExternalId = "e9a4c1f7-25d0-4b83-a6e2-1f7c8d3b5a06" }, EventActor.Sync(null), _dateTimeProvider.Now);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        iteration.OwnershipInfo.Ownership.Should().Be(Ownership.Owned);
+        iteration.DomainEvents.Should().BeEmpty();
     }
 }

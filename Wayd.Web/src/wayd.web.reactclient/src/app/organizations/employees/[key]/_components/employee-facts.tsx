@@ -8,6 +8,7 @@ import {
 import { EmployeeDetailsDto } from '@/src/services/api/wayd.schemas'
 import { useGetDirectReportsQuery } from '@/src/store/features/organizations/employee-api'
 import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
+import { formatCalendarDate } from '@/src/utils'
 import { Divider, Flex, Typography } from 'antd'
 import dayjs from 'dayjs'
 import Link from 'next/link'
@@ -96,6 +97,23 @@ const EmployeeFacts = ({ employee }: EmployeeFactsProps) => {
         <LabeledContent label="Office Location">
           <Value>{employee.officeLocation}</Value>
         </LabeledContent>
+
+        <LabeledContent label="Ownership">
+          <span>
+            {employee.ownership}
+            {employee.ownership === 'Managed' && employee.connector && (
+              <Text type="secondary">{` · ${employee.connector}`}</Text>
+            )}
+          </span>
+        </LabeledContent>
+
+        {/* Only an employee Wayd owns has one: a managed employee's access
+            ends when its people system stops sending it. */}
+        {employee.ownership === 'Owned' && (
+          <LabeledContent label="Access End Date">
+            <Value>{formatCalendarDate(employee.accessEndDate)}</Value>
+          </LabeledContent>
+        )}
       </Flex>
 
       <Divider size="small" style={{ margin: 0 }} />

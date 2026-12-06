@@ -173,6 +173,30 @@ export const workspacesGetWorkItemProjectInfo = async (idOrKey: string,
 );}
 
 
+export const getWorkspacesReleaseUrl = (id: string,) => {
+
+
+
+
+  return `/api/work/workspaces/${encodeURIComponent(String(id))}/release`
+}
+
+/**
+ * Hands a workspace whose `ownership` is `Managed` to Wayd, together with the synced iterations of its project: no sync writes them from then on. Refused while any connection still syncs the workspace, a paused one included; delete that connection first. The workspace keeps its id, key, work items and link to its outside project, so a connection to the same project can adopt it again later instead of creating a second workspace.
+ * @summary Release a synced workspace to Wayd.
+ */
+export const workspacesRelease = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getWorkspacesReleaseUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
 export const getWorkspacesUpdateWorkItemProjectUrl = (id: string,
     workItemId: string,) => {
 

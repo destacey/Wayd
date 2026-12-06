@@ -199,7 +199,7 @@ const AzdoProjects = ({
               <Tag>In Wayd as {existing.workspaceKey}</Tag>
               <Text type="secondary">
                 {existing.ownership === 'Owned'
-                  ? 'Released to Wayd, so no connection can sync it again'
+                  ? 'Released to Wayd'
                   : holder
                     ? `Held by ${holder}`
                     : 'Held by no connection'}
@@ -222,7 +222,6 @@ const AzdoProjects = ({
       render: (_, row) => {
         const { project, existing } = row
         if (existing) {
-          if (existing.ownership === 'Owned') return null
           return (
             <Button
               size="small"
@@ -230,7 +229,7 @@ const AzdoProjects = ({
               disabled={!canUpdate}
               onClick={() => setTakeOverProject(row)}
             >
-              Take Over
+              {existing.ownership === 'Owned' ? 'Adopt' : 'Take Over'}
             </Button>
           )
         }

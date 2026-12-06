@@ -157,22 +157,30 @@ describe('AzdoProjects', () => {
     )
   })
 
-  it('explains that a workspace released to Wayd can be neither taken over nor set up', () => {
+  it('offers Adopt instead of Take Over for a workspace released to Wayd', () => {
     // Arrange
-    existingWorkspacesAre([
-      existingWorkspace('Data', { ownership: 'Owned', heldBy: undefined }),
-    ])
+    const released = existingWorkspace('Data', {
+      ownership: 'Owned',
+      heldBy: undefined,
+    })
+    existingWorkspacesAre([released])
 
     // Act
     renderProjects([project('Data', scrum, 'not-set-up')])
+    fireEvent.click(
+      within(rowOf('Data')).getByRole('button', { name: 'Adopt' }),
+    )
 
     // Assert
     expect(
-      within(rowOf('Data')).getByText(
-        'Released to Wayd, so no connection can sync it again',
-      ),
+      within(rowOf('Data')).getByText('Released to Wayd'),
     ).toBeInTheDocument()
-    expect(within(rowOf('Data')).queryByRole('button')).not.toBeInTheDocument()
+    expect(
+      within(rowOf('Data')).queryByRole('button', { name: 'Take Over' }),
+    ).not.toBeInTheDocument()
+    expect(mockTakeOverFormProps).toHaveBeenLastCalledWith(
+      expect.objectContaining({ existing: released }),
+    )
   })
 
   it('disables Take Over without update permission', () => {

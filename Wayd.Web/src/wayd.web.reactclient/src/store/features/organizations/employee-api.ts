@@ -4,6 +4,7 @@ import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
 import { fromApi, unlessRefused } from '../from-api'
 import {
+  employeesActivate,
   employeesDelete,
   employeesGetActivities,
   employeesGetDirectReports,
@@ -11,6 +12,7 @@ import {
   employeesGetEmployeeCycleTimeWorkItems,
   employeesGetEmployeeWorkItems,
   employeesGetList,
+  employeesRelease,
 } from '@/src/services/api/employees'
 import {
   CycleTimeWorkItemsDto,
@@ -130,6 +132,23 @@ export const employeeApi = apiSlice.injectEndpoints({
         }),
       providesTags: () => [QueryTags.EmployeeOption],
     }),
+    // The employee's page, lists and Activity all change, so every employee tag goes.
+    releaseEmployee: builder.mutation<
+      void,
+      { id: string; accessEndDate: CalendarDate }
+    >({
+      queryFn: ({ id, accessEndDate }) =>
+        fromApi(() => employeesRelease(id, { accessEndDate })),
+      invalidatesTags: unlessRefused([QueryTags.Employee]),
+    }),
+    activateEmployee: builder.mutation<
+      void,
+      { id: string; accessEndDate: CalendarDate }
+    >({
+      queryFn: ({ id, accessEndDate }) =>
+        fromApi(() => employeesActivate(id, { accessEndDate })),
+      invalidatesTags: unlessRefused([QueryTags.Employee]),
+    }),
     deleteEmployee: builder.mutation<void, string>({
       queryFn: (employeeId) => fromApi(() => employeesDelete(employeeId)),
       invalidatesTags: unlessRefused([
@@ -153,6 +172,8 @@ export const employeeApi = apiSlice.injectEndpoints({
 
 export const {
   useGetEmployeesQuery,
+  useReleaseEmployeeMutation,
+  useActivateEmployeeMutation,
   useGetEmployeeQuery,
   useGetEmployeeByIdQuery,
   useGetDirectReportsQuery,

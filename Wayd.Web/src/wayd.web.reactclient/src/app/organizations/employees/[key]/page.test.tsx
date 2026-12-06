@@ -11,7 +11,13 @@ const employee = {
   email: 'ada.lovelace@acme.example',
   employeeNumber: 'E-0042',
   jobTitle: 'Principal Engineer',
+  ownership: 'Owned',
 }
+
+const mockHasPermissionClaim = vi.hoisted(() =>
+  vi.fn((_claim: string) => false),
+)
+const mockUseGetEmployeeQuery = vi.hoisted(() => vi.fn())
 
 vi.mock('next/dynamic', () => {
   return {
@@ -101,7 +107,7 @@ vi.mock('@/src/components/common', () => ({
 vi.mock('@/src/components/contexts/auth', () => ({
   default: () => ({
     hasClaim: vi.fn(() => true),
-    hasPermissionClaim: vi.fn(() => false),
+    hasPermissionClaim: mockHasPermissionClaim,
   }),
 }))
 
@@ -127,11 +133,7 @@ vi.mock(import('@/src/hooks'), async () => {
 })
 
 vi.mock('@/src/store/features/organizations/employee-api', () => ({
-  useGetEmployeeQuery: vi.fn(() => ({
-    data: employee,
-    isLoading: false,
-    error: undefined,
-  })),
+  useGetEmployeeQuery: mockUseGetEmployeeQuery,
   useGetDirectReportsQuery: vi.fn(() => ({
     data: [],
     isLoading: false,
@@ -177,7 +179,45 @@ vi.mock(
   },
 )
 
+vi.mock('./_components/release-employee-form', () => {
+  const ReleaseEmployeeForm = () => <div>Release Employee Form</div>
+  return { default: ReleaseEmployeeForm }
+})
+
+vi.mock('./_components/activate-employee-form', () => {
+  const ActivateEmployeeForm = () => <div>Activate Employee Form</div>
+  return { default: ActivateEmployeeForm }
+})
+
+const renderPage = async () => {
+  const params = Promise.resolve({ key: '42' }) as Promise<{
+    key: string
+  }> & { status: string; value: { key: string } }
+  params.status = 'fulfilled'
+  params.value = { key: '42' }
+
+  await act(async () =>
+    render(
+      <Suspense fallback={<div>Loading employee page</div>}>
+        <EmployeeDetailsPage params={params} />
+      </Suspense>,
+    ),
+  )
+}
+
+const showEmployee = (overrides: Partial<typeof employee> = {}) =>
+  mockUseGetEmployeeQuery.mockReturnValue({
+    data: { ...employee, ...overrides },
+    isLoading: false,
+    error: undefined,
+  })
+
 describe('EmployeeDetailsPage', () => {
+  beforeEach(() => {
+    mockHasPermissionClaim.mockReturnValue(false)
+    showEmployee()
+  })
+
   it('reaches the cycle time report from the section rail', async () => {
     // Arrange
     const user = userEvent.setup()
@@ -335,5 +375,73 @@ describe('EmployeeDetailsPage', () => {
       expect.objectContaining({ idOrKey: employee.id }),
       { skip: false },
     )
+  })
+
+  describe('ownership actions', () => {
+    beforeEach(() => {
+      mockSearchParams = new URLSearchParams()
+      mockHasPermissionClaim.mockImplementation(
+        (claim: string) => claim === 'Permissions.Employees.Update',
+      )
+    })
+
+    it('offers to release a synced employee and opens the release form', async () => {
+      // Arrange
+      const user = userEvent.setup()
+      showEmployee({ ownership: 'Managed' })
+      await renderPage()
+
+      // Act
+      await user.click(screen.getByRole('button', { name: 'Release to Wayd' }))
+
+      // Assert
+      expect(screen.getByText('Release Employee Form')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Activate' })).toBeNull()
+    })
+
+    it('offers to activate an inactive employee Wayd owns and opens the activate form', async () => {
+      // Arrange
+      const user = userEvent.setup()
+      showEmployee({ ownership: 'Owned', isActive: false })
+      await renderPage()
+
+      // Act
+      await user.click(screen.getByRole('button', { name: 'Activate' }))
+
+      // Assert
+      expect(screen.getByText('Activate Employee Form')).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Release to Wayd' }),
+      ).toBeNull()
+    })
+
+    it('offers neither to an active employee Wayd owns', async () => {
+      // Arrange
+      showEmployee({ ownership: 'Owned', isActive: true })
+
+      // Act
+      await renderPage()
+
+      // Assert
+      expect(
+        screen.queryByRole('button', { name: 'Release to Wayd' }),
+      ).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Activate' })).toBeNull()
+    })
+
+    it('offers neither without permission to update employees', async () => {
+      // Arrange
+      mockHasPermissionClaim.mockReturnValue(false)
+      showEmployee({ ownership: 'Managed', isActive: false })
+
+      // Act
+      await renderPage()
+
+      // Assert
+      expect(
+        screen.queryByRole('button', { name: 'Release to Wayd' }),
+      ).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Activate' })).toBeNull()
+    })
   })
 })

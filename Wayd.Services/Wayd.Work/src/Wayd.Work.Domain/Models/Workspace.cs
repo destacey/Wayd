@@ -2,6 +2,7 @@
 using CSharpFunctionalExtensions;
 using Wayd.Common.Domain;
 using Wayd.Common.Domain.Enums.AppIntegrations;
+using Wayd.Common.Domain.Events.WorkManagement.Workspaces;
 using Wayd.Common.Extensions;
 using Wayd.Common.Models;
 using Wayd.Work.Domain.Interfaces;
@@ -233,6 +234,59 @@ public sealed class Workspace : BaseSoftDeletableEntity, IActivatable<WorkspaceA
             return Result.Success();
 
         WorkProcessId = newWorkProcessId;
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Hands the managed workspace to Wayd's users, after which no sync writes it or its work items. The external
+    /// reference is kept, so a connection to the same project can adopt the workspace again instead of creating a
+    /// second one. The caller makes sure no connection still holds it.
+    /// </summary>
+    /// <param name="actor">Who released the workspace, for the event.</param>
+    /// <param name="timestamp">The timestamp of the change.</param>
+    /// <returns>Success, or a failure when the workspace is not managed.</returns>
+    public Result Release(EventActor actor, Instant timestamp)
+    {
+        var released = OwnershipInfo.Release();
+        if (released.IsFailure)
+            return Result.Failure(released.Error);
+
+        OwnershipInfo = released.Value;
+
+        AddDomainEvent(new WorkspaceReleasedEvent(Id, Key.Value, OwnershipInfo.Connector!.Value, OwnershipInfo.SystemId, OwnershipInfo.ExternalId!, actor, timestamp));
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Hands a workspace Wayd owns to the sync of the given outside record, keeping its id, key and work items. A
+    /// workspace released from a sync can only be adopted as the record it was released from.
+    /// </summary>
+    /// <param name="reference">The outside record the workspace corresponds to.</param>
+    /// <param name="actor">Who adopted the workspace, for the event.</param>
+    /// <param name="timestamp">The timestamp of the change.</param>
+    /// <returns>Success, or the reason the workspace cannot be adopted.</returns>
+    public Result Adopt(ExternalReference reference, EventActor actor, Instant timestamp)
+    {
+        var previous = OwnershipInfo;
+        var adopted = previous.Adopt(reference);
+        if (adopted.IsFailure)
+            return Result.Failure(adopted.Error);
+
+        OwnershipInfo = adopted.Value;
+
+        AddDomainEvent(new WorkspaceAdoptedEvent(
+            Id,
+            Key.Value,
+            previous.Connector,
+            previous.SystemId,
+            previous.ExternalId,
+            OwnershipInfo.Connector!.Value,
+            OwnershipInfo.SystemId,
+            OwnershipInfo.ExternalId!,
+            actor,
+            timestamp));
 
         return Result.Success();
     }

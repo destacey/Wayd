@@ -16,8 +16,10 @@ vi.mock('@/src/components/contexts/auth', () => ({
 }))
 
 const mockTakeOver = vi.fn()
+const mockAdopt = vi.fn()
 vi.mock('@/src/store/features/app-integration/azdo-integration-api', () => ({
   useTakeOverAzdoWorkspaceMutation: () => [mockTakeOver],
+  useAdoptAzdoWorkspaceMutation: () => [mockAdopt],
 }))
 
 const existing = (
@@ -61,6 +63,29 @@ describe('TakeOverWorkspaceForm', () => {
     vi.clearAllMocks()
     mockHasPermissionClaim.mockReturnValue(true)
     mockTakeOver.mockResolvedValue({ data: null })
+    mockAdopt.mockResolvedValue({ data: null })
+  })
+
+  it('adopts a workspace released to Wayd instead of taking it over', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    const onFormSave = vi.fn()
+    await renderForm(existing({ ownership: 'Owned', heldBy: undefined }), {
+      onFormSave,
+    })
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Adopt' }))
+
+    // Assert
+    expect(screen.getByText('Adopt Data?')).toBeInTheDocument()
+    expect(screen.getByText(/was released to Wayd/)).toBeInTheDocument()
+    expect(mockAdopt).toHaveBeenCalledWith({
+      connectionId: 'connection-new',
+      workspaceExternalId: 'project-data',
+    })
+    expect(mockTakeOver).not.toHaveBeenCalled()
+    expect(onFormSave).toHaveBeenCalled()
   })
 
   it('names the workspace and the live connection that stops syncing it', async () => {

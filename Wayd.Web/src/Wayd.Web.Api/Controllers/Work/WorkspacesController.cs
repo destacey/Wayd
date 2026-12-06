@@ -177,6 +177,22 @@ public class WorkspacesController(IDispatcher dispatcher) : ControllerBase
                 : NotFound();
     }
 
+    [HttpPost("{id:guid}/release")]
+    [MustHavePermission(ApplicationAction.Update, ApplicationResource.Workspaces)]
+    [EndpointSummary("Release a synced workspace to Wayd.")]
+    [EndpointDescription("Hands a workspace whose `ownership` is `Managed` to Wayd, together with the synced iterations of its project: no sync writes them from then on. Refused while any connection still syncs the workspace, a paused one included; delete that connection first. The workspace keeps its id, key, work items and link to its outside project, so a connection to the same project can adopt it again later instead of creating a second workspace.")]
+    [McpTool("Workspaces_Release", "Release workspace from sync")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult> Release(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await _dispatcher.Send(new ReleaseWorkspaceCommand(id), cancellationToken);
+
+        return result.IsSuccess
+            ? NoContent()
+            : BadRequest(result.ToBadRequestObject(HttpContext));
+    }
+
     [HttpPut("{id}/work-items/{workItemId}/update-project")]
     [MustHavePermission(ApplicationAction.ManageProjectWorkItems, ApplicationResource.Projects)]
     [EndpointSummary("Update the project for a work item.")]

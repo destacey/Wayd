@@ -5,6 +5,18 @@
  * OpenAPI spec version: v1
  */
 /**
+ * Gives an inactive employee Wayd owns its access back.
+ */
+export interface ActivateEmployeeRequest {
+  /**
+     * A new last day of access, in `YYYY-MM-DD` form: today or later in the system's time zone. Omit it to keep
+     * the employee's current access end date, which must not have passed.
+     * @nullable
+     */
+  accessEndDate?: string & { readonly __brand: 'CalendarDate' } | null;
+}
+
+/**
  * An active incident a product or release row links to.
  */
 export interface ActiveIncidentLinkDto {
@@ -13848,6 +13860,19 @@ export interface ReleaseDto {
   activeIncidentSeverityColor?: string | null;
   /** Active incidents on this release, highest severity first. Each one is a link to its record. */
   activeIncidents: ActiveIncidentLinkDto[];
+}
+
+/**
+ * Releases an employee from its people sync to Wayd's admins.
+ */
+export interface ReleaseEmployeeRequest {
+  /**
+     * The last day the employee keeps access, in `YYYY-MM-DD` form: today or later in the system's time zone.
+     * Required, as for every employee Wayd owns. Once the day has passed the employee is deactivated, and any user
+     * linked to it with it.
+     * @nullable
+     */
+  accessEndDate: string & { readonly __brand: 'CalendarDate' } | null;
 }
 
 export interface ReleasePackageComponentDto {

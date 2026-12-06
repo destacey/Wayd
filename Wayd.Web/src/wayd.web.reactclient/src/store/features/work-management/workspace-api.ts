@@ -7,6 +7,7 @@ import {
   workspacesGetWorkItemDependencies,
   workspacesGetWorkItemProjectInfo,
   workspacesGetWorkItems,
+  workspacesRelease,
   workspacesSearchWorkItems,
   workspacesUpdateWorkItemProject,
 } from '@/src/services/api/workspaces'
@@ -112,6 +113,16 @@ export const workspaceApi = apiSlice.injectEndpoints({
         { type: QueryTags.WorkItem, id: arg.workItemKey }, // typically arg is the key
       ],
     }),
+    releaseWorkspace: builder.mutation<void, string>({
+      queryFn: (id) => fromApi(() => workspacesRelease(id)),
+      // The project's sprints are released too, and the connection lists the workspace as released.
+      invalidatesTags: unlessRefused([
+        QueryTags.Workspace,
+        QueryTags.Sprint,
+        QueryTags.AzdoConnectionDetail,
+      ]),
+    }),
+
     updateWorkItemProject: builder.mutation<
       void,
       {
@@ -214,6 +225,7 @@ export const {
   useGetWorkItemQuery,
   useGetWorkItemProjectInfoQuery,
   useUpdateWorkItemProjectMutation,
+  useReleaseWorkspaceMutation,
   useGetChildWorkItemsQuery,
   useGetWorkItemDependenciesQuery,
   useGetWorkItemMetricsQuery,

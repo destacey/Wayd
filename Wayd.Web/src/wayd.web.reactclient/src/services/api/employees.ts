@@ -5,6 +5,7 @@
  * OpenAPI spec version: v1
  */
 import type {
+  ActivateEmployeeRequest,
   ChangeEmployeeAllocationsRequest,
   ChangeEmployeeHolidayCalendarRequest,
   ChangeEmployeeWorkingDayHoursRequest,
@@ -27,6 +28,7 @@ import type {
   MoveEmployeeAllocationRequest,
   ObjectIdAndKey,
   PagedResponseOfActivityLogDto,
+  ReleaseEmployeeRequest,
   TeamMemberDto,
   TimeAwayReasonDto,
   UpdateEmployeeRequest,
@@ -280,6 +282,56 @@ export const employeesDelete = async (id: string, options?: Parameters<typeof ap
     method: 'DELETE'
 
 
+  }
+);}
+
+
+export const getEmployeesReleaseUrl = (id: string,) => {
+
+
+
+
+  return `/api/organization/employees/${encodeURIComponent(String(id))}/release`
+}
+
+/**
+ * Hands an employee whose `ownership` is `Managed` to Wayd's admins: its people sync stops writing it and it can be updated like any employee Wayd owns. `accessEndDate` is required and must be today or later; once it has passed the employee is deactivated. Whether the employee is active does not change; use Employees_Activate to give an inactive one access back. The employee keeps its link to the people system's record, so if the sync still sends it on the connection's configured key, the sync adopts it again. Refused for an employee Wayd already owns.
+ * @summary Release an employee from its people sync.
+ */
+export const employeesRelease = async (id: string,
+    releaseEmployeeRequest: ReleaseEmployeeRequest, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getEmployeesReleaseUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(releaseEmployeeRequest)
+  }
+);}
+
+
+export const getEmployeesActivateUrl = (id: string,) => {
+
+
+
+
+  return `/api/organization/employees/${encodeURIComponent(String(id))}/activate`
+}
+
+/**
+ * Gives an inactive employee whose `ownership` is `Owned` its access back; its linked user follows within the hour. Pass `accessEndDate` (today or later) to move the employee's last day of access at the same time, which is required when its current one is missing or has passed, as it is for most inactive owned employees. Refused for an employee whose `ownership` is `Managed`, whose people system decides whether it is active. An employee that is already active, given no date, is left as it is.
+ * @summary Activate an employee Wayd owns.
+ */
+export const employeesActivate = async (id: string,
+    activateEmployeeRequest: ActivateEmployeeRequest, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getEmployeesActivateUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(activateEmployeeRequest)
   }
 );}
 

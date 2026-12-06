@@ -82,6 +82,22 @@ public class AzureDevOpsConnectionsController(IDispatcher dispatcher) : Controll
         return result.IsSuccess ? NoContent() : BadRequest(result.ToBadRequestObject(HttpContext));
     }
 
+    [HttpPost("{id}/workspaces/{workspaceExternalId}/adopt")]
+    [MustHavePermission(ApplicationAction.Update, ApplicationResource.Connections)]
+    [EndpointSummary("Adopt an Azure DevOps project's Wayd workspace that was released to Wayd.")]
+    [EndpointDescription("Hands the released workspace back to a sync as the project it was released from, and links the connection to it. The workspace keeps its id, key and work items, and the connection's next sync adopts the project's released iterations too. The project's work process is set up first when the connection does not have it yet.")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult> AdoptWorkspace(
+        Guid id,
+        Guid workspaceExternalId,
+        [FromServices] IAzureDevOpsInitManager azureDevOpsInitManager,
+        CancellationToken cancellationToken)
+    {
+        var result = await azureDevOpsInitManager.AdoptWorkspaceIntegration(id, workspaceExternalId, cancellationToken);
+        return result.IsSuccess ? NoContent() : BadRequest(result.ToBadRequestObject(HttpContext));
+    }
+
     [HttpPut("{id}/workspaces/{workspaceExternalId}/sync")]
     [MustHavePermission(ApplicationAction.Update, ApplicationResource.Connections)]
     [EndpointSummary("Turn syncing on or off for an Azure DevOps project.")]

@@ -261,7 +261,17 @@ public sealed class AzureDevOpsInitManager(ILogger<AzureDevOpsInitManager> logge
         }
     }
 
-    public async Task<Result<Guid>> TakeOverWorkspaceIntegration(Guid connectionId, Guid workspaceExternalId, CancellationToken cancellationToken)
+    public Task<Result<Guid>> TakeOverWorkspaceIntegration(Guid connectionId, Guid workspaceExternalId, CancellationToken cancellationToken)
+        => AttachExistingWorkspace(connectionId, workspaceExternalId, adopt: false, cancellationToken);
+
+    public Task<Result<Guid>> AdoptWorkspaceIntegration(Guid connectionId, Guid workspaceExternalId, CancellationToken cancellationToken)
+        => AttachExistingWorkspace(connectionId, workspaceExternalId, adopt: true, cancellationToken);
+
+    /// <summary>
+    /// Links the connection to the Wayd workspace that already corresponds to one of its projects: taking over a
+    /// managed one from the connections that held it, or adopting one an admin released to Wayd.
+    /// </summary>
+    private async Task<Result<Guid>> AttachExistingWorkspace(Guid connectionId, Guid workspaceExternalId, bool adopt, CancellationToken cancellationToken)
     {
         using (_logger.BeginScope(new Dictionary<string, object> { ["ConnectionId"] = connectionId, ["WorkspaceExternalId"] = workspaceExternalId }))
         {
@@ -291,17 +301,19 @@ public sealed class AzureDevOpsInitManager(ILogger<AzureDevOpsInitManager> logge
 
             var existing = await _dispatcher.Send(new GetExternalWorkspacesQuery(Connector.AzureDevOps, systemId, [workspaceExternalId.ToString()]), cancellationToken);
             if (existing.Count == 0)
-                return Result.Failure<Guid>($"Project {workspace.Name} has no workspace in Wayd to take over. Set it up instead.");
+                return Result.Failure<Guid>($"Project {workspace.Name} has no workspace in Wayd to {(adopt ? "adopt" : "take over")}. Set it up instead.");
 
             if (existing.Count > 1)
             {
                 _logger.LogError("Project {WorkspaceExternalId} corresponds to {WorkspaceCount} Wayd workspaces: {WorkspaceKeys}.", workspaceExternalId, existing.Count, existing.Select(w => w.Key));
-                return Result.Failure<Guid>($"Project {workspace.Name} corresponds to more than one Wayd workspace ({string.Join(", ", existing.Select(w => w.Key))}), so which to take over is unclear.");
+                return Result.Failure<Guid>($"Project {workspace.Name} corresponds to more than one Wayd workspace ({string.Join(", ", existing.Select(w => w.Key))}), so which to {(adopt ? "adopt" : "take over")} is unclear.");
             }
 
             var target = existing[0];
-            if (target.Ownership != Ownership.Managed)
+            if (!adopt && target.Ownership != Ownership.Managed)
                 return Result.Failure<Guid>(ReleasedWorkspaceMessage(target.Key));
+            if (adopt && target.Ownership != Ownership.Owned)
+                return Result.Failure<Guid>($"Workspace {target.Key} is still synced from Azure DevOps, so it is taken over rather than adopted.");
 
             if (workspace.WorkProcessId == Guid.Empty)
             {
@@ -317,7 +329,15 @@ public sealed class AzureDevOpsInitManager(ILogger<AzureDevOpsInitManager> logge
             // take over then fails they stay corrected, under whichever connection still holds the workspace, and a
             // retry skips them. Doing them after it instead would leave a failure syncing under the wrong process,
             // which nothing corrects later.
-            if (target.SystemId is null)
+            if (adopt)
+            {
+                // Adopted before it is linked: if the link then fails the workspace is managed with no connection, as
+                // after its connection was deleted, and a retry takes it over.
+                var adoptResult = await _dispatcher.Send(new AdoptExternalWorkspaceCommand(target.Id, Connector.AzureDevOps, systemId, workspaceExternalId.ToString()), cancellationToken);
+                if (adoptResult.IsFailure)
+                    return adoptResult.ConvertFailure<Guid>();
+            }
+            else if (target.SystemId is null)
             {
                 var setSystemIdResult = await _dispatcher.Send(new SetSystemIdOnExternalWorkspacesCommand([target.Id], Connector.AzureDevOps, systemId), cancellationToken);
                 if (setSystemIdResult.IsFailure)
@@ -340,9 +360,9 @@ public sealed class AzureDevOpsInitManager(ILogger<AzureDevOpsInitManager> logge
         }
     }
 
-    /// <summary>Why a project whose workspace was released to Wayd can be neither set up nor taken over.</summary>
+    /// <summary>Why a project whose workspace was released to Wayd is adopted rather than set up or taken over.</summary>
     private static string ReleasedWorkspaceMessage(string workspaceKey) =>
-        $"Workspace {workspaceKey} was released to Wayd, so no connection syncs it. It can be neither taken over nor set up again.";
+        $"Workspace {workspaceKey} was released to Wayd. Adopt it to sync it from this connection again.";
 
     private async Task<Result<AzureDevOpsConnectionDetailsDto>> GetValidConnectionDetailsForWorkProcess(Guid connectionId, Guid workProcessExternalId, CancellationToken cancellationToken)
     {

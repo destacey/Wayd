@@ -1,8 +1,9 @@
 'use client'
 
-import { InactiveTag } from '@/src/components/common'
+import { InactiveTag, PageActions } from '@/src/components/common'
 import ExternalIconLink from '@/src/components/common/external-icon-link'
 import { RecordLayout, RecordSection } from '@/src/components/common/record'
+import useAuth from '@/src/components/contexts/auth'
 import { authorizePage } from '@/src/components/hoc'
 import { useDocumentTitle } from '@/src/hooks'
 import {
@@ -11,9 +12,11 @@ import {
 } from '@/src/store/features/work-management/workspace-api'
 import { Button, Result, Spin } from 'antd'
 import { notFound } from 'next/navigation'
-import { Suspense, use, useEffect } from 'react'
+import type { ItemType } from 'antd/es/menu/interface'
+import { Suspense, use, useEffect, useState } from 'react'
 import WorkspaceDetailsLoading from './loading'
 import WorkspaceFacts from './_components/workspace-facts'
+import ReleaseWorkspaceForm from './_components/release-workspace-form'
 import dynamic from 'next/dynamic'
 import { useMessage } from '@/src/components/contexts/messaging'
 import { apiErrorMessage, toApiResponseError } from '@/src/utils'
@@ -44,6 +47,10 @@ const WorkspaceDetailsPage = (props: { params: Promise<{ key: string }> }) => {
   const workItemsQuery = useGetWorkItemsQuery(workspaceKey)
 
   const messageApi = useMessage()
+
+  const { hasPermissionClaim } = useAuth()
+  const canUpdateWorkspace = hasPermissionClaim('Permissions.Workspaces.Update')
+  const [openReleaseForm, setOpenReleaseForm] = useState(false)
 
   useEffect(() => {
     // A workspace that failed to load shows its own error instead.
@@ -79,6 +86,17 @@ const WorkspaceDetailsPage = (props: { params: Promise<{ key: string }> }) => {
   // The workspace's own attributes moved into the facts panel, leaving work
   // items as the only section — so the rail is suppressed rather than holding
   // a single entry.
+  const actionsMenuItems: ItemType[] =
+    canUpdateWorkspace && workspaceData.ownership.name === 'Managed'
+      ? [
+          {
+            key: 'release',
+            label: 'Release to Wayd',
+            onClick: () => setOpenReleaseForm(true),
+          },
+        ]
+      : []
+
   const sections: RecordSection[] = [
     {
       id: WorkspaceSections.WorkItems,
@@ -104,6 +122,10 @@ const WorkspaceDetailsPage = (props: { params: Promise<{ key: string }> }) => {
           parent: { label: 'Workspaces', href: '/work/workspaces' },
           subtitle: 'Workspace Details',
           tags: <InactiveTag isActive={workspaceData.isActive} />,
+          actions:
+            actionsMenuItems.length > 0 ? (
+              <PageActions actionItems={actionsMenuItems} />
+            ) : undefined,
         }}
         facts={<WorkspaceFacts workspace={workspaceData} />}
       >
@@ -116,6 +138,16 @@ const WorkspaceDetailsPage = (props: { params: Promise<{ key: string }> }) => {
           />
         )}
       </RecordLayout>
+
+      {openReleaseForm && (
+        <ReleaseWorkspaceForm
+          workspaceId={workspaceData.id}
+          workspaceKey={workspaceData.key}
+          workspaceName={workspaceData.name}
+          onFormSave={() => setOpenReleaseForm(false)}
+          onFormCancel={() => setOpenReleaseForm(false)}
+        />
+      )}
     </>
   )
 }

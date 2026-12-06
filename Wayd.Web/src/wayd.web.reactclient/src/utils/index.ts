@@ -52,6 +52,7 @@ export { saveElementAsImage } from './save-element-as-image'
 export { toFileName } from './file-name'
 export { getInitials } from './get-initials'
 export { chunk } from './chunk'
+export { withCurrentOptions } from './with-current-options'
 export { formatDuration, formatMilliseconds } from './duration'
 
 export {

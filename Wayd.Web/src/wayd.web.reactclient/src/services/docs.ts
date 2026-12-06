@@ -103,7 +103,13 @@ export function getDocBySlug(slug: string[]): DocPage | null {
   const filePath = resolveDocPath(slug)
   if (!filePath) return null
 
-  const fileContents = fs.readFileSync(filePath, 'utf8')
+  // turbopackIgnore: the docs are read from DOCS_PATH at run time. Without it,
+  // output tracing cannot scope this path and copies the whole client project
+  // (src/, configs) into the standalone server.
+  const fileContents = fs.readFileSync(
+    /* turbopackIgnore: true */ filePath,
+    'utf8',
+  )
   const { data, content } = matter(fileContents)
 
   return {

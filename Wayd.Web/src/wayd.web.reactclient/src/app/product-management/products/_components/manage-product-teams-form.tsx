@@ -5,7 +5,6 @@ import { useModalForm } from '@/src/hooks'
 import { ProductDto } from '@/src/services/api/wayd.schemas'
 import { useGetTeamOptionsQuery } from '@/src/store/features/organizations/team-api'
 import { useSetProductTeamsMutation } from '@/src/store/features/product-management/products-api'
-import { toApiError, toFormErrors } from '@/src/utils'
 import { Form, Modal, Select, Typography } from 'antd'
 import { useState } from 'react'
 
@@ -52,29 +51,14 @@ const ManageProductTeamsForm = ({
 
   const { form, isOpen, isSaving, handleOk, handleCancel } =
     useModalForm<ManageProductTeamsFormValues>({
-      onSubmit: async (values: ManageProductTeamsFormValues, form) => {
-        try {
-          const response = await setProductTeams({
-            productId: product.id,
-            teamIds: values.teamIds ?? [],
-          })
-          if (response.error) throw response.error
+      onSubmit: async (values: ManageProductTeamsFormValues) => {
+        await setProductTeams({
+          productId: product.id,
+          teamIds: values.teamIds ?? [],
+        }).unwrap()
 
-          messageApi.success('Teams updated.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while updating the teams. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Teams updated.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

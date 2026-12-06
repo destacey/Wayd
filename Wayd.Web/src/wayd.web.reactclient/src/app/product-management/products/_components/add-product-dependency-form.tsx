@@ -12,7 +12,6 @@ import {
   useAddProductDependencyMutation,
   useGetProductsQuery,
 } from '@/src/store/features/product-management/products-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { DatePicker, Form, Input, Modal } from 'antd'
 import dayjs, { Dayjs } from 'dayjs'
 import { ancestorIdsOf, ProductTreeSelect } from '../../_components'
@@ -57,39 +56,24 @@ const AddProductDependencyForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<AddProductDependencyFormValues>({
-      onSubmit: async (values: AddProductDependencyFormValues, form) => {
-        try {
-          const request = {
-            dependsOnProductId: values.dependsOnProductId,
-            strength: values.strength,
-            interactionStyles: values.interactionStyles,
-            description: values.description,
-            startsOn: values.startsOn
-              ? toCalendarDate(values.startsOn)
-              : undefined,
-          } as AddProductDependencyRequest
+      onSubmit: async (values: AddProductDependencyFormValues) => {
+        const request = {
+          dependsOnProductId: values.dependsOnProductId,
+          strength: values.strength,
+          interactionStyles: values.interactionStyles,
+          description: values.description,
+          startsOn: values.startsOn
+            ? toCalendarDate(values.startsOn)
+            : undefined,
+        } as AddProductDependencyRequest
 
-          const response = await addProductDependency({
-            productId: product.id,
-            request,
-          })
-          if (response.error) throw response.error
+        await addProductDependency({
+          productId: product.id,
+          request,
+        }).unwrap()
 
-          messageApi.success('Dependency added.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while adding the dependency. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Dependency added.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

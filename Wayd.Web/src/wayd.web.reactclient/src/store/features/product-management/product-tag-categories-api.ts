@@ -22,6 +22,7 @@ import {
   UpdateProductTagCategoryRequest,
 } from '@/src/services/api/wayd.schemas'
 import { QueryTags } from '../query-tags'
+import { fromApi, unlessRefused } from '../from-api'
 
 /** Adds a tag to one category. The category owns the tag, so its id travels with the request. */
 export interface AddProductTagArgs extends AddProductTagRequest {
@@ -59,75 +60,50 @@ export const productTagCategoriesApi = apiSlice.injectEndpoints({
       ProductTagCategoryDto[],
       boolean | undefined
     >({
-      queryFn: async (isActive = undefined) => {
-        try {
-          const data = await productTagCategoriesGetProductTagCategories({
+      queryFn: (isActive = undefined) =>
+        fromApi(() =>
+          productTagCategoriesGetProductTagCategories({
             isActive: isActive,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: () => [{ type: QueryTags.ProductTagCategory, id: 'LIST' }],
     }),
     createProductTagCategory: builder.mutation<
       ObjectIdAndKey,
       CreateProductTagCategoryRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await productTagCategoriesCreate(request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [
+      queryFn: (request) => fromApi(() => productTagCategoriesCreate(request)),
+      invalidatesTags: unlessRefused([
         { type: QueryTags.ProductTagCategory, id: 'LIST' },
         // The tag search lists every tag in every category, with counts.
         { type: QueryTags.ProductTag, id: 'LIST' },
-      ],
+      ]),
     }),
     updateProductTagCategory: builder.mutation<
       void,
       UpdateProductTagCategoryRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await productTagCategoriesUpdate(request.id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [
+      queryFn: (request) =>
+        fromApi(() => productTagCategoriesUpdate(request.id, request)),
+      invalidatesTags: unlessRefused([
         { type: QueryTags.ProductTagCategory, id: 'LIST' },
         // The tag search lists every tag in every category, with counts.
         { type: QueryTags.ProductTag, id: 'LIST' },
-      ],
+        // Every product's tags carry their category's name.
+        QueryTags.Product,
+      ]),
     }),
     setProductTagCategoryActive: builder.mutation<
       void,
       SetProductTagCategoryActiveRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await productTagCategoriesSetActive(request.id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [
+      queryFn: (request) =>
+        fromApi(() => productTagCategoriesSetActive(request.id, request)),
+      invalidatesTags: unlessRefused([
         { type: QueryTags.ProductTagCategory, id: 'LIST' },
         // The tag search lists every tag in every category, with counts.
         { type: QueryTags.ProductTag, id: 'LIST' },
-      ],
+      ]),
     }),
     // Takes every category, not the moved one: position is relative, so the API
     // refuses a partial list rather than silently renumbering half the set.
@@ -135,111 +111,65 @@ export const productTagCategoriesApi = apiSlice.injectEndpoints({
       void,
       ReorderProductTagCategoriesRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await productTagCategoriesReorder(request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [
+      queryFn: (request) => fromApi(() => productTagCategoriesReorder(request)),
+      invalidatesTags: unlessRefused([
         { type: QueryTags.ProductTagCategory, id: 'LIST' },
         // The tag search lists every tag in every category, with counts.
         { type: QueryTags.ProductTag, id: 'LIST' },
-      ],
+      ]),
     }),
     deleteProductTagCategory: builder.mutation<void, string>({
-      queryFn: async (id) => {
-        try {
-          const data = await productTagCategoriesDelete(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [
+      queryFn: (id) => fromApi(() => productTagCategoriesDelete(id)),
+      invalidatesTags: unlessRefused([
         { type: QueryTags.ProductTagCategory, id: 'LIST' },
         // The tag search lists every tag in every category, with counts.
         { type: QueryTags.ProductTag, id: 'LIST' },
-      ],
+      ]),
     }),
     // The tag endpoints hang off their category, and the list query is the only
     // read of either — so every one of them invalidates that single LIST tag
     // rather than a tag of its own.
     addProductTag: builder.mutation<string, AddProductTagArgs>({
-      queryFn: async ({ categoryId, ...request }) => {
-        try {
-          const data = await productTagCategoriesAddTag(categoryId, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [
+      queryFn: ({ categoryId, ...request }) =>
+        fromApi(() => productTagCategoriesAddTag(categoryId, request)),
+      invalidatesTags: unlessRefused([
         { type: QueryTags.ProductTagCategory, id: 'LIST' },
         // The tag search lists every tag in every category, with counts.
         { type: QueryTags.ProductTag, id: 'LIST' },
-      ],
+      ]),
     }),
     renameProductTag: builder.mutation<void, RenameProductTagArgs>({
-      queryFn: async ({ categoryId, tagId, ...request }) => {
-        try {
-          const data = await productTagCategoriesRenameTag(
-            categoryId,
-            tagId,
-            request,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [
+      queryFn: ({ categoryId, tagId, ...request }) =>
+        fromApi(() =>
+          productTagCategoriesRenameTag(categoryId, tagId, request),
+        ),
+      invalidatesTags: unlessRefused([
         { type: QueryTags.ProductTagCategory, id: 'LIST' },
         // The tag search lists every tag in every category, with counts.
         { type: QueryTags.ProductTag, id: 'LIST' },
-      ],
+        // Every product carrying the tag shows its name.
+        QueryTags.Product,
+      ]),
     }),
     setProductTagActive: builder.mutation<void, SetProductTagActiveArgs>({
-      queryFn: async ({ categoryId, tagId, isActive }) => {
-        try {
-          const data = await productTagCategoriesSetTagActive(
-            categoryId,
-            tagId,
-            { isActive },
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [
+      queryFn: ({ categoryId, tagId, isActive }) =>
+        fromApi(() =>
+          productTagCategoriesSetTagActive(categoryId, tagId, { isActive }),
+        ),
+      invalidatesTags: unlessRefused([
         { type: QueryTags.ProductTagCategory, id: 'LIST' },
         // The tag search lists every tag in every category, with counts.
         { type: QueryTags.ProductTag, id: 'LIST' },
-      ],
+      ]),
     }),
     deleteProductTag: builder.mutation<void, DeleteProductTagArgs>({
-      queryFn: async ({ categoryId, tagId }) => {
-        try {
-          const data = await productTagCategoriesDeleteTag(categoryId, tagId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [
+      queryFn: ({ categoryId, tagId }) =>
+        fromApi(() => productTagCategoriesDeleteTag(categoryId, tagId)),
+      invalidatesTags: unlessRefused([
         { type: QueryTags.ProductTagCategory, id: 'LIST' },
         // The tag search lists every tag in every category, with counts.
         { type: QueryTags.ProductTag, id: 'LIST' },
-      ],
+      ]),
     }),
   }),
 })

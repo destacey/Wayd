@@ -13,7 +13,7 @@ import {
   useTagProductMutation,
   useUntagProductMutation,
 } from '@/src/store/features/product-management/products-api'
-import { isApiError, type ApiError } from '@/src/utils'
+import { formErrorFeedback } from '@/src/utils'
 import { useEffect } from 'react'
 
 export interface ManageProductTagsFormProps {
@@ -79,45 +79,42 @@ const ManageProductTagsForm = ({
       // Removals first: in a single-value category, tagging before untagging would
       // have the domain replace the tag and the untag would then strip it.
       for (const tagId of removed) {
-        const response = await untagProduct({ id: product.id, tagId })
-        if (response.error) throw response.error
+        await untagProduct({ id: product.id, tagId }).unwrap()
         applied++
       }
       for (const tagId of added) {
-        const response = await tagProduct({ id: product.id, tagId })
-        if (response.error) throw response.error
+        await tagProduct({ id: product.id, tagId }).unwrap()
         applied++
       }
       // Names last: one may resolve to a tag in a category, which should replace
       // rather than be replaced by an id applied above.
       for (const name of addedNames) {
-        const response = await tagProductByName({ id: product.id, name })
-        if (response.error) throw response.error
+        await tagProductByName({ id: product.id, name }).unwrap()
         applied++
       }
 
       messageApi.success('Product tags updated successfully.')
       return true
     } catch (error) {
-      const apiError: ApiError = isApiError(error) ? error : {}
-      const detail =
-        apiError.detail ??
-        'An error occurred while updating the product tags. Please try again.'
+      // Nothing saved: the form's hook reports the failure.
+      if (applied === 0) throw error
 
-      if (applied > 0) {
-        messageApi.error(
-          `${detail} ${applied} of ${total} changes were saved — reopen Manage Tags to see the current tags.`,
-        )
+      // No field holds the tag a request named, so a 422 shows its messages.
+      const { message } = formErrorFeedback(
+        error,
+        'An error occurred while updating the product tags.',
+        { fieldNames: [] },
+      )
+      const sentence = /[.!?]$/.test(message) ? message : `${message}.`
+      messageApi.error(
+        `${sentence} ${applied} of ${total} changes were saved — reopen Manage Tags to see the current tags.`,
+      )
 
-        // Closing is deliberate. The form's baseline is the product prop, which
-        // is now behind the server by exactly the changes that did apply, so
-        // leaving it open invites a second save that re-adds what was just
-        // removed. onFormComplete refetches, so reopening shows the truth.
-        onFormComplete()
-        return false
-      }
-
-      messageApi.error(detail)
+      // Closing is deliberate. The form's baseline is the product prop, which
+      // is now behind the server by exactly the changes that did apply, so
+      // leaving it open invites a second save that re-adds what was just
+      // removed. onFormComplete refetches, so reopening shows the truth.
+      onFormComplete()
       return false
     }
   }

@@ -9,7 +9,6 @@ import {
 import { useRetypeProductMutation } from '@/src/store/features/product-management/products-api'
 import { useGetProductTypesQuery } from '@/src/store/features/product-management/product-types-api'
 import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Form, Modal, Select } from 'antd'
 
 const { Item } = Form
@@ -45,31 +44,16 @@ const RetypeProductForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<RetypeProductFormValues>({
-      onSubmit: async (values: RetypeProductFormValues, form) => {
-        try {
-          const request = {
-            id: product.id,
-            productTypeId: values.productTypeId,
-          } as RetypeProductRequest
+      onSubmit: async (values: RetypeProductFormValues) => {
+        const request = {
+          id: product.id,
+          productTypeId: values.productTypeId,
+        } as RetypeProductRequest
 
-          const response = await retypeProduct({ id: product.id, request })
-          if (response.error) throw response.error
+        await retypeProduct({ id: product.id, request }).unwrap()
 
-          messageApi.success('Product type changed successfully.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while changing the type. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Product type changed successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

@@ -112,7 +112,9 @@ const submit = async () => {
 
 describe('ChangeProductStatusForm', () => {
   beforeEach(() => {
-    changeProductStatus.mockReset().mockResolvedValue({ data: undefined })
+    changeProductStatus
+      .mockReset()
+      .mockReturnValue({ unwrap: () => Promise.resolve(undefined) })
   })
 
   it('asks for a reason only when the chosen move requires one', async () => {

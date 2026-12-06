@@ -7,7 +7,6 @@ import { CreateProductRequest } from '@/src/services/api/wayd.schemas'
 import { useCreateProductMutation } from '@/src/store/features/product-management/products-api'
 import { useGetProductTypesQuery } from '@/src/store/features/product-management/product-types-api'
 import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { ProductTreeSelect } from '../../_components'
 import { Form, Input, Modal, Select } from 'antd'
 
@@ -52,30 +51,11 @@ const CreateProductForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<CreateProductFormValues>({
-      onSubmit: async (values: CreateProductFormValues, form) => {
-        try {
-          const request = mapToRequestValues(values)
-          const response = await createProduct(request)
-          if (response.error) throw response.error
+      onSubmit: async (values: CreateProductFormValues) => {
+        const { key } = await createProduct(mapToRequestValues(values)).unwrap()
 
-          messageApi.success(
-            'Product created successfully. Product key: ' + response.data!.key,
-          )
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while creating the product. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Product created successfully. Product key: ' + key)
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

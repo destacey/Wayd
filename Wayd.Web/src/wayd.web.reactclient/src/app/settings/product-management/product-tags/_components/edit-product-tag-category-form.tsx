@@ -3,7 +3,6 @@
 import { useMessage } from '@/src/components/contexts/messaging'
 import { UpdateProductTagCategoryRequest } from '@/src/services/api/wayd.schemas'
 import { useUpdateProductTagCategoryMutation } from '@/src/store/features/product-management/product-tag-categories-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Form, Input, Modal } from 'antd'
 import { useModalForm } from '@/src/hooks'
 import { useEffect } from 'react'
@@ -48,29 +47,12 @@ const EditProductTagCategoryForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<UpdateProductTagCategoryFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          const response = await updateProductTagCategory(
-            mapToRequestValues(values, category.id),
-          )
-          if (response.error) {
-            throw response.error
-          }
-          messageApi.success('Tag category updated successfully.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while updating the tag category. Please try again.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values) => {
+        await updateProductTagCategory(
+          mapToRequestValues(values, category.id),
+        ).unwrap()
+        messageApi.success('Tag category updated successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

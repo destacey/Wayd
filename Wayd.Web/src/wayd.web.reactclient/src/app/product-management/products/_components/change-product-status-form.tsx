@@ -11,7 +11,6 @@ import {
   useChangeProductStatusMutation,
   useGetProductStatusOptionsQuery,
 } from '@/src/store/features/product-management/products-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Alert, Form, Input, Modal, Select } from 'antd'
 import { useState } from 'react'
 
@@ -54,34 +53,19 @@ const ChangeProductStatusForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<ChangeProductStatusFormValues>({
-      onSubmit: async (values: ChangeProductStatusFormValues, form) => {
-        try {
-          const request: ChangeProductStatusRequest = {
-            id: product.id,
-            statusId: values.statusId,
-            reason: needsReason ? values.reason?.trim() : undefined,
-          }
-          const response = await changeProductStatus({
-            id: product.id,
-            request,
-          })
-          if (response.error) throw response.error
-
-          messageApi.success('Product status changed successfully.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while changing the status. Please try again.',
-            )
-          }
-          return false
+      onSubmit: async (values: ChangeProductStatusFormValues) => {
+        const request: ChangeProductStatusRequest = {
+          id: product.id,
+          statusId: values.statusId,
+          reason: needsReason ? values.reason?.trim() : undefined,
         }
+        await changeProductStatus({
+          id: product.id,
+          request,
+        }).unwrap()
+
+        messageApi.success('Product status changed successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

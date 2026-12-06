@@ -28,7 +28,7 @@ import {
   useProductTagCategoryActions,
 } from './_components'
 import { useMessage } from '@/src/components/contexts/messaging'
-import { isApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 
 /**
  * The tag categories, with their tags one click behind each, and the free tags
@@ -67,10 +67,11 @@ const ProductTagCategoriesPage = () => {
   useEffect(() => {
     if (error) {
       messageApi.error(
-        (isApiError(error) ? error.detail : undefined) ??
+        apiErrorMessage(
+          error,
           'An error occurred while loading product tag categories',
+        ),
       )
-      console.error(error)
     }
   }, [error, messageApi])
 
@@ -168,8 +169,10 @@ const ProductTagCategoriesPage = () => {
       }).unwrap()
     } catch (error) {
       messageApi.error(
-        (isApiError(error) ? error.detail : undefined) ??
+        apiErrorMessage(
+          error,
           'An error occurred while reordering the tag categories',
+        ),
       )
       refetch()
     }

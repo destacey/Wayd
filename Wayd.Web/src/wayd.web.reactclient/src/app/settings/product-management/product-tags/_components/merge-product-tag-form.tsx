@@ -8,7 +8,6 @@ import {
   useMergeProductTagMutation,
   useSearchProductTagsQuery,
 } from '@/src/store/features/product-management/product-tags-api'
-import { isApiError, type ApiError } from '@/src/utils'
 import { Alert, Form, Modal, Select } from 'antd'
 import { useModalForm } from '@/src/hooks'
 
@@ -52,24 +51,12 @@ const MergeProductTagForm = ({
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<MergeProductTagFormValues>({
       onSubmit: async (values) => {
-        try {
-          const response = await mergeProductTag({
-            id: tag.id,
-            targetTagId: values.targetTagId,
-          })
-          if (response.error) {
-            throw response.error
-          }
-          messageApi.success('Tags merged successfully.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          messageApi.error(
-            apiError.detail ??
-              'An error occurred while merging the tags. Please try again.',
-          )
-          return false
-        }
+        await mergeProductTag({
+          id: tag.id,
+          targetTagId: values.targetTagId,
+        }).unwrap()
+        messageApi.success('Tags merged successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

@@ -1,4 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 import { ProductTagSettingsDto } from '@/src/services/api/wayd.schemas'
 import ProductTagSettingsForm, {
   ProductTagSettingsFormProps,
@@ -54,7 +58,7 @@ describe('ProductTagSettingsForm', () => {
 
   it('saves free tags turned on', async () => {
     // Arrange
-    mockUpdate.mockResolvedValue({ data: undefined })
+    mockUpdate.mockReturnValue({ unwrap: () => Promise.resolve(undefined) })
     renderForm()
 
     // Act
@@ -70,20 +74,75 @@ describe('ProductTagSettingsForm', () => {
     expect(mockSuccess).toHaveBeenCalled()
   })
 
-  it('reports a failed save with its detail', async () => {
-    // Arrange
-    mockUpdate.mockResolvedValue({ error: { status: 400, detail: 'Nope.' } })
-    renderForm()
-
-    // Act
+  const saveTurnedOn = async () => {
     fireEvent.click(freeTagsSwitch())
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     })
+  }
+
+  it.each(
+    failedSubmits('An error occurred while saving the product tag settings.'),
+  )('reports a failed save: %s', async (_, error, shown) => {
+    // Arrange
+    mockUpdate.mockReturnValue({ unwrap: () => Promise.reject(error) })
+    renderForm()
+
+    // Act
+    await saveTurnedOn()
 
     // Assert
-    await waitFor(() => expect(mockError).toHaveBeenCalledWith('Nope.'))
+    await waitFor(() => expect(mockError).toHaveBeenCalledWith(shown))
     expect(mockSuccess).not.toHaveBeenCalled()
+  })
+
+  it('marks the switch for a 422 naming it', async () => {
+    // Arrange
+    mockUpdate.mockReturnValue({
+      unwrap: () =>
+        Promise.reject(
+          refused({
+            status: 422,
+            errors: { AllowsFreeTags: ['Free tags cannot be turned on yet.'] },
+          }),
+        ),
+    })
+    renderForm()
+
+    // Act
+    await saveTurnedOn()
+
+    // Assert
+    expect(
+      await screen.findByText('Free tags cannot be turned on yet.'),
+    ).toBeInTheDocument()
+    expect(mockError).toHaveBeenCalledWith(
+      'Correct the validation error(s) to continue.',
+    )
+  })
+
+  it("shows a 422's messages when it names no field the form has", async () => {
+    // Arrange
+    mockUpdate.mockReturnValue({
+      unwrap: () =>
+        Promise.reject(
+          refused({
+            status: 422,
+            errors: { Section: ['The settings section is unknown.'] },
+          }),
+        ),
+    })
+    renderForm()
+
+    // Act
+    await saveTurnedOn()
+
+    // Assert
+    await waitFor(() =>
+      expect(mockError).toHaveBeenCalledWith(
+        'The settings section is unknown.',
+      ),
+    )
   })
 
   it('is read-only without the update permission', () => {

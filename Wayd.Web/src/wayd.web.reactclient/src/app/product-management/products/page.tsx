@@ -6,6 +6,7 @@ import { useMessage } from '@/src/components/contexts/messaging'
 import { authorizePage, requireFeatureFlag } from '@/src/components/hoc'
 import { useDocumentTitle } from '@/src/hooks'
 import { useGetProductsQuery } from '@/src/store/features/product-management/products-api'
+import { apiErrorMessage } from '@/src/utils'
 import { ClusterOutlined, MenuOutlined } from '@ant-design/icons'
 import { Button, Segmented } from 'antd'
 import type { SegmentedLabeledOption } from 'antd/es/segmented'
@@ -45,8 +46,7 @@ const ProductsPage: FC = () => {
 
   useEffect(() => {
     if (error) {
-      console.error(error)
-      messageApi.error('Failed to load products.')
+      messageApi.error(apiErrorMessage(error, 'Failed to load products.'))
     }
   }, [error, messageApi])
 

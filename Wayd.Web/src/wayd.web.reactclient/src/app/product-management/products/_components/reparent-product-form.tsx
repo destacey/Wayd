@@ -8,7 +8,6 @@ import {
 } from '@/src/services/api/wayd.schemas'
 import { useReparentProductMutation } from '@/src/store/features/product-management/products-api'
 import { ProductTreeSelect } from '../../_components'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Form, Modal } from 'antd'
 
 const { Item } = Form
@@ -42,31 +41,16 @@ const ReparentProductForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<ReparentProductFormValues>({
-      onSubmit: async (values: ReparentProductFormValues, form) => {
-        try {
-          const request = {
-            id: product.id,
-            parentId: values.parentId,
-          } as ReparentProductRequest
+      onSubmit: async (values: ReparentProductFormValues) => {
+        const request = {
+          id: product.id,
+          parentId: values.parentId,
+        } as ReparentProductRequest
 
-          const response = await reparentProduct({ id: product.id, request })
-          if (response.error) throw response.error
+        await reparentProduct({ id: product.id, request }).unwrap()
 
-          messageApi.success('Product moved successfully.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while moving the product. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Product moved successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

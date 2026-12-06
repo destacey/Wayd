@@ -7,12 +7,7 @@ import {
   ProductDependencyDto,
 } from '@/src/services/api/wayd.schemas'
 import { useEndProductDependencyMutation } from '@/src/store/features/product-management/products-api'
-import {
-  toFormErrors,
-  isApiError,
-  parseCalendarDate,
-  type ApiError,
-} from '@/src/utils'
+import { parseCalendarDate } from '@/src/utils'
 import { Alert, DatePicker, Form, Modal } from 'antd'
 import dayjs, { Dayjs } from 'dayjs'
 import { toCalendarDate } from '@/src/utils/calendar-date'
@@ -44,35 +39,20 @@ const EndProductDependencyForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EndProductDependencyFormValues>({
-      onSubmit: async (values: EndProductDependencyFormValues, form) => {
-        try {
-          const request = {
-            endsOn: values.endsOn ? toCalendarDate(values.endsOn) : undefined,
-          } as EndProductDependencyRequest
+      onSubmit: async (values: EndProductDependencyFormValues) => {
+        const request = {
+          endsOn: values.endsOn ? toCalendarDate(values.endsOn) : undefined,
+        } as EndProductDependencyRequest
 
-          const response = await endProductDependency({
-            productId: dependency.product.id,
-            dependencyId: dependency.id,
-            dependsOnProductId: dependency.dependsOnProduct.id,
-            request,
-          })
-          if (response.error) throw response.error
+        await endProductDependency({
+          productId: dependency.product.id,
+          dependencyId: dependency.id,
+          dependsOnProductId: dependency.dependsOnProduct.id,
+          request,
+        }).unwrap()
 
-          messageApi.success('Dependency ended.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while ending the dependency. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Dependency ended.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

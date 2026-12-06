@@ -1,6 +1,9 @@
 import React, { Suspense } from 'react'
 import { act, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { FormInstance } from 'antd'
+import { notFound } from 'next/navigation'
+import { refused } from '@/src/services/api-response-error-test-utils'
 import ProductDetailsPage from './page'
 
 // The graph canvas measures itself and reads the theme provider, neither of which this page supplies.
@@ -210,13 +213,21 @@ vi.mock('@/src/store/features/product-management/releases-api', () => ({
   usePlanReleaseMutation: () => [vi.fn()],
 }))
 
+const mockRefetch = vi.fn()
+
+/** What the product query reports; a test replaces it to fail the load. */
+let mockProductQuery: {
+  data: typeof product | undefined
+  error: unknown
+  isLoading: boolean
+  isFetching?: boolean
+}
+
+// Stands in for the skeleton, so a test can tell it from rendering nothing.
+vi.mock('./loading', () => ({ default: () => <div>Loading the product</div> }))
+
 vi.mock('@/src/store/features/product-management/products-api', () => ({
-  useGetProductQuery: () => ({
-    data: product,
-    error: undefined,
-    isLoading: false,
-    refetch: vi.fn(),
-  }),
+  useGetProductQuery: () => ({ ...mockProductQuery, refetch: mockRefetch }),
   useGetProductsQuery: () => ({ data: components, isLoading: false }),
   useGetProductActivitiesQuery: () => ({ data: undefined, isLoading: false }),
   useGetProductDependenciesQuery: () => ({
@@ -256,6 +267,9 @@ describe('ProductDetailsPage', () => {
   beforeEach(() => {
     mockSearchParams = new URLSearchParams()
     mockMissingPermissions = []
+    mockProductQuery = { data: product, error: undefined, isLoading: false }
+    mockRefetch.mockClear()
+    vi.mocked(notFound).mockClear()
   })
 
   it('shows the product name and key', async () => {
@@ -488,5 +502,94 @@ describe('ProductDetailsPage', () => {
     expect(
       await screen.findByRole('button', { name: 'Add Release' }),
     ).toBeInTheDocument()
+  })
+
+  describe('when the product fails to load', () => {
+    it.each([
+      ['a 500', refused({ status: 500, detail: 'NullReferenceException' })],
+      ['a network failure', new TypeError('Failed to fetch')],
+    ])('offers a retry after %s', async (_, error) => {
+      // Arrange
+      mockProductQuery = { data: undefined, error, isLoading: false }
+      await renderPage()
+
+      // Act
+      await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+      // Assert
+      expect(screen.getByText('Failed to load the product')).toBeInTheDocument()
+      expect(screen.queryByText('NullReferenceException')).toBeNull()
+      expect(mockRefetch).toHaveBeenCalledTimes(1)
+      expect(notFound).not.toHaveBeenCalled()
+    })
+
+    it('shows the loading skeleton, not the error, while a retry runs', async () => {
+      // Arrange — RTK Query keeps the error until the retry settles.
+      mockProductQuery = {
+        data: undefined,
+        error: refused({ status: 500 }),
+        isLoading: true,
+      }
+
+      // Act
+      await renderPage()
+
+      // Assert
+      expect(screen.getByText('Loading the product')).toBeInTheDocument()
+      expect(screen.queryByText('Failed to load the product')).toBeNull()
+    })
+
+    it('shows not found for a 404', async () => {
+      // Arrange
+      mockProductQuery = {
+        data: undefined,
+        error: refused({ status: 404 }),
+        isLoading: false,
+      }
+
+      // Act
+      await renderPage()
+
+      // Assert
+      expect(notFound).toHaveBeenCalled()
+    })
+
+    it('offers a retry, not the earlier copy, when a refetch fails', async () => {
+      // Arrange — Manage Teams and Manage Tags save from the product shown, so
+      // the copy from before the failure must not stay open to edit.
+      mockProductQuery = {
+        data: product,
+        error: refused({ status: 500 }),
+        isLoading: false,
+      }
+
+      // Act
+      await renderPage()
+
+      // Assert
+      expect(screen.getByText('Failed to load the product')).toBeInTheDocument()
+      expect(
+        screen.queryByRole('heading', { name: /Storefront Web/ }),
+      ).toBeNull()
+    })
+
+    it('shows the loading skeleton while retrying a failed refetch', async () => {
+      // Arrange
+      mockProductQuery = {
+        data: product,
+        error: refused({ status: 500 }),
+        isLoading: false,
+        isFetching: true,
+      }
+
+      // Act
+      await renderPage()
+
+      // Assert
+      expect(screen.getByText('Loading the product')).toBeInTheDocument()
+      expect(
+        screen.queryByRole('heading', { name: /Storefront Web/ }),
+      ).toBeNull()
+    })
   })
 })

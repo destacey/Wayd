@@ -7,7 +7,7 @@ import {
   useGetProductsQuery,
   useSetTeamProductsMutation,
 } from '@/src/store/features/product-management/products-api'
-import { toApiError } from '@/src/utils'
+import { formErrorFeedback, toApiResponseError } from '@/src/utils'
 import { Flex, Input, Modal, Spin, Tree, Typography } from 'antd'
 import type { DataNode } from 'antd/es/tree'
 import { useState } from 'react'
@@ -70,29 +70,29 @@ const ManageTeamProductsForm = ({
   const toUnlink = currentProductIds.filter((id) => !chosen.has(id)).length
   const hasChanges = toLink > 0 || toUnlink > 0
 
+  const errorMessage =
+    'An error occurred while updating the products. Please try again.'
+
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
       try {
-        const response = await setTeamProducts({
-          teamId,
-          productIds: checked,
-        })
-        if (response.error) throw response.error
-
-        messageApi.success('Products updated.')
-        return true
+        await setTeamProducts({ teamId, productIds: checked }).unwrap()
       } catch (error) {
+        if (toApiResponseError(error)?.status !== 422) throw error
+        // The checked products are held in state, not a form field, so a 422
+        // shows its messages rather than marking a field.
         messageApi.error(
-          toApiError(error).detail ??
-            'An error occurred while updating the products. Please try again.',
+          formErrorFeedback(error, errorMessage, { fieldNames: [] }).message,
         )
         return false
       }
+
+      messageApi.success('Products updated.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,
-    errorMessage:
-      'An error occurred while updating the products. Please try again.',
+    errorMessage,
     permission: 'Permissions.Products.Update',
   })
 

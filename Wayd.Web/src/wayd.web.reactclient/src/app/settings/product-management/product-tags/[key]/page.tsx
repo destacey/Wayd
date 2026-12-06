@@ -3,13 +3,12 @@
 import { PageActions } from '@/src/components/common'
 import { RecordLayout, RecordSection } from '@/src/components/common/record'
 import useAuth from '@/src/components/contexts/auth'
-import { useMessage } from '@/src/components/contexts/messaging'
 import { authorizePage, requireFeatureFlag } from '@/src/components/hoc'
 import { useDocumentTitle } from '@/src/hooks/use-document-title'
 import { useGetProductTagCategoriesQuery } from '@/src/store/features/product-management/product-tag-categories-api'
-import { isApiError } from '@/src/utils'
 import { notFound, useRouter } from 'next/navigation'
-import { use, useEffect, useMemo } from 'react'
+import { Button, Result } from 'antd'
+import { use, useMemo } from 'react'
 import { ProductTagsList, useProductTagCategoryActions } from '../_components'
 import ProductTagCategoryDetailsLoading from './loading'
 import { ProductTagCategoryFacts } from './_components'
@@ -23,7 +22,6 @@ const ProductTagCategoryDetailsPage = (props: {
 }) => {
   const { key } = use(props.params)
 
-  const messageApi = useMessage()
   const router = useRouter()
 
   // The catalog is the only read of a category — there is no per-record
@@ -64,21 +62,25 @@ const ProductTagCategoryDetailsPage = (props: {
     onDeleted: () => router.push('/settings/product-management/product-tags'),
   })
 
-  useEffect(() => {
-    if (error) {
-      messageApi.error(
-        (isApiError(error) ? error.detail : undefined) ??
-          'An error occurred while loading the tag category',
-      )
-      console.error(error)
-    }
-  }, [error, messageApi])
-
   if (isLoading) {
     return <ProductTagCategoryDetailsLoading />
   }
 
   if (!category) {
+    // The list has no 404: a category is missing only from a list that loaded.
+    if (error && !categories) {
+      return (
+        <Result
+          status="error"
+          title="Failed to load the tag category"
+          extra={
+            <Button type="primary" onClick={() => refetch()}>
+              Retry
+            </Button>
+          }
+        />
+      )
+    }
     return notFound()
   }
 

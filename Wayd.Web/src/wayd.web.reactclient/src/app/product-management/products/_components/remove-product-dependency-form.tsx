@@ -7,7 +7,6 @@ import {
   RemoveProductDependencyRequest,
 } from '@/src/services/api/wayd.schemas'
 import { useRemoveProductDependencyMutation } from '@/src/store/features/product-management/products-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Alert, Form, Input, Modal } from 'antd'
 
 const { Item } = Form
@@ -40,35 +39,20 @@ const RemoveProductDependencyForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<RemoveProductDependencyFormValues>({
-      onSubmit: async (values: RemoveProductDependencyFormValues, form) => {
-        try {
-          const request = {
-            reason: values.reason,
-          } as RemoveProductDependencyRequest
+      onSubmit: async (values: RemoveProductDependencyFormValues) => {
+        const request = {
+          reason: values.reason,
+        } as RemoveProductDependencyRequest
 
-          const response = await removeProductDependency({
-            productId: dependency.product.id,
-            dependencyId: dependency.id,
-            dependsOnProductId: dependency.dependsOnProduct.id,
-            request,
-          })
-          if (response.error) throw response.error
+        await removeProductDependency({
+          productId: dependency.product.id,
+          dependencyId: dependency.id,
+          dependsOnProductId: dependency.dependsOnProduct.id,
+          request,
+        }).unwrap()
 
-          messageApi.success('Dependency removed.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while removing the dependency. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Dependency removed.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

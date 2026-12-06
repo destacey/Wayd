@@ -24,11 +24,11 @@ import {
 } from '@/src/components/common/activities'
 import { useGetVersionsQuery } from '@/src/store/features/product-management/versions-api'
 import { useGetReleasesQuery } from '@/src/store/features/product-management/releases-api'
-import { useMessage } from '@/src/components/contexts/messaging'
+import { toApiResponseError } from '@/src/utils'
 import { Button, Flex, MenuProps, Result } from 'antd'
 import type { ItemType } from 'antd/es/menu/interface'
 import { notFound, useRouter, useSearchParams } from 'next/navigation'
-import { use, useEffect, useState } from 'react'
+import { use, useState } from 'react'
 // Imported directly rather than through the barrel: the barrel also pulls in the
 // create form, and with it the markdown editor's ESM-only dependencies, which this
 // page never renders.
@@ -107,9 +107,13 @@ const ProductDetailsPage = (props: { params: Promise<{ key: string }> }) => {
   const canViewReleases = hasPermissionClaim('Permissions.Releases.View')
   const canCreateRelease = hasPermissionClaim('Permissions.Releases.Create')
 
-  const messageApi = useMessage()
-
-  const { data: product, error, isLoading, refetch } = useGetProductQuery(key)
+  const {
+    data: product,
+    error,
+    isLoading,
+    isFetching,
+    refetch,
+  } = useGetProductQuery(key)
 
   useDocumentTitle(product ? `${product.name} - Product` : 'Product')
 
@@ -175,23 +179,22 @@ const ProductDetailsPage = (props: { params: Promise<{ key: string }> }) => {
   const { data: teamLinks, isLoading: teamLinksLoading } =
     useGetProductTeamsQuery(product?.id ?? '', { skip: !product?.id })
 
-  const isNotFound = (error as { status?: number })?.status === 404
-
-  useEffect(() => {
-    if (error && !isNotFound) {
-      console.error(error)
-      messageApi.error('Failed to load the product.')
-    }
-  }, [error, isNotFound, messageApi])
-
-  if (isNotFound) {
+  if (toApiResponseError(error)?.status === 404) {
     notFound()
   }
 
-  // Any other failure — a 500, an expired session, a dropped connection — leaves
-  // product undefined with loading finished. Without this the skeleton below
-  // renders forever, explaining nothing and offering no way forward.
+  // Checked before the error: a Retry keeps the error until it settles, and
+  // the skeleton is what shows it is under way.
+  if (isLoading) {
+    return <ProductDetailsLoading />
+  }
+
+  // Any other failure — a 500, an expired session, a dropped connection —
+  // leaves no product to show. A failed refetch counts too: Manage Teams and
+  // Manage Tags save from the product they open on, so dialogs opened on the
+  // copy from before the failure would undo whatever the refetch was for.
   if (error) {
+    if (isFetching) return <ProductDetailsLoading />
     return (
       <Result
         status="error"
@@ -206,7 +209,7 @@ const ProductDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     )
   }
 
-  if (isLoading || !product) {
+  if (!product) {
     return <ProductDetailsLoading />
   }
 

@@ -29,7 +29,12 @@ vi.mock(import('@/src/components/contexts/messaging'), () => ({
 }))
 
 const mockRefetch = vi.fn()
-let mockWorkspaceQuery: { data?: unknown; error?: unknown }
+let mockWorkspaceQuery: {
+  data?: unknown
+  error?: unknown
+  isFetching?: boolean
+}
+let mockWorkItemsError: unknown
 vi.mock(
   import('@/src/store/features/work-management/workspace-api'),
   async (importOriginal) => ({
@@ -41,6 +46,7 @@ vi.mock(
     })) as unknown as typeof import('@/src/store/features/work-management/workspace-api').useGetWorkspaceQuery,
     useGetWorkItemsQuery: (() => ({
       data: [],
+      error: mockWorkItemsError,
       isLoading: false,
       refetch: vi.fn(),
     })) as unknown as typeof import('@/src/store/features/work-management/workspace-api').useGetWorkItemsQuery,
@@ -68,6 +74,8 @@ const renderPage = async () =>
 describe('WorkspaceDetailsPage', () => {
   beforeEach(() => {
     vi.mocked(notFound).mockClear()
+    mockError.mockClear()
+    mockWorkItemsError = undefined
   })
 
   it('offers a retry when the workspace fails to load', async () => {
@@ -95,6 +103,34 @@ describe('WorkspaceDetailsPage', () => {
 
     // Assert
     expect(mockRefetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the retry as loading while the workspace reloads', async () => {
+    // Arrange
+    mockWorkspaceQuery = { error: problem(500), isFetching: true }
+
+    // Act
+    await renderPage()
+
+    // Assert
+    expect(await screen.findByRole('button', { name: /Retry/ })).toHaveClass(
+      'ant-btn-loading',
+    )
+  })
+
+  it('adds no work items toast when the workspace itself failed', async () => {
+    // Arrange
+    mockWorkspaceQuery = { error: problem(500) }
+    mockWorkItemsError = problem(500)
+
+    // Act
+    await renderPage()
+
+    // Assert
+    expect(
+      await screen.findByText('Failed to load the workspace'),
+    ).toBeInTheDocument()
+    expect(mockError).not.toHaveBeenCalled()
   })
 
   it('shows the not-found page for a workspace that does not exist', async () => {

@@ -37,6 +37,7 @@ const WorkspaceDetailsPage = (props: { params: Promise<{ key: string }> }) => {
   const {
     data: workspaceData,
     isLoading,
+    isFetching,
     error,
     refetch,
   } = useGetWorkspaceQuery(workspaceKey)
@@ -46,12 +47,13 @@ const WorkspaceDetailsPage = (props: { params: Promise<{ key: string }> }) => {
   const messageApi = useMessage()
 
   useEffect(() => {
-    if (workItemsQuery.error) {
+    // A workspace that failed to load shows its own error instead.
+    if (workItemsQuery.error && !error) {
       messageApi.error(
         apiErrorMessage(workItemsQuery.error, 'Failed to load the work items.'),
       )
     }
-  }, [workItemsQuery.error, messageApi])
+  }, [workItemsQuery.error, error, messageApi])
 
   if (isLoading) {
     return <WorkspaceDetailsLoading />
@@ -65,7 +67,11 @@ const WorkspaceDetailsPage = (props: { params: Promise<{ key: string }> }) => {
           status="error"
           title="Failed to load the workspace"
           extra={
-            <Button type="primary" onClick={() => refetch()}>
+            <Button
+              type="primary"
+              loading={isFetching}
+              onClick={() => refetch()}
+            >
               Retry
             </Button>
           }

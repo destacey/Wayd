@@ -152,6 +152,15 @@ describe('ChangeIntakeRequestAssigneeForm', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('names an assignee who has since left the desk', async () => {
+    // Arrange / Act
+    await renderForm(request({ id: 'e-gone', name: 'Jordan Former' }))
+
+    // Assert
+    expect(screen.getByTitle('Jordan Former')).toBeInTheDocument()
+    expect(screen.queryByText('e-gone')).toBeNull()
+  })
+
   it('unassigns when the assignee is cleared', async () => {
     // Arrange
     await renderForm(request({ id: 'e-7', name: 'Casey Agent' }))

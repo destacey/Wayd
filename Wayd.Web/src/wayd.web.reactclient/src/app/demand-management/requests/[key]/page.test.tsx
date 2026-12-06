@@ -1,6 +1,8 @@
 import React, { Suspense } from 'react'
 import { act, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { notFound } from 'next/navigation'
+import { refused } from '@/src/services/api-response-error-test-utils'
 import IntakeRequestDetailsPage from './page'
 
 let mockSearchParams = new URLSearchParams()
@@ -51,7 +53,12 @@ vi.mock('@/src/components/common', () => ({
   PageActions: ({ actionItems }: { actionItems: any[] }) => (
     <div data-testid="page-actions">
       {actionItems.map((item) => (
-        <button key={item.key} type="button" onClick={item.onClick}>
+        <button
+          key={item.key}
+          type="button"
+          disabled={item.disabled}
+          onClick={item.onClick}
+        >
           {item.label}
         </button>
       ))}
@@ -107,13 +114,18 @@ const substance = {
 
 let mockRequest: any
 let mockError: any
+let mockIsLoading: boolean
+let mockIsFetching: boolean
+const mockRefetch = vi.fn()
 let mockScoring: any
 
 vi.mock('@/src/store/features/demand-management/demand-management-api', () => ({
   useGetIntakeRequestQuery: () => ({
     data: mockRequest,
     error: mockError,
-    refetch: vi.fn(),
+    isLoading: mockIsLoading,
+    isFetching: mockIsFetching,
+    refetch: mockRefetch,
   }),
   useGetNeedByBasesQuery: () => ({ data: [] }),
   useGetNeedByBasisFamiliesQuery: () => ({ data: [] }),
@@ -149,6 +161,11 @@ vi.mock('@/src/store/features/demand-management/demand-management-api', () => ({
   useChangeIntakeRequestStatusMutation: () => [vi.fn(), { isLoading: false }],
 }))
 
+// Stands in for the skeleton, so a test can tell it from rendering nothing.
+vi.mock(import('./loading'), () => ({
+  default: () => <div>Loading the request</div>,
+}))
+
 // The page reads its params with use(), which suspends on first render.
 const renderPage = async () =>
   await act(async () =>
@@ -182,6 +199,9 @@ describe('IntakeRequestDetailsPage', () => {
     mockSearchParams = new URLSearchParams()
     mockRequest = details()
     mockError = undefined
+    mockIsLoading = false
+    mockIsFetching = false
+    mockRefetch.mockClear()
     vi.mocked(notFound).mockClear()
     mockReplace.mockClear()
   })
@@ -302,6 +322,34 @@ describe('IntakeRequestDetailsPage', () => {
       expect(
         await screen.findByRole('button', { name: 'Add Outcome' }),
       ).toBeInTheDocument()
+    })
+
+    it('holds Edit Deliverables while the request reloads', async () => {
+      // Arrange
+      mockRequest = details({
+        canChangeOutcomes: true,
+        outcomes: [
+          {
+            kind: 'ExistingProjectScope',
+            targetId: 'p-1',
+            project: { id: 'p-1', key: 'ATLAS', name: 'Atlas' },
+            note: 'The export screen',
+            deliverables: [],
+            isScopeUndefined: false,
+            addedBy: { id: 'e-9', key: 9, name: 'Morgan Agent' },
+            addedOn: '2026-10-01T09:00:00Z',
+          },
+        ],
+      })
+      mockIsFetching = true
+
+      // Act
+      await renderPage()
+
+      // Assert
+      expect(
+        await screen.findByRole('button', { name: 'Edit Deliverables' }),
+      ).toBeDisabled()
     })
 
     it('offers no Add Outcome when the server does not allow it', async () => {
@@ -482,13 +530,80 @@ describe('IntakeRequestDetailsPage', () => {
   it('treats a request the reader cannot see as not found', async () => {
     // Arrange
     mockRequest = undefined
-    mockError = { status: 404, data: {} }
+    mockError = refused({ status: 404 })
 
     // Act
     await renderPage()
 
     // Assert
     expect(notFound).toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a 500', refused({ status: 500, detail: 'NullReferenceException' })],
+    ['a network failure', new TypeError('Failed to fetch')],
+  ])('offers a retry when the request fails to load: %s', async (_, error) => {
+    // Arrange
+    mockRequest = undefined
+    mockError = error
+    await renderPage()
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    // Assert
+    expect(screen.getByText('Failed to load the request')).toBeInTheDocument()
+    expect(screen.queryByText('NullReferenceException')).toBeNull()
+    expect(mockRefetch).toHaveBeenCalledTimes(1)
+    expect(notFound).not.toHaveBeenCalled()
+  })
+
+  it('offers a retry, not the earlier copy, when a reload fails', async () => {
+    // Arrange
+    mockError = refused({ status: 500 })
+
+    // Act
+    await renderPage()
+
+    // Assert
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
+    expect(screen.queryByText(summary.title)).toBeNull()
+  })
+
+  it.each([
+    ['the first load', { isLoading: true, error: undefined, data: undefined }],
+    [
+      'a retry',
+      { isLoading: false, error: refused({ status: 500 }), data: undefined },
+    ],
+  ])('shows the loading skeleton during %s', async (_, state) => {
+    // Arrange
+    mockIsLoading = state.isLoading
+    mockIsFetching = true
+    mockError = state.error
+    mockRequest = state.data
+
+    // Act
+    await renderPage()
+
+    // Assert
+    expect(screen.getByText('Loading the request')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+  })
+
+  it('holds Manage Tags while the request reloads', async () => {
+    // Arrange
+    mockRequest = details({ canChangeTags: true })
+    mockIsFetching = true
+
+    // Act
+    await renderPage()
+
+    // Assert
+    expect(
+      await screen.findByRole('button', { name: 'Manage Tags' }),
+    ).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Manage tags' })).toBeNull()
   })
 
   it.each([

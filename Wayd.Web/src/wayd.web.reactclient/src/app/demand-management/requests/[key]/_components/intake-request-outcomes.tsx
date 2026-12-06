@@ -105,13 +105,18 @@ const MetTag: FC<{ outcome: IntakeRequestOutcomeDto }> = ({ outcome }) => {
 
 export interface IntakeRequestOutcomesProps {
   request: IntakeRequestDetailsDto
+  /** Whether the request is reloading. Edit Deliverables saves the mapping it opened on, so it waits. */
+  isFetching?: boolean
 }
 
 /**
  * What the request became. Everyone who sees the request sees its outcomes; changing them needs an agent on
  * the desk while the request is accepted, which the server's `canChangeOutcomes` answers.
  */
-const IntakeRequestOutcomes: FC<IntakeRequestOutcomesProps> = ({ request }) => {
+const IntakeRequestOutcomes: FC<IntakeRequestOutcomesProps> = ({
+  request,
+  isFetching = false,
+}) => {
   const messageApi = useMessage()
   const [removeOutcome, { isLoading: isRemoving }] =
     useRemoveIntakeRequestOutcomeMutation()
@@ -170,6 +175,7 @@ const IntakeRequestOutcomes: FC<IntakeRequestOutcomesProps> = ({ request }) => {
                             key="deliverables"
                             size="small"
                             type="text"
+                            disabled={isFetching}
                             onClick={() => setEditing(outcome)}
                           >
                             Edit Deliverables

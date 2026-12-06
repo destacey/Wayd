@@ -18,8 +18,8 @@ import {
 } from '@/src/store/features/demand-management/demand-management-api'
 import { FollowOwnerTypes } from '@/src/store/features/common/follows-api'
 import { StatusCategory } from '@/src/services/api/wayd.schemas'
-import { toApiError } from '@/src/utils'
-import { Alert, Button, Flex } from 'antd'
+import { toApiResponseError } from '@/src/utils'
+import { Alert, Button, Flex, Result } from 'antd'
 import dayjs from 'dayjs'
 import type { ItemType } from 'antd/es/menu/interface'
 import NextLink from 'next/link'
@@ -89,7 +89,13 @@ const IntakeRequestDetailsPage = (props: {
   const [statusToOpen, setStatusToOpen] = useState<string>()
   const router = useRouter()
 
-  const { data: request, error, refetch } = useGetIntakeRequestQuery(key)
+  const {
+    data: request,
+    error,
+    isLoading,
+    isFetching,
+    refetch,
+  } = useGetIntakeRequestQuery(key)
 
   // A duplicate sends its readers to the request it gives way to. The agents who decide it stay, so they
   // can see why and reopen it; a reader who cannot see the surviving request gets no link and stays too.
@@ -127,23 +133,36 @@ const IntakeRequestDetailsPage = (props: {
 
   // A request on a private desk the reader is not part of answers 404, exactly like one that does not
   // exist, so both read as not found.
-  if (error && toApiError(error).status === 404) {
+  if (toApiResponseError(error)?.status === 404) {
     return notFound()
   }
 
+  // Checked before the error: a Retry keeps the error until it settles, and
+  // the skeleton is what shows it is under way.
+  if (isLoading) {
+    return <IntakeRequestDetailsLoading />
+  }
+
+  // A failed refetch counts too: Manage Tags and Edit Deliverables save from
+  // the request they open on, so one opened on the copy from before the failure
+  // would undo whatever the refetch was for.
+  if (error) {
+    if (isFetching) return <IntakeRequestDetailsLoading />
+    return (
+      <Result
+        status="error"
+        title="Failed to load the request"
+        subTitle="Something went wrong fetching this request."
+        extra={
+          <Button type="primary" onClick={() => refetch()}>
+            Retry
+          </Button>
+        }
+      />
+    )
+  }
+
   if (!request || redirectTo) {
-    if (error) {
-      return (
-        <div className="page-gutters">
-          <Alert
-            type="error"
-            showIcon
-            title="The request could not be loaded."
-            action={<Button onClick={() => refetch()}>Try again</Button>}
-          />
-        </div>
-      )
-    }
     return <IntakeRequestDetailsLoading />
   }
 
@@ -218,6 +237,8 @@ const IntakeRequestDetailsPage = (props: {
           {
             key: 'manage-tags',
             label: 'Manage Tags',
+            // It saves from the tags as loaded, so not while a reload is on the way.
+            disabled: isFetching,
             onClick: () => setDialog('manage-tags'),
           },
         ]
@@ -301,7 +322,9 @@ const IntakeRequestDetailsPage = (props: {
           <IntakeRequestDiscussion request={request} substance={substance} />
         ) : null
       case RequestSection.Outcomes:
-        return <IntakeRequestOutcomes request={request} />
+        return (
+          <IntakeRequestOutcomes request={request} isFetching={isFetching} />
+        )
       case RequestSection.StatusHistory:
         return <IntakeRequestStatusHistory requestId={summary.id} />
       case RequestSection.Participants:
@@ -360,7 +383,7 @@ const IntakeRequestDetailsPage = (props: {
                 }))}
                 maxVisible={3}
                 onManage={
-                  request.canChangeTags
+                  request.canChangeTags && !isFetching
                     ? () => setDialog('manage-tags')
                     : undefined
                 }

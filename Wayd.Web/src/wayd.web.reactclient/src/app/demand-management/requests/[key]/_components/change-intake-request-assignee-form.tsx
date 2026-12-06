@@ -8,6 +8,7 @@ import {
   useChangeIntakeRequestAssigneeMutation,
   useGetIntakeDeskQuery,
 } from '@/src/store/features/demand-management/demand-management-api'
+import { withCurrentOptions } from '@/src/utils'
 import { Button, ConfigProvider, Form, Grid, Modal, Typography } from 'antd'
 import { FC } from 'react'
 import { deskPhrase } from '../../../_components/desk-status'
@@ -49,6 +50,8 @@ const ChangeIntakeRequestAssigneeForm: FC<
     value: m.employee.id,
   }))
   const readerIsMember = members.some((m) => m.value === employeeId)
+  // An assignee who has since left the desk is still named, not shown as an id.
+  const options = withCurrentOptions(members, [summary.assignee])
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<AssigneeFormValues>({
@@ -97,7 +100,7 @@ const ChangeIntakeRequestAssigneeForm: FC<
           extra="Leave it empty to unassign the request."
         >
           <EmployeeSelect
-            employees={members}
+            employees={options}
             placeholder={deskLoading ? 'Loading…' : 'Not assigned'}
           />
         </Item>

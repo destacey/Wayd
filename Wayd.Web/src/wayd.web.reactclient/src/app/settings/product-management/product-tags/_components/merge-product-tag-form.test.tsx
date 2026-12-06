@@ -84,7 +84,9 @@ const openTargets = async () => {
 
 describe('MergeProductTagForm', () => {
   beforeEach(() => {
-    mockMerge.mockReset().mockResolvedValue({ data: undefined })
+    mockMerge
+      .mockReset()
+      .mockReturnValue({ unwrap: () => Promise.resolve(undefined) })
   })
 
   it('offers every other tag, a tag in a category named with it', async () => {

@@ -5,7 +5,6 @@ import { ProductTagOptionDto } from '@/src/services/api/wayd.schemas'
 import { useSetProductTagActiveMutation } from '@/src/store/features/product-management/product-tag-categories-api'
 import { Modal } from 'antd'
 import { useConfirmModal } from '@/src/hooks'
-import { isApiError, type ApiError } from '@/src/utils'
 
 export interface ChangeProductTagActiveFormProps {
   categoryId: string
@@ -38,28 +37,15 @@ const ChangeProductTagActiveForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const response = await setProductTagActive({
-          categoryId,
-          tagId: tag.id,
-          isActive,
-        })
-        if (response.error) {
-          throw response.error
-        }
-        messageApi.success(
-          `Successfully ${isActive ? 'activated' : 'deactivated'} tag.`,
-        )
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          apiError.detail ??
-            `An unexpected error occurred while ${gerund} the tag.`,
-        )
-        console.error(error)
-        return false
-      }
+      await setProductTagActive({
+        categoryId,
+        tagId: tag.id,
+        isActive,
+      }).unwrap()
+      messageApi.success(
+        `Successfully ${isActive ? 'activated' : 'deactivated'} tag.`,
+      )
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

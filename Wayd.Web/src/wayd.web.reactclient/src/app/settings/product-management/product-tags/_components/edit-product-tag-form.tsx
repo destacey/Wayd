@@ -3,7 +3,6 @@
 import { useMessage } from '@/src/components/contexts/messaging'
 import { ProductTagOptionDto } from '@/src/services/api/wayd.schemas'
 import { useRenameProductTagMutation } from '@/src/store/features/product-management/product-tag-categories-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Form, Input, Modal } from 'antd'
 import { useModalForm } from '@/src/hooks'
 import { useEffect } from 'react'
@@ -35,32 +34,15 @@ const EditProductTagForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditProductTagFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          const response = await renameProductTag({
-            categoryId,
-            tagId: tag.id,
-            name: values.name,
-            description: values.description,
-          })
-          if (response.error) {
-            throw response.error
-          }
-          messageApi.success('Tag updated successfully.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while updating the tag. Please try again.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values) => {
+        await renameProductTag({
+          categoryId,
+          tagId: tag.id,
+          name: values.name,
+          description: values.description,
+        }).unwrap()
+        messageApi.success('Tag updated successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

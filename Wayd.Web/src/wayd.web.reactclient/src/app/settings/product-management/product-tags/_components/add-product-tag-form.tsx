@@ -2,7 +2,6 @@
 
 import { useMessage } from '@/src/components/contexts/messaging'
 import { useAddProductTagMutation } from '@/src/store/features/product-management/product-tag-categories-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Form, Input, Modal } from 'antd'
 import { useModalForm } from '@/src/hooks'
 
@@ -34,34 +33,14 @@ const AddProductTagForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<AddProductTagFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          const response = await addProductTag({
-            categoryId,
-            name: values.name,
-            description: values.description,
-          })
-          if (response.error) {
-            throw response.error
-          }
-          messageApi.success('Tag added successfully.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            // A duplicate name in the category comes back here rather than as a
-            // field error — the rule belongs to the category, which only the
-            // server can see.
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while adding the tag. Please try again.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values) => {
+        await addProductTag({
+          categoryId,
+          name: values.name,
+          description: values.description,
+        }).unwrap()
+        messageApi.success('Tag added successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

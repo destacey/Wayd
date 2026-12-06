@@ -3,7 +3,7 @@
 import { Button, Form, Skeleton, Switch } from 'antd'
 import { useEffect, useState } from 'react'
 import { useMessage } from '@/src/components/contexts/messaging'
-import { toFormErrors } from '@/src/utils'
+import { formErrorFeedback } from '@/src/utils'
 import { ProductTagSettingsDto } from '@/src/services/api/wayd.schemas'
 import { useUpdateProductTagSettingsMutation } from '@/src/store/features/admin/system-settings-api'
 
@@ -43,24 +43,19 @@ const ProductTagSettingsForm = ({
 
   const onFinish = async (values: ProductTagSettingsFormValues) => {
     try {
-      const response = await updateProductTagSettings({
+      await updateProductTagSettings({
         allowsFreeTags: values.allowsFreeTags,
-      })
-      if (response.error) {
-        throw response.error
-      }
+      }).unwrap()
       messageApi.success('Product tag settings saved.')
       setIsDirty(false)
-    } catch (error: any) {
-      if (error?.status === 422 && error.errors) {
-        form.setFields(toFormErrors(error.errors))
-        messageApi.error('Correct the validation error(s) to continue.')
-      } else {
-        messageApi.error(
-          error?.detail ??
-            'An error occurred while saving the product tag settings.',
-        )
-      }
+    } catch (error) {
+      const { fields, message } = formErrorFeedback(
+        error,
+        'An error occurred while saving the product tag settings.',
+        { fieldNames: form.getFieldsError().map((field) => field.name) },
+      )
+      if (fields.length > 0) form.setFields(fields)
+      messageApi.error(message)
     }
   }
 

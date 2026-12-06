@@ -816,6 +816,8 @@ The planning poker and story map hubs (`/hubs/planning-poker`, `/hubs/story-maps
 | `ASPNETCORE_FORWARDEDHEADERS_ENABLED`   | Trust a proxy's forwarded headers — see [Rate limits](#rate-limits) |
 | `CorsSettings__WebClient`               | Allowed web client origins — see [CORS](#cors) |
 | `Azure__SignalR__ConnectionString`      | Azure SignalR Service — see [Real-time (SignalR)](#real-time-signalr) |
+| `Bootstrap__Token`                      | A first-run setup token you choose, in place of a generated one — see [First-Run Setup](./first-run-setup.mdx#choosing-the-token) |
+| `Bootstrap__TokenLifetimeHours`         | How long a generated first-run setup token is accepted (default 24) |
 | `OutboundProxy__Address`                | Proxy for identity provider, Workday and OAuth client fetches — see [Identity providers](#identity-providers-db-managed) |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`           | OpenTelemetry collector endpoint; also turns on the Serilog OTLP sink |
 | `OTEL_SERVICE_NAME`                     | `service.name` on logs sent over OTLP (default `wayd-api`) |

@@ -179,7 +179,7 @@ A refusal carries `Retry-After` with the seconds to wait, except an import refus
 | User Management | `/api/user-management/` | Users, profiles, roles, permissions, PATs, identity providers |
 | Admin | `/api/admin/` | Background jobs, messaging, feature flags, system settings |
 
-`POST /api/auth/setup` creates the first administrator with the one-time bootstrap token, and answers 409 once any user exists; see [First-Run Setup](../contributing/first-run-setup.mdx).
+`POST /api/auth/setup` creates the first administrator with the one-time bootstrap token, and answers 409 once any user exists. It answers 400 for a wrong token, a refused account, or an expired token, in which case a new token is printed to the log; see [First-Run Setup](../contributing/first-run-setup.mdx).
 
 ## OpenAPI Specification
 

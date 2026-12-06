@@ -19,7 +19,7 @@ import {
   useGetKpiCategoriesQuery,
   useReorderKpiCategoriesMutation,
 } from '@/src/store/features/common/kpis-api'
-import { toApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 import { Button, Typography } from 'antd'
 import { useEffect, useState } from 'react'
 import KpiCategoryForm from './_components/kpi-category-form'
@@ -49,10 +49,11 @@ const KpiCategoriesPage = () => {
   useEffect(() => {
     if (error) {
       messageApi.error(
-        toApiError(error).detail ??
+        apiErrorMessage(
+          error,
           'An error occurred while loading the KPI categories',
+        ),
       )
-      console.error(error)
     }
   }, [error, messageApi])
 
@@ -107,8 +108,10 @@ const KpiCategoriesPage = () => {
       await reorderCategories(event.orderedData.map((c) => c.id)).unwrap()
     } catch (error) {
       messageApi.error(
-        toApiError(error).detail ??
+        apiErrorMessage(
+          error,
           'An error occurred while reordering the KPI categories',
+        ),
       )
       refetch()
     }

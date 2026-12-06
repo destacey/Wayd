@@ -7,7 +7,6 @@ import {
   useCreateKpiCategoryMutation,
   useUpdateKpiCategoryMutation,
 } from '@/src/store/features/common/kpis-api'
-import { toApiError, toFormErrors } from '@/src/utils'
 import { Form, Input, Modal } from 'antd'
 import { useEffect } from 'react'
 
@@ -41,33 +40,19 @@ const KpiCategoryForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<KpiCategoryFormValues>({
-      onSubmit: async (values, form) => {
+      onSubmit: async (values) => {
         const request = {
           name: values.name.trim(),
           description: values.description?.trim() || undefined,
         }
-        try {
-          if (category) {
-            await updateCategory({ id: category.id, request }).unwrap()
-            messageApi.success('Category updated.')
-          } else {
-            await createCategory(request).unwrap()
-            messageApi.success('Category added.')
-          }
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                `An error occurred while ${action} the category. Please try again.`,
-            )
-          }
-          return false
+        if (category) {
+          await updateCategory({ id: category.id, request }).unwrap()
+          messageApi.success('Category updated.')
+        } else {
+          await createCategory(request).unwrap()
+          messageApi.success('Category added.')
         }
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

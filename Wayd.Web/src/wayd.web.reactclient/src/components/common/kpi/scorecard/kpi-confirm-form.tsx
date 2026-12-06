@@ -2,7 +2,6 @@
 
 import { useMessage } from '@/src/components/contexts/messaging'
 import { useConfirmModal } from '@/src/hooks'
-import { toApiError } from '@/src/utils'
 import { Modal } from 'antd'
 import { ReactNode } from 'react'
 
@@ -16,15 +15,17 @@ export interface KpiConfirmFormProps {
   /** The change to make on OK; it throws on failure, as an unwrapped mutation does. */
   onConfirm: () => Promise<unknown>
   successMessage: string
+  /** The toast for a failure that is not a 400 or 409 with a `detail`. */
   failureMessage: string
   onFormComplete: () => void
   onFormCancel: () => void
 }
 
 /**
- * A confirmation for a KPI change that takes no input: closing, reopening or
- * removing a KPI, or removing a measurement. The server's reason is shown when
- * it refuses.
+ * A confirmation for a KPI or KPI category change that takes no input:
+ * closing, reopening or removing a KPI, removing a measurement, or
+ * activating, deactivating or deleting a category. A 400 or 409 shows the
+ * server's reason; any other failure shows `failureMessage`.
  */
 const KpiConfirmForm = ({
   title,
@@ -42,14 +43,9 @@ const KpiConfirmForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        await onConfirm()
-        messageApi.success(successMessage)
-        return true
-      } catch (error) {
-        messageApi.error(toApiError(error).detail ?? failureMessage)
-        return false
-      }
+      await onConfirm()
+      messageApi.success(successMessage)
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

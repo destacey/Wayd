@@ -193,19 +193,36 @@ const IntakeDeskDetailsPage = (props: { params: Promise<{ key: string }> }) => {
         return (
           <>
             <UnownedDeskAlert desk={desk} />
-            <IntakeRequestsGrid
-              requests={requestsQuery.data}
-              isLoading={requestsQuery.isLoading}
-              refetch={requestsQuery.refetch}
-              needByBases={needByBases}
-              persistStateKey="demand-management-desk-requests"
-              csvFileName={`desk-${desk.key}-requests`}
-              emptyMessage="No requests you can see on this desk"
-              rowSelection={canStartPoker ? rowSelection : undefined}
-              onRowSelectionChange={
-                canStartPoker ? setRowSelection : undefined
-              }
-            />
+            {/* Without this, a failed load reads as a desk with no requests. */}
+            {requestsQuery.error && !requestsQuery.isFetching ? (
+              <Result
+                status="error"
+                title="Failed to load the desk's requests"
+                subTitle="Something went wrong fetching the requests on this desk."
+                extra={
+                  <Button
+                    type="primary"
+                    onClick={() => requestsQuery.refetch()}
+                  >
+                    Retry
+                  </Button>
+                }
+              />
+            ) : (
+              <IntakeRequestsGrid
+                requests={requestsQuery.data}
+                isLoading={requestsQuery.isLoading}
+                refetch={requestsQuery.refetch}
+                needByBases={needByBases}
+                persistStateKey="demand-management-desk-requests"
+                csvFileName={`desk-${desk.key}-requests`}
+                emptyMessage="No requests you can see on this desk"
+                rowSelection={canStartPoker ? rowSelection : undefined}
+                onRowSelectionChange={
+                  canStartPoker ? setRowSelection : undefined
+                }
+              />
+            )}
           </>
         )
       case DeskSection.PokerSessions:

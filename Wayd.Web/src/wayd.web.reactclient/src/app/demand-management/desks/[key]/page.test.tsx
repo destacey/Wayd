@@ -93,6 +93,8 @@ let mockDeskQuery: {
   isFetching?: boolean
 } = {}
 const mockRefetch = vi.fn()
+let mockRequestsQuery: { error?: unknown; isFetching?: boolean } = {}
+const mockRefetchRequests = vi.fn()
 vi.mock('@/src/store/features/demand-management/demand-management-api', () => ({
   useGetIntakeDeskQuery: () => ({
     data: mockDesk,
@@ -106,7 +108,9 @@ vi.mock('@/src/store/features/demand-management/demand-management-api', () => ({
   useGetIntakeRequestsQuery: () => ({
     data: [],
     isLoading: false,
-    refetch: vi.fn(),
+    isFetching: false,
+    ...mockRequestsQuery,
+    refetch: mockRefetchRequests,
   }),
   useGetNeedByBasesQuery: () => ({ data: [] }),
   useGetIntakeChannelsQuery: () => ({ data: [] }),
@@ -152,6 +156,8 @@ describe('IntakeDeskDetailsPage', () => {
     mockPokerEnabled = false
     vi.mocked(notFound).mockClear()
     mockRefetch.mockClear()
+    mockRequestsQuery = {}
+    mockRefetchRequests.mockClear()
   })
 
   describe('poker sessions', () => {
@@ -360,6 +366,35 @@ describe('IntakeDeskDetailsPage', () => {
       // Assert
       expect(screen.getByText('Loading the desk')).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
+    })
+  })
+
+  describe("the desk's requests", () => {
+    it('offers a retry, rather than an empty list, when they fail to load', async () => {
+      // Arrange
+      mockRequestsQuery = { error: refused({ status: 500 }) }
+      await renderPage()
+
+      // Act
+      await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+      // Assert
+      expect(
+        screen.getByText("Failed to load the desk's requests"),
+      ).toBeInTheDocument()
+      expect(mockRefetchRequests).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows the list again while a retry runs', async () => {
+      // Arrange
+      mockRequestsQuery = { error: refused({ status: 500 }), isFetching: true }
+
+      // Act
+      await renderPage()
+
+      // Assert
+      expect(screen.getByTestId('requests-grid')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
     })
   })
 

@@ -1,6 +1,10 @@
 import { configureStore } from '@reduxjs/toolkit'
 import { apiSlice } from '../apiSlice'
 import { demandManagementApi } from './demand-management-api'
+import {
+  DiscussionChannelTypes,
+  discussionsApi,
+} from '../common/discussions-api'
 import { refused } from '@/src/services/api-response-error-test-utils'
 
 const getIntakeRequests = vi.fn()
@@ -24,6 +28,12 @@ const getChannels = vi.fn()
 const reorderChannels = vi.fn()
 const getTagCategories = vi.fn()
 const reorderTagCategories = vi.fn()
+const getDiscussion = vi.fn()
+
+vi.mock(import('@/src/services/api/discussions'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  discussionsGetDiscussion: (...args: unknown[]) => getDiscussion(...args),
+}))
 
 vi.mock(
   import('@/src/services/api/intake-requests'),
@@ -548,6 +558,80 @@ describe('demandManagementApi', () => {
       // Assert
       expect(changeEstimationScale).toHaveBeenCalledTimes(1)
       expect(getActivities).not.toHaveBeenCalled()
+      subscription.unsubscribe()
+    })
+  })
+
+  describe("a request's conversation", () => {
+    /** Subscribes to the request page's conversation, keyed by the request's id. */
+    const watchDiscussion = async (store: ReturnType<typeof createStore>) => {
+      getDiscussion.mockResolvedValue({})
+      const subscription = store.dispatch(
+        discussionsApi.endpoints.getDiscussion.initiate({
+          channelType: DiscussionChannelTypes.IntakeRequest,
+          ownerId: 'r-1',
+        }),
+      )
+      await subscription
+      getDiscussion.mockClear()
+      // Wrapped: returned bare, the async function would await the subscription itself.
+      return { subscription }
+    }
+
+    it.each([
+      [
+        'a change to the request, which the conversation shows between its messages',
+        (store: ReturnType<typeof createStore>) => {
+          withdraw.mockResolvedValue(null)
+          return store.dispatch(
+            demandManagementApi.endpoints.withdrawIntakeRequest.initiate({
+              requestId: 'r-1',
+            }),
+          )
+        },
+      ],
+      [
+        'a change across many requests that names none of them',
+        (store: ReturnType<typeof createStore>) => {
+          deleteFreeTag.mockResolvedValue(null)
+          return store.dispatch(
+            demandManagementApi.endpoints.deleteFreeIntakeRequestTag.initiate(
+              't-1',
+            ),
+          )
+        },
+      ],
+    ])('refetches after %s', async (_, act) => {
+      // Arrange
+      const store = createStore()
+      const { subscription } = await watchDiscussion(store)
+
+      // Act
+      await act(store)
+      await flush()
+
+      // Assert
+      expect(getDiscussion).toHaveBeenCalledTimes(1)
+      subscription.unsubscribe()
+    })
+
+    it('refetches nothing when the change is refused', async () => {
+      // Arrange
+      withdraw.mockRejectedValue(refused({ status: 400 }))
+      const store = createStore()
+      const { subscription } = await watchDiscussion(store)
+
+      // Act
+      await store.dispatch(
+        demandManagementApi.endpoints.withdrawIntakeRequest.initiate({
+          requestId: 'r-1',
+        }),
+      )
+      await flush()
+
+      // Assert
+      expect(withdraw).toHaveBeenCalledTimes(1)
+      expect(getDiscussion).not.toHaveBeenCalled()
       subscription.unsubscribe()
     })
   })

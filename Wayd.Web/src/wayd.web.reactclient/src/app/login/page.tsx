@@ -27,6 +27,31 @@ import {
 import { navigateWithFullReload } from '@/src/utils/window-utils'
 import { takeReturnUrl } from '@/src/utils/return-url'
 import { signInRateLimitMessage } from '@/src/services/request-failures'
+import {
+  apiErrorMessage,
+  formErrorFeedback,
+  toApiResponseError,
+} from '@/src/utils/problem-details'
+
+/**
+ * Why a password sign-in failed. A 401's detail is the server's one refusal
+ * for an unknown account, a wrong password, a lockout or an inactive account
+ * alike (or, once the password is known to be right, that a temporary password
+ * expired), so showing it never reveals whether an account exists. A 422 shows
+ * its own messages, since the form marks no fields; anything else, such as a
+ * 500 or a network failure, shows the page's own sentence.
+ */
+const localSignInErrorMessage = (error: unknown): string => {
+  const rateLimited = signInRateLimitMessage(error)
+  if (rateLimited) return rateLimited
+  const response = toApiResponseError(error)
+  if (response?.status === 401) {
+    return response.detail || 'Invalid email or password.'
+  }
+  return formErrorFeedback(error, 'Unable to sign in. Please try again.', {
+    fieldNames: [],
+  }).message
+}
 
 const pulseAnimation = `
 @keyframes pulse {
@@ -420,13 +445,8 @@ function LocalLoginTab() {
       // Loading the requested page as a document, not routing to it from '/',
       // also gives it its own response headers.
       navigateWithFullReload(takeReturnUrl() ?? '/')
-    } catch (err: any) {
-      const message =
-        signInRateLimitMessage(err) ||
-        err?.detail ||
-        err?.message ||
-        'Invalid email or password.'
-      setError(message)
+    } catch (error) {
+      setError(localSignInErrorMessage(error))
       setIsSubmitting(false)
     }
   }
@@ -600,11 +620,22 @@ export default function LoginPage() {
         storeAuth(tokenResponse)
         navigateWithFullReload(takeReturnUrl() ?? '/')
       } catch (error) {
-        console.error('[Login] OIDC sign-in failed:', error)
+        // A failed exchange was logged by apiFetch; only a failure before it,
+        // in the provider's callback, is not. Its message alone: the error
+        // can carry what the provider sent back.
+        if (!toApiResponseError(error)) {
+          console.warn(
+            '[Login] OIDC sign-in failed:',
+            error instanceof Error ? error.message : 'unknown error',
+          )
+        }
         clearChosenProvider()
         setExchangeError(
           signInRateLimitMessage(error) ??
-            'Unable to complete sign-in. Please try again.',
+            apiErrorMessage(
+              error,
+              'Unable to complete sign-in. Please try again.',
+            ),
         )
         setExchangeFailed(true)
       }

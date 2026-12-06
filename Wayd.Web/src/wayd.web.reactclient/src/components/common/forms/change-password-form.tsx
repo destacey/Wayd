@@ -5,7 +5,6 @@ import { useChangePasswordMutation } from '@/src/store/features/user-management/
 import { useMessage } from '@/src/components/contexts/messaging'
 import { useModalForm } from '@/src/hooks'
 import useAuth from '@/src/components/contexts/auth'
-import { toFormErrors, toApiError } from '@/src/utils'
 
 const { Item } = Form
 
@@ -33,35 +32,22 @@ const ChangePasswordForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<ChangePasswordFormValues>({
-      onSubmit: async (values: ChangePasswordFormValues, form) => {
-        try {
-          const response = await changePassword({
-            currentPassword: values.currentPassword,
-            newPassword: values.newPassword,
-          })
+      // A wrong current password is a 400 whose detail says so; a 422 marks
+      // the fields it names. The hook shows both.
+      onSubmit: async (values: ChangePasswordFormValues) => {
+        await changePassword({
+          currentPassword: values.currentPassword,
+          newPassword: values.newPassword,
+        }).unwrap()
 
-          if (response.error) {
-            throw response.error
-          }
-
-          messageApi.success('Password changed successfully. You will be logged out.')
-          // Log out after a brief delay so the user sees the success message
-          setTimeout(() => logout(), 1500)
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(apiError.detail ?? 'Failed to change password.')
-          }
-          return false
-        }
+        messageApi.success('Password changed successfully. You will be logged out.')
+        // Log out after a brief delay so the user sees the success message
+        setTimeout(() => logout(), 1500)
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
-      errorMessage: 'An unexpected error occurred while changing the password.',
+      errorMessage: 'Failed to change the password.',
     })
 
   return (

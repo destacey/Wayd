@@ -1,6 +1,10 @@
 import React from 'react'
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 import SubmitIntakeRequestPage from './page'
 
 const mockPush = vi.fn()
@@ -32,9 +36,18 @@ vi.mock('@/src/components/common', () => ({
   PageTitle: ({ title }: { title: string }) => <h1>{title}</h1>,
 }))
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: vi.fn(), success: vi.fn() }),
-}))
+const mockError = vi.fn()
+
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    useMessage: (() => ({
+      error: mockError,
+      success: vi.fn(),
+    })) as unknown as typeof import('@/src/components/contexts/messaging').useMessage,
+  }),
+)
 
 let mockEmployeeId: string | null = 'e-1'
 vi.mock('@/src/hooks', () => ({
@@ -107,6 +120,7 @@ describe('SubmitIntakeRequestPage', () => {
     mockChannels = [{ id: 'c-1', name: 'Security', order: 1, isActive: true }]
     mockCreate.mockReset()
     mockPush.mockReset()
+    mockError.mockClear()
   })
 
   it('says submitting needs a linked employee when the account has none', async () => {
@@ -385,10 +399,12 @@ describe('SubmitIntakeRequestPage', () => {
     mockDesks = [desk('d-1', 'IT', 'Laptops, access and software')]
     mockCreate.mockReturnValue({
       unwrap: () =>
-        Promise.reject({
-          status: 422,
-          errors: { Title: ['A request with this title is already open.'] },
-        }),
+        Promise.reject(
+          refused({
+            status: 422,
+            errors: { Title: ['A request with this title is already open.'] },
+          }),
+        ),
     })
     await renderPage()
     await userEvent.type(screen.getByLabelText('Title'), 'New laptop')
@@ -403,4 +419,87 @@ describe('SubmitIntakeRequestPage', () => {
     expect(mockCreate).toHaveBeenCalled()
     expect(screen.getByText('What are you asking for?')).toBeVisible()
   })
+
+  it('takes the requester to the need-by a 422 names', async () => {
+    // Arrange
+    mockDesks = [desk('d-1', 'IT', 'Laptops, access and software')]
+    mockCreate.mockReturnValue({
+      unwrap: () =>
+        Promise.reject(
+          refused({
+            status: 422,
+            errors: { 'NeedBy.Date': ['The need-by date has passed.'] },
+          }),
+        ),
+    })
+    await renderPage()
+    await userEvent.type(screen.getByLabelText('Title'), 'New laptop')
+    await userEvent.type(screen.getAllByLabelText('markdown')[0], 'Old one')
+    await userEvent.click(screen.getByLabelText('Where did this come from?'))
+    await userEvent.click(screen.getByTitle('Security'))
+
+    // Act
+    await submitThroughSteps()
+
+    // Assert
+    expect(screen.getByText('Why does it matter, and by when?')).toBeVisible()
+    expect(
+      await screen.findByText('The need-by date has passed.'),
+    ).toBeInTheDocument()
+    expect(mockError).toHaveBeenCalledWith(
+      'Correct the validation error(s) to continue.',
+    )
+  })
+
+  it('shows the messages of a 422 naming no field on the form', async () => {
+    // Arrange
+    mockDesks = [desk('d-1', 'IT', 'Laptops, access and software')]
+    mockCreate.mockReturnValue({
+      unwrap: () =>
+        Promise.reject(
+          refused({
+            status: 422,
+            errors: { DeskId: ['That desk has stopped taking requests.'] },
+          }),
+        ),
+    })
+    await renderPage()
+    await userEvent.type(screen.getByLabelText('Title'), 'New laptop')
+    await userEvent.type(screen.getAllByLabelText('markdown')[0], 'Old one')
+    await userEvent.click(screen.getByLabelText('Where did this come from?'))
+    await userEvent.click(screen.getByTitle('Security'))
+
+    // Act
+    await submitThroughSteps()
+
+    // Assert
+    expect(mockError).toHaveBeenCalledWith(
+      'That desk has stopped taking requests.',
+    )
+    expect(
+      screen.getByRole('heading', { name: 'Check and submit' }),
+    ).toBeVisible()
+  })
+
+  it.each(failedSubmits('Failed to submit the request.'))(
+    'stays on the check when the submit fails: %s',
+    async (_, error, shown) => {
+      // Arrange
+      mockDesks = [desk('d-1', 'IT', 'Laptops, access and software')]
+      mockCreate.mockReturnValue({ unwrap: () => Promise.reject(error) })
+      await renderPage()
+      await userEvent.type(screen.getByLabelText('Title'), 'New laptop')
+      await userEvent.type(screen.getAllByLabelText('markdown')[0], 'Old one')
+      await userEvent.click(screen.getByLabelText('Where did this come from?'))
+      await userEvent.click(screen.getByTitle('Security'))
+
+      // Act
+      await submitThroughSteps()
+
+      // Assert
+      expect(mockError).toHaveBeenCalledWith(shown)
+      expect(mockError).toHaveBeenCalledTimes(1)
+      expect(mockPush).not.toHaveBeenCalled()
+    },
+  )
 })

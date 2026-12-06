@@ -8,6 +8,7 @@ import {
   useGetIntakeRequestsQuery,
   useGetNeedByBasesQuery,
 } from '@/src/store/features/demand-management/demand-management-api'
+import { apiErrorMessage } from '@/src/utils'
 import { Alert, Button } from 'antd'
 import Link from 'next/link'
 import { FC, useEffect } from 'react'
@@ -31,8 +32,7 @@ const MyIntakeRequestsPage: FC = () => {
 
   useEffect(() => {
     if (error) {
-      console.error(error)
-      messageApi.error('Failed to load your requests.')
+      messageApi.error(apiErrorMessage(error, 'Failed to load your requests.'))
     }
   }, [error, messageApi])
 

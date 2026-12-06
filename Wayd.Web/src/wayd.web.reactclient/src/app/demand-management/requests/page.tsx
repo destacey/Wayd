@@ -15,6 +15,7 @@ import {
   useGetNeedByBasesQuery,
 } from '@/src/store/features/demand-management/demand-management-api'
 import BoardOutlined from '@/src/components/common/icons/board-outlined'
+import { apiErrorMessage } from '@/src/utils'
 import { MenuOutlined } from '@ant-design/icons'
 import { Button, ConfigProvider, Flex, Grid, Segmented, Skeleton } from 'antd'
 import Link from 'next/link'
@@ -118,8 +119,7 @@ const IntakeRequestsPage: FC = () => {
 
   useEffect(() => {
     if (error) {
-      console.error(error)
-      messageApi.error('Failed to load requests.')
+      messageApi.error(apiErrorMessage(error, 'Failed to load requests.'))
     }
   }, [error, messageApi])
 

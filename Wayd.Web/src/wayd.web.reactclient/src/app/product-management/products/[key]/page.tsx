@@ -107,7 +107,13 @@ const ProductDetailsPage = (props: { params: Promise<{ key: string }> }) => {
   const canViewReleases = hasPermissionClaim('Permissions.Releases.View')
   const canCreateRelease = hasPermissionClaim('Permissions.Releases.Create')
 
-  const { data: product, error, isLoading, refetch } = useGetProductQuery(key)
+  const {
+    data: product,
+    error,
+    isLoading,
+    isFetching,
+    refetch,
+  } = useGetProductQuery(key)
 
   useDocumentTitle(product ? `${product.name} - Product` : 'Product')
 
@@ -183,11 +189,12 @@ const ProductDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     return <ProductDetailsLoading />
   }
 
-  // Any other failure before the product has loaded — a 500, an expired
-  // session, a dropped connection — leaves loading finished with no product.
-  // Without this the skeleton below renders forever, explaining nothing and
-  // offering no way forward. A failed refetch keeps the product it has.
-  if (error && !product) {
+  // Any other failure — a 500, an expired session, a dropped connection —
+  // leaves no product to show. A failed refetch counts too: Manage Teams and
+  // Manage Tags save from the product they open on, so dialogs opened on the
+  // copy from before the failure would undo whatever the refetch was for.
+  if (error) {
+    if (isFetching) return <ProductDetailsLoading />
     return (
       <Result
         status="error"

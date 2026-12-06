@@ -220,7 +220,11 @@ let mockProductQuery: {
   data: typeof product | undefined
   error: unknown
   isLoading: boolean
+  isFetching?: boolean
 }
+
+// Stands in for the skeleton, so a test can tell it from rendering nothing.
+vi.mock('./loading', () => ({ default: () => <div>Loading the product</div> }))
 
 vi.mock('@/src/store/features/product-management/products-api', () => ({
   useGetProductQuery: () => ({ ...mockProductQuery, refetch: mockRefetch }),
@@ -531,8 +535,8 @@ describe('ProductDetailsPage', () => {
       await renderPage()
 
       // Assert
+      expect(screen.getByText('Loading the product')).toBeInTheDocument()
       expect(screen.queryByText('Failed to load the product')).toBeNull()
-      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
     })
 
     it('shows not found for a 404', async () => {
@@ -550,8 +554,9 @@ describe('ProductDetailsPage', () => {
       expect(notFound).toHaveBeenCalled()
     })
 
-    it('keeps showing the product when a refetch fails', async () => {
-      // Arrange
+    it('offers a retry, not the earlier copy, when a refetch fails', async () => {
+      // Arrange — Manage Teams and Manage Tags save from the product shown, so
+      // the copy from before the failure must not stay open to edit.
       mockProductQuery = {
         data: product,
         error: refused({ status: 500 }),
@@ -562,10 +567,29 @@ describe('ProductDetailsPage', () => {
       await renderPage()
 
       // Assert
+      expect(screen.getByText('Failed to load the product')).toBeInTheDocument()
       expect(
-        await screen.findByRole('heading', { name: /Storefront Web/ }),
-      ).toBeInTheDocument()
-      expect(screen.queryByText('Failed to load the product')).toBeNull()
+        screen.queryByRole('heading', { name: /Storefront Web/ }),
+      ).toBeNull()
+    })
+
+    it('shows the loading skeleton while retrying a failed refetch', async () => {
+      // Arrange
+      mockProductQuery = {
+        data: product,
+        error: refused({ status: 500 }),
+        isLoading: false,
+        isFetching: true,
+      }
+
+      // Act
+      await renderPage()
+
+      // Assert
+      expect(screen.getByText('Loading the product')).toBeInTheDocument()
+      expect(
+        screen.queryByRole('heading', { name: /Storefront Web/ }),
+      ).toBeNull()
     })
   })
 })

@@ -44,8 +44,14 @@ const ManageIncidentWorkItemsForm = ({
 
   const {
     data: existingWorkItemsData,
+    isFetching: existingWorkItemsQueryIsFetching,
     isError: existingWorkItemsQueryIsError,
   } = useGetIncidentWorkItemsQuery({ idOrKey, incidentId })
+  // Save sends the whole list built from these links, so only from a current copy of them.
+  const linksCurrent =
+    !!existingWorkItemsData &&
+    !existingWorkItemsQueryIsFetching &&
+    !existingWorkItemsQueryIsError
 
   const debounceSearchQuery = useDebounce(searchQuery, 500)
   const { data: searchResult, isFetching: isSearching } =
@@ -160,6 +166,7 @@ const ManageIncidentWorkItemsForm = ({
       width="80vw"
       onOk={() => void handleOk()}
       okText="Save"
+      okButtonProps={{ disabled: !linksCurrent }}
       confirmLoading={isSaving}
       onCancel={handleCancel}
       keyboard={false}

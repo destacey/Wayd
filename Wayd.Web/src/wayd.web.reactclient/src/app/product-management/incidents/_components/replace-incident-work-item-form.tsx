@@ -36,10 +36,19 @@ const ReplaceIncidentWorkItemForm = ({
   const [searchQuery, setSearchQuery] = useState('')
   const [replacementId, setReplacementId] = useState<string | null>(null)
 
-  const { data: existingWorkItemsData } = useGetIncidentWorkItemsQuery({
+  const {
+    data: existingWorkItemsData,
+    isFetching: existingWorkItemsQueryIsFetching,
+    isError: existingWorkItemsQueryIsError,
+  } = useGetIncidentWorkItemsQuery({
     idOrKey,
     incidentId,
   })
+  // Save sends the whole list built from these links, so only from a current copy of them.
+  const linksCurrent =
+    !!existingWorkItemsData &&
+    !existingWorkItemsQueryIsFetching &&
+    !existingWorkItemsQueryIsError
 
   const debouncedSearch = useDebounce(searchQuery, 500)
   const { data: searchResult, isFetching: isSearching } =
@@ -99,7 +108,7 @@ const ReplaceIncidentWorkItemForm = ({
       okText="Save"
       confirmLoading={isSaving}
       onCancel={handleCancel}
-      okButtonProps={{ disabled: !replacementId }}
+      okButtonProps={{ disabled: !replacementId || !linksCurrent }}
       keyboard={false}
       destroyOnHidden
     >

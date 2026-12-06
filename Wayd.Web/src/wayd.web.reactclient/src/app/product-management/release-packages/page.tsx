@@ -3,6 +3,7 @@
 import { PageTitle } from '@/src/components/common'
 import useAuth from '@/src/components/contexts/auth'
 import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 import { authorizePage, requireFeatureFlag } from '@/src/components/hoc'
 import { useDocumentTitle } from '@/src/hooks'
 import { useGetReleasePackagesQuery } from '@/src/store/features/product-management/release-packages-api'
@@ -27,8 +28,9 @@ const ReleasePackagesPage: FC = () => {
 
   useEffect(() => {
     if (error) {
-      console.error(error)
-      messageApi.error('Failed to load release packages.')
+      messageApi.error(
+        apiErrorMessage(error, 'Failed to load release packages.'),
+      )
     }
   }, [error, messageApi])
 

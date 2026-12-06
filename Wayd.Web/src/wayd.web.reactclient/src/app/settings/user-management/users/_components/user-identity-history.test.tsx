@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { UserIdentityDto } from '@/src/services/api/wayd.schemas'
 import UserIdentityHistory from './user-identity-history'
 import { asInstant } from '@/src/utils/instant'
@@ -121,5 +122,24 @@ describe('UserIdentityHistory', () => {
     expect(
       screen.getByText('Failed to load identity history.'),
     ).toBeInTheDocument()
+  })
+
+  it('retries a failed load', async () => {
+    // Arrange
+    const refetch = vi.fn()
+    mockHistoryQuery.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isFetching: false,
+      error: new Error('nope'),
+      refetch,
+    })
+    render(<UserIdentityHistory userId={USER_ID} />)
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    // Assert
+    expect(refetch).toHaveBeenCalledTimes(1)
   })
 })

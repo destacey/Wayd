@@ -6,4 +6,5 @@ export { default as ConvertToLocalAccountForm } from './convert-to-local-account
 export { default as StageProviderMigrationForm } from './stage-provider-migration-form'
 export { default as StageSignInTenantForm } from './stage-sign-in-tenant-form'
 export { default as useUserAccountActions } from './use-user-account-actions'
+export { default as UserAccountActionForm } from './user-account-action-form'
 export { default as UserIdentityHistory } from './user-identity-history'

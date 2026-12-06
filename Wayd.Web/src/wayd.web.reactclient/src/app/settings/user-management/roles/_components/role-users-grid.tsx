@@ -9,6 +9,7 @@ import { UserDetailsDto } from '@/src/services/api/wayd.schemas'
 import { useGetRoleUsersQuery } from '@/src/store/features/user-management/roles-api'
 import type { ColumnDef } from '@/src/components/common/wayd-grid-core'
 import { FC, useMemo } from 'react'
+import { Alert, Button } from 'antd'
 
 export interface RoleUsersGridProps {
   roleId: string
@@ -18,6 +19,8 @@ const RoleUsersGrid: FC<RoleUsersGridProps> = (props: RoleUsersGridProps) => {
   const {
     data: usersData,
     isLoading,
+    isFetching,
+    error,
     refetch,
   } = useGetRoleUsersQuery(props.roleId)
 
@@ -52,6 +55,22 @@ const RoleUsersGrid: FC<RoleUsersGridProps> = (props: RoleUsersGridProps) => {
 
   const refresh = async () => {
     refetch()
+  }
+
+  // An empty grid would read as a role nobody holds.
+  if (error) {
+    return (
+      <Alert
+        type="error"
+        showIcon
+        title="Failed to load the role's users."
+        action={
+          <Button size="small" loading={isFetching} onClick={() => refetch()}>
+            Retry
+          </Button>
+        }
+      />
+    )
   }
 
   return (

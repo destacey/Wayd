@@ -1,46 +1,88 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 import userEvent from '@testing-library/user-event'
 import ManageRoleUsersForm, {
   ManageRoleUsersFormProps,
 } from './manage-role-users-form'
 
-// Mock window.getComputedStyle for Ant Design Modal
-Object.defineProperty(window, 'getComputedStyle', {
-  value: () => ({
-    getPropertyValue: () => '',
-  }),
-})
-
-// Mock dependencies
 const mockMessageSuccess = vi.fn()
 const mockMessageError = vi.fn()
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({
-    success: mockMessageSuccess,
-    error: mockMessageError,
+// Only the toasts the form shows.
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMessage: () => ({
+        success: mockMessageSuccess,
+        error: mockMessageError,
+      }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/components/contexts/messaging'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/components/contexts/messaging')
+    >),
   }),
-}))
+)
 
 const mockHasPermissionClaim = vi.fn()
-vi.mock('@/src/components/contexts/auth', () => ({
-  default: () => ({
-    hasPermissionClaim: mockHasPermissionClaim,
-  }),
+// Only the permission check the hook makes; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...({
+    default: () => ({ hasPermissionClaim: mockHasPermissionClaim }),
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/components/contexts/auth'), unknown>
+  > as unknown as Partial<typeof import('@/src/components/contexts/auth')>),
 }))
 
 const mockManageRoleUsers = vi.fn()
 const mockUseGetUsersQuery = vi.fn()
 const mockUseManageRoleUsersMutation = vi.fn()
-vi.mock('@/src/store/features/user-management/users-api', () => ({
-  useGetUsersQuery: (...args: unknown[]) => mockUseGetUsersQuery(...args),
-  useManageRoleUsersMutation: () => mockUseManageRoleUsersMutation(),
-}))
+// Every user, and the change the dialog submits.
+vi.mock(
+  import('@/src/store/features/user-management/users-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useGetUsersQuery: (...args: unknown[]) => mockUseGetUsersQuery(...args),
+      useManageRoleUsersMutation: () => mockUseManageRoleUsersMutation(),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/user-management/users-api'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/user-management/users-api')
+    >),
+  }),
+)
 
 const mockUseGetRoleUsersQuery = vi.fn()
-vi.mock('@/src/store/features/user-management/roles-api', () => ({
-  useGetRoleUsersQuery: (...args: unknown[]) =>
-    mockUseGetRoleUsersQuery(...args),
-}))
+// The role's members as loaded.
+vi.mock(
+  import('@/src/store/features/user-management/roles-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useGetRoleUsersQuery: (...args: unknown[]) =>
+        mockUseGetRoleUsersQuery(...args),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/user-management/roles-api'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/user-management/roles-api')
+    >),
+  }),
+)
 
 // Test data
 const allUsers = [
@@ -99,11 +141,10 @@ describe('ManageRoleUsersForm', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockHasPermissionClaim.mockReturnValue(true)
-    mockManageRoleUsers.mockResolvedValue({})
-    mockUseManageRoleUsersMutation.mockReturnValue([
-      mockManageRoleUsers,
-      { isLoading: false },
-    ])
+    mockManageRoleUsers.mockReturnValue({
+      unwrap: () => Promise.resolve(null),
+    })
+    mockUseManageRoleUsersMutation.mockReturnValue([mockManageRoleUsers])
     mockUseGetUsersQuery.mockReturnValue({
       data: allUsers,
       isLoading: false,
@@ -275,224 +316,75 @@ describe('ManageRoleUsersForm', () => {
     expect(mockUseGetRoleUsersQuery).toHaveBeenCalledWith('role-42')
   })
 
-  it('calls manageRoleUsers with correct payload on save', async () => {
-    // Start with user-1 in role, then simulate Transfer onChange to add user-2
-    const user = userEvent.setup()
-
-    const { container } = render(<ManageRoleUsersForm {...defaultProps} />)
-
-    await waitFor(() => {
-      expect(screen.getByText('Manage Role Users')).toBeInTheDocument()
-    })
-
-    // Simulate the Transfer onChange by finding it and triggering the onChange
-    // The Transfer component calls onChange with the new target keys
-    // We need to find the Transfer and trigger its onChange callback
-    // Since Transfer is an Ant Design component, we'll test via the component's behavior
-
-    // Find and click on "John Smith" checkbox in the available list to select it
-    // Then click the move-right button
-    // Ant Design Transfer renders checkboxes for each item
-    const checkboxes = container.querySelectorAll(
-      '.ant-transfer-list:first-child .ant-checkbox-input',
-    )
-
-    // Select the checkbox for a user in the available list
-    if (checkboxes.length > 0) {
-      await user.click(checkboxes[0])
-
-      // Click the right arrow button to move selected items
-      const moveRightButton = container.querySelector(
-        '.ant-transfer-operation button:not([disabled])',
+  describe('saving', () => {
+    /** Moves John Smith into the role and saves. */
+    const addJohnAndSave = async () => {
+      await act(async () => render(<ManageRoleUsersForm {...defaultProps} />))
+      await userEvent.click(screen.getByText('John Smith'))
+      await userEvent.click(screen.getByRole('button', { name: 'right' }))
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Save Changes' }),
       )
-
-      if (moveRightButton) {
-        await user.click(moveRightButton)
-
-        // Now save
-        const saveButton = screen.getByRole('button', { name: 'Save Changes' })
-        if (!saveButton.hasAttribute('disabled')) {
-          await user.click(saveButton)
-
-          await waitFor(() => {
-            expect(mockManageRoleUsers).toHaveBeenCalledWith(
-              expect.objectContaining({
-                roleId: 'role-1',
-              }),
-            )
-          })
-        }
-      }
     }
-  })
 
-  it('shows success message and calls onFormComplete on successful save', async () => {
-    mockManageRoleUsers.mockResolvedValue({})
+    it('adds the users moved into the role and closes', async () => {
+      // Act
+      await addJohnAndSave()
 
-    // Render with no role users so we can add one
-    mockUseGetRoleUsersQuery.mockReturnValue({
-      data: [],
-      isLoading: false,
-      error: undefined,
-    })
-
-    const user = userEvent.setup()
-    const onFormComplete = vi.fn()
-
-    const { container } = render(
-      <ManageRoleUsersForm {...defaultProps} onFormComplete={onFormComplete} />,
-    )
-
-    await waitFor(() => {
-      expect(screen.getByText('Manage Role Users')).toBeInTheDocument()
-    })
-
-    // Select a user and move to target
-    const checkboxes = container.querySelectorAll(
-      '.ant-transfer-list:first-child .ant-checkbox-input',
-    )
-
-    if (checkboxes.length > 0) {
-      await user.click(checkboxes[0])
-
-      const moveRightButton = container.querySelector(
-        '.ant-transfer-operation button:not([disabled])',
+      // Assert
+      expect(mockManageRoleUsers).toHaveBeenCalledWith({
+        roleId: 'role-1',
+        userIdsToAdd: ['user-2'],
+        userIdsToRemove: [],
+      })
+      expect(mockMessageSuccess).toHaveBeenCalledWith(
+        'Successfully updated role users.',
       )
-
-      if (moveRightButton) {
-        await user.click(moveRightButton)
-
-        const saveButton = screen.getByRole('button', { name: 'Save Changes' })
-        await user.click(saveButton)
-
-        await waitFor(() => {
-          expect(mockMessageSuccess).toHaveBeenCalledWith(
-            'Successfully updated role users.',
-          )
-          expect(onFormComplete).toHaveBeenCalled()
-        })
-      }
-    }
-  })
-
-  it('shows validation error message on 422 response', async () => {
-    mockManageRoleUsers.mockResolvedValue({
-      error: { status: 422, errors: { field: ['error'] } },
+      expect(defaultProps.onFormComplete).toHaveBeenCalledTimes(1)
     })
 
-    mockUseGetRoleUsersQuery.mockReturnValue({
-      data: [],
-      isLoading: false,
-      error: undefined,
+    it.each([
+      [
+        "a 422 shows the dialog's message",
+        refused({ status: 422, errors: { UserIdsToAdd: ['Unknown user.'] } }),
+        'An error occurred while updating role users. Please try again.',
+      ],
+      ...failedSubmits(
+        'An error occurred while updating role users. Please try again.',
+      ),
+    ])('%s and stays open', async (_, error, toast) => {
+      // Arrange
+      mockManageRoleUsers.mockReturnValue({
+        unwrap: () => Promise.reject(error),
+      })
+
+      // Act
+      await addJohnAndSave()
+
+      // Assert
+      expect(mockMessageError).toHaveBeenCalledTimes(1)
+      expect(mockMessageError).toHaveBeenCalledWith(toast)
+      expect(defaultProps.onFormComplete).not.toHaveBeenCalled()
     })
 
-    const user = userEvent.setup()
-    const { container } = render(<ManageRoleUsersForm {...defaultProps} />)
+    it("holds Save Changes while the role's members reload", async () => {
+      // Arrange — the changes are worked out against the members as loaded.
+      mockUseGetRoleUsersQuery.mockReturnValue({
+        data: roleUsers,
+        isLoading: false,
+        isFetching: true,
+        error: undefined,
+      })
+      await act(async () => render(<ManageRoleUsersForm {...defaultProps} />))
 
-    await waitFor(() => {
-      expect(screen.getByText('Manage Role Users')).toBeInTheDocument()
-    })
+      // Act
+      await userEvent.click(screen.getByText('John Smith'))
+      await userEvent.click(screen.getByRole('button', { name: 'right' }))
 
-    const checkboxes = container.querySelectorAll(
-      '.ant-transfer-list:first-child .ant-checkbox-input',
-    )
-
-    if (checkboxes.length > 0) {
-      await user.click(checkboxes[0])
-
-      const moveRightButton = container.querySelector(
-        '.ant-transfer-operation button:not([disabled])',
-      )
-
-      if (moveRightButton) {
-        await user.click(moveRightButton)
-
-        const saveButton = screen.getByRole('button', { name: 'Save Changes' })
-        await user.click(saveButton)
-
-        await waitFor(() => {
-          expect(mockMessageError).toHaveBeenCalledWith(
-            'Correct the validation error(s) to continue.',
-          )
-        })
-      }
-    }
-  })
-
-  it('shows generic error message on non-422 error', async () => {
-    mockManageRoleUsers.mockResolvedValue({
-      error: {
-        status: 400,
-        detail:
-          'Wayd must keep at least one active user who holds every permission.',
-      },
-    })
-
-    mockUseGetRoleUsersQuery.mockReturnValue({
-      data: [],
-      isLoading: false,
-      error: undefined,
-    })
-
-    const user = userEvent.setup()
-    const { container } = render(<ManageRoleUsersForm {...defaultProps} />)
-
-    await waitFor(() => {
-      expect(screen.getByText('Manage Role Users')).toBeInTheDocument()
-    })
-
-    const checkboxes = container.querySelectorAll(
-      '.ant-transfer-list:first-child .ant-checkbox-input',
-    )
-
-    if (checkboxes.length > 0) {
-      await user.click(checkboxes[0])
-
-      const moveRightButton = container.querySelector(
-        '.ant-transfer-operation button:not([disabled])',
-      )
-
-      if (moveRightButton) {
-        await user.click(moveRightButton)
-
-        const saveButton = screen.getByRole('button', { name: 'Save Changes' })
-        await user.click(saveButton)
-
-        await waitFor(() => {
-          expect(mockMessageError).toHaveBeenCalledWith(
-            'Wayd must keep at least one active user who holds every permission.',
-          )
-        })
-      }
-    }
-  })
-
-  it('renders with loading state when data is loading', async () => {
-    mockUseGetUsersQuery.mockReturnValue({
-      data: undefined,
-      isLoading: true,
-      error: undefined,
-    })
-    mockUseGetRoleUsersQuery.mockReturnValue({
-      data: undefined,
-      isLoading: true,
-      error: undefined,
-    })
-
-    render(<ManageRoleUsersForm {...defaultProps} />)
-
-    await waitFor(() => {
-      // Modal renders via portal to document.body
-      const spinner = document.querySelector('.ant-spin-spinning')
-      expect(spinner).toBeInTheDocument()
-    })
-  })
-
-  it('renders modal when component is mounted with permission', async () => {
-    render(<ManageRoleUsersForm {...defaultProps} />)
-
-    await waitFor(() => {
-      expect(screen.getByText('Manage Role Users')).toBeInTheDocument()
+      // Assert
+      expect(
+        screen.getByRole('button', { name: 'Save Changes' }),
+      ).toBeDisabled()
     })
   })
 })

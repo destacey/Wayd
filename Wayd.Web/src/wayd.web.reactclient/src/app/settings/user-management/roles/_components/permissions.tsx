@@ -6,6 +6,7 @@ import useTheme from '@/src/components/contexts/theme'
 import { useGetPermissionsQuery } from '@/src/store/features/user-management/permissions-api'
 import { useUpdatePermissionsMutation } from '@/src/store/features/user-management/roles-api'
 import {
+  Alert,
   Button,
   Collapse,
   Divider,
@@ -21,6 +22,7 @@ import {
 import { SearchOutlined } from '@ant-design/icons'
 import { useEffect, useState } from 'react'
 import { RoleDto } from '@/src/services/api/wayd.schemas'
+import { apiErrorMessage } from '@/src/utils'
 
 const { Title } = Typography
 
@@ -28,6 +30,11 @@ interface PermissionsProps {
   role: RoleDto
   permissions: string[]
   isSystemRole: boolean
+  /**
+   * Whether the role is reloading. A save sends the whole list, so neither
+   * editing nor saving starts from a copy a reload is about to replace.
+   */
+  isReloading?: boolean
 }
 
 interface PermissionItem {
@@ -61,7 +68,13 @@ const Permissions = (props: PermissionsProps) => {
   const canUpdate =
     hasPermissionClaim('Permissions.Roles.Manage') && !props.isSystemRole
 
-  const { data: permissionsData, isLoading } = useGetPermissionsQuery()
+  const {
+    data: permissionsData,
+    isLoading,
+    isFetching: permissionsFetching,
+    error: permissionsError,
+    refetch: refetchPermissions,
+  } = useGetPermissionsQuery()
 
   const [updatePermissions] = useUpdatePermissionsMutation()
 
@@ -292,12 +305,12 @@ const Permissions = (props: PermissionsProps) => {
       await updatePermissions({
         roleId: props.role.id,
         permissions: permissions,
-      })
+      }).unwrap()
 
       messageApi.success('Permissions saved successfully')
       setIsEditMode(false)
     } catch (error) {
-      messageApi.error('Failed to save permissions')
+      messageApi.error(apiErrorMessage(error, 'Failed to save permissions'))
     } finally {
       setIsSaving(false)
     }
@@ -309,6 +322,27 @@ const Permissions = (props: PermissionsProps) => {
   }
 
   if (isLoading) return <Spin size="small" />
+
+  // Without the catalogue no permission shows, which would read as a role
+  // granting nothing.
+  if (permissionsError) {
+    return (
+      <Alert
+        type="error"
+        showIcon
+        title="Failed to load the permissions."
+        action={
+          <Button
+            size="small"
+            loading={permissionsFetching}
+            onClick={() => refetchPermissions()}
+          >
+            Retry
+          </Button>
+        }
+      />
+    )
+  }
 
   const buildCollapseItems = (groups: PermissionGroup[]) =>
     groups.map((group) => {
@@ -428,7 +462,7 @@ const Permissions = (props: PermissionsProps) => {
                 type="primary"
                 loading={isSaving}
                 onClick={handleSave}
-                disabled={!isDirty}
+                disabled={!isDirty || props.isReloading}
               >
                 Save Permissions
               </Button>
@@ -441,6 +475,7 @@ const Permissions = (props: PermissionsProps) => {
               {canUpdate && (
                 <Button
                   type="default"
+                  disabled={props.isReloading}
                   onClick={() => {
                     setPermissions(sourcePermissions)
                     setIsEditMode(true)

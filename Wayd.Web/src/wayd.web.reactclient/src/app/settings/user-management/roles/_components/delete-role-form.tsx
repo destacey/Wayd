@@ -33,23 +33,9 @@ const DeleteRoleForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const response = await deleteRoleMutation(role.id)
-
-        if (response.error) {
-          throw response.error
-        }
-
-        messageApi.success('Successfully deleted Role.')
-        return true
-      } catch (error: any) {
-        if (error.status === 409 && error.detail) {
-          messageApi.error(error.detail)
-        } else {
-          messageApi.error(error?.messages?.join() ?? 'Failed to delete role')
-        }
-        return false
-      }
+      await deleteRoleMutation(role.id).unwrap()
+      messageApi.success('Successfully deleted Role.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

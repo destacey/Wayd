@@ -67,6 +67,8 @@ User accounts control access to Wayd. Each user has:
 
 Local users created by an administrator have a **Must Change Password** flag that requires them to set a new password on first login.
 
+**Activate**, **Deactivate**, **Unlock** and the two **Cancel Pending … Migration** actions ask you to confirm first, and a refused action leaves the dialog open with the reason. **Manage Roles** holds its dialog while the user's roles reload, and closes it if they can't be loaded, so it never saves over roles you didn't see. If a user's page or its identity history can't be loaded, the page says so and offers **Retry**.
+
 A user's detail page carries an **Activity** section: the changes made to the account — its details, roles, lockouts, password changes and identity-provider moves — together with the history of every personal access token the user owns: each token created, renamed, given a new expiration, revoked or deleted, and by whom. A token entry names the token it was raised on. See [Activity Log](../activity-log.mdx).
 
 #### Creating users
@@ -194,6 +196,8 @@ Managing roles, from **Settings → Access → Roles**:
 
 - **The seeded Admin role holds every permission and cannot be edited, deleted, or have its permissions changed.** A permission added to Wayd is granted to it automatically on startup.
 - **A role in use can't be deleted** — not while users hold it, and not while it is an identity provider's default role.
+- **Copying permissions happens after the role is created.** If the copy fails, the role still exists without them and Wayd says so; set its permissions on the role's page. **Create** waits until the role to copy from has loaded.
+- **Manage Permissions** and **Save Permissions** wait while the role reloads, and **Manage Users** saves only once the role's users have reloaded. A failed **Save Permissions** keeps your changes on screen with the reason. If the role, its permissions or its users can't be loaded, Wayd says so and offers **Retry**.
 - Viewing roles and what they grant needs `Permissions.Roles.View`; creating, editing and deleting them, and choosing their permissions, needs `Permissions.Roles.Manage`, which is privileged. Changing who holds a role needs `Permissions.UserRoles.Update`, and `Permissions.PrivilegedUsers.Manage` as well for a role that grants a privileged permission.
 
 #### A baseline role for everyone

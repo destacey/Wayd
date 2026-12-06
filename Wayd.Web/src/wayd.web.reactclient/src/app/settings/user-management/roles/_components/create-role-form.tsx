@@ -1,12 +1,9 @@
 'use client'
 
 import { Form, Input, Modal, Select } from 'antd'
-import { useState } from 'react'
-import { toFormErrors } from '@/src/utils'
-import {
-  RoleListDto,
-  UpdateRolePermissionsRequest,
-} from '@/src/services/api/wayd.schemas'
+import { useRef, useState } from 'react'
+import { apiErrorMessage } from '@/src/utils'
+import { RoleListDto } from '@/src/services/api/wayd.schemas'
 import {
   useGetRoleQuery,
   useUpdatePermissionsMutation,
@@ -39,56 +36,47 @@ const CreateRoleForm = ({
   >(null)
   const messageApi = useMessage()
 
-  const { data: roleData } = useGetRoleQuery(roleIdToCopyPermissions!, {
-    skip: !roleIdToCopyPermissions,
-  })
+  const { data: roleData, isFetching: roleToCopyFetching } = useGetRoleQuery(
+    roleIdToCopyPermissions!,
+    { skip: !roleIdToCopyPermissions },
+  )
+  // Until the chosen role's permissions arrive there is nothing to copy.
+  const awaitingPermissionsToCopy =
+    !!roleIdToCopyPermissions && (roleToCopyFetching || !roleData)
+  const createdRoleId = useRef<string | null>(null)
 
   const [upsertRole] = useUpsertRoleMutation()
   const [updatePermissions] = useUpdatePermissionsMutation()
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<CreateRoleFormValues>({
-      onSubmit: async (values: CreateRoleFormValues, form) => {
+      onSubmit: async (values: CreateRoleFormValues) => {
+        const id = await upsertRole({
+          name: values.name,
+          description: values.description,
+        }).unwrap()
+        createdRoleId.current = id
+
+        if (roleIdToCopyPermissions && roleData?.permissions) {
           try {
-            const response = await upsertRole({
-              name: values.name,
-              description: values.description,
-            })
-
-          if (response.error) {
-            throw response.error
-          }
-
-          if (roleIdToCopyPermissions && roleData?.permissions) {
-            const request: UpdateRolePermissionsRequest = {
-              roleId: response.data!,
-              permissions: roleData.permissions!,
-            }
-            const updatePermissionsResponse = await updatePermissions(request)
-            if (response.error) {
-              console.error(
-                `Role created but an error was thrown while saving the permissions. Error: ${updatePermissionsResponse.error}`,
-              )
-            }
-          }
-
-          messageApi.success('Successfully created Role.')
-          onFormCreate(response.data!)
-          return false // Don't call onComplete — we already called onFormCreate
-        } catch (error: any) {
-          if (error.status === 422 && error.errors) {
-            const formErrors = toFormErrors(error.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              'An unexpected error occurred while creating the role.',
+            await updatePermissions({
+              roleId: id,
+              permissions: roleData.permissions,
+            }).unwrap()
+          } catch (error) {
+            // The role exists, so the dialog closes on it rather than offer
+            // a second submit that would create another.
+            messageApi.warning(
+              `Created the role, but its permissions were not copied. ${apiErrorMessage(error, 'Set them on the role.')}`,
             )
+            return true
           }
-          return false
         }
+
+        messageApi.success('Successfully created Role.')
+        return true
       },
-      onComplete: () => {}, // handled in onSubmit via onFormCreate(id)
+      onComplete: () => onFormCreate(createdRoleId.current!),
       onCancel: onFormCancel,
       errorMessage: 'An unexpected error occurred while creating the role.',
       permission: 'Permissions.Roles.Manage',
@@ -99,7 +87,7 @@ const CreateRoleForm = ({
       title="Create Role"
       open={isOpen}
       onOk={handleOk}
-      okButtonProps={{ disabled: !isValid }}
+      okButtonProps={{ disabled: !isValid || awaitingPermissionsToCopy }}
       okText="Create"
       confirmLoading={isSaving}
       onCancel={handleCancel}

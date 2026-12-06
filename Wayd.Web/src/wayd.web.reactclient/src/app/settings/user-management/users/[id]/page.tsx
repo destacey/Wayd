@@ -4,13 +4,10 @@ import { InactiveTag, PageActions } from '@/src/components/common'
 import { personInitials } from '@/src/components/common/record-initials'
 import { RecordLayout, RecordSection } from '@/src/components/common/record'
 import useAuth from '@/src/components/contexts/auth'
-import { useMessage } from '@/src/components/contexts/messaging'
 import { authorizePage } from '@/src/components/hoc'
 import { useDocumentTitle } from '@/src/hooks'
 import { useGetAuthProvidersQuery } from '@/src/store/features/common/auth-providers-api'
 import {
-  useCancelProviderMigrationMutation,
-  useCancelTenantMigrationMutation,
   useGetUserActivitiesQuery,
   useGetUserQuery,
   useLazyGetUserActivitiesQuery,
@@ -22,10 +19,11 @@ import {
   ActivityLogTimeline,
   useActivityLog,
 } from '@/src/components/common/activities'
-import { App, Space } from 'antd'
+import { Button, Result, Space } from 'antd'
 import type { ItemType } from 'antd/es/menu/interface'
 import { notFound, useSearchParams } from 'next/navigation'
-import { use, useEffect, useState } from 'react'
+import { use, useState } from 'react'
+import { toApiResponseError } from '@/src/utils'
 import {
   ConvertToLocalAccountForm,
   EditUserForm,
@@ -33,6 +31,7 @@ import {
   ResetPasswordForm,
   StageProviderMigrationForm,
   StageSignInTenantForm,
+  UserAccountActionForm,
   useUserAccountActions,
 } from '../_components'
 import UserDetailsLoading from './loading'
@@ -61,8 +60,19 @@ const UserDetailsPage = (props: { params: Promise<{ id: string }> }) => {
   const canUpdateUser = hasPermissionClaim('Permissions.Users.Update')
   const canUpdateUserRoles = hasPermissionClaim('Permissions.UserRoles.Update')
 
-  const { getAccountActionMenuItems } = useUserAccountActions()
-  const { data: user, isLoading, error } = useGetUserQuery(id)
+  const {
+    getAccountActionMenuItems,
+    pendingAction,
+    chooseAccountAction,
+    closeAccountAction,
+  } = useUserAccountActions()
+  const {
+    data: user,
+    isLoading,
+    isFetching,
+    error,
+    refetch,
+  } = useGetUserQuery(id)
 
   const searchParams = useSearchParams()
   const activeSection = searchParams.get('section') ?? UserSections.Overview
@@ -85,12 +95,8 @@ const UserDetailsPage = (props: { params: Promise<{ id: string }> }) => {
     fetchPage: fetchActivityLogPage,
     exportFilename: `user-${user?.userName ?? id}-activity`,
   })
-  const [cancelTenantMigration] = useCancelTenantMigrationMutation()
-  const [cancelProviderMigration] = useCancelProviderMigrationMutation()
   const { data: authProviders } = useGetAuthProvidersQuery()
   const oidcProviders = authProviders?.oidc ?? []
-  const { modal } = App.useApp()
-  const messageApi = useMessage()
   // Whether a staged link has expired is judged against when the page opened;
   // a link that lapses while it is open reads as pending until it reloads.
   const [now] = useState(() => Date.now())
@@ -112,10 +118,6 @@ const UserDetailsPage = (props: { params: Promise<{ id: string }> }) => {
 
   const fullName = user ? `${user.firstName} ${user.lastName}` : ''
   useDocumentTitle(user ? `${fullName} - User Details` : 'User Details')
-
-  useEffect(() => {
-    error && console.error(error)
-  }, [error])
 
   const actionsMenuItems: ItemType[] = (() => {
     if (!user) return []
@@ -167,29 +169,12 @@ const UserDetailsPage = (props: { params: Promise<{ id: string }> }) => {
       secondaryItems.push({
         key: 'cancel-migration',
         label: 'Cancel Pending Migration',
-        onClick: () => {
-          modal.confirm({
-            title: 'Cancel Pending Migration',
-            content: `Cancel the pending tenant migration for ${fullName}?`,
-            okText: 'Cancel Migration',
-            okButtonProps: { danger: true },
-            cancelText: 'Keep Pending',
-            onOk: async () => {
-              try {
-                const result = await cancelTenantMigration(user.id)
-                if ('error' in result) {
-                  throw result.error
-                }
-                messageApi.success('Pending migration canceled.')
-              } catch (err: any) {
-                messageApi.error(
-                  err?.data?.detail ??
-                    'Failed to cancel the pending migration.',
-                )
-              }
-            },
-          })
-        },
+        onClick: () =>
+          chooseAccountAction({
+            action: 'cancel-tenant-migration',
+            userId: user.id,
+            userName: fullName,
+          }),
       })
     }
     if (canUpdateUser && canChangeProvider) {
@@ -204,29 +189,12 @@ const UserDetailsPage = (props: { params: Promise<{ id: string }> }) => {
         secondaryItems.push({
           key: 'cancel-provider-migration',
           label: 'Cancel Pending Provider Migration',
-          onClick: () => {
-            modal.confirm({
-              title: 'Cancel Pending Provider Migration',
-              content: `Cancel the pending provider migration for ${fullName}?`,
-              okText: 'Cancel Migration',
-              okButtonProps: { danger: true },
-              cancelText: 'Keep Pending',
-              onOk: async () => {
-                try {
-                  const result = await cancelProviderMigration(user.id)
-                  if ('error' in result) {
-                    throw result.error
-                  }
-                  messageApi.success('Pending provider migration canceled.')
-                } catch (err: any) {
-                  messageApi.error(
-                    err?.data?.detail ??
-                      'Failed to cancel the pending provider migration.',
-                  )
-                }
-              },
-            })
-          },
+          onClick: () =>
+            chooseAccountAction({
+              action: 'cancel-provider-migration',
+              userId: user.id,
+              userName: fullName,
+            }),
         })
       }
     }
@@ -260,12 +228,36 @@ const UserDetailsPage = (props: { params: Promise<{ id: string }> }) => {
     { id: UserSections.Activities, label: 'Activity' },
   ]
 
+  if (toApiResponseError(error)?.status === 404) {
+    return notFound()
+  }
+
+  // Checked before the error: a Retry keeps the error until it settles, and
+  // the skeleton is what shows it is under way.
   if (isLoading) {
     return <UserDetailsLoading />
   }
 
+  // A failed refetch counts too, so the page never offers its dialogs on the
+  // copy from before the failure.
+  if (error) {
+    if (isFetching) return <UserDetailsLoading />
+    return (
+      <Result
+        status="error"
+        title="Failed to load the user"
+        subTitle="Something went wrong fetching this user."
+        extra={
+          <Button type="primary" onClick={() => refetch()}>
+            Retry
+          </Button>
+        }
+      />
+    )
+  }
+
   if (!user) {
-    return notFound()
+    return <UserDetailsLoading />
   }
 
   // A staged migration is a state of the account, so it reads in the identity
@@ -386,6 +378,13 @@ const UserDetailsPage = (props: { params: Promise<{ id: string }> }) => {
           userName={fullName}
           onFormComplete={() => setDialog(null)}
           onFormCancel={() => setDialog(null)}
+        />
+      )}
+      {pendingAction && (
+        <UserAccountActionForm
+          {...pendingAction}
+          onFormComplete={closeAccountAction}
+          onFormCancel={closeAccountAction}
         />
       )}
     </>

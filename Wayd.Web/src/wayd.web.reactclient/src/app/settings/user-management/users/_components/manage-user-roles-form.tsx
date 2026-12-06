@@ -9,7 +9,6 @@ import { Modal, Spin, Transfer, TransferProps } from 'antd'
 import { useEffect, useState } from 'react'
 import type { Key } from 'react'
 import { useConfirmModal } from '@/src/hooks'
-import { isApiError, type ApiError } from '@/src/utils'
 
 export interface ManageUserRolesFormProps {
   userId: string
@@ -36,7 +35,7 @@ const ManageUserRolesForm: React.FC<ManageUserRolesFormProps> = ({
 
   const {
     data: userRolesData,
-    isLoading: userRolesLoading,
+    isFetching: userRolesFetching,
     error: userRolesError,
   } = useGetUserRolesQuery({
     id: userId,
@@ -48,28 +47,12 @@ const ManageUserRolesForm: React.FC<ManageUserRolesFormProps> = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const response = await manageUserRoles({
-          userId: userId,
-          roleNames: targetKeys,
-        })
-        if (response.error) {
-          throw response.error
-        }
-        messageApi.success('Successfully updated user roles.')
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        if (apiError.status === 422 && apiError.errors) {
-          messageApi.error('Correct the validation error(s) to continue.')
-        } else {
-          messageApi.error(
-            apiError.detail ??
-              'An error occurred while updating the user roles. Please try again.',
-          )
-        }
-        return false
-      }
+      await manageUserRoles({
+        userId: userId,
+        roleNames: targetKeys,
+      }).unwrap()
+      messageApi.success('Successfully updated user roles.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,
@@ -103,6 +86,8 @@ const ManageUserRolesForm: React.FC<ManageUserRolesFormProps> = ({
     }
   }
 
+  // A failed reload closes the dialog rather than leave the earlier list to
+  // save over whatever the reload was for.
   useEffect(() => {
     if (userRolesError) {
       messageApi.error('Failed to load user roles.')
@@ -134,12 +119,14 @@ const ManageUserRolesForm: React.FC<ManageUserRolesFormProps> = ({
       open={isOpen}
       onOk={handleOk}
       okText="Save"
+      // Saving sends the whole list, so not one seeded from a stale copy.
+      okButtonProps={{ disabled: userRolesFetching || !userRolesData }}
       confirmLoading={isSaving}
       onCancel={handleCancel}
       keyboard={false}
       destroyOnHidden
     >
-      <Spin spinning={userRolesLoading} size="large">
+      <Spin spinning={userRolesFetching} size="large">
         <Transfer
           dataSource={roles || []}
           targetKeys={targetKeys}

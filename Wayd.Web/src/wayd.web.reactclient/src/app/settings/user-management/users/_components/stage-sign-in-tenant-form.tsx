@@ -1,7 +1,6 @@
 'use client'
 
 import { Alert, Form, Modal, Select, Typography } from 'antd'
-import { toFormErrors } from '@/src/utils'
 import {
   useGetEntraTenantIdsQuery,
   useStageSignInTenantMutation,
@@ -41,34 +40,15 @@ const StageSignInTenantForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<StageSignInTenantFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          const response = await stageSignInTenant({
-            userId,
-            tenantId: mustChoose ? values.tenantId : undefined,
-          })
-
-          if (response.error) {
-            throw response.error
-          }
-
-          messageApi.success(
-            'Sign-in tenant set. Their next sign-in from it links the account.',
-          )
-          return true
-        } catch (error: any) {
-          if (error.status === 422 && error.errors) {
-            form.setFields(toFormErrors(error.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              error.data?.detail ??
-                error.detail ??
-                'An unexpected error occurred while setting the sign-in tenant.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values) => {
+        await stageSignInTenant({
+          userId,
+          tenantId: mustChoose ? values.tenantId : undefined,
+        }).unwrap()
+        messageApi.success(
+          'Sign-in tenant set. Their next sign-in from it links the account.',
+        )
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

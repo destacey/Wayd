@@ -1,45 +1,69 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 import StageSignInTenantForm from './stage-sign-in-tenant-form'
-import type { UseModalFormOptions } from '@/src/hooks'
 
-// Mock window.getComputedStyle for Ant Design Modal
-Object.defineProperty(window, 'getComputedStyle', {
-  value: () => ({
-    getPropertyValue: () => '',
+const mockError = vi.fn()
+
+// Only the toasts the form shows.
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMessage: () => ({ success: vi.fn(), error: mockError }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/components/contexts/messaging'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/components/contexts/messaging')
+    >),
   }),
-})
+)
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ success: vi.fn(), error: vi.fn() }),
+// Only the permission check the hook makes; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...({
+    default: () => ({ hasPermissionClaim: () => true }),
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/components/contexts/auth'), unknown>
+  > as unknown as Partial<typeof import('@/src/components/contexts/auth')>),
 }))
 
-vi.mock('@/src/components/contexts/auth', () => ({
-  default: () => ({ hasPermissionClaim: () => true }),
-}))
-
-// isValid is set from an async validation this test setup never delivers; the submit
-// itself still runs the real validateFields and onSubmit.
-vi.mock(import('@/src/hooks'), async (importOriginal) => {
-  const actual = await importOriginal()
-  return {
-    ...actual,
-    useModalForm: <TValues,>(options: UseModalFormOptions<TValues>) => ({
-      ...actual.useModalForm(options),
-      isValid: true,
-    }),
-  }
-})
+// The real useModalForm, reporting the form valid because jsdom never refires useWatch.
+vi.mock(import('@/src/hooks'), async (importOriginal) =>
+  (await import('@/src/hooks/use-modal-form-test-utils')).alwaysValidModalForm(
+    importOriginal,
+  ),
+)
 
 const mockStageSignInTenant = vi.fn()
 const mockUseGetEntraTenantIdsQuery = vi.fn()
-vi.mock('@/src/store/features/user-management/users-api', () => ({
-  useStageSignInTenantMutation: () => [
-    mockStageSignInTenant,
-    { isLoading: false },
-  ],
-  useGetEntraTenantIdsQuery: () => mockUseGetEntraTenantIdsQuery(),
-}))
+const onFormComplete = vi.fn()
+// The change the form submits and the tenants it offers.
+vi.mock(
+  import('@/src/store/features/user-management/users-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useStageSignInTenantMutation: () => [mockStageSignInTenant],
+      useGetEntraTenantIdsQuery: () => mockUseGetEntraTenantIdsQuery(),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/user-management/users-api'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/user-management/users-api')
+    >),
+  }),
+)
 
 const renderForm = (currentTenantId?: string) =>
   render(
@@ -47,7 +71,7 @@ const renderForm = (currentTenantId?: string) =>
       userId="user-1"
       userName="Morgan Lee"
       currentTenantId={currentTenantId}
-      onFormComplete={vi.fn()}
+      onFormComplete={onFormComplete}
       onFormCancel={vi.fn()}
     />,
   )
@@ -61,7 +85,9 @@ const arrangeTenants = (tenantIds: string[]) =>
 describe('StageSignInTenantForm', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mockStageSignInTenant.mockResolvedValue({ data: undefined })
+    mockStageSignInTenant.mockReturnValue({
+      unwrap: () => Promise.resolve(null),
+    })
   })
 
   it('stages the only allowed tenant without asking for one', async () => {
@@ -142,5 +168,50 @@ describe('StageSignInTenantForm', () => {
       await screen.findByText(/Microsoft Entra ID isn't configured/),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Set Tenant' })).toBeDisabled()
+  })
+
+  it('marks the tenant a 422 names and stays open', async () => {
+    // Arrange
+    arrangeTenants(['tenant-a', 'tenant-b'])
+    mockStageSignInTenant.mockReturnValue({
+      unwrap: () =>
+        Promise.reject(
+          refused({
+            status: 422,
+            errors: { TenantId: ['The tenant is not allowed.'] },
+          }),
+        ),
+    })
+    await act(async () => renderForm('tenant-b'))
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Set Tenant' }))
+
+    // Assert
+    expect(
+      await screen.findByText('The tenant is not allowed.'),
+    ).toBeInTheDocument()
+    expect(onFormComplete).not.toHaveBeenCalled()
+  })
+
+  it.each(
+    failedSubmits(
+      'An unexpected error occurred while setting the sign-in tenant.',
+    ),
+  )('%s and stays open', async (_, error, toast) => {
+    // Arrange
+    arrangeTenants(['tenant-a'])
+    mockStageSignInTenant.mockReturnValue({
+      unwrap: () => Promise.reject(error),
+    })
+    await act(async () => renderForm())
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Set Tenant' }))
+
+    // Assert
+    await waitFor(() => expect(mockError).toHaveBeenCalledTimes(1))
+    expect(mockError).toHaveBeenCalledWith(toast)
+    expect(onFormComplete).not.toHaveBeenCalled()
   })
 })

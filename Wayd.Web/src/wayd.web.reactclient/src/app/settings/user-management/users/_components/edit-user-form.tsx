@@ -1,7 +1,7 @@
 'use client'
 
 import { Form, Input, Modal, Select } from 'antd'
-import { toFormErrors } from '@/src/utils'
+import { withCurrentOptions } from '@/src/utils'
 import {
   useGetUsersQuery,
   useUpdateUserMutation,
@@ -54,42 +54,27 @@ const EditUserForm = ({
       .filter((e) => e.isActive && !linkedEmployeeIds.has(e.id))
       .map((e) => ({ value: e.id, label: e.displayName }))
   })()
+  // The linked employee may be inactive, or not yet loaded; either way the
+  // select names them rather than showing their id.
+  const employeeSelectOptions = withCurrentOptions(employeeOptions, [
+    user.employee,
+  ])
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditUserFormValues>({
-      onSubmit: async (values: EditUserFormValues, form) => {
-        try {
-          const response = await updateUser({
-            id: user.id,
-            firstName: values.firstName,
-            lastName: values.lastName,
-            email: values.email,
-            phoneNumber: values.phoneNumber || undefined,
-            employeeId: values.employeeId || undefined,
-          })
-
-          if (response.error) {
-            throw response.error
-          }
-
-          messageApi.success('Successfully updated user.')
-          onFormUpdate()
-          return false
-        } catch (error: any) {
-          if (error.status === 422 && error.errors) {
-            const formErrors = toFormErrors(error.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              error.detail ??
-                'An unexpected error occurred while updating the user.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values: EditUserFormValues) => {
+        await updateUser({
+          id: user.id,
+          firstName: values.firstName,
+          lastName: values.lastName,
+          email: values.email,
+          phoneNumber: values.phoneNumber || undefined,
+          employeeId: values.employeeId || undefined,
+        }).unwrap()
+        messageApi.success('Successfully updated user.')
+        return true
       },
-      onComplete: () => {},
+      onComplete: onFormUpdate,
       onCancel: onFormCancel,
       errorMessage: 'An unexpected error occurred while updating the user.',
       permission: 'Permissions.Users.Update',
@@ -164,7 +149,7 @@ const EditUserForm = ({
             disabled={isCurrentUser}
             allowClear
             showSearch={{ optionFilterProp: 'label' }}
-            options={employeeOptions}
+            options={employeeSelectOptions}
             loading={employeesLoading}
             placeholder="Select an employee (optional)"
           />

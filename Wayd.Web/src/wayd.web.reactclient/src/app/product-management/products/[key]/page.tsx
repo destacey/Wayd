@@ -25,7 +25,7 @@ import {
 import { useGetVersionsQuery } from '@/src/store/features/product-management/versions-api'
 import { useGetReleasesQuery } from '@/src/store/features/product-management/releases-api'
 import { toApiResponseError } from '@/src/utils'
-import { Button, Flex, MenuProps, Result } from 'antd'
+import { Alert, Button, Flex, MenuProps, Result } from 'antd'
 import type { ItemType } from 'antd/es/menu/interface'
 import { notFound, useRouter, useSearchParams } from 'next/navigation'
 import { use, useState } from 'react'
@@ -145,6 +145,8 @@ const ProductDetailsPage = (props: { params: Promise<{ key: string }> }) => {
   const {
     data: versions,
     isLoading: versionsLoading,
+    isError: versionsFailed,
+    isFetching: versionsFetching,
     refetch: refetchVersions,
   } = useGetVersionsQuery(
     { productId: product?.id },
@@ -159,6 +161,8 @@ const ProductDetailsPage = (props: { params: Promise<{ key: string }> }) => {
   const {
     data: releases,
     isLoading: releasesLoading,
+    isError: releasesFailed,
+    isFetching: releasesFetching,
     refetch: refetchReleases,
   } = useGetReleasesQuery(
     { productId: product?.id },
@@ -366,7 +370,24 @@ const ProductDetailsPage = (props: { params: Promise<{ key: string }> }) => {
       )
     }
 
+    // A failed list says so: the section's empty state would claim there are none.
+    const loadFailed = (title: string, retry: () => void) => (
+      <Alert
+        type="error"
+        showIcon
+        title={title}
+        action={
+          <Button size="small" onClick={() => retry()}>
+            Retry
+          </Button>
+        }
+      />
+    )
+
     if (section === ProductSections.Releases) {
+      if (releasesFailed && !releasesFetching) {
+        return loadFailed('The releases could not be loaded.', refetchReleases)
+      }
       return (
         <ProductReleases
           releases={releases ?? []}
@@ -377,6 +398,9 @@ const ProductDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     }
 
     if (section === ProductSections.Versions) {
+      if (versionsFailed && !versionsFetching) {
+        return loadFailed('The versions could not be loaded.', refetchVersions)
+      }
       return (
         <ProductVersions
           versions={versions ?? []}

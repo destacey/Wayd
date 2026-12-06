@@ -13,6 +13,7 @@ import useAuth from '@/src/components/contexts/auth'
 import { useDocumentTitle } from '@/src/hooks/use-document-title'
 import { useGetProfileQuery } from '@/src/store/features/user-management/profile-api'
 import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 enum AccountTabs {
   Profile = 'profile',
   Preferences = 'preferences',
@@ -68,8 +69,9 @@ const AccountProfilePage = () => {
 
   useEffect(() => {
     if (profileError) {
-      console.error(profileError)
-      messageApi.error('Failed to load user profile.')
+      messageApi.error(
+        apiErrorMessage(profileError, 'Failed to load user profile.'),
+      )
     }
   }, [profileError, messageApi])
 

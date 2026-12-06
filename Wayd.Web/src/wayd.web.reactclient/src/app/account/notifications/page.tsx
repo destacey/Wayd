@@ -15,6 +15,8 @@ import {
   useGetUnreadNotificationCountQuery,
   useMarkAllNotificationsReadMutation,
 } from '@/src/store/features/common/notifications-api'
+import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 import MutedNotifications from './_components/muted-notifications'
 import styles from './notifications.module.css'
 
@@ -39,6 +41,17 @@ const NotificationsContent = () => {
     refetchOnMountOrArgChange: true,
   })
   const [markAllRead, markAll] = useMarkAllNotificationsReadMutation()
+  const messageApi = useMessage()
+
+  const onMarkAllRead = async () => {
+    try {
+      await markAllRead().unwrap()
+    } catch (error) {
+      messageApi.error(
+        apiErrorMessage(error, 'Could not mark your notifications read.'),
+      )
+    }
+  }
 
   const notifications = list.data?.pages.flatMap((page) => page.items) ?? []
 
@@ -56,7 +69,7 @@ const NotificationsContent = () => {
         <Button
           disabled={!unread?.count}
           loading={markAll.isLoading}
-          onClick={() => markAllRead()}
+          onClick={onMarkAllRead}
         >
           Mark all read
         </Button>

@@ -1,7 +1,6 @@
 'use client'
 
 import { Alert, Form, Modal, Select, Typography } from 'antd'
-import { toFormErrors } from '@/src/utils'
 import { useStageProviderMigrationMutation } from '@/src/store/features/user-management/users-api'
 import { useGetAuthProvidersQuery } from '@/src/store/features/common/auth-providers-api'
 import { useMessage } from '@/src/components/contexts/messaging'
@@ -44,35 +43,15 @@ const StageProviderMigrationForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<StageProviderMigrationFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          const response = await stageProviderMigration({
-            userId,
-            targetProviderId: values.targetProviderId,
-          })
-
-          if (response.error) {
-            throw response.error
-          }
-
-          messageApi.success(
-            'Provider migration staged. Will complete on the user’s next sign-in via the target provider.',
-          )
-          return true
-        } catch (error: any) {
-          if (error.status === 422 && error.errors) {
-            const formErrors = toFormErrors(error.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              error.data?.detail ??
-                error.detail ??
-                'An unexpected error occurred while staging the migration.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values) => {
+        await stageProviderMigration({
+          userId,
+          targetProviderId: values.targetProviderId,
+        }).unwrap()
+        messageApi.success(
+          'Provider migration staged. Will complete on the user’s next sign-in via the target provider.',
+        )
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

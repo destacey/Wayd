@@ -7,6 +7,7 @@ import {
 import FollowedRecordDetail from './followed-record-detail'
 import { asInstant, toInstant } from '@/src/utils/instant'
 import { asCalendarDate } from '@/src/utils/calendar-date'
+import { refused } from '@/src/services/api-response-error-test-utils'
 
 vi.mock('@/src/store/features/ppm/project-health-checks-api', () => ({
   useGetProjectHealthCheckQuery: () => ({ data: undefined, isLoading: false }),
@@ -263,9 +264,20 @@ describe('FollowedRecordDetail', () => {
     expect(onUnfollowed).toHaveBeenCalled()
   })
 
-  it('explains a failed unfollow and stays', async () => {
+  it.each([
+    [
+      'a 400 shows its detail',
+      refused({ status: 400, detail: 'Nope.' }),
+      'Nope.',
+    ],
+    [
+      'a 500 shows the fallback',
+      refused({ status: 500, detail: 'NullReferenceException' }),
+      'Could not stop following.',
+    ],
+  ])('explains a failed unfollow and stays: %s', async (_, error, shown) => {
     // Arrange
-    mockUnfollow.mockResolvedValue({ error: { status: 400, detail: 'Nope.' } })
+    mockUnfollow.mockResolvedValue({ error })
     const onUnfollowed = vi.fn()
     renderDetail({ onUnfollowed })
 
@@ -275,7 +287,8 @@ describe('FollowedRecordDetail', () => {
     })
 
     // Assert
-    expect(mockMessage.error).toHaveBeenCalledWith('Nope.')
+    expect(mockMessage.error).toHaveBeenCalledTimes(1)
+    expect(mockMessage.error).toHaveBeenCalledWith(shown)
     expect(onUnfollowed).not.toHaveBeenCalled()
   })
 
@@ -303,7 +316,7 @@ describe('FollowedRecordDetail', () => {
 
   it('says so when the record has left the list', () => {
     // Arrange
-    returns(undefined, { status: 404 })
+    returns(undefined, refused({ status: 404 }))
 
     // Act
     renderDetail()
@@ -316,7 +329,7 @@ describe('FollowedRecordDetail', () => {
 
   it('reports a failure to load as a failure, with a retry, not as a record that has gone', () => {
     // Arrange
-    returns(undefined, { status: 500 })
+    returns(undefined, refused({ status: 500 }))
 
     // Act
     renderDetail()

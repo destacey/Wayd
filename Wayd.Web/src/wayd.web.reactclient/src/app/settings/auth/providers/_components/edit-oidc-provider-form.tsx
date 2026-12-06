@@ -10,10 +10,10 @@ import {
   useUpdateOidcProviderMutation,
 } from '@/src/store/features/user-management/oidc-providers-api'
 import { useGetRolesQuery } from '@/src/store/features/user-management/roles-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { useModalForm } from '@/src/hooks'
 import {
   Alert,
+  Button,
   Form,
   Input,
   InputNumber,
@@ -54,8 +54,16 @@ const EditOidcProviderForm = ({
   onFormCancel,
 }: EditOidcProviderFormProps) => {
   const messageApi = useMessage()
-  const { data: providerData, isLoading: providerLoading } =
-    useGetOidcProviderQuery(providerId)
+  const {
+    data: providerData,
+    isLoading: providerLoading,
+    isFetching: providerFetching,
+    error: providerError,
+    refetch: refetchProvider,
+  } = useGetOidcProviderQuery(providerId)
+  // The form saves every setting, so it waits for the provider as it stands:
+  // saving after a failed load would send blank or out-of-date values.
+  const providerUnavailable = !providerData || !!providerError
   const { data: roles } = useGetRolesQuery()
   const [updateOidcProvider] = useUpdateOidcProviderMutation()
 
@@ -64,51 +72,37 @@ const EditOidcProviderForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditOidcProviderFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          const request: UpdateOidcProviderRequest = {
-            id: providerId,
-            displayName: values.displayName,
-            authority: values.authority,
-            clientId: values.clientId,
-            audience: values.audience,
-            scopes: values.scopes ?? [],
-            allowedTenantIds: isMicrosoftEntraId
-              ? (values.allowedTenantIds ?? [])
-              : undefined,
-            clockSkewSeconds: values.clockSkewSeconds ?? 60,
-            isEnabled: values.isEnabled ?? true,
-            allowAutoRegistration: values.allowAutoRegistration ?? false,
-            // When auto-registration is off the dependent fields must be omitted —
-            // the request validator rejects them, and the domain treats the policy
-            // as a discriminated shape (no dependent values while disabled).
-            requireEmployeeRecord: values.allowAutoRegistration
-              ? (values.requireEmployeeRecord ?? true)
-              : undefined,
-            defaultRoleId: values.allowAutoRegistration
-              ? (values.defaultRoleId ?? undefined)
-              : undefined,
-          }
-          const response = await updateOidcProvider(request)
-          if (response.error) throw response.error
-          messageApi.success('Identity provider updated successfully.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while updating the identity provider.',
-            )
-          }
-          return false
+      onSubmit: async (values) => {
+        const request: UpdateOidcProviderRequest = {
+          id: providerId,
+          displayName: values.displayName,
+          authority: values.authority,
+          clientId: values.clientId,
+          audience: values.audience,
+          scopes: values.scopes ?? [],
+          allowedTenantIds: isMicrosoftEntraId
+            ? (values.allowedTenantIds ?? [])
+            : undefined,
+          clockSkewSeconds: values.clockSkewSeconds ?? 60,
+          isEnabled: values.isEnabled ?? true,
+          allowAutoRegistration: values.allowAutoRegistration ?? false,
+          // When auto-registration is off the dependent fields must be omitted —
+          // the request validator rejects them, and the domain treats the policy
+          // as a discriminated shape (no dependent values while disabled).
+          requireEmployeeRecord: values.allowAutoRegistration
+            ? (values.requireEmployeeRecord ?? true)
+            : undefined,
+          defaultRoleId: values.allowAutoRegistration
+            ? (values.defaultRoleId ?? undefined)
+            : undefined,
         }
+        await updateOidcProvider(request).unwrap()
+        messageApi.success('Identity provider updated successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
+      errorMessage: 'An error occurred while updating the identity provider.',
       permission: 'Permissions.OidcProviders.Update',
     })
 
@@ -136,7 +130,7 @@ const EditOidcProviderForm = ({
       title="Edit Identity Provider"
       open={isOpen}
       onOk={handleOk}
-      okButtonProps={{ disabled: !isValid }}
+      okButtonProps={{ disabled: !isValid || providerUnavailable }}
       okText="Save"
       loading={providerLoading}
       confirmLoading={isSaving}
@@ -151,6 +145,19 @@ const EditOidcProviderForm = ({
         layout="vertical"
         name="edit-oidc-provider-form"
       >
+        {!!providerError && !providerFetching && (
+          <Alert
+            type="error"
+            showIcon
+            style={{ marginBottom: 16 }}
+            title="Failed to load the identity provider."
+            action={
+              <Button size="small" onClick={() => refetchProvider()}>
+                Retry
+              </Button>
+            }
+          />
+        )}
         <Item label="Name">
           <Text type="secondary" style={{ fontSize: 12 }}>
             {providerData?.name}

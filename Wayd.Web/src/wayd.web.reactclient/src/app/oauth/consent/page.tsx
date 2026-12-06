@@ -24,7 +24,10 @@ import {
   TokenScope,
 } from '@/src/services/api/wayd.schemas'
 import { useDocumentTitle, useFeatureFlag } from '@/src/hooks'
-import { toApiError } from '@/src/utils/problem-details'
+import {
+  apiErrorMessage,
+  toApiResponseError,
+} from '@/src/utils/problem-details'
 import { isFramed, navigateWithFullReload } from '@/src/utils/window-utils'
 import { useApproveArmed } from './use-approve-armed'
 
@@ -43,7 +46,7 @@ type PageState =
 
 /** Which page state a failed API call leads to. No status means no response arrived at all. */
 const stateForError = (error: unknown): PageState => {
-  const { status } = toApiError(error)
+  const status = toApiResponseError(error)?.status
   if (status === undefined) return { kind: 'unreachable' }
   if (status === 404) return { kind: 'notFound' }
   if (status === 403) return { kind: 'forbidden' }
@@ -295,7 +298,10 @@ const ConsentContent = () => {
         setDecisionError(
           next.kind === 'unreachable'
             ? 'Wayd could not be reached. Please try again.'
-            : 'Wayd could not complete that. Please try again.',
+            : apiErrorMessage(
+                error,
+                'Wayd could not complete that. Please try again.',
+              ),
         )
       } else {
         setState(next)

@@ -33,6 +33,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useSearchParams } from 'next/navigation'
 import ConsentPage from './page'
 import { APPROVE_DELAY_MS } from './use-approve-armed'
+import { refused } from '@/src/services/api-response-error-test-utils'
 
 const HANDLE = 'handle-abc123'
 
@@ -59,7 +60,7 @@ const appRedirect = {
 }
 
 // The generated client throws a failed response as its problem details and status.
-const problem = (status: number) => ({ status, title: 'Problem' })
+const problem = (status: number, detail?: string) => refused({ status, detail })
 // fetch rejects with a TypeError when the server cannot be reached.
 const networkError = () => new TypeError('Failed to fetch')
 
@@ -649,6 +650,51 @@ describe('ConsentPage', () => {
       expect(mockNavigate).toHaveBeenCalledWith(
         'https://tools.acme.example/cb?error=access_denied',
       )
+    })
+  })
+
+  describe('a refused decision', () => {
+    it.each([
+      ['Approve', mockApprove],
+      ['Deny', mockDeny],
+    ])(
+      'leaves %s usable after a 400, with its detail and no redirect',
+      async (button, decision) => {
+        // Arrange
+        decision.mockRejectedValue(
+          problem(400, 'That access level is not available.'),
+        )
+        await renderReady()
+
+        // Act
+        await click(button)
+
+        // Assert
+        expect(
+          screen.getByText('That access level is not available.'),
+        ).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled()
+        expect(screen.getByRole('button', { name: 'Deny' })).toBeEnabled()
+        expect(screen.queryByText(/Connection (approved|denied)/)).toBeNull()
+        expect(mockNavigate).not.toHaveBeenCalled()
+      },
+    )
+
+    it('shows its own message for a 500, not the server text', async () => {
+      // Arrange
+      mockApprove.mockRejectedValue(problem(500, 'NullReferenceException'))
+      await renderReady()
+
+      // Act
+      await click('Approve')
+
+      // Assert
+      expect(
+        screen.getByText('Wayd could not complete that. Please try again.'),
+      ).toBeInTheDocument()
+      expect(screen.queryByText('NullReferenceException')).toBeNull()
+      expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled()
+      expect(mockNavigate).not.toHaveBeenCalled()
     })
   })
 

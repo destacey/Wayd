@@ -7,7 +7,6 @@ import {
 } from '@/src/services/api/wayd.schemas'
 import { useCreateOidcProviderMutation } from '@/src/store/features/user-management/oidc-providers-api'
 import { useGetRolesQuery } from '@/src/store/features/user-management/roles-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { useModalForm } from '@/src/hooks'
 import {
   Alert,
@@ -64,52 +63,38 @@ const CreateOidcProviderForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<CreateOidcProviderFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          const request: CreateOidcProviderRequest = {
-            name: values.name,
-            displayName: values.displayName,
-            providerType: values.providerType,
-            authority: values.authority,
-            clientId: values.clientId,
-            audience: values.audience,
-            scopes: values.scopes ?? [],
-            allowedTenantIds:
-              values.providerType === OidcProviderType.MicrosoftEntraId
-                ? (values.allowedTenantIds ?? [])
-                : undefined,
-            clockSkewSeconds: values.clockSkewSeconds ?? 60,
-            isEnabled: values.isEnabled ?? true,
-            allowAutoRegistration: values.allowAutoRegistration ?? false,
-            // The dependent fields are only valid when auto-registration is on;
-            // when off they must be omitted (the request validator rejects them).
-            requireEmployeeRecord: values.allowAutoRegistration
-              ? (values.requireEmployeeRecord ?? true)
+      onSubmit: async (values) => {
+        const request: CreateOidcProviderRequest = {
+          name: values.name,
+          displayName: values.displayName,
+          providerType: values.providerType,
+          authority: values.authority,
+          clientId: values.clientId,
+          audience: values.audience,
+          scopes: values.scopes ?? [],
+          allowedTenantIds:
+            values.providerType === OidcProviderType.MicrosoftEntraId
+              ? (values.allowedTenantIds ?? [])
               : undefined,
-            defaultRoleId: values.allowAutoRegistration
-              ? (values.defaultRoleId ?? undefined)
-              : undefined,
-          }
-          const response = await createOidcProvider(request)
-          if (response.error) throw response.error
-          messageApi.success('Identity provider created successfully.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while creating the identity provider.',
-            )
-          }
-          return false
+          clockSkewSeconds: values.clockSkewSeconds ?? 60,
+          isEnabled: values.isEnabled ?? true,
+          allowAutoRegistration: values.allowAutoRegistration ?? false,
+          // The dependent fields are only valid when auto-registration is on;
+          // when off they must be omitted (the request validator rejects them).
+          requireEmployeeRecord: values.allowAutoRegistration
+            ? (values.requireEmployeeRecord ?? true)
+            : undefined,
+          defaultRoleId: values.allowAutoRegistration
+            ? (values.defaultRoleId ?? undefined)
+            : undefined,
         }
+        await createOidcProvider(request).unwrap()
+        messageApi.success('Identity provider created successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
+      errorMessage: 'An error occurred while creating the identity provider.',
       permission: 'Permissions.OidcProviders.Create',
     })
 

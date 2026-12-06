@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { refused } from '@/src/services/api-response-error-test-utils'
 import { NotificationDto } from '@/src/services/api/wayd.schemas'
 import { NoNotificationsMessage } from '@/src/components/common/notifications/notification-list'
 import {
@@ -36,10 +37,11 @@ vi.mock('@/src/store/features/common/notification-mutes-api', () => ({
   useUnmuteRecordMutation: () => [vi.fn(), {}],
 }))
 
+const mockMessageError = vi.fn()
 vi.mock('@/src/components/contexts/messaging', () => ({
   useMessage: () => ({
     success: vi.fn(),
-    error: vi.fn(),
+    error: mockMessageError,
     destroy: vi.fn(),
   }),
 }))
@@ -108,16 +110,47 @@ describe('NotificationsPage', () => {
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull()
   })
 
-  it('marks everything read', () => {
+  it('marks everything read', async () => {
     // Arrange
     mockUseList.mockReturnValue(list([[notification('1', 'Apollo')]]))
+    mockMarkAllRead.mockReturnValue({ unwrap: () => Promise.resolve(null) })
     render(<NotificationsPage />)
 
     // Act
-    fireEvent.click(screen.getByRole('button', { name: 'Mark all read' }))
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Mark all read' }))
+    })
 
     // Assert
     expect(mockMarkAllRead).toHaveBeenCalledTimes(1)
+    expect(mockMessageError).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [
+      'a 400 shows its detail',
+      refused({ status: 400, detail: 'Nothing to mark.' }),
+      'Nothing to mark.',
+    ],
+    [
+      'a 500 shows the fallback',
+      refused({ status: 500, detail: 'NullReferenceException' }),
+      'Could not mark your notifications read.',
+    ],
+  ])('says why marking all read failed: %s', async (_, error, shown) => {
+    // Arrange
+    mockUseList.mockReturnValue(list([[notification('1', 'Apollo')]]))
+    mockMarkAllRead.mockReturnValue({ unwrap: () => Promise.reject(error) })
+    render(<NotificationsPage />)
+
+    // Act
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Mark all read' }))
+    })
+
+    // Assert
+    expect(mockMessageError).toHaveBeenCalledTimes(1)
+    expect(mockMessageError).toHaveBeenCalledWith(shown)
   })
 
   it('offers no mark all read when nothing is unread', () => {

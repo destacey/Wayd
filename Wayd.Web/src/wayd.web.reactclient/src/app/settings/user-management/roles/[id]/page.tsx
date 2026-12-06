@@ -9,10 +9,11 @@ import {
   useGetRoleQuery,
   useGetRoleUsersCountQuery,
 } from '@/src/store/features/user-management/roles-api'
-import { Tag } from 'antd'
+import { Button, Result, Tag } from 'antd'
 import type { ItemType } from 'antd/es/menu/interface'
 import { notFound, useRouter } from 'next/navigation'
 import { use, useState } from 'react'
+import { toApiResponseError } from '@/src/utils'
 import {
   DeleteRoleForm,
   EditRoleForm,
@@ -38,7 +39,13 @@ const RoleDetailsPage = (props: { params: Promise<{ id: string }> }) => {
   const router = useRouter()
   const { hasPermissionClaim } = useAuth()
 
-  const { data: role, isLoading, refetch } = useGetRoleQuery(id)
+  const {
+    data: role,
+    isLoading,
+    isFetching,
+    error,
+    refetch,
+  } = useGetRoleQuery(id)
 
   const { data: userCount } = useGetRoleUsersCountQuery(id)
 
@@ -107,15 +114,41 @@ const RoleDetailsPage = (props: { params: Promise<{ id: string }> }) => {
         role={role!}
         permissions={role?.permissions ?? []}
         isSystemRole={isSystemRole}
+        isReloading={isFetching}
       />
     )
 
+  if (toApiResponseError(error)?.status === 404) {
+    return notFound()
+  }
+
+  // Checked before the error: a Retry keeps the error until it settles, and
+  // the skeleton is what shows it is under way.
   if (isLoading) {
     return <RoleDetailsLoading />
   }
 
+  // A failed refetch counts too: Manage Permissions saves the whole list from
+  // the role as loaded, so it must not open on the copy from before the
+  // failure.
+  if (error) {
+    if (isFetching) return <RoleDetailsLoading />
+    return (
+      <Result
+        status="error"
+        title="Failed to load the role"
+        subTitle="Something went wrong fetching this role."
+        extra={
+          <Button type="primary" onClick={() => refetch()}>
+            Retry
+          </Button>
+        }
+      />
+    )
+  }
+
   if (!role) {
-    return notFound()
+    return <RoleDetailsLoading />
   }
 
   return (
@@ -146,10 +179,7 @@ const RoleDetailsPage = (props: { params: Promise<{ id: string }> }) => {
       {dialog === 'edit' && (
         <EditRoleForm
           role={role}
-          onFormComplete={() => {
-            setDialog(null)
-            refetch()
-          }}
+          onFormComplete={() => setDialog(null)}
           onFormCancel={() => setDialog(null)}
         />
       )}

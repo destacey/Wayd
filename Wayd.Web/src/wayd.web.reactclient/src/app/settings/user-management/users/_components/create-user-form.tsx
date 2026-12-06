@@ -1,7 +1,6 @@
 'use client'
 
 import { Alert, Form, Input, Modal, Select } from 'antd'
-import { toFormErrors } from '@/src/utils'
 import {
   useCreateUserMutation,
   useGetEntraTenantIdsQuery,
@@ -66,9 +65,8 @@ const CreateUserForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<CreateUserFormValues>({
-      onSubmit: async (values: CreateUserFormValues, form) => {
-          try {
-            const response = await createUser({
+      onSubmit: async (values: CreateUserFormValues) => {
+        await createUser({
               firstName: values.firstName,
               lastName: values.lastName,
               email: values.email,
@@ -84,32 +82,15 @@ const CreateUserForm = ({
                   ? values.password
                   : undefined,
               roleNames: values.roles ?? [],
-            })
-
-            if (response.error) {
-              throw response.error
-            }
-
-            messageApi.success('Successfully created user.')
-            onFormCreate()
-            return false
-          } catch (error: any) {
-            if (error.status === 422 && error.errors) {
-              const formErrors = toFormErrors(error.errors)
-              form.setFields(formErrors)
-              messageApi.error('Correct the validation error(s) to continue.')
-            } else {
-              messageApi.error(
-                error.detail ??
-                  'An unexpected error occurred while creating the user.',
-              )
-            }
-            return false
-          }
-        },
-      onComplete: () => {},
+        }).unwrap()
+        messageApi.success('Successfully created user.')
+        return true
+      },
+      onComplete: onFormCreate,
       onCancel: onFormCancel,
       errorMessage: 'An unexpected error occurred while creating the user.',
+      // The roles field sends the request's roleNames.
+      fieldFor: (key) => (key === 'roleNames' ? 'roles' : undefined),
       permission: 'Permissions.Users.Create',
     })
 

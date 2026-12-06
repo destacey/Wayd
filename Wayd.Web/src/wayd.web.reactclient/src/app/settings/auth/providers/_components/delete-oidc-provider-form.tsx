@@ -1,14 +1,12 @@
 'use client'
 
 import { useMessage } from '@/src/components/contexts/messaging'
-import {
-  DeleteOidcProviderResult,
-  OidcProviderListItemDto,
-} from '@/src/services/api/wayd.schemas'
+import { OidcProviderListItemDto } from '@/src/services/api/wayd.schemas'
 import { useDeleteOidcProviderMutation } from '@/src/store/features/user-management/oidc-providers-api'
 import { Alert, Flex, Modal, Typography } from 'antd'
 import { useState } from 'react'
 import { useConfirmModal } from '@/src/hooks'
+import { toApiResponseError } from '@/src/utils'
 
 const { Text } = Typography
 
@@ -18,11 +16,18 @@ export interface DeleteOidcProviderFormProps {
   onFormCancel: () => void
 }
 
-const isDeleteConflict = (error: unknown): error is DeleteOidcProviderResult =>
-  typeof error === 'object' &&
-  error !== null &&
-  'activeIdentityCount' in error &&
-  'deleted' in error
+/**
+ * How many users still sign in through the provider, when the API refused the
+ * delete for that reason: its 409 carries a `DeleteOidcProviderResult` rather
+ * than problem details, so it has a count and no `detail` to show.
+ */
+const activeIdentityConflict = (error: unknown): number | undefined => {
+  const response = toApiResponseError(error)
+  return response?.status === 409 &&
+    typeof response.activeIdentityCount === 'number'
+    ? response.activeIdentityCount
+    : undefined
+}
 
 const DeleteOidcProviderForm = ({
   provider,
@@ -35,27 +40,23 @@ const DeleteOidcProviderForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const response = await deleteOidcProvider(provider.id)
-        if (response.error) throw response.error
-        messageApi.success('Identity provider deleted successfully.')
-        return true
-      } catch (error) {
-        if (isDeleteConflict(error)) {
-          setConflictCount(error.activeIdentityCount)
-          return false
-        }
-        messageApi.error(
-          'An unexpected error occurred while deleting the identity provider.',
-        )
+      const response = await deleteOidcProvider(provider.id)
+      const activeCount = activeIdentityConflict(response.error)
+      if (activeCount !== undefined) {
+        setConflictCount(activeCount)
         return false
       }
+      if (response.error) throw response.error
+      messageApi.success('Identity provider deleted successfully.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: () => {
       setConflictCount(null)
       onFormCancel()
     },
+    errorMessage:
+      'An unexpected error occurred while deleting the identity provider.',
     permission: 'Permissions.OidcProviders.Delete',
   })
 

@@ -67,6 +67,8 @@ User accounts control access to Wayd. Each user has:
 
 Local users created by an administrator have a **Must Change Password** flag that requires them to set a new password on first login.
 
+**Activate**, **Deactivate**, **Unlock** and the two **Cancel Pending … Migration** actions ask you to confirm first, and a refused action leaves the dialog open with the reason. **Manage Roles** holds its dialog while the user's roles reload, and closes it if they can't be loaded, so it never saves over roles you didn't see. If a user's page or its identity history can't be loaded, the page says so and offers **Retry**.
+
 A user's detail page carries an **Activity** section: the changes made to the account — its details, roles, lockouts, password changes and identity-provider moves — together with the history of every personal access token the user owns: each token created, renamed, given a new expiration, revoked or deleted, and by whom. A token entry names the token it was raised on. See [Activity Log](../activity-log.mdx).
 
 #### Creating users
@@ -105,6 +107,7 @@ This lives on the provider's detail page (**Settings → Access → Identity Pro
 - **A staged migration expires after 14 days.** A user who hasn't signed in from the new tenant by then is not moved. The **Active Migrations** section shows when each one expires, and the user's page marks it **expired**; such users are offered again in **Migrate Users to New Tenant**, so stage them again to give them another 14 days. Wayd matches them on the sign-in name their tenant issues (their UPN), not on their email address.
 - Tenant migration is **Microsoft Entra ID only**. For moving a user between different OIDC providers, use **Change Identity Provider** instead.
 - The selectable list excludes users whose staged migration is still open. To retarget such a user, cancel their pending migration first (below).
+- If the source tenant's users or the **Active Migrations** list can't be loaded, Wayd says so and offers **Retry** rather than showing an empty list. **Stage migration** waits until the users have loaded.
 - The **Active Migrations** section is read-only. To cancel a single user's pending migration, open that user's detail page (**Settings → Access → Users → \[user]**) and pick **Cancel Pending Migration** from the **Actions** menu. There is no bulk-cancel.
 
 #### Change Identity Provider
@@ -177,6 +180,8 @@ Single sign-on providers are configured in **Settings → Access → Identity Pr
 
 **Test**, in the provider list and in the **Discovery** card on the provider's page, fetches the provider's OIDC discovery document from its authority and reports whether it was reached. A failure is reported with a fixed message; why it failed is in the API's log. The API fetches discovery documents and signing keys only from public addresses, so an authority on the deployment's own network fails both the test and sign-in unless the host's operator allows it with `Oidc:AllowPrivateNetworkAuthorities` (see [Identity providers](../../contributing/configuration.mdx#identity-providers-db-managed)). A disabled provider is not offered at sign-in and its sign-ins are refused; its page says it is disabled.
 
+If a provider can't be loaded, its page and the **Edit** dialog say so and offer **Retry**; **Edit** saves nothing until the provider has loaded, so it never sends settings you didn't see.
+
 A provider's detail page carries an **Activity** section: the provider added, its login label edited, its configuration (issuer, client, audience, scopes, allowed tenants or clock skew) changed, its registration policy changed, enabled, disabled or deleted — each entry with the values before and after. A provider stores no secret, so none is ever recorded.
 
 ### Roles
@@ -194,6 +199,8 @@ Managing roles, from **Settings → Access → Roles**:
 
 - **The seeded Admin role holds every permission and cannot be edited, deleted, or have its permissions changed.** A permission added to Wayd is granted to it automatically on startup.
 - **A role in use can't be deleted** — not while users hold it, and not while it is an identity provider's default role.
+- **Copying permissions happens after the role is created.** If the copy fails, the role still exists without them and Wayd says so; set its permissions on the role's page. **Create** waits until the role to copy from has loaded.
+- **Manage Permissions** and **Save Permissions** wait while the role reloads, and **Manage Users** saves only once the role's users have reloaded. A failed **Save Permissions** keeps your changes on screen with the reason. If the role, its permissions or its users can't be loaded, Wayd says so and offers **Retry**.
 - Viewing roles and what they grant needs `Permissions.Roles.View`; creating, editing and deleting them, and choosing their permissions, needs `Permissions.Roles.Manage`, which is privileged. Changing who holds a role needs `Permissions.UserRoles.Update`, and `Permissions.PrivilegedUsers.Manage` as well for a role that grants a privileged permission.
 
 #### A baseline role for everyone

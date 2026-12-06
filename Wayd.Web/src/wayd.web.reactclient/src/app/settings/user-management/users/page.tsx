@@ -15,6 +15,8 @@ import { Button, Tag } from 'antd'
 import { WaydTooltip } from '@/src/components/common'
 import useAuth from '@/src/components/contexts/auth'
 import { useDocumentTitle } from '@/src/hooks'
+import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 import { useGetUsersQuery } from '@/src/store/features/user-management/users-api'
 import { UserDetailsDto } from '@/src/services/api/wayd.schemas'
 import type { ColumnDef } from '@/src/components/common/wayd-grid-core'
@@ -24,6 +26,7 @@ import {
   EditUserForm,
   ManageUserRolesForm,
   ResetPasswordForm,
+  UserAccountActionForm,
   useUserAccountActions,
 } from './_components'
 import type { ItemType } from 'antd/es/menu/interface'
@@ -47,7 +50,9 @@ const UsersListPage = () => {
   )
   const showRowActions = canUpdateUser || canUpdateUserRoles
 
-  const { getAccountActionMenuItems } = useUserAccountActions()
+  const messageApi = useMessage()
+  const { getAccountActionMenuItems, pendingAction, closeAccountAction } =
+    useUserAccountActions()
   const { data: usersData, isLoading, error, refetch } = useGetUsersQuery()
 
   const columns = useMemo<ColumnDef<UserDetailsDto, any>[]>(
@@ -183,8 +188,10 @@ const UsersListPage = () => {
   )
 
   useEffect(() => {
-    error && console.error(error)
-  }, [error])
+    if (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to load users.'))
+    }
+  }, [error, messageApi])
 
   const refresh = async () => {
     refetch()
@@ -217,10 +224,7 @@ const UsersListPage = () => {
 
       {openCreateUserForm && (
         <CreateUserForm
-          onFormCreate={() => {
-            setOpenCreateUserForm(false)
-            refetch()
-          }}
+          onFormCreate={() => setOpenCreateUserForm(false)}
           onFormCancel={() => setOpenCreateUserForm(false)}
         />
       )}
@@ -244,6 +248,13 @@ const UsersListPage = () => {
           userName={`${resettingPasswordUser.firstName} ${resettingPasswordUser.lastName}`}
           onFormComplete={() => setResettingPasswordUser(null)}
           onFormCancel={() => setResettingPasswordUser(null)}
+        />
+      )}
+      {pendingAction && (
+        <UserAccountActionForm
+          {...pendingAction}
+          onFormComplete={closeAccountAction}
+          onFormCancel={closeAccountAction}
         />
       )}
     </div>

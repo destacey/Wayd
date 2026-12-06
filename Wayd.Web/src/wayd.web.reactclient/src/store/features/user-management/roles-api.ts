@@ -16,21 +16,15 @@ import {
   rolesUpdatePermissions,
 } from '@/src/services/api/roles'
 import { QueryTags } from '../query-tags'
+import { fromApi, unlessRefused } from '../from-api'
 
 export const rolesApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getRoles: builder.query<RoleListDto[], void>({
-      queryFn: async () => {
-        try {
-          const data = await rolesGetList()
-          return {
-            data: data.sort((a, b) => a.name.localeCompare(b.name)),
-          }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: () =>
+        fromApi(async () =>
+          (await rolesGetList()).sort((a, b) => a.name.localeCompare(b.name)),
+        ),
       providesTags: (result = []) => [
         { type: QueryTags.Role, id: 'LIST' },
         ...result.map(({ id }) => ({ type: QueryTags.Role, id })),
@@ -38,98 +32,69 @@ export const rolesApi = apiSlice.injectEndpoints({
     }),
 
     getRole: builder.query<RoleDto, string>({
-      queryFn: async (id: string) => {
-        try {
-          const data = await rolesGetByIdWithPermissions(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (id) => fromApi(() => rolesGetByIdWithPermissions(id)),
       providesTags: (result, error, id) => [{ type: QueryTags.Role, id }],
     }),
 
     upsertRole: builder.mutation<string, CreateOrUpdateRoleRequest>({
-      queryFn: async (request) => {
-        try {
-          const data = await rolesCreateOrUpdate(request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { id }) => [
+      queryFn: (request) => fromApi(() => rolesCreateOrUpdate(request)),
+      // Every user's roles list (with unassigned roles) shows each role by
+      // name, and a user's record and every members grid name the roles they
+      // hold, so a new role or a renamed one reaches all of them.
+      invalidatesTags: unlessRefused((result, { id }) => [
         { type: QueryTags.Role, id: 'LIST' },
-        { type: QueryTags.Role, id: id ?? 'NEW' },
-      ],
+        ...(id ? [{ type: QueryTags.Role, id }] : []),
+        { type: QueryTags.UserRole },
+        { type: QueryTags.User },
+        { type: QueryTags.RoleUsers },
+        QueryTags.Profile,
+      ]),
     }),
 
     updatePermissions: builder.mutation<void, UpdateRolePermissionsRequest>({
-      queryFn: async (request) => {
-        try {
-          const data = await rolesUpdatePermissions(request.roleId, {
+      queryFn: (request) =>
+        fromApi(() =>
+          rolesUpdatePermissions(request.roleId, {
             roleId: request.roleId,
             permissions: request.permissions,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { roleId }) => [
+          }),
+        ),
+      // Members' permissions come from their tokens, not from a cached query,
+      // so only the role itself refetches.
+      invalidatesTags: unlessRefused((result, { roleId }) => [
         { type: QueryTags.Role, id: roleId },
-      ],
+      ]),
     }),
 
     getRoleUsers: builder.query<UserDetailsDto[], string>({
-      queryFn: async (id: string) => {
-        try {
-          const data = await rolesGetUsers(id)
-          data.sort((a, b) =>
+      queryFn: (id) =>
+        fromApi(async () =>
+          (await rolesGetUsers(id)).sort((a, b) =>
             (a.userName ?? '').localeCompare(b.userName ?? ''),
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          ),
+        ),
       providesTags: (result, error, arg) => [
         { type: QueryTags.RoleUsers, id: arg },
       ],
     }),
 
     getRoleUsersCount: builder.query<number, string>({
-      queryFn: async (id: string) => {
-        try {
-          const data = await rolesGetUsersCount(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (id) => fromApi(() => rolesGetUsersCount(id)),
       providesTags: (result, error, arg) => [
         { type: QueryTags.RoleUsersCount, id: arg },
       ],
     }),
 
     deleteRole: builder.mutation<void, string>({
-      queryFn: async (id: string) => {
-        try {
-          const data = await rolesDelete(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, id) => [
+      queryFn: (id) => fromApi(() => rolesDelete(id)),
+      // The server refuses to delete a role anyone holds, so only the role
+      // lists change: the roles page and each user's assignable roles. The
+      // role's own tag is left alone: its page is leaving, and a refetch would
+      // 404 and show the not-found page before the redirect lands.
+      invalidatesTags: unlessRefused(() => [
         { type: QueryTags.Role, id: 'LIST' },
-      ],
+        { type: QueryTags.UserRole },
+      ]),
     }),
   }),
 })

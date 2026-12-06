@@ -5,7 +5,6 @@ import { useMessage } from '@/src/components/contexts/messaging'
 import dayjs, { Dayjs } from 'dayjs'
 import { ExclamationCircleOutlined } from '@ant-design/icons'
 import { useCreatePersonalAccessTokenMutation } from '@/src/store/features/user-management/personal-access-tokens-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { useModalForm } from '@/src/hooks'
 import { TokenScope } from '@/src/services/api/wayd.schemas'
 import { toInstant } from '@/src/utils/instant'
@@ -33,38 +32,24 @@ const CreatePersonalAccessTokenForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<CreateTokenFormValues>({
-      onSubmit: async (values: CreateTokenFormValues, form) => {
-        try {
-          const response = await createToken({
-            name: values.name,
-            expiresAt: toInstant(values.expiresAt),
-            scope: values.scope,
-          })
+      onSubmit: async (values: CreateTokenFormValues) => {
+        // A failure throws before the secret is handed on, so it is never shown
+        // for a token that was not created.
+        const created = await createToken({
+          name: values.name,
+          expiresAt: toInstant(values.expiresAt),
+          scope: values.scope,
+        }).unwrap()
 
-          if (response.error) {
-            throw response.error
-          }
-
-          messageApi.success('Personal access token created successfully')
-          onFormCreate(response.data!.token!)
-          return false
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while creating the PAT. Please try again.',
-            )
-          }
-          return false
-        }
+        messageApi.success('Personal access token created successfully')
+        onFormCreate(created.token)
+        // Stays open beneath the one-time display of the secret, which closes both.
+        return false
       },
       onComplete: () => {},
       onCancel: onFormCancel,
+      errorMessage:
+        'An error occurred while creating the PAT. Please try again.',
     })
 
   return (

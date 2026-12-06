@@ -48,6 +48,7 @@ const props = (
   hasMore: false,
   isLoadingMore: false,
   onLoadMore: vi.fn(),
+  onRetry: vi.fn(),
   search: '',
   onSearchChange: vi.fn(),
   sort: FollowSort.LastChanged,
@@ -212,18 +213,31 @@ describe('FollowedRecordsList', () => {
     expect(screen.getByText(/Could not load more/)).toBeInTheDocument()
   })
 
-  it('shows an error in place of the list when nothing could be loaded', () => {
-    // Arrange & Act
+  it('shows an error with a retry in place of the list when nothing could be loaded', () => {
+    // Arrange
+    const onRetry = vi.fn()
+    const onLoadMore = vi.fn()
     render(
       <FollowedRecordsList
-        {...props({ records: [], totalCount: 0, isError: true })}
+        {...props({
+          records: [],
+          totalCount: 0,
+          isError: true,
+          onRetry,
+          onLoadMore,
+        })}
       />,
     )
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
 
     // Assert
     expect(
       screen.getByText('Could not load what you follow.'),
     ).toBeInTheDocument()
+    expect(onRetry).toHaveBeenCalledTimes(1)
+    expect(onLoadMore).not.toHaveBeenCalled()
   })
 
   it('reports how many of the total are loaded', () => {

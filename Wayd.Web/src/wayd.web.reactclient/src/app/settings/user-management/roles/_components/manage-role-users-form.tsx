@@ -49,6 +49,7 @@ const ManageRoleUsersForm: React.FC<ManageRoleUsersFormProps> = ({
   const {
     data: roleUsersData,
     isLoading: roleUsersLoading,
+    isFetching: roleUsersFetching,
     error: roleUsersError,
   } = useGetRoleUsersQuery(roleId)
 
@@ -65,30 +66,13 @@ const ManageRoleUsersForm: React.FC<ManageRoleUsersFormProps> = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const response = await manageRoleUsers({
-          roleId: roleId,
-          userIdsToAdd: usersToAdd,
-          userIdsToRemove: usersToRemove,
-        })
-
-        if (response.error) {
-          throw response.error
-        }
-
-        messageApi.success('Successfully updated role users.')
-        return true
-      } catch (error: any) {
-        if (error.status === 422 && error.errors) {
-          messageApi.error('Correct the validation error(s) to continue.')
-        } else {
-          messageApi.error(
-            error.detail ??
-              'An error occurred while updating role users. Please try again.',
-          )
-        }
-        return false
-      }
+      await manageRoleUsers({
+        roleId: roleId,
+        userIdsToAdd: usersToAdd,
+        userIdsToRemove: usersToRemove,
+      }).unwrap()
+      messageApi.success('Successfully updated role users.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,
@@ -110,7 +94,8 @@ const ManageRoleUsersForm: React.FC<ManageRoleUsersFormProps> = ({
     }
   }
 
-  // Handle data loading errors
+  // A failed reload closes the dialog rather than leave the earlier members to
+  // save changes against.
   useEffect(() => {
     if (allUsersError || roleUsersError) {
       messageApi.error('Failed to load users.')
@@ -165,7 +150,9 @@ const ManageRoleUsersForm: React.FC<ManageRoleUsersFormProps> = ({
       open={isOpen}
       onOk={handleOk}
       okText="Save Changes"
-      okButtonProps={{ disabled: !hasChanges }}
+      // The changes are worked out against the members as loaded, so not while
+      // they reload.
+      okButtonProps={{ disabled: !hasChanges || roleUsersFetching }}
       confirmLoading={isSaving}
       onCancel={handleCancel}
       keyboard={false}

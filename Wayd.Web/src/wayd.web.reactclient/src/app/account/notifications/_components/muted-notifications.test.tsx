@@ -8,6 +8,7 @@ import MutedNotifications, {
   NoMutedRecordsMessage,
 } from './muted-notifications'
 import { toInstant } from '@/src/utils/instant'
+import { refused } from '@/src/services/api-response-error-test-utils'
 
 const mockMessageError = vi.fn()
 vi.mock('@/src/components/contexts/messaging', () => ({
@@ -227,12 +228,21 @@ describe('MutedNotifications', () => {
     })
   })
 
-  it('says why an unmute failed', async () => {
+  it.each([
+    [
+      'a 400 shows its detail',
+      refused({ status: 400, detail: 'Apollo is not muted.' }),
+      'Apollo is not muted.',
+    ],
+    [
+      'a 500 shows the fallback',
+      refused({ status: 500, detail: 'The server is down.' }),
+      'Could not unmute Apollo.',
+    ],
+  ])('says why an unmute failed: %s', async (_, error, shown) => {
     // Arrange
     mockUseRecords.mockReturnValue(records([mutedRecord()]))
-    mockUnmuteRecord.mockResolvedValue({
-      error: { status: 500, detail: 'The server is down.' },
-    })
+    mockUnmuteRecord.mockResolvedValue({ error })
     render(<MutedNotifications />)
 
     // Act
@@ -241,7 +251,48 @@ describe('MutedNotifications', () => {
     })
 
     // Assert
-    expect(mockMessageError).toHaveBeenCalledWith('The server is down.')
+    expect(mockMessageError).toHaveBeenCalledTimes(1)
+    expect(mockMessageError).toHaveBeenCalledWith(shown)
+  })
+
+  it('offers a retry when the muted reasons fail to load', () => {
+    // Arrange
+    const refetch = vi.fn()
+    mockUseReasons.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      refetch,
+    })
+    render(<MutedNotifications />)
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    // Assert
+    expect(
+      screen.getByText('Could not load your muted reasons.'),
+    ).toBeInTheDocument()
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers a retry, not an empty list, when the muted records fail to load', () => {
+    // Arrange
+    const refetch = vi.fn()
+    mockUseRecords.mockReturnValue({
+      ...records([]),
+      data: undefined,
+      isError: true,
+      refetch,
+    })
+    render(<MutedNotifications />)
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    // Assert
+    expect(screen.queryByText(NoMutedRecordsMessage)).toBeNull()
+    expect(refetch).toHaveBeenCalledTimes(1)
   })
 
   it('loads more muted records on request', () => {

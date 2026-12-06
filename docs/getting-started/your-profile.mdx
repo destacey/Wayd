@@ -29,7 +29,7 @@ Your email is also your username and the address that links your account to your
 4. Enter your **New Password** and repeat it in **Confirm New Password**. It must be at least 8 characters and contain an uppercase letter, a lowercase letter, and a digit.
 5. Click **Change Password**
 
-You are signed out afterwards; sign in again with your new password. Changing it also signs you out everywhere else and disconnects every connected application, straight away. Personal access tokens keep working: revoke any you think are exposed on the **PATs** tab.
+If the current password is wrong, Wayd says so and the form stays open. You are signed out afterwards; sign in again with your new password. Changing it also signs you out everywhere else and disconnects every connected application, straight away. Personal access tokens keep working: revoke any you think are exposed on the **PATs** tab.
 
 A password manager that offers to change a saved Wayd password brings you to this page.
 
@@ -66,7 +66,7 @@ To remove an application's access, choose **Disconnect** from the row's actions 
 
 ### Signing out a device
 
-Use the row's actions menu to sign out a single device, or **Sign out of all devices** to end every session at once. Sign out anything you do not recognise.
+Use the row's actions menu to sign out a single device, or **Sign out of all devices** to end every session at once. Sign out anything you do not recognise. Each asks you to confirm, and if signing out fails the dialog stays open with the reason. If your sessions can't be loaded, the tab says so and offers **Retry**.
 
 Signing out revokes a device's ability to stay signed in. That device can keep working for up to an hour, until the access token it already holds expires — so it is not instant. If you believe your account is compromised, change your password instead: that stops every device and connected application straight away. It does not revoke personal access tokens, so revoke those on the **PATs** tab. If you sign in with an organizational account, which has no Wayd password, ask an administrator to deactivate your account: that stops everything straight away.
 
@@ -89,6 +89,8 @@ Signing out revokes a device's ability to stay signed in. That device can keep w
 7. Click **Create**
 8. **Copy the token immediately** with **Copy Token** — it will not be shown again
 
+If the token can't be created, the form stays open with the reason and no token is shown.
+
 You can have up to 10 active tokens at once.
 
 ### Using a Token
@@ -106,6 +108,7 @@ See the [API Reference](../reference/api.mdx#personal-access-tokens-pats) for fu
 - **Edit** an active token to change its name or expiration date. Creating and editing tokens works only while you are signed in to Wayd, not with a token
 - **Revoke** a token when it's no longer needed — this immediately invalidates it
 - **Delete** a token to remove it from the list permanently; expired and revoked tokens can be deleted to clean up
+- If your tokens can't be loaded, the tab says so and offers **Retry** rather than an empty list
 
 A full-access PAT inherits your permissions — it can do anything you can do in the API. A read-only PAT keeps only the ones that read, and is refused anything that changes data. Neither has a permission you lack. A token's access is set when you create it; to change it, create a new token. Treat them like passwords and don't share them.
 

@@ -41,6 +41,7 @@ import {
 import { App } from 'antd'
 import Sessions from './sessions'
 import { asInstant } from '@/src/utils/instant'
+import { refused } from '@/src/services/api-response-error-test-utils'
 
 const session = (overrides: Record<string, unknown> = {}) => ({
   id: '11111111-1111-1111-1111-111111111111',
@@ -217,18 +218,32 @@ describe('Sessions', () => {
     ).toBeDisabled()
   })
 
-  it('shows an error state when the sessions query fails', () => {
-    // Arrange
-    mockQueryState = {
-      data: undefined,
-      isLoading: false,
-      error: new Error('nope'),
-    }
+  it.each([
+    [
+      'a 400 shows its detail',
+      refused({ status: 400, detail: 'Sessions are unavailable.' }),
+      'Sessions are unavailable.',
+    ],
+    [
+      'a 500 shows the fallback',
+      refused({ status: 500, detail: 'NullReferenceException' }),
+      'Please try again.',
+    ],
+  ])(
+    'offers a retry, not an empty list, when the sessions fail to load: %s',
+    (_, error, shown) => {
+      // Arrange
+      mockQueryState = { data: undefined, isLoading: false, error }
+      render(<Sessions />)
 
-    // Act
-    render(<Sessions />)
+      // Act
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
 
-    // Assert
-    expect(screen.getByText(/unable to load sessions/i)).toBeInTheDocument()
-  })
+      // Assert
+      expect(screen.getByText(/unable to load sessions/i)).toBeInTheDocument()
+      expect(screen.getByText(shown)).toBeInTheDocument()
+      expect(screen.queryByText('No active sessions found.')).toBeNull()
+      expect(mockRefetch).toHaveBeenCalledTimes(1)
+    },
+  )
 })

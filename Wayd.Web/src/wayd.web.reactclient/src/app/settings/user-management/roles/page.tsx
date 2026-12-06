@@ -9,6 +9,8 @@ import { Button } from 'antd'
 import useAuth from '@/src/components/contexts/auth'
 import { useRouter } from 'next/navigation'
 import { useDocumentTitle } from '@/src/hooks'
+import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 import { useGetRolesQuery } from '@/src/store/features/user-management/roles-api'
 import { CreateRoleForm } from './_components'
 import { RoleListDto } from '@/src/services/api/wayd.schemas'
@@ -17,6 +19,7 @@ const RoleListPage = () => {
   useDocumentTitle('Roles')
   const [openCreateRoleForm, setOpenCreateRoleForm] = useState(false)
   const router = useRouter()
+  const messageApi = useMessage()
 
   const { data: roleData, isLoading, error, refetch } = useGetRolesQuery()
 
@@ -44,8 +47,10 @@ const RoleListPage = () => {
   )
 
   useEffect(() => {
-    error && console.error(error)
-  }, [error])
+    if (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to load roles.'))
+    }
+  }, [error, messageApi])
 
   const refresh = async () => {
     refetch()

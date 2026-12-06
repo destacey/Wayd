@@ -1,7 +1,6 @@
 'use client'
 
 import { Form, Input, Modal } from 'antd'
-import { toFormErrors } from '@/src/utils'
 import { useResetUserPasswordMutation } from '@/src/store/features/user-management/users-api'
 import { useMessage } from '@/src/components/contexts/messaging'
 import { useModalForm } from '@/src/hooks'
@@ -31,34 +30,14 @@ const ResetPasswordForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<ResetPasswordFormValues>({
-      onSubmit: async (values: ResetPasswordFormValues, form) => {
-          try {
-            const response = await resetPassword({
-              userId,
-              newPassword: values.newPassword,
-            })
-
-            if (response.error) {
-              throw response.error
-            }
-
-            messageApi.success('Password reset successfully.')
-            return true
-          } catch (error: any) {
-            if (error.status === 422 && error.errors) {
-              const formErrors = toFormErrors(error.errors)
-              form.setFields(formErrors)
-              messageApi.error('Correct the validation error(s) to continue.')
-            } else {
-              messageApi.error(
-                error.data?.detail ??
-                  error.detail ??
-                  'An unexpected error occurred while resetting the password.',
-              )
-            }
-            return false
-          }
-        },
+      onSubmit: async (values: ResetPasswordFormValues) => {
+        await resetPassword({
+          userId,
+          newPassword: values.newPassword,
+        }).unwrap()
+        messageApi.success('Password reset successfully.')
+        return true
+      },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
       errorMessage:

@@ -2,7 +2,6 @@
 
 import { Form, Input, Modal } from 'antd'
 import { useEffect } from 'react'
-import { toFormErrors } from '@/src/utils'
 import {
   CreateOrUpdateRoleRequest,
   RoleDto,
@@ -35,34 +34,14 @@ const EditRoleForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<CreateOrUpdateRoleRequest>({
-      onSubmit: async (values: CreateOrUpdateRoleRequest, form) => {
-          try {
-            const response = await upsertRole({
-              id: role.id,
-              name: values.name,
-              description: values.description,
-            })
-
-          if (response.error) {
-            throw response.error
-          }
-
-          messageApi.success('Successfully updated Role.')
-          return true
-        } catch (error: any) {
-          if (error.status === 422 && error.errors) {
-            const formErrors = toFormErrors(error.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else if (error.statusCode === 409 && error.exception) {
-            messageApi.error(error.exception)
-          } else {
-            messageApi.error(
-              'An unexpected error occurred while updating the role.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values: CreateOrUpdateRoleRequest) => {
+        await upsertRole({
+          id: role.id,
+          name: values.name,
+          description: values.description,
+        }).unwrap()
+        messageApi.success('Successfully updated Role.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

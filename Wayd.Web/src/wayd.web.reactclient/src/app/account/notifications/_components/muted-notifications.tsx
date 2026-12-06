@@ -21,7 +21,7 @@ import {
   useUnmuteReasonMutation,
   useUnmuteRecordMutation,
 } from '@/src/store/features/common/notification-mutes-api'
-import { toApiError } from '@/src/utils/problem-details'
+import { apiErrorMessage } from '@/src/utils/problem-details'
 import { formatTimeAgo } from '@/src/utils/time-ago'
 import styles from './muted-notifications.module.css'
 import { type Instant } from '@/src/utils/instant'
@@ -97,8 +97,10 @@ const ReasonMuteRow = ({ mute }: { mute: ReasonMuteDto }) => {
       : await unmuteReason(mute.reason)
     if ('error' in response) {
       messageApi.error(
-        toApiError(response.error).detail ??
+        apiErrorMessage(
+          response.error,
           `Could not ${muted ? 'mute' : 'unmute'} ${wording.title.toLowerCase()}.`,
+        ),
       )
     }
   }
@@ -140,7 +142,7 @@ const MutedRecordRow = ({ record }: { record: MutedRecordDto }) => {
     })
     if ('error' in response) {
       messageApi.error(
-        toApiError(response.error).detail ?? `Could not unmute ${record.name}.`,
+        apiErrorMessage(response.error, `Could not unmute ${record.name}.`),
       )
     }
   }
@@ -202,7 +204,19 @@ const MutedNotifications = () => {
         <div className={styles.pane}>
           {reasons.isError ? (
             <div className={styles.state}>
-              <Alert type="error" title="Could not load your muted reasons." />
+              <Alert
+                type="error"
+                title="Could not load your muted reasons."
+                action={
+                  <Button
+                    size="small"
+                    loading={reasons.isFetching}
+                    onClick={() => reasons.refetch()}
+                  >
+                    Retry
+                  </Button>
+                }
+              />
             </div>
           ) : reasons.isLoading ? (
             <div className={styles.state}>
@@ -229,7 +243,19 @@ const MutedNotifications = () => {
         <div className={styles.pane}>
           {records.isError ? (
             <div className={styles.state}>
-              <Alert type="error" title="Could not load your muted records." />
+              <Alert
+                type="error"
+                title="Could not load your muted records."
+                action={
+                  <Button
+                    size="small"
+                    loading={records.isFetching}
+                    onClick={() => records.refetch()}
+                  >
+                    Retry
+                  </Button>
+                }
+              />
             </div>
           ) : records.isLoading ? (
             <div className={styles.state}>

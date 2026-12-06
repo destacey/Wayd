@@ -1,7 +1,6 @@
 'use client'
 
 import { Alert, Form, Input, Modal } from 'antd'
-import { toFormErrors } from '@/src/utils'
 import { useConvertToLocalAccountMutation } from '@/src/store/features/user-management/users-api'
 import { useMessage } from '@/src/components/contexts/messaging'
 import { useModalForm } from '@/src/hooks'
@@ -31,39 +30,20 @@ const ConvertToLocalAccountForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<ConvertToLocalAccountFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          const response = await convertToLocal({
-            userId,
-            newPassword: values.newPassword,
-          })
-
-          if (response.error) {
-            throw response.error
-          }
-
-          messageApi.success(
-            'User converted to a local account. They must change their password on next login.',
-          )
-          return true
-        } catch (error: any) {
-          if (error.status === 422 && error.errors) {
-            const formErrors = toFormErrors(error.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              error.data?.detail ??
-                error.detail ??
-                'An unexpected error occurred.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values) => {
+        await convertToLocal({
+          userId,
+          newPassword: values.newPassword,
+        }).unwrap()
+        messageApi.success(
+          'User converted to a local account. They must change their password on next login.',
+        )
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
-      errorMessage: 'An unexpected error occurred.',
+      errorMessage:
+        'An unexpected error occurred while converting to a local account.',
       permission: 'Permissions.Users.Update',
     })
 

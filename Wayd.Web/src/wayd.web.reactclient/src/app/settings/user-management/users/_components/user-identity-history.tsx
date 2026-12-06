@@ -4,7 +4,7 @@ import { WaydGrid } from '@/src/components/common/wayd-grid'
 import type { ColumnDef } from '@/src/components/common/wayd-grid-core'
 import { UserIdentityDto } from '@/src/services/api/wayd.schemas'
 import { useGetUserIdentityHistoryQuery } from '@/src/store/features/user-management/users-api'
-import { Alert, Tag, Tooltip, Typography } from 'antd'
+import { Alert, Button, Tag, Tooltip, Typography } from 'antd'
 import dayjs from 'dayjs'
 
 const { Text } = Typography
@@ -114,11 +114,21 @@ const columns: ColumnDef<UserIdentityDto, any>[] = [
  * the sort of thing someone needs to search.
  */
 const UserIdentityHistory = ({ userId }: UserIdentityHistoryProps) => {
-  const { data, isLoading, error } = useGetUserIdentityHistoryQuery(userId)
+  const { data, isLoading, isFetching, error, refetch } =
+    useGetUserIdentityHistoryQuery(userId)
 
   if (error) {
     return (
-      <Alert type="error" showIcon title="Failed to load identity history." />
+      <Alert
+        type="error"
+        showIcon
+        title="Failed to load identity history."
+        action={
+          <Button size="small" loading={isFetching} onClick={() => refetch()}>
+            Retry
+          </Button>
+        }
+      />
     )
   }
 

@@ -60,6 +60,7 @@ import { UserManager } from 'oidc-client-ts'
 import { storeAuth } from '@/src/services/auth-storage'
 import { authExchange, authLogin } from '@/src/services/api/auth'
 import type { ApiResponseError } from '@/src/services/api-fetch'
+import { refused } from '@/src/services/api-response-error-test-utils'
 
 const entraProvider = {
   name: 'MicrosoftEntraId',
@@ -305,6 +306,83 @@ describe('LoginPage rate-limited sign-in', () => {
     expect(
       screen.queryByText('An unexpected server error occurred.'),
     ).not.toBeInTheDocument()
+  })
+})
+
+describe('LoginPage failed password sign-in', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  const signIn = async () => {
+    fireEvent.change(screen.getByPlaceholderText('Email'), {
+      target: { value: 'pat@acme.example' },
+    })
+    fireEvent.change(screen.getByPlaceholderText('Password'), {
+      target: { value: 'not the password' },
+    })
+    // In act, for the reason given on the rate-limited sign-in test.
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    })
+  }
+
+  it.each([
+    [
+      "a 401 shows the server's refusal, which is the same for every account",
+      refused({
+        status: 401,
+        detail:
+          'Invalid credentials, or the account is temporarily locked after too many attempts. Try again later.',
+      }),
+      'Invalid credentials, or the account is temporarily locked after too many attempts. Try again later.',
+    ],
+    [
+      "a 401 with no detail shows the page's refusal",
+      refused({ status: 401 }),
+      'Invalid email or password.',
+    ],
+    [
+      'a 400 shows its detail',
+      refused({ status: 400, detail: 'The request was malformed.' }),
+      'The request was malformed.',
+    ],
+    [
+      'a 422 shows its messages, as no field is marked',
+      refused({
+        status: 422,
+        detail: 'See the errors property for details.',
+        errors: { UserName: ['User name is required.'] },
+      }),
+      'User name is required.',
+    ],
+    [
+      "a 500 shows the page's message, not the server text",
+      refused({ status: 500, detail: 'NullReferenceException' }),
+      'Unable to sign in. Please try again.',
+    ],
+    [
+      "a network failure shows the page's message, not the browser text",
+      new TypeError('Failed to fetch'),
+      'Unable to sign in. Please try again.',
+    ],
+  ])('stays on the page: %s', async (_, failure, shown) => {
+    // Arrange
+    mockUseGetAuthProvidersQuery.mockReturnValue({
+      data: { local: true, oidc: [] },
+      isLoading: false,
+    })
+    vi.mocked(authLogin).mockRejectedValue(failure)
+    render(<LoginPage />)
+
+    // Act
+    await signIn()
+
+    // Assert
+    expect(await screen.findByText(shown)).toBeInTheDocument()
+    expect(storeAuth).not.toHaveBeenCalled()
+    expect(mockNavigate).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled()
   })
 })
 

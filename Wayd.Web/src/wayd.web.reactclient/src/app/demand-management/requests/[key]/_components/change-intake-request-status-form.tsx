@@ -106,6 +106,8 @@ const ChangeIntakeRequestStatusForm: FC<ChangeIntakeRequestStatusFormProps> = ({
       onComplete: onFormComplete,
       onCancel: onFormCancel,
       errorMessage: 'Failed to change the status.',
+      // The question travels as the reply's body.
+      fieldFor: (key) => (key === 'reply.body' ? 'question' : undefined),
     })
 
   // Any other request the reader can see may be the one this duplicates; the server refuses one that is

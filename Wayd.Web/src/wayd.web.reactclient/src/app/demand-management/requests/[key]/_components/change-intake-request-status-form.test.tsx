@@ -238,6 +238,35 @@ describe('ChangeIntakeRequestStatusForm', () => {
     )
   })
 
+  it('marks the question when a 422 names the reply', async () => {
+    // Arrange
+    mockChangeStatus.mockReturnValue({
+      unwrap: () =>
+        Promise.reject(
+          refused({
+            status: 422,
+            errors: { 'Reply.Body': ['The question is too long.'] },
+          }),
+        ),
+    })
+    await renderForm()
+    await choose(0, 'Waiting on Requester')
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Question for the Requester' }),
+      'Could you add the budget?',
+    )
+
+    // Act
+    await act(async () => {
+      await submit()
+    })
+
+    // Assert
+    expect(
+      screen.getByRole('textbox', { name: 'Question for the Requester' }),
+    ).toHaveAttribute('aria-invalid', 'true')
+  })
+
   it('moves to Waiting on Requester without a reply when no question is written', async () => {
     // Arrange
     await renderForm()

@@ -107,6 +107,7 @@ This lives on the provider's detail page (**Settings → Access → Identity Pro
 - **A staged migration expires after 14 days.** A user who hasn't signed in from the new tenant by then is not moved. The **Active Migrations** section shows when each one expires, and the user's page marks it **expired**; such users are offered again in **Migrate Users to New Tenant**, so stage them again to give them another 14 days. Wayd matches them on the sign-in name their tenant issues (their UPN), not on their email address.
 - Tenant migration is **Microsoft Entra ID only**. For moving a user between different OIDC providers, use **Change Identity Provider** instead.
 - The selectable list excludes users whose staged migration is still open. To retarget such a user, cancel their pending migration first (below).
+- If the source tenant's users or the **Active Migrations** list can't be loaded, Wayd says so and offers **Retry** rather than showing an empty list. **Stage migration** waits until the users have loaded.
 - The **Active Migrations** section is read-only. To cancel a single user's pending migration, open that user's detail page (**Settings → Access → Users → \[user]**) and pick **Cancel Pending Migration** from the **Actions** menu. There is no bulk-cancel.
 
 #### Change Identity Provider
@@ -178,6 +179,8 @@ Single sign-on providers are configured in **Settings → Access → Identity Pr
 - **The default role is given only to new accounts.** Someone who already has an account keeps the roles an administrator gave them; removing all of a user's roles isn't undone the next time they sign in.
 
 **Test**, in the provider list and in the **Discovery** card on the provider's page, fetches the provider's OIDC discovery document from its authority and reports whether it was reached. A failure is reported with a fixed message; why it failed is in the API's log. The API fetches discovery documents and signing keys only from public addresses, so an authority on the deployment's own network fails both the test and sign-in unless the host's operator allows it with `Oidc:AllowPrivateNetworkAuthorities` (see [Identity providers](../../contributing/configuration.mdx#identity-providers-db-managed)). A disabled provider is not offered at sign-in and its sign-ins are refused; its page says it is disabled.
+
+If a provider can't be loaded, its page and the **Edit** dialog say so and offer **Retry**; **Edit** saves nothing until the provider has loaded, so it never sends settings you didn't see.
 
 A provider's detail page carries an **Activity** section: the provider added, its login label edited, its configuration (issuer, client, audience, scopes, allowed tenants or clock skew) changed, its registration policy changed, enabled, disabled or deleted — each entry with the values before and after. A provider stores no secret, so none is ever recorded.
 

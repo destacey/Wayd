@@ -7,8 +7,15 @@ import {
 } from '@/src/store/features/user-management/oidc-providers-api'
 import { useMessage } from '@/src/components/contexts/messaging'
 import { WaydEmpty } from '@/src/components/common'
+import { useConfirmModal } from '@/src/hooks'
+import {
+  errorsByField,
+  toApiResponseError,
+  VALIDATION_FAILED_MESSAGE,
+} from '@/src/utils'
 import {
   Alert,
+  Button,
   Flex,
   Modal,
   Select,
@@ -22,6 +29,14 @@ import type { ColumnsType } from 'antd/es/table'
 import { useMemo, useState } from 'react'
 
 const { Text } = Typography
+
+/** The request properties a 422 can name, each shown under its own control. */
+type StageField = 'sourceTenantId' | 'targetTenantId' | 'userIds'
+const STAGE_FIELDS: readonly string[] = [
+  'sourceTenantId',
+  'targetTenantId',
+  'userIds',
+] satisfies StageField[]
 
 // Matches StageBulkTenantMigrationCommandValidator.MaxUserIds on the backend.
 const MAX_SELECTION = 500
@@ -69,15 +84,21 @@ const StageTenantMigrationForm = ({
   const [sourceTenantId, setSourceTenantId] = useState<string>()
   const [targetTenantId, setTargetTenantId] = useState<string>()
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([])
+  const [fieldErrors, setFieldErrors] = useState<
+    Partial<Record<StageField, string>>
+  >({})
 
-  const [stageBulkMigration, { isLoading: isStaging }] =
-    useStageBulkTenantMigrationMutation()
+  const [stageBulkMigration] = useStageBulkTenantMigrationMutation()
 
-  const { data: candidates, isFetching: isLoadingCandidates } =
-    useGetTenantMigrationCandidatesQuery(
-      { providerId, sourceTenantId: sourceTenantId! },
-      { skip: !sourceTenantId },
-    )
+  const {
+    data: candidates,
+    isFetching: isLoadingCandidates,
+    error: candidatesError,
+    refetch: refetchCandidates,
+  } = useGetTenantMigrationCandidatesQuery(
+    { providerId, sourceTenantId: sourceTenantId! },
+    { skip: !sourceTenantId },
+  )
 
   const sourceOptions = useMemo(
     () => allowedTenantIds.map((t) => ({ label: t, value: t })),
@@ -94,35 +115,64 @@ const StageTenantMigrationForm = ({
   )
 
   const overCap = selectedUserIds.length > MAX_SELECTION
+  // The selection is made from the candidates as listed, so not while they
+  // reload or after a reload failed.
   const canSubmit =
     !!sourceTenantId &&
     !!targetTenantId &&
     selectedUserIds.length > 0 &&
-    !overCap
+    !overCap &&
+    !isLoadingCandidates &&
+    !candidatesError
+
+  const clearFieldError = (field: StageField) =>
+    setFieldErrors(({ [field]: _, ...rest }) => rest)
 
   const handleSourceChange = (value: string) => {
     setSourceTenantId(value)
     setSelectedUserIds([])
+    clearFieldError('sourceTenantId')
+    clearFieldError('userIds')
     // Clear the target if it now collides with the new source.
     if (value === targetTenantId) {
       setTargetTenantId(undefined)
     }
   }
 
-  const handleStage = async () => {
-    if (!canSubmit) return
-    try {
-      const response = await stageBulkMigration({
-        providerId,
-        request: {
-          sourceTenantId: sourceTenantId!,
-          targetTenantId: targetTenantId!,
-          userIds: selectedUserIds,
-        },
-      })
-      if (response.error) throw response.error
+  const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
+    onSubmit: async () => {
+      if (!canSubmit) return false
+      let result
+      try {
+        result = await stageBulkMigration({
+          providerId,
+          request: {
+            sourceTenantId: sourceTenantId!,
+            targetTenantId: targetTenantId!,
+            userIds: selectedUserIds,
+          },
+        }).unwrap()
+      } catch (error) {
+        // The tenants and selection live in state, not antd fields, so a
+        // 422's messages are put under their controls here.
+        const response = toApiResponseError(error)
+        const errors =
+          response?.status === 422 && response.errors
+            ? errorsByField(response.errors, (key) => {
+                const field = key.replace(/\[\d+\]$/, '')
+                return STAGE_FIELDS.includes(field) ? field : undefined
+              })
+            : {}
+        if (Object.keys(errors).length === 0) throw error
+        setFieldErrors(
+          Object.fromEntries(
+            Object.entries(errors).map(([field, e]) => [field, e.join(' ')]),
+          ),
+        )
+        messageApi.error(VALIDATION_FAILED_MESSAGE)
+        return false
+      }
 
-      const result = response.data!
       const skippedCount = result.skipped?.length ?? 0
       if (skippedCount > 0) {
         messageApi.warning(
@@ -133,26 +183,24 @@ const StageTenantMigrationForm = ({
           `${result.stagedCount} user(s) staged. Each rebind completes on the user’s next sign-in from the target tenant.`,
         )
       }
-      onFormComplete()
-    } catch (error: any) {
-      messageApi.error(
-        error?.data?.detail ??
-          error?.detail ??
-          'An unexpected error occurred while staging the migration.',
-      )
-    }
-  }
+      return true
+    },
+    onComplete: onFormComplete,
+    onCancel: onFormCancel,
+    errorMessage: 'An unexpected error occurred while staging the migration.',
+    permission: 'Permissions.Users.Update',
+  })
 
   return (
     <Modal
       title="Stage Tenant Migration"
-      open
+      open={isOpen}
       width={720}
-      onOk={handleStage}
+      onOk={handleOk}
       okText={`Stage migration for ${selectedUserIds.length} user(s)`}
       okButtonProps={{ disabled: !canSubmit }}
-      confirmLoading={isStaging}
-      onCancel={onFormCancel}
+      confirmLoading={isSaving}
+      onCancel={handleCancel}
       keyboard={false}
       destroyOnHidden
     >
@@ -172,7 +220,11 @@ const StageTenantMigrationForm = ({
               options={sourceOptions}
               value={sourceTenantId}
               onChange={handleSourceChange}
+              status={fieldErrors.sourceTenantId ? 'error' : undefined}
             />
+            {fieldErrors.sourceTenantId && (
+              <Text type="danger">{fieldErrors.sourceTenantId}</Text>
+            )}
           </Space>
           <Space orientation="vertical" size={4}>
             <Text strong>Target tenant</Text>
@@ -181,9 +233,16 @@ const StageTenantMigrationForm = ({
               placeholder="Select the tenant to migrate to"
               options={targetOptions}
               value={targetTenantId}
-              onChange={setTargetTenantId}
+              onChange={(value: string) => {
+                setTargetTenantId(value)
+                clearFieldError('targetTenantId')
+              }}
               disabled={!sourceTenantId}
+              status={fieldErrors.targetTenantId ? 'error' : undefined}
             />
+            {fieldErrors.targetTenantId && (
+              <Text type="danger">{fieldErrors.targetTenantId}</Text>
+            )}
           </Space>
         </Space>
 
@@ -199,24 +258,44 @@ const StageTenantMigrationForm = ({
           <WaydEmpty message="Select a source tenant to list its users." />
         ) : isLoadingCandidates ? (
           <Spin />
-        ) : (
-          <Table<TenantMigrationCandidateDto>
-            rowKey="userId"
-            size="small"
-            columns={columns}
-            dataSource={candidates ?? []}
-            pagination={{ pageSize: 10, hideOnSinglePage: true }}
-            scroll={{ y: 320 }}
-            locale={{
-              emptyText: (
-                <WaydEmpty message="No users on the selected source tenant without a pending migration." />
-              ),
-            }}
-            rowSelection={{
-              selectedRowKeys: selectedUserIds,
-              onChange: (keys) => setSelectedUserIds(keys as string[]),
-            }}
+        ) : candidatesError ? (
+          // An empty table would read as no one left to migrate.
+          <Alert
+            type="error"
+            showIcon
+            title="Failed to load the users on this tenant."
+            action={
+              <Button size="small" onClick={() => refetchCandidates()}>
+                Retry
+              </Button>
+            }
           />
+        ) : (
+          <>
+            {fieldErrors.userIds && (
+              <Text type="danger">{fieldErrors.userIds}</Text>
+            )}
+            <Table<TenantMigrationCandidateDto>
+              rowKey="userId"
+              size="small"
+              columns={columns}
+              dataSource={candidates ?? []}
+              pagination={{ pageSize: 10, hideOnSinglePage: true }}
+              scroll={{ y: 320 }}
+              locale={{
+                emptyText: (
+                  <WaydEmpty message="No users on the selected source tenant without a pending migration." />
+                ),
+              }}
+              rowSelection={{
+                selectedRowKeys: selectedUserIds,
+                onChange: (keys) => {
+                  setSelectedUserIds(keys as string[])
+                  clearFieldError('userIds')
+                },
+              }}
+            />
+          </>
         )}
       </Flex>
     </Modal>

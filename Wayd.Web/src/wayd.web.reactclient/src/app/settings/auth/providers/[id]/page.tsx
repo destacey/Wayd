@@ -16,10 +16,11 @@ import {
   ActivityLogTimeline,
   useActivityLog,
 } from '@/src/components/common/activities'
-import { Tag } from 'antd'
+import { Button, Result, Tag } from 'antd'
+import { toApiResponseError } from '@/src/utils'
 import type { ItemType } from 'antd/es/menu/interface'
 import { notFound, useRouter, useSearchParams } from 'next/navigation'
-import { use, useEffect, useState } from 'react'
+import { use, useState } from 'react'
 import {
   ActiveTenantMigrations,
   DeleteOidcProviderForm,
@@ -47,7 +48,13 @@ const OidcProviderDetailsPage = (props: {
 
   const [dialog, setDialog] = useState<DialogId | null>(null)
 
-  const { data: provider, isLoading, error } = useGetOidcProviderQuery(id)
+  const {
+    data: provider,
+    isLoading,
+    isFetching,
+    error,
+    refetch,
+  } = useGetOidcProviderQuery(id)
 
   const searchParams = useSearchParams()
   const activeSection = searchParams.get('section') ?? ProviderSections.Overview
@@ -88,10 +95,6 @@ const OidcProviderDetailsPage = (props: {
       ? `${provider.displayName} - Identity Provider`
       : 'Identity Provider',
   )
-
-  useEffect(() => {
-    error && console.error(error)
-  }, [error])
 
   const actionsMenuItems: ItemType[] = (() => {
     if (!provider) return []
@@ -137,12 +140,36 @@ const OidcProviderDetailsPage = (props: {
     { id: ProviderSections.Activities, label: 'Activity' },
   ]
 
+  if (toApiResponseError(error)?.status === 404) {
+    return notFound()
+  }
+
+  // Checked before the error: a Retry keeps the error until it settles, and
+  // the skeleton is what shows it is under way.
   if (isLoading) {
     return <OidcProviderDetailsLoading />
   }
 
+  // A failed refetch counts too: the page would otherwise go on showing the
+  // provider as it was, and Migrate Users would offer its old tenants.
+  if (error) {
+    if (isFetching) return <OidcProviderDetailsLoading />
+    return (
+      <Result
+        status="error"
+        title="Failed to load the identity provider"
+        subTitle="Something went wrong fetching this identity provider."
+        extra={
+          <Button type="primary" onClick={() => refetch()}>
+            Retry
+          </Button>
+        }
+      />
+    )
+  }
+
   if (!provider) {
-    return notFound()
+    return <OidcProviderDetailsLoading />
   }
 
   return (

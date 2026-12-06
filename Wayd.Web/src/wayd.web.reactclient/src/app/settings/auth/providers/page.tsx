@@ -17,7 +17,7 @@ import {
   useGetOidcProvidersQuery,
   useTestOidcProviderDiscoveryMutation,
 } from '@/src/store/features/user-management/oidc-providers-api'
-import { isApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 import {
   CheckCircleOutlined,
   CloseCircleOutlined,
@@ -156,19 +156,18 @@ const OidcProvidersPage = () => {
   useEffect(() => {
     if (error) {
       messageApi.error(
-        (isApiError(error) ? error.detail : undefined) ??
+        apiErrorMessage(
+          error,
           'An error occurred while loading identity providers.',
+        ),
       )
-      console.error(error)
     }
   }, [error, messageApi])
 
   const handleTest = async (id: string) => {
     setTestStates((prev) => ({ ...prev, [id]: { status: 'loading' } }))
     try {
-      const response = await testDiscovery(id)
-      if (response.error) throw response.error
-      const result = response.data!
+      const result = await testDiscovery(id).unwrap()
       if (result.success) {
         setTestStates((prev) => ({
           ...prev,
@@ -184,10 +183,13 @@ const OidcProvidersPage = () => {
           [id]: { status: 'error', error: result.error },
         }))
       }
-    } catch {
+    } catch (error) {
       setTestStates((prev) => ({
         ...prev,
-        [id]: { status: 'error', error: 'Request failed' },
+        [id]: {
+          status: 'error',
+          error: apiErrorMessage(error, 'The test request failed.'),
+        },
       }))
     }
   }

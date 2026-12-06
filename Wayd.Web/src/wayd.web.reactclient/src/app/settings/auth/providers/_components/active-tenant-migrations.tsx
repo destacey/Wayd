@@ -5,7 +5,7 @@ import { PendingTenantMigrationDto } from '@/src/services/api/wayd.schemas'
 import { useGetPendingTenantMigrationsQuery } from '@/src/store/features/user-management/oidc-providers-api'
 import type { ColumnDef } from '@/src/components/common/wayd-grid-core'
 import { isStagedLinkOpen } from '@/src/utils/staged-link'
-import { Tag } from 'antd'
+import { Button, Result, Tag } from 'antd'
 import Link from 'next/link'
 import { useState } from 'react'
 
@@ -76,17 +76,32 @@ interface ActiveTenantMigrationsProps {
 const ActiveTenantMigrations = ({
   providerId,
 }: ActiveTenantMigrationsProps) => {
-  const { data, isLoading, refetch } =
+  const { data, isLoading, isFetching, error, refetch } =
     useGetPendingTenantMigrationsQuery(providerId)
   // Expiry is judged against when the grid opened; a migration that lapses while
   // it is open reads as current until it reloads.
   const [now] = useState(() => Date.now())
 
+  // An empty grid would read as no migrations in progress.
+  if (error && !isFetching) {
+    return (
+      <Result
+        status="error"
+        title="Failed to load the tenant migrations"
+        extra={
+          <Button type="primary" onClick={() => refetch()}>
+            Retry
+          </Button>
+        }
+      />
+    )
+  }
+
   return (
     <WaydGrid
       columns={columns(now)}
       data={data ?? []}
-      isLoading={isLoading}
+      isLoading={isLoading || isFetching}
       onRefresh={() => {
         refetch()
       }}

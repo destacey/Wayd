@@ -1,54 +1,78 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 import { OidcProviderType } from '@/src/services/api/wayd.schemas'
 import CreateOidcProviderForm from './create-oidc-provider-form'
-import type { UseModalFormOptions } from '@/src/hooks'
 
+const mockError = vi.fn()
+const mockHasPermissionClaim = vi.fn((_claim: string) => true)
 const createOidcProvider = vi.fn()
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: vi.fn(), success: vi.fn() }),
+// Only the permission check the hook makes; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...({
+    default: () => ({ hasPermissionClaim: mockHasPermissionClaim }),
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/components/contexts/auth'), unknown>
+  > as unknown as Partial<typeof import('@/src/components/contexts/auth')>),
 }))
 
-vi.mock('@/src/store/features/user-management/oidc-providers-api', () => ({
-  useCreateOidcProviderMutation: () => [createOidcProvider],
-}))
+// Only the toasts the form shows; the rest of the message API is unused.
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMessage: () => ({ error: mockError, success: vi.fn() }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/components/contexts/messaging'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/components/contexts/messaging')
+    >),
+  }),
+)
 
-vi.mock('@/src/store/features/user-management/roles-api', () => ({
-  useGetRolesQuery: () => ({ data: [] }),
-}))
+// The real useModalForm, reporting the form valid: jsdom never refires Form.useWatch after typing.
+vi.mock(import('@/src/hooks'), async (importOriginal) =>
+  (await import('@/src/hooks/use-modal-form-test-utils')).alwaysValidModalForm(
+    importOriginal,
+  ),
+)
 
-/** The submit handler from the live form, so a test need not click a jsdom-disabled button. */
-let submitForm: (() => Promise<void>) | undefined
+// The create mutation only; the slice's other hooks are unused here.
+vi.mock(
+  import('@/src/store/features/user-management/oidc-providers-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    useCreateOidcProviderMutation: (() => [
+      createOidcProvider,
+    ]) as unknown as typeof import('@/src/store/features/user-management/oidc-providers-api').useCreateOidcProviderMutation,
+  }),
+)
 
-// Not spread from the real barrel: it re-exports store-bound hooks, and pulling those in
-// initialises a store this form never touches. The form instance is real, though — antd's Form
-// binds to it, and a stub breaks on render.
-vi.mock(import('@/src/hooks'), async () => {
-  const { Form } = await vi.importActual<typeof import('antd')>('antd')
-  return {
-    useModalForm: <TValues,>({ onSubmit }: UseModalFormOptions<TValues>) => {
-      const [form] = Form.useForm<TValues>()
-      const handleOk = async () => {
-        await onSubmit(form.getFieldsValue(true), form)
-      }
-      submitForm = handleOk
-      return {
-        form,
-        isOpen: true,
-        isValid: true,
-        isSaving: false,
-        handleOk,
-        handleCancel: vi.fn(),
-      }
-    },
-  }
-})
+// No roles: the default role field shows only with auto-registration on.
+vi.mock(
+  import('@/src/store/features/user-management/roles-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    useGetRolesQuery: (() => ({
+      data: [],
+    })) as unknown as typeof import('@/src/store/features/user-management/roles-api').useGetRolesQuery,
+  }),
+)
 
-const renderForm = () =>
+const renderForm = (onFormComplete = vi.fn()) =>
   render(
     <CreateOidcProviderForm
-      onFormComplete={() => {}}
-      onFormCancel={() => {}}
+      onFormComplete={onFormComplete}
+      onFormCancel={vi.fn()}
     />,
   )
 
@@ -59,16 +83,31 @@ const chooseProviderType = (label: string) => {
 
 const nameInput = () => screen.getByLabelText('Name') as HTMLInputElement
 
+const type = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } })
+
+/** Fills every field a generic OIDC provider requires. */
+const fillRequired = () => {
+  type('Name', 'okta')
+  type('Display Name', 'Okta')
+  type('Authority', 'https://login.example.com')
+  type('Client ID', 'client')
+  type('Audience', 'api')
+}
+
+const create = () =>
+  act(async () => {
+    await userEvent.click(screen.getByRole('button', { name: 'Create' }))
+  })
+
 beforeEach(() => {
   vi.clearAllMocks()
-  createOidcProvider.mockResolvedValue({ data: 'new-id' })
+  mockHasPermissionClaim.mockImplementation(() => true)
+  createOidcProvider.mockReturnValue({
+    unwrap: () => Promise.resolve({ id: 'new-id' }),
+  })
 })
 
-/**
- * The OK button's enabled state is not asserted: `useModalForm` derives it from
- * `form.validateFields()`, whose promise never settles under jsdom. `handleOk` is invoked
- * directly instead.
- */
 describe('CreateOidcProviderForm', () => {
   it('asks for the provider type before the name', () => {
     // Arrange / Act
@@ -100,14 +139,33 @@ describe('CreateOidcProviderForm', () => {
     // Assert
     expect(nameInput()).toHaveValue('MicrosoftEntraId')
     expect(nameInput()).toBeDisabled()
+  })
 
-    await act(async () => {
-      await submitForm!()
-    })
+  it('sends the Entra name with the request', async () => {
+    // Arrange
+    renderForm()
+    chooseProviderType('Microsoft Entra ID')
+    type('Display Name', 'Contoso')
+    type('Authority', 'https://login.example.com')
+    type('Client ID', 'client')
+    type('Audience', 'api')
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Add tenant ID and press Enter' }),
+    )
+    await userEvent.type(
+      screen.getByPlaceholderText('Add tenant ID and press Enter'),
+      'tenant-1{Enter}',
+    )
+
+    // Act
+    await create()
+
+    // Assert
     expect(createOidcProvider).toHaveBeenCalledTimes(1)
     expect(createOidcProvider.mock.calls[0][0]).toMatchObject({
       name: 'MicrosoftEntraId',
       providerType: OidcProviderType.MicrosoftEntraId,
+      allowedTenantIds: ['tenant-1'],
     })
   })
 
@@ -122,5 +180,87 @@ describe('CreateOidcProviderForm', () => {
     // Assert — the Entra name would fail the generic name rule, so it is not kept.
     expect(nameInput()).toBeEnabled()
     expect(nameInput()).toHaveValue('')
+  })
+
+  it('creates the provider and closes', async () => {
+    // Arrange
+    const onFormComplete = vi.fn()
+    renderForm(onFormComplete)
+    fillRequired()
+
+    // Act
+    await create()
+
+    // Assert
+    expect(createOidcProvider.mock.calls[0][0]).toMatchObject({
+      name: 'okta',
+      displayName: 'Okta',
+      providerType: OidcProviderType.GenericOidc,
+    })
+    expect(onFormComplete).toHaveBeenCalledTimes(1)
+  })
+
+  it('marks the field a 422 names and stays open', async () => {
+    // Arrange
+    createOidcProvider.mockReturnValue({
+      unwrap: () =>
+        Promise.reject(
+          refused({
+            status: 422,
+            errors: { Authority: ['The authority is not reachable.'] },
+          }),
+        ),
+    })
+    const onFormComplete = vi.fn()
+    renderForm(onFormComplete)
+    fillRequired()
+
+    // Act
+    await create()
+
+    // Assert
+    expect(
+      await screen.findByText('The authority is not reachable.'),
+    ).toBeInTheDocument()
+    expect(mockError).toHaveBeenCalledWith(
+      'Correct the validation error(s) to continue.',
+    )
+    expect(onFormComplete).not.toHaveBeenCalled()
+  })
+
+  it.each(
+    failedSubmits('An error occurred while creating the identity provider.'),
+  )(
+    'says once why the save failed and stays open: %s',
+    async (_, error, toast) => {
+      // Arrange
+      createOidcProvider.mockReturnValue({
+        unwrap: () => Promise.reject(error),
+      })
+      const onFormComplete = vi.fn()
+      renderForm(onFormComplete)
+      fillRequired()
+
+      // Act
+      await create()
+
+      // Assert
+      expect(mockError).toHaveBeenCalledTimes(1)
+      expect(mockError).toHaveBeenCalledWith(toast)
+      expect(onFormComplete).not.toHaveBeenCalled()
+    },
+  )
+
+  it('does not open without the create permission', () => {
+    // Arrange
+    mockHasPermissionClaim.mockImplementation(
+      (claim) => claim !== 'Permissions.OidcProviders.Create',
+    )
+
+    // Act
+    renderForm()
+
+    // Assert
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })

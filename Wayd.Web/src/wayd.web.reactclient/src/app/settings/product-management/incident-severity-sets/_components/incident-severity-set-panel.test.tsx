@@ -74,17 +74,15 @@ vi.mock(
 )
 
 const renderPanel = (isCurrent = true) => {
-  const onChanged = vi.fn()
   const onDeleted = vi.fn()
   render(
     <IncidentSeveritySetPanel
       set={set}
       isCurrent={isCurrent}
-      onChanged={onChanged}
       onDeleted={onDeleted}
     />,
   )
-  return { onChanged, onDeleted }
+  return { onDeleted }
 }
 
 const saveLevels = () =>
@@ -100,13 +98,15 @@ beforeEach(() => {
 describe('IncidentSeveritySetPanel levels', () => {
   it('saves every level', async () => {
     // Arrange
-    const { onChanged } = renderPanel()
+    renderPanel()
 
     // Act
     await saveLevels()
 
     // Assert
-    await waitFor(() => expect(onChanged).toHaveBeenCalled())
+    await waitFor(() =>
+      expect(mockSuccess).toHaveBeenCalledWith('Severity set updated.'),
+    )
     expect(updateSet).toHaveBeenCalledWith(
       expect.objectContaining({
         id: 'set-1',
@@ -179,7 +179,7 @@ describe('IncidentSeveritySetPanel levels', () => {
     async (_case, error, toast) => {
       // Arrange
       updateSet.mockReturnValue({ unwrap: () => Promise.reject(error) })
-      const { onChanged } = renderPanel()
+      renderPanel()
 
       // Act
       await saveLevels()
@@ -188,7 +188,7 @@ describe('IncidentSeveritySetPanel levels', () => {
       await waitFor(() => expect(mockError).toHaveBeenCalledWith(toast))
       expect(mockError).toHaveBeenCalledTimes(1)
       expect(updateSet).toHaveBeenCalled()
-      expect(onChanged).not.toHaveBeenCalled()
+      expect(mockSuccess).not.toHaveBeenCalled()
     },
   )
 

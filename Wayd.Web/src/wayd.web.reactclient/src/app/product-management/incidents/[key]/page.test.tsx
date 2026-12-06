@@ -323,6 +323,18 @@ describe('IncidentDetailsPage editing', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   }
 
+  it('leaves the reload to the save it made', async () => {
+    // Arrange / Act
+    await saveEdit()
+
+    // Assert — the save's tags already refetch the incident; a refetch here
+    // would load it twice.
+    await waitFor(() =>
+      expect(mockSuccess).toHaveBeenCalledWith('Incident updated.'),
+    )
+    expect(mockRefetch).not.toHaveBeenCalled()
+  })
+
   it('marks the fields a 422 names', async () => {
     // Arrange
     mockUpdateDetails.mockReturnValue({

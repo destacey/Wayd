@@ -158,14 +158,12 @@ type PanelProps = {
    * an older copy would undo the change the reload was for.
    */
   isCurrent: boolean
-  onChanged: () => void
   onDeleted: () => void
 }
 
 export function IncidentSeveritySetPanel({
   set,
   isCurrent,
-  onChanged,
   onDeleted,
 }: PanelProps) {
   const messageApi = useMessage()
@@ -209,7 +207,6 @@ export function IncidentSeveritySetPanel({
       await update(request).unwrap()
       setLevelErrors({})
       messageApi.success('Severity set updated.')
-      onChanged()
     } catch (error) {
       // The levels live in state, not form fields, so the hook-free mapping:
       // `levels[i]` is the i-th level sent, in the order shown.
@@ -302,7 +299,6 @@ export function IncidentSeveritySetPanel({
           onClick={() =>
             void setActive({ id: set.id, isActive: !set.isActive })
               .unwrap()
-              .then(onChanged)
               .catch((err) =>
                 messageApi.error(apiErrorMessage(err, 'Could not change status')),
               )

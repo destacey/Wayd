@@ -9,6 +9,9 @@ import { refused } from '@/src/services/api-response-error-test-utils'
 const getSets = vi.fn()
 const updateSet = vi.fn()
 const deleteSet = vi.fn()
+const createSet = vi.fn()
+const selectSet = vi.fn()
+const setActive = vi.fn()
 const getIncident = vi.fn()
 const getProduct = vi.fn()
 const getRelease = vi.fn()
@@ -20,6 +23,10 @@ vi.mock(
     incidentSeveritySetsGetSets: (...args: unknown[]) => getSets(...args),
     incidentSeveritySetsUpdate: (...args: unknown[]) => updateSet(...args),
     incidentSeveritySetsDelete: (...args: unknown[]) => deleteSet(...args),
+    incidentSeveritySetsCreate: (...args: unknown[]) => createSet(...args),
+    incidentSeveritySetsSelectSet: (...args: unknown[]) => selectSet(...args),
+    incidentSeveritySetsSetActiveStatus: (...args: unknown[]) =>
+      setActive(...args),
   }),
 )
 
@@ -121,6 +128,62 @@ describe('incidentSeveritySetsApi', () => {
 
       // Assert
       expect(deleteSet).toHaveBeenCalledWith(ID)
+      expect(getSets).toHaveBeenCalledTimes(refetches)
+    })
+  })
+
+  // The settings page leaves the list's refresh to these tags.
+  describe.each([
+    [
+      'createIncidentSeveritySet',
+      createSet,
+      (store: ReturnType<typeof createStore>) =>
+        store.dispatch(
+          incidentSeveritySetsApi.endpoints.createIncidentSeveritySet.initiate(
+            {} as never,
+          ),
+        ),
+    ],
+    [
+      'selectIncidentSeveritySet',
+      selectSet,
+      (store: ReturnType<typeof createStore>) =>
+        store.dispatch(
+          incidentSeveritySetsApi.endpoints.selectIncidentSeveritySet.initiate({
+            severitySetId: ID,
+          }),
+        ),
+    ],
+    [
+      'setIncidentSeveritySetActiveStatus',
+      setActive,
+      (store: ReturnType<typeof createStore>) =>
+        store.dispatch(
+          incidentSeveritySetsApi.endpoints.setIncidentSeveritySetActiveStatus.initiate(
+            { id: ID, isActive: false },
+          ),
+        ),
+    ],
+  ])('%s', (_, call, change) => {
+    it.each([
+      ['refetches the sets after a change', undefined, 1],
+      ['refetches nothing after a refusal', refused({ status: 400 }), 0],
+    ])('%s', async (_case, failure, refetches) => {
+      // Arrange
+      if (failure) call.mockRejectedValue(failure)
+      else call.mockResolvedValue(null)
+      const store = createStore()
+      await store.dispatch(
+        incidentSeveritySetsApi.endpoints.getIncidentSeveritySets.initiate(),
+      )
+      getSets.mockClear()
+
+      // Act
+      await change(store)
+      await flush()
+
+      // Assert
+      expect(call).toHaveBeenCalledTimes(1)
       expect(getSets).toHaveBeenCalledTimes(refetches)
     })
   })

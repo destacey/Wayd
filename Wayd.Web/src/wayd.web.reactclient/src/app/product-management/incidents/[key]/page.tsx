@@ -218,7 +218,6 @@ const IncidentDetailsPage = (props: { params: Promise<{ key: string }> }) => {
       }).unwrap()
       messageApi.success('Incident updated.')
       setEditing(false)
-      refetch()
     } catch (error) {
       const { fields, message } = formErrorFeedback(
         error,
@@ -250,7 +249,6 @@ const IncidentDetailsPage = (props: { params: Promise<{ key: string }> }) => {
         request,
       }).unwrap()
       messageApi.success(successMessage)
-      refetch()
     } catch (err) {
       messageApi.error(
         apiErrorMessage(err, 'Could not update incident status.'),
@@ -588,10 +586,7 @@ const IncidentDetailsPage = (props: { params: Promise<{ key: string }> }) => {
       {cancelOpen ? (
         <CancelIncidentForm
           incident={incident}
-          onFormComplete={() => {
-            setCancelOpen(false)
-            refetch()
-          }}
+          onFormComplete={() => setCancelOpen(false)}
           onFormCancel={() => setCancelOpen(false)}
         />
       ) : null}

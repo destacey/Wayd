@@ -111,7 +111,6 @@ const IncidentSeveritySetsPage = () => {
                   .unwrap()
                   .then(() => {
                     messageApi.success('Severity set selected.')
-                    refetch()
                   })
                   .catch((err) => {
                     messageApi.error(
@@ -151,11 +150,7 @@ const IncidentSeveritySetsPage = () => {
               key={selectedSet.id}
               set={selectedSet}
               isCurrent={!isFetching && !error}
-              onChanged={() => refetch()}
-              onDeleted={() => {
-                clear()
-                refetch()
-              }}
+              onDeleted={clear}
             />
           ) : null
         }
@@ -177,10 +172,7 @@ const IncidentSeveritySetsPage = () => {
       <CreateIncidentSeveritySetForm
         open={openCreate}
         onClose={() => setOpenCreate(false)}
-        onCreated={() => {
-          setOpenCreate(false)
-          refetch()
-        }}
+        onCreated={() => setOpenCreate(false)}
       />
     </div>
   )

@@ -71,10 +71,9 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 RUN chown -R nextjs:nodejs /app/.next
 
-# Must follow the standalone COPY above: output tracing sweeps the project root into
-# .next/standalone, so that copy of entrypoint.sh lands on /app and overwrites whatever
-# was there. Copying last is what puts the intended script in the final image; the chmod
-# holds the exec bit regardless of the mode the traced copy arrives with.
+# After the standalone COPY above: a file read that output tracing cannot scope copies the
+# whole project, entrypoint.sh included, into .next/standalone, and that copy would overwrite
+# this one. The chmod sets the exec bit whatever mode the file has in the checkout.
 COPY --from=builder /app/entrypoint.sh ./
 RUN chmod +x /app/entrypoint.sh && chown nextjs:nodejs /app/entrypoint.sh
 

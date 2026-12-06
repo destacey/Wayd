@@ -306,7 +306,7 @@ jobs:
 
             # Lays the build out as the Dockerfile's prebuilt stage copies it: app/ is /app in the image and
             # docs/ is /docs. Staged from .next/standalone, not the smoke test's copy, which holds its log.
-            # entrypoint.sh goes in after the standalone tree, which carries a traced copy of it. One tar file:
+            # entrypoint.sh goes in after the standalone tree, so a traced copy can never replace it. One tar file:
             # an artifact drops symlinks and file modes, and the standalone tree needs both (its
             # .next/node_modules links to the server-external packages, and entrypoint.sh must stay executable).
             - name: Pack client image build

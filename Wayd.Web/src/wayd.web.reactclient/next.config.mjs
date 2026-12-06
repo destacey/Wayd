@@ -22,6 +22,15 @@ const nextConfig = {
   outputFileTracingIncludes: {
     '/*': ['./node_modules/forwarded-parse/**/*'],
   },
+  // In a route's trace a pattern matches anywhere in a file's path, not from
+  // the project root, so it must not also match inside node_modules: `./src/**`
+  // would strip every package's src/ folder.
+  outputFileTracingExcludes: {
+    // '*' covers every route and the server trace. The server runs on glibc
+    // (node:*-slim), but npm installs sharp's musl build alongside it and the
+    // server trace copies both.
+    '*': ['./node_modules/@img/*linuxmusl*/**'],
+  },
   experimental: {
     // Puts the server span's traceparent into the document so browser API
     // calls can continue that trace. Client navigations use the traceresponse

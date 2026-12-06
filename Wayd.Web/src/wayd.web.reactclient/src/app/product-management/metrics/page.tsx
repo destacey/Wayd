@@ -2,15 +2,23 @@
 
 import { PageTitle } from '@/src/components/common'
 import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
-import { useMessage } from '@/src/components/contexts/messaging'
 import { authorizePage, requireFeatureFlag } from '@/src/components/hoc'
 import { useDocumentTitle } from '@/src/hooks'
 import { useGetDeliveryMetricsQuery } from '@/src/store/features/product-management/delivery-metrics-api'
 import { useGetDeploymentsQuery } from '@/src/store/features/product-management/deployments-api'
 import { useGetProductsQuery } from '@/src/store/features/product-management/products-api'
-import { DatePicker, Flex, Select, Skeleton, Space } from 'antd'
+import {
+  Alert,
+  Button,
+  DatePicker,
+  Flex,
+  Result,
+  Select,
+  Skeleton,
+  Space,
+} from 'antd'
 import dayjs, { Dayjs } from 'dayjs'
-import { FC, useEffect, useState } from 'react'
+import { FC, useState } from 'react'
 import { DeploymentsGrid } from '../deployments/_components'
 import { DeliveryMetricTiles, UnavailableMetrics } from './_components'
 
@@ -27,12 +35,12 @@ const DeliveryMetricsPage: FC = () => {
   const [range, setRange] = useState<[Dayjs, Dayjs]>(defaultRange)
   const [productId, setProductId] = useState<string | undefined>()
 
-  const messageApi = useMessage()
-
   const {
     data: metrics,
     isLoading,
+    isFetching,
     error,
+    refetch,
   } = useGetDeliveryMetricsQuery({
     from: range[0].toISOString(),
     to: range[1].toISOString(),
@@ -42,17 +50,15 @@ const DeliveryMetricsPage: FC = () => {
   // The same window the measures cover, so a reader can see the deployments behind the numbers rather
   // than taking them on trust. Not filtered to production: the grid is where you check what the
   // production-only measures left out.
-  const { data: deployments, isLoading: deploymentsLoading } =
-    useGetDeploymentsQuery({ startedOnOrAfter: range[0].toISOString() })
+  const {
+    data: deployments,
+    isLoading: deploymentsLoading,
+    isError: deploymentsFailed,
+    isFetching: deploymentsFetching,
+    refetch: refetchDeployments,
+  } = useGetDeploymentsQuery({ startedOnOrAfter: range[0].toISOString() })
 
   const { data: products } = useGetProductsQuery(undefined)
-
-  useEffect(() => {
-    if (error) {
-      console.error(error)
-      messageApi.error('Failed to load delivery metrics.')
-    }
-  }, [error, messageApi])
 
   const productOptions = (products ?? [])
     .map((product) => ({ value: product.id, label: product.name }))
@@ -87,7 +93,22 @@ const DeliveryMetricsPage: FC = () => {
       <Flex vertical gap="middle">
         {filters}
 
-        {isLoading || !metrics ? (
+        {/* Loading before the error: a Retry keeps the error until it settles.
+            A failure is said plainly, never shown as empty measures. */}
+        {isLoading || (error && isFetching) ? (
+          <Skeleton active />
+        ) : error ? (
+          <Result
+            status="error"
+            title="Failed to load the delivery metrics"
+            subTitle="Something went wrong fetching the measures for this window."
+            extra={
+              <Button type="primary" onClick={() => refetch()}>
+                Retry
+              </Button>
+            }
+          />
+        ) : !metrics ? (
           <Skeleton active />
         ) : (
           <>
@@ -99,12 +120,26 @@ const DeliveryMetricsPage: FC = () => {
           </>
         )}
 
-        <DeploymentsGrid
-          deployments={deployments ?? []}
-          isLoading={deploymentsLoading}
-          persistStateKey="product-management-delivery-metrics-deployments"
-          emptyMessage="No deployments started in this window."
-        />
+        {/* An empty grid would read as no deployments in the window. */}
+        {deploymentsFailed && !deploymentsFetching ? (
+          <Alert
+            type="error"
+            showIcon
+            title="The deployments in this window could not be loaded."
+            action={
+              <Button size="small" onClick={() => refetchDeployments()}>
+                Retry
+              </Button>
+            }
+          />
+        ) : (
+          <DeploymentsGrid
+            deployments={deployments ?? []}
+            isLoading={deploymentsLoading}
+            persistStateKey="product-management-delivery-metrics-deployments"
+            emptyMessage="No deployments started in this window."
+          />
+        )}
       </Flex>
     </div>
   )

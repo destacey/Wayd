@@ -1,12 +1,22 @@
 'use client'
 
 import { PageTitle } from '@/src/components/common'
-import { useMessage } from '@/src/components/contexts/messaging'
 import { authorizePage, requireFeatureFlag } from '@/src/components/hoc'
 import { useDocumentTitle } from '@/src/hooks'
 import { useGetEnvironmentRolloutQuery } from '@/src/store/features/product-management/deployment-environments-api'
-import { Alert, Col, Empty, Row, Skeleton, Switch, Space, Typography } from 'antd'
-import { FC, useEffect, useState } from 'react'
+import {
+  Alert,
+  Button,
+  Col,
+  Empty,
+  Result,
+  Row,
+  Skeleton,
+  Switch,
+  Space,
+  Typography,
+} from 'antd'
+import { FC, useState } from 'react'
 import { EnvironmentRolloutCard } from './_components'
 
 const { Text } = Typography
@@ -15,21 +25,13 @@ const RolloutPage: FC = () => {
   useDocumentTitle('Delivery - Rollout')
   const [includeInactive, setIncludeInactive] = useState<boolean>(false)
 
-  const messageApi = useMessage()
-
   const {
     data: rollout,
     isLoading,
     isFetching,
     error,
+    refetch,
   } = useGetEnvironmentRolloutQuery({ includeInactive })
-
-  useEffect(() => {
-    if (error) {
-      console.error(error)
-      messageApi.error('Failed to load the rollout.')
-    }
-  }, [error, messageApi])
 
   const filters = (
     <Space>
@@ -55,8 +57,21 @@ const RolloutPage: FC = () => {
         style={{ marginBottom: 16 }}
       />
 
-      {isLoading ? (
+      {/* Loading before the error: a Retry keeps the error until it settles. A
+          failure is said plainly, never shown as no environments. */}
+      {isLoading || (error && isFetching) ? (
         <Skeleton active />
+      ) : error ? (
+        <Result
+          status="error"
+          title="Failed to load the rollout"
+          subTitle="Something went wrong fetching what each environment is running."
+          extra={
+            <Button type="primary" onClick={() => refetch()}>
+              Retry
+            </Button>
+          }
+        />
       ) : (rollout?.length ?? 0) === 0 ? (
         <Empty description="No environments have been defined." />
       ) : (

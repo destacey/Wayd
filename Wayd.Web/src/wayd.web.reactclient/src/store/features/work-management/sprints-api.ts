@@ -17,9 +17,9 @@ import {
   sprintsSetTeamDaysOff,
   sprintsStart,
 } from '@/src/services/api/sprints'
-import { isApiError } from '@/src/utils'
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
+import { fromApi, unlessRefused } from '../from-api'
 import {
   NavigationDto,
   SprintBacklogItemDto,
@@ -38,101 +38,50 @@ import {
 export const sprintsApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getSprints: builder.query<SprintListDto[], void>({
-      queryFn: async () => {
-        try {
-          const data = await sprintsGetSprints()
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: () => fromApi(() => sprintsGetSprints()),
       providesTags: () => [{ type: QueryTags.Sprint, id: 'LIST' }],
     }),
 
     getSprint: builder.query<SprintDetailsDto, number>({
-      queryFn: async (key: number) => {
-        try {
-          const data = await sprintsGetSprint(key.toString())
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (key: number) => fromApi(() => sprintsGetSprint(key.toString())),
       providesTags: (result) => [{ type: QueryTags.Sprint, id: result?.key }],
     }),
 
     getSprintBacklog: builder.query<SprintBacklogItemDto[], number>({
-      queryFn: async (sprintKey: number) => {
-        try {
-          const data = await sprintsGetSprintBacklog(sprintKey.toString())
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (sprintKey: number) =>
+        fromApi(() => sprintsGetSprintBacklog(sprintKey.toString())),
       providesTags: (result, error, sprintKey) => [
         { type: QueryTags.SprintBacklog, id: sprintKey },
       ],
     }),
 
     getSprintMetrics: builder.query<SprintWorkItemMetricsDto, number>({
-      queryFn: async (sprintKey: number) => {
-        try {
-          const data = await sprintsGetSprintMetrics(sprintKey.toString())
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (sprintKey: number) =>
+        fromApi(() => sprintsGetSprintMetrics(sprintKey.toString())),
       providesTags: (result, error, sprintKey) => [
         { type: QueryTags.SprintMetrics, id: sprintKey },
       ],
     }),
 
     getSprintScope: builder.query<SprintScopeDto, number>({
-      queryFn: async (sprintKey: number) => {
-        try {
-          const data = await sprintsGetSprintScope(sprintKey.toString())
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (sprintKey: number) =>
+        fromApi(() => sprintsGetSprintScope(sprintKey.toString())),
       providesTags: (result, error, sprintKey) => [
         { type: QueryTags.SprintScope, id: sprintKey },
       ],
     }),
 
     getSprintBurn: builder.query<SprintBurnDto, number>({
-      queryFn: async (sprintKey: number) => {
-        try {
-          const data = await sprintsGetSprintBurn(sprintKey.toString())
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (sprintKey: number) =>
+        fromApi(() => sprintsGetSprintBurn(sprintKey.toString())),
       providesTags: (result, error, sprintKey) => [
         { type: QueryTags.SprintBurn, id: sprintKey },
       ],
     }),
 
     getSprintCapacity: builder.query<SprintCapacityDto, number>({
-      queryFn: async (sprintKey: number) => {
-        try {
-          const data = await sprintsGetSprintCapacity(sprintKey.toString())
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (sprintKey: number) =>
+        fromApi(() => sprintsGetSprintCapacity(sprintKey.toString())),
       // Allocation and time away changes invalidate every sprint's scope tag,
       // since they change its ideal line, and so refetch this too.
       providesTags: (result, error, sprintKey) => [
@@ -141,15 +90,8 @@ export const sprintsApi = apiSlice.injectEndpoints({
     }),
 
     getSprintPlanningIntervals: builder.query<NavigationDto[], number>({
-      queryFn: async (sprintKey: number) => {
-        try {
-          const data = await sprintsGetPlanningIntervals(sprintKey)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (sprintKey: number) =>
+        fromApi(() => sprintsGetPlanningIntervals(sprintKey)),
       providesTags: (result, error, sprintKey) => [
         { type: QueryTags.SprintPlanningIntervals, id: sprintKey },
       ],
@@ -159,18 +101,13 @@ export const sprintsApi = apiSlice.injectEndpoints({
       PagedResponseOfActivityLogDto,
       { idOrKey: string | number; page?: number; pageSize?: number }
     >({
-      queryFn: async ({ idOrKey, page, pageSize }) => {
-        try {
-          const data = await sprintsGetActivities(String(idOrKey), {
+      queryFn: ({ idOrKey, page, pageSize }) =>
+        fromApi(() =>
+          sprintsGetActivities(String(idOrKey), {
             page: page,
             pageSize: pageSize,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: (result, error, { idOrKey }) => [
         { type: QueryTags.ActivityLog, id: String(idOrKey) },
       ],
@@ -186,57 +123,41 @@ export const sprintsApi = apiSlice.injectEndpoints({
         openSprint?: NavigationDto | null
       }
     >({
-      queryFn: async ({ id, completeOpenSprintId, startedAt }) => {
-        try {
-          const data = await sprintsStart(id, {
+      queryFn: ({ id, completeOpenSprintId, startedAt }) =>
+        fromApi(() =>
+          sprintsStart(id, {
             completeOpenSprintId,
             startedAt: startedAt ? toInstant(startedAt) : undefined,
-          })
-          return { data }
-        } catch (error) {
-          logUnlessRefused(error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { id, key, openSprint }) => [
+          }),
+        ),
+      invalidatesTags: unlessRefused((result, { id, key, openSprint }) => [
         ...sprintLifecycleTags(id, key),
         ...(openSprint
           ? sprintLifecycleTags(openSprint.id, openSprint.key)
           : []),
-      ],
+      ]),
     }),
 
     completeSprint: builder.mutation<
       void,
       { id: string; key: number; completedAt?: Date }
     >({
-      queryFn: async ({ id, completedAt }) => {
-        try {
-          const data = await sprintsComplete(id, {
+      queryFn: ({ id, completedAt }) =>
+        fromApi(() =>
+          sprintsComplete(id, {
             completedAt: completedAt ? toInstant(completedAt) : undefined,
-          })
-          return { data }
-        } catch (error) {
-          logUnlessRefused(error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { id, key }) =>
+          }),
+        ),
+      invalidatesTags: unlessRefused((result, { id, key }) =>
         sprintLifecycleTags(id, key),
+      ),
     }),
 
     reopenSprint: builder.mutation<void, { id: string; key: number }>({
-      queryFn: async ({ id }) => {
-        try {
-          const data = await sprintsReopen(id)
-          return { data }
-        } catch (error) {
-          logUnlessRefused(error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { id, key }) =>
+      queryFn: ({ id }) => fromApi(() => sprintsReopen(id)),
+      invalidatesTags: unlessRefused((result, { id, key }) =>
         sprintLifecycleTags(id, key),
+      ),
     }),
 
     correctSprintActualDates: builder.mutation<
@@ -250,63 +171,46 @@ export const sprintsApi = apiSlice.injectEndpoints({
         }[]
       }
     >({
-      queryFn: async ({ sprints }) => {
-        try {
-          const data = await sprintsCorrectActualDates({
+      queryFn: ({ sprints }) =>
+        fromApi(() =>
+          sprintsCorrectActualDates({
             sprints: sprints.map(({ id, started, completed }) => ({
               sprintId: id,
               started: started ? toInstant(started) : undefined,
               completed: completed ? toInstant(completed) : undefined,
             })),
-          })
-          return { data }
-        } catch (error) {
-          logUnlessRefused(error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, { sprints }) =>
+          }),
+        ),
+      invalidatesTags: unlessRefused((result, { sprints }) =>
         sprints.flatMap(({ id, key }) => sprintLifecycleTags(id, key)),
+      ),
     }),
 
     setSprintTeamDaysOff: builder.mutation<
       void,
       { id: string; key: number; teamDaysOff: SprintTeamDayOffRequest[] }
     >({
-      queryFn: async ({ id, teamDaysOff }) => {
-        try {
-          const data = await sprintsSetTeamDaysOff(id, {
+      queryFn: ({ id, teamDaysOff }) =>
+        fromApi(() =>
+          sprintsSetTeamDaysOff(id, {
             teamDaysOff,
-          })
-          return { data }
-        } catch (error) {
-          logUnlessRefused(error)
-          return { error }
-        }
-      },
+          }),
+        ),
       // The ideal line follows the days off, and the sprint's health is read
       // against it from the scope report as well as drawn from the burn.
       // Team days off are capacity too: the sprint's plan and every planning
       // interval's read them.
-      invalidatesTags: (result, error, { id, key }) => [
+      invalidatesTags: unlessRefused((result, { id, key }) => [
         { type: QueryTags.Sprint, id: key },
         { type: QueryTags.SprintScope, id: key },
         { type: QueryTags.SprintBurn, id: key },
         { type: QueryTags.ActivityLog, id },
         QueryTags.TeamCapacity,
-      ],
+      ]),
     }),
 
     getSprintTypes: builder.query<SprintTypeDto[], void>({
-      queryFn: async () => {
-        try {
-          const data = await sprintsGetSprintTypes()
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: () => fromApi(() => sprintsGetSprintTypes()),
       // The list only changes with a server release.
       keepUnusedDataFor: 60 * 60,
     }),
@@ -315,36 +219,23 @@ export const sprintsApi = apiSlice.injectEndpoints({
       void,
       { id: string; key: number; sprintType?: SprintType }
     >({
-      queryFn: async ({ id, sprintType }) => {
-        try {
-          const data = await sprintsSetSprintType(id, {
+      queryFn: ({ id, sprintType }) =>
+        fromApi(() =>
+          sprintsSetSprintType(id, {
             sprintType,
-          })
-          return { data }
-        } catch (error) {
-          logUnlessRefused(error)
-          return { error }
-        }
-      },
+          }),
+        ),
       // Every list showing the sprint shows its type.
-      invalidatesTags: (result, error, { id, key }) => [
+      invalidatesTags: unlessRefused((result, { id, key }) => [
         { type: QueryTags.Sprint, id: key },
         { type: QueryTags.Sprint, id: 'LIST' },
         { type: QueryTags.ActivityLog, id },
         QueryTags.TeamSprint,
         QueryTags.ActiveSprint,
-      ],
+      ]),
     }),
   }),
 })
-
-// A 400 or 422 is the server refusing the change, which the form that sent it
-// shows. Logged as an error, Next's dev overlay reports it as a crash.
-function logUnlessRefused(error: unknown) {
-  if (isApiError(error) && (error.status === 400 || error.status === 422))
-    return
-  console.error('API Error:', error)
-}
 
 // A lifecycle change moves the sprint's state, so every view of the team's
 // sprints goes stale with it. The team tags are invalidated by type: they are

@@ -3,7 +3,7 @@
 import ExternalIconLink from '@/src/components/common/external-icon-link'
 import { useMessage } from '@/src/components/contexts/messaging'
 import { useGetWorkItemQuery } from '@/src/store/features/work-management/workspace-api'
-import { getDrawerWidthPixels, isApiError } from '@/src/utils'
+import { apiErrorMessage, getDrawerWidthPixels } from '@/src/utils'
 import { Divider, Drawer, Flex, Tag, Typography } from 'antd'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
@@ -38,8 +38,10 @@ const WorkItemDrawer = ({
   useEffect(() => {
     if (error) {
       messageApi.error(
-        (isApiError(error) ? error.detail : undefined) ??
+        apiErrorMessage(
+          error,
           'An error occurred while loading the work item. Please try again.',
+        ),
       )
     }
   }, [error, messageApi])

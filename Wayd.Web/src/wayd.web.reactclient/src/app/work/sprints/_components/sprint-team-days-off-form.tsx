@@ -7,11 +7,10 @@ import { useSetSprintTeamDaysOffMutation } from '@/src/store/features/work-manag
 import {
   calendarDaysBetween,
   formatCalendarDate,
+  formErrorFeedback,
   FULL_DAY_OFF,
-  isApiError,
   parseCalendarDate,
   toCalendarDate,
-  type ApiError,
 } from '@/src/utils'
 import {
   DEFAULT_WORKING_DAY_HOURS,
@@ -157,9 +156,14 @@ const SprintTeamDaysOffForm = ({
       messageApi.success('Team days off saved.')
       onFormComplete()
     } catch (error) {
-      const apiError: ApiError = isApiError(error) ? error : {}
+      // The days are held in state, with no field to mark: a 422 shows its
+      // own messages.
       messageApi.error(
-        apiError.detail ?? 'An error occurred while saving the team days off.',
+        formErrorFeedback(
+          error,
+          'An error occurred while saving the team days off.',
+          { fieldNames: [] },
+        ).message,
       )
     }
   }

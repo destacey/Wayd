@@ -7,11 +7,11 @@ import {
   useGetWorkItemQuery,
 } from '@/src/store/features/work-management/workspace-api'
 import { notFound, usePathname, useRouter } from 'next/navigation'
-import { Suspense, use, useEffect, useState } from 'react'
+import { Suspense, use, useState } from 'react'
 import WorkItemDetailsLoading from './loading'
 import { PageActions } from '@/src/components/common'
 import { RecordLayout, RecordSection } from '@/src/components/common/record'
-import { MenuProps, Tag } from 'antd'
+import { Button, MenuProps, Result, Tag } from 'antd'
 import { authorizePage } from '@/src/components/hoc'
 import ExternalIconLink from '@/src/components/common/external-icon-link'
 import { WorkItemsGrid } from '@/src/components/common/work'
@@ -24,6 +24,7 @@ import type { ItemType } from 'antd/es/menu/interface'
 import EditWorkItemProjectForm from '@/src/app/work/workspaces/_components/edit-workitem-project-form'
 import { WorkItemDetailsDto } from '@/src/services/api/wayd.schemas'
 import { WorkTypeTier } from '@/src/components/types'
+import { toApiResponseError } from '@/src/utils'
 
 enum WorkItemSections {
   Overview = 'overview',
@@ -92,6 +93,7 @@ const WorkItemDetailsPage = (props: {
     data: workItemData,
     error,
     isLoading,
+    refetch,
   } = useGetWorkItemQuery({
     idOrKey: upperWorkspaceKey,
     workItemKey: upperWorkItemKey,
@@ -105,16 +107,25 @@ const WorkItemDetailsPage = (props: {
     { skip: !workItemData },
   )
 
-  useEffect(() => {
-    // TODO: this isn't getting called on hook error
-    error && console.error(error)
-  }, [error])
-
   if (isLoading) {
     return <WorkItemDetailsLoading />
   }
 
   if (!workItemData) {
+    // Only a 404 means the work item is not there; any other failure can be retried.
+    if (error && toApiResponseError(error)?.status !== 404) {
+      return (
+        <Result
+          status="error"
+          title="Failed to load the work item"
+          extra={
+            <Button type="primary" onClick={() => refetch()}>
+              Retry
+            </Button>
+          }
+        />
+      )
+    }
     return notFound()
   }
 

@@ -9,6 +9,8 @@ import { Segmented } from 'antd'
 import type { SegmentedLabeledOption } from 'antd/es/segmented'
 import { AppstoreOutlined, MenuOutlined } from '@ant-design/icons'
 import { WorkspacesCardGrid, WorkspacesGrid } from './_components'
+import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 
 enum Views {
   Cards,
@@ -39,9 +41,13 @@ const WorkspacesPage: React.FC = () => {
     refetch,
   } = useGetWorkspacesQuery(true)
 
+  const messageApi = useMessage()
+
   useEffect(() => {
-    error && console.error(error)
-  }, [error])
+    if (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to load the workspaces.'))
+    }
+  }, [error, messageApi])
 
   const viewSelector = (
     <Segmented

@@ -18,10 +18,11 @@ import {
 } from '@/src/components/common/activities'
 import type { ItemType } from 'antd/es/menu/interface'
 import { notFound, useSearchParams } from 'next/navigation'
-import { use, useEffect, useState } from 'react'
+import { use, useState } from 'react'
 import ChangeWorkProcessIsActiveForm from '../_components/change-work-process-isactive-form'
 import WorkProcessDetailsLoading from './loading'
 import { WorkProcessFacts, WorkProcessSchemes } from './_components'
+import { Button, Result } from 'antd'
 
 enum WorkProcessSections {
   Schemes = 'schemes',
@@ -76,10 +77,6 @@ const WorkProcessDetailsPage = (props: {
     exportFilename: `work-process-${workProcess?.key ?? key}-activity`,
   })
 
-  useEffect(() => {
-    error && console.error(error)
-  }, [error])
-
   const actionsMenuItems: ItemType[] = (() => {
     if (!canUpdateWorkProcess || workProcess?.isActive === undefined) return []
     return [
@@ -108,6 +105,20 @@ const WorkProcessDetailsPage = (props: {
   }
 
   if (!workProcess) {
+    // A 404 reads as null; anything here is a failure that can be retried.
+    if (error) {
+      return (
+        <Result
+          status="error"
+          title="Failed to load the work process"
+          extra={
+            <Button type="primary" onClick={() => refetch()}>
+              Retry
+            </Button>
+          }
+        />
+      )
+    }
     return notFound()
   }
 

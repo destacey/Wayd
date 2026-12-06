@@ -1,5 +1,6 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ApiResponseError } from '@/src/services/api-response-error'
 import {
   SprintDetailsDto,
   SprintListDto,
@@ -14,30 +15,43 @@ const correctActualDates = vi.fn()
 const errorMessage = vi.fn()
 const successMessage = vi.fn()
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: errorMessage, success: successMessage }),
+// Only the toasts the component shows; the rest of the message API is unused.
+vi.mock(import('@/src/components/contexts/messaging'), () => ({
+  useMessage: (() => ({
+    error: errorMessage,
+    success: successMessage,
+  })) as unknown as typeof import('@/src/components/contexts/messaging').useMessage,
 }))
 
-// Not spread from the real barrel: it re-exports store-bound hooks. The stand-in
-// keeps the hook's contract — OK submits, and a successful submit completes.
-vi.mock('@/src/hooks', () => ({
-  useConfirmModal: (options: {
-    onSubmit: () => Promise<boolean>
-    onComplete: () => void
-    onCancel: () => void
-  }) => ({
-    isOpen: true,
-    isSaving: false,
-    handleOk: async () => {
-      if (await options.onSubmit()) options.onComplete()
-    },
-    handleCancel: options.onCancel,
+// Only the permission check the hook makes; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), () => ({
+  default: (() => ({
+    hasPermissionClaim: () => true,
+  })) as unknown as typeof import('@/src/components/contexts/auth').default,
+}))
+
+vi.mock(
+  import('@/src/store/features/work-management/sprints-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    useCorrectSprintActualDatesMutation: (() => [
+      correctActualDates,
+    ]) as unknown as typeof import('@/src/store/features/work-management/sprints-api').useCorrectSprintActualDatesMutation,
   }),
-}))
+)
 
-vi.mock('@/src/store/features/work-management/sprints-api', () => ({
-  useCorrectSprintActualDatesMutation: () => [correctActualDates],
-}))
+const problem = (
+  status: number,
+  detail?: string,
+  errors?: Record<string, string[]>,
+): ApiResponseError => ({
+  kind: 'api-response',
+  status,
+  url: '/api/work/sprints/actual-dates',
+  headers: {},
+  detail,
+  errors,
+})
 
 const team = {
   id: 't1',
@@ -216,26 +230,40 @@ describe('CorrectSprintActualDatesForm', () => {
     )
   })
 
-  it('shows the refusal the API gives and stays open', async () => {
+  it.each([
+    [
+      'a 400 shows its detail',
+      problem(
+        400,
+        "26.3.3 can't be completed after 26.3.4 starts. Correct both together.",
+      ),
+      "26.3.3 can't be completed after 26.3.4 starts. Correct both together.",
+    ],
+    [
+      "a 500 shows the form's message",
+      problem(500, 'NullReferenceException'),
+      'An unexpected error occurred while correcting the actual dates.',
+    ],
+    [
+      'a 422 naming no date shows its own messages',
+      problem(422, 'One or more validation errors occurred.', {
+        Sprints: ['Sprints must not be empty.'],
+      }),
+      'Sprints must not be empty.',
+    ],
+  ])('stays open when the correction fails: %s', async (_, error, shown) => {
     // Arrange
     const onFormComplete = vi.fn()
-    correctActualDates.mockResolvedValue({
-      error: {
-        status: 400,
-        detail:
-          "26.3.3 can't be completed after 26.3.4 starts. Correct both together.",
-      },
-    })
+    correctActualDates.mockResolvedValue({ error })
     renderForm({}, onFormComplete)
 
     // Act
     await clearPicker('Started')
-    await userEvent.click(saveButton())
+    await act(() => userEvent.click(saveButton()))
 
     // Assert
-    expect(errorMessage).toHaveBeenCalledWith(
-      "26.3.3 can't be completed after 26.3.4 starts. Correct both together.",
-    )
+    expect(errorMessage).toHaveBeenCalledWith(shown)
+    expect(successMessage).not.toHaveBeenCalled()
     expect(onFormComplete).not.toHaveBeenCalled()
     expect(within(document.body).getByText('203 - 26.3.4')).toBeInTheDocument()
   })
@@ -243,16 +271,15 @@ describe('CorrectSprintActualDatesForm', () => {
   it("marks the date the API's validation names", async () => {
     // Arrange
     correctActualDates.mockResolvedValue({
-      error: {
-        status: 422,
-        errors: { 'Sprints[0].Started': ['Started must be a valid moment.'] },
-      },
+      error: problem(422, 'One or more validation errors occurred.', {
+        'Sprints[0].Started': ['Started must be a valid moment.'],
+      }),
     })
     renderForm()
 
     // Act
     await clearPicker('26.3.4 started')
-    await userEvent.click(saveButton())
+    await act(() => userEvent.click(saveButton()))
 
     // Assert
     const message = await screen.findByText('Started must be a valid moment.')

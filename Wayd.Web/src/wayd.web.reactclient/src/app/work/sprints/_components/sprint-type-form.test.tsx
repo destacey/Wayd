@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ApiResponseError } from '@/src/services/api-response-error'
 import {
   SprintDetailsDto,
   SprintType,
@@ -12,19 +13,43 @@ const setSprintType = vi.fn()
 const errorMessage = vi.fn()
 const successMessage = vi.fn()
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: errorMessage, success: successMessage }),
+// Only the toasts the form shows; the rest of the message API is unused.
+vi.mock(import('@/src/components/contexts/messaging'), () => ({
+  useMessage: (() => ({
+    error: errorMessage,
+    success: successMessage,
+  })) as unknown as typeof import('@/src/components/contexts/messaging').useMessage,
 }))
 
-vi.mock('@/src/store/features/work-management/sprints-api', () => ({
-  useGetSprintTypesQuery: () => ({
-    data: [
-      { id: 1, code: 'Standard', name: 'Standard', order: 1 },
-      { id: 2, code: 'NonStandard', name: 'Non-standard', order: 2 },
-    ],
+vi.mock(
+  import('@/src/store/features/work-management/sprints-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    useGetSprintTypesQuery: (() => ({
+      data: [
+        { id: 1, code: 'Standard', name: 'Standard', order: 1 },
+        { id: 2, code: 'NonStandard', name: 'Non-standard', order: 2 },
+      ],
+    })) as unknown as typeof import('@/src/store/features/work-management/sprints-api')['useGetSprintTypesQuery'],
+    useSetSprintTypeMutation: (() => [
+      setSprintType,
+      { isLoading: false },
+    ]) as unknown as typeof import('@/src/store/features/work-management/sprints-api')['useSetSprintTypeMutation'],
   }),
-  useSetSprintTypeMutation: () => [setSprintType, { isLoading: false }],
-}))
+)
+
+const problem = (
+  status: number,
+  detail?: string,
+  errors?: Record<string, string[]>,
+): ApiResponseError => ({
+  kind: 'api-response',
+  status,
+  url: '/api/work/sprints/sprint-1/sprint-type',
+  headers: {},
+  detail,
+  errors,
+})
 
 const sprint: SprintDetailsDto = {
   id: 'sprint-1',
@@ -120,14 +145,27 @@ describe('SprintTypeForm', () => {
     })
   })
 
-  it('reports a refusal and stays open', async () => {
+  it.each([
+    [
+      'a 400 shows its detail',
+      problem(400, 'Only members of the sprint’s team can change its sprint type.'),
+      'Only members of the sprint’s team can change its sprint type.',
+    ],
+    [
+      'a 422 shows its own messages',
+      problem(422, 'One or more validation errors occurred.', {
+        SprintType: ['The sprint type is not one the API knows.'],
+      }),
+      'The sprint type is not one the API knows.',
+    ],
+    [
+      "a 500 shows the form's message",
+      problem(500, 'NullReferenceException'),
+      'An error occurred while saving the sprint type.',
+    ],
+  ])('reports a failure and stays open: %s', async (_, error, shown) => {
     // Arrange
-    setSprintType.mockResolvedValue({
-      error: {
-        status: 400,
-        detail: 'Only members of the sprint’s team can change its sprint type.',
-      },
-    })
+    setSprintType.mockResolvedValue({ error })
     const onFormComplete = vi.fn()
     renderForm({}, onFormComplete)
 
@@ -135,9 +173,8 @@ describe('SprintTypeForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     // Assert
-    expect(errorMessage).toHaveBeenCalledWith(
-      'Only members of the sprint’s team can change its sprint type.',
-    )
+    expect(errorMessage).toHaveBeenCalledWith(shown)
+    expect(successMessage).not.toHaveBeenCalled()
     expect(onFormComplete).not.toHaveBeenCalled()
   })
 })

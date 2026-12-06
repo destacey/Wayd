@@ -78,7 +78,7 @@ const WorkTypeLevelCard = (props: WorkTypeLevelCardProps) => {
           />
         </Item>
       </Card>
-      {props.canUpdateWorkTypeLevels && (
+      {openEditWorkTypeLevelForm && props.canUpdateWorkTypeLevels && (
         <EditWorkTypeLevelForm
           levelId={props.level.id}
           onFormSave={() => onEditObjectiveFormClosed(true)}

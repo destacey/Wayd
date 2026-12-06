@@ -4,7 +4,6 @@ import { useMessage } from '@/src/components/contexts/messaging'
 import { useChangeWorkProcessIsActiveMutation } from '@/src/store/features/work-management/work-process-api'
 import { Modal, Typography } from 'antd'
 import { useConfirmModal } from '@/src/hooks'
-import { isApiError, type ApiError } from '@/src/utils'
 
 const { Text } = Typography
 
@@ -35,25 +34,16 @@ const ChangeWorkProcessIsActiveForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const request = {
-          id: workProcessId,
-          isActive: !isActive,
-        }
-        const response = await changeWorkProcessIsActive(request)
-        if (response.error) {
-          throw response.error
-        }
-        messageApi.success(`Successfully ${actionLowerCase}d work process.`)
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          `Failed to ${actionLowerCase} work process. Error: ${apiError.detail}`,
-        )
-        console.error(error)
-        return false
+      const request = {
+        id: workProcessId,
+        isActive: !isActive,
       }
+      const response = await changeWorkProcessIsActive(request)
+      if (response.error) {
+        throw response.error
+      }
+      messageApi.success(`Successfully ${actionLowerCase}d work process.`)
+      return true
     },
     onComplete: onFormSave,
     onCancel: onFormCancel,

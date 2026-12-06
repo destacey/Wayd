@@ -7,7 +7,6 @@ import {
   useUpdateWorkTypeMutation,
 } from '@/src/store/features/work-management/work-type-api'
 import { useGetWorkTypeLevelOptionsQuery } from '@/src/store/features/work-management/work-type-level-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Descriptions, Form, Input, Modal, Select } from 'antd'
 import { useEffect } from 'react'
 import { useModalForm } from '@/src/hooks'
@@ -52,29 +51,14 @@ const EditWorkTypeForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditWorkTypeFormValues>({
-      onSubmit: async (values: EditWorkTypeFormValues, form) => {
-        try {
-          const request = mapToRequestValues(workTypeId, values)
-          const response = await updateWorkTypeMutation(request)
-          if (response.error) {
-            throw response.error
-          }
-          messageApi.success('Successfully updated work type.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              'An unexpected error occurred while creating the work type.',
-            )
-            console.error('handleSave error', error)
-          }
-          return false
+      onSubmit: async (values: EditWorkTypeFormValues) => {
+        const request = mapToRequestValues(workTypeId, values)
+        const response = await updateWorkTypeMutation(request)
+        if (response.error) {
+          throw response.error
         }
+        messageApi.success('Successfully updated work type.')
+        return true
       },
       onComplete: onFormSave,
       onCancel: onFormCancel,

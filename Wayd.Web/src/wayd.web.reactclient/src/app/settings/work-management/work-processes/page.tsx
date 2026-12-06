@@ -15,6 +15,8 @@ import type { ColumnDef } from '@/src/components/common/wayd-grid-core'
 import type { ItemType } from 'antd/es/menu/interface'
 import Link from 'next/link'
 import { useEffect, useMemo } from 'react'
+import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 
 const WorkProcessesPage: React.FC = () => {
   useDocumentTitle('Work Management - Work Processes')
@@ -59,9 +61,15 @@ const WorkProcessesPage: React.FC = () => {
     [],
   )
 
+  const messageApi = useMessage()
+
   useEffect(() => {
-    error && console.error(error)
-  }, [error])
+    if (error) {
+      messageApi.error(
+        apiErrorMessage(error, 'Failed to load the work processes.'),
+      )
+    }
+  }, [error, messageApi])
 
   const refresh = async () => {
     refetch()

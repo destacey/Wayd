@@ -1,7 +1,7 @@
 'use client'
 
 import { WorkItemForecastDto } from '@/src/services/api/wayd.schemas'
-import { CalendarDate, teamUrl } from '@/src/utils'
+import { CalendarDate, formErrorFeedback, teamUrl } from '@/src/utils'
 import { Alert, Card, Flex, Progress, Skeleton, Tag, Typography } from 'antd'
 import Link from 'next/link'
 import { FC, ReactNode } from 'react'
@@ -85,7 +85,12 @@ const CompletionForecast: FC<CompletionForecastProps> = ({
   }
 
   if (error || !forecast) {
-    return <Alert type="error" title="Unable to load the forecast." showIcon />
+    // A refused option, such as the history window, is named by the 422's
+    // own messages; its detail is boilerplate.
+    const message = formErrorFeedback(error, 'Unable to load the forecast.', {
+      fieldNames: [],
+    }).message
+    return <Alert type="error" title={message} showIcon />
   }
 
   const isForecast = forecast.outcome.id === ForecastOutcome.Forecast

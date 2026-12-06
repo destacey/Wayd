@@ -199,9 +199,10 @@ export const productsApi = apiSlice.injectEndpoints({
       { id: string; request: UpdateProductRequest }
     >({
       queryFn: ({ id, request }) => fromApi(() => productsUpdate(id, request)),
-      invalidatesTags: unlessRefused((result, arg) =>
-        productIdentityTags(arg.id),
-      ),
+      invalidatesTags: unlessRefused((result, arg) => [
+        ...productIdentityTags(arg.id),
+        { type: QueryTags.ActivityLog, id: arg.id },
+      ]),
     }),
     reparentProduct: builder.mutation<
       void,
@@ -210,10 +211,12 @@ export const productsApi = apiSlice.injectEndpoints({
       queryFn: ({ id, request }) =>
         fromApi(() => productsReparent(id, request)),
       // The whole list: moving a node changes the parent shown on it, and can change what a
-      // parent-filtered list contains on either side of the move.
-      invalidatesTags: unlessRefused((result, arg) =>
-        productIdentityTags(arg.id),
-      ),
+      // parent-filtered list contains on either side of the move. Every Activity, too: the move is listed
+      // on the product and on both parents, and the old parent is not in the request.
+      invalidatesTags: unlessRefused((result, arg) => [
+        ...productIdentityTags(arg.id),
+        QueryTags.ActivityLog,
+      ]),
     }),
     linkProductExternally: builder.mutation<
       void,
@@ -224,6 +227,7 @@ export const productsApi = apiSlice.injectEndpoints({
       invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.Product, id: 'LIST' },
         { type: QueryTags.Product, id: arg.id },
+        { type: QueryTags.ActivityLog, id: arg.id },
       ]),
     }),
     retypeProduct: builder.mutation<
@@ -234,6 +238,7 @@ export const productsApi = apiSlice.injectEndpoints({
       invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.Product, id: 'LIST' },
         { type: QueryTags.Product, id: arg.id },
+        { type: QueryTags.ActivityLog, id: arg.id },
       ]),
     }),
     changeProductStatus: builder.mutation<
@@ -245,6 +250,7 @@ export const productsApi = apiSlice.injectEndpoints({
       invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.Product, id: 'LIST' },
         { type: QueryTags.Product, id: arg.id },
+        { type: QueryTags.ActivityLog, id: arg.id },
         // The change this mutation just made is the newest entry in the history.
         { type: QueryTags.StatusHistory, id: arg.id },
       ]),
@@ -254,6 +260,7 @@ export const productsApi = apiSlice.injectEndpoints({
       invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.Product, id: 'LIST' },
         { type: QueryTags.Product, id: arg.id },
+        { type: QueryTags.ActivityLog, id: arg.id },
         // Product counts on every tag list.
         { type: QueryTags.ProductTag, id: 'LIST' },
         { type: QueryTags.ProductTagCategory, id: 'LIST' },
@@ -269,6 +276,7 @@ export const productsApi = apiSlice.injectEndpoints({
       invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.Product, id: 'LIST' },
         { type: QueryTags.Product, id: arg.id },
+        { type: QueryTags.ActivityLog, id: arg.id },
         // A new free tag appears in the free tag list; any tag's count changes.
         { type: QueryTags.ProductTag, id: 'LIST' },
         { type: QueryTags.ProductTagCategory, id: 'LIST' },
@@ -279,6 +287,7 @@ export const productsApi = apiSlice.injectEndpoints({
       invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.Product, id: 'LIST' },
         { type: QueryTags.Product, id: arg.id },
+        { type: QueryTags.ActivityLog, id: arg.id },
         // Counts change, and a free tag nothing carries any more is deleted.
         { type: QueryTags.ProductTag, id: 'LIST' },
         { type: QueryTags.ProductTagCategory, id: 'LIST' },

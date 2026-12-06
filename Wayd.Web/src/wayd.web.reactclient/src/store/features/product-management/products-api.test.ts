@@ -8,6 +8,10 @@ const getProduct = vi.fn()
 const updateProduct = vi.fn()
 const deleteProduct = vi.fn()
 const getProducts = vi.fn()
+const getActivities = vi.fn()
+const changeStatus = vi.fn()
+const tagProduct = vi.fn()
+const reparentProduct = vi.fn()
 
 vi.mock(import('@/src/services/api/products'), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -15,6 +19,10 @@ vi.mock(import('@/src/services/api/products'), async (importOriginal) => ({
   productsGetProducts: (...args: unknown[]) => getProducts(...args),
   productsUpdate: (...args: unknown[]) => updateProduct(...args),
   productsDelete: (...args: unknown[]) => deleteProduct(...args),
+  productsGetActivities: (...args: unknown[]) => getActivities(...args),
+  productsChangeStatus: (...args: unknown[]) => changeStatus(...args),
+  productsTag: (...args: unknown[]) => tagProduct(...args),
+  productsReparent: (...args: unknown[]) => reparentProduct(...args),
 }))
 
 const createStore = () =>
@@ -36,6 +44,10 @@ describe('productsApi', () => {
     getProducts.mockReset()
     updateProduct.mockReset()
     deleteProduct.mockReset()
+    getActivities.mockReset()
+    changeStatus.mockReset()
+    tagProduct.mockReset()
+    reparentProduct.mockReset()
   })
 
   describe('getProduct', () => {
@@ -145,6 +157,85 @@ describe('productsApi', () => {
 
       // Assert
       expect(getProducts).toHaveBeenCalledTimes(refetches)
+    })
+  })
+
+  describe("a product's Activity", () => {
+    const OTHER_ID = '22222222-2222-2222-2222-222222222222'
+
+    const change = {
+      'an update': (store: ReturnType<typeof createStore>) => {
+        updateProduct.mockResolvedValue(null)
+        return store.dispatch(
+          productsApi.endpoints.updateProduct.initiate({
+            id: ID,
+            request: {} as never,
+          }),
+        )
+      },
+      'a status change': (store: ReturnType<typeof createStore>) => {
+        changeStatus.mockResolvedValue(null)
+        return store.dispatch(
+          productsApi.endpoints.changeProductStatus.initiate({
+            id: ID,
+            request: {} as never,
+          }),
+        )
+      },
+      'a tag': (store: ReturnType<typeof createStore>) => {
+        tagProduct.mockResolvedValue(null)
+        return store.dispatch(
+          productsApi.endpoints.tagProduct.initiate({
+            id: ID,
+            tagId: 'tag-1',
+          }),
+        )
+      },
+    }
+
+    it.each(Object.keys(change) as (keyof typeof change)[])(
+      'refetches after %s',
+      async (name) => {
+        // Arrange — the product page reads its Activity by id.
+        getActivities.mockResolvedValue({ items: [], totalCount: 0 })
+        const store = createStore()
+        await store.dispatch(
+          productsApi.endpoints.getProductActivities.initiate({ idOrKey: ID }),
+        )
+        getActivities.mockClear()
+
+        // Act
+        await change[name](store)
+        await flush()
+
+        // Assert
+        expect(getActivities).toHaveBeenCalledTimes(1)
+      },
+    )
+
+    it("refetches another product's Activity after a move", async () => {
+      // Arrange — a move is listed on the parent it left, which the request does not name.
+      getActivities.mockResolvedValue({ items: [], totalCount: 0 })
+      reparentProduct.mockResolvedValue(null)
+      const store = createStore()
+      await store.dispatch(
+        productsApi.endpoints.getProductActivities.initiate({
+          idOrKey: OTHER_ID,
+        }),
+      )
+      getActivities.mockClear()
+
+      // Act
+      await store.dispatch(
+        productsApi.endpoints.reparentProduct.initiate({
+          id: ID,
+          request: {} as never,
+        }),
+      )
+      await flush()
+
+      // Assert
+      expect(getActivities).toHaveBeenCalledTimes(1)
     })
   })
 })

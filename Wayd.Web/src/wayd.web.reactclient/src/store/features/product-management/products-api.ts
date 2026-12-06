@@ -97,6 +97,17 @@ export const productIdentityTags = (productId: string) => [
   { type: QueryTags.ProductTeamLink, id: 'LIST' },
 ]
 
+/**
+ * Every record that prints a product's name: versions, releases, package components and incidents. None
+ * is tagged with the product, so each is refreshed whole when one might have been renamed.
+ */
+export const productNameHolderTags = [
+  QueryTags.Version,
+  QueryTags.Release,
+  QueryTags.ReleasePackage,
+  QueryTags.Incident,
+]
+
 export interface ProductTeamLinkMutationArgs {
   /** The product the link is on, which on a rolled-up row is a descendant of the page's product. */
   productId: string
@@ -201,6 +212,7 @@ export const productsApi = apiSlice.injectEndpoints({
       queryFn: ({ id, request }) => fromApi(() => productsUpdate(id, request)),
       invalidatesTags: unlessRefused((result, arg) => [
         ...productIdentityTags(arg.id),
+        ...productNameHolderTags,
         { type: QueryTags.ActivityLog, id: arg.id },
       ]),
     }),

@@ -32,7 +32,8 @@ export const deliveryOverviewApi = apiSlice.injectEndpoints({
      * Version activity over one window, for a product subtree or the whole catalog.
      *
      * Tagged against versions rather than deployments: this measures what was cut and shipped, so
-     * recording a deployment cannot move it.
+     * recording a deployment cannot move it. Also against the product lists: it has a row, by name,
+     * for every product in the catalog subtree, so creating, deleting, renaming or moving one changes it.
      */
     getDeliveryOverview: builder.query<
       DeliveryOverviewDto,
@@ -49,13 +50,17 @@ export const deliveryOverviewApi = apiSlice.injectEndpoints({
             timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           }),
         ),
-      providesTags: () => [{ type: QueryTags.Version, id: 'LIST' }],
+      providesTags: () => [
+        { type: QueryTags.Version, id: 'LIST' },
+        { type: QueryTags.Product, id: 'LIST' },
+      ],
     }),
 
     /**
      * What has happened to versions and packages lately.
      *
-     * Tagged against versions and packages both, since either changing reorders the feed.
+     * Tagged against versions and packages both, since either changing reorders the feed, and against
+     * the product lists, since each event names its product.
      */
     getRecentDeliveryEvents: builder.query<
       RecentDeliveryEventDto[],
@@ -71,6 +76,7 @@ export const deliveryOverviewApi = apiSlice.injectEndpoints({
       providesTags: () => [
         { type: QueryTags.Version, id: 'LIST' },
         { type: QueryTags.ReleasePackage, id: 'LIST' },
+        { type: QueryTags.Product, id: 'LIST' },
       ],
     }),
   }),

@@ -1,6 +1,11 @@
 import { configureStore } from '@reduxjs/toolkit'
 import { apiSlice } from '../apiSlice'
 import { productsApi } from './products-api'
+import { versionsApi } from './versions-api'
+import { releasesApi } from './releases-api'
+import { releasePackagesApi } from './release-packages-api'
+import { incidentsApi } from './incidents-api'
+import { deliveryOverviewApi } from './delivery-overview-api'
 import { refused } from '@/src/services/api-response-error-test-utils'
 import type { ProductDto } from '@/src/services/api/wayd.schemas'
 
@@ -12,6 +17,13 @@ const getActivities = vi.fn()
 const changeStatus = vi.fn()
 const tagProduct = vi.fn()
 const reparentProduct = vi.fn()
+const createProduct = vi.fn()
+const getVersion = vi.fn()
+const getRelease = vi.fn()
+const getPackage = vi.fn()
+const getIncident = vi.fn()
+const getOverview = vi.fn()
+const getRecentEvents = vi.fn()
 
 vi.mock(import('@/src/services/api/products'), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -23,7 +35,43 @@ vi.mock(import('@/src/services/api/products'), async (importOriginal) => ({
   productsChangeStatus: (...args: unknown[]) => changeStatus(...args),
   productsTag: (...args: unknown[]) => tagProduct(...args),
   productsReparent: (...args: unknown[]) => reparentProduct(...args),
+  productsCreate: (...args: unknown[]) => createProduct(...args),
 }))
+
+vi.mock(import('@/src/services/api/versions'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  versionsGetVersion: (...args: unknown[]) => getVersion(...args),
+}))
+
+vi.mock(import('@/src/services/api/releases'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  releasesGetRelease: (...args: unknown[]) => getRelease(...args),
+}))
+
+vi.mock(
+  import('@/src/services/api/release-packages'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    releasePackagesGetReleasePackage: (...args: unknown[]) =>
+      getPackage(...args),
+  }),
+)
+
+vi.mock(import('@/src/services/api/incidents'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  incidentsGetIncident: (...args: unknown[]) => getIncident(...args),
+}))
+
+vi.mock(
+  import('@/src/services/api/delivery-overview'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    deliveryOverviewGetDeliveryOverview: (...args: unknown[]) =>
+      getOverview(...args),
+    deliveryOverviewGetRecentDeliveryEvents: (...args: unknown[]) =>
+      getRecentEvents(...args),
+  }),
+)
 
 const createStore = () =>
   configureStore({
@@ -48,6 +96,7 @@ describe('productsApi', () => {
     changeStatus.mockReset()
     tagProduct.mockReset()
     reparentProduct.mockReset()
+    createProduct.mockReset()
   })
 
   describe('getProduct', () => {
@@ -236,6 +285,164 @@ describe('productsApi', () => {
 
       // Assert
       expect(getActivities).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe("records that print a product's name", () => {
+    // Each record is read by its own key, which is neither the product's id nor its key.
+    const holder = {
+      'a version': {
+        fetch: getVersion,
+        load: (store: ReturnType<typeof createStore>) =>
+          store.dispatch(versionsApi.endpoints.getVersion.initiate('7')),
+      },
+      'a release': {
+        fetch: getRelease,
+        load: (store: ReturnType<typeof createStore>) =>
+          store.dispatch(releasesApi.endpoints.getRelease.initiate('7')),
+      },
+      'a release package': {
+        fetch: getPackage,
+        load: (store: ReturnType<typeof createStore>) =>
+          store.dispatch(
+            releasePackagesApi.endpoints.getReleasePackage.initiate('7'),
+          ),
+      },
+      'an incident': {
+        fetch: getIncident,
+        load: (store: ReturnType<typeof createStore>) =>
+          store.dispatch(incidentsApi.endpoints.getIncident.initiate('7')),
+      },
+    }
+
+    describe.each(Object.keys(holder) as (keyof typeof holder)[])(
+      '%s',
+      (name) => {
+        it.each([
+          ['refetches after an update', undefined, 1],
+          ['refetches nothing after a 422', refused({ status: 422 }), 0],
+        ])('%s', async (_, failure, refetches) => {
+          // Arrange
+          if (failure) updateProduct.mockRejectedValue(failure)
+          else updateProduct.mockResolvedValue(null)
+          const { fetch, load } = holder[name]
+          fetch.mockReset().mockResolvedValue({ id: 'record-1', key: 7 })
+          const store = createStore()
+          await load(store)
+          fetch.mockClear()
+
+          // Act
+          await store.dispatch(
+            productsApi.endpoints.updateProduct.initiate({
+              id: ID,
+              request: {} as never,
+            }),
+          )
+          await flush()
+
+          // Assert
+          expect(fetch).toHaveBeenCalledTimes(refetches)
+        })
+      },
+    )
+  })
+
+  describe('the delivery overview and feed', () => {
+    // Both list the catalog's products by name; the overview has a row for each.
+    const change = {
+      'a create': (store: ReturnType<typeof createStore>) => {
+        createProduct.mockResolvedValue({ id: ID, key: 42 })
+        return store.dispatch(
+          productsApi.endpoints.createProduct.initiate({} as never),
+        )
+      },
+      'an update': (store: ReturnType<typeof createStore>) => {
+        updateProduct.mockResolvedValue(null)
+        return store.dispatch(
+          productsApi.endpoints.updateProduct.initiate({
+            id: ID,
+            request: {} as never,
+          }),
+        )
+      },
+      'a move': (store: ReturnType<typeof createStore>) => {
+        reparentProduct.mockResolvedValue(null)
+        return store.dispatch(
+          productsApi.endpoints.reparentProduct.initiate({
+            id: ID,
+            request: {} as never,
+          }),
+        )
+      },
+      'a delete': (store: ReturnType<typeof createStore>) => {
+        deleteProduct.mockResolvedValue(null)
+        return store.dispatch(productsApi.endpoints.deleteProduct.initiate(ID))
+      },
+    }
+
+    it.each(Object.keys(change) as (keyof typeof change)[])(
+      'refetch after %s',
+      async (name) => {
+        // Arrange
+        getOverview.mockReset().mockResolvedValue({ activity: [] })
+        getRecentEvents.mockReset().mockResolvedValue([])
+        const store = createStore()
+        await store.dispatch(
+          deliveryOverviewApi.endpoints.getDeliveryOverview.initiate({
+            from: '2026-01-01',
+            to: '2026-03-31',
+          }),
+        )
+        await store.dispatch(
+          deliveryOverviewApi.endpoints.getRecentDeliveryEvents.initiate(
+            undefined,
+          ),
+        )
+        getOverview.mockClear()
+        getRecentEvents.mockClear()
+
+        // Act
+        await change[name](store)
+        await flush()
+
+        // Assert
+        expect(getOverview).toHaveBeenCalledTimes(1)
+        expect(getRecentEvents).toHaveBeenCalledTimes(1)
+      },
+    )
+
+    it('refetch nothing after a refused update', async () => {
+      // Arrange
+      updateProduct.mockRejectedValue(refused({ status: 422 }))
+      getOverview.mockReset().mockResolvedValue({ activity: [] })
+      getRecentEvents.mockReset().mockResolvedValue([])
+      const store = createStore()
+      await store.dispatch(
+        deliveryOverviewApi.endpoints.getDeliveryOverview.initiate({
+          from: '2026-01-01',
+          to: '2026-03-31',
+        }),
+      )
+      await store.dispatch(
+        deliveryOverviewApi.endpoints.getRecentDeliveryEvents.initiate(
+          undefined,
+        ),
+      )
+      getOverview.mockClear()
+      getRecentEvents.mockClear()
+
+      // Act
+      await store.dispatch(
+        productsApi.endpoints.updateProduct.initiate({
+          id: ID,
+          request: {} as never,
+        }),
+      )
+      await flush()
+
+      // Assert
+      expect(getOverview).not.toHaveBeenCalled()
+      expect(getRecentEvents).not.toHaveBeenCalled()
     })
   })
 })

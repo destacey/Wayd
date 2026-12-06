@@ -1,11 +1,15 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 import {
   DeploymentDto,
   ProductStatusAlias,
   StatusCategory,
 } from '@/src/services/api/wayd.schemas'
 import CompleteDeploymentForm from './complete-deployment-form'
-import type { UseModalFormOptions } from '@/src/hooks'
 import { asInstant } from '@/src/utils/instant'
 
 const succeedDeployment = vi.fn()
@@ -13,45 +17,39 @@ const failDeployment = vi.fn()
 const errorMessage = vi.fn()
 const successMessage = vi.fn()
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: errorMessage, success: successMessage }),
+// Only the toasts the component shows; the rest of the message API is unused.
+vi.mock(import('@/src/components/contexts/messaging'), () => ({
+  useMessage: (() => ({
+    error: errorMessage,
+    success: successMessage,
+  })) as unknown as typeof import('@/src/components/contexts/messaging').useMessage,
 }))
 
-vi.mock('@/src/store/features/product-management/deployments-api', () => ({
-  useSucceedDeploymentMutation: () => [succeedDeployment],
-  useFailDeploymentMutation: () => [failDeployment],
+// Only the permission check the hook makes; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), () => ({
+  default: (() => ({
+    hasPermissionClaim: () => true,
+  })) as unknown as typeof import('@/src/components/contexts/auth').default,
 }))
 
-vi.mock('@/src/components/contexts/auth', () => ({
-  default: () => ({ hasPermissionClaim: () => true }),
-}))
+vi.mock(import('@/src/hooks'), async (importOriginal) =>
+  (await import('@/src/hooks/use-modal-form-test-utils')).alwaysValidModalForm(
+    importOriginal,
+  ),
+)
 
-/** The submit handler from the live form, so a test need not click a jsdom-disabled button. */
-let submitForm: (() => Promise<void>) | undefined
-
-// Not spread from the real barrel: it re-exports store-bound hooks, and pulling those in
-// initialises a store this form never touches. The form instance is real, though — antd's Form
-// binds to it, and a stub breaks on render.
-vi.mock(import('@/src/hooks'), async () => {
-  const { Form } = await vi.importActual<typeof import('antd')>('antd')
-  return {
-    useModalForm: <TValues,>({ onSubmit }: UseModalFormOptions<TValues>) => {
-      const [form] = Form.useForm<TValues>()
-      const handleOk = async () => {
-        await onSubmit(form.getFieldsValue(true), form)
-      }
-      submitForm = handleOk
-      return {
-        form,
-        isOpen: true,
-        isValid: true,
-        isSaving: false,
-        handleOk,
-        handleCancel: vi.fn(),
-      }
-    },
-  }
-})
+vi.mock(
+  import('@/src/store/features/product-management/deployments-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    useSucceedDeploymentMutation: (() => [
+      succeedDeployment,
+    ]) as unknown as typeof import('@/src/store/features/product-management/deployments-api').useSucceedDeploymentMutation,
+    useFailDeploymentMutation: (() => [
+      failDeployment,
+    ]) as unknown as typeof import('@/src/store/features/product-management/deployments-api').useFailDeploymentMutation,
+  }),
+)
 
 const deployment = (): DeploymentDto =>
   ({
@@ -71,21 +69,27 @@ const deployment = (): DeploymentDto =>
     isChangeFailure: false,
   }) as DeploymentDto
 
-const renderForm = (outcome: 'Succeeded' | 'Failed') =>
-  render(
-    <CompleteDeploymentForm
-      deployment={deployment()}
-      outcome={outcome}
-      onFormComplete={() => {}}
-      onFormCancel={() => {}}
-    />,
+const renderForm = async (outcome: 'Succeeded' | 'Failed') => {
+  const onFormComplete = vi.fn()
+  const result = await act(async () =>
+    render(
+      <CompleteDeploymentForm
+        deployment={deployment()}
+        outcome={outcome}
+        onFormComplete={onFormComplete}
+        onFormCancel={() => {}}
+      />,
+    ),
   )
-
-const submit = async () => {
-  await act(async () => {
-    await submitForm!()
-  })
+  return { ...result, onFormComplete }
 }
+
+const submit = (outcome: 'Succeeded' | 'Failed') =>
+  userEvent.click(
+    screen.getByRole('button', {
+      name: outcome === 'Failed' ? 'Record Failure' : 'Record Success',
+    }),
+  )
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -93,67 +97,109 @@ beforeEach(() => {
   failDeployment.mockResolvedValue({ data: undefined })
 })
 
-/**
- * The OK button's enabled state is deliberately not asserted here.
- *
- * `useModalForm` derives `isValid` from `form.validateFields()`, whose promise never settles under
- * jsdom — antd's async validator queue depends on scheduling jsdom does not drive. The button is
- * therefore disabled in every one of these tests regardless of the component, so an assertion on it
- * would be testing the environment rather than the code. It is checked in the browser instead.
- *
- * `handleOk` is invoked directly below for the same reason: clicking a permanently-disabled button
- * would exercise nothing.
- */
 describe('CompleteDeploymentForm', () => {
-  it('offers a reason only when recording a failure', () => {
+  it('offers a reason only when recording a failure', async () => {
     // Arrange / Act
-    const { unmount } = renderForm('Succeeded')
+    const { unmount } = await renderForm('Succeeded')
 
     // Assert — a success has no reason to give.
     expect(screen.queryByLabelText('Reason')).not.toBeInTheDocument()
 
     unmount()
-    renderForm('Failed')
+    await renderForm('Failed')
     expect(screen.getByLabelText('Reason')).toBeInTheDocument()
   })
 
   it('sends a success through the succeed mutation with no completion date', async () => {
     // Arrange — an omitted date means "now", which the server fills in.
-    renderForm('Succeeded')
+    const { onFormComplete } = await renderForm('Succeeded')
 
     // Act
-    await submit()
+    await submit('Succeeded')
 
     // Assert
+    await waitFor(() => expect(onFormComplete).toHaveBeenCalled())
     expect(succeedDeployment).toHaveBeenCalledTimes(1)
     expect(failDeployment).not.toHaveBeenCalled()
     expect(
       succeedDeployment.mock.calls[0][0].request.completedAt,
     ).toBeUndefined()
+    expect(successMessage).toHaveBeenCalledWith(
+      'Deployment recorded as succeeded.',
+    )
   })
 
   it('sends a failure through the fail mutation, never succeed', async () => {
     // Arrange — the two outcomes share a form, so the wrong mutation is a live possibility.
-    renderForm('Failed')
+    const { onFormComplete } = await renderForm('Failed')
 
     // Act
-    await submit()
+    await submit('Failed')
 
     // Assert
+    await waitFor(() => expect(onFormComplete).toHaveBeenCalled())
     expect(failDeployment).toHaveBeenCalledTimes(1)
     expect(succeedDeployment).not.toHaveBeenCalled()
   })
 
   it('addresses the deployment it was opened for', async () => {
     // Arrange
-    renderForm('Succeeded')
+    const { onFormComplete } = await renderForm('Succeeded')
 
     // Act
-    await submit()
+    await submit('Succeeded')
 
     // Assert
-    expect(succeedDeployment.mock.calls[0][0].id).toBe(
-      '11111111-1111-1111-1111-111111111111',
+    await waitFor(() => expect(onFormComplete).toHaveBeenCalled())
+    expect(succeedDeployment.mock.calls[0][0]).toMatchObject({
+      id: '11111111-1111-1111-1111-111111111111',
+      cacheKey: 1,
+    })
+  })
+
+  it('marks the reason when the API refuses it', async () => {
+    // Arrange
+    failDeployment.mockResolvedValue({
+      error: refused({
+        status: 422,
+        errors: {
+          Reason: ['The reason cannot be longer than 1024 characters.'],
+        },
+      }),
+    })
+    const { onFormComplete } = await renderForm('Failed')
+
+    // Act
+    await submit('Failed')
+
+    // Assert
+    expect(
+      await screen.findByText(
+        'The reason cannot be longer than 1024 characters.',
+      ),
+    ).toBeInTheDocument()
+    expect(errorMessage).toHaveBeenCalledWith(
+      'Correct the validation error(s) to continue.',
     )
+    expect(onFormComplete).not.toHaveBeenCalled()
+  })
+
+  it.each(
+    failedSubmits(
+      'An error occurred while succeeding the deployment. Please try again.',
+    ),
+  )('stays open when the success is refused: %s', async (_, error, shown) => {
+    // Arrange — a deployment already completed is refused with a 400.
+    succeedDeployment.mockResolvedValue({ error })
+    const { onFormComplete } = await renderForm('Succeeded')
+
+    // Act
+    await submit('Succeeded')
+
+    // Assert
+    await waitFor(() => expect(errorMessage).toHaveBeenCalledWith(shown))
+    expect(errorMessage).toHaveBeenCalledTimes(1)
+    expect(successMessage).not.toHaveBeenCalled()
+    expect(onFormComplete).not.toHaveBeenCalled()
   })
 })

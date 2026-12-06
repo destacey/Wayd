@@ -84,8 +84,10 @@ export const deploymentEnvironmentsApi = apiSlice.injectEndpoints({
     >({
       queryFn: ({ id, request }) =>
         fromApi(() => deploymentEnvironmentsUpdate(id, request)),
+      // Every deployment too, each of which shows its environment's name.
       invalidatesTags: unlessRefused([
         { type: QueryTags.DeploymentEnvironment, id: 'LIST' },
+        QueryTags.Deployment,
       ]),
     }),
     /**

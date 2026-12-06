@@ -43,6 +43,14 @@ export interface GetReleasesRequest {
 }
 
 /**
+ * The release's Activity, which every change to it adds to. The detail page reads Activity by the
+ * release's id.
+ */
+const releaseActivityTags = (id: string) => [
+  { type: QueryTags.ActivityLog, id },
+]
+
+/**
  * Tags every query and mutation touches for one release.
  *
  * A status change moves the record, its place in the list, and its history all at once, so they
@@ -59,6 +67,7 @@ export const releaseTags = (id: string, cacheKey: number) => [
   { type: QueryTags.Release, id },
   { type: QueryTags.StatusHistory, id },
   { type: QueryTags.StatusHistory, id: String(cacheKey) },
+  ...releaseActivityTags(id),
 ]
 
 export const releasesApi = apiSlice.injectEndpoints({
@@ -87,7 +96,10 @@ export const releasesApi = apiSlice.injectEndpoints({
     }),
     getRelease: builder.query<ReleaseDto, string>({
       queryFn: (idOrKey) => fromApi(() => releasesGetRelease(idOrKey)),
+      // Tag by both the resolved id and the original arg (key). The detail page fetches by key, while
+      // every mutation names the release by id: without the id tag the page would never refetch.
       providesTags: (result, error, arg) => [
+        ...(result ? [{ type: QueryTags.Release, id: result.id }] : []),
         { type: QueryTags.Release, id: arg },
       ],
     }),
@@ -132,9 +144,11 @@ export const releasesApi = apiSlice.injectEndpoints({
       { id: string; cacheKey: number; request: UpdateReleaseRequest }
     >({
       queryFn: ({ id, request }) => fromApi(() => releasesUpdate(id, request)),
-      invalidatesTags: unlessRefused((result, arg) =>
-        releaseTags(arg.id, arg.cacheKey),
-      ),
+      // Every incident: those linking the release show its label, and the incidents filter lists it.
+      invalidatesTags: unlessRefused((result, arg) => [
+        ...releaseTags(arg.id, arg.cacheKey),
+        QueryTags.Incident,
+      ]),
     }),
     /**
      * Replaces everything the release announces, both routes at once.
@@ -177,6 +191,7 @@ export const releasesApi = apiSlice.injectEndpoints({
       invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.Release, id: 'LIST' },
         { type: QueryTags.Release, id: arg.id },
+        ...releaseActivityTags(arg.id),
       ]),
     }),
     markReleaseReleased: builder.mutation<

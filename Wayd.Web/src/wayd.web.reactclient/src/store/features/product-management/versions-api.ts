@@ -58,7 +58,14 @@ export const versionTags = (id: string, cacheKey: number) => [
   { type: QueryTags.Version, id },
   { type: QueryTags.StatusHistory, id },
   { type: QueryTags.StatusHistory, id: String(cacheKey) },
+  { type: QueryTags.ActivityLog, id },
 ]
+
+/**
+ * Every release: a release lists each version it carries with the version's released date, and cannot
+ * name which releases carry this one.
+ */
+const releasedDateTags = [QueryTags.Release]
 
 /**
  * Tags a date correction invalidates for one version: the record, and the lifecycle actions its
@@ -71,6 +78,8 @@ export const correctedVersionDatesTags = (id: string, cacheKey: number) => [
   { type: QueryTags.Version, id },
   { type: QueryTags.WorkflowActions, id },
   { type: QueryTags.WorkflowActions, id: String(cacheKey) },
+  { type: QueryTags.ActivityLog, id },
+  ...releasedDateTags,
 ]
 
 export const versionsApi = apiSlice.injectEndpoints({
@@ -95,7 +104,10 @@ export const versionsApi = apiSlice.injectEndpoints({
     }),
     getVersion: builder.query<VersionDto, string>({
       queryFn: (id) => fromApi(() => versionsGetVersion(id)),
+      // Tag by both the resolved id and the original arg (key). The detail page fetches by key, while
+      // every mutation names the version by id: without the id tag the page would never refetch.
       providesTags: (result, error, arg) => [
+        ...(result ? [{ type: QueryTags.Version, id: result.id }] : []),
         { type: QueryTags.Version, id: arg },
       ],
     }),
@@ -142,9 +154,14 @@ export const versionsApi = apiSlice.injectEndpoints({
       { id: string; cacheKey: number; request: UpdateVersionRequest }
     >({
       queryFn: ({ id, request }) => fromApi(() => versionsUpdate(id, request)),
-      invalidatesTags: unlessRefused((result, arg) =>
-        versionTags(arg.id, arg.cacheKey),
-      ),
+      // Releases, packages and deployments show the version's number, and cannot be named from here.
+      // Deployments carry the rollout with them.
+      invalidatesTags: unlessRefused((result, arg) => [
+        ...versionTags(arg.id, arg.cacheKey),
+        QueryTags.Release,
+        QueryTags.ReleasePackage,
+        QueryTags.Deployment,
+      ]),
     }),
     moveVersionTargetDate: builder.mutation<
       void,
@@ -186,9 +203,10 @@ export const versionsApi = apiSlice.injectEndpoints({
     >({
       queryFn: ({ id, request }) =>
         fromApi(() => versionsMarkReleased(id, request)),
-      invalidatesTags: unlessRefused((result, arg) =>
-        versionTags(arg.id, arg.cacheKey),
-      ),
+      invalidatesTags: unlessRefused((result, arg) => [
+        ...versionTags(arg.id, arg.cacheKey),
+        ...releasedDateTags,
+      ]),
     }),
     withdrawVersion: builder.mutation<
       void,
@@ -207,10 +225,12 @@ export const versionsApi = apiSlice.injectEndpoints({
      */
     deleteVersion: builder.mutation<void, string>({
       queryFn: (id) => fromApi(() => versionsDelete(id)),
+      // The environments too, whose deployment counts drop.
       invalidatesTags: unlessRefused([
         { type: QueryTags.Version, id: 'LIST' },
         { type: QueryTags.Deployment, id: 'LIST' },
         { type: QueryTags.DeliveryMetrics, id: 'LIST' },
+        { type: QueryTags.DeploymentEnvironment, id: 'LIST' },
       ]),
     }),
     /**
@@ -224,9 +244,10 @@ export const versionsApi = apiSlice.injectEndpoints({
       { id: string; cacheKey: number; request: RevertVersionReleaseRequest }
     >({
       queryFn: ({ id, request }) => fromApi(() => versionsRevert(id, request)),
-      invalidatesTags: unlessRefused((result, arg) =>
-        versionTags(arg.id, arg.cacheKey),
-      ),
+      invalidatesTags: unlessRefused((result, arg) => [
+        ...versionTags(arg.id, arg.cacheKey),
+        ...releasedDateTags,
+      ]),
     }),
 
     getVersionActivities: builder.query<

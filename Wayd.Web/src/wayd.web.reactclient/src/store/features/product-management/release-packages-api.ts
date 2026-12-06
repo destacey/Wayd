@@ -53,7 +53,14 @@ export const packageTags = (id: string, cacheKey: number) => [
   { type: QueryTags.ReleasePackage, id },
   { type: QueryTags.StatusHistory, id },
   { type: QueryTags.StatusHistory, id: String(cacheKey) },
+  { type: QueryTags.ActivityLog, id },
 ]
+
+/**
+ * Every release: a release lists each package it carries with the package's released date, and cannot
+ * name which releases carry this one.
+ */
+const releasedDateTags = [QueryTags.Release]
 
 export const releasePackagesApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
@@ -80,7 +87,10 @@ export const releasePackagesApi = apiSlice.injectEndpoints({
     }),
     getReleasePackage: builder.query<ReleasePackageDto, string>({
       queryFn: (id) => fromApi(() => releasePackagesGetReleasePackage(id)),
+      // Tag by both the resolved id and the original arg (key). The detail page fetches by key, while
+      // every mutation names the package by id: without the id tag the page would never refetch.
       providesTags: (result, error, arg) => [
+        ...(result ? [{ type: QueryTags.ReleasePackage, id: result.id }] : []),
         { type: QueryTags.ReleasePackage, id: arg },
       ],
     }),
@@ -149,9 +159,13 @@ export const releasePackagesApi = apiSlice.injectEndpoints({
     >({
       queryFn: ({ id, request }) =>
         fromApi(() => releasePackagesSetManifest(id, request)),
-      invalidatesTags: unlessRefused((result, arg) =>
-        packageTags(arg.id, arg.cacheKey),
-      ),
+      // Releases too, which are found by the versions their packages carry, and the rollout, which
+      // reads a deployed package's manifest and is tagged with deployments.
+      invalidatesTags: unlessRefused((result, arg) => [
+        ...packageTags(arg.id, arg.cacheKey),
+        { type: QueryTags.Release, id: 'LIST' },
+        { type: QueryTags.Deployment, id: 'LIST' },
+      ]),
     }),
     markReleasePackageReleased: builder.mutation<
       void,
@@ -163,9 +177,10 @@ export const releasePackagesApi = apiSlice.injectEndpoints({
     >({
       queryFn: ({ id, request }) =>
         fromApi(() => releasePackagesMarkReleased(id, request)),
-      invalidatesTags: unlessRefused((result, arg) =>
-        packageTags(arg.id, arg.cacheKey),
-      ),
+      invalidatesTags: unlessRefused((result, arg) => [
+        ...packageTags(arg.id, arg.cacheKey),
+        ...releasedDateTags,
+      ]),
     }),
     /**
      * Corrects recorded dates without moving the package's status.
@@ -182,6 +197,7 @@ export const releasePackagesApi = apiSlice.injectEndpoints({
         { type: QueryTags.ReleasePackage, id: 'LIST' },
         { type: QueryTags.ReleasePackage, id: arg.id },
         { type: QueryTags.ActivityLog, id: arg.id },
+        ...releasedDateTags,
       ]),
     }),
     withdrawReleasePackage: builder.mutation<
@@ -207,6 +223,8 @@ export const releasePackagesApi = apiSlice.injectEndpoints({
         { type: QueryTags.Deployment, id: 'LIST' },
         { type: QueryTags.Release, id: 'LIST' },
         { type: QueryTags.DeliveryMetrics, id: 'LIST' },
+        // The environments' deployment counts drop.
+        { type: QueryTags.DeploymentEnvironment, id: 'LIST' },
       ]),
     }),
 

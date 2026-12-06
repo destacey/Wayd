@@ -53,6 +53,28 @@ export const deploymentTags = (id: string, cacheKey: number) => [
   { type: QueryTags.StatusHistory, id },
   { type: QueryTags.StatusHistory, id: String(cacheKey) },
   { type: QueryTags.DeliveryMetrics, id: 'LIST' },
+  { type: QueryTags.ActivityLog, id },
+]
+
+/**
+ * What a succeeded deployment can also change. One into production marks its version, or its
+ * package and the versions it changes, as released — moving their status, history, Activity and
+ * workflow actions, the released dates the releases carrying them show, and the delivery overview.
+ * The client knows neither which records those are nor, here, the environment's category, so every
+ * one is refreshed.
+ */
+export const productionReleaseTags = [
+  QueryTags.Version,
+  QueryTags.ReleasePackage,
+  QueryTags.Release,
+  QueryTags.StatusHistory,
+  QueryTags.WorkflowActions,
+  QueryTags.ActivityLog,
+]
+
+/** The environments, whose deployment counts move when a deployment is added or removed. */
+const environmentCountTags = [
+  { type: QueryTags.DeploymentEnvironment, id: 'LIST' },
 ]
 
 export const deploymentsApi = apiSlice.injectEndpoints({
@@ -77,7 +99,10 @@ export const deploymentsApi = apiSlice.injectEndpoints({
     }),
     getDeployment: builder.query<DeploymentDto, string>({
       queryFn: (id) => fromApi(() => deploymentsGetDeployment(id)),
+      // Tag by both the resolved id and the original arg (key). The detail page fetches by key, while
+      // every mutation names the deployment by id: without the id tag the page would never refetch.
       providesTags: (result, error, arg) => [
+        ...(result ? [{ type: QueryTags.Deployment, id: result.id }] : []),
         { type: QueryTags.Deployment, id: arg },
       ],
     }),
@@ -107,6 +132,7 @@ export const deploymentsApi = apiSlice.injectEndpoints({
       invalidatesTags: unlessRefused([
         { type: QueryTags.Deployment, id: 'LIST' },
         { type: QueryTags.DeliveryMetrics, id: 'LIST' },
+        ...environmentCountTags,
       ]),
     }),
     succeedDeployment: builder.mutation<
@@ -115,9 +141,10 @@ export const deploymentsApi = apiSlice.injectEndpoints({
     >({
       queryFn: ({ id, request }) =>
         fromApi(() => deploymentsSucceed(id, request)),
-      invalidatesTags: unlessRefused((result, arg) =>
-        deploymentTags(arg.id, arg.cacheKey),
-      ),
+      invalidatesTags: unlessRefused((result, arg) => [
+        ...deploymentTags(arg.id, arg.cacheKey),
+        ...productionReleaseTags,
+      ]),
     }),
     failDeployment: builder.mutation<
       void,
@@ -146,6 +173,7 @@ export const deploymentsApi = apiSlice.injectEndpoints({
       invalidatesTags: unlessRefused([
         { type: QueryTags.Deployment, id: 'LIST' },
         { type: QueryTags.DeliveryMetrics, id: 'LIST' },
+        ...environmentCountTags,
       ]),
     }),
 

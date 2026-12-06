@@ -141,6 +141,7 @@ import {
 } from '@/src/services/api/wayd.schemas'
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
+import { fromApi, unlessRefused } from '../from-api'
 import { ActivityLogQueryArg } from '@/src/components/common/activities'
 
 export interface IntakeRequestListArgs {
@@ -246,6 +247,12 @@ const statusMoveTags = (requestId: string) => [
 
 const listTag = { type: QueryTags.IntakeRequest, id: 'LIST' } as const
 
+/**
+ * Every request's Activity and conversation, for a change that records an entry on many requests without naming
+ * them: a desk change that unassigns or re-statuses its requests, a tag merged or deleted across desks.
+ */
+const everyRequestHistoryTags = [QueryTags.ActivityLog, QueryTags.Discussion]
+
 /** Every outcomes read beside the list: a request's first outcome is not yet among the ids it provides. */
 const outcomesListTag = {
   type: QueryTags.IntakeRequest,
@@ -333,29 +340,14 @@ export interface ChangeIntakeRequestEstimateArgs {
   value?: string
 }
 
-/**
- * Rejects with what the generated client threw, unchanged, so pages and forms read it with `toApiError`:
- * a failed response arrives as its problem details with its status.
- */
-const toError = (error: unknown) => {
-  console.error('API Error:', error)
-  return { error }
-}
-
 export const demandManagementApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getIntakeRequests: builder.query<
       IntakeRequestSummaryDto[],
       IntakeRequestListArgs | void
     >({
-      queryFn: async (args) => {
-        try {
-          const data = await intakeRequestsGetIntakeRequests(listFilters(args))
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+      queryFn: (args) =>
+        fromApi(() => intakeRequestsGetIntakeRequests(listFilters(args))),
       providesTags: (result = []) => [
         listTag,
         ...result.map(({ id }) => ({ type: QueryTags.IntakeRequest, id })),
@@ -367,16 +359,8 @@ export const demandManagementApi = apiSlice.injectEndpoints({
       IntakeRequestCurrentScoreDto[],
       IntakeRequestListArgs | void
     >({
-      queryFn: async (args) => {
-        try {
-          const data = await intakeRequestsGetIntakeRequestScores(
-            listFilters(args),
-          )
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+      queryFn: (args) =>
+        fromApi(() => intakeRequestsGetIntakeRequestScores(listFilters(args))),
       providesTags: [{ type: QueryTags.IntakeRequestScore, id: 'LIST' }],
     }),
 
@@ -386,16 +370,10 @@ export const demandManagementApi = apiSlice.injectEndpoints({
       IntakeRequestCurrentEstimateDto[],
       IntakeRequestListArgs | void
     >({
-      queryFn: async (args) => {
-        try {
-          const data = await intakeRequestsGetIntakeRequestEstimates(
-            listFilters(args),
-          )
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+      queryFn: (args) =>
+        fromApi(() =>
+          intakeRequestsGetIntakeRequestEstimates(listFilters(args)),
+        ),
       providesTags: [
         { type: QueryTags.IntakeRequestEstimate, id: 'LIST' },
         listTag,
@@ -407,16 +385,10 @@ export const demandManagementApi = apiSlice.injectEndpoints({
       IntakeRequestOutcomesDto[],
       IntakeRequestListArgs | void
     >({
-      queryFn: async (args) => {
-        try {
-          const data = await intakeRequestsGetIntakeRequestOutcomes(
-            listFilters(args),
-          )
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+      queryFn: (args) =>
+        fromApi(() =>
+          intakeRequestsGetIntakeRequestOutcomes(listFilters(args)),
+        ),
       providesTags: (result = []) => [
         listTag,
         outcomesListTag,
@@ -437,15 +409,11 @@ export const demandManagementApi = apiSlice.injectEndpoints({
         invitedEmployeeIds?: string[]
       }
     >({
-      queryFn: async ({ deskId, ...request }) => {
-        try {
-          const data = await intakeDesksStartPokerSession(deskId, request)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      invalidatesTags: () => [{ type: QueryTags.PokerSession, id: 'LIST' }],
+      queryFn: ({ deskId, ...request }) =>
+        fromApi(() => intakeDesksStartPokerSession(deskId, request)),
+      invalidatesTags: unlessRefused([
+        { type: QueryTags.PokerSession, id: 'LIST' },
+      ]),
     }),
 
     /** Adds a round per request to a poker session the desk hosts. */
@@ -453,53 +421,35 @@ export const demandManagementApi = apiSlice.injectEndpoints({
       void,
       { deskId: string; sessionId: string; requestIds: string[] }
     >({
-      queryFn: async ({ deskId, sessionId, requestIds }) => {
-        try {
-          const data = await intakeDesksAddRequestsToPokerSession(
-            deskId,
-            sessionId,
-            { requestIds },
-          )
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      invalidatesTags: () => [
+      queryFn: ({ deskId, sessionId, requestIds }) =>
+        fromApi(() =>
+          intakeDesksAddRequestsToPokerSession(deskId, sessionId, {
+            requestIds,
+          }),
+        ),
+      invalidatesTags: unlessRefused([
         { type: QueryTags.PokerSession, id: 'LIST' },
         QueryTags.PokerSessionRound,
-      ],
+      ]),
     }),
 
     changeIntakeRequestEstimate: builder.mutation<
       void,
       ChangeIntakeRequestEstimateArgs
     >({
-      queryFn: async ({ requestId, value }) => {
-        try {
-          const data = await intakeRequestsChangeEstimate(requestId, { value })
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+      queryFn: ({ requestId, value }) =>
+        fromApi(() => intakeRequestsChangeEstimate(requestId, { value })),
       // The desk's unestimated count changes with it.
-      invalidatesTags: (_result, _error, { requestId }) => [
+      invalidatesTags: unlessRefused((_result, { requestId }) => [
         ...requestTags(requestId),
         QueryTags.IntakeRequestEstimate,
         QueryTags.IntakeDesk,
-      ],
+      ]),
     }),
 
     getIntakeRequestScoring: builder.query<IntakeRequestScoringDto, string>({
-      queryFn: async (requestId) => {
-        try {
-          const data = await intakeRequestsGetScoring(requestId)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+      queryFn: (requestId) =>
+        fromApi(() => intakeRequestsGetScoring(requestId)),
       providesTags: (_result, _error, requestId) => [
         { type: QueryTags.IntakeRequestScore, id: requestId },
       ],
@@ -507,20 +457,14 @@ export const demandManagementApi = apiSlice.injectEndpoints({
 
     // A new score moves the request among the others on its desk, so every request's rank is stale.
     scoreIntakeRequest: builder.mutation<string, ScoreIntakeRequestArgs>({
-      queryFn: async ({ requestId, ...request }) => {
-        try {
-          const data = await intakeRequestsScore(requestId, request)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+      queryFn: ({ requestId, ...request }) =>
+        fromApi(() => intakeRequestsScore(requestId, request)),
       // The desk's unscored count changes with it.
-      invalidatesTags: (_result, _error, { requestId }) => [
+      invalidatesTags: unlessRefused((_result, { requestId }) => [
         { type: QueryTags.ActivityLog, id: requestId },
         QueryTags.IntakeRequestScore,
         QueryTags.IntakeDesk,
-      ],
+      ]),
     }),
 
     // A mutation only because the ratings travel in a body: it records nothing, so it invalidates nothing.
@@ -528,25 +472,13 @@ export const demandManagementApi = apiSlice.injectEndpoints({
       ScoringModelEvaluationDto,
       ScoreIntakeRequestArgs
     >({
-      queryFn: async ({ requestId, ...request }) => {
-        try {
-          const data = await intakeRequestsPreviewScore(requestId, request)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+      queryFn: ({ requestId, ...request }) =>
+        fromApi(() => intakeRequestsPreviewScore(requestId, request)),
     }),
 
     getIntakeRequest: builder.query<IntakeRequestDetailsDto, string>({
-      queryFn: async (idOrKey) => {
-        try {
-          const data = await intakeRequestsGetIntakeRequest(idOrKey)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+      queryFn: (idOrKey) =>
+        fromApi(() => intakeRequestsGetIntakeRequest(idOrKey)),
       providesTags: (result, _error, idOrKey) => [
         ...(result
           ? [{ type: QueryTags.IntakeRequest, id: result.summary.id }]
@@ -561,17 +493,13 @@ export const demandManagementApi = apiSlice.injectEndpoints({
       PagedResponseOfActivityLogDto,
       ActivityLogQueryArg
     >({
-      queryFn: async ({ idOrKey, page, pageSize }) => {
-        try {
-          const data = await intakeRequestsGetActivities(String(idOrKey), {
+      queryFn: ({ idOrKey, page, pageSize }) =>
+        fromApi(() =>
+          intakeRequestsGetActivities(String(idOrKey), {
             page: page,
             pageSize: pageSize,
-          })
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+          }),
+        ),
       providesTags: (_result, _error, { idOrKey }) => [
         { type: QueryTags.ActivityLog, id: String(idOrKey) },
       ],
@@ -581,52 +509,35 @@ export const demandManagementApi = apiSlice.injectEndpoints({
       ObjectIdAndKey,
       CreateIntakeRequestRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await intakeRequestsCreate(request)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+      queryFn: (request) => fromApi(() => intakeRequestsCreate(request)),
       // A new request changes its desk's waiting count and whether the desk can be deleted.
-      invalidatesTags: [listTag, QueryTags.IntakeDesk],
+      invalidatesTags: unlessRefused([listTag, QueryTags.IntakeDesk]),
     }),
 
     updateIntakeRequest: builder.mutation<void, UpdateIntakeRequestRequest>({
-      queryFn: async (request) => {
-        try {
-          const data = await intakeRequestsUpdate(request.id, request)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      invalidatesTags: (_result, _error, { id }) => [
+      queryFn: (request) =>
+        fromApi(() => intakeRequestsUpdate(request.id, request)),
+      invalidatesTags: unlessRefused((_result, { id }) => [
         ...requestTags(id),
         listTag,
-      ],
+      ]),
     }),
 
     addIntakeRequestParticipant: builder.mutation<
       void,
       IntakeRequestParticipantArgs
     >({
-      queryFn: async ({ requestId, employeeId }) => {
-        try {
-          const data = await intakeRequestsAddParticipant(requestId, {
+      queryFn: ({ requestId, employeeId }) =>
+        fromApi(() =>
+          intakeRequestsAddParticipant(requestId, {
             employeeId,
-          })
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+          }),
+        ),
       // A request the new participant was not in is not among the ids a Participating list provides.
-      invalidatesTags: (_result, _error, { requestId }) => [
+      invalidatesTags: unlessRefused((_result, { requestId }) => [
         ...requestTags(requestId),
         listTag,
-      ],
+      ]),
     }),
 
     // The assignee shows in every list the request appears in, so lists refetch too.
@@ -634,37 +545,28 @@ export const demandManagementApi = apiSlice.injectEndpoints({
       void,
       ChangeIntakeRequestAssigneeArgs
     >({
-      queryFn: async ({ requestId, assigneeId }) => {
-        try {
-          const data = await intakeRequestsChangeAssignee(requestId, {
+      queryFn: ({ requestId, assigneeId }) =>
+        fromApi(() =>
+          intakeRequestsChangeAssignee(requestId, {
             assigneeId,
-          })
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+          }),
+        ),
       // The desk's unassigned count changes with it.
-      invalidatesTags: (_result, _error, { requestId }) => [
+      invalidatesTags: unlessRefused((_result, { requestId }) => [
         ...requestTags(requestId),
         listTag,
         QueryTags.IntakeDesk,
-      ],
+      ]),
     }),
 
     // A move changes the desk on the request and the waiting counts on both desks.
     rerouteIntakeRequest: builder.mutation<void, RerouteIntakeRequestArgs>({
-      queryFn: async ({ requestId, ...request }) => {
-        try {
-          const data = await intakeRequestsReroute(requestId, request)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+      queryFn: ({ requestId, ...request }) =>
+        fromApi(() => intakeRequestsReroute(requestId, request)),
       // A move can change the request's status too.
-      invalidatesTags: (_result, _error, { requestId }) =>
+      invalidatesTags: unlessRefused((_result, { requestId }) =>
         statusMoveTags(requestId),
+      ),
     }),
 
     // The statuses the request can arrive in on a desk, which depend on the status it holds.
@@ -672,16 +574,12 @@ export const demandManagementApi = apiSlice.injectEndpoints({
       IntakeRequestArrivalStatusesDto,
       { requestId: string; deskId: string }
     >({
-      queryFn: async ({ requestId, deskId }) => {
-        try {
-          const data = await intakeRequestsGetArrivalStatuses(requestId, {
+      queryFn: ({ requestId, deskId }) =>
+        fromApi(() =>
+          intakeRequestsGetArrivalStatuses(requestId, {
             deskId: deskId,
-          })
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+          }),
+        ),
       // Tagged with the destination desk too: its workflow decides the statuses.
       providesTags: (_result, _error, { requestId, deskId }) => [
         { type: QueryTags.IntakeRequest, id: requestId },
@@ -694,14 +592,8 @@ export const demandManagementApi = apiSlice.injectEndpoints({
       IntakeRequestStatusOptionDto[],
       string
     >({
-      queryFn: async (requestId) => {
-        try {
-          const data = await intakeRequestsGetStatusOptions(requestId)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+      queryFn: (requestId) =>
+        fromApi(() => intakeRequestsGetStatusOptions(requestId)),
       providesTags: (_result, _error, requestId) => [
         { type: QueryTags.IntakeRequest, id: requestId },
       ],
@@ -711,29 +603,19 @@ export const demandManagementApi = apiSlice.injectEndpoints({
       void,
       ChangeIntakeRequestStatusArgs
     >({
-      queryFn: async ({ requestId, ...request }) => {
-        try {
-          const data = await intakeRequestsChangeStatus(requestId, request)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      invalidatesTags: (_result, _error, { requestId }) =>
+      queryFn: ({ requestId, ...request }) =>
+        fromApi(() => intakeRequestsChangeStatus(requestId, request)),
+      invalidatesTags: unlessRefused((_result, { requestId }) =>
         statusMoveTags(requestId),
+      ),
     }),
 
     withdrawIntakeRequest: builder.mutation<void, WithdrawIntakeRequestArgs>({
-      queryFn: async ({ requestId, ...request }) => {
-        try {
-          const data = await intakeRequestsWithdraw(requestId, request)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      invalidatesTags: (_result, _error, { requestId }) =>
+      queryFn: ({ requestId, ...request }) =>
+        fromApi(() => intakeRequestsWithdraw(requestId, request)),
+      invalidatesTags: unlessRefused((_result, { requestId }) =>
         statusMoveTags(requestId),
+      ),
     }),
 
     /**
@@ -742,14 +624,8 @@ export const demandManagementApi = apiSlice.injectEndpoints({
      */
     getIntakeRequestStatusHistory: builder.query<StatusTransitionDto[], string>(
       {
-        queryFn: async (requestId) => {
-          try {
-            const data = await intakeRequestsGetStatusHistory(requestId)
-            return { data }
-          } catch (error) {
-            return toError(error)
-          }
-        },
+        queryFn: (requestId) =>
+          fromApi(() => intakeRequestsGetStatusHistory(requestId)),
         providesTags: (_result, _error, requestId) => [
           { type: QueryTags.StatusHistory, id: requestId },
         ],
@@ -761,14 +637,8 @@ export const demandManagementApi = apiSlice.injectEndpoints({
       StatusWorkflowDetailsDto,
       string
     >({
-      queryFn: async (requestId) => {
-        try {
-          const data = await intakeRequestsGetStatusWorkflow(requestId)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+      queryFn: (requestId) =>
+        fromApi(() => intakeRequestsGetStatusWorkflow(requestId)),
       providesTags: (result, _error, requestId) => [
         ...(result ? [{ type: QueryTags.StatusWorkflow, id: result.id }] : []),
         { type: QueryTags.StatusHistory, id: requestId },
@@ -779,19 +649,11 @@ export const demandManagementApi = apiSlice.injectEndpoints({
       void,
       IntakeRequestParticipantArgs
     >({
-      queryFn: async ({ requestId, employeeId }) => {
-        try {
-          const data = await intakeRequestsRemoveParticipant(
-            requestId,
-            employeeId,
-          )
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      invalidatesTags: (_result, _error, { requestId }) =>
+      queryFn: ({ requestId, employeeId }) =>
+        fromApi(() => intakeRequestsRemoveParticipant(requestId, employeeId)),
+      invalidatesTags: unlessRefused((_result, { requestId }) =>
         requestTags(requestId),
+      ),
     }),
 
     // Outcomes change whether finishing the request needs a reason; the request's tag refetches its status
@@ -800,37 +662,25 @@ export const demandManagementApi = apiSlice.injectEndpoints({
       void,
       AddIntakeRequestOutcomeArgs
     >({
-      queryFn: async ({ requestId, request }) => {
-        try {
-          const data = await intakeRequestsAddOutcome(requestId, request)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      invalidatesTags: (_result, _error, { requestId, request }) => [
+      queryFn: ({ requestId, request }) =>
+        fromApi(() => intakeRequestsAddOutcome(requestId, request)),
+      invalidatesTags: unlessRefused((_result, { requestId, request }) => [
         ...requestTags(requestId),
         ...outcomeTargetTags(request.projectId ?? request.workItemId),
         outcomesListTag,
-      ],
+      ]),
     }),
 
     removeIntakeRequestOutcome: builder.mutation<
       void,
       RemoveIntakeRequestOutcomeArgs
     >({
-      queryFn: async ({ requestId, targetId }) => {
-        try {
-          const data = await intakeRequestsRemoveOutcome(requestId, targetId)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      invalidatesTags: (_result, _error, { requestId, targetId }) => [
+      queryFn: ({ requestId, targetId }) =>
+        fromApi(() => intakeRequestsRemoveOutcome(requestId, targetId)),
+      invalidatesTags: unlessRefused((_result, { requestId, targetId }) => [
         ...requestTags(requestId),
         ...outcomeTargetTags(targetId),
-      ],
+      ]),
     }),
 
     // The project's list names the deliverables each request waits on, and is keyed by the project's id, which
@@ -839,27 +689,22 @@ export const demandManagementApi = apiSlice.injectEndpoints({
       void,
       SetIntakeRequestOutcomeDeliverablesArgs
     >({
-      queryFn: async ({
+      queryFn: ({
         requestId,
         targetId,
         deliverableIds,
         expectedDeliverableIds,
-      }) => {
-        try {
-          const data = await intakeRequestsSetOutcomeDeliverables(
-            requestId,
-            targetId,
-            { deliverableIds, expectedDeliverableIds },
-          )
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      invalidatesTags: (_result, _error, { requestId, targetId }) => [
+      }) =>
+        fromApi(() =>
+          intakeRequestsSetOutcomeDeliverables(requestId, targetId, {
+            deliverableIds,
+            expectedDeliverableIds,
+          }),
+        ),
+      invalidatesTags: unlessRefused((_result, { requestId, targetId }) => [
         ...requestTags(requestId),
         projectRequestsTag(targetId),
-      ],
+      ]),
     }),
 
     // Read from Demand Management's copy, which follows PPM in the background, so it is never cached for long.
@@ -867,29 +712,16 @@ export const demandManagementApi = apiSlice.injectEndpoints({
       IntakeRequestProjectDeliverableDto[],
       GetIntakeRequestProjectDeliverablesArgs
     >({
-      queryFn: async ({ requestId, projectId }) => {
-        try {
-          const data = await intakeRequestsGetProjectDeliverables(
-            requestId,
-            projectId,
-          )
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+      queryFn: ({ requestId, projectId }) =>
+        fromApi(() =>
+          intakeRequestsGetProjectDeliverables(requestId, projectId),
+        ),
       keepUnusedDataFor: 0,
     }),
 
     getProjectIntakeRequests: builder.query<ProjectIntakeRequestDto[], string>({
-      queryFn: async (projectId) => {
-        try {
-          const data = await intakeRequestsGetProjectIntakeRequests(projectId)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+      queryFn: (projectId) =>
+        fromApi(() => intakeRequestsGetProjectIntakeRequests(projectId)),
       // Tagged with each request too, so a status change or rename on one refreshes the project's list.
       providesTags: (result = [], _error, projectId) => [
         projectRequestsTag(projectId),
@@ -904,14 +736,8 @@ export const demandManagementApi = apiSlice.injectEndpoints({
       WorkItemIntakeRequestDto[],
       string
     >({
-      queryFn: async (workItemId) => {
-        try {
-          const data = await intakeRequestsGetWorkItemIntakeRequests(workItemId)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+      queryFn: (workItemId) =>
+        fromApi(() => intakeRequestsGetWorkItemIntakeRequests(workItemId)),
       // Tagged with each request too, so a status change or rename on one refreshes the work item's list.
       providesTags: (result = [], _error, workItemId) => [
         workItemRequestsTag(workItemId),
@@ -923,26 +749,12 @@ export const demandManagementApi = apiSlice.injectEndpoints({
     }),
 
     getNeedByBases: builder.query<NeedByBasisDto[], void>({
-      queryFn: async () => {
-        try {
-          const data = await intakeRequestsGetNeedByBases()
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+      queryFn: () => fromApi(() => intakeRequestsGetNeedByBases()),
       providesTags: [{ type: QueryTags.IntakeLookup, id: 'NEED-BY-BASES' }],
     }),
 
     getNeedByBasisFamilies: builder.query<NeedByBasisFamilyDto[], void>({
-      queryFn: async () => {
-        try {
-          const data = await intakeRequestsGetNeedByBasisFamilies()
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+      queryFn: () => fromApi(() => intakeRequestsGetNeedByBasisFamilies()),
       providesTags: [{ type: QueryTags.IntakeLookup, id: 'NEED-BY-FAMILIES' }],
     }),
 
@@ -950,16 +762,12 @@ export const demandManagementApi = apiSlice.injectEndpoints({
       IntakeDeskDto[],
       { submittableOnly?: boolean } | void
     >({
-      queryFn: async (args) => {
-        try {
-          const data = await intakeDesksGetIntakeDesks({
+      queryFn: (args) =>
+        fromApi(() =>
+          intakeDesksGetIntakeDesks({
             submittableOnly: args?.submittableOnly,
-          })
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+          }),
+        ),
       providesTags: (result = []) => [
         deskListTag,
         ...result.map(({ id }) => ({ type: QueryTags.IntakeDesk, id })),
@@ -968,14 +776,7 @@ export const demandManagementApi = apiSlice.injectEndpoints({
 
     // Fetched by the key in the URL; mutations know only the id, so the entry carries both tags.
     getIntakeDesk: builder.query<IntakeDeskDto, string>({
-      queryFn: async (idOrKey) => {
-        try {
-          const data = await intakeDesksGetIntakeDesk(idOrKey)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+      queryFn: (idOrKey) => fromApi(() => intakeDesksGetIntakeDesk(idOrKey)),
       providesTags: (result, _error, idOrKey) => [
         ...(result ? [{ type: QueryTags.IntakeDesk, id: result.id }] : []),
         { type: QueryTags.IntakeDesk, id: idOrKey },
@@ -983,17 +784,12 @@ export const demandManagementApi = apiSlice.injectEndpoints({
     }),
 
     updateIntakeDesk: builder.mutation<void, UpdateIntakeDeskRequest>({
-      queryFn: async (request) => {
-        try {
-          const data = await intakeDesksUpdate(request.id, request)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      // Removing a member unassigns them from the desk's requests, and a rename shows on every request
-      // on the desk, so every cached request refreshes too. The channels and tag categories it offers may have changed.
-      invalidatesTags: (_result, _error, { id }) => [
+      queryFn: (request) =>
+        fromApi(() => intakeDesksUpdate(request.id, request)),
+      // Removing a member unassigns them from the desk's requests, recording it on each, and a rename shows on
+      // every request on the desk, so every cached request refreshes too. The channels and tag categories it offers
+      // may have changed.
+      invalidatesTags: unlessRefused((_result, { id }) => [
         { type: QueryTags.IntakeDesk, id },
         deskListTag,
         QueryTags.IntakeRequest,
@@ -1001,35 +797,23 @@ export const demandManagementApi = apiSlice.injectEndpoints({
         QueryTags.IntakeRequestScore,
         channelListTag,
         tagCategoryListTag,
-      ],
+        ...everyRequestHistoryTags,
+      ]),
     }),
 
     deleteIntakeDesk: builder.mutation<void, string>({
-      queryFn: async (id) => {
-        try {
-          const data = await intakeDesksDelete(id)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      invalidatesTags: [deskListTag],
+      queryFn: (id) => fromApi(() => intakeDesksDelete(id)),
+      invalidatesTags: unlessRefused([deskListTag]),
     }),
 
     // The workflow of each desk, for the Requests board, which draws one only when they agree. Tagged by
     // workflow rather than by desk: its columns change when a workflow is edited or a desk is pointed at
     // another, never when a request moves, and status moves invalidate every desk.
     getIntakeDeskWorkflows: builder.query<IntakeDeskWorkflowDto[], string[]>({
-      queryFn: async (deskIds) => {
-        try {
-          const data = await Promise.all(
-            deskIds.map((id) => intakeDesksGetWorkflow(id)),
-          )
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+      queryFn: (deskIds) =>
+        fromApi(() =>
+          Promise.all(deskIds.map((id) => intakeDesksGetWorkflow(id))),
+        ),
       providesTags: (result = []) => [
         { type: QueryTags.StatusWorkflow, id: 'LIST' },
         { type: QueryTags.WorkflowAssignment, id: 'LIST' },
@@ -1042,14 +826,7 @@ export const demandManagementApi = apiSlice.injectEndpoints({
 
     // Fetched by id, which the change invalidates; tagged with the workflow too, whose statuses it lists.
     getIntakeDeskWorkflow: builder.query<IntakeDeskWorkflowDto, string>({
-      queryFn: async (deskId) => {
-        try {
-          const data = await intakeDesksGetWorkflow(deskId)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+      queryFn: (deskId) => fromApi(() => intakeDesksGetWorkflow(deskId)),
       providesTags: (result, _error, deskId) => [
         { type: QueryTags.IntakeDesk, id: deskId },
         ...(result
@@ -1059,14 +836,7 @@ export const demandManagementApi = apiSlice.injectEndpoints({
     }),
 
     getIntakeWorkflowChoices: builder.query<IntakeWorkflowChoiceDto[], void>({
-      queryFn: async () => {
-        try {
-          const data = await intakeDesksGetWorkflowChoices()
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+      queryFn: () => fromApi(() => intakeDesksGetWorkflowChoices()),
       providesTags: [QueryTags.StatusWorkflow],
     }),
 
@@ -1075,16 +845,12 @@ export const demandManagementApi = apiSlice.injectEndpoints({
       ScopedWorkflowChangePreviewDto,
       { deskId: string; workflowId: string }
     >({
-      queryFn: async ({ deskId, workflowId }) => {
-        try {
-          const data = await intakeDesksPreviewWorkflowChange(deskId, {
+      queryFn: ({ deskId, workflowId }) =>
+        fromApi(() =>
+          intakeDesksPreviewWorkflowChange(deskId, {
             workflowId: workflowId,
-          })
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+          }),
+        ),
       keepUnusedDataFor: 0,
     }),
 
@@ -1096,43 +862,33 @@ export const demandManagementApi = apiSlice.injectEndpoints({
         decisions: StatusRemapDecisionRequest[]
       }
     >({
-      queryFn: async ({ deskId, workflowId, decisions }) => {
-        try {
-          const data = await intakeDesksChangeWorkflow(deskId, {
+      queryFn: ({ deskId, workflowId, decisions }) =>
+        fromApi(() =>
+          intakeDesksChangeWorkflow(deskId, {
             workflowId,
             decisions,
-          })
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+          }),
+        ),
       // Settings → Status Workflows lists the assignments and marks the workflows in use, a request's arrival
       // statuses on this desk come from its workflow, and every request on the desk changed status: its
-      // history and Activity gained an entry, and a move in or out of an open status changes the ranking.
-      invalidatesTags: (_result, _error, { deskId }) => [
+      // history, Activity and conversation gained an entry, and a move in or out of an open status changes the
+      // ranking.
+      invalidatesTags: unlessRefused((_result, { deskId }) => [
         { type: QueryTags.IntakeDesk, id: deskId },
         { type: QueryTags.WorkflowAssignment, id: 'LIST' },
         { type: QueryTags.StatusWorkflow, id: 'LIST' },
         QueryTags.IntakeRequest,
         QueryTags.StatusHistory,
-        QueryTags.ActivityLog,
+        ...everyRequestHistoryTags,
         QueryTags.IntakeRequestScore,
-      ],
+      ]),
     }),
 
     getIntakeScoringModelChoices: builder.query<
       IntakeScoringModelChoiceDto[],
       void
     >({
-      queryFn: async () => {
-        try {
-          const data = await intakeDesksGetScoringModelChoices()
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+      queryFn: () => fromApi(() => intakeDesksGetScoringModelChoices()),
       // Settings activates and archives models under this tag, which is what changes the choices.
       providesTags: [QueryTags.ScoringModel],
     }),
@@ -1142,61 +898,48 @@ export const demandManagementApi = apiSlice.injectEndpoints({
       void,
       ChangeIntakeDeskScoringModelArgs
     >({
-      queryFn: async ({ deskId, scoringModelId }) => {
-        try {
-          const data = await intakeDesksChangeScoringModel(deskId, {
+      queryFn: ({ deskId, scoringModelId }) =>
+        fromApi(() =>
+          intakeDesksChangeScoringModel(deskId, {
             scoringModelId,
-          })
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      invalidatesTags: (_result, _error, { deskId }) => [
+          }),
+        ),
+      invalidatesTags: unlessRefused((_result, { deskId }) => [
         { type: QueryTags.IntakeDesk, id: deskId },
         deskListTag,
         QueryTags.IntakeRequestScore,
-      ],
+      ]),
     }),
 
     getIntakeEstimationScaleChoices: builder.query<
       IntakeEstimationScaleChoiceDto[],
       void
     >({
-      queryFn: async () => {
-        try {
-          const data = await intakeDesksGetEstimationScaleChoices()
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+      queryFn: () => fromApi(() => intakeDesksGetEstimationScaleChoices()),
       // Planning's scale settings change the choices, and invalidate this tag when they do.
       providesTags: [{ type: QueryTags.EstimationScale, id: 'LIST' }],
     }),
 
-    // The desk's scale decides which values its requests' pages offer, so cached requests refresh too.
+    // The desk's scale decides which values its requests' pages offer, so cached requests refresh too. Clearing
+    // the open estimates records the change on each request.
     changeIntakeDeskEstimationScale: builder.mutation<
       void,
       ChangeIntakeDeskEstimationScaleArgs
     >({
-      queryFn: async ({ deskId, estimationScaleId, openEstimates }) => {
-        try {
-          const data = await intakeDesksChangeEstimationScale(deskId, {
+      queryFn: ({ deskId, estimationScaleId, openEstimates }) =>
+        fromApi(() =>
+          intakeDesksChangeEstimationScale(deskId, {
             estimationScaleId,
             openEstimates,
-          })
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      invalidatesTags: (_result, _error, { deskId }) => [
+          }),
+        ),
+      invalidatesTags: unlessRefused((_result, { deskId }) => [
         { type: QueryTags.IntakeDesk, id: deskId },
         deskListTag,
         QueryTags.IntakeRequest,
         QueryTags.IntakeRequestEstimate,
-      ],
+        ...everyRequestHistoryTags,
+      ]),
     }),
 
     // Not cached: the counts are read for one change, and an estimate given meanwhile must show.
@@ -1204,52 +947,24 @@ export const demandManagementApi = apiSlice.injectEndpoints({
       IntakeDeskOpenEstimateCountDto[],
       string
     >({
-      queryFn: async (deskId) => {
-        try {
-          const data = await intakeDesksGetOpenEstimates(deskId)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+      queryFn: (deskId) => fromApi(() => intakeDesksGetOpenEstimates(deskId)),
       keepUnusedDataFor: 0,
     }),
 
     getIntakeDeskRoles: builder.query<IntakeDeskRoleDto[], void>({
-      queryFn: async () => {
-        try {
-          const data = await intakeDesksGetRoles()
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+      queryFn: () => fromApi(() => intakeDesksGetRoles()),
       providesTags: [{ type: QueryTags.IntakeLookup, id: 'DESK-ROLES' }],
     }),
 
     createIntakeDesk: builder.mutation<ObjectIdAndKey, CreateIntakeDeskRequest>(
       {
-        queryFn: async (request) => {
-          try {
-            const data = await intakeDesksCreate(request)
-            return { data }
-          } catch (error) {
-            return toError(error)
-          }
-        },
-        invalidatesTags: [deskListTag],
+        queryFn: (request) => fromApi(() => intakeDesksCreate(request)),
+        invalidatesTags: unlessRefused([deskListTag]),
       },
     ),
 
     getIntakeDeskVisibilities: builder.query<IntakeDeskVisibilityDto[], void>({
-      queryFn: async () => {
-        try {
-          const data = await intakeDesksGetVisibilities()
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+      queryFn: () => fromApi(() => intakeDesksGetVisibilities()),
       providesTags: [{ type: QueryTags.IntakeLookup, id: 'VISIBILITIES' }],
     }),
 
@@ -1258,80 +973,42 @@ export const demandManagementApi = apiSlice.injectEndpoints({
       IntakeChannelDto[],
       { includeArchived?: boolean; deskId?: string } | void
     >({
-      queryFn: async (args) => {
-        try {
-          const data = await intakeChannelsGetIntakeChannels({
+      queryFn: (args) =>
+        fromApi(() =>
+          intakeChannelsGetIntakeChannels({
             includeArchived: args?.includeArchived,
             deskId: args?.deskId,
-          })
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+          }),
+        ),
       providesTags: [channelListTag],
     }),
 
     createIntakeChannel: builder.mutation<string, CreateIntakeChannelRequest>({
-      queryFn: async (request) => {
-        try {
-          const data = await intakeChannelsCreate(request)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      invalidatesTags: [channelListTag],
+      queryFn: (request) => fromApi(() => intakeChannelsCreate(request)),
+      invalidatesTags: unlessRefused([channelListTag]),
     }),
 
     // A rename shows on every request carrying the channel.
     updateIntakeChannel: builder.mutation<void, UpdateIntakeChannelRequest>({
-      queryFn: async (request) => {
-        try {
-          const data = await intakeChannelsUpdate(request.id, request)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      invalidatesTags: [channelListTag, QueryTags.IntakeRequest],
+      queryFn: (request) =>
+        fromApi(() => intakeChannelsUpdate(request.id, request)),
+      invalidatesTags: unlessRefused([channelListTag, QueryTags.IntakeRequest]),
     }),
 
     archiveIntakeChannel: builder.mutation<void, string>({
-      queryFn: async (id) => {
-        try {
-          const data = await intakeChannelsArchive(id)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      invalidatesTags: [channelListTag],
+      queryFn: (id) => fromApi(() => intakeChannelsArchive(id)),
+      invalidatesTags: unlessRefused([channelListTag]),
     }),
 
     restoreIntakeChannel: builder.mutation<void, string>({
-      queryFn: async (id) => {
-        try {
-          const data = await intakeChannelsRestore(id)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      invalidatesTags: [channelListTag],
+      queryFn: (id) => fromApi(() => intakeChannelsRestore(id)),
+      invalidatesTags: unlessRefused([channelListTag]),
     }),
 
     reorderIntakeChannels: builder.mutation<void, ReorderIntakeChannelsRequest>(
       {
-        queryFn: async (request) => {
-          try {
-            const data = await intakeChannelsReorder(request)
-            return { data }
-          } catch (error) {
-            return toError(error)
-          }
-        },
-        invalidatesTags: [channelListTag],
+        queryFn: (request) => fromApi(() => intakeChannelsReorder(request)),
+        invalidatesTags: unlessRefused([channelListTag]),
       },
     ),
 
@@ -1341,18 +1018,13 @@ export const demandManagementApi = apiSlice.injectEndpoints({
       IntakeRequestTagCategoryDto[],
       { includeInactive?: boolean; deskId?: string } | void
     >({
-      queryFn: async (args) => {
-        try {
-          const data =
-            await intakeRequestTagCategoriesGetIntakeRequestTagCategories({
-              includeInactive: args?.includeInactive,
-              deskId: args?.deskId,
-            })
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+      queryFn: (args) =>
+        fromApi(() =>
+          intakeRequestTagCategoriesGetIntakeRequestTagCategories({
+            includeInactive: args?.includeInactive,
+            deskId: args?.deskId,
+          }),
+        ),
       providesTags: [tagCategoryListTag],
     }),
 
@@ -1360,15 +1032,9 @@ export const demandManagementApi = apiSlice.injectEndpoints({
       string,
       CreateIntakeRequestTagCategoryRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await intakeRequestTagCategoriesCreate(request)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      invalidatesTags: [tagCategoryListTag],
+      queryFn: (request) =>
+        fromApi(() => intakeRequestTagCategoriesCreate(request)),
+      invalidatesTags: unlessRefused([tagCategoryListTag]),
     }),
 
     // A rename shows on every request tagged in the category.
@@ -1376,35 +1042,25 @@ export const demandManagementApi = apiSlice.injectEndpoints({
       void,
       UpdateIntakeRequestTagCategoryRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await intakeRequestTagCategoriesUpdate(
-            request.id,
-            request,
-          )
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      invalidatesTags: [tagCategoryListTag, QueryTags.IntakeRequest],
+      queryFn: (request) =>
+        fromApi(() => intakeRequestTagCategoriesUpdate(request.id, request)),
+      invalidatesTags: unlessRefused([
+        tagCategoryListTag,
+        QueryTags.IntakeRequest,
+      ]),
     }),
 
     setIntakeRequestTagCategoryActive: builder.mutation<
       void,
       { id: string; isActive: boolean }
     >({
-      queryFn: async ({ id, isActive }) => {
-        try {
-          const data = await intakeRequestTagCategoriesSetActive(id, {
+      queryFn: ({ id, isActive }) =>
+        fromApi(() =>
+          intakeRequestTagCategoriesSetActive(id, {
             isActive,
-          })
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      invalidatesTags: [tagCategoryListTag],
+          }),
+        ),
+      invalidatesTags: unlessRefused([tagCategoryListTag]),
     }),
 
     // Requests list their tags in category order.
@@ -1412,45 +1068,26 @@ export const demandManagementApi = apiSlice.injectEndpoints({
       void,
       ReorderIntakeRequestTagCategoriesRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await intakeRequestTagCategoriesReorder(request)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      invalidatesTags: [tagCategoryListTag, QueryTags.IntakeRequest],
+      queryFn: (request) =>
+        fromApi(() => intakeRequestTagCategoriesReorder(request)),
+      invalidatesTags: unlessRefused([
+        tagCategoryListTag,
+        QueryTags.IntakeRequest,
+      ]),
     }),
 
     deleteIntakeRequestTagCategory: builder.mutation<void, string>({
-      queryFn: async (id) => {
-        try {
-          const data = await intakeRequestTagCategoriesDelete(id)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      invalidatesTags: [tagCategoryListTag],
+      queryFn: (id) => fromApi(() => intakeRequestTagCategoriesDelete(id)),
+      invalidatesTags: unlessRefused([tagCategoryListTag]),
     }),
 
     addIntakeRequestTag: builder.mutation<
       string,
       AddIntakeRequestTagRequest & { categoryId: string }
     >({
-      queryFn: async ({ categoryId, ...request }) => {
-        try {
-          const data = await intakeRequestTagCategoriesAddTag(
-            categoryId,
-            request,
-          )
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      invalidatesTags: [tagCategoryListTag],
+      queryFn: ({ categoryId, ...request }) =>
+        fromApi(() => intakeRequestTagCategoriesAddTag(categoryId, request)),
+      invalidatesTags: unlessRefused([tagCategoryListTag]),
     }),
 
     // A rename shows on every request carrying the tag.
@@ -1458,89 +1095,57 @@ export const demandManagementApi = apiSlice.injectEndpoints({
       void,
       UpdateIntakeRequestTagRequest & IntakeRequestTagCategoryTagArgs
     >({
-      queryFn: async ({ categoryId, tagId, ...request }) => {
-        try {
-          const data = await intakeRequestTagCategoriesUpdateTag(
-            categoryId,
-            tagId,
-            request,
-          )
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      invalidatesTags: [tagCategoryListTag, QueryTags.IntakeRequest],
+      queryFn: ({ categoryId, tagId, ...request }) =>
+        fromApi(() =>
+          intakeRequestTagCategoriesUpdateTag(categoryId, tagId, request),
+        ),
+      invalidatesTags: unlessRefused([
+        tagCategoryListTag,
+        QueryTags.IntakeRequest,
+      ]),
     }),
 
     setIntakeRequestTagActive: builder.mutation<
       void,
       IntakeRequestTagCategoryTagArgs & { isActive: boolean }
     >({
-      queryFn: async ({ categoryId, tagId, isActive }) => {
-        try {
-          const data = await intakeRequestTagCategoriesSetTagActive(
-            categoryId,
-            tagId,
-            { isActive },
-          )
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      invalidatesTags: [tagCategoryListTag],
+      queryFn: ({ categoryId, tagId, isActive }) =>
+        fromApi(() =>
+          intakeRequestTagCategoriesSetTagActive(categoryId, tagId, {
+            isActive,
+          }),
+        ),
+      invalidatesTags: unlessRefused([tagCategoryListTag]),
     }),
 
     deleteIntakeRequestTag: builder.mutation<
       void,
       IntakeRequestTagCategoryTagArgs
     >({
-      queryFn: async ({ categoryId, tagId }) => {
-        try {
-          const data = await intakeRequestTagCategoriesDeleteTag(
-            categoryId,
-            tagId,
-          )
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      invalidatesTags: [tagCategoryListTag],
+      queryFn: ({ categoryId, tagId }) =>
+        fromApi(() => intakeRequestTagCategoriesDeleteTag(categoryId, tagId)),
+      invalidatesTags: unlessRefused([tagCategoryListTag]),
     }),
 
     // Changes the request, its activity, every list it appears in, and the tag counts.
     tagIntakeRequest: builder.mutation<void, IntakeRequestTagArgs>({
-      queryFn: async ({ requestId, tagId }) => {
-        try {
-          const data = await intakeRequestsTag(requestId, tagId)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      invalidatesTags: (_result, _error, { requestId }) => [
+      queryFn: ({ requestId, tagId }) =>
+        fromApi(() => intakeRequestsTag(requestId, tagId)),
+      invalidatesTags: unlessRefused((_result, { requestId }) => [
         ...requestTags(requestId),
         listTag,
         tagCategoryListTag,
-      ],
+      ]),
     }),
 
     untagIntakeRequest: builder.mutation<void, IntakeRequestTagArgs>({
-      queryFn: async ({ requestId, tagId }) => {
-        try {
-          const data = await intakeRequestsUntag(requestId, tagId)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      invalidatesTags: (_result, _error, { requestId }) => [
+      queryFn: ({ requestId, tagId }) =>
+        fromApi(() => intakeRequestsUntag(requestId, tagId)),
+      invalidatesTags: unlessRefused((_result, { requestId }) => [
         ...requestTags(requestId),
         listTag,
         tagCategoryListTag,
-      ],
+      ]),
     }),
 
     // Returns the id of the tag applied, which may be a free tag created for the name.
@@ -1548,21 +1153,17 @@ export const demandManagementApi = apiSlice.injectEndpoints({
       string,
       TagIntakeRequestByNameArgs
     >({
-      queryFn: async ({ requestId, name }) => {
-        try {
-          const data = await intakeRequestsTagByName(requestId, {
+      queryFn: ({ requestId, name }) =>
+        fromApi(() =>
+          intakeRequestsTagByName(requestId, {
             name,
-          })
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      invalidatesTags: (_result, _error, { requestId }) => [
+          }),
+        ),
+      invalidatesTags: unlessRefused((_result, { requestId }) => [
         ...requestTags(requestId),
         listTag,
         tagCategoryListTag,
-      ],
+      ]),
     }),
 
     // Tagged with the categories' list: every change that moves tag counts already
@@ -1571,18 +1172,14 @@ export const demandManagementApi = apiSlice.injectEndpoints({
       IntakeRequestTagListItemDto[],
       SearchIntakeRequestTagsArgs | void
     >({
-      queryFn: async (args) => {
-        try {
-          const data = await intakeRequestTagsSearch({
+      queryFn: (args) =>
+        fromApi(() =>
+          intakeRequestTagsSearch({
             search: args?.search,
             isFree: args?.isFree,
             includeInactive: args?.includeInactive,
-          })
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+          }),
+        ),
       providesTags: [tagCategoryListTag],
     }),
 
@@ -1591,62 +1188,41 @@ export const demandManagementApi = apiSlice.injectEndpoints({
       void,
       UpdateFreeIntakeRequestTagRequest & { id: string }
     >({
-      queryFn: async ({ id, ...request }) => {
-        try {
-          const data = await intakeRequestTagsUpdateFreeTag(id, request)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      invalidatesTags: [tagCategoryListTag, QueryTags.IntakeRequest],
+      queryFn: ({ id, ...request }) =>
+        fromApi(() => intakeRequestTagsUpdateFreeTag(id, request)),
+      invalidatesTags: unlessRefused([
+        tagCategoryListTag,
+        QueryTags.IntakeRequest,
+      ]),
     }),
 
     // Retags requests on every desk, so every request and its activity may change.
     mergeIntakeRequestTag: builder.mutation<void, MergeIntakeRequestTagArgs>({
-      queryFn: async ({ id, targetTagId }) => {
-        try {
-          const data = await intakeRequestTagsMerge(id, {
+      queryFn: ({ id, targetTagId }) =>
+        fromApi(() =>
+          intakeRequestTagsMerge(id, {
             targetTagId,
-          })
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      invalidatesTags: [
+          }),
+        ),
+      invalidatesTags: unlessRefused([
         tagCategoryListTag,
         QueryTags.IntakeRequest,
-        QueryTags.ActivityLog,
-      ],
+        ...everyRequestHistoryTags,
+      ]),
     }),
 
     // Takes the tag off every request carrying it.
     deleteFreeIntakeRequestTag: builder.mutation<void, string>({
-      queryFn: async (id) => {
-        try {
-          const data = await intakeRequestTagsDeleteFreeTag(id)
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
-      invalidatesTags: [
+      queryFn: (id) => fromApi(() => intakeRequestTagsDeleteFreeTag(id)),
+      invalidatesTags: unlessRefused([
         tagCategoryListTag,
         QueryTags.IntakeRequest,
-        QueryTags.ActivityLog,
-      ],
+        ...everyRequestHistoryTags,
+      ]),
     }),
 
     getIntakeEmployeeOptions: builder.query<EmployeeNavigationDto[], void>({
-      queryFn: async () => {
-        try {
-          const data = await intakeEmployeeOptionsGetEmployeeOptions()
-          return { data }
-        } catch (error) {
-          return toError(error)
-        }
-      },
+      queryFn: () => fromApi(() => intakeEmployeeOptionsGetEmployeeOptions()),
       providesTags: [{ type: QueryTags.IntakeEmployeeOption, id: 'LIST' }],
     }),
   }),

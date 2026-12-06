@@ -1,6 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit'
 import { apiSlice } from '../apiSlice'
 import { demandManagementApi } from './demand-management-api'
+import { refused } from '@/src/services/api-response-error-test-utils'
 
 const getIntakeRequests = vi.fn()
 const getIntakeRequest = vi.fn()
@@ -14,6 +15,11 @@ const withdraw = vi.fn()
 const getStatusHistory = vi.fn()
 const getArrivalStatuses = vi.fn()
 const changeWorkflow = vi.fn()
+const getActivities = vi.fn()
+const updateDesk = vi.fn()
+const changeEstimationScale = vi.fn()
+const mergeTag = vi.fn()
+const deleteFreeTag = vi.fn()
 
 vi.mock(
   import('@/src/services/api/intake-requests'),
@@ -34,6 +40,7 @@ vi.mock(
       getStatusHistory(...args),
     intakeRequestsGetArrivalStatuses: (...args: unknown[]) =>
       getArrivalStatuses(...args),
+    intakeRequestsGetActivities: (...args: unknown[]) => getActivities(...args),
   }),
 )
 
@@ -41,13 +48,29 @@ vi.mock(import('@/src/services/api/intake-desks'), async (importOriginal) => ({
   ...(await importOriginal()),
   intakeDesksGetIntakeDesk: (...args: unknown[]) => getIntakeDesk(...args),
   intakeDesksChangeWorkflow: (...args: unknown[]) => changeWorkflow(...args),
+  intakeDesksUpdate: (...args: unknown[]) => updateDesk(...args),
+  intakeDesksChangeEstimationScale: (...args: unknown[]) =>
+    changeEstimationScale(...args),
 }))
+
+vi.mock(
+  import('@/src/services/api/intake-request-tags'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    intakeRequestTagsMerge: (...args: unknown[]) => mergeTag(...args),
+    intakeRequestTagsDeleteFreeTag: (...args: unknown[]) =>
+      deleteFreeTag(...args),
+  }),
+)
 
 const createStore = () =>
   configureStore({
     reducer: { [apiSlice.reducerPath]: apiSlice.reducer },
     middleware: (getDefault) => getDefault().concat(apiSlice.middleware),
   })
+
+/** Lets an invalidation's refetch start before the test counts calls. */
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 const details = (id: string) => ({
   summary: { id, key: 7, title: 'An ask' },
@@ -139,7 +162,8 @@ describe('demandManagementApi', () => {
   describe('getIntakeRequest', () => {
     it('reports a request the reader cannot see as a 404', async () => {
       // Arrange
-      getIntakeRequest.mockRejectedValue({ status: 404, title: 'Not Found' })
+      const failure = refused({ status: 404 })
+      getIntakeRequest.mockRejectedValue(failure)
       const store = createStore()
 
       // Act
@@ -148,7 +172,38 @@ describe('demandManagementApi', () => {
       )
 
       // Assert
-      expect(result.error).toMatchObject({ status: 404 })
+      expect(result.data).toBeUndefined()
+      expect(result.error).toEqual(failure)
+    })
+
+    it.each([
+      ['refetches nothing after a 400', refused({ status: 400 }), 0],
+      ['refetches nothing after a 422', refused({ status: 422 }), 0],
+      ['refetches after a server failure', refused({ status: 500 }), 1],
+    ])('%s', async (_, failure, refetches) => {
+      // Arrange — the page reads the request by key; the change names its id.
+      getIntakeRequest.mockResolvedValue(details('r-1'))
+      addParticipant.mockRejectedValue(failure)
+      const store = createStore()
+      const subscription = store.dispatch(
+        demandManagementApi.endpoints.getIntakeRequest.initiate('7'),
+      )
+      await subscription
+      getIntakeRequest.mockClear()
+
+      // Act
+      await store.dispatch(
+        demandManagementApi.endpoints.addIntakeRequestParticipant.initiate({
+          requestId: 'r-1',
+          employeeId: 'e-1',
+        }),
+      )
+      await flush()
+
+      // Assert
+      expect(addParticipant).toHaveBeenCalledTimes(1)
+      expect(getIntakeRequest).toHaveBeenCalledTimes(refetches)
+      subscription.unsubscribe()
     })
 
     it('refetches a request opened by key when a change is made by its id', async () => {
@@ -340,9 +395,12 @@ describe('demandManagementApi', () => {
   })
 
   describe('updateIntakeRequest', () => {
-    it('returns a validation failure as the client threw it, where toApiError finds its errors', async () => {
+    it('returns a validation failure as the client threw it, for the form to mark its fields', async () => {
       // Arrange
-      const problem = { status: 422, errors: { Title: ['Title is required.'] } }
+      const problem = refused({
+        status: 422,
+        errors: { Title: ['Title is required.'] },
+      })
       update.mockRejectedValue(problem)
       const store = createStore()
 
@@ -358,6 +416,113 @@ describe('demandManagementApi', () => {
 
       // Assert
       expect(result.error).toEqual(problem)
+    })
+  })
+  describe("requests' Activity after a change across many requests", () => {
+    const change = {
+      'a desk update, which unassigns a removed member': (
+        store: ReturnType<typeof createStore>,
+      ) => {
+        updateDesk.mockResolvedValue(null)
+        return store.dispatch(
+          demandManagementApi.endpoints.updateIntakeDesk.initiate({
+            id: 'd-1',
+          } as never),
+        )
+      },
+      'clearing the estimates on a scale change': (
+        store: ReturnType<typeof createStore>,
+      ) => {
+        changeEstimationScale.mockResolvedValue(null)
+        return store.dispatch(
+          demandManagementApi.endpoints.changeIntakeDeskEstimationScale.initiate(
+            { deskId: 'd-1', openEstimates: 'Clear' },
+          ),
+        )
+      },
+      'a desk workflow change': (store: ReturnType<typeof createStore>) => {
+        changeWorkflow.mockResolvedValue(1)
+        return store.dispatch(
+          demandManagementApi.endpoints.changeIntakeDeskWorkflow.initiate({
+            deskId: 'd-1',
+            workflowId: 'w-2',
+            decisions: [],
+          }),
+        )
+      },
+      'a free tag merge': (store: ReturnType<typeof createStore>) => {
+        mergeTag.mockResolvedValue(null)
+        return store.dispatch(
+          demandManagementApi.endpoints.mergeIntakeRequestTag.initiate({
+            id: 't-1',
+            targetTagId: 't-2',
+          }),
+        )
+      },
+      'a free tag delete': (store: ReturnType<typeof createStore>) => {
+        deleteFreeTag.mockResolvedValue(null)
+        return store.dispatch(
+          demandManagementApi.endpoints.deleteFreeIntakeRequestTag.initiate(
+            't-1',
+          ),
+        )
+      },
+    }
+
+    it.each(Object.keys(change) as (keyof typeof change)[])(
+      'refetches after %s',
+      async (name) => {
+        // Arrange — the request page reads its Activity by the request's id, which none of these name.
+        getActivities.mockResolvedValue({ items: [], totalCount: 0 })
+        const store = createStore()
+        const subscription = store.dispatch(
+          demandManagementApi.endpoints.getIntakeRequestActivities.initiate({
+            idOrKey: 'r-1',
+            page: 1,
+            pageSize: 20,
+          }),
+        )
+        await subscription
+        getActivities.mockClear()
+
+        // Act
+        await change[name](store)
+        await flush()
+
+        // Assert
+        expect(getActivities).toHaveBeenCalledTimes(1)
+        subscription.unsubscribe()
+      },
+    )
+
+    it('refetches no Activity when the change is refused', async () => {
+      // Arrange
+      getActivities.mockResolvedValue({ items: [], totalCount: 0 })
+      changeEstimationScale.mockRejectedValue(refused({ status: 400 }))
+      const store = createStore()
+      const subscription = store.dispatch(
+        demandManagementApi.endpoints.getIntakeRequestActivities.initiate({
+          idOrKey: 'r-1',
+          page: 1,
+          pageSize: 20,
+        }),
+      )
+      await subscription
+      getActivities.mockClear()
+
+      // Act
+      await store.dispatch(
+        demandManagementApi.endpoints.changeIntakeDeskEstimationScale.initiate({
+          deskId: 'd-1',
+          openEstimates: 'Clear',
+        }),
+      )
+      await flush()
+
+      // Assert
+      expect(changeEstimationScale).toHaveBeenCalledTimes(1)
+      expect(getActivities).not.toHaveBeenCalled()
+      subscription.unsubscribe()
     })
   })
 })

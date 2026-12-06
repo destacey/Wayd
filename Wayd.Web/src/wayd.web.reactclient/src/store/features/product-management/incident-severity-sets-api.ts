@@ -50,8 +50,13 @@ export const incidentSeveritySetsApi = apiSlice.injectEndpoints({
     >({
       queryFn: (request) =>
         fromApi(() => incidentSeveritySetsUpdate(request.id, request)),
+      // A level's name and color show on every incident given it, and on the products and releases
+      // those incidents are active against, none of which can be named from here.
       invalidatesTags: unlessRefused([
         { type: QueryTags.IncidentSeveritySet, id: 'LIST' },
+        QueryTags.Incident,
+        QueryTags.Product,
+        QueryTags.Release,
       ]),
     }),
 

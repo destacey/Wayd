@@ -56,6 +56,10 @@ export interface GetIncidentFilterOptionsRequest {
   search: string
 }
 
+// Products and releases show the incidents active against them, and an incident's
+// targets, severity or status can change which those are.
+const activeIncidentHolderTags = [QueryTags.Product, QueryTags.Release]
+
 export const incidentsApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getIncidentFilterOptions: builder.query<
@@ -100,6 +104,7 @@ export const incidentsApi = apiSlice.injectEndpoints({
       queryFn: (request) => fromApi(() => incidentsCreate(request)),
       invalidatesTags: unlessRefused([
         { type: QueryTags.Incident, id: 'LIST' },
+        ...activeIncidentHolderTags,
       ]),
     }),
     createIncidentTeamsChat: builder.mutation<
@@ -128,6 +133,7 @@ export const incidentsApi = apiSlice.injectEndpoints({
         invalidatesTags: unlessRefused((_result, request) => [
           { type: QueryTags.Incident, id: request.id },
           { type: QueryTags.Incident, id: 'LIST' },
+          ...activeIncidentHolderTags,
         ]),
       },
     ),
@@ -225,6 +231,7 @@ export const incidentsApi = apiSlice.injectEndpoints({
         { type: QueryTags.Incident, id: idOrKey },
         { type: QueryTags.Incident, id: 'LIST' },
         { type: QueryTags.WorkflowActions, id: idOrKey },
+        ...activeIncidentHolderTags,
       ]),
     }),
   }),

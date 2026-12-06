@@ -15,7 +15,7 @@ vi.mock(import('@/src/components/contexts/auth'), () => ({
     }),
   } satisfies Partial<
     Record<keyof typeof import('@/src/components/contexts/auth'), unknown>
-  > as unknown as typeof import('@/src/components/contexts/auth')),
+  > as unknown as Partial<typeof import('@/src/components/contexts/auth')>),
 }))
 
 // Only the error toast the page shows.

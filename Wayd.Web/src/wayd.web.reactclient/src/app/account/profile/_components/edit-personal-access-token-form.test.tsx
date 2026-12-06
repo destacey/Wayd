@@ -17,7 +17,7 @@ vi.mock(import('@/src/components/contexts/auth'), () => ({
     default: () => ({ hasPermissionClaim: () => true }),
   } satisfies Partial<
     Record<keyof typeof import('@/src/components/contexts/auth'), unknown>
-  > as unknown as typeof import('@/src/components/contexts/auth')),
+  > as unknown as Partial<typeof import('@/src/components/contexts/auth')>),
 }))
 
 // Only the toasts the form and its hook show.

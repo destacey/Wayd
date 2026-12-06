@@ -7,14 +7,24 @@ const getMyTokens = vi.fn()
 const create = vi.fn()
 const revoke = vi.fn()
 
+// The generated personal access token client, so each endpoint's calls can be counted.
 vi.mock(
   import('@/src/services/api/personal-access-tokens'),
   async (importOriginal) => ({
     ...(await importOriginal()),
-    personalAccessTokensGetMyTokens: (...args: unknown[]) =>
-      getMyTokens(...args),
-    personalAccessTokensCreate: (...args: unknown[]) => create(...args),
-    personalAccessTokensRevoke: (...args: unknown[]) => revoke(...args),
+    ...({
+      personalAccessTokensGetMyTokens: (...args: unknown[]) =>
+        getMyTokens(...args),
+      personalAccessTokensCreate: (...args: unknown[]) => create(...args),
+      personalAccessTokensRevoke: (...args: unknown[]) => revoke(...args),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/services/api/personal-access-tokens'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/services/api/personal-access-tokens')
+    >),
   }),
 )
 

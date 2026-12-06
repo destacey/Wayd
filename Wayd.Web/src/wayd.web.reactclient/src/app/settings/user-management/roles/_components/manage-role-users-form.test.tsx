@@ -157,28 +157,16 @@ describe('ManageRoleUsersForm', () => {
     })
   })
 
-  it('renders the modal with role name', async () => {
+  it('renders the dialog for the role, with both lists and a save button', async () => {
+    // Arrange / Act
     render(<ManageRoleUsersForm {...defaultProps} />)
 
+    // Assert
     await waitFor(() => {
       expect(screen.getByText('Manage Role Users')).toBeInTheDocument()
       expect(screen.getByText('Admin')).toBeInTheDocument()
-    })
-  })
-
-  it('renders transfer list titles', async () => {
-    render(<ManageRoleUsersForm {...defaultProps} />)
-
-    await waitFor(() => {
       expect(screen.getByText('Available Users')).toBeInTheDocument()
       expect(screen.getByText('Users with Role')).toBeInTheDocument()
-    })
-  })
-
-  it('renders Save Changes button', async () => {
-    render(<ManageRoleUsersForm {...defaultProps} />)
-
-    await waitFor(() => {
       expect(
         screen.getByRole('button', { name: 'Save Changes' }),
       ).toBeInTheDocument()
@@ -186,8 +174,10 @@ describe('ManageRoleUsersForm', () => {
   })
 
   it('disables Save Changes button when there are no changes', async () => {
+    // Arrange / Act
     render(<ManageRoleUsersForm {...defaultProps} />)
 
+    // Assert
     await waitFor(() => {
       const saveButton = screen.getByRole('button', { name: 'Save Changes' })
       expect(saveButton).toBeDisabled()
@@ -195,24 +185,30 @@ describe('ManageRoleUsersForm', () => {
   })
 
   it('does not show pending changes section initially', async () => {
+    // Arrange / Act
     render(<ManageRoleUsersForm {...defaultProps} />)
 
+    // Assert
     await waitFor(() => {
       expect(screen.queryByText('Pending Changes')).not.toBeInTheDocument()
     })
   })
 
   it('renders inactive users with (Inactive) suffix', async () => {
+    // Arrange / Act
     render(<ManageRoleUsersForm {...defaultProps} />)
 
+    // Assert
     await waitFor(() => {
       expect(screen.getByText(/Bob Wilson \(Inactive\)/)).toBeInTheDocument()
     })
   })
 
   it('renders user emails in transfer list', async () => {
+    // Arrange / Act
     render(<ManageRoleUsersForm {...defaultProps} />)
 
+    // Assert
     await waitFor(() => {
       expect(screen.getByText('jane.doe@test.com')).toBeInTheDocument()
       expect(screen.getByText('john.smith@test.com')).toBeInTheDocument()
@@ -221,8 +217,10 @@ describe('ManageRoleUsersForm', () => {
   })
 
   it('renders user roles as comma-separated list in transfer list', async () => {
+    // Arrange / Act
     render(<ManageRoleUsersForm {...defaultProps} />)
 
+    // Assert
     await waitFor(() => {
       expect(screen.getByText('User, Viewer')).toBeInTheDocument()
       const userRoles = screen.getAllByText('User')
@@ -231,13 +229,16 @@ describe('ManageRoleUsersForm', () => {
   })
 
   it('calls onFormCancel and shows error when user lacks permission', async () => {
+    // Arrange
     mockHasPermissionClaim.mockReturnValue(false)
     const onFormCancel = vi.fn()
 
+    // Act
     render(
       <ManageRoleUsersForm {...defaultProps} onFormCancel={onFormCancel} />,
     )
 
+    // Assert
     await waitFor(() => {
       expect(mockMessageError).toHaveBeenCalledWith(
         'You do not have permission to perform this action.',
@@ -247,16 +248,20 @@ describe('ManageRoleUsersForm', () => {
   })
 
   it('does not open modal when user lacks permission', async () => {
+    // Arrange
     mockHasPermissionClaim.mockReturnValue(false)
 
+    // Act
     render(<ManageRoleUsersForm {...defaultProps} />)
 
+    // Assert
     await waitFor(() => {
       expect(screen.queryByText('Manage Role Users')).not.toBeInTheDocument()
     })
   })
 
   it('calls onFormCancel and shows error when all users query fails', async () => {
+    // Arrange
     mockUseGetUsersQuery.mockReturnValue({
       data: undefined,
       isLoading: false,
@@ -264,10 +269,12 @@ describe('ManageRoleUsersForm', () => {
     })
     const onFormCancel = vi.fn()
 
+    // Act
     render(
       <ManageRoleUsersForm {...defaultProps} onFormCancel={onFormCancel} />,
     )
 
+    // Assert
     await waitFor(() => {
       expect(mockMessageError).toHaveBeenCalledWith('Failed to load users.')
       expect(onFormCancel).toHaveBeenCalled()
@@ -275,6 +282,7 @@ describe('ManageRoleUsersForm', () => {
   })
 
   it('calls onFormCancel and shows error when role users query fails', async () => {
+    // Arrange
     mockUseGetRoleUsersQuery.mockReturnValue({
       data: undefined,
       isLoading: false,
@@ -282,10 +290,12 @@ describe('ManageRoleUsersForm', () => {
     })
     const onFormCancel = vi.fn()
 
+    // Act
     render(
       <ManageRoleUsersForm {...defaultProps} onFormCancel={onFormCancel} />,
     )
 
+    // Assert
     await waitFor(() => {
       expect(mockMessageError).toHaveBeenCalledWith('Failed to load users.')
       expect(onFormCancel).toHaveBeenCalled()
@@ -293,26 +303,28 @@ describe('ManageRoleUsersForm', () => {
   })
 
   it('calls onFormCancel when cancel button is clicked', async () => {
+    // Arrange
     const user = userEvent.setup()
     const onFormCancel = vi.fn()
-
     render(
       <ManageRoleUsersForm {...defaultProps} onFormCancel={onFormCancel} />,
     )
-
     await waitFor(() => {
       expect(screen.getByText('Manage Role Users')).toBeInTheDocument()
     })
 
-    const cancelButton = screen.getByRole('button', { name: 'Cancel' })
-    await user.click(cancelButton)
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
 
+    // Assert
     expect(onFormCancel).toHaveBeenCalled()
   })
 
   it('passes roleId to useGetRoleUsersQuery', () => {
+    // Arrange / Act
     render(<ManageRoleUsersForm {...defaultProps} roleId="role-42" />)
 
+    // Assert
     expect(mockUseGetRoleUsersQuery).toHaveBeenCalledWith('role-42')
   })
 

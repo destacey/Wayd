@@ -95,6 +95,7 @@ const renderForm = async (action: UserAccountAction) =>
 describe('UserAccountActionForm', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockHasPermissionClaim.mockReturnValue(true)
     for (const run of Object.values(mockRuns)) {
       run.mockReturnValue({ unwrap: () => Promise.resolve(null) })
     }
@@ -163,6 +164,5 @@ describe('UserAccountActionForm', () => {
     expect(
       screen.queryByRole('button', { name: 'Deactivate' }),
     ).not.toBeInTheDocument()
-    mockHasPermissionClaim.mockReturnValue(true)
   })
 })

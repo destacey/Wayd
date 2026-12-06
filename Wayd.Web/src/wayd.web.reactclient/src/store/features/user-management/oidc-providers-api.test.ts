@@ -9,16 +9,23 @@ const update = vi.fn()
 const remove = vi.fn()
 const getCandidates = vi.fn()
 
+// The generated identity provider client, so each endpoint's calls can be counted.
 vi.mock(
   import('@/src/services/api/oidc-providers'),
   async (importOriginal) => ({
     ...(await importOriginal()),
-    oidcProvidersGetById: (...args: unknown[]) => getProvider(...args),
-    oidcProvidersGetList: (...args: unknown[]) => getProviders(...args),
-    oidcProvidersUpdate: (...args: unknown[]) => update(...args),
-    oidcProvidersDelete: (...args: unknown[]) => remove(...args),
-    oidcProvidersGetMigrationCandidates: (...args: unknown[]) =>
-      getCandidates(...args),
+    ...({
+      oidcProvidersGetById: (...args: unknown[]) => getProvider(...args),
+      oidcProvidersGetList: (...args: unknown[]) => getProviders(...args),
+      oidcProvidersUpdate: (...args: unknown[]) => update(...args),
+      oidcProvidersDelete: (...args: unknown[]) => remove(...args),
+      oidcProvidersGetMigrationCandidates: (...args: unknown[]) =>
+        getCandidates(...args),
+    } satisfies Partial<
+      Record<keyof typeof import('@/src/services/api/oidc-providers'), unknown>
+    > as unknown as Partial<
+      typeof import('@/src/services/api/oidc-providers')
+    >),
   }),
 )
 

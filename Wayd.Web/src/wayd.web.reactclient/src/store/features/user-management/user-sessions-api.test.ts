@@ -6,10 +6,15 @@ import { refused } from '@/src/services/api-response-error-test-utils'
 const getSessions = vi.fn()
 const revokeSession = vi.fn()
 
+// The generated session endpoints, so each one's calls can be counted.
 vi.mock(import('@/src/services/api/auth'), async (importOriginal) => ({
   ...(await importOriginal()),
-  authGetSessions: (...args: unknown[]) => getSessions(...args),
-  authRevokeSession: (...args: unknown[]) => revokeSession(...args),
+  ...({
+    authGetSessions: (...args: unknown[]) => getSessions(...args),
+    authRevokeSession: (...args: unknown[]) => revokeSession(...args),
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/services/api/auth'), unknown>
+  > as unknown as Partial<typeof import('@/src/services/api/auth')>),
 }))
 
 const createStore = () =>

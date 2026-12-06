@@ -6,11 +6,16 @@ import { refused } from '@/src/services/api-response-error-test-utils'
 import RoleDetailsPage from './page'
 
 // notFound is asserted; the section comes from the query string.
-vi.mock('next/navigation', () => ({
-  notFound: vi.fn(),
-  usePathname: () => '/settings/user-management/roles/r-3',
-  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+vi.mock(import('next/navigation'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...({
+    notFound: vi.fn(),
+    usePathname: () => '/settings/user-management/roles/r-3',
+    useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+    useSearchParams: () => new URLSearchParams(),
+  } satisfies Partial<
+    Record<keyof typeof import('next/navigation'), unknown>
+  > as unknown as Partial<typeof import('next/navigation')>),
 }))
 
 // The page is rendered bare; authorization has suites of its own.

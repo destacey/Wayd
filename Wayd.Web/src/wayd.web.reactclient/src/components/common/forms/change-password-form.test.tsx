@@ -83,10 +83,16 @@ const failWith = (error: unknown) =>
 describe('ChangePasswordForm', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    // Sign-out waits 1500ms on a timer; real time still drives user-event.
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     mockChangePassword.mockReturnValue({ unwrap: () => Promise.resolve(null) })
   })
 
-  it('sends the current and new passwords, then completes', async () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('sends the current and new passwords, completes, then signs out', async () => {
     // Arrange
     const onFormComplete = vi.fn()
     render(
@@ -105,7 +111,12 @@ describe('ChangePasswordForm', () => {
       currentPassword: 'OldPass1',
       newPassword: 'NewPass12',
     })
+    expect(mockSuccess).toHaveBeenCalledWith(
+      'Password changed successfully. You will be logged out.',
+    )
     expect(mockError).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(mockLogout).toHaveBeenCalledTimes(1)
   })
 
   it('marks the current password when a 422 names it, and stays open', async () => {
@@ -135,6 +146,7 @@ describe('ChangePasswordForm', () => {
       'Correct the validation error(s) to continue.',
     )
     expect(onFormComplete).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1500)
     expect(mockLogout).not.toHaveBeenCalled()
   })
 
@@ -159,6 +171,7 @@ describe('ChangePasswordForm', () => {
       expect(mockError).toHaveBeenCalledWith(toast)
       expect(onFormComplete).not.toHaveBeenCalled()
       expect(mockSuccess).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1500)
       expect(mockLogout).not.toHaveBeenCalled()
     },
   )

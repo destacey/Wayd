@@ -4586,6 +4586,58 @@ public class UserServiceTests
         events.Last().Should().BeOfType<ApplicationUserRolesChangedEvent>().Which.Added.Should().Equal(AdminRoleId);
     }
 
+    [Fact]
+    public async Task GetOrCreateFromPrincipalAsync_TakesTheSetupLock_BeforeDecidingWhetherTheUserIsFirst()
+    {
+        // Arrange — decided first, first-run setup or another first sign-in could create an administrator between
+        // the check and the account.
+        var provider = CreateEntraProviderWithPolicy(allowAutoRegistration: true);
+        ArrangeNewUserCreatePath(provider, employeeId: Guid.NewGuid());
+        var users = _mockUserManager.Object.Users;
+        var steps = new List<string>();
+        _mockUserIdentityStore.Setup(s => s.AcquireFirstRunSetupLock(It.IsAny<CancellationToken>()))
+            .Callback(() => steps.Add("lock"))
+            .Returns(Task.CompletedTask);
+        _mockUserManager.Setup(x => x.Users).Callback(() => steps.Add("users")).Returns(users);
+        _mockUserManager.Setup(x => x.CreateAsync(It.IsAny<ApplicationUser>()))
+            .Callback(() => steps.Add("create"))
+            .ReturnsAsync(IdentityResult.Success);
+        var sut = CreateSut();
+
+        // Act
+        await sut.GetOrCreateFromPrincipalAsync(CreateNewUserPrincipal("oid-lock", "tenant-1", "newuser@acme.example"));
+
+        // Assert
+        steps.SkipWhile(s => s != "lock").Should().Equal("lock", "users", "create");
+    }
+
+    [Fact]
+    public async Task GetOrCreateFromPrincipalAsync_TakesNoSetupLock_ForAnExistingUser()
+    {
+        // Arrange
+        var user = CreateUser(loginProvider: LoginProviders.MicrosoftEntraId);
+        _mockUserIdentityStore.Setup(s => s.FindActive(LoginProviders.MicrosoftEntraId, "tenant-1", "oid-existing", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new UserIdentity
+            {
+                Id = Guid.NewGuid(),
+                UserId = user.Id,
+                User = user,
+                Provider = LoginProviders.MicrosoftEntraId,
+                ProviderTenantId = "tenant-1",
+                ProviderSubject = "oid-existing",
+                IsActive = true,
+            });
+        var sut = CreateSut();
+
+        // Act
+        var (resolvedId, _) = await sut.GetOrCreateFromPrincipalAsync(
+            CreateNewUserPrincipal("oid-existing", "tenant-1", "existing@acme.example"));
+
+        // Assert
+        resolvedId.Should().Be(user.Id);
+        _mockUserIdentityStore.Verify(s => s.AcquireFirstRunSetupLock(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     #endregion
 
     #region StageProviderMigration

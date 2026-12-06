@@ -3,7 +3,6 @@
 import { useMessage } from '@/src/components/contexts/messaging'
 import { IntakeRequestTagListItemDto } from '@/src/services/api/wayd.schemas'
 import { useUpdateFreeIntakeRequestTagMutation } from '@/src/store/features/demand-management/demand-management-api'
-import { toApiError, toFormErrors } from '@/src/utils'
 import { Form, Input, Modal } from 'antd'
 import { useModalForm } from '@/src/hooks'
 import { useEffect } from 'react'
@@ -34,28 +33,14 @@ const EditFreeTagForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditFreeTagFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          await updateFreeTag({
-            id: tag.id,
-            name: values.name,
-            description: values.description?.trim() || undefined,
-          }).unwrap()
-          messageApi.success('Tag updated.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while updating the tag. Please try again.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values) => {
+        await updateFreeTag({
+          id: tag.id,
+          name: values.name,
+          description: values.description?.trim() || undefined,
+        }).unwrap()
+        messageApi.success('Tag updated.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

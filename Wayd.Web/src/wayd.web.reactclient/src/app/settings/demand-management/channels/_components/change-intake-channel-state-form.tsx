@@ -8,7 +8,6 @@ import {
 } from '@/src/store/features/demand-management/demand-management-api'
 import { Modal } from 'antd'
 import { useConfirmModal } from '@/src/hooks'
-import { isApiError, type ApiError } from '@/src/utils'
 
 export interface ChangeIntakeChannelStateFormProps {
   channel: IntakeChannelDto
@@ -40,23 +39,13 @@ const ChangeIntakeChannelStateForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        if (archive) {
-          await archiveChannel(channel.id).unwrap()
-        } else {
-          await restoreChannel(channel.id).unwrap()
-        }
-        messageApi.success(archive ? 'Channel archived.' : 'Channel restored.')
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          apiError.detail ??
-            `An unexpected error occurred while ${gerund} the channel.`,
-        )
-        console.error(error)
-        return false
+      if (archive) {
+        await archiveChannel(channel.id).unwrap()
+      } else {
+        await restoreChannel(channel.id).unwrap()
       }
+      messageApi.success(archive ? 'Channel archived.' : 'Channel restored.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

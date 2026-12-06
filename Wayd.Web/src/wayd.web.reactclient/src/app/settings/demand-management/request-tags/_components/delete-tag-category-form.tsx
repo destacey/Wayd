@@ -4,7 +4,6 @@ import { useMessage } from '@/src/components/contexts/messaging'
 import { useDeleteIntakeRequestTagCategoryMutation } from '@/src/store/features/demand-management/demand-management-api'
 import { Alert, Modal, Typography } from 'antd'
 import { useConfirmModal } from '@/src/hooks'
-import { toApiError } from '@/src/utils'
 import { TagCategoryActionTarget } from './types'
 
 export interface DeleteTagCategoryFormProps {
@@ -29,18 +28,9 @@ const DeleteTagCategoryForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        await deleteTagCategory(category.id).unwrap()
-        messageApi.success('Tag category deleted.')
-        return true
-      } catch (error) {
-        messageApi.error(
-          toApiError(error).detail ??
-            'An unexpected error occurred while deleting the tag category.',
-        )
-        console.error(error)
-        return false
-      }
+      await deleteTagCategory(category.id).unwrap()
+      messageApi.success('Tag category deleted.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

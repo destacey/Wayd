@@ -1,42 +1,46 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 import CreateTagCategoryForm from './create-tag-category-form'
-import type { UseModalFormOptions } from '@/src/hooks'
 
 const mockError = vi.fn()
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: mockError, success: vi.fn() }),
+const mockHasPermissionClaim = vi.fn(() => true)
+
+// Only the toasts the component shows; the rest of the message API is unused.
+vi.mock(import('@/src/components/contexts/messaging'), () => ({
+  useMessage: (() => ({
+    error: mockError,
+    success: vi.fn(),
+  })) as unknown as typeof import('@/src/components/contexts/messaging').useMessage,
 }))
 
-// Form.useWatch does not refire under jsdom, so keep the form real and submit through validateFields.
-vi.mock(import('@/src/hooks'), async () => {
-  const { Form } = await vi.importActual<typeof import('antd')>('antd')
-  return {
-    useModalForm: <TValues,>({
-      onSubmit,
-      onComplete,
-    }: UseModalFormOptions<TValues>) => {
-      const [form] = Form.useForm<TValues>()
-      return {
-        form,
-        isOpen: true,
-        isValid: true,
-        isSaving: false,
-        handleOk: async () => {
-          const values = await form.validateFields().catch(() => null)
-          if (values && (await onSubmit(values, form))) onComplete()
-        },
-        handleCancel: vi.fn(),
-      }
-    },
-  }
-})
+// Only the permission check the hook makes; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), () => ({
+  default: (() => ({
+    hasPermissionClaim: mockHasPermissionClaim,
+  })) as unknown as typeof import('@/src/components/contexts/auth').default,
+}))
+
+vi.mock(import('@/src/hooks'), async (importOriginal) =>
+  (await import('@/src/hooks/use-modal-form-test-utils')).alwaysValidModalForm(
+    importOriginal,
+  ),
+)
+
+vi.mock(
+  import('@/src/store/features/demand-management/demand-management-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    useCreateIntakeRequestTagCategoryMutation: (() => [
+      mockCreate,
+    ]) as unknown as typeof import('@/src/store/features/demand-management/demand-management-api').useCreateIntakeRequestTagCategoryMutation,
+  }),
+)
 
 const mockCreate = vi.fn()
-vi.mock('@/src/store/features/demand-management/demand-management-api', () => ({
-  useCreateIntakeRequestTagCategoryMutation: () => [mockCreate],
-}))
-
 const renderForm = async (onComplete = vi.fn()) => {
   await act(async () =>
     render(
@@ -88,15 +92,42 @@ describe('CreateTagCategoryForm', () => {
     )
   })
 
-  it('shows why the API refused and stays open', async () => {
+  it('marks the name when the API refuses it', async () => {
     // Arrange
     mockCreate.mockReturnValue({
       unwrap: () =>
-        Promise.reject({
-          status: 400,
-          detail: 'A tag category with this name already exists.',
-        }),
+        Promise.reject(
+          refused({
+            status: 422,
+            errors: { Name: ['Name must be 64 characters or fewer.'] },
+          }),
+        ),
     })
+    const onComplete = await renderForm()
+    await userEvent.type(screen.getByLabelText('Name'), 'Area')
+
+    // Act
+    await act(() =>
+      userEvent.click(screen.getByRole('button', { name: 'Add' })),
+    )
+
+    // Assert
+    expect(
+      await screen.findByText('Name must be 64 characters or fewer.'),
+    ).toBeInTheDocument()
+    expect(mockError).toHaveBeenCalledWith(
+      'Correct the validation error(s) to continue.',
+    )
+    expect(onComplete).not.toHaveBeenCalled()
+  })
+
+  it.each(
+    failedSubmits(
+      'An error occurred while adding the tag category. Please try again.',
+    ),
+  )('stays open when the save fails: %s', async (_, error, shown) => {
+    // Arrange
+    mockCreate.mockReturnValue({ unwrap: () => Promise.reject(error) })
     const onComplete = await renderForm()
     await userEvent.type(screen.getByLabelText('Name'), 'Area')
 
@@ -104,9 +135,8 @@ describe('CreateTagCategoryForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add' }))
 
     // Assert
-    expect(mockError).toHaveBeenCalledWith(
-      'A tag category with this name already exists.',
-    )
+    await waitFor(() => expect(mockError).toHaveBeenCalledWith(shown))
+    expect(mockError).toHaveBeenCalledTimes(1)
     expect(onComplete).not.toHaveBeenCalled()
   })
 })

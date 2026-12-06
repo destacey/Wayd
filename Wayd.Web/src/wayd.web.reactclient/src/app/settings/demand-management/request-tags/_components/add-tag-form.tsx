@@ -2,7 +2,6 @@
 
 import { useMessage } from '@/src/components/contexts/messaging'
 import { useAddIntakeRequestTagMutation } from '@/src/store/features/demand-management/demand-management-api'
-import { toApiError, toFormErrors } from '@/src/utils'
 import { Form, Input, Modal } from 'antd'
 import { useModalForm } from '@/src/hooks'
 
@@ -35,30 +34,14 @@ const AddTagForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<AddTagFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          await addTag({
-            categoryId,
-            name: values.name,
-            description: values.description?.trim() || undefined,
-          }).unwrap()
-          messageApi.success('Tag added.')
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            // A duplicate name in the category arrives here rather than as a field
-            // error: only the server sees the category's other tags.
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while adding the tag. Please try again.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values) => {
+        await addTag({
+          categoryId,
+          name: values.name,
+          description: values.description?.trim() || undefined,
+        }).unwrap()
+        messageApi.success('Tag added.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

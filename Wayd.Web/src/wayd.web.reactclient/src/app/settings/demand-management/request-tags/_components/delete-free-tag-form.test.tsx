@@ -1,34 +1,37 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { failedSubmits } from '@/src/services/api-response-error-test-utils'
 import DeleteFreeTagForm from './delete-free-tag-form'
 
 const mockError = vi.fn()
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: mockError, success: vi.fn() }),
+const mockHasPermissionClaim = vi.fn(() => true)
+
+// Only the toasts the component shows; the rest of the message API is unused.
+vi.mock(import('@/src/components/contexts/messaging'), () => ({
+  useMessage: (() => ({
+    error: mockError,
+    success: vi.fn(),
+  })) as unknown as typeof import('@/src/components/contexts/messaging').useMessage,
 }))
 
-vi.mock('@/src/hooks', () => ({
-  useConfirmModal: ({
-    onSubmit,
-    onComplete,
-  }: {
-    onSubmit: () => Promise<boolean>
-    onComplete: () => void
-  }) => ({
-    isOpen: true,
-    isSaving: false,
-    handleOk: async () => {
-      if (await onSubmit()) onComplete()
-    },
-    handleCancel: vi.fn(),
-  }),
+// Only the permission check the hook makes; the rest of the auth context is unused.
+vi.mock(import('@/src/components/contexts/auth'), () => ({
+  default: (() => ({
+    hasPermissionClaim: mockHasPermissionClaim,
+  })) as unknown as typeof import('@/src/components/contexts/auth').default,
 }))
+
+vi.mock(
+  import('@/src/store/features/demand-management/demand-management-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    useDeleteFreeIntakeRequestTagMutation: (() => [
+      mockDelete,
+    ]) as unknown as typeof import('@/src/store/features/demand-management/demand-management-api').useDeleteFreeIntakeRequestTagMutation,
+  }),
+)
 
 const mockDelete = vi.fn()
-vi.mock('@/src/store/features/demand-management/demand-management-api', () => ({
-  useDeleteFreeIntakeRequestTagMutation: () => [mockDelete],
-}))
-
 const tag = {
   id: 't-free',
   name: 'follow up',
@@ -71,12 +74,11 @@ describe('DeleteFreeTagForm', () => {
     expect(onComplete).toHaveBeenCalled()
   })
 
-  it('shows the API’s reason and stays open when the delete is refused', async () => {
+  it.each(
+    failedSubmits('An unexpected error occurred while deleting the tag.'),
+  )('stays open when the delete fails: %s', async (_, error, shown) => {
     // Arrange
-    mockDelete.mockReturnValue({
-      unwrap: () =>
-        Promise.reject({ detail: 'The tags changed while saving.' }),
-    })
+    mockDelete.mockReturnValue({ unwrap: () => Promise.reject(error) })
     const onComplete = vi.fn()
     await renderForm(onComplete)
 
@@ -84,7 +86,8 @@ describe('DeleteFreeTagForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
 
     // Assert
-    expect(mockError).toHaveBeenCalledWith('The tags changed while saving.')
+    await waitFor(() => expect(mockError).toHaveBeenCalledWith(shown))
+    expect(mockError).toHaveBeenCalledTimes(1)
     expect(onComplete).not.toHaveBeenCalled()
   })
 })

@@ -1,5 +1,11 @@
 // Runs before every suite in both environments; the browser shims load only where there is a DOM.
-import '@testing-library/jest-dom/vitest'
+/// <reference types="@testing-library/jest-dom/vitest" />
+import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
+
+// On the global `expect`, the one every suite calls. The package's own `jest-dom/vitest` entry extends
+// the `expect` it imports from 'vitest', which Node can load as a second instance with its own chai;
+// every jest-dom matcher in a run then fails with "Invalid Chai property".
+expect.extend(jestDomMatchers)
 
 if (typeof window !== 'undefined') {
   await import('./vitest.setup.dom')

@@ -47,6 +47,7 @@ import {
   ObjectIdAndKey,
 } from '@/src/services/api/wayd.schemas'
 import { apiSlice } from '../apiSlice'
+import { fromApi, unlessRefused } from '../from-api'
 import { QueryTags } from '../query-tags'
 
 /**
@@ -114,48 +115,28 @@ export const recalculationInvalidates = (
   target: KpiTarget,
 ) => (result?.applied ? kpiWriteTags(target) : [])
 
-const run = async <T>(call: () => Promise<T>) => {
-  try {
-    return { data: await call() }
-  } catch (error) {
-    console.error('API Error:', error)
-    return { error }
-  }
-}
-
-/** For an endpoint that answers 204: RTK Query rejects undefined as a result. */
-const runVoid = async (call: () => Promise<void>) => {
-  try {
-    await call()
-    return { data: null }
-  } catch (error) {
-    console.error('API Error:', error)
-    return { error }
-  }
-}
-
 export const kpisApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getKpiScorecard: builder.query<KpiScorecardDto, KpiSubject>({
       queryFn: ({ subjectType, subjectId }) =>
-        run(() => kpisGetScorecard(subjectType, subjectId)),
+        fromApi(() => kpisGetScorecard(subjectType, subjectId)),
       providesTags: (result, error, args) => [scorecardTag(args)],
     }),
 
     getClosedKpis: builder.query<KpiSummaryDto[], KpiSubject>({
       queryFn: ({ subjectType, subjectId }) =>
-        run(() => kpisGetClosed(subjectType, subjectId)),
+        fromApi(() => kpisGetClosed(subjectType, subjectId)),
       providesTags: (result, error, args) => [scorecardTag(args)],
     }),
 
     // The registry is fixed at startup, so the list never needs refreshing.
     getKpiMetrics: builder.query<KpiMetricDto[], KpiSubjectType>({
-      queryFn: (subjectType) => run(() => kpisGetMetrics(subjectType)),
+      queryFn: (subjectType) => fromApi(() => kpisGetMetrics(subjectType)),
     }),
 
     getKpi: builder.query<KpiDetailsDto, KpiTarget>({
       queryFn: ({ subjectType, subjectId, kpiId }) =>
-        run(() => kpisGetKpi(subjectType, subjectId, kpiId)),
+        fromApi(() => kpisGetKpi(subjectType, subjectId, kpiId)),
       providesTags: (result, error, args) => [kpiTag(args.kpiId)],
     }),
 
@@ -164,50 +145,50 @@ export const kpisApi = apiSlice.injectEndpoints({
       KpiSubject & { request: KpiRequest }
     >({
       queryFn: ({ subjectType, subjectId, request }) =>
-        run(() => kpisAddKpi(subjectType, subjectId, request)),
-      invalidatesTags: (result, error, args) => [
+        fromApi(() => kpisAddKpi(subjectType, subjectId, request)),
+      invalidatesTags: unlessRefused((result, args) => [
         ...subjectWriteTags(args),
         categoryListTag,
-      ],
+      ]),
     }),
 
     // One save for the details and the goal, which the server checks as a whole.
     updateKpi: builder.mutation<null, KpiTarget & { request: KpiRequest }>({
       queryFn: ({ subjectType, subjectId, kpiId, request }) =>
-        runVoid(() => kpisUpdateKpi(subjectType, subjectId, kpiId, request)),
-      invalidatesTags: (result, error, args) => [
+        fromApi(() => kpisUpdateKpi(subjectType, subjectId, kpiId, request)),
+      invalidatesTags: unlessRefused((result, args) => [
         ...kpiWriteTags(args),
         categoryListTag,
-      ],
+      ]),
     }),
 
     closeKpi: builder.mutation<null, KpiTarget>({
       queryFn: ({ subjectType, subjectId, kpiId }) =>
-        runVoid(() => kpisClose(subjectType, subjectId, kpiId)),
-      invalidatesTags: (result, error, args) => kpiWriteTags(args),
+        fromApi(() => kpisClose(subjectType, subjectId, kpiId)),
+      invalidatesTags: unlessRefused((result, args) => kpiWriteTags(args)),
     }),
 
     reopenKpi: builder.mutation<null, KpiTarget>({
       queryFn: ({ subjectType, subjectId, kpiId }) =>
-        runVoid(() => kpisReopen(subjectType, subjectId, kpiId)),
-      invalidatesTags: (result, error, args) => kpiWriteTags(args),
+        fromApi(() => kpisReopen(subjectType, subjectId, kpiId)),
+      invalidatesTags: unlessRefused((result, args) => kpiWriteTags(args)),
     }),
 
     removeKpi: builder.mutation<null, KpiTarget>({
       queryFn: ({ subjectType, subjectId, kpiId }) =>
-        runVoid(() => kpisRemove(subjectType, subjectId, kpiId)),
+        fromApi(() => kpisRemove(subjectType, subjectId, kpiId)),
       // Not the KPI's own tag: the drawer still showing it would refetch a KPI
       // that no longer exists.
-      invalidatesTags: (result, error, args) => [
+      invalidatesTags: unlessRefused((result, args) => [
         ...subjectWriteTags(args),
         categoryListTag,
-      ],
+      ]),
     }),
 
     reorderKpis: builder.mutation<null, KpiSubject & { kpiIds: string[] }>({
       queryFn: ({ subjectType, subjectId, kpiIds }) =>
-        runVoid(() => kpisReorder(subjectType, subjectId, { kpiIds })),
-      invalidatesTags: (result, error, args) => subjectWriteTags(args),
+        fromApi(() => kpisReorder(subjectType, subjectId, { kpiIds })),
+      invalidatesTags: unlessRefused((result, args) => subjectWriteTags(args)),
     }),
 
     recordKpiMeasurement: builder.mutation<
@@ -215,10 +196,10 @@ export const kpisApi = apiSlice.injectEndpoints({
       KpiTarget & { request: KpiMeasurementRequest }
     >({
       queryFn: ({ subjectType, subjectId, kpiId, request }) =>
-        run(() =>
+        fromApi(() =>
           kpisRecordMeasurement(subjectType, subjectId, kpiId, request),
         ),
-      invalidatesTags: (result, error, args) => kpiWriteTags(args),
+      invalidatesTags: unlessRefused((result, args) => kpiWriteTags(args)),
     }),
 
     changeKpiMeasurement: builder.mutation<
@@ -226,7 +207,7 @@ export const kpisApi = apiSlice.injectEndpoints({
       KpiMeasurementTarget & { request: KpiMeasurementRequest }
     >({
       queryFn: ({ subjectType, subjectId, kpiId, measurementId, request }) =>
-        runVoid(() =>
+        fromApi(() =>
           kpisChangeMeasurement(
             subjectType,
             subjectId,
@@ -235,15 +216,15 @@ export const kpisApi = apiSlice.injectEndpoints({
             request,
           ),
         ),
-      invalidatesTags: (result, error, args) => kpiWriteTags(args),
+      invalidatesTags: unlessRefused((result, args) => kpiWriteTags(args)),
     }),
 
     removeKpiMeasurement: builder.mutation<null, KpiMeasurementTarget>({
       queryFn: ({ subjectType, subjectId, kpiId, measurementId }) =>
-        runVoid(() =>
+        fromApi(() =>
           kpisRemoveMeasurement(subjectType, subjectId, kpiId, measurementId),
         ),
-      invalidatesTags: (result, error, args) => kpiWriteTags(args),
+      invalidatesTags: unlessRefused((result, args) => kpiWriteTags(args)),
     }),
 
     correctKpiMeasurement: builder.mutation<
@@ -251,7 +232,7 @@ export const kpisApi = apiSlice.injectEndpoints({
       KpiMeasurementTarget & { request: CorrectKpiMeasurementRequest }
     >({
       queryFn: ({ subjectType, subjectId, kpiId, measurementId, request }) =>
-        runVoid(() =>
+        fromApi(() =>
           kpisCorrectMeasurement(
             subjectType,
             subjectId,
@@ -260,15 +241,15 @@ export const kpisApi = apiSlice.injectEndpoints({
             request,
           ),
         ),
-      invalidatesTags: (result, error, args) => kpiWriteTags(args),
+      invalidatesTags: unlessRefused((result, args) => kpiWriteTags(args)),
     }),
 
     resetKpiMeasurement: builder.mutation<null, KpiMeasurementTarget>({
       queryFn: ({ subjectType, subjectId, kpiId, measurementId }) =>
-        runVoid(() =>
+        fromApi(() =>
           kpisResetMeasurement(subjectType, subjectId, kpiId, measurementId),
         ),
-      invalidatesTags: (result, error, args) => kpiWriteTags(args),
+      invalidatesTags: unlessRefused((result, args) => kpiWriteTags(args)),
     }),
 
     // One measurement when measurementId is given, else every computed value.
@@ -279,7 +260,7 @@ export const kpisApi = apiSlice.injectEndpoints({
       KpiTarget & { measurementId?: string; confirm: boolean }
     >({
       queryFn: ({ subjectType, subjectId, kpiId, measurementId, confirm }) =>
-        run(() =>
+        fromApi(() =>
           measurementId
             ? kpisRecalculateMeasurement(
                 subjectType,
@@ -290,8 +271,9 @@ export const kpisApi = apiSlice.injectEndpoints({
               )
             : kpisRecalculateKpi(subjectType, subjectId, kpiId, { confirm }),
         ),
-      invalidatesTags: (result, error, args) =>
+      invalidatesTags: unlessRefused((result, args) =>
         recalculationInvalidates(result, args),
+      ),
     }),
 
     // Without a metric, the KPI returns to hand entry and keeps what Wayd
@@ -301,8 +283,8 @@ export const kpisApi = apiSlice.injectEndpoints({
       KpiTarget & { request: ChangeKpiSourceRequest }
     >({
       queryFn: ({ subjectType, subjectId, kpiId, request }) =>
-        run(() => kpisChangeSource(subjectType, subjectId, kpiId, request)),
-      invalidatesTags: (result, error, args) => kpiWriteTags(args),
+        fromApi(() => kpisChangeSource(subjectType, subjectId, kpiId, request)),
+      invalidatesTags: unlessRefused((result, args) => kpiWriteTags(args)),
     }),
 
     backfillKpi: builder.mutation<
@@ -310,8 +292,8 @@ export const kpisApi = apiSlice.injectEndpoints({
       KpiTarget & { request: BackfillKpiRequest }
     >({
       queryFn: ({ subjectType, subjectId, kpiId, request }) =>
-        run(() => kpisBackfill(subjectType, subjectId, kpiId, request)),
-      invalidatesTags: (result, error, args) => kpiWriteTags(args),
+        fromApi(() => kpisBackfill(subjectType, subjectId, kpiId, request)),
+      invalidatesTags: unlessRefused((result, args) => kpiWriteTags(args)),
     }),
 
     // The plan changes how the scorecard reads the KPI's health.
@@ -320,10 +302,10 @@ export const kpisApi = apiSlice.injectEndpoints({
       KpiTarget & { request: KpiCheckpointPlanRequest }
     >({
       queryFn: ({ subjectType, subjectId, kpiId, request }) =>
-        runVoid(() =>
+        fromApi(() =>
           kpisChangeCheckpointPlan(subjectType, subjectId, kpiId, request),
         ),
-      invalidatesTags: (result, error, args) => kpiWriteTags(args),
+      invalidatesTags: unlessRefused((result, args) => kpiWriteTags(args)),
     }),
 
     getKpiCategories: builder.query<
@@ -331,13 +313,13 @@ export const kpisApi = apiSlice.injectEndpoints({
       { includeInactive: boolean }
     >({
       queryFn: ({ includeInactive }) =>
-        run(() => kpiCategoriesGetCategories({ includeInactive })),
+        fromApi(() => kpiCategoriesGetCategories({ includeInactive })),
       providesTags: [categoryListTag],
     }),
 
     createKpiCategory: builder.mutation<string, KpiCategoryRequest>({
-      queryFn: (request) => run(() => kpiCategoriesCreate(request)),
-      invalidatesTags: [categoryListTag],
+      queryFn: (request) => fromApi(() => kpiCategoriesCreate(request)),
+      invalidatesTags: unlessRefused([categoryListTag]),
     }),
 
     // A category's name and order show on every scorecard that groups by it.
@@ -346,8 +328,12 @@ export const kpisApi = apiSlice.injectEndpoints({
       { id: string; request: KpiCategoryRequest }
     >({
       queryFn: ({ id, request }) =>
-        runVoid(() => kpiCategoriesUpdate(id, request)),
-      invalidatesTags: [categoryListTag, QueryTags.KpiScorecard, QueryTags.Kpi],
+        fromApi(() => kpiCategoriesUpdate(id, request)),
+      invalidatesTags: unlessRefused([
+        categoryListTag,
+        QueryTags.KpiScorecard,
+        QueryTags.Kpi,
+      ]),
     }),
 
     setKpiCategoryActive: builder.mutation<
@@ -355,21 +341,25 @@ export const kpisApi = apiSlice.injectEndpoints({
       { id: string; isActive: boolean }
     >({
       queryFn: ({ id, isActive }) =>
-        runVoid(() =>
+        fromApi(() =>
           isActive ? kpiCategoriesActivate(id) : kpiCategoriesDeactivate(id),
         ),
-      invalidatesTags: [categoryListTag],
+      invalidatesTags: unlessRefused([categoryListTag]),
     }),
 
     deleteKpiCategory: builder.mutation<null, string>({
-      queryFn: (id) => runVoid(() => kpiCategoriesDelete(id)),
-      invalidatesTags: [categoryListTag],
+      queryFn: (id) => fromApi(() => kpiCategoriesDelete(id)),
+      invalidatesTags: unlessRefused([categoryListTag]),
     }),
 
     reorderKpiCategories: builder.mutation<null, string[]>({
       queryFn: (categoryIds) =>
-        runVoid(() => kpiCategoriesReorder({ categoryIds })),
-      invalidatesTags: [categoryListTag, QueryTags.KpiScorecard, QueryTags.Kpi],
+        fromApi(() => kpiCategoriesReorder({ categoryIds })),
+      invalidatesTags: unlessRefused([
+        categoryListTag,
+        QueryTags.KpiScorecard,
+        QueryTags.Kpi,
+      ]),
     }),
   }),
 })

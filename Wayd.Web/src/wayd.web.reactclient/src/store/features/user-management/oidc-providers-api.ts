@@ -12,6 +12,7 @@ import {
 } from '@/src/services/api/oidc-providers'
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
+import { fromApi, unlessRefused } from '../from-api'
 import {
   BulkTenantMigrationResult,
   CreateOidcProviderRequest,
@@ -28,30 +29,14 @@ import {
 export const oidcProvidersApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getOidcProviders: builder.query<OidcProviderListItemDto[], void>({
-      queryFn: async () => {
-        try {
-          const data = await oidcProvidersGetList()
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: () => fromApi(() => oidcProvidersGetList()),
       providesTags: () => [{ type: QueryTags.OidcProvider, id: 'LIST' }],
     }),
 
     getOidcProvider: builder.query<OidcProviderDto, string>({
-      queryFn: async (id) => {
-        try {
-          const data = await oidcProvidersGetById(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      providesTags: (result) => [
-        { type: QueryTags.OidcProvider, id: result?.id },
+      queryFn: (id) => fromApi(() => oidcProvidersGetById(id)),
+      providesTags: (result, error, id) => [
+        { type: QueryTags.OidcProvider, id },
       ],
     }),
 
@@ -59,67 +44,42 @@ export const oidcProvidersApi = apiSlice.injectEndpoints({
       OidcProviderDto,
       CreateOidcProviderRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await oidcProvidersCreate(request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [{ type: QueryTags.OidcProvider, id: 'LIST' }],
+      queryFn: (request) => fromApi(() => oidcProvidersCreate(request)),
+      invalidatesTags: unlessRefused([
+        { type: QueryTags.OidcProvider, id: 'LIST' },
+      ]),
     }),
 
     updateOidcProvider: builder.mutation<void, UpdateOidcProviderRequest>({
-      queryFn: async (request) => {
-        try {
-          const data = await oidcProvidersUpdate(request.id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+      queryFn: (request) =>
+        fromApi(() => oidcProvidersUpdate(request.id, request)),
+      // The candidates for a tenant migration must be on a tenant the provider
+      // allows, so a change to its allowed tenants changes who is listed.
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.OidcProvider, id: 'LIST' },
         { type: QueryTags.OidcProvider, id: arg.id },
         { type: QueryTags.ActivityLog, id: arg.id },
-      ],
+        { type: QueryTags.TenantMigrationCandidates, id: arg.id },
+      ]),
     }),
 
     deleteOidcProvider: builder.mutation<void, string>({
-      queryFn: async (id) => {
-        try {
-          const data = await oidcProvidersDelete(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, id) => [
+      queryFn: (id) => fromApi(() => oidcProvidersDelete(id)),
+      invalidatesTags: unlessRefused((result, id) => [
         { type: QueryTags.OidcProvider, id: 'LIST' },
+        { type: QueryTags.OidcProvider, id },
         { type: QueryTags.ActivityLog, id },
-      ],
+      ]),
     }),
 
     getOidcProviderActivities: builder.query<
       PagedResponseOfActivityLogDto,
       { idOrKey: string | number; page?: number; pageSize?: number }
     >({
-      queryFn: async ({ idOrKey, page, pageSize }) => {
-        try {
-          const data = await oidcProvidersGetActivities(String(idOrKey), {
-            page: page,
-            pageSize: pageSize,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ idOrKey, page, pageSize }) =>
+        fromApi(() =>
+          oidcProvidersGetActivities(String(idOrKey), { page, pageSize }),
+        ),
       providesTags: (result, error, { idOrKey }) => [
         { type: QueryTags.ActivityLog, id: String(idOrKey) },
       ],
@@ -129,32 +89,17 @@ export const oidcProvidersApi = apiSlice.injectEndpoints({
       TestOidcProviderDiscoveryResult,
       string
     >({
-      queryFn: async (id) => {
-        try {
-          const data = await oidcProvidersTestDiscovery(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (id) => fromApi(() => oidcProvidersTestDiscovery(id)),
     }),
 
     getTenantMigrationCandidates: builder.query<
       TenantMigrationCandidateDto[],
       { providerId: string; sourceTenantId: string }
     >({
-      queryFn: async ({ providerId, sourceTenantId }) => {
-        try {
-          const data = await oidcProvidersGetMigrationCandidates(providerId, {
-            sourceTenantId: sourceTenantId,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ providerId, sourceTenantId }) =>
+        fromApi(() =>
+          oidcProvidersGetMigrationCandidates(providerId, { sourceTenantId }),
+        ),
       providesTags: (result, error, arg) => [
         { type: QueryTags.TenantMigrationCandidates, id: arg.providerId },
       ],
@@ -164,15 +109,8 @@ export const oidcProvidersApi = apiSlice.injectEndpoints({
       PendingTenantMigrationDto[],
       string
     >({
-      queryFn: async (providerId) => {
-        try {
-          const data = await oidcProvidersGetPendingMigrations(providerId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (providerId) =>
+        fromApi(() => oidcProvidersGetPendingMigrations(providerId)),
       providesTags: (result, error, providerId) => [
         { type: QueryTags.PendingTenantMigrations, id: providerId },
       ],
@@ -182,30 +120,22 @@ export const oidcProvidersApi = apiSlice.injectEndpoints({
       BulkTenantMigrationResult,
       { providerId: string; request: StageBulkTenantMigrationRequest }
     >({
-      queryFn: async ({ providerId, request }) => {
-        try {
-          const data = await oidcProvidersStageBulkTenantMigration(
-            providerId,
-            request,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ providerId, request }) =>
+        fromApi(() =>
+          oidcProvidersStageBulkTenantMigration(providerId, request),
+        ),
       // Staging moves users from the candidate list onto the pending list, and
       // changes their pendingMigrationTenantId on the user records.
-      invalidatesTags: (result, error, arg) => [
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.TenantMigrationCandidates, id: arg.providerId },
         { type: QueryTags.PendingTenantMigrations, id: arg.providerId },
         { type: QueryTags.User, id: 'LIST' },
         { type: QueryTags.UserOption, id: 'LIST' },
-        ...arg.request.userIds.map((id) => ({
-          type: QueryTags.ActivityLog,
-          id,
-        })),
-      ],
+        ...arg.request.userIds.flatMap((id) => [
+          { type: QueryTags.User, id },
+          { type: QueryTags.ActivityLog, id },
+        ]),
+      ]),
     }),
   }),
 })

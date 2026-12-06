@@ -16,6 +16,7 @@ import {
 } from '@/src/services/api/wayd.schemas'
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
+import { fromApi } from '../from-api'
 
 /** Which of the caller's work items to fetch from `api/me/work-items`. */
 export interface MyWorkItemsArgs {
@@ -37,60 +38,34 @@ export interface MyTeamsSummaryArgs {
 export const meApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getHomeContext: builder.query<HomeContextResponse, void>({
-      queryFn: async () => {
-        try {
-          const data = await meGetHomeContext()
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: () => fromApi(() => meGetHomeContext()),
     }),
     getMyTeamsSummary: builder.query<
       MyTeamsSummaryResponse,
       MyTeamsSummaryArgs | void
     >({
-      queryFn: async (args) => {
-        try {
-          const data = await meGetTeamsSummary({
+      queryFn: (args) =>
+        fromApi(() =>
+          meGetTeamsSummary({
             teamIds: args?.teamIds?.length ? args.teamIds : undefined,
             teamOfTeamsIds: args?.teamOfTeamsIds?.length
               ? args.teamOfTeamsIds
               : undefined,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
     }),
     getMyWorkItems: builder.query<WorkItemListDto[], MyWorkItemsArgs>({
-      queryFn: async ({ statusCategories, doneFrom }) => {
-        try {
-          const data = await meGetWorkItems({
+      queryFn: ({ statusCategories, doneFrom }) =>
+        fromApi(() =>
+          meGetWorkItems({
             statusCategories: statusCategories,
             doneFrom: doneFrom ? toInstant(new Date(doneFrom)) : undefined,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: () => [QueryTags.EmployeeWorkItems],
     }),
     getMyIncidents: builder.query<TeamProductIncidentDto[], void>({
-      queryFn: async () => {
-        try {
-          const data = await meGetIncidents()
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: () => fromApi(() => meGetIncidents()),
       // An incident change, a team linked to or unlinked from a product, or a product's status leaving or
       // entering Proposed and Active, can move one in or out of the list.
       providesTags: [
@@ -100,15 +75,7 @@ export const meApi = apiSlice.injectEndpoints({
       ],
     }),
     getMyUpcomingReleases: builder.query<TeamProductReleasesDto, number>({
-      queryFn: async (days) => {
-        try {
-          const data = await meGetUpcomingReleases({ days })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (days) => fromApi(() => meGetUpcomingReleases({ days })),
       // A release, a version or a package's manifest changing, a team linked to or unlinked from a product, or a
       // product's status leaving or entering Proposed and Active, can move one in or out of the list.
       providesTags: [

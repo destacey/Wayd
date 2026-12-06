@@ -1,17 +1,13 @@
 import { apiSlice } from '../apiSlice'
 import {
   AssignUserRolesRequest,
-  ConvertToLocalAccountRequest,
   CreateUserRequest,
   ManageRoleUsersRequest,
   PagedResponseOfActivityLogDto,
-  StageProviderMigrationRequest,
-  StageSignInTenantRequest,
   UserDetailsDto,
   UserIdentityDto,
   UserRoleDto,
 } from '@/src/services/api/wayd.schemas'
-import { toHttpError } from '../http-error'
 import {
   usersCancelProviderMigration,
   usersCancelTenantMigration,
@@ -34,49 +30,39 @@ import {
   usersUpdateUser,
 } from '@/src/services/api/users'
 import { QueryTags } from '../query-tags'
+import { fromApi, unlessRefused } from '../from-api'
 import type { BaseOptionType } from 'antd/es/select'
+
+/**
+ * The tenant migration lists on a provider's page: the candidates show each
+ * user's name, email and whether they are active, and both lists depend on
+ * whether a user has a staged migration or an active identity. They are keyed
+ * by provider, which a change to a user does not name.
+ */
+const tenantMigrationLists = [
+  { type: QueryTags.TenantMigrationCandidates },
+  { type: QueryTags.PendingTenantMigrations },
+] as const
 
 export const usersApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getUsers: builder.query<UserDetailsDto[], void>({
-      queryFn: async () => {
-        try {
-          const data = await usersGetUsers()
-          data.sort((a, b) =>
+      queryFn: () =>
+        fromApi(async () =>
+          (await usersGetUsers()).sort((a, b) =>
             (a.userName ?? '').localeCompare(b.userName ?? ''),
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          ),
+        ),
       providesTags: () => [{ type: QueryTags.User, id: 'LIST' }],
     }),
 
     getUser: builder.query<UserDetailsDto, string>({
-      queryFn: async (id: string) => {
-        try {
-          const data = await usersGetUser(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      providesTags: (result) => [{ type: QueryTags.User, id: result?.id }],
+      queryFn: (id) => fromApi(() => usersGetUser(id)),
+      providesTags: (result, error, id) => [{ type: QueryTags.User, id }],
     }),
 
     getEntraTenantIds: builder.query<string[], void>({
-      queryFn: async () => {
-        try {
-          const data = await usersGetEntraTenantIds()
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: () => fromApi(() => usersGetEntraTenantIds()),
       // Provider edits change the allowlist.
       providesTags: () => [{ type: QueryTags.OidcProvider, id: 'LIST' }],
     }),
@@ -85,67 +71,46 @@ export const usersApi = apiSlice.injectEndpoints({
       UserRoleDto[],
       { id: string; includeUnassigned?: boolean }
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await usersGetRoles(request.id, {
+      queryFn: (request) =>
+        fromApi(() =>
+          usersGetRoles(request.id, {
             includeUnassigned: request.includeUnassigned ?? false,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: (result, error, arg) => [
-        // TODO: should we include includeUnassigned in the tag?
         { type: QueryTags.UserRole, id: arg.id },
       ],
     }),
 
     manageUserRoles: builder.mutation<void, AssignUserRolesRequest>({
-      queryFn: async (request) => {
-        try {
-          const data = await usersManageUserRoles(request.userId, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [
-          { type: QueryTags.UserRole, id: arg.userId },
-          { type: QueryTags.User, id: arg.userId },
-          { type: QueryTags.User, id: 'LIST' },
-          { type: QueryTags.RoleUsers },
-          { type: QueryTags.RoleUsersCount },
-          { type: QueryTags.ActivityLog, id: arg.userId },
-        ]
-      },
+      queryFn: (request) =>
+        fromApi(() => usersManageUserRoles(request.userId, request)),
+      // A user's roles are listed on their record, on every role they joined or
+      // left, and on the caller's own profile when they changed their own.
+      invalidatesTags: unlessRefused((result, arg) => [
+        { type: QueryTags.UserRole, id: arg.userId },
+        { type: QueryTags.User, id: arg.userId },
+        { type: QueryTags.User, id: 'LIST' },
+        { type: QueryTags.RoleUsers },
+        { type: QueryTags.RoleUsersCount },
+        { type: QueryTags.ActivityLog, id: arg.userId },
+        QueryTags.Profile,
+      ]),
     }),
 
     manageRoleUsers: builder.mutation<void, ManageRoleUsersRequest>({
-      queryFn: async (request) => {
-        try {
-          const data = await usersManageRoleUsers(request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => {
-        return [
-          { type: QueryTags.RoleUsers, id: arg.roleId },
-          { type: QueryTags.RoleUsersCount, id: arg.roleId },
-          { type: QueryTags.User, id: 'LIST' },
-          { type: QueryTags.UserRole, id: 'LIST' },
-          ...[...arg.userIdsToAdd, ...arg.userIdsToRemove].map((id) => ({
-            type: QueryTags.ActivityLog,
-            id,
-          })),
-        ]
-      },
+      queryFn: (request) => fromApi(() => usersManageRoleUsers(request)),
+      invalidatesTags: unlessRefused((result, arg) => [
+        { type: QueryTags.RoleUsers, id: arg.roleId },
+        { type: QueryTags.RoleUsersCount, id: arg.roleId },
+        { type: QueryTags.User, id: 'LIST' },
+        QueryTags.Profile,
+        ...[...arg.userIdsToAdd, ...arg.userIdsToRemove].flatMap((id) => [
+          { type: QueryTags.User, id },
+          { type: QueryTags.UserRole, id },
+          { type: QueryTags.ActivityLog, id },
+        ]),
+      ]),
     }),
 
     updateUser: builder.mutation<
@@ -159,270 +124,177 @@ export const usersApi = apiSlice.injectEndpoints({
         employeeId?: string
       }
     >({
-      queryFn: async (request) => {
-        try {
-          await usersUpdateUser(request.id, request)
-          return { data: null as unknown as void }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error: toHttpError(error) ?? error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+      queryFn: (request) => fromApi(() => usersUpdateUser(request.id, request)),
+      // A user's name and email also show in the role members grids, the
+      // tenant migration lists and, for the caller's own account, the profile.
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.User, id: arg.id },
         { type: QueryTags.User, id: 'LIST' },
         { type: QueryTags.UserOption, id: 'LIST' },
         { type: QueryTags.ActivityLog, id: arg.id },
-      ],
+        { type: QueryTags.RoleUsers },
+        ...tenantMigrationLists,
+        QueryTags.Profile,
+      ]),
     }),
 
     createUser: builder.mutation<string, CreateUserRequest>({
-      queryFn: async (request) => {
-        try {
-          const data = await usersCreateUser(request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [
+      queryFn: (request) => fromApi(() => usersCreateUser(request)),
+      // A new user is created with roles, so joins each role's members.
+      invalidatesTags: unlessRefused([
         { type: QueryTags.User, id: 'LIST' },
         { type: QueryTags.UserOption, id: 'LIST' },
-      ],
+        { type: QueryTags.RoleUsers },
+        { type: QueryTags.RoleUsersCount },
+      ]),
     }),
 
     resetUserPassword: builder.mutation<
       void,
       { userId: string; newPassword: string }
     >({
-      queryFn: async ({ userId, newPassword }) => {
-        try {
-          await usersResetPassword(userId, { newPassword })
-          return { data: null as unknown as void }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error: toHttpError(error) ?? error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+      queryFn: ({ userId, newPassword }) =>
+        fromApi(() => usersResetPassword(userId, { newPassword })),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.User, id: arg.userId },
         { type: QueryTags.User, id: 'LIST' },
         { type: QueryTags.ActivityLog, id: arg.userId },
-      ],
+      ]),
     }),
 
     activateUser: builder.mutation<void, string>({
-      queryFn: async (userId) => {
-        try {
-          await usersActivateUser(userId)
-          return { data: null as unknown as void }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error: toHttpError(error) ?? error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
-        { type: QueryTags.User, id: arg },
+      queryFn: (userId) => fromApi(() => usersActivateUser(userId)),
+      invalidatesTags: unlessRefused((result, userId) => [
+        { type: QueryTags.User, id: userId },
         { type: QueryTags.User, id: 'LIST' },
         { type: QueryTags.UserOption, id: 'LIST' },
-        { type: QueryTags.ActivityLog, id: arg },
-      ],
+        { type: QueryTags.ActivityLog, id: userId },
+        { type: QueryTags.RoleUsers },
+        ...tenantMigrationLists,
+      ]),
     }),
 
     deactivateUser: builder.mutation<void, string>({
-      queryFn: async (userId) => {
-        try {
-          await usersDeactivateUser(userId)
-          return { data: null as unknown as void }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error: toHttpError(error) ?? error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
-        { type: QueryTags.User, id: arg },
+      queryFn: (userId) => fromApi(() => usersDeactivateUser(userId)),
+      invalidatesTags: unlessRefused((result, userId) => [
+        { type: QueryTags.User, id: userId },
         { type: QueryTags.User, id: 'LIST' },
         { type: QueryTags.UserOption, id: 'LIST' },
-        { type: QueryTags.ActivityLog, id: arg },
-      ],
+        { type: QueryTags.ActivityLog, id: userId },
+        { type: QueryTags.RoleUsers },
+        ...tenantMigrationLists,
+      ]),
     }),
 
     unlockUser: builder.mutation<void, string>({
-      queryFn: async (userId) => {
-        try {
-          await usersUnlockUser(userId)
-          return { data: null as unknown as void }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error: toHttpError(error) ?? error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
-        { type: QueryTags.User, id: arg },
+      queryFn: (userId) => fromApi(() => usersUnlockUser(userId)),
+      invalidatesTags: unlessRefused((result, userId) => [
+        { type: QueryTags.User, id: userId },
         { type: QueryTags.User, id: 'LIST' },
-        { type: QueryTags.ActivityLog, id: arg },
-      ],
+        { type: QueryTags.ActivityLog, id: userId },
+      ]),
     }),
 
     getUserIdentityHistory: builder.query<UserIdentityDto[], string>({
-      queryFn: async (id: string) => {
-        try {
-          const data = await usersGetIdentityHistory(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (id) => fromApi(() => usersGetIdentityHistory(id)),
       providesTags: (result, error, id) => [
         { type: QueryTags.UserIdentityHistory, id },
       ],
     }),
 
-    // Staging a tenant migration is now a bulk action on the provider page (see
+    // Staging a tenant migration is a bulk action on the provider page (see
     // stageBulkTenantMigration in oidc-providers-api). Cancelling a single user's
     // pending migration stays here — there is no bulk-cancel equivalent.
     cancelTenantMigration: builder.mutation<void, string>({
-      queryFn: async (userId) => {
-        try {
-          const data = await usersCancelTenantMigration(userId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, userId) => [
+      queryFn: (userId) => fromApi(() => usersCancelTenantMigration(userId)),
+      invalidatesTags: unlessRefused((result, userId) => [
         { type: QueryTags.User, id: userId },
         { type: QueryTags.User, id: 'LIST' },
         { type: QueryTags.UserIdentityHistory, id: userId },
         { type: QueryTags.ActivityLog, id: userId },
-      ],
+        ...tenantMigrationLists,
+      ]),
     }),
 
     stageProviderMigration: builder.mutation<
       void,
       { userId: string; targetProviderId: string }
     >({
-      queryFn: async ({ userId, targetProviderId }) => {
-        try {
-          const request: StageProviderMigrationRequest = { targetProviderId }
-          const data = await usersStageProviderMigration(userId, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+      queryFn: ({ userId, targetProviderId }) =>
+        fromApi(() =>
+          usersStageProviderMigration(userId, { targetProviderId }),
+        ),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.User, id: arg.userId },
         { type: QueryTags.User, id: 'LIST' },
         { type: QueryTags.UserIdentityHistory, id: arg.userId },
         { type: QueryTags.ActivityLog, id: arg.userId },
-      ],
+      ]),
     }),
 
     stageSignInTenant: builder.mutation<
       void,
       { userId: string; tenantId?: string }
     >({
-      queryFn: async ({ userId, tenantId }) => {
-        try {
-          const request: StageSignInTenantRequest = { tenantId }
-          const data = await usersStageSignInTenant(userId, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+      queryFn: ({ userId, tenantId }) =>
+        fromApi(() => usersStageSignInTenant(userId, { tenantId })),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.User, id: arg.userId },
         { type: QueryTags.User, id: 'LIST' },
         { type: QueryTags.ActivityLog, id: arg.userId },
-      ],
+      ]),
     }),
 
     cancelProviderMigration: builder.mutation<void, string>({
-      queryFn: async (userId) => {
-        try {
-          const data = await usersCancelProviderMigration(userId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, userId) => [
+      queryFn: (userId) => fromApi(() => usersCancelProviderMigration(userId)),
+      invalidatesTags: unlessRefused((result, userId) => [
         { type: QueryTags.User, id: userId },
         { type: QueryTags.User, id: 'LIST' },
         { type: QueryTags.UserIdentityHistory, id: userId },
         { type: QueryTags.ActivityLog, id: userId },
-      ],
+      ]),
     }),
 
     convertToLocalAccount: builder.mutation<
       void,
       { userId: string; newPassword: string }
     >({
-      queryFn: async ({ userId, newPassword }) => {
-        try {
-          const request: ConvertToLocalAccountRequest = { newPassword }
-          const data = await usersConvertToLocalAccount(userId, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+      queryFn: ({ userId, newPassword }) =>
+        fromApi(() => usersConvertToLocalAccount(userId, { newPassword })),
+      // Converting ends the user's external identity, which takes them off a
+      // provider's tenant migration lists.
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.User, id: arg.userId },
         { type: QueryTags.User, id: 'LIST' },
         { type: QueryTags.UserIdentityHistory, id: arg.userId },
         { type: QueryTags.ActivityLog, id: arg.userId },
-      ],
+        ...tenantMigrationLists,
+      ]),
     }),
 
     getUserActivities: builder.query<
       PagedResponseOfActivityLogDto,
       { idOrKey: string | number; page?: number; pageSize?: number }
     >({
-      queryFn: async ({ idOrKey, page, pageSize }) => {
-        try {
-          const data = await usersGetActivities(String(idOrKey), {
-            page: page,
-            pageSize: pageSize,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ idOrKey, page, pageSize }) =>
+        fromApi(() => usersGetActivities(String(idOrKey), { page, pageSize })),
       providesTags: (result, error, { idOrKey }) => [
         { type: QueryTags.ActivityLog, id: String(idOrKey) },
       ],
     }),
 
     getUserOptions: builder.query<BaseOptionType[], void>({
-      queryFn: async () => {
-        try {
-          const users = await usersGetUsers()
-          const data: BaseOptionType[] = users
+      queryFn: () =>
+        fromApi(async () =>
+          (await usersGetUsers())
             .map((user) => ({
               label: user.isActive
                 ? `${user.firstName} ${user.lastName}`
                 : `${user.firstName} ${user.lastName} (Inactive)`,
               value: user.id,
             }))
-            .sort((a, b) => a.label.localeCompare(b.label))
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+            .sort((a, b) => a.label.localeCompare(b.label)),
+        ),
       providesTags: () => [{ type: QueryTags.UserOption, id: 'LIST' }],
     }),
   }),

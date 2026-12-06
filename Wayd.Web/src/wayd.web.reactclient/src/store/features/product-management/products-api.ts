@@ -51,6 +51,7 @@ import {
   StatusCategory,
 } from '@/src/services/api/wayd.schemas'
 import { QueryTags } from '../query-tags'
+import { fromApi, unlessRefused } from '../from-api'
 
 export interface GetProductsRequest {
   parentId?: string
@@ -116,32 +117,19 @@ export const teamLinkChangeTags = (productId: string) => [
 export const productsApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getProducts: builder.query<ProductDto[], GetProductsRequest | undefined>({
-      queryFn: async (request = {}) => {
-        try {
-          const data = await productsGetProducts({
+      queryFn: (request = {}) =>
+        fromApi(() =>
+          productsGetProducts({
             parentId: request.parentId,
             productTypeId: request.productTypeId,
             statusCategory: request.statusCategory,
             tagId: request.tagId,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: () => [{ type: QueryTags.Product, id: 'LIST' }],
     }),
     getProduct: builder.query<ProductDto, string>({
-      queryFn: async (id) => {
-        try {
-          const data = await productsGetProduct(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (id) => fromApi(() => productsGetProduct(id)),
       // Tag by both the resolved GUID id and the original arg (key). The detail page fetches by key,
       // while every mutation invalidates by id — without the id tag those would never refetch, and
       // the page would sit on stale data until something forced a manual refetch.
@@ -159,17 +147,12 @@ export const productsApi = apiSlice.injectEndpoints({
      * that id, so changing the product's status refreshes them.
      */
     getProductStatusOptions: builder.query<StatusOptionDto[], string | void>({
-      queryFn: async (productId) => {
-        try {
-          const data = await productsGetStatusOptions({
+      queryFn: (productId) =>
+        fromApi(() =>
+          productsGetStatusOptions({
             productId: productId || undefined,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: (result, error, productId) => [
         { type: QueryTags.Product, id: 'STATUS_OPTIONS' },
         ...(productId ? [{ type: QueryTags.Product, id: productId }] : []),
@@ -184,15 +167,8 @@ export const productsApi = apiSlice.injectEndpoints({
      * name and keep showing the history from before the change.
      */
     getProductStatusHistory: builder.query<StatusTransitionDto[], string>({
-      queryFn: async (productId) => {
-        try {
-          const data = await productsGetStatusHistory(productId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (productId) =>
+        fromApi(() => productsGetStatusHistory(productId)),
       providesTags: (result, error, arg) => [
         { type: QueryTags.StatusHistory, id: arg },
       ],
@@ -202,142 +178,86 @@ export const productsApi = apiSlice.injectEndpoints({
      * reassignment records a transition, which is what moves the product onto another workflow.
      */
     getProductStatusWorkflow: builder.query<StatusWorkflowDetailsDto, string>({
-      queryFn: async (productId) => {
-        try {
-          const data = await productsGetStatusWorkflow(productId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (productId) =>
+        fromApi(() => productsGetStatusWorkflow(productId)),
       providesTags: (result, error, arg) => [
         ...(result ? [{ type: QueryTags.StatusWorkflow, id: result.id }] : []),
         { type: QueryTags.StatusHistory, id: arg },
       ],
     }),
     createProduct: builder.mutation<ObjectIdAndKey, CreateProductRequest>({
-      queryFn: async (request) => {
-        try {
-          const data = await productsCreate(request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (request) => fromApi(() => productsCreate(request)),
       // The list only has the rows if the run finished within the wait; one still running refreshes it
       // from its import page when it lands.
-      invalidatesTags: () => [
+      invalidatesTags: unlessRefused([
         { type: QueryTags.Product, id: 'LIST' },
         QueryTags.ImportProcess,
-      ],
+      ]),
     }),
     updateProduct: builder.mutation<
       void,
       { id: string; request: UpdateProductRequest }
     >({
-      queryFn: async ({ id, request }) => {
-        try {
-          const data = await productsUpdate(id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => productIdentityTags(arg.id),
+      queryFn: ({ id, request }) => fromApi(() => productsUpdate(id, request)),
+      invalidatesTags: unlessRefused((result, arg) =>
+        productIdentityTags(arg.id),
+      ),
     }),
     reparentProduct: builder.mutation<
       void,
       { id: string; request: ReparentProductRequest }
     >({
-      queryFn: async ({ id, request }) => {
-        try {
-          const data = await productsReparent(id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ id, request }) =>
+        fromApi(() => productsReparent(id, request)),
       // The whole list: moving a node changes the parent shown on it, and can change what a
       // parent-filtered list contains on either side of the move.
-      invalidatesTags: (result, error, arg) => productIdentityTags(arg.id),
+      invalidatesTags: unlessRefused((result, arg) =>
+        productIdentityTags(arg.id),
+      ),
     }),
     linkProductExternally: builder.mutation<
       void,
       { id: string; request: LinkProductExternallyRequest }
     >({
-      queryFn: async ({ id, request }) => {
-        try {
-          const data = await productsLinkExternally(id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+      queryFn: ({ id, request }) =>
+        fromApi(() => productsLinkExternally(id, request)),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.Product, id: 'LIST' },
         { type: QueryTags.Product, id: arg.id },
-      ],
+      ]),
     }),
     retypeProduct: builder.mutation<
       void,
       { id: string; request: RetypeProductRequest }
     >({
-      queryFn: async ({ id, request }) => {
-        try {
-          const data = await productsRetype(id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+      queryFn: ({ id, request }) => fromApi(() => productsRetype(id, request)),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.Product, id: 'LIST' },
         { type: QueryTags.Product, id: arg.id },
-      ],
+      ]),
     }),
     changeProductStatus: builder.mutation<
       void,
       { id: string; request: ChangeProductStatusRequest }
     >({
-      queryFn: async ({ id, request }) => {
-        try {
-          const data = await productsChangeStatus(id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+      queryFn: ({ id, request }) =>
+        fromApi(() => productsChangeStatus(id, request)),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.Product, id: 'LIST' },
         { type: QueryTags.Product, id: arg.id },
         // The change this mutation just made is the newest entry in the history.
         { type: QueryTags.StatusHistory, id: arg.id },
-      ],
+      ]),
     }),
     tagProduct: builder.mutation<void, { id: string; tagId: string }>({
-      queryFn: async ({ id, tagId }) => {
-        try {
-          const data = await productsTag(id, tagId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+      queryFn: ({ id, tagId }) => fromApi(() => productsTag(id, tagId)),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.Product, id: 'LIST' },
         { type: QueryTags.Product, id: arg.id },
         // Product counts on every tag list.
         { type: QueryTags.ProductTag, id: 'LIST' },
         { type: QueryTags.ProductTagCategory, id: 'LIST' },
-      ],
+      ]),
     }),
     /**
      * Tags a product by a typed name: the tag in a category with that name when
@@ -345,58 +265,34 @@ export const productsApi = apiSlice.injectEndpoints({
      * Returns the id of the tag applied.
      */
     tagProductByName: builder.mutation<string, { id: string; name: string }>({
-      queryFn: async ({ id, name }) => {
-        try {
-          const data = await productsTagByName(id, { name })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+      queryFn: ({ id, name }) => fromApi(() => productsTagByName(id, { name })),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.Product, id: 'LIST' },
         { type: QueryTags.Product, id: arg.id },
         // A new free tag appears in the free tag list; any tag's count changes.
         { type: QueryTags.ProductTag, id: 'LIST' },
         { type: QueryTags.ProductTagCategory, id: 'LIST' },
-      ],
+      ]),
     }),
     untagProduct: builder.mutation<void, { id: string; tagId: string }>({
-      queryFn: async ({ id, tagId }) => {
-        try {
-          const data = await productsUntag(id, tagId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) => [
+      queryFn: ({ id, tagId }) => fromApi(() => productsUntag(id, tagId)),
+      invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.Product, id: 'LIST' },
         { type: QueryTags.Product, id: arg.id },
         // Counts change, and a free tag nothing carries any more is deleted.
         { type: QueryTags.ProductTag, id: 'LIST' },
         { type: QueryTags.ProductTagCategory, id: 'LIST' },
-      ],
+      ]),
     }),
     deleteProduct: builder.mutation<void, string>({
-      queryFn: async (id) => {
-        try {
-          const data = await productsDelete(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [
+      queryFn: (id) => fromApi(() => productsDelete(id)),
+      invalidatesTags: unlessRefused([
         { type: QueryTags.Product, id: 'LIST' },
         // Deleting a product deletes the free tags only it carried.
         { type: QueryTags.ProductTag, id: 'LIST' },
         // And its team links, which the team's list and every ancestor's rolled-up list show.
         { type: QueryTags.ProductTeamLink, id: 'LIST' },
-      ],
+      ]),
     }),
 
     /**
@@ -409,114 +305,69 @@ export const productsApi = apiSlice.injectEndpoints({
       ProductDependenciesDto,
       { idOrKey: string; includeEnded?: boolean }
     >({
-      queryFn: async ({ idOrKey, includeEnded }) => {
-        try {
-          const data = await productsGetDependencies(idOrKey, {
+      queryFn: ({ idOrKey, includeEnded }) =>
+        fromApi(() =>
+          productsGetDependencies(idOrKey, {
             includeEnded: includeEnded,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: () => [{ type: QueryTags.ProductDependency, id: 'LIST' }],
     }),
     addProductDependency: builder.mutation<
       string,
       { productId: string; request: AddProductDependencyRequest }
     >({
-      queryFn: async ({ productId, request }) => {
-        try {
-          const data = await productsAddDependency(productId, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) =>
+      queryFn: ({ productId, request }) =>
+        fromApi(() => productsAddDependency(productId, request)),
+      invalidatesTags: unlessRefused((result, arg) =>
         dependencyChangeTags(arg.productId, arg.request.dependsOnProductId),
+      ),
     }),
     updateProductDependency: builder.mutation<
       void,
       ProductDependencyMutationArgs<UpdateProductDependencyRequest>
     >({
-      queryFn: async ({ productId, dependencyId, request }) => {
-        try {
-          const data = await productsUpdateDependency(
-            productId,
-            dependencyId,
-            request,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) =>
+      queryFn: ({ productId, dependencyId, request }) =>
+        fromApi(() =>
+          productsUpdateDependency(productId, dependencyId, request),
+        ),
+      invalidatesTags: unlessRefused((result, arg) =>
         dependencyChangeTags(arg.productId, arg.dependsOnProductId),
+      ),
     }),
     endProductDependency: builder.mutation<
       void,
       ProductDependencyMutationArgs<EndProductDependencyRequest>
     >({
-      queryFn: async ({ productId, dependencyId, request }) => {
-        try {
-          const data = await productsEndDependency(
-            productId,
-            dependencyId,
-            request,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) =>
+      queryFn: ({ productId, dependencyId, request }) =>
+        fromApi(() => productsEndDependency(productId, dependencyId, request)),
+      invalidatesTags: unlessRefused((result, arg) =>
         dependencyChangeTags(arg.productId, arg.dependsOnProductId),
+      ),
     }),
     changeProductDependencyTerms: builder.mutation<
       string,
       ProductDependencyMutationArgs<ChangeProductDependencyTermsRequest>
     >({
-      queryFn: async ({ productId, dependencyId, request }) => {
-        try {
-          const data = await productsChangeDependencyTerms(
-            productId,
-            dependencyId,
-            request,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) =>
+      queryFn: ({ productId, dependencyId, request }) =>
+        fromApi(() =>
+          productsChangeDependencyTerms(productId, dependencyId, request),
+        ),
+      invalidatesTags: unlessRefused((result, arg) =>
         dependencyChangeTags(arg.productId, arg.dependsOnProductId),
+      ),
     }),
     removeProductDependency: builder.mutation<
       void,
       ProductDependencyMutationArgs<RemoveProductDependencyRequest>
     >({
-      queryFn: async ({ productId, dependencyId, request }) => {
-        try {
-          const data = await productsRemoveDependency(
-            productId,
-            dependencyId,
-            request,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) =>
+      queryFn: ({ productId, dependencyId, request }) =>
+        fromApi(() =>
+          productsRemoveDependency(productId, dependencyId, request),
+        ),
+      invalidatesTags: unlessRefused((result, arg) =>
         dependencyChangeTags(arg.productId, arg.dependsOnProductId),
+      ),
     }),
 
     /**
@@ -524,28 +375,12 @@ export const productsApi = apiSlice.injectEndpoints({
      * since a link appears on the product, every ancestor of it, and the team.
      */
     getProductTeams: builder.query<ProductTeamLinkDto[], string>({
-      queryFn: async (idOrKey) => {
-        try {
-          const data = await productsGetTeams(idOrKey)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (idOrKey) => fromApi(() => productsGetTeams(idOrKey)),
       providesTags: () => [{ type: QueryTags.ProductTeamLink, id: 'LIST' }],
     }),
     /** The products a team or team of teams is linked to. */
     getTeamProducts: builder.query<ProductTeamLinkDto[], string>({
-      queryFn: async (teamId) => {
-        try {
-          const data = await productsGetTeamProducts(teamId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (teamId) => fromApi(() => productsGetTeamProducts(teamId)),
       providesTags: () => [{ type: QueryTags.ProductTeamLink, id: 'LIST' }],
     }),
     /** Sets a product's own teams as a whole, linking and unlinking in one change. */
@@ -553,32 +388,22 @@ export const productsApi = apiSlice.injectEndpoints({
       void,
       { productId: string; teamIds: string[] }
     >({
-      queryFn: async ({ productId, teamIds }) => {
-        try {
-          const data = await productsSetTeams(productId, {
+      queryFn: ({ productId, teamIds }) =>
+        fromApi(() =>
+          productsSetTeams(productId, {
             teamIds,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) =>
+          }),
+        ),
+      invalidatesTags: unlessRefused((result, arg) =>
         teamLinkChangeTags(arg.productId),
+      ),
     }),
     unlinkProductTeam: builder.mutation<void, ProductTeamLinkMutationArgs>({
-      queryFn: async ({ productId, teamId }) => {
-        try {
-          const data = await productsUnlinkTeam(productId, teamId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, arg) =>
+      queryFn: ({ productId, teamId }) =>
+        fromApi(() => productsUnlinkTeam(productId, teamId)),
+      invalidatesTags: unlessRefused((result, arg) =>
         teamLinkChangeTags(arg.productId),
+      ),
     }),
 
     /**
@@ -589,40 +414,30 @@ export const productsApi = apiSlice.injectEndpoints({
       void,
       { teamId: string; productIds: string[] }
     >({
-      queryFn: async ({ teamId, productIds }) => {
-        try {
-          const data = await productsSetTeamProducts(teamId, {
+      queryFn: ({ teamId, productIds }) =>
+        fromApi(() =>
+          productsSetTeamProducts(teamId, {
             productIds,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [
+          }),
+        ),
+      invalidatesTags: unlessRefused([
         QueryTags.ProductTeamLink,
         QueryTags.Product,
         QueryTags.ActivityLog,
-      ],
+      ]),
     }),
 
     getProductActivities: builder.query<
       PagedResponseOfActivityLogDto,
       { idOrKey: string | number; page?: number; pageSize?: number }
     >({
-      queryFn: async ({ idOrKey, page, pageSize }) => {
-        try {
-          const data = await productsGetActivities(String(idOrKey), {
+      queryFn: ({ idOrKey, page, pageSize }) =>
+        fromApi(() =>
+          productsGetActivities(String(idOrKey), {
             page: page,
             pageSize: pageSize,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: (result, error, { idOrKey }) => [
         { type: QueryTags.ActivityLog, id: String(idOrKey) },
       ],

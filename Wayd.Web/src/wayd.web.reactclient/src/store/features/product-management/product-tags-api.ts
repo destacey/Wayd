@@ -13,6 +13,7 @@ import {
   UpdateFreeProductTagRequest,
 } from '@/src/services/api/wayd.schemas'
 import { QueryTags } from '../query-tags'
+import { fromApi, unlessRefused } from '../from-api'
 
 /** Narrows the product tag search. Every field is optional; none returns every applicable tag. */
 export interface SearchProductTagsArgs {
@@ -51,15 +52,7 @@ export const productTagsApi = apiSlice.injectEndpoints({
      * refreshes it.
      */
     getProductTagsSettings: builder.query<ProductTagSettingsDto, void>({
-      queryFn: async () => {
-        try {
-          const data = await productTagsGetSettings()
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: () => fromApi(() => productTagsGetSettings()),
       providesTags: () => [
         { type: QueryTags.SystemSettings, id: 'product-tags' },
       ],
@@ -69,56 +62,29 @@ export const productTagsApi = apiSlice.injectEndpoints({
       ProductTagListItemDto[],
       SearchProductTagsArgs | void
     >({
-      queryFn: async (args) => {
-        try {
-          const data = await productTagsSearch({
+      queryFn: (args) =>
+        fromApi(() =>
+          productTagsSearch({
             search: args?.search,
             isFree: args?.isFree,
             includeInactive: args?.includeInactive,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: () => [{ type: QueryTags.ProductTag, id: 'LIST' }],
     }),
     updateFreeProductTag: builder.mutation<void, UpdateFreeProductTagArgs>({
-      queryFn: async ({ id, ...request }) => {
-        try {
-          const data = await productTagsUpdateFreeTag(id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [...changedTags],
+      queryFn: ({ id, ...request }) =>
+        fromApi(() => productTagsUpdateFreeTag(id, request)),
+      invalidatesTags: unlessRefused([...changedTags]),
     }),
     mergeProductTag: builder.mutation<void, MergeProductTagArgs>({
-      queryFn: async ({ id, ...request }) => {
-        try {
-          const data = await productTagsMerge(id, request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [...changedTags],
+      queryFn: ({ id, ...request }) =>
+        fromApi(() => productTagsMerge(id, request)),
+      invalidatesTags: unlessRefused([...changedTags]),
     }),
     deleteFreeProductTag: builder.mutation<void, string>({
-      queryFn: async (id) => {
-        try {
-          const data = await productTagsDeleteFreeTag(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: () => [...changedTags],
+      queryFn: (id) => fromApi(() => productTagsDeleteFreeTag(id)),
+      invalidatesTags: unlessRefused([...changedTags]),
     }),
   }),
 })

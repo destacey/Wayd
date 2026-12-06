@@ -2,6 +2,7 @@ import { productTypesGetProductTypes } from '@/src/services/api/product-types'
 import { apiSlice } from '../apiSlice'
 import { ProductTypeDto } from '@/src/services/api/wayd.schemas'
 import { QueryTags } from '../query-tags'
+import { fromApi } from '../from-api'
 
 export const productTypesApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
@@ -12,15 +13,8 @@ export const productTypesApi = apiSlice.injectEndpoints({
      * true, since an inactive type cannot be assigned to a new product.
      */
     getProductTypes: builder.query<ProductTypeDto[], boolean | undefined>({
-      queryFn: async (isActive = undefined) => {
-        try {
-          const data = await productTypesGetProductTypes({ isActive: isActive })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (isActive = undefined) =>
+        fromApi(() => productTypesGetProductTypes({ isActive: isActive })),
       providesTags: () => [{ type: QueryTags.ProductType, id: 'LIST' }],
     }),
   }),

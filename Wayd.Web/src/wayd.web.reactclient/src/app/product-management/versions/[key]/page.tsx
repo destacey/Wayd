@@ -5,7 +5,6 @@ import { RecordLayout } from '@/src/components/common/record'
 import type { RecordSection } from '@/src/components/common/record'
 import { StatusHistoryTag } from '@/src/components/common/status-workflows'
 import useAuth from '@/src/components/contexts/auth'
-import { useMessage } from '@/src/components/contexts/messaging'
 import { authorizePage, requireFeatureFlag } from '@/src/components/hoc'
 import { useDocumentTitle } from '@/src/hooks'
 import {
@@ -27,8 +26,9 @@ import { DeploymentsGrid } from '../../deployments/_components'
 import { ReleasePackagesGrid } from '../../release-packages/_components'
 import { Button, MenuProps, Result } from 'antd'
 import type { ItemType } from 'antd/es/menu/interface'
+import { toApiResponseError } from '@/src/utils'
 import { notFound, useRouter, useSearchParams } from 'next/navigation'
-import { use, useEffect, useState } from 'react'
+import { use, useState } from 'react'
 import CorrectVersionDatesForm from '../_components/correct-version-dates-form'
 import CutVersionForm from '../_components/cut-version-form'
 import { versionActionAvailability } from '../_components/version-actions'
@@ -78,9 +78,13 @@ const VersionDetailsPage = (props: { params: Promise<{ key: string }> }) => {
   const canViewDeployments = hasPermissionClaim('Permissions.Delivery.View')
   const canViewPackages = hasPermissionClaim('Permissions.Delivery.View')
 
-  const messageApi = useMessage()
-
-  const { data: version, error, isLoading, refetch } = useGetVersionQuery(key)
+  const {
+    data: version,
+    error,
+    isLoading,
+    isFetching,
+    refetch,
+  } = useGetVersionQuery(key)
 
   const { data: statusHistory, isLoading: statusHistoryLoading } =
     useGetVersionStatusHistoryQuery(key)
@@ -124,20 +128,21 @@ const VersionDetailsPage = (props: { params: Promise<{ key: string }> }) => {
 
   useDocumentTitle(version ? `${version.number} - Version` : 'Version')
 
-  const isNotFound = (error as { status?: number })?.status === 404
-
-  useEffect(() => {
-    if (error && !isNotFound) {
-      console.error(error)
-      messageApi.error('Failed to load the version.')
-    }
-  }, [error, isNotFound, messageApi])
-
-  if (isNotFound) {
+  if (toApiResponseError(error)?.status === 404) {
     notFound()
   }
 
+  // Checked before the error: a Retry keeps the error until it settles, and
+  // the skeleton is what shows it is under way.
+  if (isLoading) {
+    return <VersionDetailsLoading />
+  }
+
+  // A failed refetch counts too: the version's dialogs act on the copy they open
+  // on, so one opened on the copy from before the failure would act on what the
+  // refetch replaced.
   if (error) {
+    if (isFetching) return <VersionDetailsLoading />
     return (
       <Result
         status="error"
@@ -152,7 +157,7 @@ const VersionDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     )
   }
 
-  if (isLoading || !version) {
+  if (!version) {
     return <VersionDetailsLoading />
   }
 

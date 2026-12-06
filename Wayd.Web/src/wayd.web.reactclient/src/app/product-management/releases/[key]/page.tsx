@@ -5,7 +5,6 @@ import { RecordLayout } from '@/src/components/common/record'
 import type { RecordSection } from '@/src/components/common/record'
 import { StatusHistoryTag } from '@/src/components/common/status-workflows'
 import useAuth from '@/src/components/contexts/auth'
-import { useMessage } from '@/src/components/contexts/messaging'
 import { authorizePage, requireFeatureFlag } from '@/src/components/hoc'
 import { useDocumentTitle } from '@/src/hooks'
 import {
@@ -23,8 +22,9 @@ import {
 } from '@/src/components/common/activities'
 import { Button, MenuProps, Result } from 'antd'
 import type { ItemType } from 'antd/es/menu/interface'
+import { toApiResponseError } from '@/src/utils'
 import { notFound, useRouter, useSearchParams } from 'next/navigation'
-import { use, useEffect, useState } from 'react'
+import { use, useState } from 'react'
 import CorrectReleaseDatesForm from '../_components/correct-release-dates-form'
 import EditReleaseForm from '../_components/edit-release-form'
 import MarkReleaseReleasedForm from '../_components/mark-release-released-form'
@@ -72,9 +72,13 @@ const ReleaseDetailsPage = (props: { params: Promise<{ key: string }> }) => {
   const canUpdateRelease = hasPermissionClaim('Permissions.Releases.Update')
   const canDeleteRelease = hasPermissionClaim('Permissions.Releases.Delete')
 
-  const messageApi = useMessage()
-
-  const { data: release, error, isLoading, refetch } = useGetReleaseQuery(key)
+  const {
+    data: release,
+    error,
+    isLoading,
+    isFetching,
+    refetch,
+  } = useGetReleaseQuery(key)
 
   const { data: statusHistory, isLoading: statusHistoryLoading } =
     useGetReleaseStatusHistoryQuery(key)
@@ -103,20 +107,21 @@ const ReleaseDetailsPage = (props: { params: Promise<{ key: string }> }) => {
 
   useDocumentTitle(release ? `${release.version} - Release` : 'Release')
 
-  const isNotFound = (error as { status?: number })?.status === 404
-
-  useEffect(() => {
-    if (error && !isNotFound) {
-      console.error(error)
-      messageApi.error('Failed to load the release.')
-    }
-  }, [error, isNotFound, messageApi])
-
-  if (isNotFound) {
+  if (toApiResponseError(error)?.status === 404) {
     notFound()
   }
 
+  // Checked before the error: a Retry keeps the error until it settles, and
+  // the skeleton is what shows it is under way.
+  if (isLoading) {
+    return <ReleaseDetailsLoading />
+  }
+
+  // A failed refetch counts too: Set Contents saves the whole list from the
+  // release it opens on, so a dialog opened on the copy from before the failure
+  // would undo whatever the refetch was for.
   if (error) {
+    if (isFetching) return <ReleaseDetailsLoading />
     return (
       <Result
         status="error"
@@ -131,7 +136,7 @@ const ReleaseDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     )
   }
 
-  if (isLoading || !release) {
+  if (!release) {
     return <ReleaseDetailsLoading />
   }
 

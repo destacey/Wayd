@@ -262,16 +262,46 @@ describe('ConnectionDetailsPage', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('shows the failure rather than the copy from before a failed refetch', async () => {
+  it('keeps the page after a failed refetch, offering Retry and no Edit', async () => {
     // Arrange
     mockConnectionQuery = { data: connection, error: refused({ status: 500 }) }
-
-    // Act
     await renderPage()
 
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
     // Assert
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
-    expect(screen.queryByText('Acme Boards')).not.toBeInTheDocument()
+    expect(mockRefetch).toHaveBeenCalled()
+    expect(screen.getAllByText('Acme Boards').length).toBeGreaterThan(0)
+    expect(
+      screen.getByText(
+        'The connection could not be refreshed, so what is shown may be out of date.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Deactivate' }),
+    ).toBeInTheDocument()
+  })
+
+  it('keeps an open dialog when the refetch after a change fails', async () => {
+    // Arrange
+    mockConnectionQuery = { data: connection }
+    const params = Promise.resolve({ id: 'c-3' })
+    const page = () => (
+      <Suspense fallback={<div>Loading page</div>}>
+        <ConnectionDetailsPage params={params} />
+      </Suspense>
+    )
+    const view = await act(async () => render(page()))
+    await userEvent.click(screen.getByRole('button', { name: 'Deactivate' }))
+
+    // Act
+    mockConnectionQuery = { data: connection, error: refused({ status: 500 }) }
+    await act(async () => view.rerender(page()))
+
+    // Assert
+    expect(screen.getByRole('dialog')).toHaveTextContent('Confirm deactivate')
   })
 
   it('confirms before deactivating the connection', async () => {

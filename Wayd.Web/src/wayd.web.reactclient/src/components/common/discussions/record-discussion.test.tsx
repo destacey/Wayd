@@ -8,6 +8,7 @@ import {
   DiscussionEntryType,
   DiscussionMessageDto,
   DiscussionMessageKind,
+  DiscussionOrder,
   EventActorKind,
 } from '@/src/services/api/wayd.schemas'
 import { refused } from '@/src/services/api-response-error-test-utils'
@@ -446,7 +447,81 @@ describe('RecordDiscussion', () => {
     expect(screen.getByText(/2 replies · last reply/)).toBeInTheDocument()
   })
 
-  it('puts the composer above the conversation when read newest first', async () => {
+  it('reads newest first by default, with the composer above the conversation', () => {
+    // Arrange
+    showEntries([
+      {
+        type: DiscussionEntryType.Message,
+        timestamp: toInstant(new Date()),
+        message: message(),
+      },
+    ])
+
+    // Act
+    renderDiscussion()
+
+    // Assert
+    expect(
+      screen.getByRole('button', { name: /Newest first/ }),
+    ).toBeInTheDocument()
+    expect(mockUseEntries).toHaveBeenCalledWith(
+      expect.objectContaining({ order: DiscussionOrder.NewestFirst }),
+      expect.anything(),
+    )
+    const composer = screen.getByLabelText('Message')
+    const entry = screen.getByRole('article')
+    expect(
+      composer.compareDocumentPosition(entry) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
+  it('ignores an order stored before newest first became the default', () => {
+    // Arrange
+    window.localStorage.setItem(
+      'wayd.discussion.order:v1',
+      JSON.stringify(DiscussionOrder.OldestFirst),
+    )
+
+    // Act
+    renderDiscussion()
+
+    // Assert
+    expect(mockUseEntries).toHaveBeenCalledWith(
+      expect.objectContaining({ order: DiscussionOrder.NewestFirst }),
+      expect.anything(),
+    )
+    expect(window.localStorage.getItem('wayd.discussion.order:v1')).toBeNull()
+  })
+
+  it('offers older messages, and posts without a notice, when read newest first', async () => {
+    // Arrange
+    mockUseEntries.mockReturnValue({
+      data: { pages: [{ items: [] }] },
+      isLoading: false,
+      hasNextPage: true,
+      isFetchingNextPage: false,
+      fetchNextPage: vi.fn(),
+    })
+    renderDiscussion()
+    fireEvent.change(screen.getByLabelText('Message'), {
+      target: { value: 'Could you add the budget?' },
+    })
+
+    // Act
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Post message' }))
+    })
+
+    // Assert
+    expect(
+      screen.getByRole('button', { name: 'Show older' }),
+    ).toBeInTheDocument()
+    expect(mockPost).toHaveBeenCalled()
+    expect(mockMessageInfo).not.toHaveBeenCalled()
+  })
+
+  it('puts the composer below the conversation when read oldest first', async () => {
     // Arrange
     showEntries([
       {
@@ -459,7 +534,7 @@ describe('RecordDiscussion', () => {
 
     // Act
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /Oldest first/ }))
+      fireEvent.click(screen.getByRole('button', { name: /Newest first/ }))
     })
 
     // Assert
@@ -467,11 +542,11 @@ describe('RecordDiscussion', () => {
     const entry = screen.getByRole('article')
     expect(
       composer.compareDocumentPosition(entry) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
+        Node.DOCUMENT_POSITION_PRECEDING,
     ).toBeTruthy()
     // The order is the reader's own, kept in their browser.
-    expect(window.localStorage.getItem('wayd.discussion.order:v1')).toBe(
-      JSON.stringify('NewestFirst'),
+    expect(window.localStorage.getItem('wayd.discussion.order:v2')).toBe(
+      JSON.stringify('OldestFirst'),
     )
   })
 
@@ -639,7 +714,7 @@ describe('RecordDiscussion', () => {
 
     // Act
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /Oldest first/ }))
+      fireEvent.click(screen.getByRole('button', { name: /Newest first/ }))
     })
 
     // Assert
@@ -647,7 +722,11 @@ describe('RecordDiscussion', () => {
   })
 
   it('says where a new post went when newer messages are not loaded yet', async () => {
-    // Arrange
+    // Arrange — only read oldest first does a new post land past the loaded pages
+    window.localStorage.setItem(
+      'wayd.discussion.order:v2',
+      JSON.stringify('OldestFirst'),
+    )
     mockUseEntries.mockReturnValue({
       data: { pages: [{ items: [] }] },
       isLoading: false,

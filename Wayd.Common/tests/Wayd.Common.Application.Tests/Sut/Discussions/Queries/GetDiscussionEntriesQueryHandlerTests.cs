@@ -136,6 +136,24 @@ public sealed class GetDiscussionEntriesQueryHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ShouldReadNewestFirst_WhenNoOrderIsGiven()
+    {
+        // Arrange
+        var channel = OpenChannel();
+        for (var i = 0; i < 3; i++)
+        {
+            Post(channel, DiscussionMessageKind.Public, $"Message {i}", Start.Plus(Duration.FromMinutes(i)));
+        }
+
+        // Act
+        var result = await CreateHandler().Handle(
+            new GetDiscussionEntriesQuery(GadgetType, _ownerId, new CursorRequest(null, 50)), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Value!.Items.Select(e => e.Message!.Body).Should().Equal("Message 2", "Message 1", "Message 0");
+    }
+
+    [Fact]
     public async Task Handle_ShouldPlaceEachChangeBetweenTheMessagesOfThePageItFallsIn()
     {
         // Arrange

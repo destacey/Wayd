@@ -77,9 +77,9 @@ const ActivityEntry = ({ activity }: { activity: ActivityLogDto }) => (
 
 /**
  * A record's conversation: its messages with their threads, the record's
- * changes between them, and a composer. Read oldest first with the composer at
- * the bottom by default; each person can switch to newest first, which brings
- * the composer to the top.
+ * changes between them, and a composer. Read newest first with the composer at
+ * the top by default; each person can switch to oldest first, which moves the
+ * composer to the bottom.
  *
  * Shows nothing when the caller cannot read the conversation, as the API
  * answers it. A `?message={id}` link pins that message's thread above the
@@ -96,8 +96,10 @@ const RecordDiscussion = ({
   const messageApi = useMessage()
   const [order, setOrder] = useLocalStorageState<DiscussionOrder>(
     DiscussionOrderStorageKey,
-    DiscussionOrder.OldestFirst,
-    { version: 1 },
+    DiscussionOrder.NewestFirst,
+    // The hook stores the default on first read, so a stored order is not
+    // necessarily a choice: changing the default needs a new version.
+    { version: 2 },
   )
   const [messagesOnly, setMessagesOnly] = useState(false)
   const router = useRouter()

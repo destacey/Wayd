@@ -16,6 +16,7 @@ import {
   SortDirection,
 } from '@/src/services/api/wayd.schemas'
 import { apiSlice } from '../apiSlice'
+import { fromApi, unlessRefused } from '../from-api'
 import { QueryTags } from '../query-tags'
 
 /**
@@ -71,15 +72,8 @@ const followedRecordTag = ({ ownerType, ownerId }: FollowTarget) => ({
 export const followsApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getFollowStatus: builder.query<FollowStatusDto, FollowTarget>({
-      queryFn: async ({ ownerType, ownerId }) => {
-        try {
-          const data = await myFollowsGetFollowStatus(ownerType, ownerId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ ownerType, ownerId }) =>
+        fromApi(() => myFollowsGetFollowStatus(ownerType, ownerId)),
       providesTags: (result, error, target) => [statusTag(target)],
     }),
 
@@ -93,9 +87,9 @@ export const followsApi = apiSlice.injectEndpoints({
         getNextPageParam: (lastPage) =>
           lastPage.hasNextPage ? lastPage.pageNumber + 1 : undefined,
       },
-      queryFn: async ({ queryArg, pageParam }) => {
-        try {
-          const data = await myFollowsGetFollows({
+      queryFn: ({ queryArg, pageParam }) =>
+        fromApi(() =>
+          myFollowsGetFollows({
             ownerType: queryArg.ownerTypes,
             view: queryArg.view,
             search: queryArg.search,
@@ -103,53 +97,25 @@ export const followsApi = apiSlice.injectEndpoints({
             page: pageParam,
             pageSize: queryArg.pageSize ?? FollowsPageSize,
             direction: queryArg.direction,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: [QueryTags.MyFollows],
     }),
 
     getMyFollowCounts: builder.query<FollowCountsDto, void>({
-      queryFn: async () => {
-        try {
-          const data = await myFollowsGetFollowCounts()
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: () => fromApi(() => myFollowsGetFollowCounts()),
       providesTags: [QueryTags.MyFollows],
     }),
 
     getFollowedRecord: builder.query<FollowedRecordDetailDto, FollowTarget>({
-      queryFn: async ({ ownerType, ownerId }) => {
-        try {
-          const data = await myFollowsGetFollowedRecord(ownerType, ownerId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ ownerType, ownerId }) =>
+        fromApi(() => myFollowsGetFollowedRecord(ownerType, ownerId)),
       providesTags: (result, error, target) => [followedRecordTag(target)],
     }),
 
     follow: builder.mutation<null, FollowTarget>({
-      queryFn: async ({ ownerType, ownerId }) => {
-        try {
-          await myFollowsFollow(ownerType, ownerId)
-          // The API answers 204 with no body; RTK Query rejects undefined as a result.
-          return { data: null }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ ownerType, ownerId }) =>
+        fromApi(() => myFollowsFollow(ownerType, ownerId)),
       // Show the new state as soon as the request starts rather than after the
       // refetch, so a second click acts on what the person sees. Rolled back on
       // failure.
@@ -171,24 +137,16 @@ export const followsApi = apiSlice.injectEndpoints({
           patch.undo()
         }
       },
-      invalidatesTags: (result, error, target) => [
+      invalidatesTags: unlessRefused((result, target) => [
         statusTag(target),
         followedRecordTag(target),
         QueryTags.MyFollows,
-      ],
+      ]),
     }),
 
     unfollow: builder.mutation<null, FollowTarget>({
-      queryFn: async ({ ownerType, ownerId }) => {
-        try {
-          await myFollowsUnfollow(ownerType, ownerId)
-          // The API answers 204 with no body; RTK Query rejects undefined as a result.
-          return { data: null }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ ownerType, ownerId }) =>
+        fromApi(() => myFollowsUnfollow(ownerType, ownerId)),
       onQueryStarted: async (target, { dispatch, queryFulfilled }) => {
         const patch = dispatch(
           followsApi.util.updateQueryData(
@@ -206,10 +164,10 @@ export const followsApi = apiSlice.injectEndpoints({
           patch.undo()
         }
       },
-      invalidatesTags: (result, error, target) => [
+      invalidatesTags: unlessRefused((result, target) => [
         statusTag(target),
         QueryTags.MyFollows,
-      ],
+      ]),
     }),
   }),
 })

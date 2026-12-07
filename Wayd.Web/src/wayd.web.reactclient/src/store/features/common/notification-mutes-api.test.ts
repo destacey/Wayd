@@ -1,5 +1,6 @@
 import { configureStore } from '@reduxjs/toolkit'
 import { NotificationReason } from '@/src/services/api/wayd.schemas'
+import { refused } from '@/src/services/api-response-error-test-utils'
 import { apiSlice } from '../apiSlice'
 import { notificationMutesApi } from './notification-mutes-api'
 import { notificationsApi } from './notifications-api'
@@ -129,6 +130,26 @@ describe('notificationMutesApi', () => {
     expect(getNotifications).toHaveBeenCalledTimes(1)
     expect(getUnreadCount).toHaveBeenCalledTimes(1)
   })
+
+  it.each([400, 403, 422])(
+    'refetches nothing when muting is refused with a %i',
+    async (status) => {
+      // Arrange
+      const store = await loadedStore()
+      muteRecord.mockRejectedValue(refused({ status }))
+
+      // Act
+      await store.dispatch(
+        notificationMutesApi.endpoints.muteRecord.initiate(target),
+      )
+      await waitForCalls()
+
+      // Assert
+      expect(getMutedRecords).not.toHaveBeenCalled()
+      expect(getNotifications).not.toHaveBeenCalled()
+      expect(getUnreadCount).not.toHaveBeenCalled()
+    },
+  )
 
   it('refetches the status and the mutes, not the notifications, after unmuting a record', async () => {
     // Arrange

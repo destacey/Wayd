@@ -10,6 +10,7 @@ import {
   UnreadNotificationCountDto,
 } from '@/src/services/api/wayd.schemas'
 import { apiSlice } from '../apiSlice'
+import { fromApi, unlessRefused } from '../from-api'
 import { QueryTags } from '../query-tags'
 
 /** A record whose notifications are marked read, as the list names it. */
@@ -59,20 +60,15 @@ export const notificationsApi = apiSlice.injectEndpoints({
         initialPageParam: null,
         getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
       },
-      queryFn: async ({ queryArg, pageParam }) => {
-        try {
-          const data = await myNotificationsGetNotifications({
+      queryFn: ({ queryArg, pageParam }) =>
+        fromApi(() =>
+          myNotificationsGetNotifications({
             unreadOnly: queryArg.unreadOnly,
             reason: queryArg.reasons,
             before: pageParam ?? undefined,
             pageSize: queryArg.pageSize,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: [QueryTags.MyNotifications],
       // Dropped as soon as no list shows it, so reopening never flashes an
       // entry whose record the reader may no longer see.
@@ -83,45 +79,24 @@ export const notificationsApi = apiSlice.injectEndpoints({
       UnreadNotificationCountDto,
       GetUnreadNotificationCountRequest | void
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await myNotificationsGetUnreadCount(
+      queryFn: (request) =>
+        fromApi(() =>
+          myNotificationsGetUnreadCount(
             request?.reasons ? { reason: request.reasons } : undefined,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          ),
+        ),
       providesTags: [QueryTags.UnreadNotificationCount],
     }),
 
     markRecordNotificationsRead: builder.mutation<null, NotifiedRecordTarget>({
-      queryFn: async ({ ownerType, ownerId }) => {
-        try {
-          await myNotificationsMarkRecordRead(ownerType, ownerId)
-          // The API answers 204 with no body; RTK Query rejects undefined as a result.
-          return { data: null }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: readStateTags,
+      queryFn: ({ ownerType, ownerId }) =>
+        fromApi(() => myNotificationsMarkRecordRead(ownerType, ownerId)),
+      invalidatesTags: unlessRefused(readStateTags),
     }),
 
     markAllNotificationsRead: builder.mutation<null, void>({
-      queryFn: async () => {
-        try {
-          await myNotificationsMarkAllRead()
-          return { data: null }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: readStateTags,
+      queryFn: () => fromApi(() => myNotificationsMarkAllRead()),
+      invalidatesTags: unlessRefused(readStateTags),
     }),
   }),
 })

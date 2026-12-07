@@ -15,6 +15,7 @@ import {
   RecordMuteStatusDto,
 } from '@/src/services/api/wayd.schemas'
 import { apiSlice } from '../apiSlice'
+import { fromApi, unlessRefused } from '../from-api'
 import { QueryTags } from '../query-tags'
 
 /** A record muted or unmuted, as the API names it. */
@@ -34,18 +35,10 @@ const statusTag = ({ ownerType, ownerId }: MuteTarget) => ({
 export const notificationMutesApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getRecordMuteStatus: builder.query<RecordMuteStatusDto, MuteTarget>({
-      queryFn: async ({ ownerType, ownerId }) => {
-        try {
-          const data = await myNotificationMutesGetRecordMuteStatus(
-            ownerType,
-            ownerId,
-          )
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ ownerType, ownerId }) =>
+        fromApi(() =>
+          myNotificationMutesGetRecordMuteStatus(ownerType, ownerId),
+        ),
       providesTags: (result, error, target) => [statusTag(target)],
     }),
 
@@ -59,44 +52,24 @@ export const notificationMutesApi = apiSlice.injectEndpoints({
         getNextPageParam: (lastPage) =>
           lastPage.hasNextPage ? lastPage.pageNumber + 1 : undefined,
       },
-      queryFn: async ({ pageParam }) => {
-        try {
-          const data = await myNotificationMutesGetMutedRecords({
+      queryFn: ({ pageParam }) =>
+        fromApi(() =>
+          myNotificationMutesGetMutedRecords({
             page: pageParam,
             pageSize: MutedRecordsPageSize,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: [QueryTags.MyMutes],
     }),
 
     getReasonMutes: builder.query<ReasonMuteDto[], void>({
-      queryFn: async () => {
-        try {
-          const data = await myNotificationMutesGetReasonMutes()
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: () => fromApi(() => myNotificationMutesGetReasonMutes()),
       providesTags: [QueryTags.MyMutes],
     }),
 
     muteRecord: builder.mutation<MuteRecordResponse, MuteTarget>({
-      queryFn: async ({ ownerType, ownerId }) => {
-        try {
-          const data = await myNotificationMutesMuteRecord(ownerType, ownerId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ ownerType, ownerId }) =>
+        fromApi(() => myNotificationMutesMuteRecord(ownerType, ownerId)),
       // Show the new state as soon as the request starts, so a second click
       // acts on what the person sees. Rolled back on failure.
       onQueryStarted: async (target, { dispatch, queryFulfilled }) => {
@@ -117,26 +90,19 @@ export const notificationMutesApi = apiSlice.injectEndpoints({
       },
       // Muting also marks the record's notifications read, so the list and the
       // count change with it.
-      invalidatesTags: (result, error, target) => [
+      invalidatesTags: unlessRefused((result, target) => [
         statusTag(target),
         QueryTags.MyMutes,
         QueryTags.MyFollows,
         QueryTags.FollowedRecord,
         QueryTags.MyNotifications,
         QueryTags.UnreadNotificationCount,
-      ],
+      ]),
     }),
 
     unmuteRecord: builder.mutation<null, MuteTarget>({
-      queryFn: async ({ ownerType, ownerId }) => {
-        try {
-          await myNotificationMutesUnmuteRecord(ownerType, ownerId)
-          return { data: null }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: ({ ownerType, ownerId }) =>
+        fromApi(() => myNotificationMutesUnmuteRecord(ownerType, ownerId)),
       onQueryStarted: async (target, { dispatch, queryFulfilled }) => {
         const patch = dispatch(
           notificationMutesApi.util.updateQueryData(
@@ -154,24 +120,16 @@ export const notificationMutesApi = apiSlice.injectEndpoints({
           patch.undo()
         }
       },
-      invalidatesTags: (result, error, target) => [
+      invalidatesTags: unlessRefused((result, target) => [
         statusTag(target),
         QueryTags.MyMutes,
         QueryTags.MyFollows,
         QueryTags.FollowedRecord,
-      ],
+      ]),
     }),
 
     muteReason: builder.mutation<null, NotificationReason>({
-      queryFn: async (reason) => {
-        try {
-          await myNotificationMutesMuteReason(reason)
-          return { data: null }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (reason) => fromApi(() => myNotificationMutesMuteReason(reason)),
       // Flips the reason's switch as soon as the request starts, so it does not
       // snap back while the list refetches. Rolled back on failure.
       onQueryStarted: async (reason, { dispatch, queryFulfilled }) => {
@@ -191,19 +149,12 @@ export const notificationMutesApi = apiSlice.injectEndpoints({
           patch.undo()
         }
       },
-      invalidatesTags: [QueryTags.MyMutes],
+      invalidatesTags: unlessRefused([QueryTags.MyMutes]),
     }),
 
     unmuteReason: builder.mutation<null, NotificationReason>({
-      queryFn: async (reason) => {
-        try {
-          await myNotificationMutesUnmuteReason(reason)
-          return { data: null }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (reason) =>
+        fromApi(() => myNotificationMutesUnmuteReason(reason)),
       onQueryStarted: async (reason, { dispatch, queryFulfilled }) => {
         const patch = dispatch(
           notificationMutesApi.util.updateQueryData(
@@ -224,7 +175,7 @@ export const notificationMutesApi = apiSlice.injectEndpoints({
           patch.undo()
         }
       },
-      invalidatesTags: [QueryTags.MyMutes],
+      invalidatesTags: unlessRefused([QueryTags.MyMutes]),
     }),
   }),
 })

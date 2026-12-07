@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { configureStore } from '@reduxjs/toolkit'
 import { waitFor } from '@testing-library/react'
+import { refused } from '@/src/services/api-response-error-test-utils'
 import { apiSlice } from '../apiSlice'
 import { followsApi, FollowTarget } from './follows-api'
 
@@ -144,4 +145,32 @@ describe('followsApi', () => {
     await waitFor(() => expect(getFollowedRecord).toHaveBeenCalledTimes(2))
     detail.unsubscribe()
   })
+
+  it.each([400, 403, 422])(
+    'reloads nothing when a follow is refused with a %i, and hands the error on',
+    async (status) => {
+      // Arrange
+      const consoleError = vi.spyOn(console, 'error')
+      getFollowedRecord.mockResolvedValue({ record: { name: 'Apollo' } })
+      const error = refused({ status, detail: 'No.' })
+      follow.mockRejectedValue(error)
+      const store = createStore()
+      const detail = store.dispatch(
+        followsApi.endpoints.getFollowedRecord.initiate(target),
+      )
+      await detail
+
+      // Act
+      const result = await store.dispatch(
+        followsApi.endpoints.follow.initiate(target),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      // Assert
+      expect(result).toEqual({ error })
+      expect(getFollowedRecord).toHaveBeenCalledTimes(1)
+      expect(consoleError).not.toHaveBeenCalled()
+      detail.unsubscribe()
+    },
+  )
 })

@@ -1,3 +1,4 @@
+import { refused } from '@/src/services/api-response-error-test-utils'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { NotificationDto } from '@/src/services/api/wayd.schemas'
 import {
@@ -186,6 +187,39 @@ describe('NotificationPanel', () => {
 
     // Assert
     expect(screen.getByRole('button', { name: 'Mark all read' })).toBeDisabled()
+  })
+
+  it('offers Retry when the list fails to load, and keeps it up while it runs', () => {
+    // Arrange
+    const refetch = vi.fn()
+    const failed = {
+      data: undefined,
+      error: refused({ status: 500 }),
+      isLoading: false,
+      isFetching: false,
+      refetch,
+    }
+    mockUseList.mockReturnValue(failed)
+    mockUseCount.mockReturnValue({ data: { count: 0, isCapped: false } })
+    const { rerender } = render(<NotificationPanel onClose={vi.fn()} />)
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    mockUseList.mockReturnValue({
+      ...failed,
+      isLoading: true,
+      isFetching: true,
+    })
+    rerender(<NotificationPanel onClose={vi.fn()} />)
+
+    // Assert
+    expect(refetch).toHaveBeenCalledTimes(1)
+    expect(
+      screen.getByText('Could not load your notifications.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Retry/ })).toHaveClass(
+      'ant-btn-loading',
+    )
   })
 
   it('links to the page and closes when it is followed', () => {

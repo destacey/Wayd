@@ -12,6 +12,7 @@ import {
   useGetUnreadNotificationCountQuery,
   useMarkAllNotificationsReadMutation,
 } from '@/src/store/features/common/notifications-api'
+import { loadFailed } from '@/src/components/common'
 import { useLocalStorageState } from '@/src/hooks'
 import styles from './notification-bell.module.css'
 
@@ -112,7 +113,8 @@ const NotificationPanel = ({ onClose, inDrawer }: NotificationPanelProps) => {
         <NotificationList
           notifications={notifications}
           isLoading={list.isLoading}
-          isError={list.isError}
+          isError={!list.data && loadFailed(list)}
+          retry={{ onRetry: () => list.refetch(), isRetrying: list.isFetching }}
           emptyMessage={
             view === 'unread' ? NothingUnreadMessage : NoNotificationsMessage
           }

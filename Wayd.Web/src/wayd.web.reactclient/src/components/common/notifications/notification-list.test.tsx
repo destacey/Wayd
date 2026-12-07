@@ -5,6 +5,7 @@ import {
   NotificationEvent,
   NotificationReason,
 } from '@/src/services/api/wayd.schemas'
+import { refused } from '@/src/services/api-response-error-test-utils'
 import NotificationList, { NoNotificationsMessage } from './notification-list'
 import {
   buildNotification,
@@ -14,30 +15,75 @@ import {
 import type { Instant } from '@/src/utils/instant'
 
 const mockMarkRecordRead = vi.fn()
-vi.mock('@/src/store/features/common/notifications-api', () => ({
-  useMarkRecordNotificationsReadMutation: () => [mockMarkRecordRead, {}],
-}))
+// Marking read is the boundary; no request leaves the test.
+vi.mock(
+  import('@/src/store/features/common/notifications-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMarkRecordNotificationsReadMutation: () => [mockMarkRecordRead, {}],
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/common/notifications-api'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/common/notifications-api')
+    >),
+  }),
+)
 
 const mockMuteRecord = vi.fn()
 const mockMuting: { current: object } = { current: {} }
 const mockUnmuteRecord = vi.fn()
-vi.mock('@/src/store/features/common/notification-mutes-api', () => ({
-  useMuteRecordMutation: () => [mockMuteRecord, mockMuting.current],
-  useUnmuteRecordMutation: () => [mockUnmuteRecord, {}],
-}))
+// Muting is the boundary; no request leaves the test.
+vi.mock(
+  import('@/src/store/features/common/notification-mutes-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMuteRecordMutation: () => [mockMuteRecord, mockMuting.current],
+      useUnmuteRecordMutation: () => [mockUnmuteRecord, {}],
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/common/notification-mutes-api'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/common/notification-mutes-api')
+    >),
+  }),
+)
 
 const mockMessageSuccess = vi.fn()
 const mockMessageInfo = vi.fn()
 const mockMessageError = vi.fn()
 const mockMessageDestroy = vi.fn()
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({
-    success: mockMessageSuccess,
-    info: mockMessageInfo,
-    error: mockMessageError,
-    destroy: mockMessageDestroy,
+// The toasts are what the person is told, so the test reads them.
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMessage: () => ({
+        success: mockMessageSuccess,
+        info: mockMessageInfo,
+        error: mockMessageError,
+        destroy: mockMessageDestroy,
+      }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/components/contexts/messaging'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/components/contexts/messaging')
+    >),
   }),
-}))
+)
+
+const resolves = (data: unknown) => ({ unwrap: () => Promise.resolve(data) })
+const rejects = (error: unknown) => ({ unwrap: () => Promise.reject(error) })
 
 const renderList = (
   notifications: NotificationDto[],
@@ -126,6 +172,38 @@ describe('NotificationList', () => {
     // Assert
     expect(container.querySelector('.ant-spin')).not.toBeNull()
     expect(screen.queryByText(NoNotificationsMessage)).toBeNull()
+  })
+
+  it('offers Retry on a failed load, spinning while it runs', () => {
+    // Arrange
+    const onRetry = vi.fn()
+    const { rerender } = render(
+      <NotificationList
+        notifications={[]}
+        isLoading={false}
+        isError
+        retry={{ onRetry, isRetrying: false }}
+        emptyMessage={NoNotificationsMessage}
+      />,
+    )
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    rerender(
+      <NotificationList
+        notifications={[]}
+        isLoading={false}
+        isError
+        retry={{ onRetry, isRetrying: true }}
+        emptyMessage={NoNotificationsMessage}
+      />,
+    )
+
+    // Assert
+    expect(onRetry).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: /Retry/ })).toHaveClass(
+      'ant-btn-loading',
+    )
   })
 
   it('reports a failed load, not the empty state', () => {
@@ -225,8 +303,8 @@ describe('NotificationList', () => {
 
   it('mutes an entry without opening it, and undoes the mute on request', async () => {
     // Arrange
-    mockMuteRecord.mockResolvedValue({ data: { wasAlreadyMuted: false } })
-    mockUnmuteRecord.mockResolvedValue({ data: null })
+    mockMuteRecord.mockReturnValue(resolves({ wasAlreadyMuted: false }))
+    mockUnmuteRecord.mockReturnValue(resolves(null))
     const onNavigate = vi.fn()
     renderList([buildNotification()], { onNavigate })
 
@@ -255,7 +333,7 @@ describe('NotificationList', () => {
 
   it('keeps the confirmation until dismissed, with focus on Undo, and returns focus on Dismiss', async () => {
     // Arrange
-    mockMuteRecord.mockResolvedValue({ data: { wasAlreadyMuted: false } })
+    mockMuteRecord.mockReturnValue(resolves({ wasAlreadyMuted: false }))
     renderList([buildNotification()])
     const muteButton = screen.getByRole('button', { name: 'Mute Apollo' })
     muteButton.focus()
@@ -311,7 +389,7 @@ describe('NotificationList', () => {
 
   it('offers no undo when the record was already muted', async () => {
     // Arrange
-    mockMuteRecord.mockResolvedValue({ data: { wasAlreadyMuted: true } })
+    mockMuteRecord.mockReturnValue(resolves({ wasAlreadyMuted: true }))
     renderList([buildReadNotification()])
 
     // Act
@@ -325,21 +403,56 @@ describe('NotificationList', () => {
     expect(mockUnmuteRecord).not.toHaveBeenCalled()
   })
 
-  it('reports a mute that failed, with nothing to undo', async () => {
-    // Arrange
-    mockMuteRecord.mockResolvedValue({
-      error: { status: 500, detail: 'The server is down.' },
-    })
-    renderList([buildNotification()])
+  it.each([
+    [
+      'a 400 shows its detail',
+      refused({ status: 400, detail: 'Apollo cannot be muted.' }),
+      'Apollo cannot be muted.',
+    ],
+    [
+      'a 500 shows the fallback',
+      refused({ status: 500, detail: 'The server is down.' }),
+      'Could not mute Apollo.',
+    ],
+  ])(
+    'reports a mute that failed, with nothing to undo: %s',
+    async (_, error, shown) => {
+      // Arrange
+      mockMuteRecord.mockReturnValue(rejects(error))
+      renderList([buildNotification()])
 
-    // Act
+      // Act
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Mute Apollo' }))
+      })
+
+      // Assert
+      expect(mockMessageError).toHaveBeenCalledWith(shown)
+      expect(mockMessageError).toHaveBeenCalledTimes(1)
+      expect(mockMessageSuccess).not.toHaveBeenCalled()
+    },
+  )
+
+  it('reports an undo that failed', async () => {
+    // Arrange
+    mockMuteRecord.mockReturnValue(resolves({ wasAlreadyMuted: false }))
+    mockUnmuteRecord.mockReturnValue(
+      rejects(refused({ status: 500, detail: 'NullReferenceException' })),
+    )
+    renderList([buildNotification()])
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Mute Apollo' }))
     })
+    render(mockMessageSuccess.mock.calls[0][0].content)
+
+    // Act
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    })
 
     // Assert
-    expect(mockMessageError).toHaveBeenCalledWith('The server is down.')
-    expect(mockMessageSuccess).not.toHaveBeenCalled()
+    expect(mockMessageError).toHaveBeenCalledWith('Could not unmute Apollo.')
+    expect(mockMessageError).toHaveBeenCalledTimes(1)
   })
 
   it('offers mute on a read entry too', () => {

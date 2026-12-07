@@ -15,6 +15,7 @@ import {
   textEditor,
 } from '../wayd-grid-core/cell-editing/editors'
 import { asCalendarDate, type CalendarDate } from '@/src/utils/calendar-date'
+import { refused } from '@/src/services/api-response-error-test-utils'
 
 interface Item {
   id: string
@@ -491,7 +492,9 @@ describe('WaydGrid cell editing', () => {
 
     it("keeps the user's value, marks the cell and focuses it", async () => {
       // Arrange
-      renderEditable({ onCommit: rejectWith({ status: 500, detail: 'Boom.' }) })
+      renderEditable({
+        onCommit: rejectWith(refused({ status: 400, detail: 'Boom.' })),
+      })
       editName(0, 'Alpha 2')
 
       // Act
@@ -508,7 +511,9 @@ describe('WaydGrid cell editing', () => {
 
     it('shows and announces the message, outside the cell text', async () => {
       // Arrange
-      renderEditable({ onCommit: rejectWith({ status: 500, detail: 'Boom.' }) })
+      renderEditable({
+        onCommit: rejectWith(refused({ status: 400, detail: 'Boom.' })),
+      })
       editName(0, 'Alpha 2')
 
       // Act
@@ -526,7 +531,9 @@ describe('WaydGrid cell editing', () => {
 
     it('marks the reopened editor invalid with its message', async () => {
       // Arrange
-      renderEditable({ onCommit: rejectWith({ status: 500, detail: 'Boom.' }) })
+      renderEditable({
+        onCommit: rejectWith(refused({ status: 400, detail: 'Boom.' })),
+      })
       editName(0, 'Alpha 2')
       press('Enter')
       await flush()
@@ -542,7 +549,9 @@ describe('WaydGrid cell editing', () => {
 
     it('reopens a failed cell on the value the user typed', async () => {
       // Arrange
-      renderEditable({ onCommit: rejectWith({ status: 500, detail: 'Boom.' }) })
+      renderEditable({
+        onCommit: rejectWith(refused({ status: 400, detail: 'Boom.' })),
+      })
       editName(0, 'Alpha 2')
       press('Enter')
       await flush()
@@ -559,10 +568,12 @@ describe('WaydGrid cell editing', () => {
     it('places server validation errors on cells by column label', async () => {
       // Arrange
       renderEditable({
-        onCommit: rejectWith({
-          status: 422,
-          errors: { Name: ['Name is too long.'], OwnerId: ['Owner left.'] },
-        }),
+        onCommit: rejectWith(
+          refused({
+            status: 422,
+            errors: { Name: ['Name is too long.'], OwnerId: ['Owner left.'] },
+          }),
+        ),
       })
       editName(0, 'Alpha 2')
 
@@ -584,7 +595,7 @@ describe('WaydGrid cell editing', () => {
       renderEditable({
         onCommit: rejectWith({
           status: 422,
-          data: { status: 422, errors: { OwnerId: ['Owner left.'] } },
+          data: refused({ status: 422, errors: { OwnerId: ['Owner left.'] } }),
         }),
       })
       editName(0, 'Alpha 2')
@@ -603,10 +614,12 @@ describe('WaydGrid cell editing', () => {
       // Arrange
       renderEditable({
         fieldToColumn: { assigneeId: 'owner' },
-        onCommit: rejectWith({
-          status: 422,
-          errors: { AssigneeId: ['Not a member.'] },
-        }),
+        onCommit: rejectWith(
+          refused({
+            status: 422,
+            errors: { AssigneeId: ['Not a member.'] },
+          }),
+        ),
       })
       editName(0, 'Alpha 2')
 
@@ -620,9 +633,30 @@ describe('WaydGrid cell editing', () => {
       )
     })
 
+    it('keeps a server fault out of the message', async () => {
+      // Arrange
+      renderEditable({
+        onCommit: rejectWith(
+          refused({ status: 500, detail: 'NullReferenceException' }),
+        ),
+      })
+      editName(0, 'Alpha 2')
+
+      // Act
+      press('Enter')
+      await flush()
+
+      // Assert
+      expect(cellAt(0, 'name')).toHaveAccessibleDescription(
+        'Name: The change could not be saved.',
+      )
+    })
+
     it('discards a failed change with Escape', async () => {
       // Arrange
-      renderEditable({ onCommit: rejectWith({ status: 500, detail: 'Boom.' }) })
+      renderEditable({
+        onCommit: rejectWith(refused({ status: 400, detail: 'Boom.' })),
+      })
       editName(0, 'Alpha 2')
       press('Enter')
       await flush()
@@ -703,7 +737,7 @@ describe('WaydGrid cell editing', () => {
       const onCommit = vi
         .fn()
         .mockImplementationOnce(() =>
-          Promise.reject({ status: 500, detail: 'x' }),
+          Promise.reject(refused({ status: 500, detail: 'x' })),
         )
       const { rerender } = renderEditable({ onCommit })
       editName(1, 'Beta failed')
@@ -741,7 +775,9 @@ describe('WaydGrid cell editing', () => {
       press('Escape')
       press('ArrowDown')
       const movedTo = document.activeElement
-      await act(async () => failure.reject({ status: 500, detail: 'Down.' }))
+      await act(async () =>
+        failure.reject(refused({ status: 400, detail: 'Down.' })),
+      )
 
       // Assert
       expect(movedTo).toBe(cellAt(1, 'note'))
@@ -1267,7 +1303,7 @@ describe('WaydGrid cell editing', () => {
       // Arrange
       const onCreate = vi
         .fn()
-        .mockImplementationOnce(() => Promise.reject({ status: 500 }))
+        .mockImplementationOnce(() => Promise.reject(refused({ status: 500 })))
         .mockImplementation(() => Promise.resolve('new-1'))
       render(<DraftHarness onCreate={onCreate} />)
       const draftRow = addDraft()
@@ -1414,7 +1450,7 @@ describe('WaydGrid cell editing', () => {
       // Arrange
       const onCreate = vi
         .fn()
-        .mockImplementationOnce(() => Promise.reject({ status: 500 }))
+        .mockImplementationOnce(() => Promise.reject(refused({ status: 500 })))
         .mockImplementation(() => Promise.resolve('new-1'))
       render(<DraftHarness onCreate={onCreate} />)
       const draftRow = addDraft()
@@ -1907,7 +1943,7 @@ describe('WaydGrid cell editing', () => {
       const onCommit = vi
         .fn()
         .mockImplementationOnce(() =>
-          Promise.reject({ status: 500, detail: 'Boom.' }),
+          Promise.reject(refused({ status: 400, detail: 'Boom.' })),
         )
         .mockImplementation(() => Promise.resolve())
       renderEditable({ ref, onCommit })
@@ -1937,7 +1973,7 @@ describe('WaydGrid cell editing', () => {
       const onCommit = vi
         .fn()
         .mockImplementationOnce(() =>
-          Promise.reject({ status: 500, detail: 'Boom.' }),
+          Promise.reject(refused({ status: 400, detail: 'Boom.' })),
         )
         .mockImplementation(() => Promise.resolve())
       renderEditable({ ref, onCommit })
@@ -2027,7 +2063,7 @@ describe('WaydGrid cell editing', () => {
       const onCommit = vi
         .fn()
         .mockImplementationOnce(() =>
-          Promise.reject({ status: 500, detail: 'Boom.' }),
+          Promise.reject(refused({ status: 400, detail: 'Boom.' })),
         )
         .mockImplementation(() => Promise.resolve())
       renderEditable({ ref, onCommit })
@@ -2064,7 +2100,9 @@ describe('WaydGrid cell editing', () => {
             columns={editableColumns}
             includeIdColumn={false}
             onCommit={vi.fn(() =>
-              Promise.reject({ status: 422, errors: { End: ['Too late.'] } }),
+              Promise.reject(
+                refused({ status: 422, errors: { End: ['Too late.'] } }),
+              ),
             )}
           />
         </MessageProvider>,

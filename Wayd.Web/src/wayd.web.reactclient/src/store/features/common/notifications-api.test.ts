@@ -1,4 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit'
+import { refused } from '@/src/services/api-response-error-test-utils'
 import { apiSlice } from '../apiSlice'
 import {
   buildNotification,
@@ -100,6 +101,28 @@ describe('notificationsApi', () => {
     expect(getNotifications).toHaveBeenCalledTimes(1)
     expect(getUnreadCount).toHaveBeenCalledTimes(1)
   })
+
+  it.each([400, 403, 422])(
+    'refetches nothing when marking read is refused with a %i',
+    async (status) => {
+      // Arrange
+      const store = await loadedStore()
+      markRecordRead.mockRejectedValue(refused({ status }))
+
+      // Act
+      await store.dispatch(
+        notificationsApi.endpoints.markRecordNotificationsRead.initiate({
+          ownerType: 'ppm.project',
+          ownerId: 'p-1',
+        }),
+      )
+      await waitForCalls()
+
+      // Assert
+      expect(getNotifications).not.toHaveBeenCalled()
+      expect(getUnreadCount).not.toHaveBeenCalled()
+    },
+  )
 
   it('refetches the list and the count after everything is marked read', async () => {
     // Arrange

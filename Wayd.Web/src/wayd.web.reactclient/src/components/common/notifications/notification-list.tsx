@@ -8,7 +8,7 @@ import { recordHref } from '../record/record-href'
 import { recordId, typeLabel } from '../record/record-identity'
 import { useMessage } from '@/src/components/contexts/messaging'
 import { formatTimeAgo } from '@/src/utils/time-ago'
-import { toApiError } from '@/src/utils/problem-details'
+import { apiErrorMessage } from '@/src/utils/problem-details'
 import { NotificationDto } from '@/src/services/api/wayd.schemas'
 import { useMarkRecordNotificationsReadMutation } from '@/src/store/features/common/notifications-api'
 import {
@@ -134,7 +134,10 @@ const NotificationEntry = ({
 export interface NotificationListProps {
   notifications: NotificationDto[]
   isLoading: boolean
+  /** The list failed to load and has nothing to show. */
   isError: boolean
+  /** Offers Retry on a failed load; leave out where the caller retries for the list. */
+  retry?: { onRetry: () => void; isRetrying: boolean }
   /** Shown when the list is empty. */
   emptyMessage: string
   /** Called after an entry's link is followed, such as to close a panel. */
@@ -154,6 +157,7 @@ const NotificationList = ({
   notifications,
   isLoading,
   isError,
+  retry,
   emptyMessage,
   onNavigate,
   footer,
@@ -177,16 +181,16 @@ const NotificationList = ({
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null
-    const response = await muteRecord(target)
-    if ('error' in response) {
-      messageApi.error(
-        toApiError(response.error).detail ?? `Could not mute ${record.name}.`,
-      )
+    let wasAlreadyMuted: boolean
+    try {
+      ;({ wasAlreadyMuted } = await muteRecord(target).unwrap())
+    } catch (error) {
+      messageApi.error(apiErrorMessage(error, `Could not mute ${record.name}.`))
       return
     }
 
     // An undo must never unmute a mute this click did not make.
-    if (response.data.wasAlreadyMuted) {
+    if (wasAlreadyMuted) {
       messageApi.info(`${record.name} is already muted.`)
       return
     }
@@ -198,10 +202,11 @@ const NotificationList = ({
     }
     const undo = async () => {
       close()
-      const undone = await unmuteRecord(target)
-      if ('error' in undone) {
+      try {
+        await unmuteRecord(target).unwrap()
+      } catch (error) {
         messageApi.error(
-          toApiError(undone.error).detail ?? `Could not unmute ${record.name}.`,
+          apiErrorMessage(error, `Could not unmute ${record.name}.`),
         )
       }
     }
@@ -241,7 +246,21 @@ const NotificationList = ({
   if (isError) {
     return (
       <div className={styles.state}>
-        <Alert type="error" title="Could not load your notifications." />
+        <Alert
+          type="error"
+          title="Could not load your notifications."
+          action={
+            retry && (
+              <Button
+                size="small"
+                loading={retry.isRetrying}
+                onClick={retry.onRetry}
+              >
+                Retry
+              </Button>
+            )
+          }
+        />
       </div>
     )
   }

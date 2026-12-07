@@ -22,6 +22,10 @@ import {
 import { SearchOutlined } from '@ant-design/icons'
 import { useRouter } from 'next/navigation'
 import { useLazyGlobalSearchQuery } from '@/src/store/features/search/search-api'
+// Not the common barrel: it loads every shared component for one alert.
+import LoadFailedAlert, {
+  loadFailed,
+} from '@/src/components/common/load-failed-alert'
 import {
   GlobalSearchCategoryDto,
   GlobalSearchResultDto,
@@ -114,8 +118,10 @@ const GlobalSearchModal: FC<GlobalSearchModalProps> = memo(
     const isKeyboardNavRef = useRef(false)
 
     // App search (backend)
-    const [triggerSearch, { data: appData, isFetching: appFetching }] =
-      useLazyGlobalSearchQuery()
+    const [
+      triggerSearch,
+      { data: appData, isFetching: appFetching, error: appError },
+    ] = useLazyGlobalSearchQuery()
 
     // Docs search (client-side)
     const [docsIndex, setDocsIndex] = useState<DocSearchEntry[]>([])
@@ -141,6 +147,9 @@ const GlobalSearchModal: FC<GlobalSearchModalProps> = memo(
     // Active data based on scope
     const data = scope === 'app' ? appData : docsData
     const isFetching = scope === 'app' ? appFetching : docsFetching
+    // A failed search keeps the last search's results as data, which belong to another term.
+    const searchFailed =
+      scope === 'app' && loadFailed({ error: appError }) && searchTerm.length >= 2
 
     // Debounced search
     useEffect(() => {
@@ -396,13 +405,30 @@ const GlobalSearchModal: FC<GlobalSearchModalProps> = memo(
             }
           />
 
-          {isFetching && !data && (
+          {searchFailed && (
+            <div style={{ padding: '16px' }}>
+              <LoadFailedAlert
+                query={{
+                  error: appError,
+                  isFetching: appFetching,
+                  refetch: () =>
+                    triggerSearch({
+                      query: searchTerm,
+                      maxResultsPerCategory: maxResults,
+                    }),
+                }}
+                title="Search failed."
+              />
+            </div>
+          )}
+
+          {isFetching && !data && !searchFailed && (
             <Flex justify="center" style={{ padding: '32px 16px' }}>
               <Spin size="small" />
             </Flex>
           )}
 
-          {!isFetching && searchTerm.length >= 2 && data && (
+          {!isFetching && !searchFailed && searchTerm.length >= 2 && data && (
             <div className={styles.tabsContainer}>
               {data.categories.length > 1 && (
                 <Tabs

@@ -9,6 +9,7 @@ import {
 import CsvImportForm from './csv-import-form'
 import { importTemplates } from './import-templates.generated'
 import { asInstant } from '@/src/utils/instant'
+import { refused } from '@/src/services/api-response-error-test-utils'
 
 const push = vi.fn()
 const successMessage = vi.fn()
@@ -436,10 +437,12 @@ describe('CsvImportForm', () => {
 
   it('shows every row error of a refused file, so each can be fixed', async () => {
     // Arrange
-    refuseWith({
-      status: 422,
-      errors: { Name: ["'Name' must not be empty. (Row 3)"] },
-    })
+    refuseWith(
+      refused({
+        status: 422,
+        errors: { Name: ["'Name' must not be empty. (Row 3)"] },
+      }),
+    )
     renderForm()
 
     // Act
@@ -454,5 +457,32 @@ describe('CsvImportForm', () => {
         "'Name' must not be empty. (Row 3)",
       ),
     ).toBeInTheDocument()
+  })
+
+  it.each([
+    [
+      'a 400 shows its detail',
+      refused({ status: 400, detail: 'The file has no header row.' }),
+      'The file has no header row.',
+    ],
+    [
+      'a 500 shows the fallback',
+      refused({ status: 500, detail: 'NullReferenceException' }),
+      'The import failed. Check the file and try again.',
+    ],
+  ])('says why a refused file failed: %s', async (_, error, shown) => {
+    // Arrange
+    refuseWith(error)
+    renderForm()
+
+    // Act
+    await importThemesFile()
+
+    // Assert
+    const alert = screen
+      .getByText('The import was rejected')
+      .closest('.ant-alert')
+    expect(within(alert as HTMLElement).getByText(shown)).toBeInTheDocument()
+    expect(screen.queryByText('NullReferenceException')).toBeNull()
   })
 })

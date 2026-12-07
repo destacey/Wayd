@@ -1,6 +1,6 @@
 'use client'
 
-import { Alert, Button, Grid, Spin, Splitter } from 'antd'
+import { Grid, Spin, Splitter } from 'antd'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import {
   CSSProperties,
@@ -10,7 +10,12 @@ import {
   useRef,
   useState,
 } from 'react'
-import { PageTitle, WaydEmpty } from '@/src/components/common'
+import {
+  LoadFailedAlert,
+  loadFailed,
+  PageTitle,
+  WaydEmpty,
+} from '@/src/components/common'
 import {
   recordId,
   typeLabel,
@@ -237,20 +242,11 @@ const FollowingContent = () => {
       )
     }
 
-    if (counts.isError) {
+    if (!counts.data && loadFailed(counts)) {
       return (
-        <Alert
-          type="error"
+        <LoadFailedAlert
+          query={counts}
           title="Could not load what you follow."
-          action={
-            <Button
-              size="small"
-              loading={counts.isFetching}
-              onClick={() => counts.refetch()}
-            >
-              Retry
-            </Button>
-          }
         />
       )
     }
@@ -271,7 +267,8 @@ const FollowingContent = () => {
           records={records}
           totalCount={totalCount}
           isLoading={list.isLoading}
-          isError={list.isError}
+          isError={loadFailed(list)}
+          isRetrying={list.isFetching}
           hasMore={!!list.hasNextPage}
           isLoadingMore={list.isFetchingNextPage}
           onLoadMore={() => list.fetchNextPage()}

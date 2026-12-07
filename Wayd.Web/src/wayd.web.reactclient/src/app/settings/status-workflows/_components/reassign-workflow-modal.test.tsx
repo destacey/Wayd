@@ -17,6 +17,7 @@ const refetchWorkflows = vi.fn()
 const refetchPreview = vi.fn()
 const refetchTarget = vi.fn()
 let workflowsError: unknown
+let workflowsFetching = false
 let previewError: unknown
 let targetError: unknown
 
@@ -77,7 +78,7 @@ vi.mock(
               { id: 'lean', key: 2, name: 'Lean', statusCount: 2 },
             ],
         error: workflowsError,
-        isFetching: false,
+        isFetching: workflowsFetching,
         refetch: refetchWorkflows,
       }),
       usePreviewStatusRemapQuery: (_: unknown, options: { skip: boolean }) => ({
@@ -141,6 +142,7 @@ describe('ReassignWorkflowModal', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     workflowsError = undefined
+    workflowsFetching = false
     previewError = undefined
     targetError = undefined
     mockReassign.mockReturnValue({ unwrap: () => Promise.resolve(4) })
@@ -192,6 +194,23 @@ describe('ReassignWorkflowModal', () => {
     expect(mockError).toHaveBeenCalledTimes(1)
     expect(onFormComplete).not.toHaveBeenCalled()
     expect(screen.getByText('Doing')).toBeInTheDocument()
+  })
+
+  it('keeps the workflows failure up, its Retry spinning, while a retry runs', () => {
+    // Arrange
+    workflowsError = refused({ status: 500 })
+    workflowsFetching = true
+
+    // Act
+    renderModal()
+
+    // Assert
+    expect(
+      screen.getByText('Failed to load the workflows to move to.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Retry/ })).toHaveClass(
+      'ant-btn-loading',
+    )
   })
 
   it('offers Retry instead of an empty list when the workflows fail to load', async () => {

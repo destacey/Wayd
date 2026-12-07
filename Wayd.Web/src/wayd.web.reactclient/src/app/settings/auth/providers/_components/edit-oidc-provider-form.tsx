@@ -145,14 +145,18 @@ const EditOidcProviderForm = ({
         layout="vertical"
         name="edit-oidc-provider-form"
       >
-        {!!providerError && !providerFetching && (
+        {!!providerError && (
           <Alert
             type="error"
             showIcon
             style={{ marginBottom: 16 }}
             title="Failed to load the identity provider."
             action={
-              <Button size="small" onClick={() => refetchProvider()}>
+              <Button
+                size="small"
+                loading={providerFetching}
+                onClick={() => refetchProvider()}
+              >
                 Retry
               </Button>
             }

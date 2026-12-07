@@ -183,13 +183,17 @@ const ReassignWorkflowModal = ({
                 {assignment.workflow.name}
               </Descriptions.Item>
             </Descriptions>
-            {workflowsError !== undefined && !workflowsFetching ? (
+            {workflowsError !== undefined ? (
               <Alert
                 type="error"
                 showIcon
                 title="Failed to load the workflows to move to."
                 action={
-                  <Button size="small" onClick={() => refetchWorkflows()}>
+                  <Button
+                    size="small"
+                    loading={workflowsFetching}
+                    onClick={() => refetchWorkflows()}
+                  >
                     Retry
                   </Button>
                 }

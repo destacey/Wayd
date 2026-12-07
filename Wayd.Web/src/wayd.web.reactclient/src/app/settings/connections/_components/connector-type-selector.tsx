@@ -67,14 +67,18 @@ export const ConnectorTypeSelector: React.FC<ConnectorTypeSelectorProps> = ({
   // Without them no category is marked, which costs nothing to the choice.
   const { data: connections } = useGetConnectionsQuery(true)
 
-  if (connectorsError && !connectorsFetching) {
+  if (connectorsError) {
     return (
       <Alert
         type="error"
         showIcon
         title="Failed to load the connector types."
         action={
-          <Button size="small" onClick={() => refetchConnectors()}>
+          <Button
+            size="small"
+            loading={connectorsFetching}
+            onClick={() => refetchConnectors()}
+          >
             Retry
           </Button>
         }

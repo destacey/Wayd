@@ -45,6 +45,7 @@ const props = (
   totalCount: 2,
   isLoading: false,
   isError: false,
+  isRetrying: false,
   hasMore: false,
   isLoadingMore: false,
   onLoadMore: vi.fn(),
@@ -238,6 +239,28 @@ describe('FollowedRecordsList', () => {
     ).toBeInTheDocument()
     expect(onRetry).toHaveBeenCalledTimes(1)
     expect(onLoadMore).not.toHaveBeenCalled()
+  })
+
+  it('keeps the error up, its Retry spinning, while a retry runs', () => {
+    // Arrange
+    const failedRetrying = props({
+      records: [],
+      totalCount: 0,
+      isError: true,
+      isLoading: true,
+      isRetrying: true,
+    })
+
+    // Act
+    render(<FollowedRecordsList {...failedRetrying} />)
+
+    // Assert
+    expect(
+      screen.getByText('Could not load what you follow.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Retry/ })).toHaveClass(
+      'ant-btn-loading',
+    )
   })
 
   it('reports how many of the total are loaded', () => {

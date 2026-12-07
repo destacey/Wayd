@@ -167,7 +167,7 @@ describe('DeliveryMetricsPage', () => {
 
   it('offers a retry rather than an empty grid when the deployments fail', async () => {
     // Arrange — an empty grid would read as no deployments in the window.
-    mockDeployments = { error: refused({ status: 500 }), isError: true }
+    mockDeployments = { error: refused({ status: 500 }) }
     render(<DeliveryMetricsPage />)
 
     // Act
@@ -179,5 +179,25 @@ describe('DeliveryMetricsPage', () => {
     ).toBeInTheDocument()
     expect(screen.queryByText('Deployments grid')).not.toBeInTheDocument()
     expect(refetchDeployments).toHaveBeenCalled()
+  })
+
+  it('keeps the deployments failure up, its Retry spinning, while a retry runs', () => {
+    // Arrange
+    mockDeployments = {
+      error: refused({ status: 500 }),
+      isLoading: true,
+      isFetching: true,
+    }
+
+    // Act
+    render(<DeliveryMetricsPage />)
+
+    // Assert
+    expect(
+      screen.getByText('The deployments in this window could not be loaded.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Retry/ })).toHaveClass(
+      'ant-btn-loading',
+    )
   })
 })

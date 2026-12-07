@@ -109,6 +109,10 @@ status is. The batch is dated by its newest file, so it sits where that file wou
 Expand it to see the files themselves, each with its own actions. The **Batch** column carries the short
 form of the group id and filters like any other column; a file submitted on its own has none.
 
+If the list can't be loaded, the page shows one message saying so, and refreshing the grid tries again. If a
+run's page can't be loaded it offers **Retry**; once it has loaded, a failed refresh keeps the run on screen.
+A refused upload, resume, retry or stop shows the reason.
+
 Open a run to go to its page, which shows each row's outcome and updates while the run is still going. It
 opens on the **rejected** rows when there are any, since that is usually why you came, and each carries
 the reason it was refused and the line it came from. The rows are one list, in line order, however many the

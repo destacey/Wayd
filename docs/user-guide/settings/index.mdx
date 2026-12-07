@@ -238,7 +238,7 @@ Wayd uses **feature flags** to control the visibility of features across the app
 4. **Product Management** and **Demand Management** each have a switch in their module's header that turns the whole module on or off. While a module is off, its other flags have no effect and their switches are disabled — **Incident Management** works only with **Product Management** on
 5. Search filters the flags by name, key or description; searching for a module's name shows all of its flags
 
-Viewing flags needs `Permissions.FeatureFlags.View`; turning them on and off needs `Permissions.FeatureFlags.Update`. Without it, the switches are read-only.
+Viewing flags needs `Permissions.FeatureFlags.View`; turning them on and off needs `Permissions.FeatureFlags.Update`. Without it, the switches are read-only. If the flags can't be loaded, the page says so and offers **Retry** rather than an empty list.
 
 The flags Wayd defines:
 
@@ -262,6 +262,8 @@ Feature flags gate both backend API endpoints and frontend UI elements. When a f
 ## System Settings
 
 System settings are organization-wide defaults. Until an administrator saves a section, every value in it is the default Wayd ships with. Viewing them requires `Permissions.SystemSettings.View`, and changing them requires `Permissions.SystemSettings.Update`.
+
+If a page's settings can't be loaded, it says so and offers **Retry** in place of the form, so nothing is saved over values you didn't see. A value Wayd refuses is marked on its field with the reason.
 
 ### General
 
@@ -512,7 +514,7 @@ A **Connector** is a configurable integration type that lets a specific external
 - **Activate / Deactivate** — Toggle whether the connection participates in sync runs. A new connection starts active. Inactive connections are excluded from every scheduled and manual sync — the API rejects sync attempts on an inactive connection.
 - **Delete** — Removes the connection. Past sync history rows are preserved by design.
 
-**Activate**, **Deactivate** and **Delete** ask you to confirm first, and a refused action leaves the dialog open with the reason. **Edit** keeps what you have typed if the connection reloads while the dialog is open, and a failed save keeps a secret you typed in its field. A connection test — **Test Configuration** on the form, **Test connection** or **Test Connection** in a connection's actions — and **Refresh Projects** report the reason the outside system gave when it refuses, and a fixed message when something else went wrong. If the connection, its connector types, its People list or its Sync History can't be loaded, the page says so and offers **Retry**.
+**Activate**, **Deactivate** and **Delete** ask you to confirm first, and a refused action leaves the dialog open with the reason. **Edit** keeps what you have typed if the connection reloads while the dialog is open, and a failed save keeps a secret you typed in its field. A connection test — **Test Configuration** on the form, **Test connection** or **Test Connection** in a connection's actions — and **Refresh Projects** report the reason the outside system gave when it refuses, and a fixed message when something else went wrong. If the connection, its connector types, its People list or its Sync History can't be loaded, the page says so and offers **Retry**. When the connection reloads and that fails, the page keeps what it last showed, with a banner saying it may be out of date and a **Retry**; **Edit** is withdrawn until the connection loads again. A Sync History refresh that fails likewise keeps the runs already listed.
 
 **Sections of a connection's page:** **Overview** (its settings, with secrets masked), then what its connector adds — **Projects** and **People** for Azure DevOps — then **Sync History** for a connector that syncs, and **Activity**.
 
@@ -672,6 +674,8 @@ Tick the jobs — or the header checkbox for every job shown — and use **Reque
 - **Notification Retention Sweep** — Deletes notifications about changes more than 90 days old, read or not; the activity log keeps what happened. Scheduled nightly by default as `notification-retention-sweep`; the schedule can be changed, and a deleted one is restored the next time the server starts. See [Following](../following.mdx#notifications).
 - **Employee Access End** — Deactivates every employee owned by Wayd whose access end date has passed in the system time zone, then brings every linked user in step with its employee: users of the employees it deactivated lose access, and the user of an employee reactivated by extending its access gets it back. Employees a people sync manages are left to it. Scheduled hourly by default as `employee-access-end`, so access ends within the hour of midnight in any time zone; the schedule can be changed, and a deleted one is restored the next time the server starts. See [Synced and Wayd-owned employees](../organizations/index.mdx#synced-and-wayd-owned-employees).
 
+**If something can't be loaded**, the page says so. When the summary strip has nothing to show it offers **Retry**; once it has loaded, a failed refresh keeps the last figures. A tab whose list can't be loaded shows one message, not one per refresh, and its refresh tries again; a job's detail panel offers **Retry**. A refused run, requeue, delete or schedule shows the reason.
+
 **Create Recurring Job**, in the **Actions** menu, schedules a job with a cron expression. It offers only the job types that can run on a schedule — the cross-domain replication syncs (Projects, Teams, Iterations, Strategic Themes) are driven by the changes that trigger them, so they are available to run on demand but not to schedule. No sync is scheduled out of the box: to sync connections on a timetable, create a recurring **Work** or **People** sync job here.
 
 ### Permissions
@@ -704,6 +708,8 @@ From a message's row menu:
 
 - **Replay** queues the message to be processed again. It returns to the incoming queue on the next pass, so it can take a moment to leave the list. Replay once the cause of the failure is fixed.
 - **Discard** permanently deletes the message, after confirmation. Whatever it would have done is never done.
+
+If the counts or the dead letters can't be loaded, the page shows one message saying so and the grid's refresh tries again; a message's details offer **Retry**.
 
 | To do this | You need |
 |---|---|

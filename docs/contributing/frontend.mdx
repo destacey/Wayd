@@ -87,9 +87,6 @@ Never add a `console.error` around a call. A call returning `Promise<void>` reso
 that timed out may have been committed, a 404 or 409 means the record changed under the user, and a 5xx says
 nothing about what was saved. Use it for `invalidatesTags` only, never `providesTags`.
 
-Most slices still wrap each call in its own `try`/`catch`; they move to these helpers one area at a time
-([#1629](https://github.com/destacey/Wayd/issues/1629)). Write new endpoints with the helpers.
-
 [Orval](https://orval.dev) generates the client from the API's OpenAPI document (`orval.config.ts`). Each
 controller tag is a file (`projects.ts`, `project-deliverables.ts`) and every model is in `wayd.schemas.ts`.
 There is no barrel: import from the tag file, so a page compiles only the endpoints it uses. A function is
@@ -120,9 +117,40 @@ The sign-in, refresh, setup and provider endpoints send no token, and logout sen
 `orval.config.ts` names them under `operations`, with the `anonymousApiFetch` or `logoutApiFetch` mutator. A
 new endpoint called without a session needs an entry there, or its 401 (a wrong password, say) triggers a refresh and a redirect to the sign-in page instead of reaching the caller.
 
-A slice returns what was thrown as its `error`. A few older slices still wrap it with `toHttpError(error)`
-(`src/store/features/http-error.ts`) as `{ status, data }`; `toApiResponseError` reads either shape, and new
-code never wraps.
+A slice returns what was thrown as its `error`, unwrapped: the `ApiResponseError`, or the network failure.
+Read it with `toApiResponseError`, which returns the `ApiResponseError` and `undefined` for anything else.
+Never wrap it in another shape (`{ status, data }`); nothing reads one.
+
+### Failed loads
+
+**A failed load never shows an empty state.** "No items" after a failure tells the person there is nothing
+there. Show `LoadFailedAlert` (`src/components/common/load-failed-alert.tsx`) with a Retry that refetches
+instead, and order a component's states as: the 404 (where a missing record has its own page), then the
+failure, then the skeleton, then the content.
+
+Check the failure before the loading state, with `loadFailed(query)`, and only when there is no data:
+
+```tsx
+const widgetsQuery = useGetWidgetsQuery()
+const widgets = widgetsQuery.data
+
+if (!widgets && loadFailed(widgetsQuery)) {
+  return (
+    <LoadFailedAlert query={widgetsQuery} title="Failed to load the widgets." />
+  )
+}
+if (widgetsQuery.isLoading) return <Skeleton active />
+```
+
+While a retry runs, RTK Query sets `isError` false and, with no data, `isLoading` true again, but keeps
+`error` until the refetch settles. `loadFailed` reads `error`, so the alert stays up with its Retry spinning
+instead of giving way to a skeleton. The `!widgets` gate keeps what is already shown when a background
+refetch or a poll fails; where that leaves stale data on screen, say so with a banner rather than withdrawing
+it. Testing the spin, query by `{ name: /Retry/ }`: a loading antd button's accessible name is
+"loading Retry", so `{ name: 'Retry' }` finds nothing and an absence check passes for the wrong reason.
+
+A grid page whose own refresh is the retry raises a toast instead, with `useLoadFailureToast(error,
+fallback)` (`src/hooks`): one toast when the list starts failing, not one per failed poll.
 
 ### Dates and instants
 
@@ -198,8 +226,8 @@ const { form, handleOk } = useModalForm<FormValues>({
 
 `useModalForm` marks a 422's fields and shows `Correct the validation error(s) to continue.`. A 422 that
 names none of the form's fields — a property taken from the route, say — shows its own messages instead,
-so the person is never asked to correct fields nothing marks. `useConfirmModal`, having no fields, shows a
-422 as its `errorMessage`. Both show the `detail` of a 400 or 409, and neither logs a refused response or a
+so the person is never asked to correct fields nothing marks. `useConfirmModal`, having no fields to mark,
+shows a 422's own messages. Both show the `detail` of a 400 or 409, and neither logs a refused response or a
 network failure, which `apiFetch` already logged.
 
 A `useConfirmModal` whose `onSubmit` makes more than one call throws a `SubmitStepError` for a failed step,

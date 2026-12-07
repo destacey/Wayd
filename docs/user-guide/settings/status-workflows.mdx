@@ -262,7 +262,7 @@ This is the same shape Jira and Azure DevOps use, and for the same reason: the w
 
 A record type can have several workflows — the one in use, a draft being prepared, and any it has retired — so the list's **Assigned** column marks the one actually governing records. **Change workflow**, on that row's actions menu, moves the record type to another workflow and brings every existing record with it. The steps below run in a dialog whose last button is **Reassign**.
 
-This is the only operation in Wayd that rewrites every record of a type at once, so it runs in three reviewed steps.
+This is the only operation in Wayd that rewrites every record of a type at once, so it runs in three reviewed steps. If the workflows to choose from or the status mapping can't be loaded, the dialog says so, offers **Retry**, and waits until they load before letting you continue. A workflow scheme's **Change workflow** does the same with its choices and its preview.
 
 :::note[Intake requests are chosen per desk]
 Each intake desk follows the organization's default Intake Request workflow — the one **Change workflow** acts on here — unless its Desk Admins choose another on the [desk's own Settings](../demand-management/index.mdx#choosing-a-desks-review-workflow). Reassigning the default moves only the requests on desks that follow it; a desk with its own workflow keeps its requests where they are.
@@ -297,6 +297,8 @@ Moving back is another reassignment. The records will carry both moves in their 
 :::
 
 ## Common tasks
+
+A form that Wayd refuses stays open: a value it rejects is marked on its field, and any other refusal shows the reason. If a workflow or workflow scheme can't be loaded, its page says so and offers **Retry**.
 
 ### Creating a workflow
 

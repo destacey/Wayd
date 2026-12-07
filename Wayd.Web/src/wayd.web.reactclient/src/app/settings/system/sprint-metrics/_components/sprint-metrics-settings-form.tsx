@@ -3,7 +3,7 @@
 import { Button, Form, InputNumber, Skeleton } from 'antd'
 import { useEffect, useState } from 'react'
 import { useMessage } from '@/src/components/contexts/messaging'
-import { toFormErrors } from '@/src/utils'
+import { formErrorFeedback } from '@/src/utils'
 import { SprintMetricsSettingsDto } from '@/src/services/api/wayd.schemas'
 import { useUpdateSprintMetricsSettingsMutation } from '@/src/store/features/admin/system-settings-api'
 import {
@@ -47,24 +47,19 @@ const SprintMetricsSettingsForm = ({
 
   const onFinish = async (values: SprintMetricsSettingsFormValues) => {
     try {
-      const response = await updateSprintMetricsSettings({
+      await updateSprintMetricsSettings({
         sprintWindow: values.sprintWindow,
-      })
-      if (response.error) {
-        throw response.error
-      }
+      }).unwrap()
       messageApi.success('Sprint metrics settings saved.')
       setIsDirty(false)
-    } catch (error: any) {
-      if (error?.status === 422 && error.errors) {
-        form.setFields(toFormErrors(error.errors))
-        messageApi.error('Correct the validation error(s) to continue.')
-      } else {
-        messageApi.error(
-          error?.detail ??
-            'An error occurred while saving the sprint metrics settings.',
-        )
-      }
+    } catch (error) {
+      const { fields, message } = formErrorFeedback(
+        error,
+        'An error occurred while saving the sprint metrics settings.',
+        { fieldNames: form.getFieldsError().map((field) => field.name) },
+      )
+      if (fields.length > 0) form.setFields(fields)
+      messageApi.error(message)
     }
   }
 

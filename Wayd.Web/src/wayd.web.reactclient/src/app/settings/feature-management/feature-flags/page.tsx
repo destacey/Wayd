@@ -1,9 +1,10 @@
 'use client'
 
-import { Alert, Empty, Flex, Input, Skeleton } from 'antd'
+import { Empty, Flex, Input, Skeleton } from 'antd'
 import { SearchOutlined } from '@ant-design/icons'
 import { useState } from 'react'
 import PageTitle from '@/src/components/common/page-title'
+import { LoadFailedAlert, loadFailed } from '@/src/components/common'
 import { authorizePage } from '@/src/components/hoc'
 import useAuth from '@/src/components/contexts/auth'
 import { useMessage } from '@/src/components/contexts/messaging'
@@ -14,6 +15,7 @@ import {
   useGetFeatureFlagsQuery,
   useToggleFeatureFlagMutation,
 } from '@/src/store/features/admin/feature-flags-api'
+import { apiErrorMessage } from '@/src/utils'
 import FeatureFlagModuleCard from './_components/feature-flag-module-card'
 import { groupFeatureFlags } from './_components/group-feature-flags'
 
@@ -25,16 +27,18 @@ const FeatureFlagsPage = () => {
   const { hasPermissionClaim } = useAuth()
   const canUpdate = hasPermissionClaim('Permissions.FeatureFlags.Update')
 
-  const {
-    data: flags = [],
-    isLoading: isLoadingFlags,
-    isError: flagsFailed,
-  } = useGetFeatureFlagsQuery()
-  const {
-    data: modules = [],
-    isLoading: isLoadingModules,
-    isError: modulesFailed,
-  } = useGetFeatureFlagModulesQuery()
+  const flagsQuery = useGetFeatureFlagsQuery()
+  const modulesQuery = useGetFeatureFlagModulesQuery()
+  const flags = flagsQuery.data ?? []
+  const modules = modulesQuery.data ?? []
+
+  // One Retry for both loads, refetching whichever failed.
+  const failedQueries = [flagsQuery, modulesQuery].filter(loadFailed)
+  const loads = {
+    error: failedQueries[0]?.error,
+    isFetching: failedQueries.some((query) => query.isFetching),
+    refetch: () => failedQueries.forEach((query) => query.refetch()),
+  }
   const [toggleFeatureFlag] = useToggleFeatureFlagMutation()
 
   const groups = groupFeatureFlags(modules, flags, search)
@@ -45,9 +49,12 @@ const FeatureFlagsPage = () => {
       messageApi.success(
         `${flag.displayName} turned ${isEnabled ? 'on' : 'off'}.`,
       )
-    } catch {
+    } catch (error) {
       messageApi.error(
-        `Could not turn ${flag.displayName} ${isEnabled ? 'on' : 'off'}.`,
+        apiErrorMessage(
+          error,
+          `Could not turn ${flag.displayName} ${isEnabled ? 'on' : 'off'}.`,
+        ),
       )
     }
   }
@@ -69,14 +76,13 @@ const FeatureFlagsPage = () => {
           />
         }
       />
-      {isLoadingFlags || isLoadingModules ? (
-        <Skeleton active />
-      ) : flagsFailed || modulesFailed ? (
-        <Alert
-          type="error"
-          showIcon
-          title="The feature flags could not be loaded. Refresh the page to try again."
+      {loadFailed(loads) ? (
+        <LoadFailedAlert
+          query={loads}
+          title="Failed to load the feature flags."
         />
+      ) : flagsQuery.isLoading || modulesQuery.isLoading ? (
+        <Skeleton active />
       ) : groups.length === 0 ? (
         <Empty
           description={

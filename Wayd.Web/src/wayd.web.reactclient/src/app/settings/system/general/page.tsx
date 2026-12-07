@@ -2,6 +2,7 @@
 
 import { Card, Flex } from 'antd'
 import PageTitle from '@/src/components/common/page-title'
+import { LoadFailedAlert, loadFailed } from '@/src/components/common'
 import { authorizePage } from '@/src/components/hoc'
 import useAuth from '@/src/components/contexts/auth'
 import { useDocumentTitle } from '@/src/hooks'
@@ -25,7 +26,7 @@ const GeneralSettingsPage = () => {
   const { hasPermissionClaim } = useAuth()
   const canUpdate = hasPermissionClaim('Permissions.SystemSettings.Update')
 
-  const { data: settings, isLoading } = useGetGeneralSettingsQuery()
+  const settingsQuery = useGetGeneralSettingsQuery()
 
   const activitiesQuery = useGetGeneralSettingsActivitiesQuery({
     idOrKey: GENERAL_SETTINGS_ACTIVITY_ID,
@@ -48,11 +49,18 @@ const GeneralSettingsPage = () => {
       />
       <Flex vertical gap="middle">
         <Card title="System" size="small">
-          <GeneralSettingsForm
-            settings={settings}
-            isLoading={isLoading}
-            canUpdate={canUpdate}
-          />
+          {loadFailed(settingsQuery) ? (
+            <LoadFailedAlert
+              query={settingsQuery}
+              title="Failed to load the general settings."
+            />
+          ) : (
+            <GeneralSettingsForm
+              settings={settingsQuery.data}
+              isLoading={settingsQuery.isLoading}
+              canUpdate={canUpdate}
+            />
+          )}
         </Card>
         <Card
           title="Activity"

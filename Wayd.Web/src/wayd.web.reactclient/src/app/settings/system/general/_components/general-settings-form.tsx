@@ -3,7 +3,7 @@
 import { App, Button, Form, Skeleton } from 'antd'
 import { useEffect, useState } from 'react'
 import { useMessage } from '@/src/components/contexts/messaging'
-import { toApiError, toFormErrors } from '@/src/utils'
+import { formErrorFeedback } from '@/src/utils'
 import { GeneralSettingsDto } from '@/src/services/api/wayd.schemas'
 import { useUpdateGeneralSettingsMutation } from '@/src/store/features/admin/system-settings-api'
 import { TimeZoneSelect } from '@/src/components/common/scheduling'
@@ -45,25 +45,19 @@ const GeneralSettingsForm = ({
 
   const save = async (values: GeneralSettingsFormValues) => {
     try {
-      const response = await updateGeneralSettings({
+      await updateGeneralSettings({
         timeZone: values.timeZone,
-      })
-      if (response.error) {
-        throw response.error
-      }
+      }).unwrap()
       messageApi.success('General settings saved.')
       setIsDirty(false)
     } catch (error) {
-      const apiError = toApiError(error)
-      if (apiError.status === 422 && apiError.errors) {
-        form.setFields(toFormErrors(apiError.errors))
-        messageApi.error('Correct the validation error(s) to continue.')
-      } else {
-        messageApi.error(
-          apiError.detail ??
-            'An error occurred while saving the general settings.',
-        )
-      }
+      const { fields, message } = formErrorFeedback(
+        error,
+        'An error occurred while saving the general settings.',
+        { fieldNames: form.getFieldsError().map((field) => field.name) },
+      )
+      if (fields.length > 0) form.setFields(fields)
+      messageApi.error(message)
     }
   }
 

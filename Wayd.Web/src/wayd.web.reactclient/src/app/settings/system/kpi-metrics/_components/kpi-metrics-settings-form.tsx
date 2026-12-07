@@ -3,7 +3,7 @@
 import { Button, Form, InputNumber, Skeleton } from 'antd'
 import { useEffect, useState } from 'react'
 import { useMessage } from '@/src/components/contexts/messaging'
-import { toFormErrors } from '@/src/utils'
+import { formErrorFeedback } from '@/src/utils'
 import { KpiMetricsSettingsDto } from '@/src/services/api/wayd.schemas'
 import { useUpdateKpiMetricsSettingsMutation } from '@/src/store/features/admin/system-settings-api'
 
@@ -47,24 +47,19 @@ const KpiMetricsSettingsForm = ({
 
   const onFinish = async (values: KpiMetricsSettingsFormValues) => {
     try {
-      const response = await updateKpiMetricsSettings({
+      await updateKpiMetricsSettings({
         settleDays: values.settleDays,
-      })
-      if (response.error) {
-        throw response.error
-      }
+      }).unwrap()
       messageApi.success('KPI metrics settings saved.')
       setIsDirty(false)
-    } catch (error: any) {
-      if (error?.status === 422 && error.errors) {
-        form.setFields(toFormErrors(error.errors))
-        messageApi.error('Correct the validation error(s) to continue.')
-      } else {
-        messageApi.error(
-          error?.detail ??
-            'An error occurred while saving the KPI metrics settings.',
-        )
-      }
+    } catch (error) {
+      const { fields, message } = formErrorFeedback(
+        error,
+        'An error occurred while saving the KPI metrics settings.',
+        { fieldNames: form.getFieldsError().map((field) => field.name) },
+      )
+      if (fields.length > 0) form.setFields(fields)
+      messageApi.error(message)
     }
   }
 

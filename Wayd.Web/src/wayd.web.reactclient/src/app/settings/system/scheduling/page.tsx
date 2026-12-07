@@ -2,6 +2,7 @@
 
 import { Card, Flex } from 'antd'
 import PageTitle from '@/src/components/common/page-title'
+import { LoadFailedAlert, loadFailed } from '@/src/components/common'
 import { authorizePage } from '@/src/components/hoc'
 import useAuth from '@/src/components/contexts/auth'
 import { useDocumentTitle } from '@/src/hooks'
@@ -25,8 +26,7 @@ const SchedulingSettingsPage = () => {
   const { hasPermissionClaim } = useAuth()
   const canUpdate = hasPermissionClaim('Permissions.SystemSettings.Update')
 
-  const { data: settings, isLoading: isLoadingSettings } =
-    useGetSchedulingSettingsQuery()
+  const settingsQuery = useGetSchedulingSettingsQuery()
 
   const activitiesQuery = useGetSchedulingSettingsActivitiesQuery({
     idOrKey: SCHEDULING_SETTINGS_ACTIVITY_ID,
@@ -49,11 +49,18 @@ const SchedulingSettingsPage = () => {
       />
       <Flex vertical gap="middle">
         <Card title="Defaults" size="small">
-          <SchedulingSettingsForm
-            settings={settings}
-            isLoading={isLoadingSettings}
-            canUpdate={canUpdate}
-          />
+          {loadFailed(settingsQuery) ? (
+            <LoadFailedAlert
+              query={settingsQuery}
+              title="Failed to load the scheduling settings."
+            />
+          ) : (
+            <SchedulingSettingsForm
+              settings={settingsQuery.data}
+              isLoading={settingsQuery.isLoading}
+              canUpdate={canUpdate}
+            />
+          )}
         </Card>
         <Card
           title="Activity"

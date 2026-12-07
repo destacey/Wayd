@@ -1,4 +1,5 @@
 import { apiSlice } from '../apiSlice'
+import { fromApi, unlessRefused } from '../from-api'
 import { QueryTags } from '../query-tags'
 import {
   GeneralSettingsDto,
@@ -49,37 +50,17 @@ export const PRODUCT_TAG_SETTINGS_ACTIVITY_ID = 'system-settings-product-tags'
 export const systemSettingsApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getGeneralSettings: builder.query<GeneralSettingsDto, void>({
-      queryFn: async () => {
-        try {
-          const data = await systemSettingsGetGeneralSettings()
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return {
-            error: error ?? new Error('Unknown error loading general settings'),
-          }
-        }
-      },
+      queryFn: () => fromApi(() => systemSettingsGetGeneralSettings()),
       providesTags: [{ type: QueryTags.SystemSettings, id: 'general' }],
     }),
     updateGeneralSettings: builder.mutation<void, UpdateGeneralSettingsRequest>(
       {
-        queryFn: async (request) => {
-          try {
-            await systemSettingsUpdateGeneralSettings(request)
-            return { data: null as unknown as void }
-          } catch (error) {
-            console.error('API Error:', error)
-            return {
-              error:
-                error ?? new Error('Unknown error updating general settings'),
-            }
-          }
-        },
-        invalidatesTags: [
+        queryFn: (request) =>
+          fromApi(() => systemSettingsUpdateGeneralSettings(request)),
+        invalidatesTags: unlessRefused([
           { type: QueryTags.SystemSettings, id: 'general' },
           { type: QueryTags.ActivityLog, id: GENERAL_SETTINGS_ACTIVITY_ID },
-        ],
+        ]),
       },
     ),
     // Takes the shared activity-log argument so useActivityLog can page it; the id is fixed.
@@ -87,139 +68,80 @@ export const systemSettingsApi = apiSlice.injectEndpoints({
       PagedResponseOfActivityLogDto,
       ActivityLogQueryArg
     >({
-      queryFn: async ({ page, pageSize }) => {
-        try {
-          const data = await systemSettingsGetGeneralSettingsActivities({
+      queryFn: ({ page, pageSize }) =>
+        fromApi(() =>
+          systemSettingsGetGeneralSettingsActivities({
             page: page,
             pageSize: pageSize,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: [
         { type: QueryTags.ActivityLog, id: GENERAL_SETTINGS_ACTIVITY_ID },
       ],
     }),
     getSchedulingSettings: builder.query<SchedulingSettingsDto, void>({
-      queryFn: async () => {
-        try {
-          const data = await systemSettingsGetSchedulingSettings()
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return {
-            error:
-              error ?? new Error('Unknown error loading scheduling settings'),
-          }
-        }
-      },
+      queryFn: () => fromApi(() => systemSettingsGetSchedulingSettings()),
       providesTags: [{ type: QueryTags.SystemSettings, id: 'scheduling' }],
     }),
     updateSchedulingSettings: builder.mutation<
       void,
       UpdateSchedulingSettingsRequest
     >({
-      queryFn: async (request) => {
-        try {
-          await systemSettingsUpdateSchedulingSettings(request)
-          return { data: null as unknown as void }
-        } catch (error) {
-          console.error('API Error:', error)
-          return {
-            error:
-              error ?? new Error('Unknown error updating scheduling settings'),
-          }
-        }
-      },
-      invalidatesTags: [
+      queryFn: (request) =>
+        fromApi(() => systemSettingsUpdateSchedulingSettings(request)),
+      invalidatesTags: unlessRefused([
         { type: QueryTags.SystemSettings, id: 'scheduling' },
         { type: QueryTags.ActivityLog, id: SCHEDULING_SETTINGS_ACTIVITY_ID },
         // Which calendar is the default shows on the calendars themselves.
         QueryTags.HolidayCalendar,
-      ],
+      ]),
     }),
     // Takes the shared activity-log argument so useActivityLog can page it; the id is fixed.
     getSchedulingSettingsActivities: builder.query<
       PagedResponseOfActivityLogDto,
       ActivityLogQueryArg
     >({
-      queryFn: async ({ page, pageSize }) => {
-        try {
-          const data = await systemSettingsGetSchedulingSettingsActivities({
+      queryFn: ({ page, pageSize }) =>
+        fromApi(() =>
+          systemSettingsGetSchedulingSettingsActivities({
             page: page,
             pageSize: pageSize,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: [
         { type: QueryTags.ActivityLog, id: SCHEDULING_SETTINGS_ACTIVITY_ID },
       ],
     }),
     getSprintMetricsSettings: builder.query<SprintMetricsSettingsDto, void>({
-      queryFn: async () => {
-        try {
-          const data = await systemSettingsGetSprintMetricsSettings()
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return {
-            error:
-              error ??
-              new Error('Unknown error loading sprint metrics settings'),
-          }
-        }
-      },
+      queryFn: () => fromApi(() => systemSettingsGetSprintMetricsSettings()),
       providesTags: [{ type: QueryTags.SystemSettings, id: 'sprint-metrics' }],
     }),
     updateSprintMetricsSettings: builder.mutation<
       void,
       UpdateSprintMetricsSettingsRequest
     >({
-      queryFn: async (request) => {
-        try {
-          await systemSettingsUpdateSprintMetricsSettings(request)
-          return { data: null as unknown as void }
-        } catch (error) {
-          console.error('API Error:', error)
-          return {
-            error:
-              error ??
-              new Error('Unknown error updating sprint metrics settings'),
-          }
-        }
-      },
-      invalidatesTags: [
+      queryFn: (request) =>
+        fromApi(() => systemSettingsUpdateSprintMetricsSettings(request)),
+      invalidatesTags: unlessRefused([
         { type: QueryTags.SystemSettings, id: 'sprint-metrics' },
         {
           type: QueryTags.ActivityLog,
           id: SPRINT_METRICS_SETTINGS_ACTIVITY_ID,
         },
-      ],
+      ]),
     }),
     // Takes the shared activity-log argument so useActivityLog can page it; the id is fixed.
     getSprintMetricsSettingsActivities: builder.query<
       PagedResponseOfActivityLogDto,
       ActivityLogQueryArg
     >({
-      queryFn: async ({ page, pageSize }) => {
-        try {
-          const data = await systemSettingsGetSprintMetricsSettingsActivities({
+      queryFn: ({ page, pageSize }) =>
+        fromApi(() =>
+          systemSettingsGetSprintMetricsSettingsActivities({
             page: page,
             pageSize: pageSize,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: [
         {
           type: QueryTags.ActivityLog,
@@ -228,58 +150,32 @@ export const systemSettingsApi = apiSlice.injectEndpoints({
       ],
     }),
     getKpiMetricsSettings: builder.query<KpiMetricsSettingsDto, void>({
-      queryFn: async () => {
-        try {
-          const data = await systemSettingsGetKpiMetricsSettings()
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return {
-            error:
-              error ?? new Error('Unknown error loading KPI metrics settings'),
-          }
-        }
-      },
+      queryFn: () => fromApi(() => systemSettingsGetKpiMetricsSettings()),
       providesTags: [{ type: QueryTags.SystemSettings, id: 'kpi-metrics' }],
     }),
     updateKpiMetricsSettings: builder.mutation<
       void,
       UpdateKpiMetricsSettingsRequest
     >({
-      queryFn: async (request) => {
-        try {
-          await systemSettingsUpdateKpiMetricsSettings(request)
-          return { data: null as unknown as void }
-        } catch (error) {
-          console.error('API Error:', error)
-          return {
-            error:
-              error ?? new Error('Unknown error updating KPI metrics settings'),
-          }
-        }
-      },
-      invalidatesTags: [
+      queryFn: (request) =>
+        fromApi(() => systemSettingsUpdateKpiMetricsSettings(request)),
+      invalidatesTags: unlessRefused([
         { type: QueryTags.SystemSettings, id: 'kpi-metrics' },
         { type: QueryTags.ActivityLog, id: KPI_METRICS_SETTINGS_ACTIVITY_ID },
-      ],
+      ]),
     }),
     // Takes the shared activity-log argument so useActivityLog can page it; the id is fixed.
     getKpiMetricsSettingsActivities: builder.query<
       PagedResponseOfActivityLogDto,
       ActivityLogQueryArg
     >({
-      queryFn: async ({ page, pageSize }) => {
-        try {
-          const data = await systemSettingsGetKpiMetricsSettingsActivities({
+      queryFn: ({ page, pageSize }) =>
+        fromApi(() =>
+          systemSettingsGetKpiMetricsSettingsActivities({
             page: page,
             pageSize: pageSize,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: [
         { type: QueryTags.ActivityLog, id: KPI_METRICS_SETTINGS_ACTIVITY_ID },
       ],
@@ -288,40 +184,25 @@ export const systemSettingsApi = apiSlice.injectEndpoints({
       void,
       UpdateProductTagSettingsRequest
     >({
-      queryFn: async (request) => {
-        try {
-          await systemSettingsUpdateProductTagSettings(request)
-          return { data: null as unknown as void }
-        } catch (error) {
-          console.error('API Error:', error)
-          return {
-            error:
-              error ?? new Error('Unknown error updating product tag settings'),
-          }
-        }
-      },
-      invalidatesTags: [
+      queryFn: (request) =>
+        fromApi(() => systemSettingsUpdateProductTagSettings(request)),
+      invalidatesTags: unlessRefused([
         { type: QueryTags.SystemSettings, id: 'product-tags' },
         { type: QueryTags.ActivityLog, id: PRODUCT_TAG_SETTINGS_ACTIVITY_ID },
-      ],
+      ]),
     }),
     // Takes the shared activity-log argument so useActivityLog can page it; the id is fixed.
     getProductTagSettingsActivities: builder.query<
       PagedResponseOfActivityLogDto,
       ActivityLogQueryArg
     >({
-      queryFn: async ({ page, pageSize }) => {
-        try {
-          const data = await systemSettingsGetProductTagSettingsActivities({
+      queryFn: ({ page, pageSize }) =>
+        fromApi(() =>
+          systemSettingsGetProductTagSettingsActivities({
             page: page,
             pageSize: pageSize,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: [
         { type: QueryTags.ActivityLog, id: PRODUCT_TAG_SETTINGS_ACTIVITY_ID },
       ],

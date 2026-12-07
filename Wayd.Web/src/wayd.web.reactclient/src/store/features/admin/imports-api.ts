@@ -6,6 +6,7 @@ import {
   ResumedImport,
 } from '@/src/services/api/wayd.schemas'
 import { apiSlice } from '../apiSlice'
+import { fromApi, unlessRefused } from '../from-api'
 import { QueryTags } from '../query-tags'
 import { deploymentEnvironmentsImport } from '@/src/services/api/deployment-environments'
 import { deploymentsImport } from '@/src/services/api/deployments'
@@ -59,7 +60,6 @@ import {
 } from '@/src/services/api/teams'
 import { versionsImport } from '@/src/services/api/versions'
 import type { ImportKey } from '@/src/components/common/import/import-templates.generated'
-import { isApiError } from '@/src/utils'
 
 export interface GetImportProcessesRequest {
   status?: ImportProcessStatus
@@ -305,22 +305,17 @@ export const importsApi = apiSlice.injectEndpoints({
       PagedResponseOfImportProcessDto,
       GetImportProcessesRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await importsGetList({
+      queryFn: (request) =>
+        fromApi(() =>
+          importsGetList({
             status: request.status,
             importType: request.importType,
             submittedByUserId: request.submittedByUserId,
             submissionGroupId: request.submissionGroupId ?? undefined,
             page: request.page,
             pageSize: request.pageSize,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: (result) => [
         QueryTags.ImportProcess,
         ...(result?.items?.map(({ id }) => ({
@@ -330,120 +325,58 @@ export const importsApi = apiSlice.injectEndpoints({
       ],
     }),
     getImportProcessById: builder.query<ImportProcessDto, string>({
-      queryFn: async (id) => {
-        try {
-          const data = await importsGetById(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (id) => fromApi(() => importsGetById(id)),
       providesTags: (result, error, id) => [
         { type: QueryTags.ImportProcess, id },
       ],
     }),
     getImportDefinitions: builder.query<ImportDefinitionDto[], void>({
-      queryFn: async () => {
-        try {
-          const data = await importsGetDefinitions()
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: () => fromApi(() => importsGetDefinitions()),
       providesTags: [QueryTags.ImportDefinition],
     }),
     submitImport: builder.mutation<ImportProcessDto, SubmitImportRequest>({
-      queryFn: async ({ importKey, files, validateOnly = false }) => {
-        try {
-          const data = await SUBMITTERS[importKey](files, validateOnly)
-          return { data }
-        } catch (error) {
-          // A refused file is an outcome the dialog shows, not a failure to log; the client
-          // interceptor has already noted the request.
-          if (
-            !isApiError(error) ||
-            (error.status !== 400 && error.status !== 422)
-          ) {
-            console.error('API Error:', error)
-          }
-          return { error }
-        }
-      },
+      queryFn: ({ importKey, files, validateOnly = false }) =>
+        fromApi(() => SUBMITTERS[importKey](files, validateOnly)),
       // A refused file creates no run and changes no record, so there is nothing to refetch. The records
       // only include the rows if the run finished within the wait; one still running refreshes them from
       // its import page when it lands. A preflight changes no record at all.
-      invalidatesTags: (result, error, { importKey }) =>
+      invalidatesTags: unlessRefused((result, { importKey }) =>
         !result
           ? []
           : result.isPreflight
             ? [QueryTags.ImportProcess]
             : [QueryTags.ImportProcess, ...IMPORTED_RECORD_TAGS[importKey]],
+      ),
     }),
     applyImportPreflight: builder.mutation<ImportProcessDto, string>({
-      queryFn: async (id) => {
-        try {
-          const data = await importsApply(id)
-          return { data }
-        } catch (error) {
-          if (!isApiError(error) || error.status !== 400) {
-            console.error('API Error:', error)
-          }
-          return { error }
-        }
-      },
+      queryFn: (id) => fromApi(() => importsApply(id)),
       // The new run's records only exist if it finished within the wait; its page refreshes them otherwise.
-      invalidatesTags: (result) =>
+      invalidatesTags: unlessRefused((result) =>
         result
           ? [QueryTags.ImportProcess, ...importedRecordTags(result.importType)]
           : [],
+      ),
     }),
     cancelImportProcess: builder.mutation<void, string>({
-      queryFn: async (id) => {
-        try {
-          const data = await importsCancel(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, id) => [
+      queryFn: (id) => fromApi(() => importsCancel(id)),
+      invalidatesTags: unlessRefused((result, id) => [
         QueryTags.ImportProcess,
         { type: QueryTags.ImportProcess, id },
-      ],
+      ]),
     }),
     resumeImportProcess: builder.mutation<ResumedImport, string>({
-      queryFn: async (id) => {
-        try {
-          const data = await importsResume(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, id) => [
+      queryFn: (id) => fromApi(() => importsResume(id)),
+      invalidatesTags: unlessRefused((result, id) => [
         QueryTags.ImportProcess,
         { type: QueryTags.ImportProcess, id },
-      ],
+      ]),
     }),
     retryFailedImportRows: builder.mutation<ResumedImport, string>({
-      queryFn: async (id) => {
-        try {
-          const data = await importsRetryFailed(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: (result, error, id) => [
+      queryFn: (id) => fromApi(() => importsRetryFailed(id)),
+      invalidatesTags: unlessRefused((result, id) => [
         QueryTags.ImportProcess,
         { type: QueryTags.ImportProcess, id },
-      ],
+      ]),
     }),
   }),
 })

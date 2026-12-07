@@ -9,7 +9,7 @@ import {
   ImportProcessDto,
 } from '@/src/services/api/wayd.schemas'
 import { useGetImportProcessesQuery } from '@/src/store/features/admin/imports-api'
-import { Flex, Tooltip, Typography } from 'antd'
+import { Button, Flex, Tooltip, Typography } from 'antd'
 import Link from 'next/link'
 import { ImportStatusTag } from './import-status-tag'
 
@@ -27,7 +27,8 @@ const GROUP_PAGE_SIZE = 500
  * split export from any of its files without going back to the list.
  */
 const SubmittedWith = ({ importProcess }: ImportFactsProps) => {
-  const { data, isLoading, isError } = useGetImportProcessesQuery(
+  const { data, isLoading, isFetching, error, refetch } =
+    useGetImportProcessesQuery(
     {
       submissionGroupId: importProcess.submissionGroupId,
       pageSize: GROUP_PAGE_SIZE,
@@ -43,13 +44,24 @@ const SubmittedWith = ({ importProcess }: ImportFactsProps) => {
   // was one of the listed ones.
   const unlisted = data ? data.totalCount - listed.length : 0
 
-  // Empty means "the server said so", never "not answered yet" or "could not ask".
-  const body = isLoading ? (
+  // Empty means "the server said so", never "not answered yet" or "could not ask". The failure is
+  // checked first: RTK clears isError and sets isLoading again while a retry runs, but keeps the error.
+  const body = error !== undefined && !data ? (
+    <Flex gap={8} align="center" wrap>
+      <Typography.Text type="danger">
+        Could not load the rest of this batch.
+      </Typography.Text>
+      <Button
+        size="small"
+        type="link"
+        loading={isFetching}
+        onClick={() => refetch()}
+      >
+        Retry
+      </Button>
+    </Flex>
+  ) : isLoading || !data ? (
     <Typography.Text type="secondary">Loading…</Typography.Text>
-  ) : isError || !data ? (
-    <Typography.Text type="danger">
-      Could not load the rest of this batch.
-    </Typography.Text>
   ) : others.length === 0 && unlisted === 0 ? (
     <Typography.Text type="secondary">
       No other imports in this batch.

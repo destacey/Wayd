@@ -14,7 +14,7 @@ import {
 } from '@/src/components/common/wayd-grid'
 import type { ColumnDef } from '@/src/components/common/wayd-grid-core'
 import treeGridStyles from '@/src/components/common/wayd-grid/wayd-grid.module.css'
-import { useDocumentTitle } from '@/src/hooks'
+import { useDocumentTitle, useLoadFailureToast } from '@/src/hooks'
 import { ImportProcessStatus } from '@/src/services/api/wayd.schemas'
 import {
   useGetImportDefinitionsQuery,
@@ -48,13 +48,15 @@ const ImportsPage = () => {
   const [isPolling, setIsPolling] = useState(false)
   const [openImportForm, setOpenImportForm] = useState(false)
 
-  const { data: definitions } = useGetImportDefinitionsQuery()
+  const { data: definitions, error: definitionsError } =
+    useGetImportDefinitionsQuery()
+  useLoadFailureToast(definitionsError, 'Failed to load the import types.')
   // The listing is what the viewer may see; oversight of every import type does not grant submitting one.
   // The same filter the dialog offers from, so the button never opens onto an empty list.
   const canSubmitAny =
     definitions?.some((d) => d.canSubmit && d.isEnabled && isKnownImport(d.key)) ?? false
 
-  const { data, isLoading, refetch } = useGetImportProcessesQuery(
+  const { data, isLoading, error, refetch } = useGetImportProcessesQuery(
     { pageSize: IMPORT_PAGE_SIZE },
     {
       pollingInterval: isPolling ? POLLING_INTERVAL_MS : 0,
@@ -62,6 +64,8 @@ const ImportsPage = () => {
       skipPollingIfUnfocused: true,
     },
   )
+
+  useLoadFailureToast(error, 'Failed to load the imports.')
 
   const { handleCancel, handleResume, handleRetryFailed, handleApply } =
     useImportActions()

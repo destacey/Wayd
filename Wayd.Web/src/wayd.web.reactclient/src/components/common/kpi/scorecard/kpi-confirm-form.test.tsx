@@ -66,11 +66,11 @@ describe('KpiConfirmForm', () => {
 
   it.each([
     ...failedSubmits('The category could not be deleted.'),
-    // A dialog with no fields has nothing to mark.
+    // A dialog with no fields to mark shows the messages themselves.
     [
-      'a 422 shows the fallback',
+      "a 422 shows the server's message",
       refused({ status: 422, errors: { Id: ['Unknown category.'] } }),
-      'The category could not be deleted.',
+      'Unknown category.',
     ],
   ])('stays open when the change fails: %s', async (_, error, shown) => {
     // Arrange

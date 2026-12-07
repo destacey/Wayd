@@ -5,6 +5,7 @@ import DeliveryMetricsPage from './page'
 
 interface QueryState {
   data?: unknown
+  currentData?: unknown
   error?: unknown
   isLoading?: boolean
   isFetching?: boolean
@@ -199,5 +200,37 @@ describe('DeliveryMetricsPage', () => {
     expect(screen.getByRole('button', { name: /Retry/ })).toHaveClass(
       'ant-btn-loading',
     )
+  })
+
+  it('keeps the grid when a refresh of the same window fails', () => {
+    // Arrange — RTK keeps currentData while the arguments are unchanged.
+    mockDeployments = {
+      data: [],
+      currentData: [],
+      error: refused({ status: 500 }),
+    }
+
+    // Act
+    render(<DeliveryMetricsPage />)
+
+    // Assert
+    expect(screen.getByText('Deployments grid')).toBeInTheDocument()
+    expect(
+      screen.queryByText('The deployments in this window could not be loaded.'),
+    ).not.toBeInTheDocument()
+  })
+
+  it("offers a retry, not the last window's grid, when another window's fails", () => {
+    // Arrange — data still holds the last window's deployments; currentData does not.
+    mockDeployments = { data: [], error: refused({ status: 500 }) }
+
+    // Act
+    render(<DeliveryMetricsPage />)
+
+    // Assert
+    expect(
+      screen.getByText('The deployments in this window could not be loaded.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Deployments grid')).not.toBeInTheDocument()
   })
 })

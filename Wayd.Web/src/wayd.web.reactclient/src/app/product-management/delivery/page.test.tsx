@@ -5,6 +5,7 @@ import DeliveryPage from './page'
 
 interface QueryState {
   data?: unknown
+  currentData?: unknown
   error?: unknown
   isLoading?: boolean
   isFetching?: boolean
@@ -198,5 +199,33 @@ describe('DeliveryPage', () => {
       screen.queryByText('Recent activity could not be loaded.'),
     ).not.toBeInTheDocument()
     expect(screen.getByText('Overview tiles')).toBeInTheDocument()
+  })
+
+  it('keeps the feed when a refresh of the same product fails', () => {
+    // Arrange — RTK keeps currentData while the arguments are unchanged.
+    mockRecent = { data: [], currentData: [], error: refused({ status: 500 }) }
+
+    // Act
+    render(<DeliveryPage />)
+
+    // Assert
+    expect(screen.getByText('Recent feed')).toBeInTheDocument()
+    expect(
+      screen.queryByText('Recent activity could not be loaded.'),
+    ).not.toBeInTheDocument()
+  })
+
+  it("offers a retry, not the last product's feed, when another product's fails", () => {
+    // Arrange — data still holds the last product's feed; currentData does not.
+    mockRecent = { data: [], error: refused({ status: 500 }) }
+
+    // Act
+    render(<DeliveryPage />)
+
+    // Assert
+    expect(
+      screen.getByText('Recent activity could not be loaded.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Recent feed')).not.toBeInTheDocument()
   })
 })

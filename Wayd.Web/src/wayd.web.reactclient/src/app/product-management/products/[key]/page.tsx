@@ -374,7 +374,7 @@ const ProductDetailsPage = (props: { params: Promise<{ key: string }> }) => {
 
     // A failed list says so: the section's empty state would claim there are none.
     if (section === ProductSections.Releases) {
-      if (loadFailed(releasesQuery)) {
+      if (!releasesQuery.data && loadFailed(releasesQuery)) {
         return (
           <LoadFailedAlert
             query={releasesQuery}
@@ -392,7 +392,7 @@ const ProductDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     }
 
     if (section === ProductSections.Versions) {
-      if (loadFailed(versionsQuery)) {
+      if (!versionsQuery.data && loadFailed(versionsQuery)) {
         return (
           <LoadFailedAlert
             query={versionsQuery}

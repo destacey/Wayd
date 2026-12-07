@@ -171,8 +171,8 @@ const DeliveryPage: FC = () => {
                   <ViewAllLink href="/product-management/versions" />
                 }
               >
-                {/* An empty feed would read as nothing having happened lately. */}
-                {loadFailed(recentQuery) ? (
+                {/* An empty feed would read as nothing having happened lately. currentData, not data, which still holds another product's feed. */}
+                {!recentQuery.currentData && loadFailed(recentQuery) ? (
                   <LoadFailedAlert
                     query={recentQuery}
                     title="Recent activity could not be loaded."

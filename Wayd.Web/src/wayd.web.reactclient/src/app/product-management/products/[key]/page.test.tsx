@@ -684,4 +684,25 @@ describe('ProductDetailsPage release and version sections', () => {
       'ant-btn-loading',
     )
   })
+
+  it('keeps the releases when a refresh fails', async () => {
+    // Arrange — a reload after a change, failing with the releases still held
+    mockReleasesQuery = {
+      data: [],
+      isLoading: false,
+      error: refused({ status: 500 }),
+    }
+    mockSearchParams = new URLSearchParams('section=releases')
+
+    // Act
+    await renderPage()
+
+    // Assert
+    expect(
+      await screen.findByRole('button', { name: 'Add Release' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText('The releases could not be loaded.'),
+    ).not.toBeInTheDocument()
+  })
 })

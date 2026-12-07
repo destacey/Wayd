@@ -108,8 +108,8 @@ const DeliveryMetricsPage: FC = () => {
           </>
         )}
 
-        {/* An empty grid would read as no deployments in the window. */}
-        {loadFailed(deploymentsQuery) ? (
+        {/* An empty grid would read as no deployments in the window. currentData, not data, which still holds the last window's. */}
+        {!deploymentsQuery.currentData && loadFailed(deploymentsQuery) ? (
           <LoadFailedAlert
             query={deploymentsQuery}
             title="The deployments in this window could not be loaded."

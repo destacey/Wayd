@@ -19,11 +19,11 @@ import {
   useGetWorkflowSchemesQuery,
   useSetRecordTypeActiveMutation,
 } from '@/src/store/features/common/workflow-schemes-api'
-import { toApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 import { App, Button, Flex, Tabs } from 'antd'
 import type { ItemType } from 'antd/es/menu/interface'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import RecordTypeForm from './_components/record-type-form'
 import WorkflowSchemeForm, {
   type WorkflowSchemeFormMode,
@@ -56,6 +56,22 @@ const WorkflowSchemesPage = () => {
   const canUpdate = hasPermissionClaim('Permissions.StatusWorkflows.Update')
   const canDelete = hasPermissionClaim('Permissions.StatusWorkflows.Delete')
 
+  useEffect(() => {
+    if (schemes.error) {
+      messageApi.error(
+        apiErrorMessage(schemes.error, 'Failed to load the workflow schemes.'),
+      )
+    }
+  }, [schemes.error, messageApi])
+
+  useEffect(() => {
+    if (recordTypes.error) {
+      messageApi.error(
+        apiErrorMessage(recordTypes.error, 'Failed to load the record types.'),
+      )
+    }
+  }, [recordTypes.error, messageApi])
+
   const confirmDelete = (scheme: WorkflowSchemeListDto) =>
     modal.confirm({
       title: 'Delete Workflow Scheme',
@@ -68,8 +84,10 @@ const WorkflowSchemesPage = () => {
           messageApi.success('Workflow scheme deleted.')
         } catch (error) {
           messageApi.error(
-            toApiError(error).detail ??
+            apiErrorMessage(
+              error,
               'An error occurred while deleting the workflow scheme.',
+            ),
           )
         }
       },
@@ -88,8 +106,10 @@ const WorkflowSchemesPage = () => {
       )
     } catch (error) {
       messageApi.error(
-        toApiError(error).detail ??
+        apiErrorMessage(
+          error,
           'An error occurred while updating the record type.',
+        ),
       )
     }
   }

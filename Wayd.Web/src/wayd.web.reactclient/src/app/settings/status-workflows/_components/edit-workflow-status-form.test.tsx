@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
   StatusCategory,
@@ -9,45 +9,75 @@ import {
 import EditWorkflowStatusForm, {
   type WorkflowStatusEditScope,
 } from './edit-workflow-status-form'
-import type { UseModalFormOptions } from '@/src/hooks'
-
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ error: vi.fn(), success: vi.fn() }),
-}))
-
-// Not spread from the real barrel: it re-exports store-bound hooks. The stand-in
-// keeps the hook's contract — a form that is open and submits its values.
-vi.mock(import('@/src/hooks'), async () => {
-  const { Form } = await vi.importActual<typeof import('antd')>('antd')
-  return {
-    useModalForm: <TValues,>({
-      onSubmit,
-      onComplete,
-    }: UseModalFormOptions<TValues>) => {
-      const [form] = Form.useForm<TValues>()
-      return {
-        form,
-        isOpen: true,
-        isValid: true,
-        isSaving: false,
-        handleOk: async () => {
-          const values = await form.validateFields().catch(() => null)
-          if (values && (await onSubmit(values, form))) onComplete()
-        },
-        handleCancel: vi.fn(),
-      }
-    },
-  }
-})
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 
 const mockRename = vi.fn()
 const mockReclassify = vi.fn()
 const mockDescribe = vi.fn()
-vi.mock('@/src/store/features/common/status-workflows-api', () => ({
-  useRenameWorkflowStatusMutation: () => [mockRename],
-  useReclassifyWorkflowStatusMutation: () => [mockReclassify],
-  useDescribeWorkflowStatusMutation: () => [mockDescribe],
+const mockError = vi.fn()
+
+// Only the permission check the hook makes.
+vi.mock(import('@/src/components/contexts/auth'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...({
+    default: () => ({ hasPermissionClaim: () => true }),
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/components/contexts/auth'), unknown>
+  > as unknown as Partial<typeof import('@/src/components/contexts/auth')>),
 }))
+
+// Only the toasts the form shows.
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMessage: () => ({ error: mockError, success: vi.fn() }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/components/contexts/messaging'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/components/contexts/messaging')
+    >),
+  }),
+)
+
+// The real useModalForm, reporting the form valid because jsdom never refires useWatch.
+vi.mock(import('@/src/hooks'), async (importOriginal) =>
+  (await import('@/src/hooks/use-modal-form-test-utils')).alwaysValidModalForm(
+    importOriginal,
+  ),
+)
+
+// The three status calls, so each one's result can be chosen.
+vi.mock(
+  import('@/src/store/features/common/status-workflows-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useRenameWorkflowStatusMutation: () => [mockRename],
+      useReclassifyWorkflowStatusMutation: () => [mockReclassify],
+      useDescribeWorkflowStatusMutation: () => [mockDescribe],
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/common/status-workflows-api'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/common/status-workflows-api')
+    >),
+  }),
+)
+
+const resolves = (value: unknown = null) => ({
+  unwrap: () => Promise.resolve(value),
+})
+const rejects = (error: unknown) => ({ unwrap: () => Promise.reject(error) })
 
 const ALIASES: WorkflowAliasDto[] = [
   {
@@ -135,9 +165,10 @@ const meaningShown = () =>
 
 describe('EditWorkflowStatusForm', () => {
   beforeEach(() => {
-    mockRename.mockReset()
-    mockReclassify.mockReset()
-    mockDescribe.mockReset()
+    vi.clearAllMocks()
+    mockRename.mockReturnValue(resolves())
+    mockReclassify.mockReturnValue(resolves())
+    mockDescribe.mockReturnValue(resolves())
   })
 
   it('opens showing the meaning the status holds', async () => {
@@ -219,7 +250,6 @@ describe('EditWorkflowStatusForm', () => {
 
   it('reclassifies into the category behind the chosen label', async () => {
     // Arrange
-    mockReclassify.mockResolvedValue({})
     await renderForm(statusIn(StatusCategory.Done, 2, 'Concluded'), LABELS)
 
     // Act
@@ -258,7 +288,6 @@ describe('EditWorkflowStatusForm', () => {
 
     it('sends only the description', async () => {
       // Arrange
-      mockDescribe.mockResolvedValue({})
       await renderForm(
         statusIn(StatusCategory.Done, 2),
         undefined,
@@ -284,7 +313,6 @@ describe('EditWorkflowStatusForm', () => {
 
     it('clears a description', async () => {
       // Arrange
-      mockDescribe.mockResolvedValue({})
       await renderForm(
         { ...statusIn(StatusCategory.Done, 2), description: 'Out the door.' },
         undefined,
@@ -316,15 +344,15 @@ describe('EditWorkflowStatusForm', () => {
 
       // Assert
       expect(mockDescribe).not.toHaveBeenCalled()
-      expect(onFormComplete).toHaveBeenCalled()
+      await waitFor(() => expect(onFormComplete).toHaveBeenCalled())
     })
 
     it('keeps the dialog open when the description is refused', async () => {
       // Arrange
       const onFormComplete = vi.fn()
-      mockDescribe.mockResolvedValue({
-        error: { status: 400, detail: 'This workflow is archived.' },
-      })
+      mockDescribe.mockReturnValue(
+        rejects(refused({ status: 400, detail: 'This workflow is archived.' })),
+      )
       await renderForm(
         statusIn(StatusCategory.Done, 2),
         undefined,
@@ -340,7 +368,9 @@ describe('EditWorkflowStatusForm', () => {
       await save()
 
       // Assert
-      expect(mockDescribe).toHaveBeenCalled()
+      await waitFor(() =>
+        expect(mockError).toHaveBeenCalledWith('This workflow is archived.'),
+      )
       expect(onFormComplete).not.toHaveBeenCalled()
     })
 
@@ -383,7 +413,6 @@ describe('EditWorkflowStatusForm', () => {
 
     it('sends a description change through rename', async () => {
       // Arrange
-      mockRename.mockResolvedValue({})
       const onFormComplete = vi.fn()
       await renderForm(
         statusIn(StatusCategory.Done, 2),
@@ -406,7 +435,7 @@ describe('EditWorkflowStatusForm', () => {
         }),
       )
       expect(mockDescribe).not.toHaveBeenCalled()
-      expect(onFormComplete).toHaveBeenCalled()
+      await waitFor(() => expect(onFormComplete).toHaveBeenCalled())
     })
 
     it('sends nothing when nothing changed, and still closes', async () => {
@@ -426,12 +455,11 @@ describe('EditWorkflowStatusForm', () => {
       expect(mockRename).not.toHaveBeenCalled()
       expect(mockReclassify).not.toHaveBeenCalled()
       expect(mockDescribe).not.toHaveBeenCalled()
-      expect(onFormComplete).toHaveBeenCalled()
+      await waitFor(() => expect(onFormComplete).toHaveBeenCalled())
     })
 
     it('renames without reclassifying', async () => {
       // Arrange
-      mockRename.mockResolvedValue({})
       await renderForm(
         statusIn(StatusCategory.Done, 2),
         undefined,
@@ -465,6 +493,151 @@ describe('EditWorkflowStatusForm', () => {
       expect(
         screen.queryByText(/belongs under another category/),
       ).not.toBeInTheDocument()
+    })
+  })
+
+  describe('a failed save', () => {
+    const renameTo = async (name: string) => {
+      await userEvent.clear(screen.getByLabelText('Name'))
+      await userEvent.type(screen.getByLabelText('Name'), name)
+    }
+    const save = () =>
+      userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    it('marks the field a rename 422 names and stays open', async () => {
+      // Arrange
+      mockRename.mockReturnValue(
+        rejects(
+          refused({ status: 422, errors: { Name: ['The name is taken.'] } }),
+        ),
+      )
+      const onFormComplete = vi.fn()
+      await renderForm(
+        statusIn(StatusCategory.Done, 2),
+        undefined,
+        'all',
+        onFormComplete,
+      )
+
+      // Act
+      await renameTo('Live')
+      await save()
+
+      // Assert
+      expect(await screen.findByText('The name is taken.')).toBeInTheDocument()
+      expect(mockError).toHaveBeenCalledWith(
+        'Correct the validation error(s) to continue.',
+      )
+      expect(onFormComplete).not.toHaveBeenCalled()
+    })
+
+    it.each(
+      failedSubmits(
+        'An error occurred while updating the status. Please try again.',
+      ),
+    )('%s once for a rename and stays open', async (_, error, toast) => {
+      // Arrange
+      mockRename.mockReturnValue(rejects(error))
+      const onFormComplete = vi.fn()
+      await renderForm(
+        statusIn(StatusCategory.Done, 2),
+        undefined,
+        'all',
+        onFormComplete,
+      )
+
+      // Act
+      await renameTo('Live')
+      await save()
+
+      // Assert
+      await waitFor(() => expect(mockError).toHaveBeenCalledWith(toast))
+      expect(mockError).toHaveBeenCalledTimes(1)
+      expect(mockReclassify).not.toHaveBeenCalled()
+      expect(onFormComplete).not.toHaveBeenCalled()
+    })
+
+    it('says the rename was saved when the reclassify after it fails', async () => {
+      // Arrange
+      mockReclassify.mockReturnValue(
+        rejects(refused({ status: 500, detail: 'NullReferenceException' })),
+      )
+      const onFormComplete = vi.fn()
+      await renderForm(
+        statusIn(StatusCategory.Done, 2),
+        undefined,
+        'all',
+        onFormComplete,
+      )
+
+      // Act
+      await renameTo('Live')
+      await chooseCategory('Active')
+      await save()
+
+      // Assert
+      await waitFor(() =>
+        expect(mockError).toHaveBeenCalledWith(
+          'An error occurred while changing the category or meaning. Please try again. The name and description were saved.',
+        ),
+      )
+      expect(mockError).toHaveBeenCalledTimes(1)
+      expect(onFormComplete).not.toHaveBeenCalled()
+    })
+
+    it('keeps the category the user chose when the saved rename is refetched', async () => {
+      // Arrange
+      mockReclassify.mockReturnValue(rejects(refused({ status: 500 })))
+      const status = statusIn(StatusCategory.Done, 2)
+      const { rerender } = await renderForm(status)
+      await renameTo('Live')
+      await chooseCategory('Active')
+      await save()
+      await waitFor(() => expect(mockError).toHaveBeenCalled())
+
+      // Act
+      await act(async () =>
+        rerender(
+          <EditWorkflowStatusForm
+            workflowId="w-1"
+            status={{ ...status, name: 'Live' }}
+            statuses={[status]}
+            aliases={ALIASES}
+            onFormComplete={vi.fn()}
+            onFormCancel={vi.fn()}
+          />,
+        ),
+      )
+
+      // Assert
+      expect(categoryShown()).toBe('Active')
+      expect(screen.getByLabelText('Name')).toHaveValue('Live')
+    })
+
+    it('marks the category a reclassify 422 names, without a note when nothing was renamed', async () => {
+      // Arrange
+      mockReclassify.mockReturnValue(
+        rejects(
+          refused({
+            status: 422,
+            errors: { Category: ['The category is not allowed.'] },
+          }),
+        ),
+      )
+      await renderForm(statusIn(StatusCategory.Done, 2))
+
+      // Act
+      await chooseCategory('Active')
+      await save()
+
+      // Assert
+      expect(
+        await screen.findByText('The category is not allowed.'),
+      ).toBeInTheDocument()
+      expect(mockError).toHaveBeenCalledWith(
+        'Correct the validation error(s) to continue.',
+      )
+      expect(mockRename).not.toHaveBeenCalled()
     })
   })
 })

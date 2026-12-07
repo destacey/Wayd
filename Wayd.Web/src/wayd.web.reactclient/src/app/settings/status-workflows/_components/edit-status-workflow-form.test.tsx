@@ -1,0 +1,157 @@
+import { act, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
+import type { StatusWorkflowDetailsDto } from '@/src/services/api/wayd.schemas'
+import EditStatusWorkflowForm from './edit-status-workflow-form'
+
+const mockUpdate = vi.fn()
+const mockError = vi.fn()
+const mockSuccess = vi.fn()
+const mockHasPermissionClaim = vi.fn((_: string) => true)
+
+// Only the permission check the hook makes.
+vi.mock(import('@/src/components/contexts/auth'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...({
+    default: () => ({ hasPermissionClaim: mockHasPermissionClaim }),
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/components/contexts/auth'), unknown>
+  > as unknown as Partial<typeof import('@/src/components/contexts/auth')>),
+}))
+
+// Only the toasts the form shows.
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMessage: () => ({ error: mockError, success: mockSuccess }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/components/contexts/messaging'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/components/contexts/messaging')
+    >),
+  }),
+)
+
+// The real useModalForm, reporting the form valid because jsdom never refires useWatch.
+vi.mock(import('@/src/hooks'), async (importOriginal) =>
+  (await import('@/src/hooks/use-modal-form-test-utils')).alwaysValidModalForm(
+    importOriginal,
+  ),
+)
+
+// The update call, so its result can be chosen.
+vi.mock(
+  import('@/src/store/features/common/status-workflows-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useUpdateStatusWorkflowMutation: () => [mockUpdate],
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/common/status-workflows-api'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/common/status-workflows-api')
+    >),
+  }),
+)
+
+const resolves = (value: unknown = null) => ({
+  unwrap: () => Promise.resolve(value),
+})
+const rejects = (error: unknown) => ({ unwrap: () => Promise.reject(error) })
+
+const onFormComplete = vi.fn()
+const onFormCancel = vi.fn()
+
+const statusWorkflow = {
+  id: 'w-1',
+  name: 'Intake',
+  description: 'For requests',
+} satisfies Partial<StatusWorkflowDetailsDto> as StatusWorkflowDetailsDto
+
+const renameAndSave = async () => {
+  await act(async () =>
+    render(
+      <EditStatusWorkflowForm
+        statusWorkflow={statusWorkflow}
+        onFormComplete={onFormComplete}
+        onFormCancel={onFormCancel}
+      />,
+    ),
+  )
+  const name = screen.getByLabelText('Name')
+  await userEvent.clear(name)
+  await userEvent.type(name, 'Triage')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+}
+
+describe('EditStatusWorkflowForm', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockHasPermissionClaim.mockReturnValue(true)
+    mockUpdate.mockReturnValue(resolves(null))
+  })
+
+  it('saves the workflow and closes', async () => {
+    // Arrange / Act
+    await renameAndSave()
+
+    // Assert
+    await waitFor(() => expect(onFormComplete).toHaveBeenCalledTimes(1))
+    expect(mockUpdate).toHaveBeenCalledWith({
+      id: 'w-1',
+      request: { name: 'Triage', description: 'For requests' },
+    })
+  })
+
+  it('marks the field a 422 names and stays open', async () => {
+    // Arrange
+    mockUpdate.mockReturnValue(
+      rejects(
+        refused({
+          status: 422,
+          errors: { Name: ['The name is already used.'] },
+        }),
+      ),
+    )
+
+    // Act
+    await renameAndSave()
+
+    // Assert
+    expect(
+      await screen.findByText('The name is already used.'),
+    ).toBeInTheDocument()
+    expect(mockError).toHaveBeenCalledWith(
+      'Correct the validation error(s) to continue.',
+    )
+    expect(onFormComplete).not.toHaveBeenCalled()
+  })
+
+  it.each(
+    failedSubmits(
+      'An error occurred while updating the status workflow. Please try again.',
+    ),
+  )('%s once and stays open', async (_, error, toast) => {
+    // Arrange
+    mockUpdate.mockReturnValue(rejects(error))
+
+    // Act
+    await renameAndSave()
+
+    // Assert
+    await waitFor(() => expect(mockError).toHaveBeenCalledWith(toast))
+    expect(mockError).toHaveBeenCalledTimes(1)
+    expect(onFormComplete).not.toHaveBeenCalled()
+  })
+})

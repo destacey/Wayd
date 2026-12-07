@@ -6,7 +6,6 @@ import {
   useCreateStatusWorkflowMutation,
   useGetWorkflowOwnerTypesQuery,
 } from '@/src/store/features/common/status-workflows-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Form, Input, Modal, Select } from 'antd'
 import { useModalForm } from '@/src/hooks'
 
@@ -47,29 +46,10 @@ const CreateStatusWorkflowForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<CreateStatusWorkflowFormValues>({
-      onSubmit: async (values: CreateStatusWorkflowFormValues, form) => {
-        try {
-          const request = mapToRequestValues(values)
-          const response = await createStatusWorkflow(request)
-          if (response.error) {
-            throw response.error
-          }
-          messageApi.success('Status Workflow created successfully.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while creating the status workflow. Please try again.',
-            )
-          }
-          return false
-        }
+      onSubmit: async (values: CreateStatusWorkflowFormValues) => {
+        await createStatusWorkflow(mapToRequestValues(values)).unwrap()
+        messageApi.success('Status Workflow created successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

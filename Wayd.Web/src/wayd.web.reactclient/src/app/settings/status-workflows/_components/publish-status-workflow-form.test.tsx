@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
   StatusCategory,
@@ -7,36 +7,60 @@ import {
   WorkflowOwnerTypeDto,
   WorkflowOwnership,
 } from '@/src/services/api/wayd.schemas'
+import { failedSubmits } from '@/src/services/api-response-error-test-utils'
 import PublishStatusWorkflowForm from './publish-status-workflow-form'
 
 const publishStatusWorkflow = vi.fn()
+const mockError = vi.fn()
+const mockHasPermissionClaim = vi.fn((_: string) => true)
 let ownerTypes: WorkflowOwnerTypeDto[] | undefined
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ success: vi.fn(), error: vi.fn() }),
+// Only the permission check the hook makes.
+vi.mock(import('@/src/components/contexts/auth'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...({
+    default: () => ({ hasPermissionClaim: mockHasPermissionClaim }),
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/components/contexts/auth'), unknown>
+  > as unknown as Partial<typeof import('@/src/components/contexts/auth')>),
 }))
 
-// Not spread from the real barrel: it re-exports store-bound hooks. The stand-in
-// keeps the hook's contract — OK submits, and a successful submit completes.
-vi.mock('@/src/hooks', () => ({
-  useConfirmModal: (options: {
-    onSubmit: () => Promise<boolean>
-    onComplete: () => void
-    onCancel: () => void
-  }) => ({
-    isOpen: true,
-    isSaving: false,
-    handleOk: async () => {
-      if (await options.onSubmit()) options.onComplete()
-    },
-    handleCancel: options.onCancel,
+// Only the toasts the dialog shows.
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMessage: () => ({ error: mockError, success: vi.fn() }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/components/contexts/messaging'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/components/contexts/messaging')
+    >),
   }),
-}))
+)
 
-vi.mock('@/src/store/features/common/status-workflows-api', () => ({
-  usePublishStatusWorkflowMutation: () => [publishStatusWorkflow],
-  useGetWorkflowOwnerTypesQuery: () => ({ data: ownerTypes }),
-}))
+// The publish, so its result can be chosen, and the owner types that label categories.
+vi.mock(
+  import('@/src/store/features/common/status-workflows-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      usePublishStatusWorkflowMutation: () => [publishStatusWorkflow],
+      useGetWorkflowOwnerTypesQuery: () => ({ data: ownerTypes }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/common/status-workflows-api'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/common/status-workflows-api')
+    >),
+  }),
+)
 
 const workflow = (
   overrides: Partial<StatusWorkflowDetailsDto> = {},
@@ -71,7 +95,8 @@ const workflow = (
 
 describe('PublishStatusWorkflowForm', () => {
   beforeEach(() => {
-    publishStatusWorkflow.mockReset()
+    vi.clearAllMocks()
+    mockHasPermissionClaim.mockReturnValue(true)
     ownerTypes = undefined
   })
 
@@ -216,7 +241,9 @@ describe('PublishStatusWorkflowForm', () => {
 
   it('publishes a draft that covers every required alias', async () => {
     // Arrange
-    publishStatusWorkflow.mockResolvedValue({ data: undefined })
+    publishStatusWorkflow.mockReturnValue({
+      unwrap: () => Promise.resolve(null),
+    })
     const onFormComplete = vi.fn()
     const user = userEvent.setup()
 
@@ -236,6 +263,55 @@ describe('PublishStatusWorkflowForm', () => {
       screen.queryByText('Required meanings are not covered'),
     ).not.toBeInTheDocument()
     expect(publishStatusWorkflow).toHaveBeenCalledWith(workflow().id)
-    expect(onFormComplete).toHaveBeenCalled()
+    await waitFor(() => expect(onFormComplete).toHaveBeenCalled())
+  })
+
+  it.each(
+    failedSubmits(
+      'An unexpected error occurred while publishing the status workflow.',
+    ),
+  )('%s once and stays open', async (_, error, toast) => {
+    // Arrange
+    publishStatusWorkflow.mockReturnValue({
+      unwrap: () => Promise.reject(error),
+    })
+    const onFormComplete = vi.fn()
+    render(
+      <PublishStatusWorkflowForm
+        statusWorkflow={workflow()}
+        onFormComplete={onFormComplete}
+        onFormCancel={vi.fn()}
+      />,
+    )
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Publish' }))
+
+    // Assert
+    await waitFor(() => expect(mockError).toHaveBeenCalledWith(toast))
+    expect(mockError).toHaveBeenCalledTimes(1)
+    expect(onFormComplete).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('closes without asking when StatusWorkflows.Update is missing', () => {
+    // Arrange
+    mockHasPermissionClaim.mockReturnValue(false)
+    const onFormCancel = vi.fn()
+
+    // Act
+    render(
+      <PublishStatusWorkflowForm
+        statusWorkflow={workflow()}
+        onFormComplete={vi.fn()}
+        onFormCancel={onFormCancel}
+      />,
+    )
+
+    // Assert
+    expect(mockHasPermissionClaim).toHaveBeenCalledWith(
+      'Permissions.StatusWorkflows.Update',
+    )
+    expect(onFormCancel).toHaveBeenCalledTimes(1)
   })
 })

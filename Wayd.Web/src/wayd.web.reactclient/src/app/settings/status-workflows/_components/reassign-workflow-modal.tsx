@@ -11,8 +11,18 @@ import {
   usePreviewStatusRemapQuery,
   useReassignWorkflowMutation,
 } from '@/src/store/features/common/status-workflows-api'
-import { isApiError, type ApiError } from '@/src/utils'
-import { Alert, Descriptions, Flex, Modal, Select, Steps, Typography } from 'antd'
+import { formErrorFeedback } from '@/src/utils'
+import {
+  Alert,
+  Button,
+  Descriptions,
+  Flex,
+  Modal,
+  Select,
+  Skeleton,
+  Steps,
+  Typography,
+} from 'antd'
 import { useState } from 'react'
 import StatusRemapTable from './status-remap-table'
 
@@ -43,7 +53,12 @@ const ReassignWorkflowModal = ({
 
   // The domain refuses a draft, a different owner type, and the current
   // workflow, so none are worth offering.
-  const { data: workflows } = useGetStatusWorkflowsQuery({
+  const {
+    data: workflows,
+    error: workflowsError,
+    isFetching: workflowsFetching,
+    refetch: refetchWorkflows,
+  } = useGetStatusWorkflowsQuery({
     ownerType: assignment.owner.key,
     state: StatusWorkflowState.Published,
   })
@@ -52,15 +67,34 @@ const ReassignWorkflowModal = ({
     (w) => w.id !== assignment.workflow.id,
   )
 
-  const { data: preview, isFetching: isPreviewLoading } =
-    usePreviewStatusRemapQuery(
+  const {
+    data: preview,
+    isFetching: isPreviewLoading,
+    error: previewError,
+    refetch: refetchPreview,
+  } = usePreviewStatusRemapQuery(
       { assignmentId: assignment.id, targetWorkflowId: targetId! },
       { skip: !targetId },
     )
 
-  const { data: target } = useGetStatusWorkflowQuery(targetId!, {
+  const {
+    data: target,
+    isFetching: isTargetLoading,
+    error: targetError,
+    refetch: refetchTarget,
+  } = useGetStatusWorkflowQuery(targetId!, {
     skip: !targetId,
   })
+
+  // A preview or target that failed is not shown even if an older copy is
+  // cached: the mapping must be reviewed against what reassigning will use.
+  const mappingFailed =
+    (previewError !== undefined && !isPreviewLoading) ||
+    (targetError !== undefined && !isTargetLoading)
+  const retryMapping = () => {
+    if (previewError !== undefined) refetchPreview()
+    if (targetError !== undefined) refetchTarget()
+  }
 
   // Re-seeded per preview, so switching targets cannot carry stale choices into
   // a different workflow.
@@ -84,7 +118,7 @@ const ReassignWorkflowModal = ({
 
   const onSubmit = async () => {
     try {
-      const response = await reassign({
+      const moved = await reassign({
         assignmentId: assignment.id,
         request: {
           targetWorkflowId: targetId!,
@@ -93,22 +127,22 @@ const ReassignWorkflowModal = ({
             toStatusId,
           })),
         },
-      })
-
-      if (response.error) throw response.error
+      }).unwrap()
 
       messageApi.success(
-        `${response.data?.toLocaleString() ?? 0} record(s) moved to ${preview?.to.name}.`,
+        `${moved?.toLocaleString() ?? 0} record(s) moved to ${preview?.to.name}.`,
       )
       onFormComplete()
     } catch (error) {
-      const apiError: ApiError = isApiError(error) ? error : {}
-
       // Back to the mapping step with decisions intact: the likely failures are
-      // fixable in place, and restarting would discard the whole review.
+      // fixable in place, and restarting would discard the whole review. The
+      // mapping has no form fields, so a 422 shows its messages.
       messageApi.error(
-        apiError.detail ??
+        formErrorFeedback(
+          error,
           'An error occurred while reassigning the workflow. Please try again.',
+          { fieldNames: [] },
+        ).message,
       )
       setStep(1)
     }
@@ -122,7 +156,8 @@ const ReassignWorkflowModal = ({
 
   const okText = step === 2 ? 'Reassign' : 'Next'
   const okDisabled =
-    (step === 0 && !targetId) || (step === 1 && (!isComplete || isPreviewLoading))
+    (step === 0 && !targetId) ||
+    (step === 1 && (!isComplete || isPreviewLoading || mappingFailed))
 
   return (
     <Modal
@@ -148,16 +183,34 @@ const ReassignWorkflowModal = ({
                 {assignment.workflow.name}
               </Descriptions.Item>
             </Descriptions>
-            <Select
-              value={targetId}
-              onChange={setTargetId}
-              placeholder="Choose a workflow to move to"
-              options={candidates.map((w) => ({
-                value: w.id,
-                label: `${w.name} (${w.statusCount} statuses)`,
-              }))}
-              notFoundContent="No other published workflow for this type"
-            />
+            {workflowsError !== undefined && !workflowsFetching ? (
+              <Alert
+                type="error"
+                showIcon
+                title="Failed to load the workflows to move to."
+                action={
+                  <Button size="small" onClick={() => refetchWorkflows()}>
+                    Retry
+                  </Button>
+                }
+              />
+            ) : (
+              <Select
+                value={targetId}
+                onChange={setTargetId}
+                loading={workflowsFetching}
+                placeholder="Choose a workflow to move to"
+                options={candidates.map((w) => ({
+                  value: w.id,
+                  label: `${w.name} (${w.statusCount} statuses)`,
+                }))}
+                notFoundContent={
+                  workflowsFetching
+                    ? 'Loading…'
+                    : 'No other published workflow for this type'
+                }
+              />
+            )}
             <Alert
               type="info"
               showIcon
@@ -167,7 +220,28 @@ const ReassignWorkflowModal = ({
           </Flex>
         )}
 
-        {step === 1 && preview && target && (
+        {step === 1 && mappingFailed && (
+          <Alert
+            type="error"
+            showIcon
+            title="Failed to load the status mapping."
+            action={
+              <Button size="small" onClick={retryMapping}>
+                Retry
+              </Button>
+            }
+          />
+        )}
+
+        {step === 1 &&
+          !mappingFailed &&
+          (!preview || !target || isPreviewLoading) && <Skeleton active />}
+
+        {step === 1 &&
+          !mappingFailed &&
+          preview &&
+          target &&
+          !isPreviewLoading && (
           <StatusRemapTable
             entries={preview.entries}
             targetStatuses={target.statuses}

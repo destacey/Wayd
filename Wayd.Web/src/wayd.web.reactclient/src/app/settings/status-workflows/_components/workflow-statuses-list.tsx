@@ -22,7 +22,7 @@ import AddWorkflowStatusForm from './add-workflow-status-form'
 import EditWorkflowStatusForm, {
   type WorkflowStatusEditScope,
 } from './edit-workflow-status-form'
-import { isApiError, type ApiError } from '@/src/utils'
+import { apiErrorMessage, formErrorFeedback } from '@/src/utils'
 
 export interface WorkflowStatusesListProps {
   statusWorkflow: StatusWorkflowDetailsDto
@@ -143,21 +143,18 @@ const WorkflowStatusesList = ({
         okType: 'danger',
         onOk: async () => {
           try {
-            const response = await removeStatus({
+            await removeStatus({
               workflowId: statusWorkflow.id,
               statusId: status.id,
-            })
-            if (response.error) {
-              throw response.error
-            }
+            }).unwrap()
             messageApi.success('Status deleted successfully.')
           } catch (error) {
-            const apiError: ApiError = isApiError(error) ? error : {}
             messageApi.error(
-              apiError.detail ??
+              apiErrorMessage(
+                error,
                 'An unexpected error occurred while deleting the status.',
+              ),
             )
-            console.error(error)
           }
         },
       })
@@ -181,19 +178,19 @@ const WorkflowStatusesList = ({
       try {
         // The whole list goes over, not just the pair that moved — the API
         // refuses a partial list rather than guessing what the rest should be.
-        const response = await reorderStatuses({
+        await reorderStatuses({
           workflowId: statusWorkflow.id,
           request: { orderedStatusIds: ordered.map((s) => s.id) },
-        })
-        if (response.error) {
-          throw response.error
-        }
+        }).unwrap()
       } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
+        // No field to mark, so a 422 shows its messages.
         messageApi.error(
-          apiError.detail ?? 'An error occurred while reordering statuses.',
+          formErrorFeedback(
+            error,
+            'An error occurred while reordering statuses.',
+            { fieldNames: [] },
+          ).message,
         )
-        console.error(error)
       }
     }
 

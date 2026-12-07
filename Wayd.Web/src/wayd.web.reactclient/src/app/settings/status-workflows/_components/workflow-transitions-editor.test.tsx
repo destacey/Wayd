@@ -8,25 +8,58 @@ import {
   WorkflowStatusDto,
   WorkflowOwnership,
 } from '@/src/services/api/wayd.schemas'
+import { refused } from '@/src/services/api-response-error-test-utils'
 import WorkflowTransitionsEditor from './workflow-transitions-editor'
 
 const setTransitionMode = vi.fn()
 const setTransitions = vi.fn()
+const mockError = vi.fn()
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ success: vi.fn(), error: vi.fn() }),
-}))
+// Only the toasts the editor shows.
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMessage: () => ({ success: vi.fn(), error: mockError }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/components/contexts/messaging'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/components/contexts/messaging')
+    >),
+  }),
+)
 
-vi.mock('@/src/store/features/common/status-workflows-api', () => ({
-  useSetWorkflowTransitionModeMutation: () => [
-    setTransitionMode,
-    { isLoading: false },
-  ],
-  useSetWorkflowTransitionsMutation: () => [
-    setTransitions,
-    { isLoading: false },
-  ],
-}))
+// The two saves, so each one's result can be chosen.
+vi.mock(
+  import('@/src/store/features/common/status-workflows-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useSetWorkflowTransitionModeMutation: () => [
+        setTransitionMode,
+        { isLoading: false },
+      ],
+      useSetWorkflowTransitionsMutation: () => [
+        setTransitions,
+        { isLoading: false },
+      ],
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/common/status-workflows-api'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/common/status-workflows-api')
+    >),
+  }),
+)
+
+const resolves = () => ({ unwrap: () => Promise.resolve(null) })
+const rejects = (error: unknown) => ({ unwrap: () => Promise.reject(error) })
 
 const status = (
   id: string,
@@ -86,8 +119,9 @@ const workflow = (
 
 describe('WorkflowTransitionsEditor', () => {
   beforeEach(() => {
-    setTransitionMode.mockReset().mockResolvedValue({ data: undefined })
-    setTransitions.mockReset().mockResolvedValue({ data: undefined })
+    vi.clearAllMocks()
+    setTransitionMode.mockReturnValue(resolves())
+    setTransitions.mockReturnValue(resolves())
   })
 
   it('says an any-to-any workflow allows any move, with no grid', () => {
@@ -164,9 +198,28 @@ describe('WorkflowTransitionsEditor', () => {
     expect(screen.getByLabelText('Active to Retired')).toBeChecked()
   })
 
-  it('puts a tick back when the save is refused', async () => {
+  it.each([
+    [
+      'a 400 shows its detail',
+      refused({ status: 400, detail: 'Refused.' }),
+      'Refused.',
+    ],
+    [
+      'a 422 shows its messages',
+      refused({
+        status: 422,
+        errors: { 'Transitions[0]': ['The move is not allowed.'] },
+      }),
+      'The move is not allowed.',
+    ],
+    [
+      'a 500 shows the fallback',
+      refused({ status: 500, detail: 'NullReferenceException' }),
+      'An unexpected error occurred while saving the transitions.',
+    ],
+  ])('puts a tick back when the save fails: %s', async (_, error, toast) => {
     // Arrange
-    setTransitions.mockResolvedValue({ error: { detail: 'Refused.' } })
+    setTransitions.mockReturnValue(rejects(error))
     render(<WorkflowTransitionsEditor statusWorkflow={workflow()} canUpdate />)
 
     // Act
@@ -179,6 +232,8 @@ describe('WorkflowTransitionsEditor', () => {
     // Assert
     expect(setTransitions).toHaveBeenCalled()
     expect(screen.getByLabelText('Active to Retired')).not.toBeChecked()
+    expect(mockError).toHaveBeenCalledWith(toast)
+    expect(mockError).toHaveBeenCalledTimes(1)
   })
 
   it('saves the whole set without the move when a box is cleared', async () => {
@@ -408,6 +463,25 @@ describe('WorkflowTransitionsEditor', () => {
       workflowId: '44444444-0000-4000-a000-000000000004',
       request: { mode: TransitionMode.Restricted },
     })
+  })
+
+  it('shows a refused mode change once and saves no transitions', async () => {
+    // Arrange
+    setTransitionMode.mockReturnValue(
+      rejects(refused({ status: 409, detail: 'The workflow was published.' })),
+    )
+    const anyToAny = workflow({ transitionMode: TransitionMode.AnyToAny })
+    render(<WorkflowTransitionsEditor statusWorkflow={anyToAny} canUpdate />)
+
+    // Act
+    await act(async () => {
+      fireEvent.click(screen.getByText('Only allowed moves'))
+    })
+
+    // Assert
+    expect(mockError).toHaveBeenCalledWith('The workflow was published.')
+    expect(mockError).toHaveBeenCalledTimes(1)
+    expect(setTransitions).not.toHaveBeenCalled()
   })
 
   it('locks the grid on a workflow that is no longer a draft', () => {

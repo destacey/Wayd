@@ -23,7 +23,7 @@ import CloneStatusWorkflowForm from './_components/clone-status-workflow-form'
 import ReassignWorkflowModal from './_components/reassign-workflow-modal'
 import CreateStatusWorkflowForm from './_components/create-status-workflow-form'
 import { useMessage } from '@/src/components/contexts/messaging'
-import { isApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 
 const StatusWorkflowsPage = () => {
   useDocumentTitle('Settings - Status Workflows')
@@ -58,10 +58,11 @@ const StatusWorkflowsPage = () => {
   useEffect(() => {
     if (error) {
       messageApi.error(
-        (isApiError(error) ? error.detail : undefined) ??
+        apiErrorMessage(
+          error,
           'An error occurred while loading status workflows',
+        ),
       )
-      console.error(error)
     }
   }, [error, messageApi])
 

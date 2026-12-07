@@ -3,7 +3,6 @@
 import { PageActions } from '@/src/components/common'
 import { RecordLayout, RecordSection } from '@/src/components/common/record'
 import useAuth from '@/src/components/contexts/auth'
-import { useMessage } from '@/src/components/contexts/messaging'
 import { authorizePage } from '@/src/components/hoc'
 import { useDocumentTitle } from '@/src/hooks/use-document-title'
 import {
@@ -17,12 +16,12 @@ import {
   ActivityLogTimeline,
   useActivityLog,
 } from '@/src/components/common/activities'
-import { isApiError } from '@/src/utils'
-import { Skeleton } from 'antd'
+import { toApiResponseError } from '@/src/utils'
+import { Button, Result, Skeleton } from 'antd'
 import type { ItemType } from 'antd/es/menu/interface'
 import dynamic from 'next/dynamic'
 import { notFound, useSearchParams } from 'next/navigation'
-import { use, useEffect, useState } from 'react'
+import { use, useState } from 'react'
 import ArchiveStatusWorkflowForm from '../_components/archive-status-workflow-form'
 import CloneStatusWorkflowForm from '../_components/clone-status-workflow-form'
 import EditStatusWorkflowForm from '../_components/edit-status-workflow-form'
@@ -56,11 +55,10 @@ const StatusWorkflowDetailsPage = (props: {
 
   const [dialog, setDialog] = useState<DialogId | null>(null)
 
-  const messageApi = useMessage()
-
   const {
     data: statusWorkflow,
     isLoading,
+    isFetching,
     error,
     refetch,
   } = useGetStatusWorkflowQuery(key)
@@ -104,16 +102,6 @@ const StatusWorkflowDetailsPage = (props: {
       ? `${statusWorkflow.name} - Status Workflow Details`
       : 'Status Workflow Details',
   )
-
-  useEffect(() => {
-    if (error) {
-      messageApi.error(
-        (isApiError(error) ? error.detail : undefined) ??
-          'An error occurred while loading status workflow details',
-      )
-      console.error(error)
-    }
-  }, [error, messageApi])
 
   // Each action needs the permission claim *and* the record's own verdict: a
   // system workflow, or one already published, is not editable no matter who
@@ -213,12 +201,34 @@ const StatusWorkflowDetailsPage = (props: {
     }
   }
 
+  if (toApiResponseError(error)?.status === 404) {
+    return notFound()
+  }
+
+  // Checked before the error: a Retry keeps the error until it settles, and
+  // the skeleton is what shows it is under way.
   if (isLoading) {
     return <StatusWorkflowDetailsLoading />
   }
 
+  if (error) {
+    if (isFetching) return <StatusWorkflowDetailsLoading />
+    return (
+      <Result
+        status="error"
+        title="Failed to load the status workflow"
+        subTitle="Something went wrong fetching this status workflow."
+        extra={
+          <Button type="primary" onClick={() => refetch()}>
+            Retry
+          </Button>
+        }
+      />
+    )
+  }
+
   if (!statusWorkflow) {
-    return notFound()
+    return <StatusWorkflowDetailsLoading />
   }
 
   return (

@@ -5,7 +5,6 @@ import { StatusWorkflowDetailsDto } from '@/src/services/api/wayd.schemas'
 import { useArchiveStatusWorkflowMutation } from '@/src/store/features/common/status-workflows-api'
 import { Alert, Flex, Modal, Typography } from 'antd'
 import { useConfirmModal } from '@/src/hooks'
-import { isApiError, type ApiError } from '@/src/utils'
 
 const { Text } = Typography
 
@@ -32,22 +31,9 @@ const ArchiveStatusWorkflowForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      try {
-        const response = await archiveStatusWorkflow(statusWorkflow.id)
-        if (response?.error) {
-          throw response.error
-        }
-        messageApi.success('Successfully archived status workflow.')
-        return true
-      } catch (error) {
-        const apiError: ApiError = isApiError(error) ? error : {}
-        messageApi.error(
-          apiError.detail ??
-            'An unexpected error occurred while archiving the status workflow.',
-        )
-        console.error(error)
-        return false
-      }
+      await archiveStatusWorkflow(statusWorkflow.id).unwrap()
+      messageApi.success('Successfully archived status workflow.')
+      return true
     },
     onComplete: onFormComplete,
     onCancel: onFormCancel,

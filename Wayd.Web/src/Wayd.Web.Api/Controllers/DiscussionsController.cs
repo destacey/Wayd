@@ -54,7 +54,7 @@ public class DiscussionsController(IDispatcher dispatcher) : ControllerBase
     [HttpGet("entries")]
     [EndpointSummary("Get one page of a record's conversation.")]
     [EndpointDescription(
-        $"{ChannelTypeDocs} Returns one page of entries: top-level messages and, unless `messagesOnly` is true, the record's activity between them, as its Activity section shows it to you (activity older than the record's latest 2,000 entries is left out). Each entry has a `type` (`Message` or `Activity`), a `timestamp`, and its `message` or `activity`. A thread's replies are not in the page; each message carries `replyCount`, `lastReplyOn` and `recentRepliers`, and the replies come from the replies endpoint. Internal notes appear only if you may read them. `order` is `OldestFirst` (default) or `NewestFirst`; pass the previous page's `nextCursor` as `before` for the next page; `pageSize` counts top-level messages and is at most 500. Returns 404 when the record does not exist or you cannot read it.")]
+        $"{ChannelTypeDocs} Returns one page of entries: top-level messages and, unless `messagesOnly` is true, the record's activity between them, as its Activity section shows it to you (activity older than the record's latest 2,000 entries is left out). Each entry has a `type` (`Message` or `Activity`), a `timestamp`, and its `message` or `activity`. A thread's replies are not in the page; each message carries `replyCount`, `lastReplyOn` and `recentRepliers`, and the replies come from the replies endpoint. Internal notes appear only if you may read them. `order` is `NewestFirst` (default) or `OldestFirst`; pass the previous page's `nextCursor` as `before` for the next page; `pageSize` counts top-level messages and is at most 500. Returns 404 when the record does not exist or you cannot read it.")]
     [McpTool("Discussions_GetEntries", "Read a conversation")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -65,7 +65,7 @@ public class DiscussionsController(IDispatcher dispatcher) : ControllerBase
         Guid ownerId,
         [FromQuery] string? before = null,
         [FromQuery] int pageSize = PageSizes.Default,
-        [FromQuery] DiscussionOrder order = DiscussionOrder.OldestFirst,
+        [FromQuery] DiscussionOrder order = DiscussionOrder.NewestFirst,
         [FromQuery] bool messagesOnly = false,
         CancellationToken cancellationToken = default)
     {

@@ -12,11 +12,11 @@ namespace Wayd.Common.Application.Discussions.Queries;
 /// <summary>Which end of a conversation a page starts from.</summary>
 public enum DiscussionOrder
 {
-    /// <summary>The first message first, as a conversation is read; the default.</summary>
+    /// <summary>The first message first, as a conversation is read.</summary>
     [Display(Name = "Oldest First", Order = 1)]
     OldestFirst = 1,
 
-    /// <summary>The latest message first.</summary>
+    /// <summary>The latest message first; the default.</summary>
     [Display(Name = "Newest First", Order = 2)]
     NewestFirst = 2,
 }
@@ -39,7 +39,7 @@ public sealed record GetDiscussionEntriesQuery(
     string ChannelType,
     Guid OwnerId,
     CursorRequest Paging,
-    DiscussionOrder Order = DiscussionOrder.OldestFirst,
+    DiscussionOrder Order = DiscussionOrder.NewestFirst,
     bool MessagesOnly = false)
     : IQuery<Result<CursorPage<DiscussionEntryDto>?>>, ICursorQuery;
 

@@ -194,8 +194,8 @@ public sealed class DiscussionPersistenceIntegrationTests(SqlServerDbContextFixt
         var handler = NewQueryHandler(context, author.Id, canReadInternal: false);
 
         // Act
-        var first = await handler.Handle(new GetDiscussionEntriesQuery(GadgetType, ownerId, new CursorRequest(null, 2), MessagesOnly: true), cancellationToken);
-        var second = await handler.Handle(new GetDiscussionEntriesQuery(GadgetType, ownerId, new CursorRequest(first.Value!.NextCursor, 2), MessagesOnly: true), cancellationToken);
+        var first = await handler.Handle(new GetDiscussionEntriesQuery(GadgetType, ownerId, new CursorRequest(null, 2), DiscussionOrder.OldestFirst, MessagesOnly: true), cancellationToken);
+        var second = await handler.Handle(new GetDiscussionEntriesQuery(GadgetType, ownerId, new CursorRequest(first.Value!.NextCursor, 2), DiscussionOrder.OldestFirst, MessagesOnly: true), cancellationToken);
 
         // Assert
         var bodies = first.Value.Items.Concat(second.Value!.Items).Select(e => e.Message!.Body).ToList();

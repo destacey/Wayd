@@ -1,6 +1,6 @@
 'use client'
 
-import { PageActions } from '@/src/components/common'
+import { LoadFailedAlert, PageActions } from '@/src/components/common'
 import { RecordLayout, RecordSection } from '@/src/components/common/record'
 import useAuth from '@/src/components/contexts/auth'
 import { authorizePage } from '@/src/components/hoc'
@@ -211,7 +211,8 @@ const StatusWorkflowDetailsPage = (props: {
     return <StatusWorkflowDetailsLoading />
   }
 
-  if (error) {
+  // A failed refetch keeps the workflow on screen, under the banner below.
+  if (!statusWorkflow && error) {
     if (isFetching) return <StatusWorkflowDetailsLoading />
     return (
       <Result
@@ -233,6 +234,12 @@ const StatusWorkflowDetailsPage = (props: {
 
   return (
     <>
+      {error !== undefined && (
+        <LoadFailedAlert
+          query={{ error, isFetching, refetch }}
+          title="The status workflow could not be refreshed, so what is shown may be out of date."
+        />
+      )}
       <RecordLayout
         sections={sections}
         defaultSection={StatusWorkflowSections.Statuses}

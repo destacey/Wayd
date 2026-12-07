@@ -55,6 +55,18 @@ vi.mock(
   }),
 )
 
+// The record's frame, reduced to its name, so a test can see the record kept.
+vi.mock(import('@/src/components/common/record'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...({
+    RecordLayout: ({ record }: { record: { name: string } }) => (
+      <h1>{record.name}</h1>
+    ),
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/components/common/record'), unknown>
+  > as unknown as Partial<typeof import('@/src/components/common/record')>),
+}))
+
 // Stands in for the skeleton, so a test can tell it from rendering nothing.
 vi.mock(import('./loading'), () => ({
   default: () => <div>Loading the workflow scheme</div>,
@@ -152,5 +164,38 @@ describe('WorkflowSchemeDetailsPage', () => {
     // Assert
     expect(screen.getByText('Loading the workflow scheme')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+  })
+
+  it('keeps the scheme, under a banner, when a refetch fails', async () => {
+    // Arrange — a reload after a change, failing with the scheme still held
+    mockSchemeQuery = {
+      data: {
+        id: 'ws-3',
+        key: 3,
+        name: 'Delivery Scheme',
+        owner: { key: 'work-item', name: 'Work Item' },
+        ownership: 'Owned',
+        defaultWorkflow: { id: 'sw-1', key: 1, name: 'Default Flow' },
+        entries: [],
+        assignedScopeIds: [],
+      } satisfies Partial<WorkflowSchemeDetailsDto> as WorkflowSchemeDetailsDto,
+      error: refused({ status: 500 }),
+    }
+    await renderPage()
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    // Assert
+    expect(screen.getByText('Delivery Scheme')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'The workflow scheme could not be refreshed, so what is shown may be out of date.',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText('Failed to load the workflow scheme'),
+    ).not.toBeInTheDocument()
+    expect(mockRefetch).toHaveBeenCalledTimes(1)
   })
 })

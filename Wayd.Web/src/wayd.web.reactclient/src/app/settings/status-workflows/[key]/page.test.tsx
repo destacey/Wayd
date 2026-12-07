@@ -52,6 +52,18 @@ vi.mock(
   }),
 )
 
+// The record's frame, reduced to its name, so a test can see the record kept.
+vi.mock(import('@/src/components/common/record'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...({
+    RecordLayout: ({ record }: { record: { name: string } }) => (
+      <h1>{record.name}</h1>
+    ),
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/components/common/record'), unknown>
+  > as unknown as Partial<typeof import('@/src/components/common/record')>),
+}))
+
 // Stands in for the skeleton, so a test can tell it from rendering nothing.
 vi.mock(import('./loading'), () => ({
   default: () => <div>Loading the status workflow</div>,
@@ -150,5 +162,33 @@ describe('StatusWorkflowDetailsPage', () => {
     // Assert
     expect(screen.getByText('Loading the status workflow')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+  })
+
+  it('keeps the workflow, under a banner, when a refetch fails', async () => {
+    // Arrange — a reload after a change, failing with the workflow still held
+    mockWorkflowQuery = {
+      data: {
+        id: 'sw-7',
+        key: 7,
+        name: 'Product Lifecycle',
+      } satisfies Partial<StatusWorkflowDetailsDto> as StatusWorkflowDetailsDto,
+      error: refused({ status: 500 }),
+    }
+    await renderPage()
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    // Assert
+    expect(screen.getByText('Product Lifecycle')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'The status workflow could not be refreshed, so what is shown may be out of date.',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText('Failed to load the status workflow'),
+    ).not.toBeInTheDocument()
+    expect(mockRefetch).toHaveBeenCalledTimes(1)
   })
 })

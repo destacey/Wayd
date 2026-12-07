@@ -1,6 +1,6 @@
 'use client'
 
-import { PageActions } from '@/src/components/common'
+import { LoadFailedAlert, PageActions } from '@/src/components/common'
 import { LabeledContent } from '@/src/components/common/content'
 import { RecordLayout, RecordSection } from '@/src/components/common/record'
 import { WaydGrid } from '@/src/components/common/wayd-grid'
@@ -72,7 +72,8 @@ const WorkflowSchemeDetailsPage = (props: {
   // the skeleton is what shows it is under way.
   if (isLoading) return <WorkflowSchemeDetailsLoading />
 
-  if (error) {
+  // A failed refetch keeps the scheme on screen, under the banner below.
+  if (!scheme && error) {
     if (isFetching) return <WorkflowSchemeDetailsLoading />
     return (
       <Result
@@ -222,6 +223,12 @@ const WorkflowSchemeDetailsPage = (props: {
 
   return (
     <>
+      {error !== undefined && (
+        <LoadFailedAlert
+          query={{ error, isFetching, refetch }}
+          title="The workflow scheme could not be refreshed, so what is shown may be out of date."
+        />
+      )}
       <RecordLayout
         sections={sections}
         defaultSection={WorkflowSchemeSections.Entries}

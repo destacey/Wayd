@@ -65,6 +65,11 @@ describe('backgroundJobsApi', () => {
       ['refetches the statistics once the job is queued', null, 1],
       ['refetches nothing after a 400', refused({ status: 400 }), 0],
       ['refetches nothing after a 403', refused({ status: 403 }), 0],
+      [
+        'refetches after a 500, which may have saved',
+        refused({ status: 500 }),
+        1,
+      ],
     ])('%s', async (_, failure, refetches) => {
       // Arrange
       if (failure) runJob.mockRejectedValue(failure)

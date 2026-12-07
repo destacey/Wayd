@@ -122,6 +122,30 @@ describe('workflowSchemesApi', () => {
     list.unsubscribe()
   })
 
+  it('refetches after an activation fails with a 500, which may have saved', async () => {
+    // Arrange
+    activate.mockRejectedValue(refused({ status: 500 }))
+    const store = createStore()
+    const list = store.dispatch(
+      workflowSchemesApi.endpoints.getRecordTypes.initiate(undefined),
+    )
+    await list
+    getRecordTypes.mockClear()
+
+    // Act
+    await store.dispatch(
+      workflowSchemesApi.endpoints.setRecordTypeActive.initiate({
+        id: 'rt-1',
+        isActive: true,
+      }),
+    )
+    await flush()
+
+    // Assert
+    expect(getRecordTypes).toHaveBeenCalledTimes(1)
+    list.unsubscribe()
+  })
+
   it('refetches the list but not the deleted scheme after a delete', async () => {
     // Arrange
     deleteScheme.mockResolvedValue(undefined)

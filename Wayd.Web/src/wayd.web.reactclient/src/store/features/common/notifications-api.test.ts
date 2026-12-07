@@ -124,6 +124,25 @@ describe('notificationsApi', () => {
     },
   )
 
+  it('refetches after marking read fails with a 500, which may have saved', async () => {
+    // Arrange
+    const store = await loadedStore()
+    markRecordRead.mockRejectedValue(refused({ status: 500 }))
+
+    // Act
+    await store.dispatch(
+      notificationsApi.endpoints.markRecordNotificationsRead.initiate({
+        ownerType: 'ppm.project',
+        ownerId: 'p-1',
+      }),
+    )
+    await waitForCalls()
+
+    // Assert
+    expect(getNotifications).toHaveBeenCalledTimes(1)
+    expect(getUnreadCount).toHaveBeenCalledTimes(1)
+  })
+
   it('refetches the list and the count after everything is marked read', async () => {
     // Arrange
     const store = await loadedStore()

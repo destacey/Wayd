@@ -151,6 +151,21 @@ describe('notificationMutesApi', () => {
     },
   )
 
+  it('refetches after muting fails with a 500, which may have saved', async () => {
+    // Arrange
+    const store = await loadedStore()
+    muteRecord.mockRejectedValue(refused({ status: 500 }))
+
+    // Act
+    await store.dispatch(
+      notificationMutesApi.endpoints.muteRecord.initiate(target),
+    )
+    await waitForCalls()
+
+    // Assert
+    expect(getMutedRecords).toHaveBeenCalledTimes(1)
+  })
+
   it('refetches the status and the mutes, not the notifications, after unmuting a record', async () => {
     // Arrange
     const store = await loadedStore()

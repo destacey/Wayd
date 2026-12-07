@@ -132,6 +132,11 @@ describe('systemSettingsApi', () => {
       ['refetches them after a save', null, 1],
       ['refetches nothing after a 400', refused({ status: 400 }), 0],
       ['refetches nothing after a 422', refused({ status: 422 }), 0],
+      [
+        'refetches after a 500, which may have saved',
+        refused({ status: 500 }),
+        1,
+      ],
     ])('%s', async (_, failure, refetches) => {
       // Arrange
       if (failure) section.update.mockRejectedValue(failure)

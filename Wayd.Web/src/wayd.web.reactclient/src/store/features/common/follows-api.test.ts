@@ -173,4 +173,23 @@ describe('followsApi', () => {
       detail.unsubscribe()
     },
   )
+
+  it('reloads the detail when a follow fails with a 500, which may have saved', async () => {
+    // Arrange
+    getFollowedRecord.mockResolvedValue({ record: { name: 'Apollo' } })
+    follow.mockRejectedValue(refused({ status: 500 }))
+    const store = createStore()
+    const detail = store.dispatch(
+      followsApi.endpoints.getFollowedRecord.initiate(target),
+    )
+    await detail
+
+    // Act
+    await store.dispatch(followsApi.endpoints.follow.initiate(target))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    // Assert
+    expect(getFollowedRecord).toHaveBeenCalledTimes(2)
+    detail.unsubscribe()
+  })
 })

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import useAuth from '@/src/components/contexts/auth'
 import { useMessage } from '@/src/components/contexts/messaging'
 import { isLoggedRequestFailure } from '@/src/services/request-failures'
-import { apiErrorMessage } from '@/src/utils/problem-details'
+import { formErrorFeedback } from '@/src/utils/problem-details'
 import { unwrapSubmitError, withNote } from './submit-step-error'
 
 export { SubmitStepError } from './submit-step-error'
@@ -15,8 +15,8 @@ export interface UseConfirmModalOptions {
    * it failed with (`.unwrap()`, or `throw response.error`). Return `true` to
    * close the modal on success, or `false` to keep it open.
    *
-   * A thrown 400 or 409 shows its `detail`; anything else shows
-   * `errorMessage`. An `onSubmit` making more than one call throws a
+   * A thrown 400 or 409 shows its `detail`, and a 422 its messages; anything
+   * else shows `errorMessage`. An `onSubmit` making more than one call throws a
    * {@link SubmitStepError} for a failed step, so the toast says which step
    * failed.
    */
@@ -29,8 +29,8 @@ export interface UseConfirmModalOptions {
   onCancel: () => void
 
   /**
-   * The toast for a failure that is not a 400 or 409 with a `detail`: a 5xx, a
-   * network failure, a bug in `onSubmit`.
+   * The toast for a failure that is not a 400 or 409 with a `detail` or a 422
+   * with messages: a 5xx, a network failure, a bug in `onSubmit`.
    */
   errorMessage?: string
 
@@ -91,7 +91,9 @@ function useConfirmModal({
       if (!isLoggedRequestFailure(error)) {
         console.error('handleOk error', error)
       }
-      messageApi.error(withNote(apiErrorMessage(error, fallback), note))
+      // No fields to mark: a 422 shows its own messages, like a form whose fields it does not name.
+      const { message } = formErrorFeedback(error, fallback, { fieldNames: [] })
+      messageApi.error(withNote(message, note))
     } finally {
       setIsSaving(false)
     }

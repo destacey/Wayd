@@ -318,8 +318,26 @@ describe('useConfirmModal', () => {
       },
     )
 
+    it("shows a 422's messages, since a confirm has no fields to mark", async () => {
+      // Arrange
+      const error = refused(422, {
+        errors: {
+          Id: ['The team has open work.'],
+          Members: ['The team has members.'],
+        },
+      })
+
+      // Act
+      await submitFailingWith(error)
+
+      // Assert
+      expect(mockMessageError).toHaveBeenCalledWith(
+        'The team has open work. The team has members.',
+      )
+    })
+
     it.each([
-      ['a 422', refused(422, { errors: { Id: ['Id is required.'] } })],
+      ['a 422 with no messages', refused(422, { errors: {} })],
       ['a 500', refused(500, { detail: 'Object reference not set.' })],
     ])("shows the modal's message for %s", async (_case, error) => {
       // Arrange / Act
@@ -375,22 +393,33 @@ describe('useConfirmModal', () => {
       })
     }
 
-    it.each([
-      ['a 422', refused(422, { errors: { Id: ['Id is required.'] } })],
-      ['a 500', refused(500, { detail: 'Object reference not set.' })],
-    ])(
-      "shows the step's message instead of the modal's for %s",
-      async (_case, error) => {
-        // Arrange
-        const failure = new SubmitStepError(error, 'Could not archive it.')
+    it("shows the step's message instead of the modal's for a 500", async () => {
+      // Arrange
+      const failure = new SubmitStepError(
+        refused(500, { detail: 'Object reference not set.' }),
+        'Could not archive it.',
+      )
 
-        // Act
-        await submitFailingWith(failure)
+      // Act
+      await submitFailingWith(failure)
 
-        // Assert
-        expect(mockMessageError).toHaveBeenCalledWith('Could not archive it.')
-      },
-    )
+      // Assert
+      expect(mockMessageError).toHaveBeenCalledWith('Could not archive it.')
+    })
+
+    it("still shows a 422's messages", async () => {
+      // Arrange
+      const failure = new SubmitStepError(
+        refused(422, { errors: { Id: ['It has open work.'] } }),
+        'Could not archive it.',
+      )
+
+      // Act
+      await submitFailingWith(failure)
+
+      // Assert
+      expect(mockMessageError).toHaveBeenCalledWith('It has open work.')
+    })
 
     it("still shows a 400's detail", async () => {
       // Arrange

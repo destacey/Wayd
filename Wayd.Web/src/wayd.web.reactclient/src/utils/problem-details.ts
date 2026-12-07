@@ -4,38 +4,6 @@ import {
   type ApiResponseError,
 } from '@/src/services/api-response-error'
 
-export interface ApiError {
-  status?: number
-  detail?: string
-  errors?: { [key: string]: string[] }
-  supportMessage?: string
-  [key: string]: unknown
-}
-
-export const isApiError = (error: unknown): error is ApiError =>
-  typeof error === 'object' &&
-  error !== null &&
-  ('status' in error || 'detail' in error || 'errors' in error)
-
-/**
- * Reads any error a client call can throw as an {@link ApiError}. A failed
- * response arrives as its problem details with its status (an
- * `ApiResponseError`), whatever the status and whether or not the endpoint
- * documents it. Anything that is not an error response reads as `{}`.
- */
-export const toApiError = (error: unknown): ApiError =>
-  isApiError(error) ? error : {}
-
-/**
- * The `detail` of a failed call, whether the error is the problem details
- * itself or an RTK Query error carrying them in `data`; undefined when it has
- * none.
- */
-export const errorDetail = (error: unknown): string | undefined =>
-  toApiError(error).detail ||
-  toApiError((error as { data?: unknown } | null)?.data).detail ||
-  undefined
-
 const normalizeName = (raw: string) => {
   const trimmed = (raw ?? '').trim()
   if (!trimmed) return trimmed
@@ -160,18 +128,14 @@ export const rangeErrorsOn =
     key === startKey || key === endKey ? field : undefined
 
 /**
- * The failed response an error carries: the error itself when a generated
- * function threw it, or its `data` when a slice wrapped it with `toHttpError`.
- * Undefined for anything that is not a response, such as a network failure or
- * a bug in the calling code.
+ * The failed response an error is, as a generated function throws it and a
+ * slice hands it on; undefined for anything that is not a response, such as a
+ * network failure or a bug in the calling code.
  */
 export const toApiResponseError = (
   error: unknown,
-): ApiResponseError | undefined => {
-  if (isApiResponseError(error)) return error
-  const data = (error as { data?: unknown } | null)?.data
-  return isApiResponseError(data) ? data : undefined
-}
+): ApiResponseError | undefined =>
+  isApiResponseError(error) ? error : undefined
 
 /** The toast for a submit whose 422 has been put on the form's fields. */
 export const VALIDATION_FAILED_MESSAGE =

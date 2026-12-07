@@ -569,24 +569,6 @@ describe('useModalForm', () => {
       )
     })
 
-    it('reads and does not log a refusal a slice wrapped as status and data', async () => {
-      // Arrange
-      const consoleError = vi
-        .spyOn(console, 'error')
-        .mockImplementation(() => {})
-      const error = {
-        status: 400,
-        data: refused(400, { detail: 'The roadmap is archived.' }),
-      }
-
-      // Act
-      await submitFailingWith(error)
-
-      // Assert
-      expect(mockMessageError).toHaveBeenCalledWith('The roadmap is archived.')
-      expect(consoleError).not.toHaveBeenCalled()
-    })
-
     it("shows the form's message for a 5xx", async () => {
       // Arrange
       const error = refused(500, { detail: 'Object reference not set.' })

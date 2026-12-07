@@ -194,10 +194,6 @@ describe('unlessRefused', () => {
       'a network failure, the request perhaps committed',
       markUnreachable(new TypeError('Failed to fetch')),
     ],
-    [
-      'a refusal a slice wrapped as status and data',
-      { status: 404, data: refused(404) },
-    ],
   ])('refetches after %s', async (_case, error) => {
     // Arrange
     saveThing.mockRejectedValue(error)
@@ -207,17 +203,6 @@ describe('unlessRefused', () => {
 
     // Assert
     expect(fetches).toBe(2)
-  })
-
-  it('reads a refusal a slice wrapped as status and data', async () => {
-    // Arrange
-    saveThing.mockRejectedValue({ status: 422, data: refused(422) })
-
-    // Act
-    const fetches = await fetchesAfterSave()
-
-    // Assert
-    expect(fetches).toBe(1)
   })
 
   it.each([

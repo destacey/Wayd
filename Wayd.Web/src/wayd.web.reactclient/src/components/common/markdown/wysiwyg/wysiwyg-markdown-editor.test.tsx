@@ -6,6 +6,7 @@ import { stubEditorLayout } from './editor-test-utils'
 import { MARKDOWN_VIEW_KEY } from './markdown-view-preference'
 import WysiwygMarkdownEditor from './wysiwyg-markdown-editor'
 import { attachmentsUpload } from '@/src/services/api/attachments'
+import { refused } from '@/src/services/api-response-error-test-utils'
 
 vi.mock(import('@/src/services/api/attachments'), () => ({
   attachmentsGetContent: vi.fn(() => new Promise<Blob>(() => {})),
@@ -994,6 +995,43 @@ describe('WysiwygMarkdownEditor', () => {
       expect(editable).toHaveAttribute('contenteditable', 'true')
       expect(editable).toHaveAttribute('id', 'form_description')
     })
+
+    it.each([
+      [
+        'a 400 says its detail',
+        refused({ status: 400, detail: 'The file is not an image.' }),
+        'The file is not an image.',
+      ],
+      [
+        'a 500 says the fallback',
+        refused({ status: 500, detail: 'NullReferenceException' }),
+        'The image could not be uploaded.',
+      ],
+    ])(
+      'says why an image pasted into the source view failed: %s',
+      async (_, error, shown) => {
+        // Arrange
+        vi.mocked(attachmentsUpload).mockRejectedValue(error)
+        render(
+          <WysiwygMarkdownEditor
+            value="before after"
+            onChange={vi.fn()}
+            maxLength={100}
+            imageUploads
+          />,
+        )
+        await findEditable()
+        await toggleSource()
+
+        // Act
+        pasteFiles(sourceBox(), [
+          new File([new Uint8Array(10)], 'shot.png', { type: 'image/png' }),
+        ])
+
+        // Assert
+        expect(await screen.findByText(shown)).toBeInTheDocument()
+      },
+    )
 
     it('uploads an image pasted into the source view and writes it where the caret was', async () => {
       // Arrange

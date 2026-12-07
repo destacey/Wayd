@@ -1211,7 +1211,7 @@ describe('ProjectPlanTable cell editing', () => {
 
     it('reports a move the server refuses with its own message', async () => {
       // Arrange — the placement call rejects with the problem body itself
-      mockPlaceTask.mockReturnValue(rejected({ status: 400, detail: 'Raw.' }))
+      mockPlaceTask.mockReturnValue(rejected(refused(400, { detail: 'Raw.' })))
       renderPlan()
       focus(cellAt(ROW.m1, 'name'))
 

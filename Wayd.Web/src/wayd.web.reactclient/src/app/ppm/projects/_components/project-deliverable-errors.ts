@@ -1,4 +1,4 @@
-import { toApiError } from '@/src/utils'
+import { toApiResponseError } from '@/src/utils'
 
 /**
  * What to tell someone whose deliverable change failed because what they are
@@ -7,7 +7,7 @@ import { toApiError } from '@/src/utils'
  * was deleted; both say to reload rather than repeating the server's text.
  */
 export const staleDeliverableMessage = (error: unknown): string | undefined => {
-  switch (toApiError(error).status) {
+  switch (toApiResponseError(error)?.status) {
     case 409:
       return 'The project changed since you opened it. Reload it and try again.'
     case 404:

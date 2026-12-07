@@ -7,7 +7,7 @@ import {
   type Transaction,
 } from '@tiptap/pm/state'
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
-import { errorDetail } from '@/src/utils/problem-details'
+import { apiErrorMessage } from '@/src/utils/problem-details'
 import {
   ATTACHMENT_SRC_ATTRIBUTE,
   attachmentPathForObjectUrl,
@@ -299,7 +299,7 @@ export const MarkdownImageUpload = Extension.create<
             } satisfies PlaceholderAction),
           )
           storage.onError?.(
-            errorDetail(error) ?? 'The image could not be uploaded.',
+            apiErrorMessage(error, 'The image could not be uploaded.'),
           )
         },
       )

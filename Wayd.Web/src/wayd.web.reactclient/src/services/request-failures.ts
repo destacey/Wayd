@@ -1,4 +1,4 @@
-import { toApiError, toApiResponseError } from '@/src/utils/problem-details'
+import { toApiResponseError } from '@/src/utils/problem-details'
 
 const unreachable = new WeakSet<object>()
 
@@ -30,8 +30,8 @@ export function isNetworkError(error: unknown): boolean {
 }
 
 /**
- * True for a failure `apiFetch` has already logged: a refused response (bare,
- * or wrapped by a slice as `{ status, data }`) or no response at all. Code
+ * True for a failure `apiFetch` has already logged: a refused response or no
+ * response at all. Code
  * above the transport logs only what this rejects, such as a bug in the code
  * making the call.
  */
@@ -153,7 +153,7 @@ export class RateLimitPause {
  * which says how long to wait.
  */
 export function signInRateLimitMessage(error: unknown): string | undefined {
-  const apiError = toApiError(error)
-  if (apiError.status !== 429) return undefined
-  return apiError.detail ?? 'Too many sign-in attempts. Try again shortly.'
+  const response = toApiResponseError(error)
+  if (response?.status !== 429) return undefined
+  return response.detail ?? 'Too many sign-in attempts. Try again shortly.'
 }

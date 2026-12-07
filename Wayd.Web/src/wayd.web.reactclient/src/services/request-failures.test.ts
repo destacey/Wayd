@@ -329,7 +329,11 @@ describe('signInRateLimitMessage', () => {
 
   it('is undefined for any other failure, so the caller keeps its own message', () => {
     // Arrange
-    const error = { status: 401, detail: 'Invalid email or password.' }
+    const error = responseError(
+      401,
+      {},
+      { detail: 'Invalid email or password.' },
+    )
 
     // Act
     const message = signInRateLimitMessage(error)

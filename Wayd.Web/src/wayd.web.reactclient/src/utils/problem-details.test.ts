@@ -1,12 +1,9 @@
 import type { ApiResponseError } from '@/src/services/api-fetch'
 import toFormErrors, {
   apiErrorMessage,
-  errorDetail,
   errorsByField,
   formErrorFeedback,
-  isApiError,
   rangeErrorsOn,
-  toApiError,
   toApiResponseError,
   VALIDATION_FAILED_MESSAGE,
 } from './problem-details'
@@ -20,60 +17,6 @@ const refused = (
   url: '/api/ppm/projects',
   headers: {},
   ...problem,
-})
-
-describe('isApiError', () => {
-  it('returns true for object with status', () => {
-    expect(isApiError({ status: 422 })).toBe(true)
-  })
-
-  it('returns true for object with detail', () => {
-    expect(isApiError({ detail: 'Not found' })).toBe(true)
-  })
-
-  it('returns true for object with errors', () => {
-    expect(isApiError({ errors: { Name: ['required'] } })).toBe(true)
-  })
-
-  it('returns true for fully populated ApiError', () => {
-    expect(
-      isApiError({
-        status: 422,
-        detail: 'Validation failed',
-        errors: { Key: ['must be unique'] },
-      }),
-    ).toBe(true)
-  })
-
-  it('returns false for null', () => {
-    expect(isApiError(null)).toBe(false)
-  })
-
-  it('returns false for undefined', () => {
-    expect(isApiError(undefined)).toBe(false)
-  })
-
-  it('returns false for a string', () => {
-    expect(isApiError('something went wrong')).toBe(false)
-  })
-
-  it('returns false for a number', () => {
-    expect(isApiError(500)).toBe(false)
-  })
-
-  it('returns false for an object without recognized keys', () => {
-    expect(isApiError({ message: 'oops', code: 1 })).toBe(false)
-  })
-
-  it('narrows the type so ApiError fields are accessible after the guard', () => {
-    const error: unknown = { status: 404, detail: 'Not found' }
-    if (isApiError(error)) {
-      expect(error.status).toBe(404)
-      expect(error.detail).toBe('Not found')
-    } else {
-      expect.unreachable('Expected isApiError to return true')
-    }
-  })
 })
 
 describe('toFormErrors', () => {
@@ -195,61 +138,6 @@ describe('errorsByField', () => {
   })
 })
 
-describe('toApiError', () => {
-  it('reads a failed response as its problem details with its status', () => {
-    // Arrange — what the generated client throws for any failed response
-    const failure: ApiResponseError = {
-      kind: 'api-response',
-      status: 422,
-      url: '/api/ppm/projects',
-      headers: {},
-      errors: { End: ['End is required'] },
-    }
-
-    // Act
-    const result = toApiError(failure)
-
-    // Assert
-    expect(result).toMatchObject({
-      status: 422,
-      errors: { End: ['End is required'] },
-    })
-  })
-
-  it('passes documented problem details through', () => {
-    // Arrange
-    const problem = { status: 422, errors: { Name: ['Name is required'] } }
-
-    // Act / Assert
-    expect(toApiError(problem)).toBe(problem)
-  })
-
-  it('reads anything else as no error response', () => {
-    // Arrange / Act / Assert
-    expect(toApiError(new Error('Network Error'))).toEqual({})
-  })
-})
-
-describe('errorDetail', () => {
-  it.each([
-    ['the problem details', { status: 400, detail: 'Raw.' }, 'Raw.'],
-    [
-      'an RTK error carrying them in data',
-      { status: 400, data: { status: 400, detail: 'Wrapped.' } },
-      'Wrapped.',
-    ],
-    ['an error with no detail', { status: 500 }, undefined],
-    ['nothing', undefined, undefined],
-  ])('reads %s', (_case, error, expected) => {
-    // Arrange — the error a failed call threw
-    // Act
-    const detail = errorDetail(error)
-
-    // Assert
-    expect(detail).toBe(expected)
-  })
-})
-
 describe('toApiResponseError', () => {
   it('returns a failed response the client threw', () => {
     // Arrange
@@ -259,16 +147,12 @@ describe('toApiResponseError', () => {
     expect(toApiResponseError(failure)).toBe(failure)
   })
 
-  it('returns a failed response a slice wrapped as status and data', () => {
-    // Arrange
-    const failure = refused(400, { detail: 'No.' })
-
-    // Act / Assert
-    expect(toApiResponseError({ status: 400, data: failure })).toBe(failure)
-  })
-
   it.each([
     ['a network failure', new TypeError('Failed to fetch')],
+    [
+      'a failed response wrapped as status and data',
+      { status: 400, data: refused(400, { detail: 'No.' }) },
+    ],
     [
       'an object that only looks like problem details',
       { status: 400, detail: 'No.' },

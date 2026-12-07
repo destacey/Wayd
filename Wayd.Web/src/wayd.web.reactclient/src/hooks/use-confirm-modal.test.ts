@@ -349,21 +349,6 @@ describe('useConfirmModal', () => {
       )
     })
 
-    it('reads and does not log a refusal a slice wrapped as status and data', async () => {
-      // Arrange
-      const consoleError = vi
-        .spyOn(console, 'error')
-        .mockImplementation(() => {})
-      const error = { status: 400, data: refused(400, { detail: 'No.' }) }
-
-      // Act
-      await submitFailingWith(error)
-
-      // Assert
-      expect(mockMessageError).toHaveBeenCalledWith('No.')
-      expect(consoleError).not.toHaveBeenCalled()
-    })
-
     it('leaves logging a refused response to the transport', async () => {
       // Arrange
       const consoleError = vi

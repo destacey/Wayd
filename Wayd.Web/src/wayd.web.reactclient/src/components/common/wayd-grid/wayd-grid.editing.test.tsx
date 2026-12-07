@@ -590,26 +590,6 @@ describe('WaydGrid cell editing', () => {
       )
     })
 
-    it('reads the errors of an RTK Query rejection, in its data', async () => {
-      // Arrange
-      renderEditable({
-        onCommit: rejectWith({
-          status: 422,
-          data: refused({ status: 422, errors: { OwnerId: ['Owner left.'] } }),
-        }),
-      })
-      editName(0, 'Alpha 2')
-
-      // Act
-      press('Enter')
-      await flush()
-
-      // Assert
-      expect(cellAt(0, 'owner')).toHaveAccessibleDescription(
-        'Owner: Owner left.',
-      )
-    })
-
     it('maps an error key through fieldToColumn', async () => {
       // Arrange
       renderEditable({

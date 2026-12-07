@@ -1,7 +1,10 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StatusWorkflowDetailsDto } from '@/src/services/api/wayd.schemas'
-import { failedSubmits } from '@/src/services/api-response-error-test-utils'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 import ArchiveStatusWorkflowForm from './archive-status-workflow-form'
 
 const mockArchive = vi.fn()
@@ -95,11 +98,17 @@ describe('ArchiveStatusWorkflowForm', () => {
     await waitFor(() => expect(onFormComplete).toHaveBeenCalledTimes(1))
   })
 
-  it.each(
-    failedSubmits(
+  it.each([
+    ...failedSubmits(
       'An unexpected error occurred while archiving the status workflow.',
     ),
-  )('%s once and stays open', async (_, error, toast) => {
+    // A confirm has no fields to mark, so it shows the messages themselves.
+    [
+      'a 422 shows its messages',
+      refused({ status: 422, errors: { Id: ['The workflow is in use.'] } }),
+      'The workflow is in use.',
+    ],
+  ])('%s once and stays open', async (_, error, toast) => {
     // Arrange
     mockArchive.mockReturnValue({ unwrap: () => Promise.reject(error) })
     await renderForm()

@@ -7,7 +7,10 @@ import {
   WorkflowOwnerTypeDto,
   WorkflowOwnership,
 } from '@/src/services/api/wayd.schemas'
-import { failedSubmits } from '@/src/services/api-response-error-test-utils'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 import PublishStatusWorkflowForm from './publish-status-workflow-form'
 
 const publishStatusWorkflow = vi.fn()
@@ -266,11 +269,20 @@ describe('PublishStatusWorkflowForm', () => {
     await waitFor(() => expect(onFormComplete).toHaveBeenCalled())
   })
 
-  it.each(
-    failedSubmits(
+  it.each([
+    ...failedSubmits(
       'An unexpected error occurred while publishing the status workflow.',
     ),
-  )('%s once and stays open', async (_, error, toast) => {
+    // A confirm has no fields to mark, so it shows the messages themselves.
+    [
+      'a 422 shows its messages',
+      refused({
+        status: 422,
+        errors: { Id: ['The workflow is not a draft.'] },
+      }),
+      'The workflow is not a draft.',
+    ],
+  ])('%s once and stays open', async (_, error, toast) => {
     // Arrange
     publishStatusWorkflow.mockReturnValue({
       unwrap: () => Promise.reject(error),

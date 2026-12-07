@@ -1,7 +1,11 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { refused } from '@/src/services/api-response-error-test-utils'
-import type { ImportProcessDto } from '@/src/services/api/wayd.schemas'
+import {
+  ImportProcessStatus,
+  type ImportProcessDto,
+} from '@/src/services/api/wayd.schemas'
+import { asInstant } from '@/src/utils/instant'
 import ImportFacts from './import-facts'
 
 const mockRefetch = vi.fn()
@@ -36,11 +40,11 @@ vi.mock(
 const importProcess = {
   id: 'i-1',
   displayName: 'Employees',
-  status: 'Completed',
+  status: ImportProcessStatus.Succeeded,
   submissionGroupId: 'g-1',
-  submittedOn: '2026-12-01T10:00:00Z',
+  submittedOn: asInstant('2026-12-01T10:00:00Z'),
   totalRowCount: 40,
-} as unknown as ImportProcessDto
+} satisfies Partial<ImportProcessDto> as ImportProcessDto
 
 const FAILED = 'Could not load the rest of this batch.'
 

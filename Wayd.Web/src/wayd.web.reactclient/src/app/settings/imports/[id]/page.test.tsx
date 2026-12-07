@@ -3,7 +3,11 @@ import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { notFound } from 'next/navigation'
 import { refused } from '@/src/services/api-response-error-test-utils'
-import type { ImportProcessDto } from '@/src/services/api/wayd.schemas'
+import {
+  ImportProcessStatus,
+  type ImportProcessDto,
+} from '@/src/services/api/wayd.schemas'
+import { asInstant } from '@/src/utils/instant'
 import ImportDetailsPage from './page'
 
 // notFound, so a test can see it was called.
@@ -103,11 +107,11 @@ const renderPage = async () =>
 const importProcess = {
   id: 'i-1',
   displayName: 'Employees',
-  status: 'Completed',
+  status: ImportProcessStatus.Succeeded,
   isPreflight: false,
   canManage: false,
-  submittedOn: '2026-12-01T10:00:00Z',
-} as unknown as ImportProcessDto
+  submittedOn: asInstant('2026-12-01T10:00:00Z'),
+} satisfies Partial<ImportProcessDto> as ImportProcessDto
 
 const FAILED = 'Failed to load the import'
 

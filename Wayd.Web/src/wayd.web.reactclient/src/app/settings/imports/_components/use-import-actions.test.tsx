@@ -348,7 +348,7 @@ describe('useImportActions', () => {
       confirmed: true,
       fallback: 'Failed to start the import.',
     },
-  ])('when  is refused', ({ action, mock, confirmed, fallback }) => {
+  ])('when $action is refused', ({ action, mock, confirmed, fallback }) => {
     it.each(failedSubmits(fallback))('%s once', async (_, error, toast) => {
       // Arrange
       mock.mockRejectedValue(error)

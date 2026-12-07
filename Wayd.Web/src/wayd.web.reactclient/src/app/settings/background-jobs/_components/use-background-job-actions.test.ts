@@ -154,7 +154,7 @@ describe('useBackgroundJobActions', () => {
       },
       fallback: 'Failed to remove the recurring job.',
     },
-  ])('when  is refused', ({ mock, run, fallback }) => {
+  ])('when $action is refused', ({ mock, run, fallback }) => {
     it.each(failedSubmits(fallback))('%s once', async (_, error, toast) => {
       // Arrange
       mock.mockRejectedValue(error)

@@ -7,7 +7,7 @@ import {
   DiscussionChannelType,
   useSaveDiscussionSettingsMutation,
 } from '@/src/store/features/common/discussions-api'
-import { toApiError, toFormErrors } from '@/src/utils'
+import { toApiResponseError } from '@/src/utils'
 import { Form, Modal, Switch, Typography } from 'antd'
 import { FC } from 'react'
 
@@ -43,7 +43,7 @@ const ChangeDiscussionSettingsForm: FC<ChangeDiscussionSettingsFormProps> = ({
 
   const { form, isOpen, isSaving, handleOk, handleCancel } =
     useModalForm<ChangeDiscussionSettingsFormValues>({
-      onSubmit: async (values, form) => {
+      onSubmit: async (values) => {
         try {
           await saveSettings({
             channelType: settings.channelType as DiscussionChannelType,
@@ -53,28 +53,19 @@ const ChangeDiscussionSettingsForm: FC<ChangeDiscussionSettingsFormProps> = ({
             mentionsGrantAccess:
               settings.supportsMentionAccess && values.mentionsGrantAccess,
           }).unwrap()
-          messageApi.success('Conversation settings saved.')
-          return true
         } catch (error) {
-          const apiError = toApiError(error)
           // Someone else saved first. Close rather than let this save over a change the form never showed; the
           // panel reloads the settings as they now are.
-          if (apiError.status === 409) {
+          if (toApiResponseError(error)?.status === 409) {
             messageApi.warning(
               'Someone else changed these settings. Review them and try again.',
             )
             return true
           }
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ?? 'Failed to save the conversation settings.',
-            )
-          }
-          return false
+          throw error
         }
+        messageApi.success('Conversation settings saved.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

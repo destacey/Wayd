@@ -6,6 +6,7 @@ import {
 } from '@/src/store/features/common/discussions-api'
 import { Button, Flex, Skeleton, Typography } from 'antd'
 import { FC, useState } from 'react'
+import LoadFailedAlert, { loadFailed } from '../load-failed-alert'
 import ChangeDiscussionSettingsForm from './change-discussion-settings-form'
 
 const { Text } = Typography
@@ -29,20 +30,20 @@ const DiscussionSettingsPanel: FC<DiscussionSettingsPanelProps> = ({
   scopeName,
 }) => {
   const [changing, setChanging] = useState(false)
-  const {
-    data: settings,
-    isLoading,
-    isError,
-  } = useGetDiscussionSettingsQuery({
+  const settingsQuery = useGetDiscussionSettingsQuery({
     channelType,
     scopeId,
   })
+  const { data: settings, isLoading } = settingsQuery
 
-  if (isLoading) return <Skeleton.Input active size="small" />
-  if (isError)
+  if (!settings && loadFailed(settingsQuery))
     return (
-      <Text type="secondary">Could not load the conversation settings.</Text>
+      <LoadFailedAlert
+        query={settingsQuery}
+        title="Could not load the conversation settings."
+      />
     )
+  if (isLoading) return <Skeleton.Input active size="small" />
   if (!settings) return null
 
   return (

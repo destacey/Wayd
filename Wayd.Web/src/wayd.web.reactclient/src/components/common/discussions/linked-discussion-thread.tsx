@@ -3,7 +3,7 @@
 import { Alert, Button, Space, Spin } from 'antd'
 import { useEffect, useRef } from 'react'
 import { useGetDiscussionMessageQuery } from '@/src/store/features/common/discussions-api'
-import { toApiError } from '@/src/utils/problem-details'
+import { toApiResponseError } from '@/src/utils/problem-details'
 import { useDiscussionContext } from './discussion-context'
 import DiscussionMessage from './discussion-message'
 import styles from './discussion.module.css'
@@ -55,7 +55,7 @@ const LinkedDiscussionThread = ({
   )
 
   // Not found is how the server answers a message deleted or one the reader may not see.
-  if (error && toApiError(error).status === 404) {
+  if (toApiResponseError(error)?.status === 404) {
     return (
       <Alert
         type="info"
@@ -74,8 +74,12 @@ const LinkedDiscussionThread = ({
         title="The linked message could not be loaded."
         action={
           <Space>
-            <Button size="small" onClick={() => linked.refetch()}>
-              Try again
+            <Button
+              size="small"
+              loading={linked.isFetching}
+              onClick={() => linked.refetch()}
+            >
+              Retry
             </Button>
             {dismiss}
           </Space>

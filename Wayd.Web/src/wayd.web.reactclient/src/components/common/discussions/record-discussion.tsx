@@ -26,7 +26,8 @@ import {
   usePostDiscussionMessageMutation,
   useSetDiscussionLockMutation,
 } from '@/src/store/features/common/discussions-api'
-import { toApiError } from '@/src/utils/problem-details'
+import { toApiResponseError } from '@/src/utils/problem-details'
+import LoadFailedAlert, { loadFailed } from '../load-failed-alert'
 import { formatTimeAgo } from '@/src/utils/time-ago'
 import DiscussionComposer, {
   DiscussionComposerValue,
@@ -113,29 +114,30 @@ const RecordDiscussion = ({
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
   }
 
-  const { data: access, error, refetch } = useGetDiscussionQuery(target)
+  const discussionQuery = useGetDiscussionQuery(target)
+  const { data: access, error } = discussionQuery
+  const entriesQuery = useGetDiscussionEntriesInfiniteQuery(
+    { ...target, order, messagesOnly },
+    { skip: !access },
+  )
   const {
     data: entries,
     isLoading,
     hasNextPage,
     fetchNextPage,
     isFetchingNextPage,
-  } = useGetDiscussionEntriesInfiniteQuery(
-    { ...target, order, messagesOnly },
-    { skip: !access },
-  )
+  } = entriesQuery
   const [postMessage] = usePostDiscussionMessageMutation()
   const [setLock, { isLoading: isLocking }] = useSetDiscussionLockMutation()
 
   // Not found is how the server answers a reader who may not see the conversation: show nothing.
-  if (error && toApiError(error).status === 404) return null
-  if (error) {
+  if (toApiResponseError(error)?.status === 404) return null
+  // Only a first load that failed: a refetch failing after a post keeps the conversation and the composer's draft.
+  if (!access && loadFailed(discussionQuery)) {
     return (
-      <Alert
-        type="error"
-        showIcon
+      <LoadFailedAlert
+        query={discussionQuery}
         title="The discussion could not be loaded."
-        action={<Button onClick={() => refetch()}>Try again</Button>}
       />
     )
   }
@@ -148,26 +150,26 @@ const RecordDiscussion = ({
     canWrite(access, DiscussionMessageKind.InternalNote)
 
   const post = async (value: DiscussionComposerValue) => {
-    const response = await postMessage({ ...target, ...value })
-    if ('error' in response) {
-      messageApi.error(errorText(response.error, 'Could not post the message.'))
+    try {
+      await postMessage({ ...target, ...value }).unwrap()
+    } catch (error) {
+      messageApi.error(errorText(error, 'Could not post the message.'))
+      return false
     }
-    const posted = !('error' in response)
     // Read oldest first, a new message lands after the pages loaded so far.
-    if (posted && !newestFirst && hasNextPage) {
+    if (!newestFirst && hasNextPage) {
       messageApi.info(
         'Posted. It is at the end of the conversation: choose Show newer to see it.',
       )
     }
-    return posted
+    return true
   }
 
   const toggleLock = async () => {
-    const response = await setLock({ ...target, locked: !access.isLocked })
-    if ('error' in response) {
-      messageApi.error(
-        errorText(response.error, 'Could not change the conversation.'),
-      )
+    try {
+      await setLock({ ...target, locked: !access.isLocked }).unwrap()
+    } catch (error) {
+      messageApi.error(errorText(error, 'Could not change the conversation.'))
     }
   }
 
@@ -190,7 +192,13 @@ const RecordDiscussion = ({
 
   const conversation = (
     <>
-      {isLoading ? (
+      {/* A failed Show older keeps the pages already read; only a first load that failed has nothing to show. */}
+      {!entries && loadFailed(entriesQuery) ? (
+        <LoadFailedAlert
+          query={entriesQuery}
+          title="The messages could not be loaded."
+        />
+      ) : isLoading ? (
         <Spin />
       ) : (
         <ol className={styles.entries}>

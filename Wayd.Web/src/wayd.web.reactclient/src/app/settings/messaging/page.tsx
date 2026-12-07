@@ -14,7 +14,7 @@ import type { ColumnDef } from '@/src/components/common/wayd-grid-core'
 import type { ItemType } from 'antd/es/menu/interface'
 import { authorizePage } from '@/src/components/hoc'
 import useAuth from '@/src/components/contexts/auth'
-import { useDocumentTitle } from '@/src/hooks'
+import { useDocumentTitle, useLoadFailureToast } from '@/src/hooks'
 import { DeadLetterMessageResponse } from '@/src/services/api/wayd.schemas'
 import {
   useGetDeadLettersQuery,
@@ -41,8 +41,10 @@ const MessagingPage = () => {
   const {
     data: counts,
     isLoading: countsLoading,
+    error: countsError,
     refetch: refetchCounts,
   } = useGetMessagingCountsQuery()
+  useLoadFailureToast(countsError, 'Failed to load the message counts.')
 
   // `currentData` for the rows and `data` for the pager, as in the jobs grid: a page that is still
   // loading shows no rows rather than the last page's.
@@ -50,11 +52,16 @@ const MessagingPage = () => {
     data: lastDeadLetters,
     currentData: deadLetters,
     isFetching: deadLettersFetching,
+    error: deadLettersError,
     refetch: refetchDeadLetters,
   } = useGetDeadLettersQuery({
     page: paging.page,
     pageSize: paging.pageSize,
   })
+  useLoadFailureToast(
+    deadLettersError,
+    'Failed to load the dead letter messages.',
+  )
 
   // Replaying or discarding the last messages on the last page leaves it empty.
   paging.keepInRange(lastDeadLetters?.totalPages)

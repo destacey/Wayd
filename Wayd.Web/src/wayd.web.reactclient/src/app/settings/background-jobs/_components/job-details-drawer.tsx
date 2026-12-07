@@ -2,10 +2,10 @@
 
 import { useGetJobDetailQuery } from '@/src/store/features/admin/background-jobs-api'
 import useAuth from '@/src/components/contexts/auth'
-import { useMessage } from '@/src/components/contexts/messaging'
-import { getDrawerWidthPixels } from '@/src/utils'
-import { Button, Drawer, Flex, Space, Table, Typography } from 'antd'
-import { FC, useEffect, useState } from 'react'
+import { LoadFailedAlert, loadFailed } from '@/src/components/common'
+import { getDrawerWidthPixels, toApiResponseError } from '@/src/utils'
+import { Button, Drawer, Flex, Result, Space, Table, Typography } from 'antd'
+import { FC, useState } from 'react'
 import { LabeledContent } from '@/src/components/common/content'
 import useBackgroundJobActions from './use-background-job-actions'
 import { isRequeueableState } from './job-health'
@@ -35,22 +35,15 @@ const JobDetailsDrawer: FC<JobDetailsDrawerProps> = ({
   onDrawerClose,
 }) => {
   const [size, setSize] = useState(() => getDrawerWidthPixels())
-  const messageApi = useMessage()
   const { hasPermissionClaim } = useAuth()
 
   const canRun = hasPermissionClaim('Permissions.BackgroundJobs.Run')
   const canDelete = hasPermissionClaim('Permissions.BackgroundJobs.Delete')
 
-  const { data: job, isLoading, error } = useGetJobDetailQuery(jobId)
+  const jobQuery = useGetJobDetailQuery(jobId)
+  const { data: job, isLoading } = jobQuery
   const { handleRequeue, handleDelete } = useBackgroundJobActions()
-
-  useEffect(() => {
-    if (error) {
-      messageApi.error(
-        'An error occurred while loading the job. Please try again.',
-      )
-    }
-  }, [error, messageApi])
+  const failed = !job && loadFailed(jobQuery)
 
   const canRequeue = canRun && isRequeueableState(job?.state)
 
@@ -76,7 +69,7 @@ const JobDetailsDrawer: FC<JobDetailsDrawerProps> = ({
       placement="right"
       onClose={onDrawerClose}
       open={drawerOpen}
-      loading={isLoading}
+      loading={isLoading && !failed}
       size={size}
       resizable={{
         onResize: (newSize) => setSize(newSize),
@@ -84,78 +77,90 @@ const JobDetailsDrawer: FC<JobDetailsDrawerProps> = ({
       destroyOnHidden={true}
       extra={extraActions}
     >
-      <Flex vertical gap={10}>
-        <LabeledContent label="Job Id">{job?.id}</LabeledContent>
-        <LabeledContent label="State">{job?.state}</LabeledContent>
-        <LabeledContent label="Type">
-          {job ? `${job.namespace}.${job.type}` : undefined}
-        </LabeledContent>
-        <LabeledContent label="Method">{job?.action}</LabeledContent>
-        <LabeledContent label="Created">
-          {formatTimestamp(job?.createdAt)}
-        </LabeledContent>
-        {job?.expiresAt && (
-          <LabeledContent label="Expires">
-            {formatTimestamp(job.expiresAt)}
+      {failed ? (
+        toApiResponseError(jobQuery.error)?.status === 404 ? (
+          <Result
+            status="404"
+            title="Job not found"
+            subTitle="It may have expired or been deleted."
+          />
+        ) : (
+          <LoadFailedAlert query={jobQuery} title="Failed to load the job." />
+        )
+      ) : (
+        <Flex vertical gap={10}>
+          <LabeledContent label="Job Id">{job?.id}</LabeledContent>
+          <LabeledContent label="State">{job?.state}</LabeledContent>
+          <LabeledContent label="Type">
+            {job ? `${job.namespace}.${job.type}` : undefined}
           </LabeledContent>
-        )}
-        {job?.arguments && job.arguments.length > 0 && (
-          <LabeledContent label="Arguments">
-            <pre style={preStyle}>{job.arguments.join('\n')}</pre>
+          <LabeledContent label="Method">{job?.action}</LabeledContent>
+          <LabeledContent label="Created">
+            {formatTimestamp(job?.createdAt)}
           </LabeledContent>
-        )}
-        {job?.exceptionType && (
-          <LabeledContent label="Exception Type">
-            {job.exceptionType}
-          </LabeledContent>
-        )}
-        {job?.exceptionMessage && (
-          <LabeledContent label="Exception Message">
-            {job.exceptionMessage}
-          </LabeledContent>
-        )}
-        {job?.exceptionDetails && (
-          <LabeledContent label="Stack Trace">
-            <pre style={preStyle}>{job.exceptionDetails}</pre>
-          </LabeledContent>
-        )}
-        {job?.history && job.history.length > 0 && (
-          <LabeledContent label="State History">
-            <Table
-              size="small"
-              pagination={false}
-              rowKey="key"
-              // A job can pass through the same state many times, so the
-              // position in its fixed, newest-first history is the identity.
-              dataSource={job.history.map((entry, position) => ({
-                ...entry,
-                key: `${position}-${entry.state}`,
-              }))}
-              columns={[
-                { title: 'State', dataIndex: 'state', key: 'state' },
-                {
-                  title: 'Changed',
-                  dataIndex: 'changedAt',
-                  key: 'changedAt',
-                  render: (value: Instant | undefined) =>
-                    formatTimestamp(value),
-                },
-                {
-                  title: 'Reason',
-                  dataIndex: 'reason',
-                  key: 'reason',
-                  render: (value: string | undefined) =>
-                    value ? (
-                      <Typography.Text type="secondary">
-                        {value}
-                      </Typography.Text>
-                    ) : null,
-                },
-              ]}
-            />
-          </LabeledContent>
-        )}
-      </Flex>
+          {job?.expiresAt && (
+            <LabeledContent label="Expires">
+              {formatTimestamp(job.expiresAt)}
+            </LabeledContent>
+          )}
+          {job?.arguments && job.arguments.length > 0 && (
+            <LabeledContent label="Arguments">
+              <pre style={preStyle}>{job.arguments.join('\n')}</pre>
+            </LabeledContent>
+          )}
+          {job?.exceptionType && (
+            <LabeledContent label="Exception Type">
+              {job.exceptionType}
+            </LabeledContent>
+          )}
+          {job?.exceptionMessage && (
+            <LabeledContent label="Exception Message">
+              {job.exceptionMessage}
+            </LabeledContent>
+          )}
+          {job?.exceptionDetails && (
+            <LabeledContent label="Stack Trace">
+              <pre style={preStyle}>{job.exceptionDetails}</pre>
+            </LabeledContent>
+          )}
+          {job?.history && job.history.length > 0 && (
+            <LabeledContent label="State History">
+              <Table
+                size="small"
+                pagination={false}
+                rowKey="key"
+                // A job can pass through the same state many times, so the
+                // position in its fixed, newest-first history is the identity.
+                dataSource={job.history.map((entry, position) => ({
+                  ...entry,
+                  key: `${position}-${entry.state}`,
+                }))}
+                columns={[
+                  { title: 'State', dataIndex: 'state', key: 'state' },
+                  {
+                    title: 'Changed',
+                    dataIndex: 'changedAt',
+                    key: 'changedAt',
+                    render: (value: Instant | undefined) =>
+                      formatTimestamp(value),
+                  },
+                  {
+                    title: 'Reason',
+                    dataIndex: 'reason',
+                    key: 'reason',
+                    render: (value: string | undefined) =>
+                      value ? (
+                        <Typography.Text type="secondary">
+                          {value}
+                        </Typography.Text>
+                      ) : null,
+                  },
+                ]}
+              />
+            </LabeledContent>
+          )}
+        </Flex>
+      )}
     </Drawer>
   )
 }

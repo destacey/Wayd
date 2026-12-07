@@ -5,6 +5,7 @@ import {
   PagedResponseOfDeadLetterMessageResponse,
 } from '@/src/services/api/wayd.schemas'
 import { apiSlice } from '../apiSlice'
+import { fromApi, unlessRefused } from '../from-api'
 import { QueryTags } from '../query-tags'
 import {
   messagingDiscardDeadLetters,
@@ -27,37 +28,24 @@ export interface GetDeadLettersRequest {
 export const messagingApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getMessagingCounts: builder.query<MessagingCountsResponse, void>({
-      queryFn: async () => {
-        try {
-          const data = await messagingGetCounts()
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: () => fromApi(() => messagingGetCounts()),
       providesTags: [QueryTags.MessagingCounts],
     }),
     getDeadLetters: builder.query<
       PagedResponseOfDeadLetterMessageResponse,
       GetDeadLettersRequest
     >({
-      queryFn: async (request) => {
-        try {
-          const data = await messagingGetDeadLetters({
+      queryFn: (request) =>
+        fromApi(() =>
+          messagingGetDeadLetters({
             messageType: request.messageType,
             exceptionType: request.exceptionType,
             from: request.from ? toInstant(request.from) : undefined,
             to: request.to ? toInstant(request.to) : undefined,
             page: request.page,
             pageSize: request.pageSize,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: (result) => [
         QueryTags.DeadLetterMessage,
         ...(result?.items?.map(({ id }) => ({
@@ -67,42 +55,24 @@ export const messagingApi = apiSlice.injectEndpoints({
       ],
     }),
     getDeadLetterById: builder.query<DeadLetterMessageDetailsResponse, string>({
-      queryFn: async (id) => {
-        try {
-          const data = await messagingGetDeadLetterById(id)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (id) => fromApi(() => messagingGetDeadLetterById(id)),
       providesTags: (result, error, id) => [
         { type: QueryTags.DeadLetterMessage, id },
       ],
     }),
     replayDeadLetters: builder.mutation<void, string[]>({
-      queryFn: async (ids) => {
-        try {
-          const data = await messagingReplayDeadLetters({ ids })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: [QueryTags.DeadLetterMessage, QueryTags.MessagingCounts],
+      queryFn: (ids) => fromApi(() => messagingReplayDeadLetters({ ids })),
+      invalidatesTags: unlessRefused([
+        QueryTags.DeadLetterMessage,
+        QueryTags.MessagingCounts,
+      ]),
     }),
     discardDeadLetters: builder.mutation<void, string[]>({
-      queryFn: async (ids) => {
-        try {
-          const data = await messagingDiscardDeadLetters({ ids })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: [QueryTags.DeadLetterMessage, QueryTags.MessagingCounts],
+      queryFn: (ids) => fromApi(() => messagingDiscardDeadLetters({ ids })),
+      invalidatesTags: unlessRefused([
+        QueryTags.DeadLetterMessage,
+        QueryTags.MessagingCounts,
+      ]),
     }),
   }),
 })

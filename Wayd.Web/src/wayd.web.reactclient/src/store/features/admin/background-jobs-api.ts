@@ -10,6 +10,7 @@ import {
   RecurringJobResponse,
 } from '@/src/services/api/wayd.schemas'
 import { apiSlice } from '../apiSlice'
+import { fromApi, unlessRefused } from '../from-api'
 import { QueryTags } from '../query-tags'
 import {
   backgroundJobsCreate,
@@ -78,15 +79,7 @@ export const JOB_SERVER_POLLING_MS = 60000
 export const backgroundJobsApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getRunningJobs: builder.query<BackgroundJobDto[], void>({
-      queryFn: async () => {
-        try {
-          const data = await backgroundJobsGetRunningJobs()
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: () => fromApi(() => backgroundJobsGetRunningJobs()),
       providesTags: (result) => [
         QueryTags.BackgroundJob,
         ...(result?.map(({ id }) => ({ type: QueryTags.BackgroundJob, id })) ??
@@ -94,19 +87,14 @@ export const backgroundJobsApi = apiSlice.injectEndpoints({
       ],
     }),
     getJobs: builder.query<PagedResponseOfJobSummaryResponse, GetJobsRequest>({
-      queryFn: async (request) => {
-        try {
-          const data = await backgroundJobsGetJobs({
+      queryFn: (request) =>
+        fromApi(() =>
+          backgroundJobsGetJobs({
             state: request.state,
             page: request.page,
             pageSize: request.pageSize,
-          })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+          }),
+        ),
       providesTags: (result) => [
         QueryTags.BackgroundJob,
         ...(result?.items?.map(({ id }) => ({
@@ -116,53 +104,21 @@ export const backgroundJobsApi = apiSlice.injectEndpoints({
       ],
     }),
     getJobDetail: builder.query<JobDetailResponse, string>({
-      queryFn: async (jobId) => {
-        try {
-          const data = await backgroundJobsGetJobDetail(jobId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: (jobId) => fromApi(() => backgroundJobsGetJobDetail(jobId)),
       providesTags: (result, error, jobId) => [
         { type: QueryTags.BackgroundJob, id: jobId },
       ],
     }),
     getJobStatistics: builder.query<JobStatisticsResponse, void>({
-      queryFn: async () => {
-        try {
-          const data = await backgroundJobsGetStatistics()
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: () => fromApi(() => backgroundJobsGetStatistics()),
       providesTags: [QueryTags.BackgroundJobStatistics],
     }),
     getJobServers: builder.query<JobServerResponse[], void>({
-      queryFn: async () => {
-        try {
-          const data = await backgroundJobsGetServers()
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: () => fromApi(() => backgroundJobsGetServers()),
       providesTags: [QueryTags.BackgroundJobServer],
     }),
     getRecurringJobs: builder.query<RecurringJobResponse[], void>({
-      queryFn: async () => {
-        try {
-          const data = await backgroundJobsGetRecurringJobs()
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: () => fromApi(() => backgroundJobsGetRecurringJobs()),
       providesTags: (result) => [
         QueryTags.RecurringJob,
         ...(result?.map(({ id }) => ({ type: QueryTags.RecurringJob, id })) ??
@@ -170,15 +126,7 @@ export const backgroundJobsApi = apiSlice.injectEndpoints({
       ],
     }),
     getJobTypes: builder.query<BackgroundJobTypeDto[], void>({
-      queryFn: async () => {
-        try {
-          const data = await backgroundJobsGetJobTypes()
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
+      queryFn: () => fromApi(() => backgroundJobsGetJobTypes()),
       providesTags: (result) => [
         QueryTags.BackgroundJobType,
         ...(result?.map(({ id }) => ({
@@ -188,40 +136,17 @@ export const backgroundJobsApi = apiSlice.injectEndpoints({
       ],
     }),
     runJob: builder.mutation<void, number>({
-      queryFn: async (jobTypeId) => {
-        try {
-          const data = await backgroundJobsRun({ jobTypeId: jobTypeId })
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: jobViewTags,
+      queryFn: (jobTypeId) =>
+        fromApi(() => backgroundJobsRun({ jobTypeId: jobTypeId })),
+      invalidatesTags: unlessRefused(jobViewTags),
     }),
     requeueJob: builder.mutation<void, string>({
-      queryFn: async (jobId) => {
-        try {
-          const data = await backgroundJobsRequeueJob(jobId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: jobViewTags,
+      queryFn: (jobId) => fromApi(() => backgroundJobsRequeueJob(jobId)),
+      invalidatesTags: unlessRefused(jobViewTags),
     }),
     deleteJob: builder.mutation<void, string>({
-      queryFn: async (jobId) => {
-        try {
-          const data = await backgroundJobsDeleteJob(jobId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: jobViewTags,
+      queryFn: (jobId) => fromApi(() => backgroundJobsDeleteJob(jobId)),
+      invalidatesTags: unlessRefused(jobViewTags),
     }),
     // The bulk mutations call the client directly, so the lists refetch once
     // for the batch rather than once per job.
@@ -231,7 +156,7 @@ export const backgroundJobsApi = apiSlice.injectEndpoints({
           backgroundJobsRequeueJob(jobId),
         ),
       }),
-      invalidatesTags: jobViewTags,
+      invalidatesTags: unlessRefused(jobViewTags),
     }),
     deleteJobs: builder.mutation<BulkJobOutcome, string[]>({
       queryFn: async (jobIds) => ({
@@ -239,31 +164,16 @@ export const backgroundJobsApi = apiSlice.injectEndpoints({
           backgroundJobsDeleteJob(jobId),
         ),
       }),
-      invalidatesTags: jobViewTags,
+      invalidatesTags: unlessRefused(jobViewTags),
     }),
     createRecurringJob: builder.mutation<void, CreateRecurringJobRequest>({
-      queryFn: async (request) => {
-        try {
-          const data = await backgroundJobsCreate(request)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: [QueryTags.RecurringJob, ...jobViewTags],
+      queryFn: (request) => fromApi(() => backgroundJobsCreate(request)),
+      invalidatesTags: unlessRefused([QueryTags.RecurringJob, ...jobViewTags]),
     }),
     removeRecurringJob: builder.mutation<void, string>({
-      queryFn: async (recurringJobId) => {
-        try {
-          const data = await backgroundJobsRemoveRecurringJob(recurringJobId)
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return { error }
-        }
-      },
-      invalidatesTags: [QueryTags.RecurringJob, ...jobViewTags],
+      queryFn: (recurringJobId) =>
+        fromApi(() => backgroundJobsRemoveRecurringJob(recurringJobId)),
+      invalidatesTags: unlessRefused([QueryTags.RecurringJob, ...jobViewTags]),
     }),
   }),
 })

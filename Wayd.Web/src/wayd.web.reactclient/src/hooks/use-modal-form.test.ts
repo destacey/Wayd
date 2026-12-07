@@ -3,6 +3,7 @@ import { renderHook, act } from '@testing-library/react'
 import type { ApiResponseError } from '../services/api-response-error'
 import { markUnreachable } from '../services/request-failures'
 import { rangeErrorsOn } from '../utils/problem-details'
+import { SubmitStepError } from './submit-step-error'
 import useModalForm from './use-modal-form'
 
 // Mock dependencies
@@ -607,6 +608,75 @@ describe('useModalForm', () => {
       // Act
       await submitFailingWith(refused(400, { detail: 'No.' }))
       await submitFailingWith(markUnreachable(new TypeError('Failed to fetch')))
+
+      // Assert
+      expect(consoleError).not.toHaveBeenCalled()
+    })
+
+    it("shows a failed step's own message with its note", async () => {
+      // Arrange
+      const error = new SubmitStepError(
+        refused(500),
+        'Failed to save the details.',
+        'The name was saved.',
+      )
+
+      // Act
+      await submitFailingWith(error)
+
+      // Assert
+      expect(mockMessageError).toHaveBeenCalledWith(
+        'Failed to save the details. The name was saved.',
+      )
+    })
+
+    it("shows a failed step's 400 detail, ended as a sentence, with its note", async () => {
+      // Arrange
+      const error = new SubmitStepError(
+        refused(400, { detail: 'The roadmap is archived' }),
+        'Failed to save the details.',
+        'The name was saved.',
+      )
+
+      // Act
+      await submitFailingWith(error)
+
+      // Assert
+      expect(mockMessageError).toHaveBeenCalledWith(
+        'The roadmap is archived. The name was saved.',
+      )
+    })
+
+    it("marks the fields a failed step's 422 names", async () => {
+      // Arrange
+      const error = new SubmitStepError(
+        refused(422, { errors: { Name: ['Name is taken.'] } }),
+        'Failed to save the details.',
+      )
+
+      // Act
+      await submitFailingWith(error)
+
+      // Assert
+      expect(mockSetFields.mock.calls[0][0]).toContainEqual({
+        name: 'name',
+        errors: ['Name is taken.'],
+      })
+      expect(mockMessageError).toHaveBeenCalledWith(
+        'Correct the validation error(s) to continue.',
+      )
+    })
+
+    it('does not log a failed step the transport already logged', async () => {
+      // Arrange
+      const consoleError = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => {})
+
+      // Act
+      await submitFailingWith(
+        new SubmitStepError(refused(500), 'Failed to save the details.'),
+      )
 
       // Assert
       expect(consoleError).not.toHaveBeenCalled()

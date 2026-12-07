@@ -10,6 +10,7 @@ import {
   formErrorFeedback,
   type ToFormErrorsOptions,
 } from '@/src/utils/problem-details'
+import { unwrapSubmitError, withNote } from './submit-step-error'
 
 export interface UseModalFormOptions<TValues> {
   /**
@@ -20,8 +21,10 @@ export interface UseModalFormOptions<TValues> {
    *
    * A thrown 422 marks the fields it names (or, naming none of the form's
    * fields, shows its messages) and a thrown 400 or 409 shows its `detail`;
-   * anything else shows `errorMessage`. The form instance is passed
-   * as the second argument for a form that has more to set.
+   * anything else shows `errorMessage`. An `onSubmit` making more than one
+   * call throws a `SubmitStepError` for a failed step, so the toast says
+   * which step failed. The form instance is passed as the second argument
+   * for a form that has more to set.
    */
   onSubmit: (values: TValues, form: FormInstance<TValues>) => Promise<boolean>
 
@@ -165,15 +168,19 @@ function useModalForm<TValues = Record<string, unknown>>({
       ) {
         return
       }
-      if (!isLoggedRequestFailure(errorInfo)) {
-        console.error('handleOk error', errorInfo)
+      const { error, fallback, note } = unwrapSubmitError(
+        errorInfo,
+        errorMessage,
+      )
+      if (!isLoggedRequestFailure(error)) {
+        console.error('handleOk error', error)
       }
-      const { fields, message } = formErrorFeedback(errorInfo, errorMessage, {
+      const { fields, message } = formErrorFeedback(error, fallback, {
         fieldFor,
         fieldNames: form.getFieldsError().map((field) => field.name),
       })
       if (fields.length > 0) form.setFields(fields)
-      messageApi.error(message)
+      messageApi.error(withNote(message, note))
     } finally {
       setIsSaving(false)
     }

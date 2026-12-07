@@ -7,7 +7,7 @@ import { createActionsColumn } from '@/src/components/common/wayd-grid-core'
 import useAuth from '@/src/components/contexts/auth'
 import { useMessage } from '@/src/components/contexts/messaging'
 import { authorizePage } from '@/src/components/hoc'
-import { useDocumentTitle } from '@/src/hooks'
+import { useDocumentTitle, useLoadFailureToast } from '@/src/hooks'
 import {
   RecordTypeDto,
   WorkflowOwnership,
@@ -23,7 +23,7 @@ import { apiErrorMessage } from '@/src/utils'
 import { App, Button, Flex, Tabs } from 'antd'
 import type { ItemType } from 'antd/es/menu/interface'
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import RecordTypeForm from './_components/record-type-form'
 import WorkflowSchemeForm, {
   type WorkflowSchemeFormMode,
@@ -56,21 +56,8 @@ const WorkflowSchemesPage = () => {
   const canUpdate = hasPermissionClaim('Permissions.StatusWorkflows.Update')
   const canDelete = hasPermissionClaim('Permissions.StatusWorkflows.Delete')
 
-  useEffect(() => {
-    if (schemes.error) {
-      messageApi.error(
-        apiErrorMessage(schemes.error, 'Failed to load the workflow schemes.'),
-      )
-    }
-  }, [schemes.error, messageApi])
-
-  useEffect(() => {
-    if (recordTypes.error) {
-      messageApi.error(
-        apiErrorMessage(recordTypes.error, 'Failed to load the record types.'),
-      )
-    }
-  }, [recordTypes.error, messageApi])
+  useLoadFailureToast(schemes.error, 'Failed to load the workflow schemes.')
+  useLoadFailureToast(recordTypes.error, 'Failed to load the record types.')
 
   const confirmDelete = (scheme: WorkflowSchemeListDto) =>
     modal.confirm({

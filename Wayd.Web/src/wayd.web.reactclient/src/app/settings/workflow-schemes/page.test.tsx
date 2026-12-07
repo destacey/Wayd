@@ -11,7 +11,7 @@ import { refused } from '@/src/services/api-response-error-test-utils'
 import WorkflowSchemesPage from './page'
 
 /** Each grid's row actions, in the order the page builds its columns. */
-const mockGetItems: ((row: never) => ItemType[])[] = []
+const mockGetItems: ((row: unknown) => ItemType[])[] = []
 const mockError = vi.fn()
 const mockDelete = vi.fn()
 const mockSetActive = vi.fn()
@@ -28,7 +28,7 @@ vi.mock(
       createActionsColumn: ({
         getItems,
       }: {
-        getItems: (row: never) => ItemType[]
+        getItems: (row: unknown) => ItemType[]
       }) => {
         mockGetItems.push(getItems)
         return { id: 'actions' }
@@ -152,14 +152,14 @@ const recordType = {
 
 const rejects = (error: unknown) => ({ unwrap: () => Promise.reject(error) })
 
+type MenuInfo = Parameters<NonNullable<MenuItemType['onClick']>>[0]
+
 /** Runs the row action with the given key from a grid's last build. */
 const runAction = async (grid: 0 | 1, row: unknown, key: string) => {
   const getItems = mockGetItems[mockGetItems.length - 2 + grid]
-  const item = getItems(row as never).find(
-    (i) => i?.key === key,
-  ) as MenuItemType
+  const item = getItems(row).find((i) => i?.key === key) as MenuItemType
   await act(async () => {
-    item.onClick?.({} as never)
+    item.onClick?.({ key } satisfies Partial<MenuInfo> as MenuInfo)
   })
 }
 
@@ -198,6 +198,23 @@ describe('WorkflowSchemesPage', () => {
 
     // Assert
     expect(mockError).toHaveBeenCalledWith(toast)
+    expect(mockError).toHaveBeenCalledTimes(1)
+  })
+
+  it('says so once, not again on each failed reload', () => {
+    // Arrange
+    mockSchemesError = refused({ status: 500 })
+    const { rerender } = renderPage()
+
+    // Act — a reload that fails again brings a new error object
+    mockSchemesError = refused({ status: 500 })
+    rerender(
+      <App>
+        <WorkflowSchemesPage />
+      </App>,
+    )
+
+    // Assert
     expect(mockError).toHaveBeenCalledTimes(1)
   })
 

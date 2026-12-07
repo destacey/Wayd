@@ -193,6 +193,19 @@ describe('StatusWorkflowsPage', () => {
     expect(mockError).toHaveBeenCalledTimes(1)
   })
 
+  it('says so once, not again on each failed reload', () => {
+    // Arrange
+    mockWorkflowsError = refused({ status: 500 })
+    const { rerender } = render(<StatusWorkflowsPage />)
+
+    // Act — a reload that fails again brings a new error object
+    mockWorkflowsError = refused({ status: 500 })
+    rerender(<StatusWorkflowsPage />)
+
+    // Assert
+    expect(mockError).toHaveBeenCalledTimes(1)
+  })
+
   it('offers Change workflow on the workflow an owner type uses organization-wide', () => {
     // Arrange
     render(<StatusWorkflowsPage />)

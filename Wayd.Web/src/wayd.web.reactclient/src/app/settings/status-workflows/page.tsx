@@ -4,7 +4,7 @@ import { PageTitle } from '@/src/components/common'
 import { WaydGrid } from '@/src/components/common/wayd-grid'
 import useAuth from '@/src/components/contexts/auth'
 import { authorizePage } from '@/src/components/hoc'
-import { useDocumentTitle } from '@/src/hooks'
+import { useDocumentTitle, useLoadFailureToast } from '@/src/hooks'
 import {
   StatusWorkflowListDto,
   WorkflowAssignmentDto,
@@ -18,12 +18,10 @@ import { createActionsColumn } from '@/src/components/common/wayd-grid-core'
 import type { ItemType } from 'antd/es/menu/interface'
 import { Button } from 'antd'
 import Link from 'next/link'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import CloneStatusWorkflowForm from './_components/clone-status-workflow-form'
 import ReassignWorkflowModal from './_components/reassign-workflow-modal'
 import CreateStatusWorkflowForm from './_components/create-status-workflow-form'
-import { useMessage } from '@/src/components/contexts/messaging'
-import { apiErrorMessage } from '@/src/utils'
 
 const StatusWorkflowsPage = () => {
   useDocumentTitle('Settings - Status Workflows')
@@ -32,8 +30,6 @@ const StatusWorkflowsPage = () => {
   const [reassigning, setReassigning] = useState<WorkflowAssignmentDto | null>(
     null,
   )
-
-  const messageApi = useMessage()
 
   const {
     data: statusWorkflowData,
@@ -55,16 +51,7 @@ const StatusWorkflowsPage = () => {
     'Permissions.StatusWorkflows.Update',
   )
 
-  useEffect(() => {
-    if (error) {
-      messageApi.error(
-        apiErrorMessage(
-          error,
-          'An error occurred while loading status workflows',
-        ),
-      )
-    }
-  }, [error, messageApi])
+  useLoadFailureToast(error, 'An error occurred while loading status workflows')
 
   // Owner, category and alias arrive as navigation objects rather than flat
   // fields, so every one of those columns needs an accessorFn — a dotted

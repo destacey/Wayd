@@ -6,6 +6,7 @@ import {
 } from '@/src/services/api/links'
 import { LinkRequest, RecordLinksDto } from '@/src/services/api/wayd.schemas'
 import { apiSlice } from '../apiSlice'
+import { fromApi, unlessRefused } from '../from-api'
 import { QueryTags } from '../query-tags'
 
 /**
@@ -56,53 +57,30 @@ const ownerWriteTags = (owner: LinkOwner) => [
     : []),
 ]
 
-const run = async <T>(call: () => Promise<T>) => {
-  try {
-    return { data: await call() }
-  } catch (error) {
-    console.error('API Error:', error)
-    return { error }
-  }
-}
-
-/** For an endpoint that answers 204: RTK Query rejects undefined as a result. */
-const runVoid = async (call: () => Promise<void>) => {
-  try {
-    await call()
-    return { data: null }
-  } catch (error) {
-    console.error('API Error:', error)
-    return { error }
-  }
-}
-
 export const linksApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getLinks: builder.query<RecordLinksDto, LinkOwner>({
       queryFn: ({ ownerType, ownerId }) =>
-        run(() => linksGetLinks(ownerType, ownerId)),
+        fromApi(() => linksGetLinks(ownerType, ownerId)),
       providesTags: (result, error, args) => [ownerTag(args)],
     }),
 
     createLink: builder.mutation<string, LinkOwner & { request: LinkRequest }>({
       queryFn: ({ ownerType, ownerId, request }) =>
-        run(() => linksCreate(ownerType, ownerId, request)),
-      invalidatesTags: (result, error, args) =>
-        error ? [] : ownerWriteTags(args),
+        fromApi(() => linksCreate(ownerType, ownerId, request)),
+      invalidatesTags: unlessRefused((result, args) => ownerWriteTags(args)),
     }),
 
     updateLink: builder.mutation<null, LinkTarget & { request: LinkRequest }>({
       queryFn: ({ ownerType, ownerId, linkId, request }) =>
-        runVoid(() => linksUpdate(ownerType, ownerId, linkId, request)),
-      invalidatesTags: (result, error, args) =>
-        error ? [] : ownerWriteTags(args),
+        fromApi(() => linksUpdate(ownerType, ownerId, linkId, request)),
+      invalidatesTags: unlessRefused((result, args) => ownerWriteTags(args)),
     }),
 
     deleteLink: builder.mutation<null, LinkTarget>({
       queryFn: ({ ownerType, ownerId, linkId }) =>
-        runVoid(() => linksDelete(ownerType, ownerId, linkId)),
-      invalidatesTags: (result, error, args) =>
-        error ? [] : ownerWriteTags(args),
+        fromApi(() => linksDelete(ownerType, ownerId, linkId)),
+      invalidatesTags: unlessRefused((result, args) => ownerWriteTags(args)),
     }),
   }),
 })

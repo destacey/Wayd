@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { configureStore } from '@reduxjs/toolkit'
+import { refused } from '@/src/services/api-response-error-test-utils'
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
 import { linksApi, LinkOwner, LinkOwnerTypes } from './links-api'
@@ -156,22 +157,42 @@ describe('linksApi', () => {
     },
   )
 
-  it('refetches nothing when the change is refused', async () => {
+  it.each([400, 403, 422])(
+    'refetches nothing when the change is refused with a %i',
+    async (status) => {
+      // Arrange
+      const store = createStore()
+      await load(store, project)
+      getLinks.mockClear()
+      create.mockRejectedValue(refused({ status }))
+
+      // Act
+      const result = await store.dispatch(
+        linksApi.endpoints.createLink.initiate({ ...project, request }),
+      )
+      await flush()
+
+      // Assert
+      expect('error' in result).toBe(true)
+      expect(getLinks).not.toHaveBeenCalled()
+    },
+  )
+
+  it('refetches after a server fault, which may have saved first', async () => {
     // Arrange
     const store = createStore()
     await load(store, project)
     getLinks.mockClear()
-    create.mockRejectedValue({ status: 403 })
+    create.mockRejectedValue(refused({ status: 500 }))
 
     // Act
-    const result = await store.dispatch(
+    await store.dispatch(
       linksApi.endpoints.createLink.initiate({ ...project, request }),
     )
     await flush()
 
     // Assert
-    expect('error' in result).toBe(true)
-    expect(getLinks).not.toHaveBeenCalled()
+    expect(getLinks).toHaveBeenCalledTimes(1)
   })
 
   it("refreshes the record's activity after a change, and an incident's timeline too", async () => {

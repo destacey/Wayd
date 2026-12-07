@@ -3,7 +3,6 @@
 import { LinkDto, LinkRequest } from '@/src/services/api/wayd.schemas'
 import { Form, Input, Modal } from 'antd'
 import { useEffect } from 'react'
-import { toApiError, toFormErrors } from '@/src/utils'
 import {
   LinkOwner,
   useCreateLinkMutation,
@@ -48,40 +47,21 @@ const LinkForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<LinkFormValues>({
-      onSubmit: async (values: LinkFormValues, form) => {
+      onSubmit: async (values: LinkFormValues) => {
         const request: LinkRequest = { name: values.name, url: values.url }
-
-        try {
-          const response = link
-            ? await updateLink({ ...owner, linkId: link.id, request })
-            : await createLink({ ...owner, request })
-          if (response.error) {
-            throw response.error
-          }
-
-          messageApi.success(
-            isEdit
-              ? 'Successfully updated link.'
-              : 'Successfully created link.',
-          )
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                `An unexpected error occurred while ${isEdit ? 'updating' : 'creating'} the link.`,
-            )
-            console.error(error)
-          }
-          return false
-        }
+        await (
+          link
+            ? updateLink({ ...owner, linkId: link.id, request })
+            : createLink({ ...owner, request })
+        ).unwrap()
+        messageApi.success(
+          isEdit ? 'Successfully updated link.' : 'Successfully created link.',
+        )
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
+      errorMessage: `An unexpected error occurred while ${isEdit ? 'updating' : 'creating'} the link.`,
     })
 
   useEffect(() => {

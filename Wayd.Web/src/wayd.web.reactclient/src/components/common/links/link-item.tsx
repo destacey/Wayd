@@ -11,7 +11,7 @@ import {
   useDeleteLinkMutation,
 } from '@/src/store/features/common/links-api'
 import { useMessage } from '../../contexts/messaging'
-import { toApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 import { safeLinkHref } from '../markdown/wysiwyg/safe-urls'
 
 export interface LinkItemProps {
@@ -39,17 +39,15 @@ const LinkItem = ({ owner, link, editModeEnabled }: LinkItemProps) => {
   const handleDelete = async () => {
     setIsDeleting(true)
     try {
-      const response = await deleteLinkMutation({ ...owner, linkId: link.id })
-      if (response.error) {
-        throw response.error
-      }
+      await deleteLinkMutation({ ...owner, linkId: link.id }).unwrap()
       messageApi.success('Successfully deleted Link.')
     } catch (error) {
       messageApi.error(
-        toApiError(error).detail ??
+        apiErrorMessage(
+          error,
           'An unexpected error occurred while deleting the Link.',
+        ),
       )
-      console.error(error)
     } finally {
       setIsDeleting(false)
     }

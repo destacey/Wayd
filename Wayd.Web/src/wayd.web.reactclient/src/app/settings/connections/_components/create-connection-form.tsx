@@ -7,7 +7,7 @@ import {
   WorkdayWorkerKey,
 } from '@/src/services/api/wayd.schemas'
 import { ConnectorType, CONNECTOR_NAMES } from '@/src/types/connectors'
-import { toApiError, toFormErrors } from '@/src/utils'
+import { formErrorFeedback } from '@/src/utils'
 import { Button, Flex, Form, Modal } from 'antd'
 import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -142,7 +142,7 @@ const CreateConnectionForm = ({
     handleOk,
     handleCancel: hookCancel,
   } = useModalForm<CreateConnectionFormValues>({
-    onSubmit: async (values: CreateConnectionFormValues, form) => {
+    onSubmit: async (values: CreateConnectionFormValues) => {
       if (selectedConnector === ConnectorType.Teams && !teamsVerified) {
         setTeamsVerifyError('Verify the connection before saving.')
         return false
@@ -151,31 +151,13 @@ const CreateConnectionForm = ({
       const request = buildCreateRequest(selectedConnector, values)
       if (!request) return false
 
-      try {
-        const response = await createConnection(request)
-        if (response.error) {
-          throw response.error
-        }
-        setSelectedConnector(null)
-        clearTeamsVerification()
-        messageApi.success('Successfully created connection.')
-        return true
-      } catch (error: unknown) {
-        const apiError = toApiError(error)
-        if (apiError.status === 422 && apiError.errors) {
-          const formErrors = toFormErrors(apiError.errors)
-          form.setFields(formErrors)
-          messageApi.error('Correct the validation error(s) to continue.')
-        } else {
-          // A save failure is not a failed verification. Putting it on the
-          // verify alert swaps Create for Verify.
-          messageApi.error(
-            apiError.detail ??
-              'An error occurred while creating the connection.',
-          )
-        }
-        return false
-      }
+      // A failed save goes to the hook's toast, not the verify alert: putting
+      // it there would swap Create for Verify.
+      await createConnection(request).unwrap()
+      setSelectedConnector(null)
+      clearTeamsVerification()
+      messageApi.success('Successfully created connection.')
+      return true
     },
     onComplete: onFormCreate,
     onCancel: () => {
@@ -205,14 +187,11 @@ const CreateConnectionForm = ({
 
     setIsVerifyingTeams(true)
     try {
-      const response = await verifyTeamsConnection({
+      await verifyTeamsConnection({
         tenantId: values.tenantId!.trim(),
         clientId: values.clientId!.trim(),
         clientSecret: values.clientSecret!.trim(),
-      })
-      if (response.error) {
-        throw response.error
-      }
+      }).unwrap()
       if (teamsCredentialGeneration.current !== generation) return
       // The check finishes after await. Commit the result in this turn so the footer
       // swaps Verify for Create before the handler returns; a deferred update leaves
@@ -226,13 +205,17 @@ const CreateConnectionForm = ({
       )
     } catch (error: unknown) {
       if (teamsCredentialGeneration.current !== generation) return
-      const apiError = toApiError(error)
-      const detail =
-        apiError.detail ??
-        'The connection test failed. Confirm admin consent, permissions, and that your Wayd email exists in the tenant.'
+      // The server's own reason for a failed check (a 400), or the fallback:
+      // a 500's detail is not written for the user. A 422 marks the fields.
+      const { fields, message } = formErrorFeedback(
+        error,
+        'The connection test failed. Confirm admin consent, permissions, and that your Wayd email exists in the tenant.',
+        { fieldNames: [...TEAMS_CREDENTIAL_FIELDS] },
+      )
+      if (fields.length > 0) form.setFields(fields)
       flushSync(() => {
         setTeamsVerified(false)
-        setTeamsVerifyError(detail)
+        setTeamsVerifyError(message)
       })
     } finally {
       setIsVerifyingTeams(false)

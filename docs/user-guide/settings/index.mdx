@@ -512,6 +512,8 @@ A **Connector** is a configurable integration type that lets a specific external
 - **Activate / Deactivate** — Toggle whether the connection participates in sync runs. A new connection starts active. Inactive connections are excluded from every scheduled and manual sync — the API rejects sync attempts on an inactive connection.
 - **Delete** — Removes the connection. Past sync history rows are preserved by design.
 
+**Activate**, **Deactivate** and **Delete** ask you to confirm first, and a refused action leaves the dialog open with the reason. **Edit** keeps what you have typed if the connection reloads while the dialog is open, and a failed save keeps a secret you typed in its field. A connection test — **Test Configuration** on the form, **Test connection** or **Test Connection** in a connection's actions — and **Refresh Projects** report the reason the outside system gave when it refuses, and a fixed message when something else went wrong. If the connection, its connector types, its People list or its Sync History can't be loaded, the page says so and offers **Retry**.
+
 **Sections of a connection's page:** **Overview** (its settings, with secrets masked), then what its connector adds — **Projects** and **People** for Azure DevOps — then **Sync History** for a connector that syncs, and **Activity**.
 
 - **Sync History** — Past runs with their status, duration and per-run details (workspaces, work items and work item revisions for work sync; employees fetched, upserted and excluded, and any per-record errors, for people sync), over the last 24 hours, 7 days or 30 days. Its **Diff Sync** and **Full Sync** buttons run a sync of this connection alone; they are disabled while the connection is inactive.

@@ -3,13 +3,10 @@
 import { PageActions } from '@/src/components/common'
 import { RecordLayout, RecordSection } from '@/src/components/common/record'
 import useAuth from '@/src/components/contexts/auth'
-import { useMessage } from '@/src/components/contexts/messaging'
 import { authorizePage } from '@/src/components/hoc'
 import { useDocumentTitle } from '@/src/hooks/use-document-title'
 import { ConnectionDetailsDto } from '@/src/services/api/wayd.schemas'
 import {
-  useActivateConnectionMutation,
-  useDeactivateConnectionMutation,
   useGetConnectionActivitiesQuery,
   useGetConnectionQuery,
   useLazyGetConnectionActivitiesQuery,
@@ -21,11 +18,12 @@ import {
   useActivityLog,
 } from '@/src/components/common/activities'
 import { ExportOutlined } from '@ant-design/icons'
-import { Alert, Tag } from 'antd'
+import { Alert, Button, Result, Tag } from 'antd'
 import type { ItemType } from 'antd/es/menu/interface'
 import Link from 'next/link'
 import { notFound, useRouter, useSearchParams } from 'next/navigation'
 import { use, useMemo, useState } from 'react'
+import ConnectionActiveForm from '../_components/connection-active-form'
 import DeleteConnectionForm from '../_components/delete-connection-form'
 import EditConnectionForm from '../_components/edit-connection-form'
 import {
@@ -33,6 +31,7 @@ import {
   getDetailEntry,
 } from './_components/detail-registry'
 import ConnectionDetailsLoading from './loading'
+import { toApiResponseError } from '@/src/utils/problem-details'
 
 /** The connector's own configuration — every connector has one. */
 const OVERVIEW_SECTION = 'overview'
@@ -49,6 +48,7 @@ const ConnectionDetailsPage = (props: { params: Promise<{ id: string }> }) => {
   const [openEditConnectionForm, setOpenEditConnectionForm] = useState(false)
   const [openDeleteConnectionForm, setOpenDeleteConnectionForm] =
     useState(false)
+  const [openActiveForm, setOpenActiveForm] = useState(false)
   const [extraActionItems, setExtraActionItems] = useState<ItemType[]>([])
 
   const router = useRouter()
@@ -62,7 +62,13 @@ const ConnectionDetailsPage = (props: { params: Promise<{ id: string }> }) => {
     'Permissions.Connections.Delete',
   )
 
-  const { data: connection, isLoading, refetch } = useGetConnectionQuery(id)
+  const {
+    data: connection,
+    isLoading,
+    isFetching,
+    error,
+    refetch,
+  } = useGetConnectionQuery(id)
 
   const searchParams = useSearchParams()
   const activeSection = searchParams.get('section') ?? OVERVIEW_SECTION
@@ -85,30 +91,6 @@ const ConnectionDetailsPage = (props: { params: Promise<{ id: string }> }) => {
     fetchPage: fetchActivityLogPage,
     exportFilename: `connection-${id}-activity`,
   })
-
-  const messageApi = useMessage()
-  const [activateConnection, { isLoading: isActivating }] =
-    useActivateConnectionMutation()
-  const [deactivateConnection, { isLoading: isDeactivating }] =
-    useDeactivateConnectionMutation()
-  const isTogglingActive = isActivating || isDeactivating
-
-  const onToggleActive = async () => {
-    if (!connection || isTogglingActive) return
-    const mutation = connection.isActive
-      ? deactivateConnection
-      : activateConnection
-    const verb = connection.isActive ? 'deactivate' : 'activate'
-    const response = await mutation(id)
-    if ('error' in response && response.error) {
-      messageApi.error(`Failed to ${verb} connection.`)
-      console.error(response.error)
-      return
-    }
-    messageApi.success(
-      `Connection ${connection.isActive ? 'deactivated' : 'activated'}.`,
-    )
-  }
 
   const entry = useMemo(() => getDetailEntry(connection), [connection])
   const externalUrl = entry?.getExternalUrl?.(connection!)
@@ -143,8 +125,7 @@ const ConnectionDetailsPage = (props: { params: Promise<{ id: string }> }) => {
       items.push({
         key: 'toggle-active',
         label: connection?.isActive ? 'Deactivate' : 'Activate',
-        disabled: isTogglingActive,
-        onClick: onToggleActive,
+        onClick: () => setOpenActiveForm(true),
       })
     }
     if (canDeleteConnections) {
@@ -163,12 +144,36 @@ const ConnectionDetailsPage = (props: { params: Promise<{ id: string }> }) => {
     return items
   })()
 
+  if (toApiResponseError(error)?.status === 404) {
+    return notFound()
+  }
+
+  // Checked before the error: a Retry keeps the error until it settles, and
+  // the skeleton is what shows it is under way.
   if (isLoading) {
     return <ConnectionDetailsLoading />
   }
 
+  // A failed refetch counts too: the edit form starts from the connection as
+  // loaded, so it must not open on the copy from before the failure.
+  if (error) {
+    if (isFetching) return <ConnectionDetailsLoading />
+    return (
+      <Result
+        status="error"
+        title="Failed to load the connection"
+        subTitle="Something went wrong fetching this connection."
+        extra={
+          <Button type="primary" onClick={() => refetch()}>
+            Retry
+          </Button>
+        }
+      />
+    )
+  }
+
   if (!connection) {
-    return notFound()
+    return <ConnectionDetailsLoading />
   }
 
   if (!entry) {
@@ -277,6 +282,15 @@ const ConnectionDetailsPage = (props: { params: Promise<{ id: string }> }) => {
           connection={connection}
           onFormUpdate={() => onEditConnectionFormClosed(true)}
           onFormCancel={() => onEditConnectionFormClosed(false)}
+        />
+      )}
+      {openActiveForm && (
+        <ConnectionActiveForm
+          connectionId={connection.id}
+          connectionName={connection.name}
+          isActive={connection.isActive}
+          onFormComplete={() => setOpenActiveForm(false)}
+          onFormCancel={() => setOpenActiveForm(false)}
         />
       )}
       {openDeleteConnectionForm && (

@@ -19,9 +19,8 @@ import {
 } from '@/src/services/api/wayd.schemas'
 import { useUpdateConnectionMutation } from '@/src/store/features/app-integration/connections-api'
 import { ConnectorType } from '@/src/types/connectors'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Form, Modal } from 'antd'
-import { useEffect } from 'react'
+import { useState } from 'react'
 import { useModalForm } from '@/src/hooks'
 import { ConnectionFormBase } from './connection-form-base'
 
@@ -261,31 +260,17 @@ const EditConnectionForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditConnectionFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          const request = buildRequest(connection, values)
-          if (!request) {
-            messageApi.error(
-              `Editing is not yet supported for ${connection.connector?.name} connections.`,
-            )
-            return false
-          }
-          const response = await updateConnection(request)
-          if (response.error) throw response.error
-          messageApi.success('Successfully updated connection.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error('An error occurred while editing the connection.')
-            console.error(error)
-          }
+      onSubmit: async (values) => {
+        const request = buildRequest(connection, values)
+        if (!request) {
+          messageApi.error(
+            `Editing is not yet supported for ${connection.connector?.name} connections.`,
+          )
           return false
         }
+        await updateConnection(request).unwrap()
+        messageApi.success('Successfully updated connection.')
+        return true
       },
       onComplete: onFormUpdate,
       onCancel: onFormCancel,
@@ -293,9 +278,9 @@ const EditConnectionForm = ({
       permission: 'Permissions.Connections.Update',
     })
 
-  useEffect(() => {
-    form.setFieldsValue(seedFormValues(connection))
-  }, [connection, form])
+  // Seeded once, as the form opens: a failed save can refetch the connection,
+  // and seeding again would overwrite what the user typed.
+  const [initialValues] = useState(() => seedFormValues(connection))
 
   // Surface a clear message if a connector lands without a registered edit shape.
   if (connectorType === null) {
@@ -334,6 +319,7 @@ const EditConnectionForm = ({
         size="middle"
         layout="vertical"
         name="edit-connection-form"
+        initialValues={initialValues}
       >
         <ConnectionFormBase
           connector={connectorType}

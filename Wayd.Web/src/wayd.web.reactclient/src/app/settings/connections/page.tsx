@@ -1,11 +1,13 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { PageActions, PageTitle } from '@/src/components/common'
 import { WaydGrid } from '@/src/components/common/wayd-grid'
 import { authorizePage } from '@/src/components/hoc'
 import { useDocumentTitle } from '@/src/hooks'
 import useAuth from '@/src/components/contexts/auth'
+import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 import CreateConnectionForm from './_components/create-connection-form'
 import Link from 'next/link'
 import { ConnectionListDto } from '@/src/services/api/wayd.schemas'
@@ -27,8 +29,16 @@ const ConnectionsPage = () => {
   const {
     data: connectionsData,
     isLoading,
+    error,
     refetch,
   } = useGetConnectionsQuery(includeDisabled)
+
+  const messageApi = useMessage()
+  useEffect(() => {
+    if (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to load connections.'))
+    }
+  }, [error, messageApi])
 
   const { hasPermissionClaim } = useAuth()
   const canCreateConnection = hasPermissionClaim(

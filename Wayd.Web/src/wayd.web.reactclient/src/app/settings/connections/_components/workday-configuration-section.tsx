@@ -1,6 +1,7 @@
 'use client'
 
 import { connectionsGetWorkdayOrgsByType } from '@/src/services/api/connections'
+import { apiErrorMessage } from '@/src/utils'
 import {
   DiscoveredOrg,
   EmployeeMatchProperty,
@@ -316,10 +317,12 @@ const ExclusionRow = ({
       })
       setOrgs(result ?? [])
       setLoadedForType(selectedType)
-    } catch (e) {
-      console.error(e)
+    } catch (error) {
       setOrgsError(
-        'Could not load orgs for this type. Try Test Connection on the detail page.',
+        apiErrorMessage(
+          error,
+          'Could not load orgs for this type. Try Test Connection on the detail page.',
+        ),
       )
     } finally {
       setOrgsLoading(false)

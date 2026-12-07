@@ -6,7 +6,7 @@ import {
   TeamsConnectionDetailsDto,
 } from '@/src/services/api/wayd.schemas'
 import { useTestCommunicationConnectionMutation } from '@/src/store/features/app-integration/connections-api'
-import { toApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 import { Collapse } from 'antd'
 import type { ItemType } from 'antd/es/menu/interface'
 import { useEffect, useMemo } from 'react'
@@ -65,18 +65,17 @@ const ExtraActions = ({
   const items = useMemo<ItemType[]>(() => {
     const runTest = async () => {
       try {
-        const response = await testConnection({
-          id: ctx.connectionId,
-        })
-        if ('error' in response) throw response.error
+        await testConnection({ id: ctx.connectionId }).unwrap()
         messageApi.success(
           'Connection test sent. Check Teams for a chat named Wayd connection test and your calendar for the test event.',
         )
-      } catch (error: unknown) {
-        const apiError = toApiError(error)
+      } catch (error) {
+        // Graph's reason for refusing (no admin consent, say) is a 400.
         messageApi.error(
-          apiError.detail ??
+          apiErrorMessage(
+            error,
             'The connection test failed. Confirm admin consent, permissions, and that your Wayd email exists in the tenant.',
+          ),
         )
       }
     }

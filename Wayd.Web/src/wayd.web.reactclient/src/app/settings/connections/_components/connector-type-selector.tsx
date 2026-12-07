@@ -12,7 +12,16 @@ import {
   useGetConnectionsQuery,
   useGetConnectorsQuery,
 } from '@/src/store/features/app-integration/connections-api'
-import { Card, Col, Row, Skeleton, Tag, Typography } from 'antd'
+import {
+  Alert,
+  Button,
+  Card,
+  Col,
+  Row,
+  Skeleton,
+  Tag,
+  Typography,
+} from 'antd'
 
 const { Title, Text } = Typography
 
@@ -47,12 +56,33 @@ interface ConnectorOption {
 export const ConnectorTypeSelector: React.FC<ConnectorTypeSelectorProps> = ({
   onSelect,
 }) => {
-  const { data: connectors, isLoading: connectorsLoading } =
-    useGetConnectorsQuery()
+  const {
+    data: connectors,
+    isLoading: connectorsLoading,
+    isFetching: connectorsFetching,
+    error: connectorsError,
+    refetch: refetchConnectors,
+  } = useGetConnectorsQuery()
   // Pull the existing connections to mark which categories already have something connected.
+  // Without them no category is marked, which costs nothing to the choice.
   const { data: connections } = useGetConnectionsQuery(true)
 
-  if (connectorsLoading || !connectors) {
+  if (connectorsError && !connectorsFetching) {
+    return (
+      <Alert
+        type="error"
+        showIcon
+        title="Failed to load the connector types."
+        action={
+          <Button size="small" onClick={() => refetchConnectors()}>
+            Retry
+          </Button>
+        }
+      />
+    )
+  }
+
+  if (connectorsLoading || connectorsError || !connectors) {
     return (
       <>
         <Title level={4} style={{ marginBottom: 16 }}>

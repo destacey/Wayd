@@ -28,6 +28,7 @@ import {
   SyncTriggerSource,
   SyncType,
 } from '@/src/services/api/wayd.schemas'
+import { apiErrorMessage } from '@/src/utils'
 import { formatDuration } from '@/src/utils/duration'
 import styles from './sync-history-tab.module.css'
 
@@ -265,7 +266,8 @@ function ExpandedRow({
   syncRunId: string
   category: SyncHistoryCategory
 }) {
-  const { data, isLoading, isError } = useGetSyncRunQuery(syncRunId)
+  const { data, isLoading, isFetching, isError, refetch } =
+    useGetSyncRunQuery(syncRunId)
 
   if (isLoading) return <Spin size="small" />
   if (isError) {
@@ -275,6 +277,11 @@ function ExpandedRow({
         title="Failed to load sync run details."
         showIcon
         style={{ margin: '0 24px 8px' }}
+        action={
+          <Button size="small" loading={isFetching} onClick={() => refetch()}>
+            Retry
+          </Button>
+        }
       />
     )
   }
@@ -359,7 +366,9 @@ export default function SyncHistoryTab({ connectionId, category, isActive }: Pro
   const {
     data: runs,
     isLoading,
+    isFetching,
     isError,
+    refetch,
   } = useGetSyncRunsQuery({ connectionId, sinceIso })
 
   const isAnyRunning = runs?.some((r) => r.status === SyncRunStatus.Running) ?? false
@@ -384,8 +393,9 @@ export default function SyncHistoryTab({ connectionId, category, isActive }: Pro
       messageApi.success(`${label} triggered — a new run will appear shortly.`)
       // The effect on [waitingForRun] schedules the 30 s reset.
       setWaitingForRun(true)
-    } catch {
-      messageApi.error('Failed to trigger sync.')
+    } catch (error) {
+      // A refusal (an inactive connection, say) gives its own reason.
+      messageApi.error(apiErrorMessage(error, 'Failed to trigger sync.'))
     }
   }
 
@@ -532,6 +542,11 @@ export default function SyncHistoryTab({ connectionId, category, isActive }: Pro
           type="error"
           title="Failed to load sync run history."
           showIcon
+          action={
+            <Button size="small" loading={isFetching} onClick={() => refetch()}>
+              Retry
+            </Button>
+          }
         />
       ) : runs?.length === 0 ? (
         <Alert

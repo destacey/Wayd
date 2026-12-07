@@ -30,9 +30,12 @@ import {
 import type { ColumnDef } from '@/src/components/common/wayd-grid-core'
 import useAuth from '@/src/components/contexts/auth'
 import { useMessage } from '@/src/components/contexts/messaging'
-import { isApiError, type ApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 import type { ItemType } from 'antd/es/menu/interface'
 import styles from './identity-mappings-tab.module.css'
+import ClearIdentityDecisionForm, {
+  identityName,
+} from './clear-identity-decision-form'
 
 const { Text } = Typography
 
@@ -71,6 +74,9 @@ const IdentityMappingsTab: FC<Props> = ({ connectionId }) => {
   // A failed save reverts the cell silently and the toast expires, so the row has to carry the
   // failure itself or the user reads the old value as success.
   const [failedIds, setFailedIds] = useState<Record<string, string>>({})
+  const [clearing, setClearing] = useState<ExternalIdentityMappingDto | null>(
+    null,
+  )
 
   const { hasClaim } = useAuth()
   const canUpdate = hasClaim('Permission', 'Permissions.Connections.Update')
@@ -79,6 +85,7 @@ const IdentityMappingsTab: FC<Props> = ({ connectionId }) => {
   const {
     data: identities,
     isLoading,
+    isFetching,
     error,
     refetch,
   } = useGetConnectionIdentitiesQuery({ connectionId, unmappedOnly })
@@ -89,9 +96,11 @@ const IdentityMappingsTab: FC<Props> = ({ connectionId }) => {
 
   const [updateIdentity] = useUpdateConnectionIdentityMutation()
 
+  /** Maps or ignores an identity; clearing a decision is confirmed first. */
   const applyAction = async (
     mapping: ExternalIdentityMappingDto,
-    action: IdentityMappingAction,
+    action:
+      typeof IdentityMappingAction.Map | typeof IdentityMappingAction.Ignore,
     employeeId?: string,
   ) => {
     setEditingId(null)
@@ -109,28 +118,24 @@ const IdentityMappingsTab: FC<Props> = ({ connectionId }) => {
       return rest
     })
     try {
-      const response = await updateIdentity({
+      await updateIdentity({
         connectionId,
         mappingId: mapping.id,
         action,
         employeeId,
-      })
-      if (response.error) throw response.error
+      }).unwrap()
 
-      const name = mapping.displayName ?? mapping.handle ?? mapping.externalId
+      const name = identityName(mapping)
       messageApi.success(
         action === IdentityMappingAction.Map
           ? `Mapped ${name}.`
-          : action === IdentityMappingAction.Ignore
-            ? `Ignoring ${name}.`
-            : `Cleared the mapping for ${name}.`,
+          : `Ignoring ${name}.`,
       )
-    } catch (err) {
-      const apiError: ApiError = isApiError(err) ? err : {}
-      console.error(err)
-      const detail =
-        apiError.detail ??
-        'An error occurred while updating the identity mapping.'
+    } catch (error) {
+      const detail = apiErrorMessage(
+        error,
+        'An error occurred while updating the identity mapping.',
+      )
       messageApi.error(detail)
       setFailedIds((ids) => ({ ...ids, [mapping.id]: detail }))
     } finally {
@@ -165,7 +170,7 @@ const IdentityMappingsTab: FC<Props> = ({ connectionId }) => {
                 items.push({
                   key: 'clear',
                   label: 'Clear decision',
-                  onClick: () => applyAction(m, IdentityMappingAction.Clear),
+                  onClick: () => setClearing(m),
                 })
               }
 
@@ -294,11 +299,14 @@ const IdentityMappingsTab: FC<Props> = ({ connectionId }) => {
             onKeyDown={(e) => {
               if (e.key === 'Escape') setEditingId(null)
             }}
-            onChange={(value?: string) =>
-              value
-                ? applyAction(m, IdentityMappingAction.Map, value)
-                : applyAction(m, IdentityMappingAction.Clear)
-            }
+            onChange={(value?: string) => {
+              if (value) {
+                applyAction(m, IdentityMappingAction.Map, value)
+              } else {
+                setEditingId(null)
+                setClearing(m)
+              }
+            }}
           />
         )
       },
@@ -311,58 +319,81 @@ const IdentityMappingsTab: FC<Props> = ({ connectionId }) => {
     },
   ]
 
+  // First under a fragment in both branches below, so React keeps the same
+  // dialog when a refetch fails while it is open.
+  const clearForm = clearing && (
+    <ClearIdentityDecisionForm
+      connectionId={connectionId}
+      mapping={clearing}
+      onFormComplete={() => setClearing(null)}
+      onFormCancel={() => setClearing(null)}
+    />
+  )
+
   if (error) {
     return (
-      <Alert
-        type="error"
-        title="Unable to load identities"
-        description="An error occurred while loading the external identities for this connection."
-      />
+      <>
+        {clearForm}
+        <Alert
+          type="error"
+          title="Unable to load identities"
+          description="An error occurred while loading the external identities for this connection."
+          action={
+            <Button size="small" loading={isFetching} onClick={() => refetch()}>
+              Retry
+            </Button>
+          }
+        />
+      </>
     )
   }
 
   return (
-    <Flex vertical gap="middle">
-      {unmappedCount > 0 && (
-        <Alert
-          type="info"
-          showIcon
-          title={`${unmappedCount} ${unmappedCount === 1 ? 'identity needs' : 'identities need'} mapping`}
-          description="Work assigned to these users is not attributed to anyone in Wayd. Map them to an employee, or ignore the ones that are service accounts."
+    <>
+      {clearForm}
+      <Flex vertical gap="middle">
+        {unmappedCount > 0 && (
+          <Alert
+            type="info"
+            showIcon
+            title={`${unmappedCount} ${unmappedCount === 1 ? 'identity needs' : 'identities need'} mapping`}
+            description="Work assigned to these users is not attributed to anyone in Wayd. Map them to an employee, or ignore the ones that are service accounts."
+          />
+        )}
+        <WaydGrid<ExternalIdentityMappingDto>
+          data={identities}
+          isLoading={isLoading}
+          columns={columns}
+          onRefresh={refetch}
+          csvFileName="connection-identities"
+          emptyMessage={
+            unmappedOnly
+              ? 'Every identity seen in this outside system is mapped.'
+              : 'No external identities have been seen yet. They appear after the first sync.'
+          }
+          leftSlot={
+            <Space>
+              <Button
+                type={unmappedOnly ? 'primary' : 'default'}
+                onClick={() => setUnmappedOnly((v) => !v)}
+              >
+                {unmappedOnly ? 'Showing unmapped' : 'Show unmapped only'}
+              </Button>
+            </Space>
+          }
+          helpContent={
+            <Typography.Paragraph>
+              Users an external system reported on synced work items. Wayd
+              matches them to employees by email address automatically; anyone
+              it cannot match appears here as unmapped. Mapping or ignoring an
+              identity is permanent — a later sync will not overwrite it.
+              Mappings belong to the outside system, so every connection to it
+              shares them.
+            </Typography.Paragraph>
+          }
         />
-      )}
-      <WaydGrid<ExternalIdentityMappingDto>
-        data={identities}
-        isLoading={isLoading}
-        columns={columns}
-        onRefresh={refetch}
-        csvFileName="connection-identities"
-        emptyMessage={
-          unmappedOnly
-            ? 'Every identity seen in this outside system is mapped.'
-            : 'No external identities have been seen yet. They appear after the first sync.'
-        }
-        leftSlot={
-          <Space>
-            <Button
-              type={unmappedOnly ? 'primary' : 'default'}
-              onClick={() => setUnmappedOnly((v) => !v)}
-            >
-              {unmappedOnly ? 'Showing unmapped' : 'Show unmapped only'}
-            </Button>
-          </Space>
-        }
-        helpContent={
-          <Typography.Paragraph>
-            Users an external system reported on synced work items. Wayd matches
-            them to employees by email address automatically; anyone it cannot
-            match appears here as unmapped. Mapping or ignoring an identity is
-            permanent — a later sync will not overwrite it. Mappings belong to
-            the outside system, so every connection to it shares them.
-          </Typography.Paragraph>
-        }
-      />
-    </Flex>
+      </Flex>
+    </>
   )
 }
 

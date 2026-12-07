@@ -1,26 +1,63 @@
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AzureDevOpsExistingWorkspaceDto } from '@/src/services/api/wayd.schemas'
-import { ApiResponseError } from '@/src/services/api-response-error'
+import { failedSubmits } from '@/src/services/api-response-error-test-utils'
 import TakeOverWorkspaceForm from './take-over-workspace-form'
 
 const mockMessageSuccess = vi.fn()
 const mockMessageError = vi.fn()
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ success: mockMessageSuccess, error: mockMessageError }),
-}))
+// Only the toasts the dialog shows.
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMessage: () => ({
+        success: mockMessageSuccess,
+        error: mockMessageError,
+      }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/components/contexts/messaging'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/components/contexts/messaging')
+    >),
+  }),
+)
 
 const mockHasPermissionClaim = vi.fn()
-vi.mock('@/src/components/contexts/auth', () => ({
-  default: () => ({ hasPermissionClaim: mockHasPermissionClaim }),
+// Only the permission check the hook makes.
+vi.mock(import('@/src/components/contexts/auth'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...({
+    default: () => ({ hasPermissionClaim: mockHasPermissionClaim }),
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/components/contexts/auth'), unknown>
+  > as unknown as Partial<typeof import('@/src/components/contexts/auth')>),
 }))
 
 const mockTakeOver = vi.fn()
 const mockAdopt = vi.fn()
-vi.mock('@/src/store/features/app-integration/azdo-integration-api', () => ({
-  useTakeOverAzdoWorkspaceMutation: () => [mockTakeOver],
-  useAdoptAzdoWorkspaceMutation: () => [mockAdopt],
-}))
+// Both mutations, each with a spy of its own.
+vi.mock(
+  import('@/src/store/features/app-integration/azdo-integration-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useTakeOverAzdoWorkspaceMutation: () => [mockTakeOver],
+      useAdoptAzdoWorkspaceMutation: () => [mockAdopt],
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/app-integration/azdo-integration-api'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/app-integration/azdo-integration-api')
+    >),
+  }),
+)
 
 const existing = (
   overrides: Partial<AzureDevOpsExistingWorkspaceDto> = {},
@@ -32,14 +69,6 @@ const existing = (
   ownership: 'Managed',
   heldBy: { id: 'connection-old', name: 'Old Connection', isDeleted: false },
   ...overrides,
-})
-
-const refusal = (detail: string): ApiResponseError => ({
-  kind: 'api-response',
-  status: 400,
-  url: '/api/app-integrations/azure-devops-connections/connection-new/workspaces/project-data/take-over',
-  headers: {},
-  detail,
 })
 
 const renderForm = async (
@@ -62,8 +91,8 @@ describe('TakeOverWorkspaceForm', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockHasPermissionClaim.mockReturnValue(true)
-    mockTakeOver.mockResolvedValue({ data: null })
-    mockAdopt.mockResolvedValue({ data: null })
+    mockTakeOver.mockReturnValue({ unwrap: () => Promise.resolve(null) })
+    mockAdopt.mockReturnValue({ unwrap: () => Promise.resolve(null) })
   })
 
   it('adopts a workspace released to Wayd instead of taking it over', async () => {
@@ -151,13 +180,11 @@ describe('TakeOverWorkspaceForm', () => {
     )
   })
 
-  it('shows the server’s reason and stays open when the take over is refused', async () => {
+  it.each(
+    failedSubmits('An unexpected error occurred while taking over Data.'),
+  )('%s once and stays open', async (_, error, toast) => {
     // Arrange
-    mockTakeOver.mockResolvedValue({
-      error: refusal(
-        'A connection holding this project changed while it was being taken over. Refresh the projects and try again.',
-      ),
-    })
+    mockTakeOver.mockReturnValue({ unwrap: () => Promise.reject(error) })
     const onFormSave = vi.fn()
     await renderForm(existing(), { onFormSave })
 
@@ -165,11 +192,11 @@ describe('TakeOverWorkspaceForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Take Over' }))
 
     // Assert
-    expect(mockMessageError).toHaveBeenCalledWith(
-      'A connection holding this project changed while it was being taken over. Refresh the projects and try again.',
-    )
+    expect(mockMessageError).toHaveBeenCalledWith(toast)
+    expect(mockMessageError).toHaveBeenCalledTimes(1)
     expect(onFormSave).not.toHaveBeenCalled()
     expect(mockMessageSuccess).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
   it('closes without taking over for a user who cannot update connections', async () => {

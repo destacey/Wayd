@@ -10,9 +10,8 @@ import {
   useMapAzdoConnectionTeamsMutation,
 } from '@/src/store/features/app-integration/azdo-integration-api'
 import { useGetTeamOptionsQuery } from '@/src/store/features/organizations/team-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
-import { Flex, Form, Input, Modal, Select, Typography } from 'antd'
-import { useEffect } from 'react'
+import { Flex, Form, Input, Modal, Select, Spin, Typography } from 'antd'
+import { useEffect, useRef, useState } from 'react'
 import { useModalForm } from '@/src/hooks'
 
 const { Item, List } = Form
@@ -63,41 +62,42 @@ const MapAzdoWorkspaceTeamsForm = ({
 }: MapAzdoWorkspaceTeamsFormProps) => {
   const messageApi = useMessage()
 
-  const { data: connectionTeamsData } = useGetAzdoConnectionTeamsQuery({
-    connectionId: connectionId,
-    workspaceId: workspaceId,
-  })
+  const {
+    data: connectionTeamsData,
+    isFetching: connectionTeamsFetching,
+    error: connectionTeamsError,
+  } = useGetAzdoConnectionTeamsQuery(
+    { connectionId: connectionId, workspaceId: workspaceId },
+    // Each opening loads afresh, rather than show a copy, or a failure, from
+    // the last time.
+    { refetchOnMountOrArgChange: true },
+  )
 
-  const { data: teamOptionsData } = useGetTeamOptionsQuery(true)
+  const {
+    data: teamOptionsData,
+    isFetching: teamOptionsFetching,
+    error: teamOptionsError,
+  } = useGetTeamOptionsQuery(true, { refetchOnMountOrArgChange: true })
+
+  const isReloading = connectionTeamsFetching || teamOptionsFetching
 
   const [mapConnectionTeamsMutation] = useMapAzdoConnectionTeamsMutation()
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<MapAzdoWorkspaceTeamsFormValues>({
-      onSubmit: async (values: MapAzdoWorkspaceTeamsFormValues, form) => {
-        try {
-          const request = mapToRequestValues(connectionId, workspaceId, values)
-          const response = await mapConnectionTeamsMutation(request)
-          if (response.error) {
-            throw response.error
-          }
-          messageApi.success('Successfully updated workspace team mappings.')
-          return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while update workspace team mappings.',
-            )
-            console.error(error)
-          }
-          return false
-        }
+      onSubmit: async (values: MapAzdoWorkspaceTeamsFormValues) => {
+        const request = mapToRequestValues(connectionId, workspaceId, values)
+        await mapConnectionTeamsMutation(request).unwrap()
+        messageApi.success('Successfully updated workspace team mappings.')
+        return true
+      },
+      // A 422 names a mapping by its place in the request's list, which is
+      // the form's list in the same order.
+      fieldFor: (key) => {
+        const match = /^teamMappings\[(\d+)\]\.(\w+)$/i.exec(key)
+        if (!match) return undefined
+        const field = match[2].charAt(0).toLowerCase() + match[2].slice(1)
+        return ['teamMappings', Number(match[1]), field]
       },
       onComplete: onFormSave,
       onCancel: onFormCancel,
@@ -105,8 +105,54 @@ const MapAzdoWorkspaceTeamsForm = ({
       permission: 'Permissions.Connections.Update',
     })
 
+  // A failure cached from an earlier opening is being retried, so only one
+  // that arrives while the dialog is open counts.
+  const [openingErrors] = useState(() => ({
+    connectionTeams: connectionTeamsError,
+    teamOptions: teamOptionsError,
+  }))
+  const connectionTeamsFailed =
+    !!connectionTeamsError &&
+    connectionTeamsError !== openingErrors.connectionTeams
+  const teamOptionsFailed =
+    !!teamOptionsError && teamOptionsError !== openingErrors.teamOptions
+
+  // A failed load closes the dialog rather than leave the earlier list to
+  // save over whatever the reload was for, or offer teams that never loaded.
+  useEffect(() => {
+    if (connectionTeamsFailed || teamOptionsFailed) {
+      messageApi.error(
+        connectionTeamsFailed
+          ? 'Failed to load the Azure DevOps teams.'
+          : 'Failed to load the Wayd teams.',
+      )
+      onFormCancel()
+    }
+  }, [connectionTeamsFailed, teamOptionsFailed, onFormCancel, messageApi])
+
+  // The Wayd team each row was last given from the server, by Azure DevOps team.
+  const seeded = useRef(new Map<string, string | null>())
+
   useEffect(() => {
     if (!connectionTeamsData) return
+    // A reload, such as the one after a failed save, keeps the teams the
+    // admin has picked.
+    const current: AzdoTeamMapping[] = form.getFieldValue('teamMappings') ?? []
+    const picked = new Map(
+      current
+        .filter(
+          ({ teamId, internalTeamId }) =>
+            seeded.current.has(teamId) &&
+            (internalTeamId ?? null) !== seeded.current.get(teamId),
+        )
+        .map(({ teamId, internalTeamId }) => [teamId, internalTeamId ?? null]),
+    )
+    seeded.current = new Map(
+      connectionTeamsData.map(({ teamId, internalTeamId }) => [
+        teamId,
+        internalTeamId ?? null,
+      ]),
+    )
     form.setFieldsValue({
       teamMappings: connectionTeamsData
         .slice()
@@ -114,7 +160,9 @@ const MapAzdoWorkspaceTeamsForm = ({
         .map((team) => ({
           teamId: team.teamId,
           teamName: team.teamName,
-          internalTeamId: team.internalTeamId,
+          internalTeamId: picked.has(team.teamId)
+            ? (picked.get(team.teamId) ?? null)
+            : team.internalTeamId,
         })),
     })
   }, [connectionTeamsData, form])
@@ -124,7 +172,12 @@ const MapAzdoWorkspaceTeamsForm = ({
       title="Map Workspace Teams"
       open={isOpen}
       onOk={handleOk}
-      okButtonProps={{ disabled: !isValid }}
+      // Saving sends the whole list, so not one seeded from a stale copy, nor
+      // before the teams it can map to have loaded.
+      okButtonProps={{
+        disabled:
+          !isValid || isReloading || !connectionTeamsData || !teamOptionsData,
+      }}
       okText="Save"
       confirmLoading={isSaving}
       onCancel={handleCancel}
@@ -137,63 +190,66 @@ const MapAzdoWorkspaceTeamsForm = ({
         </Text>
         <Text>Workspace: {workspaceName}</Text>
       </Flex>
-      <Form
-        form={form}
-        size="small"
-        layout="vertical"
-        name="map-workspace-teams-form"
-      >
-        <Item name="teamMappings">
-          <List name="teamMappings">
-            {(fields, { add, remove }) => (
-              <>
-                {fields.map(({ key, name, ...restField }) => (
-                  <div key={key}>
-                    <Flex align="center" justify="space-between">
-                      <Flex vertical style={{ width: '90%' }}>
-                        <Flex gap="small">
-                          <Item
-                            {...restField}
-                            name={[name, 'teamId']}
-                            hidden={true}
-                          >
-                            <Input hidden={true} />
-                          </Item>
-                          <Item
-                            {...restField}
-                            style={{ width: '50%' }}
-                            name={[name, 'teamName']}
-                            rules={[{ required: true }]}
-                          >
-                            <Input disabled={true} />
-                          </Item>
-                          <Item
-                            {...restField}
-                            style={{ width: '50%' }}
-                            name={[name, 'internalTeamId']}
-                          >
-                            <Select
-                              allowClear
-                              showSearch={{
-                                filterOption: (input, option) =>
-                                  (option?.label ?? '')
-                                    .toLowerCase()
-                                    .includes(input.toLowerCase()),
-                              }}
-                              placeholder="Select a Team"
-                              options={teamOptionsData}
-                            />
-                          </Item>
+      <Spin spinning={isReloading}>
+        <Form
+          form={form}
+          size="small"
+          layout="vertical"
+          name="map-workspace-teams-form"
+          disabled={isReloading}
+        >
+          <Item name="teamMappings">
+            <List name="teamMappings">
+              {(fields, { add, remove }) => (
+                <>
+                  {fields.map(({ key, name, ...restField }) => (
+                    <div key={key}>
+                      <Flex align="center" justify="space-between">
+                        <Flex vertical style={{ width: '90%' }}>
+                          <Flex gap="small">
+                            <Item
+                              {...restField}
+                              name={[name, 'teamId']}
+                              hidden={true}
+                            >
+                              <Input hidden={true} />
+                            </Item>
+                            <Item
+                              {...restField}
+                              style={{ width: '50%' }}
+                              name={[name, 'teamName']}
+                              rules={[{ required: true }]}
+                            >
+                              <Input disabled={true} />
+                            </Item>
+                            <Item
+                              {...restField}
+                              style={{ width: '50%' }}
+                              name={[name, 'internalTeamId']}
+                            >
+                              <Select
+                                allowClear
+                                showSearch={{
+                                  filterOption: (input, option) =>
+                                    (option?.label ?? '')
+                                      .toLowerCase()
+                                      .includes(input.toLowerCase()),
+                                }}
+                                placeholder="Select a Team"
+                                options={teamOptionsData}
+                              />
+                            </Item>
+                          </Flex>
                         </Flex>
                       </Flex>
-                    </Flex>
-                  </div>
-                ))}
-              </>
-            )}
-          </List>
-        </Item>
-      </Form>
+                    </div>
+                  ))}
+                </>
+              )}
+            </List>
+          </Item>
+        </Form>
+      </Spin>
     </Modal>
   )
 }

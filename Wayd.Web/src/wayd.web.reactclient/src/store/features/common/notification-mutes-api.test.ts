@@ -15,6 +15,7 @@ const unmuteReason = vi.fn()
 const getNotifications = vi.fn()
 const getUnreadCount = vi.fn()
 
+// The mute calls and reads, whose outcomes each test chooses.
 vi.mock(
   import('@/src/services/api/my-notification-mutes'),
   async (importOriginal) => ({
@@ -34,6 +35,7 @@ vi.mock(
   }),
 )
 
+// The notification reads a mute invalidates, so a test can count refetches.
 vi.mock(
   import('@/src/services/api/my-notifications'),
   async (importOriginal) => ({

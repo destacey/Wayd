@@ -12,11 +12,13 @@ const postMessage = vi.fn()
 const getStatusOptions = vi.fn()
 const getProject = vi.fn()
 
+// The post call, whose outcome each test chooses.
 vi.mock(import('@/src/services/api/discussions'), async (importOriginal) => ({
   ...(await importOriginal()),
   discussionsPostMessage: (...args: unknown[]) => postMessage(...args),
 }))
 
+// The request status options a post can invalidate, so a test can count its refetches.
 vi.mock(
   import('@/src/services/api/intake-requests'),
   async (importOriginal) => ({
@@ -26,6 +28,7 @@ vi.mock(
   }),
 )
 
+// The project read a post can invalidate, so a test can count its refetches.
 vi.mock(import('@/src/services/api/projects'), async (importOriginal) => ({
   ...(await importOriginal()),
   projectsGetProject: (...args: unknown[]) => getProject(...args),

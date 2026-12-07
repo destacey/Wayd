@@ -10,6 +10,7 @@ const follow = vi.fn()
 const unfollow = vi.fn()
 const getFollowedRecord = vi.fn()
 
+// The follow calls and reads, whose outcomes each test chooses.
 vi.mock(import('@/src/services/api/my-follows'), async (importOriginal) => ({
   ...(await importOriginal()),
   myFollowsGetFollowStatus: (...args: unknown[]) => getFollowStatus(...args),

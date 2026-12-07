@@ -10,6 +10,7 @@ const create = vi.fn()
 const update = vi.fn()
 const remove = vi.fn()
 
+// The link calls and reads, whose outcomes each test chooses.
 vi.mock(import('@/src/services/api/links'), async (importOriginal) => ({
   ...(await importOriginal()),
   linksGetLinks: (...args: unknown[]) => getLinks(...args),

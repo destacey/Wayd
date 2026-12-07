@@ -12,6 +12,7 @@ const getUnreadCount = vi.fn()
 const markRecordRead = vi.fn()
 const markAllRead = vi.fn()
 
+// The notification calls and reads, whose outcomes each test chooses.
 vi.mock(
   import('@/src/services/api/my-notifications'),
   async (importOriginal) => ({

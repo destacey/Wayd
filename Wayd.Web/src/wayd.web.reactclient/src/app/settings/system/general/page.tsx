@@ -49,7 +49,7 @@ const GeneralSettingsPage = () => {
       />
       <Flex vertical gap="middle">
         <Card title="System" size="small">
-          {loadFailed(settingsQuery) ? (
+          {!settingsQuery.data && loadFailed(settingsQuery) ? (
             <LoadFailedAlert
               query={settingsQuery}
               title="Failed to load the general settings."

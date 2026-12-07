@@ -50,7 +50,7 @@ const SprintMetricsSettingsPage = () => {
       />
       <Flex vertical gap="middle">
         <Card title="Window" size="small">
-          {loadFailed(settingsQuery) ? (
+          {!settingsQuery.data && loadFailed(settingsQuery) ? (
             <LoadFailedAlert
               query={settingsQuery}
               title="Failed to load the sprint metrics settings."

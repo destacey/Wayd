@@ -135,4 +135,23 @@ describe('SprintMetricsSettingsPage', () => {
       'ant-btn-loading',
     )
   })
+
+  it('keeps the form when a refresh fails', () => {
+    // Arrange — a reload after a save, failing with the settings still held
+    mockSettings = {
+      data: {},
+      error: refused({ status: 500 }),
+      isLoading: false,
+      isFetching: false,
+    }
+
+    // Act
+    render(<SprintMetricsSettingsPage />)
+
+    // Assert
+    expect(
+      screen.getByRole('form', { name: 'settings form' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(FAILED)).not.toBeInTheDocument()
+  })
 })

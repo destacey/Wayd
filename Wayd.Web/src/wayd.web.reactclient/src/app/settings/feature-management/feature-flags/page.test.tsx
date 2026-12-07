@@ -168,6 +168,18 @@ describe('FeatureFlagsPage', () => {
     )
   })
 
+  it('keeps the flags when a refresh fails', () => {
+    // Arrange — a reload after a toggle, failing with the flags still held
+    mockFlags = { ...loaded([flag]), error: refused({ status: 500 }) }
+
+    // Act
+    render(<FeatureFlagsPage />)
+
+    // Assert
+    expect(screen.getByRole('switch')).toBeInTheDocument()
+    expect(screen.queryByText(FAILED)).not.toBeInTheDocument()
+  })
+
   it('turns a flag on', async () => {
     // Arrange
     render(<FeatureFlagsPage />)

@@ -33,7 +33,9 @@ const FeatureFlagsPage = () => {
   const modules = modulesQuery.data ?? []
 
   // One Retry for both loads, refetching whichever failed.
-  const failedQueries = [flagsQuery, modulesQuery].filter(loadFailed)
+  const failedQueries = [flagsQuery, modulesQuery].filter(
+    (query) => !query.data && loadFailed(query),
+  )
   const loads = {
     error: failedQueries[0]?.error,
     isFetching: failedQueries.some((query) => query.isFetching),

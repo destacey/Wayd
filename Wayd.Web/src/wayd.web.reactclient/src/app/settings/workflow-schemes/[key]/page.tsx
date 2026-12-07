@@ -1,6 +1,6 @@
 'use client'
 
-import { PageActions } from '@/src/components/common'
+import { LoadFailedAlert, PageActions } from '@/src/components/common'
 import { LabeledContent } from '@/src/components/common/content'
 import { RecordLayout, RecordSection } from '@/src/components/common/record'
 import { WaydGrid } from '@/src/components/common/wayd-grid'
@@ -13,15 +13,14 @@ import { useDocumentTitle } from '@/src/hooks'
 import { WorkflowSchemeEntryDto } from '@/src/services/api/wayd.schemas'
 import {
   useDeleteWorkflowSchemeMutation,
-  useGetRecordTypesQuery,
   useGetWorkflowSchemeQuery,
 } from '@/src/store/features/common/workflow-schemes-api'
-import { toApiError } from '@/src/utils'
-import { App, Button, Flex } from 'antd'
+import { apiErrorMessage, toApiResponseError } from '@/src/utils'
+import { App, Button, Flex, Result } from 'antd'
 import type { ItemType } from 'antd/es/menu/interface'
 import Link from 'next/link'
 import { notFound, useRouter } from 'next/navigation'
-import { use, useEffect, useState } from 'react'
+import { use, useState } from 'react'
 import ChangeSchemeWorkflowModal, {
   type SchemeWorkflowChange,
 } from '../_components/change-scheme-workflow-modal'
@@ -47,10 +46,13 @@ const WorkflowSchemeDetailsPage = (props: {
   )
   const [change, setChange] = useState<SchemeWorkflowChange | null>(null)
 
-  const { data: scheme, isLoading, error } = useGetWorkflowSchemeQuery(key)
-  const { data: recordTypes } = useGetRecordTypesQuery(scheme?.owner.key, {
-    skip: !scheme,
-  })
+  const {
+    data: scheme,
+    isLoading,
+    isFetching,
+    error,
+    refetch,
+  } = useGetWorkflowSchemeQuery(key)
   const [deleteScheme] = useDeleteWorkflowSchemeMutation()
 
   const { hasPermissionClaim } = useAuth()
@@ -64,17 +66,30 @@ const WorkflowSchemeDetailsPage = (props: {
       : 'Workflow Scheme Details',
   )
 
-  useEffect(() => {
-    if (error) {
-      messageApi.error(
-        toApiError(error).detail ??
-          'An error occurred while loading the workflow scheme',
-      )
-    }
-  }, [error, messageApi])
+  if (toApiResponseError(error)?.status === 404) return notFound()
 
+  // Checked before the error: a Retry keeps the error until it settles, and
+  // the skeleton is what shows it is under way.
   if (isLoading) return <WorkflowSchemeDetailsLoading />
-  if (!scheme) return notFound()
+
+  // A failed refetch keeps the scheme on screen, under the banner below.
+  if (!scheme && error) {
+    if (isFetching) return <WorkflowSchemeDetailsLoading />
+    return (
+      <Result
+        status="error"
+        title="Failed to load the workflow scheme"
+        subTitle="Something went wrong fetching this workflow scheme."
+        extra={
+          <Button type="primary" onClick={() => refetch()}>
+            Retry
+          </Button>
+        }
+      />
+    )
+  }
+
+  if (!scheme) return <WorkflowSchemeDetailsLoading />
 
   const confirmDelete = () =>
     modal.confirm({
@@ -89,8 +104,10 @@ const WorkflowSchemeDetailsPage = (props: {
           router.push('/settings/workflow-schemes')
         } catch (error) {
           messageApi.error(
-            toApiError(error).detail ??
+            apiErrorMessage(
+              error,
               'An error occurred while deleting the workflow scheme.',
+            ),
           )
         }
       },
@@ -206,6 +223,12 @@ const WorkflowSchemeDetailsPage = (props: {
 
   return (
     <>
+      {error !== undefined && (
+        <LoadFailedAlert
+          query={{ error, isFetching, refetch }}
+          title="The workflow scheme could not be refreshed, so what is shown may be out of date."
+        />
+      )}
       <RecordLayout
         sections={sections}
         defaultSection={WorkflowSchemeSections.Entries}
@@ -252,7 +275,6 @@ const WorkflowSchemeDetailsPage = (props: {
         <ChangeSchemeWorkflowModal
           scheme={scheme}
           change={change}
-          recordTypes={recordTypes ?? []}
           onFormComplete={() => setChange(null)}
           onFormCancel={() => setChange(null)}
         />

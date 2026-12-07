@@ -9,6 +9,8 @@ import {
   useGetImportProcessByIdQuery,
 } from '@/src/store/features/admin/imports-api'
 import { apiSlice } from '@/src/store/features/apiSlice'
+import { toApiResponseError } from '@/src/utils'
+import { Button, Result } from 'antd'
 import type { ItemType } from 'antd/es/menu/interface'
 import { notFound } from 'next/navigation'
 import { use, useEffect, useState } from 'react'
@@ -41,6 +43,7 @@ const ImportDetailsPage = (props: { params: Promise<{ id: string }> }) => {
     data: importProcess,
     isLoading,
     error,
+    refetch,
   } = useGetImportProcessByIdQuery(id, {
     pollingInterval: isPolling ? POLLING_INTERVAL_MS : 0,
     skipPollingIfUnfocused: true,
@@ -76,16 +79,33 @@ const ImportDetailsPage = (props: { params: Promise<{ id: string }> }) => {
     importProcess ? `${importProcess.displayName} - Import` : 'Import',
   )
 
-  useEffect(() => {
-    error && console.error(error)
-  }, [error])
+  if (toApiResponseError(error)?.status === 404) {
+    return notFound()
+  }
 
+  // Also the skeleton while a Retry runs: with no run loaded, RTK sets isLoading again.
   if (isLoading) {
     return <ImportDetailsLoading />
   }
 
+  // A failed poll keeps the run on screen; only a page with nothing to show offers Retry.
+  if (!importProcess && error) {
+    return (
+      <Result
+        status="error"
+        title="Failed to load the import"
+        subTitle="Something went wrong fetching this import."
+        extra={
+          <Button type="primary" onClick={() => refetch()}>
+            Retry
+          </Button>
+        }
+      />
+    )
+  }
+
   if (!importProcess) {
-    return notFound()
+    return <ImportDetailsLoading />
   }
 
   // Seeing a run and acting on it are separate grants: someone overseeing every import type reads this

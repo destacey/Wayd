@@ -206,6 +206,23 @@ describe('StageTenantMigrationForm', () => {
     },
   )
 
+  it('keeps the candidates failure up, its Retry spinning, while a retry runs', () => {
+    // Arrange
+    candidatesQuery = { error: refused({ status: 500 }), isFetching: true }
+    renderForm()
+
+    // Act
+    choose('Select the tenant to migrate from', 'tenant-old')
+
+    // Assert
+    expect(
+      screen.getByText('Failed to load the users on this tenant.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Retry/ })).toHaveClass(
+      'ant-btn-loading',
+    )
+  })
+
   it('offers a retry, not an empty list, when the candidates fail to load', async () => {
     // Arrange
     candidatesQuery = { error: refused({ status: 500 }) }

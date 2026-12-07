@@ -2,6 +2,7 @@ import type { Mock } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import GlobalSearchModal from './global-search-modal'
 import { useLazyGlobalSearchQuery } from '@/src/store/features/search/search-api'
+import { refused } from '@/src/services/api-response-error-test-utils'
 
 const mockPush = vi.fn()
 vi.mock('next/navigation', () => ({
@@ -63,6 +64,14 @@ vi.mock('antd', () => {
     Empty: ({ description }: any) =>
       React.createElement('div', null, description),
     Divider: () => React.createElement('hr', null),
+    Alert: ({ title, action }: any) =>
+      React.createElement('div', { role: 'alert' }, title, action),
+    Button: ({ children, onClick, loading }: any) =>
+      React.createElement(
+        'button',
+        { onClick, className: loading ? 'ant-btn-loading' : undefined },
+        children,
+      ),
     Segmented: ({ value, onChange, options }: any) =>
       React.createElement(
         'div',
@@ -209,6 +218,69 @@ describe('GlobalSearchModal', () => {
         query: 'te',
         maxResultsPerCategory: 5,
       })
+    })
+  })
+
+  describe('Search failure', () => {
+    const searchFor = async (term: string) => {
+      render(<GlobalSearchModal open={true} onClose={vi.fn()} />)
+      await act(async () => {
+        vi.runAllTimers()
+      })
+      await act(async () => {
+        fireEvent.change(screen.getByPlaceholderText('Search Wayd...'), {
+          target: { value: term },
+        })
+        vi.runAllTimers()
+      })
+    }
+
+    it('says the search failed, without stale results, and searches again on Retry', async () => {
+      // Arrange
+      setupMock({
+        data: { categories: mockCategories },
+        error: refused({ status: 500 }),
+      })
+      await searchFor('te')
+      mockTriggerSearch.mockClear()
+
+      // Act
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+      })
+
+      // Assert
+      expect(screen.getByText('Search failed.')).toBeInTheDocument()
+      expect(screen.queryByText('Fix the login bug')).toBeNull()
+      expect(mockTriggerSearch).toHaveBeenCalledWith({
+        query: 'te',
+        maxResultsPerCategory: 5,
+      })
+    })
+
+    it('keeps Retry up, spinning, while it runs', async () => {
+      // Arrange
+      setupMock({ isFetching: true, error: refused({ status: 500 }) })
+
+      // Act
+      await searchFor('te')
+
+      // Assert
+      expect(screen.getByRole('button', { name: 'Retry' })).toHaveClass(
+        'ant-btn-loading',
+      )
+      expect(document.querySelector('.ant-spin')).not.toBeInTheDocument()
+    })
+
+    it('says nothing failed before 2 characters are typed', async () => {
+      // Arrange
+      setupMock({ error: refused({ status: 500 }) })
+
+      // Act
+      await searchFor('t')
+
+      // Assert
+      expect(screen.queryByText('Search failed.')).toBeNull()
     })
   })
 

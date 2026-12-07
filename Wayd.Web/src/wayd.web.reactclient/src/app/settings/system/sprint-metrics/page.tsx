@@ -2,6 +2,7 @@
 
 import { Card, Flex } from 'antd'
 import PageTitle from '@/src/components/common/page-title'
+import { LoadFailedAlert, loadFailed } from '@/src/components/common'
 import { authorizePage } from '@/src/components/hoc'
 import useAuth from '@/src/components/contexts/auth'
 import { useDocumentTitle } from '@/src/hooks'
@@ -25,7 +26,7 @@ const SprintMetricsSettingsPage = () => {
   const { hasPermissionClaim } = useAuth()
   const canUpdate = hasPermissionClaim('Permissions.SystemSettings.Update')
 
-  const { data: settings, isLoading } = useGetSprintMetricsSettingsQuery()
+  const settingsQuery = useGetSprintMetricsSettingsQuery()
 
   const activitiesQuery = useGetSprintMetricsSettingsActivitiesQuery({
     idOrKey: SPRINT_METRICS_SETTINGS_ACTIVITY_ID,
@@ -49,11 +50,18 @@ const SprintMetricsSettingsPage = () => {
       />
       <Flex vertical gap="middle">
         <Card title="Window" size="small">
-          <SprintMetricsSettingsForm
-            settings={settings}
-            isLoading={isLoading}
-            canUpdate={canUpdate}
-          />
+          {!settingsQuery.data && loadFailed(settingsQuery) ? (
+            <LoadFailedAlert
+              query={settingsQuery}
+              title="Failed to load the sprint metrics settings."
+            />
+          ) : (
+            <SprintMetricsSettingsForm
+              settings={settingsQuery.data}
+              isLoading={settingsQuery.isLoading}
+              canUpdate={canUpdate}
+            />
+          )}
         </Card>
         <Card
           title="Activity"

@@ -5,6 +5,7 @@ import DeliveryMetricsPage from './page'
 
 interface QueryState {
   data?: unknown
+  currentData?: unknown
   error?: unknown
   isLoading?: boolean
   isFetching?: boolean
@@ -167,7 +168,7 @@ describe('DeliveryMetricsPage', () => {
 
   it('offers a retry rather than an empty grid when the deployments fail', async () => {
     // Arrange — an empty grid would read as no deployments in the window.
-    mockDeployments = { error: refused({ status: 500 }), isError: true }
+    mockDeployments = { error: refused({ status: 500 }) }
     render(<DeliveryMetricsPage />)
 
     // Act
@@ -179,5 +180,57 @@ describe('DeliveryMetricsPage', () => {
     ).toBeInTheDocument()
     expect(screen.queryByText('Deployments grid')).not.toBeInTheDocument()
     expect(refetchDeployments).toHaveBeenCalled()
+  })
+
+  it('keeps the deployments failure up, its Retry spinning, while a retry runs', () => {
+    // Arrange
+    mockDeployments = {
+      error: refused({ status: 500 }),
+      isLoading: true,
+      isFetching: true,
+    }
+
+    // Act
+    render(<DeliveryMetricsPage />)
+
+    // Assert
+    expect(
+      screen.getByText('The deployments in this window could not be loaded.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Retry/ })).toHaveClass(
+      'ant-btn-loading',
+    )
+  })
+
+  it('keeps the grid when a refresh of the same window fails', () => {
+    // Arrange — RTK keeps currentData while the arguments are unchanged.
+    mockDeployments = {
+      data: [],
+      currentData: [],
+      error: refused({ status: 500 }),
+    }
+
+    // Act
+    render(<DeliveryMetricsPage />)
+
+    // Assert
+    expect(screen.getByText('Deployments grid')).toBeInTheDocument()
+    expect(
+      screen.queryByText('The deployments in this window could not be loaded.'),
+    ).not.toBeInTheDocument()
+  })
+
+  it("offers a retry, not the last window's grid, when another window's fails", () => {
+    // Arrange — data still holds the last window's deployments; currentData does not.
+    mockDeployments = { data: [], error: refused({ status: 500 }) }
+
+    // Act
+    render(<DeliveryMetricsPage />)
+
+    // Assert
+    expect(
+      screen.getByText('The deployments in this window could not be loaded.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Deployments grid')).not.toBeInTheDocument()
   })
 })

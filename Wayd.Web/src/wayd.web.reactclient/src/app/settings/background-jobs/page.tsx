@@ -8,7 +8,11 @@ import type { ItemType } from 'antd/es/menu/interface'
 import { authorizePage } from '@/src/components/hoc'
 import useAuth from '@/src/components/contexts/auth'
 import { useDocumentTitle } from '@/src/hooks'
-import { PageActions } from '@/src/components/common'
+import {
+  LoadFailedAlert,
+  loadFailed,
+  PageActions,
+} from '@/src/components/common'
 import { JobStateFilter } from '@/src/services/api/wayd.schemas'
 import {
   JOB_SERVER_POLLING_MS,
@@ -19,6 +23,7 @@ import {
   useRunJobMutation,
 } from '@/src/store/features/admin/background-jobs-api'
 import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
 import CreateRecurringJobForm from './create-recurring-job-form'
 import JobsTab from './_components/jobs-tab'
@@ -49,10 +54,10 @@ const BackgroundJobsListPage = () => {
     'Permissions.BackgroundJobs.Run',
   )
 
-  const { data: statistics, isLoading: statisticsLoading } =
-    useGetJobStatisticsQuery(undefined, {
-      pollingInterval: STATISTICS_POLLING_MS,
-    })
+  const statisticsQuery = useGetJobStatisticsQuery(undefined, {
+    pollingInterval: STATISTICS_POLLING_MS,
+  })
+  const statistics = statisticsQuery.data
   const { data: servers } = useGetJobServersQuery(undefined, {
     pollingInterval: JOB_SERVER_POLLING_MS,
   })
@@ -65,8 +70,10 @@ const BackgroundJobsListPage = () => {
     try {
       await runJob(jobTypeId).unwrap()
       messageApi.success(`${jobTypeName} queued.`)
-    } catch {
-      messageApi.error(`Failed to queue ${jobTypeName}.`)
+    } catch (error) {
+      messageApi.error(
+        apiErrorMessage(error, `Failed to queue ${jobTypeName}.`),
+      )
     }
   }
 
@@ -136,12 +143,20 @@ const BackgroundJobsListPage = () => {
           </Flex>
         }
       />
-      <JobHealthSummary
-        statistics={statistics}
-        servers={servers}
-        isLoading={statisticsLoading}
-        onSelectState={showJobsInState}
-      />
+      {/* A failed poll keeps the last statistics; only a first load that failed has nothing to show. */}
+      {!statistics && loadFailed(statisticsQuery) ? (
+        <LoadFailedAlert
+          query={statisticsQuery}
+          title="Failed to load the job statistics."
+        />
+      ) : (
+        <JobHealthSummary
+          statistics={statistics}
+          servers={servers}
+          isLoading={statisticsQuery.isLoading}
+          onSelectState={showJobsInState}
+        />
+      )}
       {/*
         Tabs, not a record's section rail: these are three peer views of the
         scheduler rather than sections of an entity, and this page has no

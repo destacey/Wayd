@@ -339,6 +339,28 @@ describe('ChangeIntakeDeskEstimationScaleForm', () => {
       expect(mockRefetchOpenEstimates).toHaveBeenCalled()
     })
 
+    it('keeps the failure up, its Retry spinning, while a retry runs', async () => {
+      // Arrange
+      mockOpenEstimatesState.mockReturnValue({
+        data: undefined,
+        error: refused({ status: 500 }),
+        isFetching: true,
+      })
+      await renderForm({ id: 's-old', name: 'Old Scale' })
+
+      // Act
+      await userEvent.click(screen.getByRole('combobox'))
+      await userEvent.click(await screen.findByTitle('T-Shirt Sizes'))
+
+      // Assert
+      expect(
+        screen.getByText("The open requests' estimates could not be loaded."),
+      ).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Retry/ })).toHaveClass(
+        'ant-btn-loading',
+      )
+    })
+
     it('says why the estimates failed when the API gives a reason', async () => {
       // Arrange
       mockOpenEstimatesState.mockReturnValue({

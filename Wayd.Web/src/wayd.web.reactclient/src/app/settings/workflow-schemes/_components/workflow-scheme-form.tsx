@@ -15,7 +15,6 @@ import {
   useCreateWorkflowSchemeMutation,
   useUpdateWorkflowSchemeMutation,
 } from '@/src/store/features/common/workflow-schemes-api'
-import { toApiError, toFormErrors } from '@/src/utils'
 import { Form, Input, Modal, Select } from 'antd'
 import { useEffect } from 'react'
 
@@ -70,54 +69,28 @@ const WorkflowSchemeForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<WorkflowSchemeFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          const response =
-            mode.kind === 'create'
-              ? await createScheme({
-                  ownerType: values.ownerType!,
-                  defaultWorkflowId: values.defaultWorkflowId!,
-                  name: values.name,
-                  description: values.description,
-                })
-              : mode.kind === 'edit'
-                ? await updateScheme({
-                    id: mode.scheme.id,
-                    request: {
-                      name: values.name,
-                      description: values.description,
-                    },
-                  })
-                : await cloneScheme({
-                    id: mode.scheme.id,
-                    request: {
-                      name: values.name,
-                      description: values.description,
-                    },
-                  })
-          if (response.error) throw response.error
-
-          messageApi.success(
-            mode.kind === 'edit'
-              ? 'Workflow scheme updated.'
-              : mode.kind === 'clone'
-                ? 'Workflow scheme cloned.'
-                : 'Workflow scheme created.',
-          )
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while saving the workflow scheme. Please try again.',
-            )
-          }
-          return false
+      onSubmit: async (values) => {
+        const details = { name: values.name, description: values.description }
+        if (mode.kind === 'create') {
+          await createScheme({
+            ownerType: values.ownerType!,
+            defaultWorkflowId: values.defaultWorkflowId!,
+            ...details,
+          }).unwrap()
+        } else if (mode.kind === 'edit') {
+          await updateScheme({ id: mode.scheme.id, request: details }).unwrap()
+        } else {
+          await cloneScheme({ id: mode.scheme.id, request: details }).unwrap()
         }
+
+        messageApi.success(
+          mode.kind === 'edit'
+            ? 'Workflow scheme updated.'
+            : mode.kind === 'clone'
+              ? 'Workflow scheme cloned.'
+              : 'Workflow scheme created.',
+        )
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

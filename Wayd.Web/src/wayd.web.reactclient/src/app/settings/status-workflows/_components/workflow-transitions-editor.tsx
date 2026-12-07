@@ -12,7 +12,7 @@ import {
   useSetWorkflowTransitionModeMutation,
   useSetWorkflowTransitionsMutation,
 } from '@/src/store/features/common/status-workflows-api'
-import { isApiError } from '@/src/utils'
+import { formErrorFeedback } from '@/src/utils'
 import { AuditOutlined, LockOutlined } from '@ant-design/icons'
 import {
   Alert,
@@ -137,19 +137,21 @@ const WorkflowTransitionsEditor = ({
           ?.acceptedConditions ?? [])
       : availableConditions
 
-  const reportError = (error: unknown, fallback: string) => {
-    messageApi.error((isApiError(error) ? error.detail : undefined) ?? fallback)
-    console.error(error)
-  }
+  // No field to mark, so a 422 shows its messages.
+  const reportError = (error: unknown, fallback: string) =>
+    messageApi.error(
+      formErrorFeedback(error, fallback, { fieldNames: [] }).message,
+    )
 
   const changeMode = async (mode: TransitionMode) => {
-    const response = await setTransitionMode({
-      workflowId: statusWorkflow.id,
-      request: { mode },
-    })
-    if (response.error) {
+    try {
+      await setTransitionMode({
+        workflowId: statusWorkflow.id,
+        request: { mode },
+      }).unwrap()
+    } catch (error) {
       reportError(
-        response.error,
+        error,
         'An unexpected error occurred while changing the transition mode.',
       )
       return
@@ -168,14 +170,15 @@ const WorkflowTransitionsEditor = ({
     const next = [...edited, ...missingRequired(edited)]
     setMoves(next)
 
-    const response = await setTransitions({
-      workflowId: statusWorkflow.id,
-      request: { transitions: next },
-    })
-    if (response.error) {
+    try {
+      await setTransitions({
+        workflowId: statusWorkflow.id,
+        request: { transitions: next },
+      }).unwrap()
+    } catch (error) {
       setMoves(previous)
       reportError(
-        response.error,
+        error,
         'An unexpected error occurred while saving the transitions.',
       )
     }

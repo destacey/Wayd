@@ -14,6 +14,7 @@ import {
   RECURRING_JOB_POLLING_MS,
   useGetRecurringJobsQuery,
 } from '@/src/store/features/admin/background-jobs-api'
+import { useLoadFailureToast } from '@/src/hooks'
 import useBackgroundJobActions from './use-background-job-actions'
 
 const RecurringJobsTab = () => {
@@ -23,10 +24,12 @@ const RecurringJobsTab = () => {
   const {
     data: recurringJobs,
     isLoading,
+    error,
     refetch,
   } = useGetRecurringJobsQuery(undefined, {
     pollingInterval: RECURRING_JOB_POLLING_MS,
   })
+  useLoadFailureToast(error, 'Failed to load the recurring jobs.')
   const { handleRemoveRecurring } = useBackgroundJobActions()
 
   const columns = useMemo<ColumnDef<RecurringJobResponse, any>[]>(

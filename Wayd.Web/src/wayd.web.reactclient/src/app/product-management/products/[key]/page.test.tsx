@@ -198,7 +198,7 @@ interface ListQueryState {
   data?: unknown[]
   isLoading: boolean
   isFetching?: boolean
-  isError?: boolean
+  error?: unknown
 }
 let mockReleasesQuery: ListQueryState
 let mockVersionsQuery: ListQueryState
@@ -630,13 +630,21 @@ describe('ProductDetailsPage release and version sections', () => {
     [
       'releases',
       'The releases could not be loaded.',
-      () => (mockReleasesQuery = { isLoading: false, isError: true }),
+      () =>
+        (mockReleasesQuery = {
+          isLoading: false,
+          error: refused({ status: 500 }),
+        }),
       () => mockRefetchReleases,
     ],
     [
       'versions',
       'The versions could not be loaded.',
-      () => (mockVersionsQuery = { isLoading: false, isError: true }),
+      () =>
+        (mockVersionsQuery = {
+          isLoading: false,
+          error: refused({ status: 500 }),
+        }),
       () => mockRefetchVersions,
     ],
   ])(
@@ -656,15 +664,43 @@ describe('ProductDetailsPage release and version sections', () => {
     },
   )
 
-  it('shows the releases grid again while a retry runs', async () => {
+  it('keeps the releases Retry up, spinning, while it runs', async () => {
     // Arrange
-    mockReleasesQuery = { isLoading: true, isError: true, isFetching: true }
+    mockReleasesQuery = {
+      isLoading: true,
+      isFetching: true,
+      error: refused({ status: 500 }),
+    }
     mockSearchParams = new URLSearchParams('section=releases')
 
     // Act
     await renderPage()
 
     // Assert
+    expect(
+      screen.getByText('The releases could not be loaded.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Retry/ })).toHaveClass(
+      'ant-btn-loading',
+    )
+  })
+
+  it('keeps the releases when a refresh fails', async () => {
+    // Arrange — a reload after a change, failing with the releases still held
+    mockReleasesQuery = {
+      data: [],
+      isLoading: false,
+      error: refused({ status: 500 }),
+    }
+    mockSearchParams = new URLSearchParams('section=releases')
+
+    // Act
+    await renderPage()
+
+    // Assert
+    expect(
+      await screen.findByRole('button', { name: 'Add Release' }),
+    ).toBeInTheDocument()
     expect(
       screen.queryByText('The releases could not be loaded.'),
     ).not.toBeInTheDocument()

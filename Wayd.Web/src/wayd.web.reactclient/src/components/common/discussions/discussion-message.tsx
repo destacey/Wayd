@@ -105,14 +105,15 @@ const DiscussionMessage = ({
   const isNote = message.kind === DiscussionMessageKind.InternalNote
 
   const save = async (value: { subject?: string; body: string }) => {
-    const response = await editMessage({
-      ...target,
-      messageId: message.id,
-      subject: value.subject,
-      body: value.body,
-    })
-    if ('error' in response) {
-      messageApi.error(errorText(response.error, 'Could not save the message.'))
+    try {
+      await editMessage({
+        ...target,
+        messageId: message.id,
+        subject: value.subject,
+        body: value.body,
+      }).unwrap()
+    } catch (error) {
+      messageApi.error(errorText(error, 'Could not save the message.'))
       return false
     }
     setIsEditing(false)
@@ -120,11 +121,10 @@ const DiscussionMessage = ({
   }
 
   const remove = async () => {
-    const response = await deleteMessage({ ...target, messageId: message.id })
-    if ('error' in response) {
-      messageApi.error(
-        errorText(response.error, 'Could not delete the message.'),
-      )
+    try {
+      await deleteMessage({ ...target, messageId: message.id }).unwrap()
+    } catch (error) {
+      messageApi.error(errorText(error, 'Could not delete the message.'))
     }
   }
 
@@ -316,16 +316,17 @@ const DiscussionThread = ({
   }
 
   const post = async (value: { body: string }) => {
-    const response = await reply({
-      ...target,
-      parentMessageId: message.id,
-      body: value.body,
-    })
-    if ('error' in response) {
-      messageApi.error(errorText(response.error, 'Could not post the reply.'))
+    try {
+      await reply({
+        ...target,
+        parentMessageId: message.id,
+        body: value.body,
+      }).unwrap()
+      return true
+    } catch (error) {
+      messageApi.error(errorText(error, 'Could not post the reply.'))
       return false
     }
-    return true
   }
 
   // The toggle closes the thread from under its last reply, in the message rather than inside the panel.

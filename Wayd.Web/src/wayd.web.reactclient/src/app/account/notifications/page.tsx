@@ -2,7 +2,7 @@
 
 import { Button, Flex, Segmented, Tabs } from 'antd'
 import { useState } from 'react'
-import { PageTitle, WaydEmpty } from '@/src/components/common'
+import { loadFailed, PageTitle, WaydEmpty } from '@/src/components/common'
 import NotificationList, {
   NoNotificationsMessage,
   NothingUnreadMessage,
@@ -78,7 +78,8 @@ const NotificationsContent = () => {
         <NotificationList
           notifications={notifications}
           isLoading={list.isLoading}
-          isError={list.isError}
+          isError={!list.data && loadFailed(list)}
+          retry={{ onRetry: () => list.refetch(), isRetrying: list.isFetching }}
           emptyMessage={
             view === 'unread' ? NothingUnreadMessage : NoNotificationsMessage
           }

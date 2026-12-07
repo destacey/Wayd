@@ -11,7 +11,8 @@ import {
   useGetFollowStatusQuery,
   useUnfollowMutation,
 } from '@/src/store/features/common/follows-api'
-import { toApiError } from '@/src/utils/problem-details'
+import { apiErrorMessage, toApiResponseError } from '@/src/utils/problem-details'
+import { loadFailed } from './load-failed-alert'
 
 export interface FollowButtonProps {
   ownerType: FollowOwnerType
@@ -36,33 +37,41 @@ const FollowButton = ({ ownerType, ownerId }: FollowButtonProps) => {
 
   const canFollow = isEnabled && !!user?.employeeId && !!ownerId
 
-  const {
-    data: status,
-    isLoading,
-    error,
-  } = useGetFollowStatusQuery({ ownerType, ownerId }, { skip: !canFollow })
+  const statusQuery = useGetFollowStatusQuery(
+    { ownerType, ownerId },
+    { skip: !canFollow },
+  )
+  const { data: status, error } = statusQuery
   const [follow, { isLoading: isFollowing }] = useFollowMutation()
   const [unfollow, { isLoading: isUnfollowing }] = useUnfollowMutation()
 
   // A 404 means the record cannot be read, so it cannot be followed. Any other
-  // failure leaves the button in place, disabled, rather than hiding it as if
+  // failure leaves the button in place, as a Retry, rather than hiding it as if
   // the record were unreadable.
-  if (!canFollow || (error && toApiError(error).status === 404)) return null
+  if (!canFollow || toApiResponseError(error)?.status === 404) return null
 
   const isUnavailable = !status
+  const statusFailed = isUnavailable && loadFailed(statusQuery)
   const isPending = isFollowing || isUnfollowing
   const isFollowed = status?.isFollowing ?? false
 
   const onClick = async () => {
-    const target = { ownerType, ownerId }
-    const response = isFollowed ? await unfollow(target) : await follow(target)
+    if (statusFailed) {
+      statusQuery.refetch()
+      return
+    }
 
-    if ('error' in response) {
+    const target = { ownerType, ownerId }
+    try {
+      await (isFollowed ? unfollow(target) : follow(target)).unwrap()
+    } catch (error) {
       messageApi.error(
-        toApiError(response.error).detail ??
-          (isFollowed
+        apiErrorMessage(
+          error,
+          isFollowed
             ? 'Could not stop following this record.'
-            : 'Could not follow this record.'),
+            : 'Could not follow this record.',
+        ),
       )
     }
   }
@@ -72,10 +81,10 @@ const FollowButton = ({ ownerType, ownerId }: FollowButtonProps) => {
   return (
     <Tooltip
       title={
-        isUnavailable
-          ? isLoading
+        statusFailed
+          ? 'Could not load whether you follow this. Click to try again.'
+          : isUnavailable
             ? 'Follow'
-            : 'Could not load whether you follow this.'
           : isFollowed
             ? 'You follow this. Click to stop following.'
             : 'Follow this to keep it in your Following list.'
@@ -95,7 +104,8 @@ const FollowButton = ({ ownerType, ownerId }: FollowButtonProps) => {
         }
         aria-label="Follow"
         aria-pressed={isFollowed}
-        disabled={isUnavailable || isPending}
+        loading={statusFailed && statusQuery.isFetching}
+        disabled={(isUnavailable && !statusFailed) || isPending}
         onClick={onClick}
       />
     </Tooltip>

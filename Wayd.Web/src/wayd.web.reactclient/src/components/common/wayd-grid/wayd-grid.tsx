@@ -160,7 +160,7 @@ import {
 } from '../wayd-grid-core/server/use-server-rows'
 import { useDebounce } from '@/src/hooks/use-debounce'
 import { countTreeNodes, flattenTree } from '../wayd-grid-core/tree-utils'
-import { toApiError } from '@/src/utils/problem-details'
+import { toApiResponseError } from '@/src/utils/problem-details'
 import { useGridColumnStatePersistence } from '../wayd-grid-core/use-grid-persistence'
 import {
   mergeColumnVisibility,
@@ -213,11 +213,11 @@ const SERVER_QUERY_DEBOUNCE_MS = 300
  * reasons are shown instead.
  */
 const describeServerFailure = (error: unknown): string => {
-  const { status, errors, detail } = toApiError(error)
-  if (status !== 422)
+  const response = toApiResponseError(error)
+  if (response?.status !== 422)
     return 'The list could not be loaded. Refresh to try again.'
-  const reasons = errors ? Object.values(errors).flat() : []
-  const reason = reasons.length > 0 ? reasons.join(' ') : detail
+  const reasons = response.errors ? Object.values(response.errors).flat() : []
+  const reason = reasons.length > 0 ? reasons.join(' ') : response.detail
   return `The list cannot be filtered or sorted that way${reason ? `: ${reason}` : '.'} Change the filter or sort to try again.`
 }
 

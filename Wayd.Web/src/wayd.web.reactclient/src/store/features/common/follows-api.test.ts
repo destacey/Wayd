@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { configureStore } from '@reduxjs/toolkit'
 import { waitFor } from '@testing-library/react'
+import { refused } from '@/src/services/api-response-error-test-utils'
 import { apiSlice } from '../apiSlice'
 import { followsApi, FollowTarget } from './follows-api'
 
@@ -9,6 +10,7 @@ const follow = vi.fn()
 const unfollow = vi.fn()
 const getFollowedRecord = vi.fn()
 
+// The follow calls and reads, whose outcomes each test chooses.
 vi.mock(import('@/src/services/api/my-follows'), async (importOriginal) => ({
   ...(await importOriginal()),
   myFollowsGetFollowStatus: (...args: unknown[]) => getFollowStatus(...args),
@@ -142,6 +144,53 @@ describe('followsApi', () => {
 
     // Assert
     await waitFor(() => expect(getFollowedRecord).toHaveBeenCalledTimes(2))
+    detail.unsubscribe()
+  })
+
+  it.each([400, 403, 422])(
+    'reloads nothing when a follow is refused with a %i, and hands the error on',
+    async (status) => {
+      // Arrange
+      const consoleError = vi.spyOn(console, 'error')
+      getFollowedRecord.mockResolvedValue({ record: { name: 'Apollo' } })
+      const error = refused({ status, detail: 'No.' })
+      follow.mockRejectedValue(error)
+      const store = createStore()
+      const detail = store.dispatch(
+        followsApi.endpoints.getFollowedRecord.initiate(target),
+      )
+      await detail
+
+      // Act
+      const result = await store.dispatch(
+        followsApi.endpoints.follow.initiate(target),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      // Assert
+      expect(result).toEqual({ error })
+      expect(getFollowedRecord).toHaveBeenCalledTimes(1)
+      expect(consoleError).not.toHaveBeenCalled()
+      detail.unsubscribe()
+    },
+  )
+
+  it('reloads the detail when a follow fails with a 500, which may have saved', async () => {
+    // Arrange
+    getFollowedRecord.mockResolvedValue({ record: { name: 'Apollo' } })
+    follow.mockRejectedValue(refused({ status: 500 }))
+    const store = createStore()
+    const detail = store.dispatch(
+      followsApi.endpoints.getFollowedRecord.initiate(target),
+    )
+    await detail
+
+    // Act
+    await store.dispatch(followsApi.endpoints.follow.initiate(target))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    // Assert
+    expect(getFollowedRecord).toHaveBeenCalledTimes(2)
     detail.unsubscribe()
   })
 })

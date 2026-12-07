@@ -1,8 +1,4 @@
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ success: vi.fn(), error: vi.fn() }),
-}))
-
-import { render as rtlRender, screen } from '@testing-library/react'
+import { render as rtlRender, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App } from 'antd'
 import {
@@ -11,7 +7,37 @@ import {
   WorkflowStatusDto,
   WorkflowOwnership,
 } from '@/src/services/api/wayd.schemas'
+import { refused } from '@/src/services/api-response-error-test-utils'
 import WorkflowStatusesList from './workflow-statuses-list'
+
+const mockRemove = vi.fn()
+const mockReorder = vi.fn()
+const mockError = vi.fn()
+
+// Only the toasts the list shows.
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMessage: () => ({ success: vi.fn(), error: mockError }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/components/contexts/messaging'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/components/contexts/messaging')
+    >),
+  }),
+)
+
+// The edit dialog has its own suite; here only the status it is given matters.
+vi.mock(import('./edit-workflow-status-form'), () => ({
+  default: (({ status }: { status: WorkflowStatusDto }) => (
+    <div>Editing {status.name}</div>
+  )) as unknown as typeof import('./edit-workflow-status-form').default,
+}))
 
 /** The list reaches for `App.useApp().modal` to confirm a delete. */
 const render = (ui: React.ReactElement) => rtlRender(<App>{ui}</App>)
@@ -22,17 +48,37 @@ global.ResizeObserver = class {
   disconnect() {}
 } as unknown as typeof ResizeObserver
 
-vi.mock('@/src/store/features/common/status-workflows-api', () => ({
-  useGetWorkflowOwnerTypesQuery: () => ({ data: [] }),
-  useRemoveWorkflowStatusMutation: () => [vi.fn()],
-  useReorderWorkflowStatusesMutation: () => [vi.fn()],
-}))
-
-vi.mock('@/src/components/contexts/auth', () => ({
-  default: () => ({
-    hasClaim: () => true,
-    hasPermissionClaim: () => true,
+// The delete and reorder, so each one's result can be chosen.
+vi.mock(
+  import('@/src/store/features/common/status-workflows-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useGetWorkflowOwnerTypesQuery: () => ({ data: [] }),
+      useRemoveWorkflowStatusMutation: () => [mockRemove],
+      useReorderWorkflowStatusesMutation: () => [mockReorder],
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/common/status-workflows-api'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/common/status-workflows-api')
+    >),
   }),
+)
+
+// Permissions the edit dialogs check when opened.
+vi.mock(import('@/src/components/contexts/auth'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...({
+    default: () => ({
+      hasClaim: () => true,
+      hasPermissionClaim: () => true,
+    }),
+  } satisfies Partial<
+    Record<keyof typeof import('@/src/components/contexts/auth'), unknown>
+  > as unknown as Partial<typeof import('@/src/components/contexts/auth')>),
 }))
 
 const status = (
@@ -96,7 +142,94 @@ const openRowMenu = async (statusName: string) => {
   )
 }
 
+const rejects = (error: unknown) => ({ unwrap: () => Promise.reject(error) })
+
 describe('WorkflowStatusesList', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('gives the edit dialog the status as reloaded, not as opened', async () => {
+    // Arrange — the dialog is open when a partly saved edit reloads the workflow
+    const { rerender } = render(
+      <WorkflowStatusesList canUpdate statusWorkflow={workflow()} />,
+    )
+    await openRowMenu('New')
+    await userEvent.click(screen.getByText('Edit'))
+    const renamed = { ...NEW, name: 'Proposed' }
+
+    // Act
+    rerender(
+      <App>
+        <WorkflowStatusesList
+          canUpdate
+          statusWorkflow={workflow({ statuses: [renamed, IN_FLIGHT, SHIPPED] })}
+        />
+      </App>,
+    )
+
+    // Assert
+    expect(screen.getByText('Editing Proposed')).toBeInTheDocument()
+  })
+
+  it.each([
+    [
+      'a 409 shows its detail',
+      refused({ status: 409, detail: 'Records hold this status.' }),
+      'Records hold this status.',
+    ],
+    [
+      'a 500 shows the fallback',
+      refused({ status: 500, detail: 'NullReferenceException' }),
+      'An unexpected error occurred while deleting the status.',
+    ],
+  ])('shows a failed delete once: %s', async (_, error, toast) => {
+    // Arrange
+    mockRemove.mockReturnValue(rejects(error))
+    render(<WorkflowStatusesList canUpdate statusWorkflow={workflow()} />)
+    await openRowMenu('Shipped')
+    await userEvent.click(screen.getByText('Delete'))
+
+    // Act
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+
+    // Assert
+    await waitFor(() => expect(mockError).toHaveBeenCalledWith(toast))
+    expect(mockError).toHaveBeenCalledTimes(1)
+    expect(mockRemove).toHaveBeenCalledWith({
+      workflowId: '44444444-0000-4000-a000-000000000004',
+      statusId: SHIPPED.id,
+    })
+  })
+
+  it.each([
+    [
+      'a 422 shows its messages',
+      refused({
+        status: 422,
+        errors: { OrderedStatusIds: ['Every status must be listed.'] },
+      }),
+      'Every status must be listed.',
+    ],
+    [
+      'a 500 shows the fallback',
+      refused({ status: 500 }),
+      'An error occurred while reordering statuses.',
+    ],
+  ])('shows a failed move once: %s', async (_, error, toast) => {
+    // Arrange
+    mockReorder.mockReturnValue(rejects(error))
+    render(<WorkflowStatusesList canUpdate statusWorkflow={workflow()} />)
+    await openRowMenu('Shipped')
+
+    // Act
+    await userEvent.click(screen.getByText('Move Up'))
+
+    // Assert
+    await waitFor(() => expect(mockError).toHaveBeenCalledWith(toast))
+    expect(mockError).toHaveBeenCalledTimes(1)
+  })
+
   it('hides the actions column entirely when the workflow cannot be edited', () => {
     // Arrange — a published or system workflow is frozen, so offering row
     // actions that would all fail is worse than offering none.

@@ -189,6 +189,39 @@ describe('NotificationsPage', () => {
     expect(screen.getByText('Everything you muted')).toBeInTheDocument()
   })
 
+  it('offers Retry when the list fails to load, and keeps it up while it runs', () => {
+    // Arrange
+    const refetch = vi.fn()
+    const failed = {
+      data: undefined,
+      error: refused({ status: 500 }),
+      isLoading: false,
+      isFetching: false,
+      refetch,
+    }
+    mockUseList.mockReturnValue(failed)
+    mockUseCount.mockReturnValue({ data: { count: 0, isCapped: false } })
+    const { rerender } = render(<NotificationsPage />)
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    mockUseList.mockReturnValue({
+      ...failed,
+      isLoading: true,
+      isFetching: true,
+    })
+    rerender(<NotificationsPage />)
+
+    // Assert
+    expect(refetch).toHaveBeenCalledTimes(1)
+    expect(
+      screen.getByText('Could not load your notifications.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Retry/ })).toHaveClass(
+      'ant-btn-loading',
+    )
+  })
+
   it('asks for a linked employee, and loads nothing, without one', () => {
     // Arrange
     mockUseAuth.mockReturnValue({ user: { employeeId: undefined } })

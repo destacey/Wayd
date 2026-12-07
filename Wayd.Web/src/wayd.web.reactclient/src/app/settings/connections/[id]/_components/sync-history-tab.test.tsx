@@ -12,9 +12,11 @@ interface RunsState {
   data?: unknown[]
   isLoading: boolean
   isFetching: boolean
-  isError: boolean
+  error?: unknown
 }
 let mockRuns: RunsState
+let mockRun: RunsState = { isLoading: true, isFetching: true }
+const mockRunRefetch = vi.fn()
 
 // Connections.Update granted, so the sync buttons are enabled.
 vi.mock(import('@/src/components/contexts/auth'), async (importOriginal) => ({
@@ -51,7 +53,7 @@ vi.mock(
     ...(await importOriginal()),
     ...({
       useGetSyncRunsQuery: () => ({ ...mockRuns, refetch: mockRefetch }),
-      useGetSyncRunQuery: () => ({ isLoading: true }),
+      useGetSyncRunQuery: () => ({ ...mockRun, refetch: mockRunRefetch }),
       useRunSyncMutation: () => [mockRunSync, { isLoading: false }],
     } satisfies Partial<
       Record<
@@ -125,7 +127,7 @@ describe('SyncHistoryTab', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    mockRuns = { data: [], isLoading: false, isFetching: false, isError: false }
+    mockRuns = { data: [], isLoading: false, isFetching: false }
     mockRunSync.mockReturnValue({ unwrap: () => Promise.resolve(null) })
   })
 
@@ -174,7 +176,12 @@ describe('SyncHistoryTab', () => {
 
   it('offers Retry when the history fails to load, rather than reading as empty', async () => {
     // Arrange
-    mockRuns = { data: [], isLoading: false, isFetching: false, isError: true }
+    mockRuns = {
+      data: undefined,
+      isLoading: false,
+      isFetching: false,
+      error: refused({ status: 500 }),
+    }
     await renderTab()
 
     // Act
@@ -185,5 +192,77 @@ describe('SyncHistoryTab', () => {
     expect(
       screen.queryByText('No sync runs in the selected window.'),
     ).not.toBeInTheDocument()
+  })
+
+  it('keeps Retry up, spinning, while it runs', async () => {
+    // Arrange
+    mockRuns = {
+      data: undefined,
+      isLoading: true,
+      isFetching: true,
+      error: refused({ status: 500 }),
+    }
+
+    // Act
+    await renderTab()
+
+    // Assert
+    expect(screen.getByRole('button', { name: /Retry/ })).toHaveClass(
+      'ant-btn-loading',
+    )
+  })
+
+  it("keeps a run's failed details up, their Retry spinning, while a retry runs", async () => {
+    // Arrange
+    mockRuns = {
+      data: [
+        {
+          id: 'run-1',
+          startedAt: '2026-01-05T10:00:00Z',
+          status: 'Failed',
+          triggerSource: 'Manual',
+          syncType: 'Full',
+          workItemsProcessed: 0,
+        },
+      ],
+      isLoading: false,
+      isFetching: false,
+    }
+    mockRun = {
+      isLoading: true,
+      isFetching: true,
+      error: refused({ status: 500 }),
+    }
+    await renderTab()
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: /expand row/i }))
+
+    // Assert
+    expect(
+      screen.getByText('Failed to load sync run details.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Retry/ })).toHaveClass(
+      'ant-btn-loading',
+    )
+  })
+
+  it('keeps the runs when a poll fails', async () => {
+    // Arrange
+    mockRuns = {
+      data: [],
+      isLoading: false,
+      isFetching: false,
+      error: refused({ status: 500 }),
+    }
+
+    // Act
+    await renderTab()
+
+    // Assert
+    expect(
+      screen.getByText('No sync runs in the selected window.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
   })
 })

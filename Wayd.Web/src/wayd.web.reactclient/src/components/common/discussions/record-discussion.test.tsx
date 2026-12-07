@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import { App } from 'antd'
 import {
   ActivityCategory,
   ActivityLogDto,
@@ -9,6 +10,7 @@ import {
   DiscussionMessageKind,
   EventActorKind,
 } from '@/src/services/api/wayd.schemas'
+import { refused } from '@/src/services/api-response-error-test-utils'
 import RecordDiscussion from './record-discussion'
 import { toInstant } from '@/src/utils/instant'
 
@@ -37,6 +39,8 @@ const mockUseEntries = vi.fn()
 const mockUseMessage = vi.fn()
 const mockUseReplies = vi.fn()
 const mockPost = vi.fn()
+const mockEdit = vi.fn()
+const mockDelete = vi.fn()
 vi.mock('@/src/store/features/common/discussions-api', () => ({
   useGetDiscussionQuery: (...args: unknown[]) => mockUseDiscussion(...args),
   useGetDiscussionEntriesInfiniteQuery: (...args: unknown[]) =>
@@ -46,8 +50,8 @@ vi.mock('@/src/store/features/common/discussions-api', () => ({
   useGetDiscussionRevisionsQuery: () => ({ data: [], isLoading: false }),
   usePostDiscussionMessageMutation: () => [mockPost, { isLoading: false }],
   useReplyToDiscussionMessageMutation: () => [vi.fn(), { isLoading: false }],
-  useEditDiscussionMessageMutation: () => [vi.fn(), { isLoading: false }],
-  useDeleteDiscussionMessageMutation: () => [vi.fn(), { isLoading: false }],
+  useEditDiscussionMessageMutation: () => [mockEdit, { isLoading: false }],
+  useDeleteDiscussionMessageMutation: () => [mockDelete, { isLoading: false }],
   useSetDiscussionLockMutation: () => [vi.fn(), { isLoading: false }],
 }))
 
@@ -122,7 +126,7 @@ describe('RecordDiscussion', () => {
     window.localStorage.clear()
     mockUseDiscussion.mockReturnValue({ data: access(), isError: false })
     showEntries([])
-    mockPost.mockResolvedValue({ data: 'm-2' })
+    mockPost.mockReturnValue({ unwrap: () => Promise.resolve('m-2') })
     mockParams = new URLSearchParams()
     mockUseMessage.mockReturnValue({ data: undefined, isError: false })
     mockUseReplies.mockReturnValue({ data: [], isLoading: false })
@@ -139,7 +143,7 @@ describe('RecordDiscussion', () => {
                 data: messages.find((m) => m.id === messageId),
                 error: messages.some((m) => m.id === messageId)
                   ? undefined
-                  : { status: 404 },
+                  : refused({ status: 404 }),
                 refetch: mockRefetch,
               },
       )
@@ -224,19 +228,39 @@ describe('RecordDiscussion', () => {
       mockParams = new URLSearchParams('message=m-9')
       mockUseMessage.mockReturnValue({
         data: undefined,
-        error: { status: 500 },
+        error: refused({ status: 500 }),
+        isFetching: false,
         refetch: mockRefetch,
       })
       renderDiscussion()
 
       // Act
-      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
 
       // Assert
       expect(
         screen.getByText('The linked message could not be loaded.'),
       ).toBeInTheDocument()
       expect(mockRefetch).toHaveBeenCalled()
+    })
+
+    it('spins the linked message Retry while it runs', () => {
+      // Arrange
+      mockParams = new URLSearchParams('message=m-9')
+      mockUseMessage.mockReturnValue({
+        data: undefined,
+        error: refused({ status: 500 }),
+        isFetching: true,
+        refetch: mockRefetch,
+      })
+
+      // Act
+      renderDiscussion()
+
+      // Assert
+      expect(screen.getByRole('button', { name: /Retry/ })).toHaveClass(
+        'ant-btn-loading',
+      )
     })
 
     it('says so when the linked message cannot be read', () => {
@@ -470,7 +494,7 @@ describe('RecordDiscussion', () => {
     // Arrange
     mockUseDiscussion.mockReturnValue({
       data: undefined,
-      error: { status: 404 },
+      error: refused({ status: 404 }),
     })
 
     // Act
@@ -484,7 +508,8 @@ describe('RecordDiscussion', () => {
     // Arrange — anything but not found is a failure to show, not a conversation to hide
     mockUseDiscussion.mockReturnValue({
       data: undefined,
-      error: { status: 500 },
+      error: refused({ status: 500 }),
+      isFetching: false,
       refetch: vi.fn(),
     })
 
@@ -495,10 +520,115 @@ describe('RecordDiscussion', () => {
     expect(
       screen.getByText('The discussion could not be loaded.'),
     ).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Try again' }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
   })
+
+  it('keeps the conversation when a refetch fails after it loaded', () => {
+    // Arrange
+    mockUseDiscussion.mockReturnValue({
+      data: access(),
+      error: refused({ status: 500 }),
+      isFetching: false,
+      refetch: vi.fn(),
+    })
+
+    // Act
+    renderDiscussion()
+
+    // Assert
+    expect(screen.queryByText('The discussion could not be loaded.')).toBeNull()
+    expect(screen.getByLabelText('Message')).toBeInTheDocument()
+  })
+
+  it('offers Retry when the messages cannot be loaded', () => {
+    // Arrange
+    const refetch = vi.fn()
+    mockUseEntries.mockReturnValue({
+      data: undefined,
+      error: refused({ status: 500 }),
+      isLoading: false,
+      isFetching: false,
+      refetch,
+      hasNextPage: false,
+      isFetchingNextPage: false,
+      fetchNextPage: vi.fn(),
+    })
+    renderDiscussion()
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: /Retry/ }))
+
+    // Assert
+    expect(
+      screen.getByText('The messages could not be loaded.'),
+    ).toBeInTheDocument()
+    expect(refetch).toHaveBeenCalled()
+  })
+
+  it('keeps the messages Retry up, spinning, while it runs', () => {
+    // Arrange
+    mockUseEntries.mockReturnValue({
+      data: undefined,
+      error: refused({ status: 500 }),
+      isLoading: true,
+      isFetching: true,
+      refetch: vi.fn(),
+      hasNextPage: false,
+      isFetchingNextPage: false,
+      fetchNextPage: vi.fn(),
+    })
+
+    // Act
+    renderDiscussion()
+
+    // Assert
+    expect(screen.getByRole('button', { name: /Retry/ })).toHaveClass(
+      'ant-btn-loading',
+    )
+  })
+
+  it.each([
+    [
+      'a 422 shows its first message',
+      refused({
+        status: 422,
+        errors: { Body: ['A message cannot be empty.'] },
+      }),
+      'A message cannot be empty.',
+    ],
+    [
+      'a 400 shows its detail',
+      refused({ status: 400, detail: 'The conversation is locked.' }),
+      'The conversation is locked.',
+    ],
+    [
+      'a 500 shows the fallback',
+      refused({ status: 500, detail: 'NullReferenceException' }),
+      'Could not post the message.',
+    ],
+  ])(
+    'keeps the draft and says once why a post failed: %s',
+    async (_, error, shown) => {
+      // Arrange
+      mockPost.mockReturnValue({ unwrap: () => Promise.reject(error) })
+      renderDiscussion()
+      fireEvent.change(screen.getByLabelText('Message'), {
+        target: { value: 'Could you add the budget?' },
+      })
+
+      // Act
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Post message' }))
+      })
+
+      // Assert
+      expect(mockMessageError).toHaveBeenCalledWith(shown)
+      expect(mockMessageError).toHaveBeenCalledTimes(1)
+      expect(screen.getByLabelText('Message')).toHaveValue(
+        'Could you add the budget?',
+      )
+    },
+  )
 
   it('keeps a draft when the order is switched', async () => {
     // Arrange
@@ -592,5 +722,88 @@ describe('RecordDiscussion', () => {
     expect(menus).toHaveLength(1)
     expect(await screen.findByText('Edit')).toBeInTheDocument()
     expect(screen.getByText('Delete')).toBeInTheDocument()
+  })
+
+  describe('a failed change to a message', () => {
+    const ownMessage = () =>
+      showEntries([
+        {
+          type: DiscussionEntryType.Message,
+          timestamp: toInstant(new Date()),
+          message: message({ id: 'm-own', canEdit: true, canDelete: true }),
+        },
+      ])
+
+    const choose = async (action: string) => {
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Message actions' }))
+      })
+      await act(async () => {
+        fireEvent.click(await screen.findByText(action))
+      })
+    }
+
+    it('keeps the edit open and says why a save failed', async () => {
+      // Arrange
+      ownMessage()
+      mockEdit.mockReturnValue({
+        unwrap: () =>
+          Promise.reject(
+            refused({ status: 400, detail: 'The message is locked.' }),
+          ),
+      })
+      renderDiscussion()
+      await choose('Edit')
+
+      // Act
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      })
+
+      // Assert
+      expect(mockMessageError).toHaveBeenCalledWith('The message is locked.')
+      expect(mockMessageError).toHaveBeenCalledTimes(1)
+      expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument()
+    })
+
+    it('says why a delete failed', async () => {
+      // Arrange
+      ownMessage()
+      mockDelete.mockReturnValue({
+        unwrap: () =>
+          Promise.reject(
+            refused({ status: 500, detail: 'NullReferenceException' }),
+          ),
+      })
+      render(
+        <App>
+          <RecordDiscussion
+            channelType="demand.intake-request"
+            ownerId="r-1"
+            audience={{
+              [DiscussionMessageKind.Public]:
+                'Seen by everyone on this request',
+              [DiscussionMessageKind.InternalNote]: "Only this desk's agents",
+            }}
+          />
+        </App>,
+      )
+      await choose('Delete')
+
+      // Act
+      await act(async () => {
+        fireEvent.click(
+          (await screen.findAllByRole('button', { name: 'Delete' })).at(-1)!,
+        )
+      })
+
+      // Assert
+      expect(mockDelete).toHaveBeenCalledWith(
+        expect.objectContaining({ messageId: 'm-own' }),
+      )
+      expect(mockMessageError).toHaveBeenCalledWith(
+        'Could not delete the message.',
+      )
+    })
   })
 })

@@ -1,13 +1,29 @@
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { refused } from '@/src/services/api-response-error-test-utils'
 import DiscussionSettingsPanel from './discussion-settings-panel'
 
 const mockUseGetDiscussionSettingsQuery = vi.fn()
-vi.mock('@/src/store/features/common/discussions-api', () => ({
-  useGetDiscussionSettingsQuery: (args: unknown) =>
-    mockUseGetDiscussionSettingsQuery(args),
-}))
+// The settings load is the boundary; no request leaves the test.
+vi.mock(
+  import('@/src/store/features/common/discussions-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useGetDiscussionSettingsQuery: (args: unknown) =>
+        mockUseGetDiscussionSettingsQuery(args),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/common/discussions-api'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/common/discussions-api')
+    >),
+  }),
+)
 
-vi.mock('./change-discussion-settings-form', () => ({
+// The form has its own tests; here it only has to open.
+vi.mock(import('./change-discussion-settings-form'), () => ({
   default: () => <div>settings form</div>,
 }))
 
@@ -22,6 +38,14 @@ const settings = {
   canManage: false,
 }
 
+const query = (overrides: Record<string, unknown> = {}) => ({
+  data: settings,
+  isLoading: false,
+  isFetching: false,
+  refetch: vi.fn(),
+  ...overrides,
+})
+
 const renderPanel = () =>
   render(
     <DiscussionSettingsPanel
@@ -32,14 +56,18 @@ const renderPanel = () =>
   )
 
 describe('DiscussionSettingsPanel', () => {
-  it('asks for the scope it is given', () => {
-    mockUseGetDiscussionSettingsQuery.mockReturnValue({
-      data: settings,
-      isLoading: false,
-    })
+  beforeEach(() => {
+    mockUseGetDiscussionSettingsQuery.mockReset()
+  })
 
+  it('asks for the scope it is given', () => {
+    // Arrange
+    mockUseGetDiscussionSettingsQuery.mockReturnValue(query())
+
+    // Act
     renderPanel()
 
+    // Assert
     expect(mockUseGetDiscussionSettingsQuery).toHaveBeenCalledWith({
       channelType: 'demand.intake-request',
       scopeId: 'd-1',
@@ -47,13 +75,13 @@ describe('DiscussionSettingsPanel', () => {
   })
 
   it('says what each setting does', () => {
-    mockUseGetDiscussionSettingsQuery.mockReturnValue({
-      data: settings,
-      isLoading: false,
-    })
+    // Arrange
+    mockUseGetDiscussionSettingsQuery.mockReturnValue(query())
 
+    // Act
     renderPanel()
 
+    // Assert
     expect(
       screen.getByText('Internal notes are off: nobody can post a new one.'),
     ).toBeInTheDocument()
@@ -63,54 +91,82 @@ describe('DiscussionSettingsPanel', () => {
   })
 
   it('offers no change to someone who cannot manage them', () => {
-    mockUseGetDiscussionSettingsQuery.mockReturnValue({
-      data: settings,
-      isLoading: false,
-    })
+    // Arrange
+    mockUseGetDiscussionSettingsQuery.mockReturnValue(query())
 
+    // Act
     renderPanel()
 
+    // Assert
     expect(
       screen.queryByRole('button', { name: 'Change Conversation Settings' }),
     ).toBeNull()
   })
 
   it('offers a change to someone who can, and says when they are inherited', () => {
-    mockUseGetDiscussionSettingsQuery.mockReturnValue({
-      data: { ...settings, canManage: true, isInherited: true },
-      isLoading: false,
-    })
+    // Arrange
+    mockUseGetDiscussionSettingsQuery.mockReturnValue(
+      query({ data: { ...settings, canManage: true, isInherited: true } }),
+    )
 
+    // Act
     renderPanel()
 
+    // Assert
     expect(
       screen.getByRole('button', { name: 'Change Conversation Settings' }),
     ).toBeInTheDocument()
     expect(screen.getByText('Following the default.')).toBeInTheDocument()
   })
 
-  it('says so when the settings cannot be loaded', () => {
-    mockUseGetDiscussionSettingsQuery.mockReturnValue({
-      data: undefined,
-      isLoading: false,
-      isError: true,
-    })
-
+  it('offers Retry when the settings cannot be loaded', async () => {
+    // Arrange
+    const failed = query({ data: undefined, error: refused({ status: 500 }) })
+    mockUseGetDiscussionSettingsQuery.mockReturnValue(failed)
     renderPanel()
 
+    // Act
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    })
+
+    // Assert
     expect(
       screen.getByText('Could not load the conversation settings.'),
     ).toBeInTheDocument()
+    expect(failed.refetch).toHaveBeenCalled()
+  })
+
+  it('keeps Retry up, spinning, while it runs', () => {
+    // Arrange
+    mockUseGetDiscussionSettingsQuery.mockReturnValue(
+      query({
+        data: undefined,
+        isLoading: true,
+        isFetching: true,
+        error: refused({ status: 500 }),
+      }),
+    )
+
+    // Act
+    renderPanel()
+
+    // Assert
+    expect(screen.getByRole('button', { name: /Retry/ })).toHaveClass(
+      'ant-btn-loading',
+    )
   })
 
   it('says when mentions cannot give access', () => {
-    mockUseGetDiscussionSettingsQuery.mockReturnValue({
-      data: { ...settings, mentionsGrantAccess: false },
-      isLoading: false,
-    })
+    // Arrange
+    mockUseGetDiscussionSettingsQuery.mockReturnValue(
+      query({ data: { ...settings, mentionsGrantAccess: false } }),
+    )
 
+    // Act
     renderPanel()
 
+    // Assert
     expect(
       screen.getByText(
         'Only people who already have the record can be mentioned.',

@@ -2,7 +2,6 @@
 
 import { useMessage } from '@/src/components/contexts/messaging'
 import {
-  RecordTypeDto,
   StatusWorkflowState,
   WorkflowSchemeDetailsDto,
 } from '@/src/services/api/wayd.schemas'
@@ -12,12 +11,22 @@ import {
 } from '@/src/store/features/common/status-workflows-api'
 import {
   useChangeWorkflowSchemeDefaultMutation,
+  useGetRecordTypesQuery,
   usePreviewWorkflowSchemeDefaultQuery,
   usePreviewWorkflowSchemeEntryQuery,
   useSetWorkflowSchemeEntryMutation,
 } from '@/src/store/features/common/workflow-schemes-api'
-import { toApiError } from '@/src/utils'
-import { Alert, Flex, Modal, Select, Steps, Typography } from 'antd'
+import { apiErrorMessage, formErrorFeedback } from '@/src/utils'
+import {
+  Alert,
+  Button,
+  Flex,
+  Modal,
+  Select,
+  Skeleton,
+  Steps,
+  Typography,
+} from 'antd'
 import { useState } from 'react'
 import StatusRemapTable from '../../status-workflows/_components/status-remap-table'
 
@@ -36,8 +45,6 @@ export type SchemeWorkflowChange =
 export interface ChangeSchemeWorkflowModalProps {
   scheme: WorkflowSchemeDetailsDto
   change: SchemeWorkflowChange
-  /** The owner type's record types, to pick from when adding an entry. */
-  recordTypes: RecordTypeDto[]
   onFormComplete: () => void
   onFormCancel: () => void
 }
@@ -49,7 +56,6 @@ export interface ChangeSchemeWorkflowModalProps {
 const ChangeSchemeWorkflowModal = ({
   scheme,
   change,
-  recordTypes,
   onFormComplete,
   onFormCancel,
 }: ChangeSchemeWorkflowModalProps) => {
@@ -71,10 +77,27 @@ const ChangeSchemeWorkflowModal = ({
   const [changeDefault, { isLoading: isChangingDefault }] =
     useChangeWorkflowSchemeDefaultMutation()
 
-  const { data: workflows } = useGetStatusWorkflowsQuery({
+  const workflows = useGetStatusWorkflowsQuery({
     ownerType: scheme.owner.key,
     state: StatusWorkflowState.Published,
   })
+
+  // Only adding an entry picks a record type.
+  const picksRecordType = change.kind === 'entry' && !change.recordTypeId
+  const recordTypes = useGetRecordTypesQuery(scheme.owner.key, {
+    skip: !picksRecordType,
+  })
+
+  // What step 0 offers to choose from; a failed load offers Retry instead.
+  const choicesFailed =
+    (workflows.error !== undefined && !workflows.isFetching) ||
+    (picksRecordType &&
+      recordTypes.error !== undefined &&
+      !recordTypes.isFetching)
+  const retryChoices = () => {
+    if (workflows.error !== undefined) workflows.refetch()
+    if (recordTypes.error !== undefined) recordTypes.refetch()
+  }
 
   const entry = scheme.entries.find((e) => e.recordType.id === recordTypeId)
   const currentWorkflowId =
@@ -103,11 +126,27 @@ const ChangeSchemeWorkflowModal = ({
     data: preview,
     isFetching: isPreviewLoading,
     error: previewError,
+    refetch: refetchPreview,
   } = isEntry ? entryPreview : defaultPreview
 
-  const { data: target } = useGetStatusWorkflowQuery(workflowId!, {
+  const {
+    data: target,
+    isFetching: isTargetLoading,
+    error: targetError,
+    refetch: refetchTarget,
+  } = useGetStatusWorkflowQuery(workflowId!, {
     skip: !workflowId,
   })
+
+  const previewFailed = previewError !== undefined && !isPreviewLoading
+  // The remap table offers the target's statuses, so it waits for them.
+  const targetFailed = targetError !== undefined && !isTargetLoading
+  const reviewReady =
+    !!preview &&
+    !!target &&
+    !isPreviewLoading &&
+    !previewFailed &&
+    !targetFailed
 
   // Re-seeded per preview, so switching workflows cannot carry stale choices
   // into a different target.
@@ -145,7 +184,7 @@ const ChangeSchemeWorkflowModal = ({
     }
 
     try {
-      const response = isEntry
+      const moved = isEntry
         ? await setEntry({
             schemeId: scheme.id,
             recordTypeId: recordTypeId!,
@@ -153,21 +192,24 @@ const ChangeSchemeWorkflowModal = ({
               ...request,
               workflowId: isRemoval ? undefined : workflowId,
             },
-          })
+          }).unwrap()
         : await changeDefault({
             schemeId: scheme.id,
             request: { ...request, workflowId: workflowId! },
-          })
-      if (response.error) throw response.error
+          }).unwrap()
 
       messageApi.success(
-        `Scheme updated. ${response.data?.toLocaleString() ?? 0} record(s) moved.`,
+        `Scheme updated. ${moved?.toLocaleString() ?? 0} record(s) moved.`,
       )
       onFormComplete()
     } catch (error) {
+      // The review has no form fields, so a 422 shows its messages.
       messageApi.error(
-        toApiError(error).detail ??
+        formErrorFeedback(
+          error,
           'An error occurred while changing the scheme. Please try again.',
+          { fieldNames: [] },
+        ).message,
       )
     }
   }
@@ -175,11 +217,11 @@ const ChangeSchemeWorkflowModal = ({
   // Adding offers only active types without an entry; an existing entry is
   // changed from its own row.
   const withEntries = new Set(scheme.entries.map((e) => e.recordType.id))
-  const recordTypeOptions = recordTypes
+  const recordTypeOptions = (recordTypes.data ?? [])
     .filter((r) => r.isActive && !withEntries.has(r.id))
     .map((r) => ({ value: r.id, label: r.name }))
 
-  const workflowOptions = (workflows ?? [])
+  const workflowOptions = (workflows.data ?? [])
     .filter((w) => w.id !== currentWorkflowId)
     .map((w) => ({ value: w.id, label: w.name }))
 
@@ -193,9 +235,8 @@ const ChangeSchemeWorkflowModal = ({
           : 'Add Record Type Entry'
 
   const okDisabled =
-    (step === 0 && !ready) ||
-    (step === 1 &&
-      (isPreviewLoading || !preview?.canMoveRecords || !isComplete))
+    (step === 0 && (!ready || choicesFailed)) ||
+    (step === 1 && (!reviewReady || !preview?.canMoveRecords || !isComplete))
 
   return (
     <Modal
@@ -221,14 +262,32 @@ const ChangeSchemeWorkflowModal = ({
           items={[{ title: 'Workflow' }, { title: 'Review' }]}
         />
 
-        {step === 0 && (
+        {step === 0 && choicesFailed && (
+          <Alert
+            type="error"
+            showIcon
+            title={
+              workflows.error !== undefined
+                ? 'Failed to load the workflows to choose from.'
+                : 'Failed to load the record types to choose from.'
+            }
+            action={
+              <Button size="small" onClick={retryChoices}>
+                Retry
+              </Button>
+            }
+          />
+        )}
+
+        {step === 0 && !choicesFailed && (
           <Flex vertical gap={12}>
-            {change.kind === 'entry' && !change.recordTypeId && (
+            {picksRecordType && (
               <Select
                 aria-label="Record type"
                 placeholder="Select a record type"
                 value={recordTypeId}
                 onChange={setRecordTypeId}
+                loading={recordTypes.isFetching}
                 options={recordTypeOptions}
               />
             )}
@@ -242,23 +301,42 @@ const ChangeSchemeWorkflowModal = ({
               placeholder="Select a published workflow"
               value={workflowId}
               onChange={setWorkflowId}
+              loading={workflows.isFetching}
               options={workflowOptions}
             />
           </Flex>
         )}
 
-        {step === 1 && previewError !== undefined && (
+        {step === 1 && (previewFailed || targetFailed) && (
           <Alert
             type="error"
             showIcon
             title={
-              toApiError(previewError).detail ??
-              'The change could not be previewed.'
+              previewFailed
+                ? apiErrorMessage(
+                    previewError,
+                    'The change could not be previewed.',
+                  )
+                : 'Failed to load the workflow to move to.'
+            }
+            action={
+              <Button
+                size="small"
+                onClick={() =>
+                  previewFailed ? refetchPreview() : refetchTarget()
+                }
+              >
+                Retry
+              </Button>
             }
           />
         )}
 
-        {step === 1 && preview && (
+        {step === 1 && !previewFailed && !targetFailed && !reviewReady && (
+          <Skeleton active />
+        )}
+
+        {step === 1 && reviewReady && preview && (
           <Flex vertical gap={12}>
             {!recordsMove && (
               <Alert
@@ -287,7 +365,7 @@ const ChangeSchemeWorkflowModal = ({
                   <StatusRemapTable
                     key={`${move.recordType?.id ?? 'default'}-${move.remap.from.id}`}
                     entries={move.remap.entries}
-                    targetStatuses={target?.statuses ?? []}
+                    targetStatuses={target!.statuses}
                     decisions={decisions}
                     onChange={(fromStatusId, toStatusId) =>
                       setDecisions((d) => ({

@@ -261,7 +261,8 @@ describe('MutedNotifications', () => {
     mockUseReasons.mockReturnValue({
       data: undefined,
       isLoading: false,
-      isError: true,
+      isFetching: false,
+      error: refused({ status: 500 }),
       refetch,
     })
     render(<MutedNotifications />)
@@ -282,7 +283,7 @@ describe('MutedNotifications', () => {
     mockUseRecords.mockReturnValue({
       ...records([]),
       data: undefined,
-      isError: true,
+      error: refused({ status: 500 }),
       refetch,
     })
     render(<MutedNotifications />)
@@ -293,6 +294,28 @@ describe('MutedNotifications', () => {
     // Assert
     expect(screen.queryByText(NoMutedRecordsMessage)).toBeNull()
     expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['reasons', mockUseReasons],
+    ['records', mockUseRecords],
+  ])('keeps the muted %s Retry up, spinning, while it runs', (_, hook) => {
+    // Arrange
+    hook.mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      isFetching: true,
+      error: refused({ status: 500 }),
+      refetch: vi.fn(),
+    })
+
+    // Act
+    render(<MutedNotifications />)
+
+    // Assert
+    expect(screen.getByRole('button', { name: /Retry/ })).toHaveClass(
+      'ant-btn-loading',
+    )
   })
 
   it('loads more muted records on request', () => {

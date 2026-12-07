@@ -21,6 +21,7 @@ import {
   JOB_LIST_POLLING_MS,
   useGetJobsQuery,
 } from '@/src/store/features/admin/background-jobs-api'
+import { useLoadFailureToast } from '@/src/hooks'
 import JobDetailsDrawer from './job-details-drawer'
 import ElapsedTime from './elapsed-time'
 import { findLongestRunningJobId, isRequeueableState } from './job-health'
@@ -123,11 +124,13 @@ const JobsTab = ({ state, onStateChange, counts }: JobsTabProps) => {
     data: lastJobs,
     currentData: jobs,
     isFetching,
+    error,
     refetch,
   } = useGetJobsQuery(
     { state, page: paging.page, pageSize: paging.pageSize },
     { pollingInterval: JOB_LIST_POLLING_MS },
   )
+  useLoadFailureToast(error, 'Failed to load the jobs.')
 
   paging.keepInRange(lastJobs?.totalPages)
 

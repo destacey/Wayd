@@ -22,7 +22,10 @@ export interface FollowedRecordsListProps {
   records: FollowedRecordDto[]
   totalCount: number
   isLoading: boolean
+  /** Whether the last load failed; stays true while a Retry runs. */
   isError: boolean
+  /** Whether a Retry of a failed first page is under way. */
+  isRetrying: boolean
   hasMore: boolean
   isLoadingMore: boolean
   onLoadMore: () => void
@@ -64,6 +67,7 @@ const FollowedRecordsList = ({
   totalCount,
   isLoading,
   isError,
+  isRetrying,
   hasMore,
   isLoadingMore,
   onLoadMore,
@@ -191,18 +195,19 @@ const FollowedRecordsList = ({
           </Tooltip>
         </Space.Compact>
       </div>
-      {isLoading ? (
-        <Spin style={{ display: 'block', padding: 24 }} />
-      ) : isError && !hasRecords ? (
+      {/* The failure first: a Retry sets isLoading again while it runs. */}
+      {isError && !hasRecords ? (
         <Alert
           type="error"
           title="Could not load what you follow."
           action={
-            <Button size="small" onClick={onRetry}>
+            <Button size="small" loading={isRetrying} onClick={onRetry}>
               Retry
             </Button>
           }
         />
+      ) : isLoading ? (
+        <Spin style={{ display: 'block', padding: 24 }} />
       ) : !hasRecords ? (
         <div className={styles.listFooter}>Nothing matches.</div>
       ) : (

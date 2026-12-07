@@ -12,7 +12,7 @@ import {
   type ClipboardEvent,
   type DragEvent,
 } from 'react'
-import { errorDetail } from '@/src/utils/problem-details'
+import { apiErrorMessage } from '@/src/utils/problem-details'
 import { imageFilesIn, imageUploadProblem, uploadImage } from '../attachments'
 import MarkdownEditorFooter from '../markdown-editor-footer'
 import { loadMarkdown } from './load-markdown'
@@ -314,7 +314,7 @@ const WysiwygMarkdownEditor = ({
           pendingSourceImagesRef.current =
             pendingSourceImagesRef.current.filter((p) => p !== pending)
           setImageError(
-            errorDetail(error) ?? 'The image could not be uploaded.',
+            apiErrorMessage(error, 'The image could not be uploaded.'),
           )
         },
       )

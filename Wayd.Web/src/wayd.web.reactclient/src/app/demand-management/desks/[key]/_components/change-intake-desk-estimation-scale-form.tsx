@@ -183,9 +183,8 @@ const ChangeIntakeDeskEstimationScaleForm: FC<
             )}
           />
         </Item>
-        {moves && isLoadingOpenEstimates ? (
-          <Skeleton active paragraph={{ rows: 2 }} title={false} />
-        ) : moves && openEstimatesError ? (
+        {/* The failure first, so a Retry keeps it up while it runs. */}
+        {moves && openEstimatesError ? (
           <Alert
             type="error"
             showIcon
@@ -194,11 +193,17 @@ const ChangeIntakeDeskEstimationScaleForm: FC<
               "The open requests' estimates could not be loaded.",
             )}
             action={
-              <Button size="small" onClick={() => refetchOpenEstimates()}>
+              <Button
+                size="small"
+                loading={isLoadingOpenEstimates}
+                onClick={() => refetchOpenEstimates()}
+              >
                 Retry
               </Button>
             }
           />
+        ) : moves && isLoadingOpenEstimates ? (
+          <Skeleton active paragraph={{ rows: 2 }} title={false} />
         ) : (
           decides && (
             <>

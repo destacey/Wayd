@@ -7,6 +7,7 @@ import {
   type CellEntry,
   type ServerErrorTarget,
 } from './edit-state'
+import { refused } from '@/src/services/api-response-error-test-utils'
 
 interface Node {
   id: string
@@ -141,10 +142,10 @@ describe('mapServerErrors', () => {
 
   it('places field errors on columns by their label, ignoring casing', () => {
     // Arrange
-    const error = {
+    const error = refused({
       status: 422,
       errors: { Name: ['Too long.'], AssigneeIds: ['Gone.'] },
-    }
+    })
 
     // Act
     const result = mapServerErrors(error, targets)
@@ -159,7 +160,7 @@ describe('mapServerErrors', () => {
 
   it('reports keys no column claims as unmatched', () => {
     // Arrange
-    const error = { status: 422, errors: { Budget: ['Over.'] } }
+    const error = refused({ status: 422, errors: { Budget: ['Over.'] } })
 
     // Act
     const result = mapServerErrors(error, targets)
@@ -171,13 +172,40 @@ describe('mapServerErrors', () => {
 
   it('reports the detail of a response without field errors', () => {
     // Arrange
-    const error = { status: 400, detail: 'Locked.' }
+    const error = refused({ status: 400, detail: 'Locked.' })
 
     // Act
     const result = mapServerErrors(error, targets)
 
     // Assert
     expect(result.unmatched).toEqual(['Locked.'])
+  })
+
+  it('keeps a server fault out of the message', () => {
+    // Arrange
+    const error = refused({ status: 500, detail: 'NullReferenceException' })
+
+    // Act
+    const result = mapServerErrors(error, targets)
+
+    // Assert
+    expect(result.unmatched).toEqual(['The change could not be saved.'])
+  })
+
+  it('marks no cell for errors that come with anything but a 422', () => {
+    // Arrange
+    const error = refused({
+      status: 400,
+      detail: 'The record is closed.',
+      errors: { Name: ['Name is taken.'] },
+    })
+
+    // Act
+    const result = mapServerErrors(error, targets)
+
+    // Assert
+    expect(result.byColumn).toEqual({})
+    expect(result.unmatched).toEqual(['The record is closed.'])
   })
 })
 

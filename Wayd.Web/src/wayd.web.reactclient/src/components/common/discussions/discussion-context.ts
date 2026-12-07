@@ -6,7 +6,7 @@ import {
   DiscussionMessageKind,
 } from '@/src/services/api/wayd.schemas'
 import { DiscussionTarget } from '@/src/store/features/common/discussions-api'
-import { toApiError } from '@/src/utils/problem-details'
+import { apiErrorMessage, toApiResponseError } from '@/src/utils/problem-details'
 import { MentionCandidate } from './discussion-mentions'
 
 /** What every part of one conversation needs: which it is and what the caller may do in it. */
@@ -39,10 +39,16 @@ export const canWrite = (access: DiscussionDto, kind: DiscussionMessageKind) =>
     ? access.canPostInternal
     : access.canPost)
 
-/** What went wrong, in the API's words when it gave some. */
+/**
+ * What went wrong with a message, in the API's words when it gave some. The
+ * composer holds the message in state rather than form fields, so a 422 has no
+ * field to mark and shows its first message instead.
+ */
 export const errorText = (error: unknown, fallback: string) => {
-  const apiError = toApiError(error)
-  return (
-    apiError.detail ?? Object.values(apiError.errors ?? {})[0]?.[0] ?? fallback
-  )
+  const response = toApiResponseError(error)
+  const invalid =
+    response?.status === 422
+      ? Object.values(response.errors ?? {})[0]?.[0]
+      : undefined
+  return invalid ?? apiErrorMessage(error, fallback)
 }

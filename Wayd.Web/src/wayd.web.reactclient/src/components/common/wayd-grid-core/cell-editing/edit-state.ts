@@ -1,4 +1,7 @@
-import { toApiError, type ApiError } from '@/src/utils/problem-details'
+import {
+  apiErrorMessage,
+  toApiResponseError,
+} from '@/src/utils/problem-details'
 import type { CellEditor, CellEditPhase } from './types'
 
 /**
@@ -164,20 +167,6 @@ export interface MappedServerErrors {
 }
 
 /**
- * A commit's rejection as problem details. A generated client call, and a
- * mutation built on `fromApi`, rejects with the problem details and status
- * themselves; a slice that wraps its errors with `toHttpError` rejects with
- * `{ status, data }`, the response body in `data`.
- */
-const responseError = (error: unknown): ApiError => {
-  const apiError = toApiError(error)
-  if (apiError.errors || apiError.detail) return apiError
-  const data = (error as { data?: unknown } | null)?.data
-  if (typeof data !== 'object' || data === null) return apiError
-  return { ...toApiError(data), status: apiError.status }
-}
-
-/**
  * Places a failed commit's errors on cells. A 422's keys are matched to
  * columns through `fieldToColumn` first, then by the field an editor writes
  * (ignoring the server's casing); anything left over is reported unmatched.
@@ -192,9 +181,9 @@ export function mapServerErrors(
     fieldToColumn?: Record<string, string>
   },
 ): MappedServerErrors {
-  const apiError = responseError(error)
+  const response = toApiResponseError(error)
   const result: MappedServerErrors = { byColumn: {}, unmatched: [] }
-  const errors = apiError.errors ?? {}
+  const errors = (response?.status === 422 && response.errors) || {}
   const keys = Object.keys(errors)
 
   const lookup = (key: string): ServerErrorTarget | undefined => {
@@ -232,10 +221,12 @@ export function mapServerErrors(
 
   if (keys.length === 0) {
     result.unmatched.push(
-      apiError.detail ??
-        (error instanceof Error && error.message
+      apiErrorMessage(
+        error,
+        error instanceof Error && error.message
           ? error.message
-          : 'The change could not be saved.'),
+          : 'The change could not be saved.',
+      ),
     )
   }
   return result

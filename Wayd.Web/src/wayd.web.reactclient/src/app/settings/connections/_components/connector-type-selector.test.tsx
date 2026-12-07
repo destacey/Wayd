@@ -83,7 +83,7 @@ describe('ConnectorTypeSelector', () => {
     ).toBeInTheDocument()
   })
 
-  it('shows the skeleton while a retry runs', async () => {
+  it('keeps Retry up, spinning, while it runs', async () => {
     // Arrange
     mockConnectorsQuery = {
       error: refused({ status: 500 }),
@@ -95,9 +95,8 @@ describe('ConnectorTypeSelector', () => {
     await renderSelector()
 
     // Assert
-    expect(
-      screen.queryByRole('button', { name: 'Retry' }),
-    ).not.toBeInTheDocument()
-    expect(screen.getByText('Select Connector Type')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Retry/ })).toHaveClass(
+      'ant-btn-loading',
+    )
   })
 })

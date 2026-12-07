@@ -5,6 +5,7 @@ import DeliveryPage from './page'
 
 interface QueryState {
   data?: unknown
+  currentData?: unknown
   error?: unknown
   isLoading?: boolean
   isFetching?: boolean
@@ -170,15 +171,23 @@ describe('DeliveryPage', () => {
     expect(refetchRecent).toHaveBeenCalled()
   })
 
-  it.each([
-    ['before it arrives', { isLoading: true, isFetching: true }],
-    [
-      'while a retry runs',
-      { error: refused({ status: 500 }), isError: true, isFetching: true },
-    ],
-  ])('shows a skeleton rather than an empty feed %s', (_case, state) => {
+  it('keeps the recent activity Retry up, spinning, while it runs', () => {
+    // Arrange
+    mockRecent = { error: refused({ status: 500 }), isFetching: true }
+
+    // Act
+    render(<DeliveryPage />)
+
+    // Assert
+    expect(screen.getByRole('button', { name: /Retry/ })).toHaveClass(
+      'ant-btn-loading',
+    )
+    expect(screen.queryByText('Recent feed')).not.toBeInTheDocument()
+  })
+
+  it('shows a skeleton rather than an empty feed before it arrives', () => {
     // Arrange — the feed's own empty state says nothing happened lately.
-    mockRecent = state
+    mockRecent = { isLoading: true, isFetching: true }
 
     // Act
     const { container } = render(<DeliveryPage />)
@@ -190,5 +199,33 @@ describe('DeliveryPage', () => {
       screen.queryByText('Recent activity could not be loaded.'),
     ).not.toBeInTheDocument()
     expect(screen.getByText('Overview tiles')).toBeInTheDocument()
+  })
+
+  it('keeps the feed when a refresh of the same product fails', () => {
+    // Arrange — RTK keeps currentData while the arguments are unchanged.
+    mockRecent = { data: [], currentData: [], error: refused({ status: 500 }) }
+
+    // Act
+    render(<DeliveryPage />)
+
+    // Assert
+    expect(screen.getByText('Recent feed')).toBeInTheDocument()
+    expect(
+      screen.queryByText('Recent activity could not be loaded.'),
+    ).not.toBeInTheDocument()
+  })
+
+  it("offers a retry, not the last product's feed, when another product's fails", () => {
+    // Arrange — data still holds the last product's feed; currentData does not.
+    mockRecent = { data: [], error: refused({ status: 500 }) }
+
+    // Act
+    render(<DeliveryPage />)
+
+    // Assert
+    expect(
+      screen.getByText('Recent activity could not be loaded.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText('Recent feed')).not.toBeInTheDocument()
   })
 })

@@ -6,6 +6,7 @@ import {
   useReplayDeadLettersMutation,
 } from '@/src/store/features/admin/messaging-api'
 import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 
 interface DeadLetterInfo {
   id: string
@@ -28,8 +29,10 @@ const useDeadLetterActions = () => {
       // durability agent moves it back to incoming on its next pass.
       messageApi.success('Message queued for replay.')
       onSuccess?.()
-    } catch {
-      messageApi.error('Failed to queue message for replay.')
+    } catch (error) {
+      messageApi.error(
+        apiErrorMessage(error, 'Failed to queue message for replay.'),
+      )
     }
   }
 
@@ -44,8 +47,8 @@ const useDeadLetterActions = () => {
           await discardDeadLetters([deadLetter.id]).unwrap()
           messageApi.success('Message discarded.')
           onSuccess?.()
-        } catch {
-          messageApi.error('Failed to discard message.')
+        } catch (error) {
+          messageApi.error(apiErrorMessage(error, 'Failed to discard message.'))
         }
       },
     })

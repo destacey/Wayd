@@ -2,10 +2,10 @@
 
 import { useGetDeadLetterByIdQuery } from '@/src/store/features/admin/messaging-api'
 import useAuth from '@/src/components/contexts/auth'
-import { useMessage } from '@/src/components/contexts/messaging'
-import { getDrawerWidthPixels } from '@/src/utils'
-import { Button, Drawer, Flex, Space } from 'antd'
-import { FC, useEffect, useState } from 'react'
+import { LoadFailedAlert, loadFailed } from '@/src/components/common'
+import { getDrawerWidthPixels, toApiResponseError } from '@/src/utils'
+import { Button, Drawer, Flex, Result, Space } from 'antd'
+import { FC, useState } from 'react'
 import { LabeledContent } from '@/src/components/common/content'
 import useDeadLetterActions, { shortTypeName } from './use-dead-letter-actions'
 
@@ -31,27 +31,16 @@ const DeadLetterDetailsDrawer: FC<DeadLetterDetailsDrawerProps> = ({
   onDrawerClose,
 }) => {
   const [size, setSize] = useState(() => getDrawerWidthPixels())
-  const messageApi = useMessage()
   const { hasPermissionClaim } = useAuth()
 
   const canReplay = hasPermissionClaim('Permissions.Messaging.Run')
   const canDiscard = hasPermissionClaim('Permissions.Messaging.Delete')
 
-  const {
-    data: deadLetter,
-    isLoading,
-    error,
-  } = useGetDeadLetterByIdQuery(deadLetterId)
+  const deadLetterQuery = useGetDeadLetterByIdQuery(deadLetterId)
+  const { data: deadLetter, isLoading } = deadLetterQuery
+  const failed = !deadLetter && loadFailed(deadLetterQuery)
 
   const { handleReplay, handleDiscard } = useDeadLetterActions()
-
-  useEffect(() => {
-    if (error) {
-      messageApi.error(
-        'An error occurred while loading the dead letter message. Please try again.',
-      )
-    }
-  }, [error, messageApi])
 
   const body = formatBody(deadLetter?.body)
 
@@ -84,7 +73,7 @@ const DeadLetterDetailsDrawer: FC<DeadLetterDetailsDrawerProps> = ({
       placement="right"
       onClose={onDrawerClose}
       open={drawerOpen}
-      loading={isLoading}
+      loading={isLoading && !failed}
       size={size}
       resizable={{
         onResize: (newSize) => setSize(newSize),
@@ -92,60 +81,77 @@ const DeadLetterDetailsDrawer: FC<DeadLetterDetailsDrawerProps> = ({
       destroyOnHidden={true}
       extra={extraActions}
     >
-      <Flex vertical gap={10}>
-        <LabeledContent label="Message Type">
-          {deadLetter?.messageType}
-        </LabeledContent>
-        <LabeledContent label="Exception Type">
-          {deadLetter?.exceptionType}
-        </LabeledContent>
-        <LabeledContent label="Exception Message">
-          {deadLetter?.exceptionMessage}
-        </LabeledContent>
-        <LabeledContent label="Sent At">
-          {deadLetter?.sentAt
-            ? new Date(deadLetter.sentAt).toLocaleString()
-            : undefined}
-        </LabeledContent>
-        <LabeledContent label="Attempts">{deadLetter?.attempts}</LabeledContent>
-        <LabeledContent label="Queued for Replay">
-          {deadLetter?.replayable ? 'Yes' : 'No'}
-        </LabeledContent>
-        {deadLetter?.source && (
-          <LabeledContent label="Source">{deadLetter.source}</LabeledContent>
-        )}
-        {deadLetter?.receivedAt && (
-          <LabeledContent label="Received At (Queue)">
-            {deadLetter.receivedAt}
+      {failed ? (
+        toApiResponseError(deadLetterQuery.error)?.status === 404 ? (
+          <Result
+            status="404"
+            title="Message not found"
+            subTitle="It may have been replayed or discarded."
+          />
+        ) : (
+          <LoadFailedAlert
+            query={deadLetterQuery}
+            title="Failed to load the dead letter message."
+          />
+        )
+      ) : (
+        <Flex vertical gap={10}>
+          <LabeledContent label="Message Type">
+            {deadLetter?.messageType}
           </LabeledContent>
-        )}
-        {deadLetter?.destination && (
-          <LabeledContent label="Destination">
-            {deadLetter.destination}
+          <LabeledContent label="Exception Type">
+            {deadLetter?.exceptionType}
           </LabeledContent>
-        )}
-        {deadLetter?.correlationId && (
-          <LabeledContent label="Correlation Id">
-            {deadLetter.correlationId}
+          <LabeledContent label="Exception Message">
+            {deadLetter?.exceptionMessage}
           </LabeledContent>
-        )}
-        {body && (
-          <LabeledContent label="Message Body">
-            <pre
-              style={{
-                margin: 0,
-                padding: '8px 12px',
-                borderRadius: 'var(--ant-border-radius)',
-                backgroundColor: 'var(--ant-color-fill-quaternary)',
-                overflowX: 'auto',
-                fontSize: 'var(--ant-font-size-sm)',
-              }}
-            >
-              {body}
-            </pre>
+          <LabeledContent label="Sent At">
+            {deadLetter?.sentAt
+              ? new Date(deadLetter.sentAt).toLocaleString()
+              : undefined}
           </LabeledContent>
-        )}
-      </Flex>
+          <LabeledContent label="Attempts">
+            {deadLetter?.attempts}
+          </LabeledContent>
+          <LabeledContent label="Queued for Replay">
+            {deadLetter?.replayable ? 'Yes' : 'No'}
+          </LabeledContent>
+          {deadLetter?.source && (
+            <LabeledContent label="Source">{deadLetter.source}</LabeledContent>
+          )}
+          {deadLetter?.receivedAt && (
+            <LabeledContent label="Received At (Queue)">
+              {deadLetter.receivedAt}
+            </LabeledContent>
+          )}
+          {deadLetter?.destination && (
+            <LabeledContent label="Destination">
+              {deadLetter.destination}
+            </LabeledContent>
+          )}
+          {deadLetter?.correlationId && (
+            <LabeledContent label="Correlation Id">
+              {deadLetter.correlationId}
+            </LabeledContent>
+          )}
+          {body && (
+            <LabeledContent label="Message Body">
+              <pre
+                style={{
+                  margin: 0,
+                  padding: '8px 12px',
+                  borderRadius: 'var(--ant-border-radius)',
+                  backgroundColor: 'var(--ant-color-fill-quaternary)',
+                  overflowX: 'auto',
+                  fontSize: 'var(--ant-font-size-sm)',
+                }}
+              >
+                {body}
+              </pre>
+            </LabeledContent>
+          )}
+        </Flex>
+      )}
     </Drawer>
   )
 }

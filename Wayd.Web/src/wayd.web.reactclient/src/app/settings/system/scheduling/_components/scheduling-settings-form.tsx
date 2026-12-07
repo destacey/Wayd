@@ -3,7 +3,7 @@
 import { Button, Form, InputNumber, Skeleton } from 'antd'
 import { useEffect, useState } from 'react'
 import { useMessage } from '@/src/components/contexts/messaging'
-import { toApiError, toFormErrors } from '@/src/utils'
+import { formErrorFeedback } from '@/src/utils'
 import {
   IsoDayOfWeek,
   SchedulingSettingsDto,
@@ -60,28 +60,22 @@ const SchedulingSettingsForm = ({
 
   const onFinish = async (values: SchedulingSettingsFormValues) => {
     try {
-      const response = await updateSchedulingSettings({
+      await updateSchedulingSettings({
         defaultCommitmentGraceDays: values.defaultCommitmentGraceDays,
         defaultWorkingDays: values.defaultWorkingDays,
         defaultHolidayCalendarId: values.defaultHolidayCalendarId,
         workingDayHours: values.workingDayHours,
-      })
-      if (response.error) {
-        throw response.error
-      }
+      }).unwrap()
       messageApi.success('Scheduling settings saved.')
       setIsDirty(false)
     } catch (error) {
-      const apiError = toApiError(error)
-      if (apiError.status === 422 && apiError.errors) {
-        form.setFields(toFormErrors(apiError.errors))
-        messageApi.error('Correct the validation error(s) to continue.')
-      } else {
-        messageApi.error(
-          apiError.detail ??
-            'An error occurred while saving the scheduling settings.',
-        )
-      }
+      const { fields, message } = formErrorFeedback(
+        error,
+        'An error occurred while saving the scheduling settings.',
+        { fieldNames: form.getFieldsError().map((field) => field.name) },
+      )
+      if (fields.length > 0) form.setFields(fields)
+      messageApi.error(message)
     }
   }
 

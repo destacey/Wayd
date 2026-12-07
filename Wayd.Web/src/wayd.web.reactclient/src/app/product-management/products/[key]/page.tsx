@@ -1,6 +1,10 @@
 'use client'
 
-import { PageActions } from '@/src/components/common'
+import {
+  LoadFailedAlert,
+  loadFailed,
+  PageActions,
+} from '@/src/components/common'
 import { RecordLayout } from '@/src/components/common/record'
 import { compareTags, TagList } from '@/src/components/common/tags'
 import { StatusHistoryTag } from '@/src/components/common/status-workflows'
@@ -25,7 +29,7 @@ import {
 import { useGetVersionsQuery } from '@/src/store/features/product-management/versions-api'
 import { useGetReleasesQuery } from '@/src/store/features/product-management/releases-api'
 import { toApiResponseError } from '@/src/utils'
-import { Alert, Button, Flex, MenuProps, Result } from 'antd'
+import { Button, Flex, MenuProps, Result } from 'antd'
 import type { ItemType } from 'antd/es/menu/interface'
 import { notFound, useRouter, useSearchParams } from 'next/navigation'
 import { use, useState } from 'react'
@@ -142,32 +146,30 @@ const ProductDetailsPage = (props: { params: Promise<{ key: string }> }) => {
   // Loaded here rather than inside the section, so the overview tile and the section it links to
   // cannot disagree about the count. Skipped for a node whose type cannot carry versions: the
   // section is hidden for those, and the request would only ever return nothing.
-  const {
-    data: versions,
-    isLoading: versionsLoading,
-    isError: versionsFailed,
-    isFetching: versionsFetching,
-    refetch: refetchVersions,
-  } = useGetVersionsQuery(
+  const versionsQuery = useGetVersionsQuery(
     { productId: product?.id },
     { skip: !product?.id || !product?.isReleasable },
   )
+  const {
+    data: versions,
+    isLoading: versionsLoading,
+    refetch: refetchVersions,
+  } = versionsQuery
 
   // Not gated on isReleasable, unlike versions. That gate asks whether an artifact can be cut against
   // a node, which is a version's question — a release is announced under any node, and typically
   // under a product line, which is usually not releasable.
   //
   // Skipped without the claim: the section is not offered, so the request would only ever 403.
-  const {
-    data: releases,
-    isLoading: releasesLoading,
-    isError: releasesFailed,
-    isFetching: releasesFetching,
-    refetch: refetchReleases,
-  } = useGetReleasesQuery(
+  const releasesQuery = useGetReleasesQuery(
     { productId: product?.id },
     { skip: !product?.id || !canViewReleases },
   )
+  const {
+    data: releases,
+    isLoading: releasesLoading,
+    refetch: refetchReleases,
+  } = releasesQuery
 
   // Loaded here rather than inside the section, so the tab's count is there before the section is opened.
   const {
@@ -371,22 +373,14 @@ const ProductDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     }
 
     // A failed list says so: the section's empty state would claim there are none.
-    const loadFailed = (title: string, retry: () => void) => (
-      <Alert
-        type="error"
-        showIcon
-        title={title}
-        action={
-          <Button size="small" onClick={() => retry()}>
-            Retry
-          </Button>
-        }
-      />
-    )
-
     if (section === ProductSections.Releases) {
-      if (releasesFailed && !releasesFetching) {
-        return loadFailed('The releases could not be loaded.', refetchReleases)
+      if (!releasesQuery.data && loadFailed(releasesQuery)) {
+        return (
+          <LoadFailedAlert
+            query={releasesQuery}
+            title="The releases could not be loaded."
+          />
+        )
       }
       return (
         <ProductReleases
@@ -398,8 +392,13 @@ const ProductDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     }
 
     if (section === ProductSections.Versions) {
-      if (versionsFailed && !versionsFetching) {
-        return loadFailed('The versions could not be loaded.', refetchVersions)
+      if (!versionsQuery.data && loadFailed(versionsQuery)) {
+        return (
+          <LoadFailedAlert
+            query={versionsQuery}
+            title="The versions could not be loaded."
+          />
+        )
       }
       return (
         <ProductVersions

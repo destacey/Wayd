@@ -1,4 +1,5 @@
 import { apiSlice } from '../apiSlice'
+import { fromApi, unlessRefused } from '../from-api'
 import { QueryTags } from '../query-tags'
 import {
   FeatureFlagDto,
@@ -14,17 +15,7 @@ import {
 export const featureFlagsApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getFeatureFlags: builder.query<FeatureFlagDto[], void>({
-      queryFn: async () => {
-        try {
-          const data = await featureFlagsFeatureFlags()
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return {
-            error: error ?? new Error('Unknown error loading feature flags'),
-          }
-        }
-      },
+      queryFn: () => fromApi(() => featureFlagsFeatureFlags()),
       providesTags: (result) =>
         result
           ? [
@@ -37,31 +28,11 @@ export const featureFlagsApi = apiSlice.injectEndpoints({
           : [QueryTags.FeatureFlag],
     }),
     getFeatureFlagModules: builder.query<FeatureFlagModuleDto[], void>({
-      queryFn: async () => {
-        try {
-          const data = await featureFlagsModules()
-          return { data }
-        } catch (error) {
-          console.error('API Error:', error)
-          return {
-            error:
-              error ?? new Error('Unknown error loading feature flag modules'),
-          }
-        }
-      },
+      queryFn: () => fromApi(() => featureFlagsModules()),
     }),
     toggleFeatureFlag: builder.mutation<void, ToggleFeatureFlagRequest>({
-      queryFn: async (request) => {
-        try {
-          await featureFlagsToggle(request.id, request)
-          return { data: null as unknown as void }
-        } catch (error) {
-          console.error('API Error:', error)
-          return {
-            error: error ?? new Error('Unknown error toggling feature flag'),
-          }
-        }
-      },
+      queryFn: (request) =>
+        fromApi(() => featureFlagsToggle(request.id, request)),
       // Show the new state as soon as the request starts, so the switch does
       // not snap back until the refetch lands. Rolled back on failure.
       onQueryStarted: async (request, { dispatch, queryFulfilled }) => {
@@ -81,11 +52,11 @@ export const featureFlagsApi = apiSlice.injectEndpoints({
           patch.undo()
         }
       },
-      invalidatesTags: (_result, _error, { id }) => [
+      invalidatesTags: unlessRefused((_result, { id }) => [
         { type: QueryTags.FeatureFlag, id },
         QueryTags.FeatureFlag,
         QueryTags.ClientFeatureFlag,
-      ],
+      ]),
     }),
   }),
 })

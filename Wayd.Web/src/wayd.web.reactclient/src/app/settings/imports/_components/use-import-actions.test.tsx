@@ -1,6 +1,10 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { Button } from 'antd'
 import { ResumedImport } from '@/src/services/api/wayd.schemas'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 import useImportActions from './use-import-actions'
 
 const mockCancel = vi.fn()
@@ -11,8 +15,14 @@ const mockPush = vi.fn()
 const mockSuccess = vi.fn()
 const mockError = vi.fn()
 
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: mockPush }),
+// Where importing a preflight sends the reader.
+vi.mock(import('next/navigation'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...({
+    useRouter: () => ({ push: mockPush }),
+  } satisfies Partial<
+    Record<keyof typeof import('next/navigation'), unknown>
+  > as unknown as Partial<typeof import('next/navigation')>),
 }))
 
 interface ConfirmConfig {
@@ -45,24 +55,52 @@ vi.mock(import('antd'), async (importOriginal) => {
   }
 })
 
-vi.mock('@/src/store/features/admin/imports-api', () => ({
-  useCancelImportProcessMutation: () => [
-    (id: string) => ({ unwrap: () => mockCancel(id) }),
-  ],
-  useResumeImportProcessMutation: () => [
-    (id: string) => ({ unwrap: () => mockResume(id) }),
-  ],
-  useRetryFailedImportRowsMutation: () => [
-    (id: string) => ({ unwrap: () => mockRetryFailed(id) }),
-  ],
-  useApplyImportPreflightMutation: () => [
-    (id: string) => ({ unwrap: () => mockApply(id) }),
-  ],
-}))
+// The four calls the actions make, each answering through unwrap as RTK's do.
+vi.mock(
+  import('@/src/store/features/admin/imports-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useCancelImportProcessMutation: () => [
+        (id: string) => ({ unwrap: () => mockCancel(id) }),
+      ],
+      useResumeImportProcessMutation: () => [
+        (id: string) => ({ unwrap: () => mockResume(id) }),
+      ],
+      useRetryFailedImportRowsMutation: () => [
+        (id: string) => ({ unwrap: () => mockRetryFailed(id) }),
+      ],
+      useApplyImportPreflightMutation: () => [
+        (id: string) => ({ unwrap: () => mockApply(id) }),
+      ],
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/admin/imports-api'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/admin/imports-api')
+    >),
+  }),
+)
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ success: mockSuccess, error: mockError }),
-}))
+// Only the toasts the actions show.
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMessage: () => ({ success: mockSuccess, error: mockError }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/components/contexts/messaging'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/components/contexts/messaging')
+    >),
+  }),
+)
 
 const importProcess = {
   id: 'import-1',
@@ -251,10 +289,12 @@ describe('useImportActions', () => {
 
   it('shows why a preflight could not be imported', async () => {
     // Arrange — past its retention window, say
-    mockApply.mockRejectedValue({
-      status: 400,
-      detail: 'This preflight has passed its retention window.',
-    })
+    mockApply.mockRejectedValue(
+      refused({
+        status: 400,
+        detail: 'This preflight has passed its retention window.',
+      }),
+    )
 
     // Act
     clickAction('apply')
@@ -281,5 +321,46 @@ describe('useImportActions', () => {
       expect(mockError).toHaveBeenCalledWith('Failed to resume the import.'),
     )
     expect(mockSuccess).not.toHaveBeenCalled()
+  })
+
+  describe.each([
+    {
+      action: 'stop',
+      mock: mockCancel,
+      confirmed: true,
+      fallback: 'Failed to stop the import.',
+    },
+    {
+      action: 'resume',
+      mock: mockResume,
+      confirmed: false,
+      fallback: 'Failed to resume the import.',
+    },
+    {
+      action: 'retry',
+      mock: mockRetryFailed,
+      confirmed: true,
+      fallback: 'Failed to queue the rejected rows.',
+    },
+    {
+      action: 'apply',
+      mock: mockApply,
+      confirmed: true,
+      fallback: 'Failed to start the import.',
+    },
+  ])('when $action is refused', ({ action, mock, confirmed, fallback }) => {
+    it.each(failedSubmits(fallback))('%s once', async (_, error, toast) => {
+      // Arrange
+      mock.mockRejectedValue(error)
+
+      // Act
+      clickAction(action)
+      if (confirmed) await lastConfirm?.onOk?.()
+
+      // Assert
+      await waitFor(() => expect(mockError).toHaveBeenCalledWith(toast))
+      expect(mockError).toHaveBeenCalledTimes(1)
+      expect(mockSuccess).not.toHaveBeenCalled()
+    })
   })
 })

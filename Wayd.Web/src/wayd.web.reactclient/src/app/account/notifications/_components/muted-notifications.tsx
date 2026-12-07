@@ -1,8 +1,8 @@
 'use client'
 
-import { Alert, Button, Spin, Switch, Tag, Typography } from 'antd'
+import { Button, Spin, Switch, Tag, Typography } from 'antd'
 import Link from 'next/link'
-import { WaydEmpty } from '@/src/components/common'
+import { LoadFailedAlert, loadFailed, WaydEmpty } from '@/src/components/common'
 import { recordHref } from '@/src/components/common/record/record-href'
 import {
   recordId,
@@ -202,20 +202,11 @@ const MutedNotifications = () => {
           still told when another reason applies.
         </Typography.Text>
         <div className={styles.pane}>
-          {reasons.isError ? (
+          {!reasons.data && loadFailed(reasons) ? (
             <div className={styles.state}>
-              <Alert
-                type="error"
+              <LoadFailedAlert
+                query={reasons}
                 title="Could not load your muted reasons."
-                action={
-                  <Button
-                    size="small"
-                    loading={reasons.isFetching}
-                    onClick={() => reasons.refetch()}
-                  >
-                    Retry
-                  </Button>
-                }
               />
             </div>
           ) : reasons.isLoading ? (
@@ -241,20 +232,11 @@ const MutedNotifications = () => {
           nothing else: you keep your access, roles and follows.
         </Typography.Text>
         <div className={styles.pane}>
-          {records.isError ? (
+          {!records.data && loadFailed(records) ? (
             <div className={styles.state}>
-              <Alert
-                type="error"
+              <LoadFailedAlert
+                query={records}
                 title="Could not load your muted records."
-                action={
-                  <Button
-                    size="small"
-                    loading={records.isFetching}
-                    onClick={() => records.refetch()}
-                  >
-                    Retry
-                  </Button>
-                }
               />
             </div>
           ) : records.isLoading ? (

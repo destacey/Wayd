@@ -1,4 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit'
+import { refused } from '@/src/services/api-response-error-test-utils'
 import { apiSlice } from '../apiSlice'
 import {
   buildNotification,
@@ -11,6 +12,7 @@ const getUnreadCount = vi.fn()
 const markRecordRead = vi.fn()
 const markAllRead = vi.fn()
 
+// The notification calls and reads, whose outcomes each test chooses.
 vi.mock(
   import('@/src/services/api/my-notifications'),
   async (importOriginal) => ({
@@ -97,6 +99,47 @@ describe('notificationsApi', () => {
 
     // Assert
     expect(markRecordRead).toHaveBeenCalledWith('ppm.project', 'p-1')
+    expect(getNotifications).toHaveBeenCalledTimes(1)
+    expect(getUnreadCount).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([400, 403, 422])(
+    'refetches nothing when marking read is refused with a %i',
+    async (status) => {
+      // Arrange
+      const store = await loadedStore()
+      markRecordRead.mockRejectedValue(refused({ status }))
+
+      // Act
+      await store.dispatch(
+        notificationsApi.endpoints.markRecordNotificationsRead.initiate({
+          ownerType: 'ppm.project',
+          ownerId: 'p-1',
+        }),
+      )
+      await waitForCalls()
+
+      // Assert
+      expect(getNotifications).not.toHaveBeenCalled()
+      expect(getUnreadCount).not.toHaveBeenCalled()
+    },
+  )
+
+  it('refetches after marking read fails with a 500, which may have saved', async () => {
+    // Arrange
+    const store = await loadedStore()
+    markRecordRead.mockRejectedValue(refused({ status: 500 }))
+
+    // Act
+    await store.dispatch(
+      notificationsApi.endpoints.markRecordNotificationsRead.initiate({
+        ownerType: 'ppm.project',
+        ownerId: 'p-1',
+      }),
+    )
+    await waitForCalls()
+
+    // Assert
     expect(getNotifications).toHaveBeenCalledTimes(1)
     expect(getUnreadCount).toHaveBeenCalledTimes(1)
   })

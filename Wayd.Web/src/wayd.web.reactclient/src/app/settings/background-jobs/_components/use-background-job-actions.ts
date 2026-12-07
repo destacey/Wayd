@@ -10,6 +10,7 @@ import {
   useRequeueJobsMutation,
 } from '@/src/store/features/admin/background-jobs-api'
 import { useMessage } from '@/src/components/contexts/messaging'
+import { apiErrorMessage } from '@/src/utils'
 
 interface JobInfo {
   id: string
@@ -53,8 +54,8 @@ const useBackgroundJobActions = () => {
       await requeueJob(job.id).unwrap()
       messageApi.success('Job queued for another attempt.')
       onSuccess?.()
-    } catch {
-      messageApi.error('Failed to requeue the job.')
+    } catch (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to requeue the job.'))
     }
   }
 
@@ -69,8 +70,8 @@ const useBackgroundJobActions = () => {
           await deleteJob(job.id).unwrap()
           messageApi.success('Job deleted.')
           onSuccess?.()
-        } catch {
-          messageApi.error('Failed to delete the job.')
+        } catch (error) {
+          messageApi.error(apiErrorMessage(error, 'Failed to delete the job.'))
         }
       },
     })
@@ -90,8 +91,10 @@ const useBackgroundJobActions = () => {
           await removeRecurringJob(recurringJobId).unwrap()
           messageApi.success('Recurring job removed.')
           onSuccess?.()
-        } catch {
-          messageApi.error('Failed to remove the recurring job.')
+        } catch (error) {
+          messageApi.error(
+            apiErrorMessage(error, 'Failed to remove the recurring job.'),
+          )
         }
       },
     })
@@ -99,14 +102,21 @@ const useBackgroundJobActions = () => {
 
   /**
    * Requeues the jobs and reports the batch in one message. Not confirmed,
-   * matching the single-job requeue. Resolves once the batch has finished.
+   * matching the single-job requeue. Resolves false when the batch failed, so
+   * the selection is kept for another try.
    */
   const handleBulkRequeue = async (jobs: JobInfo[]) => {
-    const outcome = await requeueJobs(jobs.map((job) => job.id)).unwrap()
-    reportBulk('Requeued', outcome)
+    try {
+      const outcome = await requeueJobs(jobs.map((job) => job.id)).unwrap()
+      reportBulk('Requeued', outcome)
+      return true
+    } catch (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to requeue the jobs.'))
+      return false
+    }
   }
 
-  /** Resolves true once the jobs were deleted, false when the confirmation was dismissed. */
+  /** Resolves true once the jobs were deleted, false when the confirmation was dismissed or the batch failed. */
   const handleBulkDelete = (jobs: JobInfo[]) =>
     new Promise<boolean>((resolve) => {
       modal.confirm({
@@ -115,9 +125,16 @@ const useBackgroundJobActions = () => {
         okText: 'Delete',
         okButtonProps: { danger: true },
         onOk: async () => {
-          const outcome = await deleteJobs(jobs.map((job) => job.id)).unwrap()
-          reportBulk('Deleted', outcome)
-          resolve(true)
+          try {
+            const outcome = await deleteJobs(jobs.map((job) => job.id)).unwrap()
+            reportBulk('Deleted', outcome)
+            resolve(true)
+          } catch (error) {
+            messageApi.error(
+              apiErrorMessage(error, 'Failed to delete the jobs.'),
+            )
+            resolve(false)
+          }
         },
         onCancel: () => resolve(false),
       })

@@ -8,7 +8,6 @@ import {
   useCreateRecordTypeMutation,
   useRenameRecordTypeMutation,
 } from '@/src/store/features/common/workflow-schemes-api'
-import { toApiError, toFormErrors } from '@/src/utils'
 import { Form, Input, Modal, Select } from 'antd'
 import { useEffect } from 'react'
 
@@ -43,36 +42,23 @@ const RecordTypeForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<RecordTypeFormValues>({
-      onSubmit: async (values, form) => {
-        try {
-          const response = isRename
-            ? await renameRecordType({
-                id: recordType.id,
-                request: { name: values.name },
-              })
-            : await createRecordType({
-                ownerType: values.ownerType!,
-                name: values.name,
-              })
-          if (response.error) throw response.error
-
-          messageApi.success(
-            isRename ? 'Record type renamed.' : 'Record type created.',
-          )
-          return true
-        } catch (error) {
-          const apiError = toApiError(error)
-          if (apiError.status === 422 && apiError.errors) {
-            form.setFields(toFormErrors(apiError.errors))
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while saving the record type. Please try again.',
-            )
-          }
-          return false
+      onSubmit: async (values) => {
+        if (isRename) {
+          await renameRecordType({
+            id: recordType.id,
+            request: { name: values.name },
+          }).unwrap()
+        } else {
+          await createRecordType({
+            ownerType: values.ownerType!,
+            name: values.name,
+          }).unwrap()
         }
+
+        messageApi.success(
+          isRename ? 'Record type renamed.' : 'Record type created.',
+        )
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,

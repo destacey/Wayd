@@ -1,54 +1,145 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
   WorkflowSchemeChangePreviewDto,
   WorkflowSchemeDetailsDto,
   WorkflowOwnership,
 } from '@/src/services/api/wayd.schemas'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 import ChangeSchemeWorkflowModal, {
   type SchemeWorkflowChange,
 } from './change-scheme-workflow-modal'
 
 const changeDefault = vi.fn()
 const setEntry = vi.fn()
+const mockError = vi.fn()
+const refetchPreview = vi.fn()
+const refetchWorkflows = vi.fn()
+const refetchRecordTypes = vi.fn()
 let preview: WorkflowSchemeChangePreviewDto | undefined
+let previewError: unknown
+let workflowsError: unknown
+let recordTypesError: unknown
 let entryPreviewArgs: unknown
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ success: vi.fn(), error: vi.fn() }),
-}))
+const recordType = (id: string, name: string) => ({
+  id,
+  key: 1,
+  name,
+  owner: { key: 'work.item', name: 'Work Item' },
+  ownership: WorkflowOwnership.Owned,
+  isActive: true,
+})
 
-vi.mock('@/src/store/features/common/status-workflows-api', () => ({
-  useGetStatusWorkflowsQuery: () => ({
-    data: [
-      { id: 'standard', key: 1, name: 'Standard' },
-      { id: 'lean', key: 2, name: 'Lean' },
-    ],
+// Only the toasts the modal shows.
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMessage: () => ({ success: vi.fn(), error: mockError }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/components/contexts/messaging'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/components/contexts/messaging')
+    >),
   }),
-  useGetStatusWorkflowQuery: () => ({ data: { statuses: [] } }),
-}))
+)
 
-vi.mock('@/src/store/features/common/workflow-schemes-api', () => ({
-  usePreviewWorkflowSchemeDefaultQuery: (
-    _: unknown,
-    options: { skip: boolean },
-  ) => ({
-    data: options.skip ? undefined : preview,
-    isFetching: false,
+// The published workflows to choose from, and the chosen one's statuses.
+vi.mock(
+  import('@/src/store/features/common/status-workflows-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useGetStatusWorkflowsQuery: () => ({
+        data: workflowsError
+          ? undefined
+          : [
+              { id: 'standard', key: 1, name: 'Standard' },
+              { id: 'lean', key: 2, name: 'Lean' },
+            ],
+        error: workflowsError,
+        isFetching: false,
+        refetch: refetchWorkflows,
+      }),
+      useGetStatusWorkflowQuery: () => ({
+        data: { statuses: [] },
+        isFetching: false,
+        refetch: vi.fn(),
+      }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/common/status-workflows-api'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/common/status-workflows-api')
+    >),
   }),
-  usePreviewWorkflowSchemeEntryQuery: (
-    args: unknown,
-    options: { skip: boolean },
-  ) => {
-    if (!options.skip) entryPreviewArgs = args
-    return { data: options.skip ? undefined : preview, isFetching: false }
-  },
-  useChangeWorkflowSchemeDefaultMutation: () => [
-    changeDefault,
-    { isLoading: false },
-  ],
-  useSetWorkflowSchemeEntryMutation: () => [setEntry, { isLoading: false }],
-}))
+)
+
+// The previews, the record types, and the two saves, so each can be chosen.
+vi.mock(
+  import('@/src/store/features/common/workflow-schemes-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useGetRecordTypesQuery: () => ({
+        data: recordTypesError
+          ? undefined
+          : [recordType('bug', 'Bug'), recordType('story', 'Story')],
+        error: recordTypesError,
+        isFetching: false,
+        refetch: refetchRecordTypes,
+      }),
+      usePreviewWorkflowSchemeDefaultQuery: (
+        _: unknown,
+        options: { skip: boolean },
+      ) => ({
+        data: options.skip ? undefined : preview,
+        error: options.skip ? undefined : previewError,
+        isFetching: false,
+        refetch: refetchPreview,
+      }),
+      usePreviewWorkflowSchemeEntryQuery: (
+        args: unknown,
+        options: { skip: boolean },
+      ) => {
+        if (!options.skip) entryPreviewArgs = args
+        return {
+          data: options.skip ? undefined : preview,
+          error: options.skip ? undefined : previewError,
+          isFetching: false,
+          refetch: refetchPreview,
+        }
+      },
+      useChangeWorkflowSchemeDefaultMutation: () => [
+        changeDefault,
+        { isLoading: false },
+      ],
+      useSetWorkflowSchemeEntryMutation: () => [setEntry, { isLoading: false }],
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/common/workflow-schemes-api'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/common/workflow-schemes-api')
+    >),
+  }),
+)
+
+const resolves = (value: unknown) => ({
+  unwrap: () => Promise.resolve(value),
+})
+const rejects = (error: unknown) => ({ unwrap: () => Promise.reject(error) })
 
 const scheme: WorkflowSchemeDetailsDto = {
   id: 'scheme-1',
@@ -77,15 +168,6 @@ const bugEntry = {
   workflow: { id: 'bug-flow', key: 4, name: 'Bug Flow' },
 }
 
-const recordType = (id: string, name: string) => ({
-  id,
-  key: 1,
-  name,
-  owner: { key: 'work.item', name: 'Work Item' },
-  ownership: WorkflowOwnership.Owned,
-  isActive: true,
-})
-
 const renderModal = (
   change: SchemeWorkflowChange = { kind: 'default' },
   withScheme: WorkflowSchemeDetailsDto = scheme,
@@ -94,7 +176,6 @@ const renderModal = (
     <ChangeSchemeWorkflowModal
       scheme={withScheme}
       change={change}
-      recordTypes={[recordType('bug', 'Bug'), recordType('story', 'Story')]}
       onFormComplete={vi.fn()}
       onFormCancel={vi.fn()}
     />,
@@ -111,9 +192,13 @@ const chooseLeanAndReview = async (
 
 describe('ChangeSchemeWorkflowModal', () => {
   beforeEach(() => {
-    changeDefault.mockReset().mockResolvedValue({ data: 0 })
-    setEntry.mockReset().mockResolvedValue({ data: 3 })
+    vi.clearAllMocks()
+    changeDefault.mockReturnValue(resolves(0))
+    setEntry.mockReturnValue(resolves(3))
     preview = undefined
+    previewError = undefined
+    workflowsError = undefined
+    recordTypesError = undefined
     entryPreviewArgs = undefined
   })
 
@@ -264,5 +349,145 @@ describe('ChangeSchemeWorkflowModal', () => {
         decisions: [{ fromStatusId: 'doing', toStatusId: 'active' }],
       },
     })
+  })
+
+  it.each(
+    failedSubmits(
+      'An error occurred while changing the scheme. Please try again.',
+    ),
+  )(
+    'shows a failed change once and stays open: %s',
+    async (_, error, toast) => {
+      // Arrange
+      const user = userEvent.setup()
+      changeDefault.mockReturnValue(rejects(error))
+      preview = {
+        assignedScopeCount: 0,
+        canMoveRecords: true,
+        moves: [move],
+        affectedRecordCount: 0,
+      }
+      renderModal()
+
+      // Act
+      await chooseLeanAndReview(user)
+      await user.click(screen.getByRole('button', { name: 'Apply' }))
+
+      // Assert
+      await waitFor(() => expect(mockError).toHaveBeenCalledWith(toast))
+      expect(mockError).toHaveBeenCalledTimes(1)
+      expect(screen.getByRole('button', { name: 'Apply' })).toBeInTheDocument()
+    },
+  )
+
+  it('shows the messages of a 422 the change has no field for', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    changeDefault.mockReturnValue(
+      rejects(
+        refused({
+          status: 422,
+          errors: { Decisions: ['Every status needs a target.'] },
+        }),
+      ),
+    )
+    preview = {
+      assignedScopeCount: 0,
+      canMoveRecords: true,
+      moves: [move],
+      affectedRecordCount: 0,
+    }
+    renderModal()
+
+    // Act
+    await chooseLeanAndReview(user)
+    await user.click(screen.getByRole('button', { name: 'Apply' }))
+
+    // Assert
+    await waitFor(() =>
+      expect(mockError).toHaveBeenCalledWith('Every status needs a target.'),
+    )
+  })
+
+  it.each([
+    [
+      'a 400 shows its detail',
+      refused({ status: 400, detail: 'The workflow is a draft.' }),
+      'The workflow is a draft.',
+    ],
+    [
+      'a 500 shows the fallback',
+      refused({ status: 500, detail: 'NullReferenceException' }),
+      'The change could not be previewed.',
+    ],
+  ])('offers Retry for a failed preview: %s', async (_, error, title) => {
+    // Arrange
+    const user = userEvent.setup()
+    previewError = error
+    renderModal()
+    await chooseLeanAndReview(user)
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+
+    // Assert
+    expect(screen.getByText(title)).toBeInTheDocument()
+    expect(refetchPreview).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled()
+  })
+
+  it('offers Retry instead of an empty list when the workflows fail to load', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    workflowsError = refused({ status: 500 })
+    renderModal()
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+
+    // Assert
+    expect(
+      screen.getByText('Failed to load the workflows to choose from.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('combobox', { name: 'Workflow' }),
+    ).not.toBeInTheDocument()
+    expect(refetchWorkflows).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
+  })
+
+  it('offers Retry when adding an entry and the record types fail to load', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    recordTypesError = refused({ status: 500 })
+    renderModal({ kind: 'entry' })
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+
+    // Assert
+    expect(
+      screen.getByText('Failed to load the record types to choose from.'),
+    ).toBeInTheDocument()
+    expect(refetchRecordTypes).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not need the record types to change an existing entry', () => {
+    // Arrange
+    recordTypesError = refused({ status: 500 })
+
+    // Act
+    renderModal(
+      { kind: 'entry', recordTypeId: 'bug' },
+      { ...scheme, entries: [bugEntry] },
+    )
+
+    // Assert
+    expect(
+      screen.queryByRole('button', { name: 'Retry' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('combobox', { name: 'Workflow' }),
+    ).toBeInTheDocument()
   })
 })

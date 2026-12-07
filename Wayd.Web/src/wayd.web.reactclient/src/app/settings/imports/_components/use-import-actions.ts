@@ -10,7 +10,7 @@ import {
   useRetryFailedImportRowsMutation,
 } from '@/src/store/features/admin/imports-api'
 import { useMessage } from '@/src/components/contexts/messaging'
-import { isApiError } from '@/src/utils'
+import { apiErrorMessage } from '@/src/utils'
 
 interface ImportInfo {
   id: string
@@ -59,8 +59,8 @@ const useImportActions = () => {
           await cancelImport(importProcess.id).unwrap()
           messageApi.success('Import asked to stop.')
           onSuccess?.()
-        } catch {
-          messageApi.error('Failed to stop the import.')
+        } catch (error) {
+          messageApi.error(apiErrorMessage(error, 'Failed to stop the import.'))
         }
       },
     })
@@ -74,8 +74,8 @@ const useImportActions = () => {
       const result = await resumeImport(importProcess.id).unwrap()
       messageApi.success(`Import resumed. ${queuedSummary(result)}`)
       onSuccess?.()
-    } catch {
-      messageApi.error('Failed to resume the import.')
+    } catch (error) {
+      messageApi.error(apiErrorMessage(error, 'Failed to resume the import.'))
     }
   }
 
@@ -92,8 +92,10 @@ const useImportActions = () => {
           const result = await retryFailedRows(importProcess.id).unwrap()
           messageApi.success(`Import queued again. ${queuedSummary(result)}`)
           onSuccess?.()
-        } catch {
-          messageApi.error('Failed to queue the rejected rows.')
+        } catch (error) {
+          messageApi.error(
+            apiErrorMessage(error, 'Failed to queue the rejected rows.'),
+          )
         }
       },
     })
@@ -130,8 +132,7 @@ const useImportActions = () => {
           router.push(`/settings/imports/${run.id}`)
         } catch (error) {
           messageApi.error(
-            (isApiError(error) && error.detail) ||
-              'Failed to start the import.',
+            apiErrorMessage(error, 'Failed to start the import.'),
           )
         }
       },

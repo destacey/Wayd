@@ -5,7 +5,7 @@ import { useRef, useState } from 'react'
 import { Descriptions, Typography } from 'antd'
 import dayjs from 'dayjs'
 import { toCalendarDate } from '@/src/utils/calendar-date'
-import { errorDetail } from '@/src/utils/problem-details'
+import { toApiResponseError } from '@/src/utils/problem-details'
 
 import { useMessage } from '@/src/components/contexts/messaging'
 import useAuth from '@/src/components/contexts/auth'
@@ -275,7 +275,8 @@ const ProjectPlanTable = ({
       }).unwrap()
     } catch (error) {
       throw new Error(
-        errorDetail(error) || 'Failed to move task. Please try again.',
+        toApiResponseError(error)?.detail ||
+          'Failed to move task. Please try again.',
       )
     }
     await refetch()

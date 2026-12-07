@@ -6,6 +6,7 @@ import { setRememberMe, storeAuth } from '@/src/services/auth-storage'
 import { useDocumentTitle } from '@/src/hooks'
 import { notFound } from 'next/navigation'
 import { navigateWithFullReload } from '@/src/utils/window-utils'
+import { toApiResponseError } from '@/src/utils/problem-details'
 
 function LoadingSpinner() {
   return (
@@ -67,8 +68,8 @@ export default function SetupPage() {
         })
         // Should not reach here on empty token, but if it does setup worked.
         setStatus('done')
-      } catch (err: any) {
-        const status = err?.status
+      } catch (err) {
+        const status = toApiResponseError(err)?.status
         if (status === 400) {
           // 400 = bad token, but the endpoint is active — bootstrap is available.
           setStatus('ready')
@@ -133,10 +134,10 @@ export default function SetupPage() {
       setRememberMe(true)
       storeAuth(tokenResponse)
       navigateWithFullReload('/')
-    } catch (err: any) {
+    } catch (err) {
       const message =
-        err?.detail ||
-        err?.message ||
+        toApiResponseError(err)?.detail ||
+        (err instanceof Error && err.message) ||
         'Setup failed. Check your token and try again.'
       setError(message)
       setIsSubmitting(false)

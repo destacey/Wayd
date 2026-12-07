@@ -256,20 +256,25 @@ const StageTenantMigrationForm = ({
 
         {!sourceTenantId ? (
           <WaydEmpty message="Select a source tenant to list its users." />
-        ) : isLoadingCandidates ? (
-          <Spin />
         ) : candidatesError ? (
-          // An empty table would read as no one left to migrate.
+          // An empty table would read as no one left to migrate. Ahead of the
+          // spinner, so a Retry keeps it up while it runs.
           <Alert
             type="error"
             showIcon
             title="Failed to load the users on this tenant."
             action={
-              <Button size="small" onClick={() => refetchCandidates()}>
+              <Button
+                size="small"
+                loading={isLoadingCandidates}
+                onClick={() => refetchCandidates()}
+              >
                 Retry
               </Button>
             }
           />
+        ) : isLoadingCandidates ? (
+          <Spin />
         ) : (
           <>
             {fieldErrors.userIds && (

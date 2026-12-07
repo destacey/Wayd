@@ -221,7 +221,7 @@ describe('EditOidcProviderForm', () => {
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
   })
 
-  it('shows no failure while a retry runs', async () => {
+  it('keeps the failure up, its Retry spinning, while a retry runs', async () => {
     // Arrange
     providerQuery = { error: refused({ status: 500 }), isFetching: true }
 
@@ -230,7 +230,10 @@ describe('EditOidcProviderForm', () => {
 
     // Assert
     expect(
-      screen.queryByRole('button', { name: 'Retry' }),
-    ).not.toBeInTheDocument()
+      screen.getByText('Failed to load the identity provider.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Retry/ })).toHaveClass(
+      'ant-btn-loading',
+    )
   })
 })

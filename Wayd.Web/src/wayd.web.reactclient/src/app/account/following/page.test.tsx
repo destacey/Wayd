@@ -9,6 +9,7 @@ import {
 } from '@/src/services/api/wayd.schemas'
 import FollowingPage, { parseRecord } from './page'
 import { asInstant } from '@/src/utils/instant'
+import { refused } from '@/src/services/api-response-error-test-utils'
 
 vi.mock('@/src/components/hoc', () => ({
   requireFeatureFlag: (Page: React.ComponentType) => Page,
@@ -72,14 +73,19 @@ vi.mock('./_components/followed-records-list', () => ({
     onSortChange,
     onDirectionChange,
     onRetry,
+    isError,
+    isRetrying,
   }: {
     records: FollowedRecordDto[]
     onSelect: (r: FollowedRecordDto) => void
     onSortChange: (s: FollowSort) => void
     onDirectionChange: (d: SortDirection) => void
     onRetry: () => void
+    isError: boolean
+    isRetrying: boolean
   }) => (
     <div data-testid="list">
+      {isError && <span>The list failed{isRetrying && ', retrying'}</span>}
       <button onClick={onRetry}>Retry the list</button>
       {records.map((r) => (
         <button key={r.id} onClick={() => onSelect(r)}>
@@ -404,7 +410,8 @@ describe('FollowingPage load failures', () => {
     mockUseCounts.mockReturnValue({
       data: undefined,
       isLoading: false,
-      isError: true,
+      isFetching: false,
+      error: refused({ status: 500 }),
       refetch,
     })
     render(<FollowingPage />)
@@ -419,13 +426,49 @@ describe('FollowingPage load failures', () => {
     expect(refetch).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps the counts Retry up, spinning, while it runs', () => {
+    // Arrange
+    mockUseCounts.mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      isFetching: true,
+      error: refused({ status: 500 }),
+      refetch: vi.fn(),
+    })
+
+    // Act
+    render(<FollowingPage />)
+
+    // Assert
+    expect(screen.getByRole('button', { name: /Retry/ })).toHaveClass(
+      'ant-btn-loading',
+    )
+  })
+
+  it('tells the list it failed while a retry runs, so its Retry stays up', () => {
+    // Arrange
+    mockUseFollows.mockReturnValue({
+      ...mockUseFollows(),
+      isError: false,
+      isLoading: true,
+      isFetching: true,
+      error: refused({ status: 500 }),
+    })
+
+    // Act
+    render(<FollowingPage />)
+
+    // Assert
+    expect(screen.getByText('The list failed, retrying')).toBeInTheDocument()
+  })
+
   it("retries the list's first page through the list query", () => {
     // Arrange
     const refetch = vi.fn()
     const fetchNextPage = vi.fn()
     mockUseFollows.mockReturnValue({
       ...mockUseFollows(),
-      isError: true,
+      error: refused({ status: 500 }),
       refetch,
       fetchNextPage,
     })

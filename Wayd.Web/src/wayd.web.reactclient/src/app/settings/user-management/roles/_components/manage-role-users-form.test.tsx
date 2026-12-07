@@ -357,9 +357,9 @@ describe('ManageRoleUsersForm', () => {
 
     it.each([
       [
-        "a 422 shows the dialog's message",
+        "a 422 shows the server's message",
         refused({ status: 422, errors: { UserIdsToAdd: ['Unknown user.'] } }),
-        'An error occurred while updating role users. Please try again.',
+        'Unknown user.',
       ],
       ...failedSubmits(
         'An error occurred while updating role users. Please try again.',

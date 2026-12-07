@@ -11,6 +11,7 @@ import { setMarkdownLengthLimit } from './markdown-length-limit'
 import { setMarkdownImageUpload } from './markdown-image-upload'
 import { attachmentsUpload } from '@/src/services/api/attachments'
 import { uploadImage } from '../attachments'
+import { refused } from '@/src/services/api-response-error-test-utils'
 
 vi.mock(import('@/src/services/api/attachments'), () => ({
   attachmentsGetContent: vi.fn(() => new Promise<Blob>(() => {})),
@@ -96,10 +97,12 @@ describe('MarkdownImageUpload', () => {
     paste(editor, [png()])
 
     // Act
-    upload.reject({
-      status: 400,
-      detail: 'The file is not a PNG, JPEG, GIF or WebP image.',
-    })
+    upload.reject(
+      refused({
+        status: 400,
+        detail: 'The file is not a PNG, JPEG, GIF or WebP image.',
+      }),
+    )
     await upload.promise.catch(() => {})
     await Promise.resolve()
 
@@ -109,6 +112,22 @@ describe('MarkdownImageUpload', () => {
       'The file is not a PNG, JPEG, GIF or WebP image.',
     )
     expect(editor.getMarkdown()).toBe('before after')
+  })
+
+  it('keeps a server fault out of what it says', async () => {
+    // Arrange
+    const upload = deferred<{ path: string }>()
+    const onError = vi.fn()
+    setMarkdownImageUpload(editor, () => upload.promise, onError)
+    paste(editor, [png()])
+
+    // Act
+    upload.reject(refused({ status: 500, detail: 'NullReferenceException' }))
+    await upload.promise.catch(() => {})
+    await Promise.resolve()
+
+    // Assert
+    expect(onError).toHaveBeenCalledWith('The image could not be uploaded.')
   })
 
   it('refuses an image over 5 MB without uploading it', () => {
@@ -468,10 +487,12 @@ describe('MarkdownImageUpload', () => {
       pasteHtml(`<p>one <img src="${DATA_PNG}"> two</p>`)
 
       // Act
-      upload.reject({
-        status: 400,
-        detail: 'The file is not a PNG, JPEG, GIF or WebP image.',
-      })
+      upload.reject(
+        refused({
+          status: 400,
+          detail: 'The file is not a PNG, JPEG, GIF or WebP image.',
+        }),
+      )
 
       // Assert
       await vi.waitFor(() =>

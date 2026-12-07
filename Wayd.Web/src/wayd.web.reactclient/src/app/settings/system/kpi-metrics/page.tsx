@@ -2,6 +2,7 @@
 
 import { Card, Flex } from 'antd'
 import PageTitle from '@/src/components/common/page-title'
+import { LoadFailedAlert, loadFailed } from '@/src/components/common'
 import { authorizePage, requireFeatureFlag } from '@/src/components/hoc'
 import useAuth from '@/src/components/contexts/auth'
 import { useDocumentTitle } from '@/src/hooks'
@@ -25,7 +26,7 @@ const KpiMetricsSettingsPage = () => {
   const { hasPermissionClaim } = useAuth()
   const canUpdate = hasPermissionClaim('Permissions.SystemSettings.Update')
 
-  const { data: settings, isLoading } = useGetKpiMetricsSettingsQuery()
+  const settingsQuery = useGetKpiMetricsSettingsQuery()
 
   const activitiesQuery = useGetKpiMetricsSettingsActivitiesQuery({
     idOrKey: KPI_METRICS_SETTINGS_ACTIVITY_ID,
@@ -48,11 +49,18 @@ const KpiMetricsSettingsPage = () => {
       />
       <Flex vertical gap="middle">
         <Card title="Settling" size="small">
-          <KpiMetricsSettingsForm
-            settings={settings}
-            isLoading={isLoading}
-            canUpdate={canUpdate}
-          />
+          {!settingsQuery.data && loadFailed(settingsQuery) ? (
+            <LoadFailedAlert
+              query={settingsQuery}
+              title="Failed to load the KPI metrics settings."
+            />
+          ) : (
+            <KpiMetricsSettingsForm
+              settings={settingsQuery.data}
+              isLoading={settingsQuery.isLoading}
+              canUpdate={canUpdate}
+            />
+          )}
         </Card>
         <Card
           title="Activity"

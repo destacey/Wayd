@@ -1,6 +1,10 @@
 'use client'
 
-import { PageActions } from '@/src/components/common'
+import {
+  LoadFailedAlert,
+  loadFailed,
+  PageActions,
+} from '@/src/components/common'
 import { RecordLayout, RecordSection } from '@/src/components/common/record'
 import useAuth from '@/src/components/contexts/auth'
 import { authorizePage } from '@/src/components/hoc'
@@ -70,6 +74,10 @@ const ConnectionDetailsPage = (props: { params: Promise<{ id: string }> }) => {
     refetch,
   } = useGetConnectionQuery(id)
 
+  // A refetch that failed after a load, such as the one after a save. The page and any dialog open on it stay;
+  // Edit is withdrawn, since the edit form starts from the connection as loaded and this copy may be stale.
+  const refreshFailed = !!connection && loadFailed({ error })
+
   const searchParams = useSearchParams()
   const activeSection = searchParams.get('section') ?? OVERVIEW_SECTION
 
@@ -117,11 +125,13 @@ const ConnectionDetailsPage = (props: { params: Promise<{ id: string }> }) => {
   const actionsMenuItems: ItemType[] = (() => {
     const items: ItemType[] = []
     if (canUpdateConnections) {
-      items.push({
-        key: 'edit',
-        label: 'Edit',
-        onClick: () => setOpenEditConnectionForm(true),
-      })
+      if (!refreshFailed) {
+        items.push({
+          key: 'edit',
+          label: 'Edit',
+          onClick: () => setOpenEditConnectionForm(true),
+        })
+      }
       items.push({
         key: 'toggle-active',
         label: connection?.isActive ? 'Deactivate' : 'Activate',
@@ -154,9 +164,8 @@ const ConnectionDetailsPage = (props: { params: Promise<{ id: string }> }) => {
     return <ConnectionDetailsLoading />
   }
 
-  // A failed refetch counts too: the edit form starts from the connection as
-  // loaded, so it must not open on the copy from before the failure.
-  if (error) {
+  // Only with nothing loaded: a failed refetch keeps the page, below.
+  if (!connection && error) {
     if (isFetching) return <ConnectionDetailsLoading />
     return (
       <Result
@@ -236,6 +245,12 @@ const ConnectionDetailsPage = (props: { params: Promise<{ id: string }> }) => {
       */}
       {ExtraActions && (
         <ExtraActions ctx={actionCtx} setItems={setExtraActionItems} />
+      )}
+      {refreshFailed && (
+        <LoadFailedAlert
+          query={{ error, isFetching, refetch }}
+          title="The connection could not be refreshed, so what is shown may be out of date."
+        />
       )}
       <Wrapper connection={connection} reload={refetch}>
         <RecordLayout

@@ -11,6 +11,10 @@ import {
   GeneralSettingsDto,
   TimeZoneDto,
 } from '@/src/services/api/wayd.schemas'
+import {
+  failedSubmits,
+  refused,
+} from '@/src/services/api-response-error-test-utils'
 import GeneralSettingsForm, {
   GeneralSettingsFormProps,
 } from './general-settings-form'
@@ -19,22 +23,72 @@ const mockUpdate = vi.fn()
 const mockSuccess = vi.fn()
 const mockError = vi.fn()
 
-vi.mock('@/src/store/features/admin/system-settings-api', () => ({
-  useUpdateGeneralSettingsMutation: () => [mockUpdate, { isLoading: false }],
-}))
+// Only the save call.
+vi.mock(
+  import('@/src/store/features/admin/system-settings-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useUpdateGeneralSettingsMutation: () => [
+        mockUpdate,
+        { isLoading: false },
+      ],
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/admin/system-settings-api'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/admin/system-settings-api')
+    >),
+  }),
+)
 
 const timeZones: TimeZoneDto[] = [
   { id: 'America/Chicago', currentOffset: '-05:00' },
   { id: 'Europe/London', currentOffset: '+00:00' },
 ]
 
-vi.mock('@/src/store/features/common/time-zones-api', () => ({
-  useGetTimeZonesQuery: () => ({ data: timeZones, isLoading: false }),
-}))
+// The zones the picker offers.
+vi.mock(
+  import('@/src/store/features/common/time-zones-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useGetTimeZonesQuery: () => ({ data: timeZones, isLoading: false }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/store/features/common/time-zones-api'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/store/features/common/time-zones-api')
+    >),
+  }),
+)
 
-vi.mock('@/src/components/contexts/messaging', () => ({
-  useMessage: () => ({ success: mockSuccess, error: mockError }),
-}))
+// Only the toasts the form shows.
+vi.mock(
+  import('@/src/components/contexts/messaging'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...({
+      useMessage: () => ({ success: mockSuccess, error: mockError }),
+    } satisfies Partial<
+      Record<
+        keyof typeof import('@/src/components/contexts/messaging'),
+        unknown
+      >
+    > as unknown as Partial<
+      typeof import('@/src/components/contexts/messaging')
+    >),
+  }),
+)
+
+const resolves = (value: unknown = null) => ({
+  unwrap: () => Promise.resolve(value),
+})
+const rejects = (error: unknown) => ({ unwrap: () => Promise.reject(error) })
 
 const settings: GeneralSettingsDto = { timeZone: 'America/Chicago' }
 
@@ -71,6 +125,7 @@ const confirmChange = async () => {
 describe('GeneralSettingsForm', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockUpdate.mockReturnValue(resolves())
   })
 
   it('shows the saved time zone', () => {
@@ -91,7 +146,6 @@ describe('GeneralSettingsForm', () => {
 
   it('saves the chosen time zone', async () => {
     // Arrange
-    mockUpdate.mockResolvedValue({ data: undefined })
     renderForm()
 
     // Act
@@ -130,7 +184,6 @@ describe('GeneralSettingsForm', () => {
 
   it('saves the zone already in effect without asking', async () => {
     // Arrange
-    mockUpdate.mockResolvedValue({ data: undefined })
     renderForm()
 
     // Act — choose another zone and come back, so Save is enabled on the same zone
@@ -150,12 +203,14 @@ describe('GeneralSettingsForm', () => {
 
   it('reports a validation rejection on the time zone field', async () => {
     // Arrange
-    mockUpdate.mockResolvedValue({
-      error: {
-        status: 422,
-        errors: { TimeZone: ["'Mars/Base' is not a valid IANA time zone."] },
-      },
-    })
+    mockUpdate.mockReturnValue(
+      rejects(
+        refused({
+          status: 422,
+          errors: { TimeZone: ["'Mars/Base' is not a valid IANA time zone."] },
+        }),
+      ),
+    )
     renderForm()
 
     // Act
@@ -195,17 +250,11 @@ describe('GeneralSettingsForm', () => {
     expect(mockSuccess).not.toHaveBeenCalled()
   })
 
-  it("shows the server's message when the save is refused", async () => {
+  it.each(
+    failedSubmits('An error occurred while saving the general settings.'),
+  )('%s once', async (_, error, toast) => {
     // Arrange
-    mockUpdate.mockResolvedValue({
-      error: {
-        kind: 'api-response',
-        status: 403,
-        detail: 'You do not have permission to do that.',
-        url: '/api',
-        headers: {},
-      },
-    })
+    mockUpdate.mockReturnValue(rejects(error))
     renderForm()
 
     // Act
@@ -216,11 +265,9 @@ describe('GeneralSettingsForm', () => {
     await confirmChange()
 
     // Assert
-    await waitFor(() =>
-      expect(mockError).toHaveBeenCalledWith(
-        'You do not have permission to do that.',
-      ),
-    )
+    await waitFor(() => expect(mockError).toHaveBeenCalledWith(toast))
+    expect(mockError).toHaveBeenCalledTimes(1)
+    expect(mockSuccess).not.toHaveBeenCalled()
   })
 
   it('is read-only without the update permission', () => {

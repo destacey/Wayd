@@ -26,6 +26,7 @@ import {
   SaveDiscussionSettingsRequest,
 } from '@/src/services/api/wayd.schemas'
 import { apiSlice } from '../apiSlice'
+import { fromApi, unlessRefused } from '../from-api'
 import { QueryTags } from '../query-tags'
 import {
   DiscussionChannelType,
@@ -112,31 +113,11 @@ const writeTags = (target: DiscussionTarget) => [
   ...ownerTags[target.channelType](target.ownerId),
 ]
 
-const run = async <T>(call: () => Promise<T>) => {
-  try {
-    return { data: await call() }
-  } catch (error) {
-    console.error('API Error:', error)
-    return { error }
-  }
-}
-
-/** For an endpoint that answers 204: RTK Query rejects undefined as a result. */
-const runVoid = async (call: () => Promise<void>) => {
-  try {
-    await call()
-    return { data: null }
-  } catch (error) {
-    console.error('API Error:', error)
-    return { error }
-  }
-}
-
 export const discussionsApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getDiscussion: builder.query<DiscussionDto, DiscussionTarget>({
       queryFn: ({ channelType, ownerId }) =>
-        run(() => discussionsGetDiscussion(channelType, ownerId)),
+        fromApi(() => discussionsGetDiscussion(channelType, ownerId)),
       providesTags: (result, error, target) => [discussionTag(target)],
     }),
 
@@ -150,7 +131,7 @@ export const discussionsApi = apiSlice.injectEndpoints({
         getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
       },
       queryFn: ({ queryArg, pageParam }) =>
-        run(() =>
+        fromApi(() =>
           discussionsGetEntries(queryArg.channelType, queryArg.ownerId, {
             before: pageParam ?? undefined,
             pageSize: DiscussionPageSize,
@@ -166,7 +147,7 @@ export const discussionsApi = apiSlice.injectEndpoints({
       DiscussionMessageArgs
     >({
       queryFn: ({ channelType, ownerId, messageId }) =>
-        run(() => discussionsGetMessage(channelType, ownerId, messageId)),
+        fromApi(() => discussionsGetMessage(channelType, ownerId, messageId)),
       providesTags: (result, error, args) => [discussionTag(args)],
     }),
 
@@ -175,7 +156,7 @@ export const discussionsApi = apiSlice.injectEndpoints({
       DiscussionMessageArgs
     >({
       queryFn: ({ channelType, ownerId, messageId }) =>
-        run(() => discussionsGetReplies(channelType, ownerId, messageId)),
+        fromApi(() => discussionsGetReplies(channelType, ownerId, messageId)),
       providesTags: (result, error, args) => [discussionTag(args)],
     }),
 
@@ -184,20 +165,20 @@ export const discussionsApi = apiSlice.injectEndpoints({
       DiscussionMessageArgs
     >({
       queryFn: ({ channelType, ownerId, messageId }) =>
-        run(() => discussionsGetRevisions(channelType, ownerId, messageId)),
+        fromApi(() => discussionsGetRevisions(channelType, ownerId, messageId)),
       providesTags: (result, error, args) => [discussionTag(args)],
     }),
 
     postDiscussionMessage: builder.mutation<string, PostDiscussionMessageArgs>({
       queryFn: ({ channelType, ownerId, kind, subject, body }) =>
-        run(() =>
+        fromApi(() =>
           discussionsPostMessage(channelType, ownerId, {
             kind,
             subject,
             body,
           }),
         ),
-      invalidatesTags: (result, error, args) => writeTags(args),
+      invalidatesTags: unlessRefused((result, args) => writeTags(args)),
     }),
 
     replyToDiscussionMessage: builder.mutation<
@@ -205,31 +186,31 @@ export const discussionsApi = apiSlice.injectEndpoints({
       ReplyToDiscussionMessageArgs
     >({
       queryFn: ({ channelType, ownerId, parentMessageId, body }) =>
-        run(() =>
+        fromApi(() =>
           discussionsReply(channelType, ownerId, parentMessageId, {
             body,
           }),
         ),
-      invalidatesTags: (result, error, args) => writeTags(args),
+      invalidatesTags: unlessRefused((result, args) => writeTags(args)),
     }),
 
     editDiscussionMessage: builder.mutation<null, EditDiscussionMessageArgs>({
       queryFn: ({ channelType, ownerId, messageId, subject, body }) =>
-        runVoid(() =>
+        fromApi(() =>
           discussionsEditMessage(channelType, ownerId, messageId, {
             subject,
             body,
           }),
         ),
-      invalidatesTags: (result, error, args) => writeTags(args),
+      invalidatesTags: unlessRefused((result, args) => writeTags(args)),
     }),
 
     deleteDiscussionMessage: builder.mutation<null, DiscussionMessageArgs>({
       queryFn: ({ channelType, ownerId, messageId }) =>
-        runVoid(() =>
+        fromApi(() =>
           discussionsDeleteMessage(channelType, ownerId, messageId),
         ),
-      invalidatesTags: (result, error, args) => [discussionTag(args)],
+      invalidatesTags: unlessRefused((result, args) => [discussionTag(args)]),
     }),
 
     setDiscussionLock: builder.mutation<
@@ -237,13 +218,13 @@ export const discussionsApi = apiSlice.injectEndpoints({
       DiscussionTarget & { locked: boolean }
     >({
       queryFn: ({ channelType, ownerId, locked }) => {
-        return runVoid(() =>
+        return fromApi(() =>
           locked
             ? discussionsLock(channelType, ownerId)
             : discussionsUnlock(channelType, ownerId),
         )
       },
-      invalidatesTags: (result, error, args) => [discussionTag(args)],
+      invalidatesTags: unlessRefused((result, args) => [discussionTag(args)]),
     }),
 
     getDiscussionSettings: builder.query<
@@ -251,7 +232,7 @@ export const discussionsApi = apiSlice.injectEndpoints({
       DiscussionSettingsTarget
     >({
       queryFn: ({ channelType, scopeId }) =>
-        run(() =>
+        fromApi(() =>
           discussionSettingsGetSettings(channelType, { scopeId: scopeId }),
         ),
       providesTags: (result, error, args) => [settingsTag(args)],
@@ -259,17 +240,17 @@ export const discussionsApi = apiSlice.injectEndpoints({
 
     saveDiscussionSettings: builder.mutation<null, SaveDiscussionSettingsArgs>({
       queryFn: ({ channelType, scopeId, ...request }) =>
-        runVoid(() =>
+        fromApi(() =>
           discussionSettingsSaveSettings(channelType, request, {
             scopeId: scopeId,
           }),
         ),
       // A default reaches every scope that follows it, and any setting can
       // change what an open conversation offers, so every one is refreshed.
-      invalidatesTags: () => [
+      invalidatesTags: unlessRefused([
         QueryTags.DiscussionSettings,
         QueryTags.Discussion,
-      ],
+      ]),
     }),
   }),
 })

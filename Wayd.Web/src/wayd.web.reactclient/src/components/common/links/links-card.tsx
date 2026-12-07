@@ -1,11 +1,15 @@
 'use client'
 
-import { Alert, Button, Card, Flex, Spin } from 'antd'
+import { Button, Card, Flex, Spin } from 'antd'
 import { EditOutlined, EditTwoTone, PlusOutlined } from '@ant-design/icons'
 import { useState } from 'react'
 import LinkForm from './link-form'
 import LinkItem from './link-item'
 import WaydEmpty from '../wayd-empty'
+import LoadFailedAlert, {
+  loadFailed,
+  type RetryableQuery,
+} from '../load-failed-alert'
 import {
   LinkOwner,
   LinkOwnerType,
@@ -43,7 +47,8 @@ interface LinksContentProps {
   isLoading: boolean
   links: LinkDto[]
   editModeEnabled: boolean
-  error?: unknown
+  /** The links' query when it failed with nothing to show, for its Retry. */
+  failedQuery?: RetryableQuery
 }
 
 const LinksContent = ({
@@ -51,14 +56,14 @@ const LinksContent = ({
   isLoading,
   links,
   editModeEnabled,
-  error,
+  failedQuery,
 }: LinksContentProps) => {
-  if (isLoading) {
-    return <Spin size="small" />
+  if (failedQuery) {
+    return <LoadFailedAlert query={failedQuery} title="Failed to load links" />
   }
 
-  if (error) {
-    return <Alert type="error" title="Failed to load links" showIcon />
+  if (isLoading) {
+    return <Spin size="small" />
   }
 
   if (links.length === 0) {
@@ -96,9 +101,8 @@ const LinksCard = ({ ownerType, ownerId, width = 300 }: LinksCardProps) => {
 
   // currentData, not data: while a drawer moves to another record, data still holds the previous record's links and
   // its canManage.
-  const { currentData, isFetching, error } = useGetLinksQuery(owner, {
-    skip: !ownerId,
-  })
+  const linksQuery = useGetLinksQuery(owner, { skip: !ownerId })
+  const { currentData, isFetching } = linksQuery
 
   const links = currentData?.links ?? []
   const canManage = currentData?.canManage ?? false
@@ -141,7 +145,9 @@ const LinksCard = ({ ownerType, ownerId, width = 300 }: LinksCardProps) => {
           isLoading={isLoading}
           links={links}
           editModeEnabled={editing}
-          error={error}
+          failedQuery={
+            !currentData && loadFailed(linksQuery) ? linksQuery : undefined
+          }
         />
       </Card>
       {openCreateLinkForm && (

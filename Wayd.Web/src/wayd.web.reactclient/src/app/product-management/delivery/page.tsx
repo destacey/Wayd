@@ -1,6 +1,11 @@
 'use client'
 
-import { PageTitle, ViewAllLink } from '@/src/components/common'
+import {
+  LoadFailedAlert,
+  loadFailed,
+  PageTitle,
+  ViewAllLink,
+} from '@/src/components/common'
 import { authorizePage, requireFeatureFlag } from '@/src/components/hoc'
 import { useDocumentTitle } from '@/src/hooks'
 import {
@@ -8,7 +13,6 @@ import {
   useGetRecentDeliveryEventsQuery,
 } from '@/src/store/features/product-management/delivery-overview-api'
 import {
-  Alert,
   Button,
   Card,
   Col,
@@ -56,12 +60,8 @@ const DeliveryPage: FC = () => {
 
   // Not bounded by the window: the feed answers "what just happened", and an empty fortnight should
   // still show the last thing that did.
-  const {
-    data: recent,
-    isError: recentFailed,
-    isFetching: recentFetching,
-    refetch: refetchRecent,
-  } = useGetRecentDeliveryEventsQuery({ take: 8, productId })
+  const recentQuery = useGetRecentDeliveryEventsQuery({ take: 8, productId })
+  const recent = recentQuery.data
 
   const filters = (
     <Space wrap>
@@ -171,19 +171,13 @@ const DeliveryPage: FC = () => {
                   <ViewAllLink href="/product-management/versions" />
                 }
               >
-                {/* An empty feed would read as nothing having happened lately. */}
-                {recentFailed && !recentFetching ? (
-                  <Alert
-                    type="error"
-                    showIcon
+                {/* An empty feed would read as nothing having happened lately. currentData, not data, which still holds another product's feed. */}
+                {!recentQuery.currentData && loadFailed(recentQuery) ? (
+                  <LoadFailedAlert
+                    query={recentQuery}
                     title="Recent activity could not be loaded."
-                    action={
-                      <Button size="small" onClick={() => refetchRecent()}>
-                        Retry
-                      </Button>
-                    }
                   />
-                ) : !recent || recentFailed ? (
+                ) : !recent ? (
                   <Skeleton active />
                 ) : (
                   <RecentDeliveryActivity events={recent} />

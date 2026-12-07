@@ -12,10 +12,9 @@ import {
   useReclassifyWorkflowStatusMutation,
   useRenameWorkflowStatusMutation,
 } from '@/src/store/features/common/status-workflows-api'
-import { toFormErrors, isApiError, type ApiError } from '@/src/utils'
 import { Form, Input, Modal, Select, Typography } from 'antd'
-import { useEffect } from 'react'
-import { useModalForm } from '@/src/hooks'
+import { useState } from 'react'
+import { SubmitStepError, useModalForm } from '@/src/hooks'
 import {
   statusCategoryFromId,
   statusCategoryOptions,
@@ -84,75 +83,62 @@ const EditWorkflowStatusForm = ({
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EditWorkflowStatusFormValues>({
-      onSubmit: async (values: EditWorkflowStatusFormValues, form) => {
-        try {
-          if (scope === 'description') {
-            if ((values.description ?? '') !== (status.description ?? '')) {
-              const response = await describeWorkflowStatus({
-                workflowId,
-                statusId: status.id,
-                request: { description: values.description },
-              })
-              if (response.error) {
-                throw response.error
-              }
-            }
-
-            messageApi.success('Status updated successfully.')
-            return true
-          }
-
-          const alias = values.alias ?? NO_ALIAS
-
-          const renamed =
-            values.name !== status.name ||
-            (values.description ?? '') !== (status.description ?? '')
-          const reclassified =
-            scope === 'all' &&
-            (values.category !== statusCategoryFromId(status.category?.id) ||
-              alias !== status.alias)
-
-          if (renamed) {
-            const response = await renameWorkflowStatus({
+      onSubmit: async (values: EditWorkflowStatusFormValues) => {
+        if (scope === 'description') {
+          if ((values.description ?? '') !== (status.description ?? '')) {
+            await describeWorkflowStatus({
               workflowId,
               statusId: status.id,
-              request: {
-                name: values.name,
-                description: values.description,
-              },
-            })
-            if (response.error) {
-              throw response.error
-            }
-          }
-
-          if (reclassified) {
-            const response = await reclassifyWorkflowStatus({
-              workflowId,
-              statusId: status.id,
-              request: { category: values.category, alias },
-            })
-            if (response.error) {
-              throw response.error
-            }
+              request: { description: values.description },
+            }).unwrap()
           }
 
           messageApi.success('Status updated successfully.')
           return true
-        } catch (error) {
-          const apiError: ApiError = isApiError(error) ? error : {}
-          if (apiError.status === 422 && apiError.errors) {
-            const formErrors = toFormErrors(apiError.errors)
-            form.setFields(formErrors)
-            messageApi.error('Correct the validation error(s) to continue.')
-          } else {
-            messageApi.error(
-              apiError.detail ??
-                'An error occurred while updating the status. Please try again.',
+        }
+
+        const alias = values.alias ?? NO_ALIAS
+
+        // Compared with the status as last loaded, so after a failed
+        // reclassify the refetched status shows the rename saved and OK
+        // retries only the reclassify.
+        const renamed =
+          values.name !== status.name ||
+          (values.description ?? '') !== (status.description ?? '')
+        const reclassified =
+          scope === 'all' &&
+          (values.category !== statusCategoryFromId(status.category?.id) ||
+            alias !== status.alias)
+
+        if (renamed) {
+          await renameWorkflowStatus({
+            workflowId,
+            statusId: status.id,
+            request: {
+              name: values.name,
+              description: values.description,
+            },
+          }).unwrap()
+        }
+
+        if (reclassified) {
+          try {
+            await reclassifyWorkflowStatus({
+              workflowId,
+              statusId: status.id,
+              request: { category: values.category, alias },
+            }).unwrap()
+          } catch (error) {
+            throw new SubmitStepError(
+              error,
+              'An error occurred while changing the category or meaning. Please try again.',
+              renamed ? 'The name and description were saved.' : undefined,
             )
           }
-          return false
         }
+
+        messageApi.success('Status updated successfully.')
+        return true
       },
       onComplete: onFormComplete,
       onCancel: onFormCancel,
@@ -205,14 +191,16 @@ const EditWorkflowStatusForm = ({
     }
   }
 
-  useEffect(() => {
-    form.setFieldsValue({
+  // Seeded once: a partly saved edit refetches the status, and seeding again
+  // would replace the category and meaning the user is still trying to save.
+  const [initialValues] = useState<Partial<EditWorkflowStatusFormValues>>(
+    () => ({
       name: status.name,
       description: status.description,
       category: statusCategoryFromId(status.category?.id),
       alias: status.alias ?? NO_ALIAS,
-    })
-  }, [status, form])
+    }),
+  )
 
   return (
     <Modal
@@ -232,6 +220,7 @@ const EditWorkflowStatusForm = ({
         layout="vertical"
         onValuesChange={handleValuesChange}
         name="edit-workflow-status-form"
+        initialValues={initialValues}
       >
         {scope !== 'all' && (
           <Item>

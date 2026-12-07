@@ -8,15 +8,18 @@ import {
   JOB_SERVER_POLLING_MS,
   useGetJobServersQuery,
 } from '@/src/store/features/admin/background-jobs-api'
+import { useLoadFailureToast } from '@/src/hooks'
 
 const JobServersTab = () => {
   const {
     data: servers,
     isLoading,
+    error,
     refetch,
   } = useGetJobServersQuery(undefined, {
     pollingInterval: JOB_SERVER_POLLING_MS,
   })
+  useLoadFailureToast(error, 'Failed to load the job servers.')
 
   const columns = useMemo<ColumnDef<JobServerResponse, any>[]>(
     () => [

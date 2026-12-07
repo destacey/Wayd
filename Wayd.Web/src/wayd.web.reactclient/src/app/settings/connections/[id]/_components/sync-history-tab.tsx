@@ -28,6 +28,7 @@ import {
   SyncTriggerSource,
   SyncType,
 } from '@/src/services/api/wayd.schemas'
+import { loadFailed } from '@/src/components/common'
 import { apiErrorMessage } from '@/src/utils'
 import { formatDuration } from '@/src/utils/duration'
 import styles from './sync-history-tab.module.css'
@@ -266,11 +267,11 @@ function ExpandedRow({
   syncRunId: string
   category: SyncHistoryCategory
 }) {
-  const { data, isLoading, isFetching, isError, refetch } =
+  const { data, isLoading, isFetching, error, refetch } =
     useGetSyncRunQuery(syncRunId)
 
-  if (isLoading) return <Spin size="small" />
-  if (isError) {
+  // The failure first: a Retry sets isLoading again while it runs.
+  if (!data && loadFailed({ error })) {
     return (
       <Alert
         type="error"
@@ -285,6 +286,7 @@ function ExpandedRow({
       />
     )
   }
+  if (isLoading) return <Spin size="small" />
   if (!data) return null
 
   return category === 'people' ? (
@@ -367,7 +369,7 @@ export default function SyncHistoryTab({ connectionId, category, isActive }: Pro
     data: runs,
     isLoading,
     isFetching,
-    isError,
+    error,
     refetch,
   } = useGetSyncRunsQuery({ connectionId, sinceIso })
 
@@ -535,9 +537,8 @@ export default function SyncHistoryTab({ connectionId, category, isActive }: Pro
         <Tooltip title={disabledReason}>{syncButtons}</Tooltip>
       </div>
 
-      {isLoading ? (
-        <Spin />
-      ) : isError ? (
+      {/* The failure first, and only with nothing loaded: a failed poll keeps the runs. */}
+      {!runs && loadFailed({ error }) ? (
         <Alert
           type="error"
           title="Failed to load sync run history."
@@ -548,6 +549,8 @@ export default function SyncHistoryTab({ connectionId, category, isActive }: Pro
             </Button>
           }
         />
+      ) : isLoading ? (
+        <Spin />
       ) : runs?.length === 0 ? (
         <Alert
           type="info"

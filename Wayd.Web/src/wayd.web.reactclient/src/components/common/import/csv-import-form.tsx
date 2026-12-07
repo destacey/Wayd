@@ -9,7 +9,7 @@ import {
   ImportProcessStatus,
 } from '@/src/services/api/wayd.schemas'
 import { useSubmitImportMutation } from '@/src/store/features/admin/imports-api'
-import { isApiError, toFileName, type ApiError } from '@/src/utils'
+import { apiErrorMessage, toApiResponseError, toFileName } from '@/src/utils'
 import { downloadCsv, generateCsv } from '@/src/utils/csv-utils'
 import {
   CheckCircleOutlined,
@@ -69,16 +69,19 @@ export const isKnownImport = (key: string): key is ImportKey =>
  * so it arrives as a finished run with rejections — see {@link describeRun}.
  */
 const describeFailure = (error: unknown): string => {
-  const apiError: ApiError = isApiError(error) ? error : {}
-
-  if (apiError.status === 422 && apiError.errors) {
-    const messages = Object.values(apiError.errors).flat().filter(Boolean)
+  // The file is not a form field, so a 422 has no field to mark: its messages are listed instead.
+  const response = toApiResponseError(error)
+  if (response?.status === 422 && response.errors) {
+    const messages = Object.values(response.errors).flat().filter(Boolean)
     if (messages.length > 0) {
       return messages.join('\n')
     }
   }
 
-  return apiError.detail ?? 'The import failed. Check the file and try again.'
+  return apiErrorMessage(
+    error,
+    'The import failed. Check the file and try again.',
+  )
 }
 
 /**

@@ -10,6 +10,7 @@ export { useChartRemountOnResize } from './use-chart-remount-on-resize'
 export type { ChartRemountOnResize } from './use-chart-remount-on-resize'
 export { useFeatureFlag, useFeatureFlags } from './use-feature-flag'
 export { useLinkedEmployee } from './use-linked-employee'
+export { useLoadFailureToast } from './use-load-failure-toast'
 export { useUserPreferences, useTourCompleted } from './use-user-preferences'
 export { default as useModalForm } from './use-modal-form'
 export type {

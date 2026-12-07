@@ -98,9 +98,9 @@ const WorkflowStatusesList = ({
   const { modal } = App.useApp()
 
   const [openAddForm, setOpenAddForm] = useState(false)
-  const [editingStatus, setEditingStatus] = useState<WorkflowStatusDto | null>(
-    null,
-  )
+  // Held by id, so the dialog is given the status as reloaded: after a partly
+  // saved edit, the form compares against what was saved, not what was opened.
+  const [editingStatusId, setEditingStatusId] = useState<string | null>(null)
 
   const [removeStatus] = useRemoveWorkflowStatusMutation()
   const [reorderStatuses] = useReorderWorkflowStatusesMutation()
@@ -130,9 +130,13 @@ const WorkflowStatusesList = ({
     [statusWorkflow.statuses],
   )
 
+  const editingStatus = sortedStatuses.find(
+    (status) => status.id === editingStatusId,
+  )
+
   const columns = useMemo<ColumnDef<WorkflowStatusDto, any>[]>(() => {
     const handleEdit = (status: WorkflowStatusDto) => {
-      setEditingStatus(status)
+      setEditingStatusId(status.id)
     }
 
     const handleDelete = (status: WorkflowStatusDto) => {
@@ -295,8 +299,8 @@ const WorkflowStatusesList = ({
           aliases={aliases}
           categoryLabels={ownerType?.categoryLabels}
           scope={editScope}
-          onFormComplete={() => setEditingStatus(null)}
-          onFormCancel={() => setEditingStatus(null)}
+          onFormComplete={() => setEditingStatusId(null)}
+          onFormCancel={() => setEditingStatusId(null)}
         />
       )}
     </>

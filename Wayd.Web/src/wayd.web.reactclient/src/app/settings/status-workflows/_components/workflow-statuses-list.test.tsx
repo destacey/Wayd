@@ -32,6 +32,13 @@ vi.mock(
   }),
 )
 
+// The edit dialog has its own suite; here only the status it is given matters.
+vi.mock(import('./edit-workflow-status-form'), () => ({
+  default: (({ status }: { status: WorkflowStatusDto }) => (
+    <div>Editing {status.name}</div>
+  )) as unknown as typeof import('./edit-workflow-status-form').default,
+}))
+
 /** The list reaches for `App.useApp().modal` to confirm a delete. */
 const render = (ui: React.ReactElement) => rtlRender(<App>{ui}</App>)
 
@@ -140,6 +147,29 @@ const rejects = (error: unknown) => ({ unwrap: () => Promise.reject(error) })
 describe('WorkflowStatusesList', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+  })
+
+  it('gives the edit dialog the status as reloaded, not as opened', async () => {
+    // Arrange — the dialog is open when a partly saved edit reloads the workflow
+    const { rerender } = render(
+      <WorkflowStatusesList canUpdate statusWorkflow={workflow()} />,
+    )
+    await openRowMenu('New')
+    await userEvent.click(screen.getByText('Edit'))
+    const renamed = { ...NEW, name: 'Proposed' }
+
+    // Act
+    rerender(
+      <App>
+        <WorkflowStatusesList
+          canUpdate
+          statusWorkflow={workflow({ statuses: [renamed, IN_FLIGHT, SHIPPED] })}
+        />
+      </App>,
+    )
+
+    // Assert
+    expect(screen.getByText('Editing Proposed')).toBeInTheDocument()
   })
 
   it.each([

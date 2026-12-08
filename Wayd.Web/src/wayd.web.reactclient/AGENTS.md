@@ -50,3 +50,11 @@ The root [AGENTS.md](../../../AGENTS.md) covers the client's conventions (API ca
 
 - **A server-side 404 on a route that exists, with no API call made, is a corrupted `.next/dev`** (truncated `routes.d.ts`), typically after adding a folder under a dynamic segment while `next dev` runs. Restart the dev server (optionally deleting `.next`) before looking at code; deleting the types alone is not enough.
 - **Run Prettier on an explicit file list, never a glob.** `.prettierrc.json` sets no `printWidth`, so the 80-column default reflows files you never touched.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

@@ -242,7 +242,6 @@ export function ColumnMenuTrigger<T extends RowData>({
   onAutosizeAllColumns,
   onResetColumns,
 }: ColumnMenuTriggerProps<T>) {
-  // eslint-disable-next-line react-compiler/react-compiler -- header.column identity outlives its sort/pin state
   'use no memo'
 
   const column = header.column

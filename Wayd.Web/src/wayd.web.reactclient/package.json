@@ -39,7 +39,6 @@
     "eslint": "9.39.5",
     "eslint-config-next": "16.5.1",
     "eslint-config-prettier": "10.1.9",
-    "eslint-plugin-react-compiler": "^19.1.0-rc.2",
     "eslint-plugin-unused-imports": "^4.4.1",
     "hast-util-from-html": "^2.1.0",
     "hast-util-to-html": "^9.0.7",

@@ -1,6 +1,5 @@
 import nextCoreWebVitals from 'eslint-config-next/core-web-vitals'
 import nextTypescript from 'eslint-config-next/typescript'
-import reactCompiler from 'eslint-plugin-react-compiler'
 import { FlatCompat } from '@eslint/eslintrc'
 
 const compat = new FlatCompat({
@@ -98,10 +97,6 @@ const eslintConfig = [
       '@typescript-eslint/no-empty-object-type': 'off',
     },
   }),
-  {
-    plugins: { 'react-compiler': reactCompiler },
-    rules: { 'react-compiler/react-compiler': 'warn' },
-  },
   {
     // A later block replaces these options whole, so each one repeats every restriction it keeps.
     rules: {

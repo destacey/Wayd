@@ -15,7 +15,7 @@ The root [AGENTS.md](../../../AGENTS.md) covers the client's conventions (API ca
 ### React Compiler and TanStack Table
 
 - `next.config.mjs` sets `reactCompiler: true`. Do not add `useMemo`, `useCallback` or `React.memo` to compiled code — only to a component that opts out with `'use no memo'`, where nothing else memoizes.
-- Compiler memoization is safe for grid code on TanStack Table v9: it issues a new `table` (and new objects for rows that changed) on each state change. The exception is a component that reads sort or pin state off `header.column` — v9 reuses that object across state changes, so the compiled cache freezes `getIsSorted()` / `getIsPinned()` at their first value and the arrow or checkmark never moves while the rows still sort. Such a component starts its body with `'use no memo'` (`GridHeaderCell`, `ColumnMenuTrigger`). The lint rule calling that directive unused is wrong there.
+- Compiler memoization is safe for grid code on TanStack Table v9: it issues a new `table` (and new objects for rows that changed) on each state change. The exception is a component that reads sort or pin state off `header.column` — v9 reuses that object across state changes, so the compiled cache freezes `getIsSorted()` / `getIsPinned()` at their first value and the arrow or checkmark never moves while the rows still sort. Such a component starts its body with `'use no memo'` (`GridHeaderCell`, `ColumnMenuTrigger`).
 
 ### Components
 

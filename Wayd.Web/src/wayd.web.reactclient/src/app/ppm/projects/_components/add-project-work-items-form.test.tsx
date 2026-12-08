@@ -1,6 +1,6 @@
 import type { ApiResponseError } from '@/src/services/api-fetch'
 import React from 'react'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { WorkTypeTier } from '@/src/services/api/wayd.schemas'
 import AddProjectWorkItemsForm from './add-project-work-items-form'
@@ -74,11 +74,14 @@ const renderForm = (onFormComplete = vi.fn()) =>
     ),
   )
 
-const searchWorkItems = async (term: string) => {
-  const select = screen
+const workItemsInput = () =>
+  screen
     .getByText('Work Items')
     .closest('.ant-form-item')!
     .querySelector('input')!
+
+const searchWorkItems = async (term: string) => {
+  const select = workItemsInput()
   await userEvent.click(select)
   await userEvent.clear(select)
   await userEvent.type(select, term)
@@ -94,6 +97,10 @@ const refused = (detail: string): ApiResponseError => ({
 })
 
 describe('AddProjectWorkItemsForm', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
   beforeEach(() => {
     mockAdd.mockReset()
     mockError.mockReset()
@@ -152,6 +159,53 @@ describe('AddProjectWorkItemsForm', () => {
       workItemIds: ['w-2', 'w-3'],
     })
     expect(onFormComplete).toHaveBeenCalled()
+  })
+
+  it('clears the typed term after a pick, keeping the results listed', async () => {
+    // Arrange
+    await renderForm()
+    await searchWorkItems('app')
+
+    // Act
+    await userEvent.click(screen.getByTitle('APP-2 · Checkout'))
+
+    // Assert
+    expect(workItemsInput()).toHaveValue('')
+    expect(screen.getByTitle('APP-3 · Payments')).toBeInTheDocument()
+  })
+
+  it('reopens with no results once the list has closed', async () => {
+    // Arrange
+    // The select closes its list through a MessageChannel message, which never arrives under jsdom.
+    vi.stubGlobal(
+      'MessageChannel',
+      class {
+        port1: { onmessage: (() => void) | null } = { onmessage: null }
+        port2 = {
+          postMessage: () => setTimeout(() => this.port1.onmessage?.()),
+        }
+      },
+    )
+    await renderForm()
+    await searchWorkItems('app')
+    await userEvent.click(screen.getByTitle('APP-2 · Checkout'))
+    await userEvent.click(screen.getByText(/Only portfolio-level work items/))
+    // The select closes its list a macrotask after the outside click.
+    await waitFor(() =>
+      expect(mockSearchWorkItems).toHaveBeenLastCalledWith(
+        { query: '', tier: WorkTypeTier.Portfolio },
+        { skip: true },
+      ),
+    )
+
+    // Act
+    await userEvent.click(workItemsInput())
+
+    // Assert
+    expect(
+      screen.getByText('Type to search for work items.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByTitle('APP-3 · Payments')).toBeNull()
   })
 
   it('warns that a work item on another project will move', async () => {

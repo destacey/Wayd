@@ -37,7 +37,9 @@ const AddProjectWorkItemsForm = ({
 
   const [search, setSearch] = useState('')
   const typedTerm = search.trim()
-  const searchTerm = useDebounce(typedTerm, 500)
+  const settledTerm = useDebounce(typedTerm, 500)
+  // An emptied search drops its results at once rather than after the debounce.
+  const searchTerm = typedTerm === '' ? '' : settledTerm
   const {
     data: searchResults,
     isFetching: isSearching,
@@ -122,11 +124,14 @@ const AddProjectWorkItemsForm = ({
           <Select
             mode="multiple"
             maxCount={MAX_WORK_ITEMS}
+            // The select's default clearing of the input on a pick skips onSearch, so the last results stay
+            // listed for more picks; closing the list forgets them, so it reopens empty like the input.
             showSearch={{
-              // Keeps the typed term on screen after a pick, so it matches the results still listed.
-              autoClearSearchValue: false,
               filterOption: false,
               onSearch: setSearch,
+            }}
+            onOpenChange={(open) => {
+              if (!open) setSearch('')
             }}
             placeholder="Search by key or title"
             loading={isSearching || typedTerm !== searchTerm}

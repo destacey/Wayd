@@ -74,11 +74,14 @@ const renderForm = (onFormComplete = vi.fn()) =>
     ),
   )
 
-const searchWorkItems = async (term: string) => {
-  const select = screen
+const workItemsInput = () =>
+  screen
     .getByText('Work Items')
     .closest('.ant-form-item')!
     .querySelector('input')!
+
+const searchWorkItems = async (term: string) => {
+  const select = workItemsInput()
   await userEvent.click(select)
   await userEvent.clear(select)
   await userEvent.type(select, term)
@@ -152,6 +155,19 @@ describe('AddProjectWorkItemsForm', () => {
       workItemIds: ['w-2', 'w-3'],
     })
     expect(onFormComplete).toHaveBeenCalled()
+  })
+
+  it('clears the typed term after a pick, keeping the results listed', async () => {
+    // Arrange
+    await renderForm()
+    await searchWorkItems('app')
+
+    // Act
+    await userEvent.click(screen.getByTitle('APP-2 · Checkout'))
+
+    // Assert
+    expect(workItemsInput()).toHaveValue('')
+    expect(screen.getByTitle('APP-3 · Payments')).toBeInTheDocument()
   })
 
   it('warns that a work item on another project will move', async () => {

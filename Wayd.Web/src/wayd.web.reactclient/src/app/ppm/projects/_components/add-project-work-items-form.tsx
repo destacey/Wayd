@@ -122,9 +122,9 @@ const AddProjectWorkItemsForm = ({
           <Select
             mode="multiple"
             maxCount={MAX_WORK_ITEMS}
+            // The select's default clearing of the input on a pick skips onSearch, so the last results stay
+            // listed for more picks.
             showSearch={{
-              // Keeps the typed term on screen after a pick, so it matches the results still listed.
-              autoClearSearchValue: false,
               filterOption: false,
               onSearch: setSearch,
             }}

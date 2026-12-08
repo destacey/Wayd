@@ -44,6 +44,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getRisksGetListUrl = (params?: RisksGetListParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -92,9 +98,7 @@ export const risksCreate = async (createRiskRequest: CreateRiskRequest, options?
   return apiFetch<ObjectIdAndKey>(getRisksCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createRiskRequest)
+    ...jsonRequestOptions('POST', createRiskRequest, options?.headers)
   }
 );}
 
@@ -198,9 +202,7 @@ export const risksUpdate = async (id: string,
   return apiFetch<void>(getRisksUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateRiskRequest)
+    ...jsonRequestOptions('PUT', updateRiskRequest, options?.headers)
   }
 );}
 

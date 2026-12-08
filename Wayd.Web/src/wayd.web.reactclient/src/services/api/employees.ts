@@ -58,6 +58,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getEmployeesGetListUrl = (params?: EmployeesGetListParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -106,9 +112,7 @@ export const employeesCreate = async (createEmployeeRequest: CreateEmployeeReque
   return apiFetch<ObjectIdAndKey>(getEmployeesCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createEmployeeRequest)
+    ...jsonRequestOptions('POST', createEmployeeRequest, options?.headers)
   }
 );}
 
@@ -255,9 +259,7 @@ export const employeesUpdate = async (id: string,
   return apiFetch<void>(getEmployeesUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateEmployeeRequest)
+    ...jsonRequestOptions('PUT', updateEmployeeRequest, options?.headers)
   }
 );}
 
@@ -304,9 +306,7 @@ export const employeesRelease = async (id: string,
   return apiFetch<void>(getEmployeesReleaseUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(releaseEmployeeRequest)
+    ...jsonRequestOptions('POST', releaseEmployeeRequest, options?.headers)
   }
 );}
 
@@ -329,9 +329,7 @@ export const employeesActivate = async (id: string,
   return apiFetch<void>(getEmployeesActivateUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(activateEmployeeRequest)
+    ...jsonRequestOptions('POST', activateEmployeeRequest, options?.headers)
   }
 );}
 
@@ -450,9 +448,7 @@ export const employeesChangeAllocations = async (id: string,
   return apiFetch<void>(getEmployeesChangeAllocationsUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(changeEmployeeAllocationsRequest)
+    ...jsonRequestOptions('PUT', changeEmployeeAllocationsRequest, options?.headers)
   }
 );}
 
@@ -475,9 +471,7 @@ export const employeesMoveAllocation = async (id: string,
   return apiFetch<void>(getEmployeesMoveAllocationUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(moveEmployeeAllocationRequest)
+    ...jsonRequestOptions('POST', moveEmployeeAllocationRequest, options?.headers)
   }
 );}
 
@@ -548,9 +542,7 @@ export const employeesRecordTimeAway = async (id: string,
   return apiFetch<string>(getEmployeesRecordTimeAwayUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(employeeTimeAwayRequest)
+    ...jsonRequestOptions('POST', employeeTimeAwayRequest, options?.headers)
   }
 );}
 
@@ -575,9 +567,7 @@ export const employeesChangeTimeAway = async (id: string,
   return apiFetch<void>(getEmployeesChangeTimeAwayUrl(id,timeAwayId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(employeeTimeAwayRequest)
+    ...jsonRequestOptions('PUT', employeeTimeAwayRequest, options?.headers)
   }
 );}
 
@@ -626,9 +616,7 @@ export const employeesChangeHolidayCalendar = async (id: string,
   return apiFetch<void>(getEmployeesChangeHolidayCalendarUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(changeEmployeeHolidayCalendarRequest)
+    ...jsonRequestOptions('PUT', changeEmployeeHolidayCalendarRequest, options?.headers)
   }
 );}
 
@@ -651,9 +639,7 @@ export const employeesChangeWorkingDayHours = async (id: string,
   return apiFetch<void>(getEmployeesChangeWorkingDayHoursUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(changeEmployeeWorkingDayHoursRequest)
+    ...jsonRequestOptions('PUT', changeEmployeeWorkingDayHoursRequest, options?.headers)
   }
 );}
 

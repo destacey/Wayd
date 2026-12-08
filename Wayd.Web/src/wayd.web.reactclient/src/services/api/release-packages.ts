@@ -47,6 +47,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getReleasePackagesGetReleasePackagesUrl = (params?: ReleasePackagesGetReleasePackagesParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -103,9 +109,7 @@ export const releasePackagesAssemble = async (assembleReleasePackageRequest: Ass
   return apiFetch<ObjectIdAndKey>(getReleasePackagesAssembleUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(assembleReleasePackageRequest)
+    ...jsonRequestOptions('POST', assembleReleasePackageRequest, options?.headers)
   }
 );}
 
@@ -292,9 +296,7 @@ export const releasePackagesSetManifest = async (id: string,
   return apiFetch<void>(getReleasePackagesSetManifestUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setReleasePackageManifestRequest)
+    ...jsonRequestOptions('PUT', setReleasePackageManifestRequest, options?.headers)
   }
 );}
 
@@ -342,9 +344,7 @@ export const releasePackagesMarkReleased = async (id: string,
   return apiFetch<void>(getReleasePackagesMarkReleasedUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(markReleasePackageReleasedRequest)
+    ...jsonRequestOptions('POST', markReleasePackageReleasedRequest, options?.headers)
   }
 );}
 
@@ -367,9 +367,7 @@ export const releasePackagesCorrectDates = async (id: string,
   return apiFetch<void>(getReleasePackagesCorrectDatesUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(correctReleasePackageDatesRequest)
+    ...jsonRequestOptions('PUT', correctReleasePackageDatesRequest, options?.headers)
   }
 );}
 
@@ -416,9 +414,7 @@ export const releasePackagesWithdraw = async (id: string,
   return apiFetch<void>(getReleasePackagesWithdrawUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(withdrawReleasePackageRequest)
+    ...jsonRequestOptions('POST', withdrawReleasePackageRequest, options?.headers)
   }
 );}
 

@@ -53,6 +53,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getIncidentsGetIncidentsUrl = (params?: IncidentsGetIncidentsParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -109,9 +115,7 @@ export const incidentsCreate = async (createIncidentRequest: CreateIncidentReque
   return apiFetch<ObjectIdAndKey>(getIncidentsCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createIncidentRequest)
+    ...jsonRequestOptions('POST', createIncidentRequest, options?.headers)
   }
 );}
 
@@ -282,9 +286,7 @@ export const incidentsUpdateDetails = async (id: string,
   return apiFetch<void>(getIncidentsUpdateDetailsUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateIncidentDetailsRequest)
+    ...jsonRequestOptions('PUT', updateIncidentDetailsRequest, options?.headers)
   }
 );}
 
@@ -307,9 +309,7 @@ export const incidentsLinkTeamsChat = async (id: string,
   return apiFetch<void>(getIncidentsLinkTeamsChatUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(linkIncidentTeamsChatRequest)
+    ...jsonRequestOptions('PUT', linkIncidentTeamsChatRequest, options?.headers)
   }
 );}
 
@@ -332,9 +332,7 @@ export const incidentsCreateTeamsChat = async (id: string,
   return apiFetch<void>(getIncidentsCreateTeamsChatUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createIncidentTeamsChatRequest)
+    ...jsonRequestOptions('POST', createIncidentTeamsChatRequest, options?.headers)
   }
 );}
 
@@ -380,9 +378,7 @@ export const incidentsManageIncidentWorkItems = async (id: string,
   return apiFetch<void>(getIncidentsManageIncidentWorkItemsUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(manageIncidentWorkItemsRequest)
+    ...jsonRequestOptions('POST', manageIncidentWorkItemsRequest, options?.headers)
   }
 );}
 
@@ -450,9 +446,7 @@ export const incidentsAddIncidentTimelineNote = async (id: string,
   return apiFetch<string>(getIncidentsAddIncidentTimelineNoteUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(addIncidentTimelineNoteRequest)
+    ...jsonRequestOptions('POST', addIncidentTimelineNoteRequest, options?.headers)
   }
 );}
 
@@ -497,9 +491,7 @@ export const incidentsApplyIncidentWorkflowAction = async (id: string,
   return apiFetch<void>(getIncidentsApplyIncidentWorkflowActionUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(applyIncidentWorkflowActionRequest)
+    ...jsonRequestOptions('POST', applyIncidentWorkflowActionRequest, options?.headers)
   }
 );}
 

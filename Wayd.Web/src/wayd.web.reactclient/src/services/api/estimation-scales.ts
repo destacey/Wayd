@@ -37,6 +37,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getEstimationScalesGetScalesUrl = (params?: EstimationScalesGetScalesParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -85,9 +91,7 @@ export const estimationScalesCreate = async (createEstimationScaleRequest: Creat
   return apiFetch<ObjectIdAndKey>(getEstimationScalesCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createEstimationScaleRequest)
+    ...jsonRequestOptions('POST', createEstimationScaleRequest, options?.headers)
   }
 );}
 
@@ -134,9 +138,7 @@ export const estimationScalesUpdate = async (id: string,
   return apiFetch<void>(getEstimationScalesUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateEstimationScaleRequest)
+    ...jsonRequestOptions('PUT', updateEstimationScaleRequest, options?.headers)
   }
 );}
 
@@ -183,9 +185,7 @@ export const estimationScalesSetActiveStatus = async (id: string,
   return apiFetch<void>(getEstimationScalesSetActiveStatusUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setEstimationScaleActiveStatusRequest)
+    ...jsonRequestOptions('PUT', setEstimationScaleActiveStatusRequest, options?.headers)
   }
 );}
 

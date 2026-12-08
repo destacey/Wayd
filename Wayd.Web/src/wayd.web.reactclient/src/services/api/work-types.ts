@@ -34,6 +34,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getWorkTypesGetListUrl = (params?: WorkTypesGetListParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -82,9 +88,7 @@ export const workTypesCreate = async (createWorkTypeRequest: CreateWorkTypeReque
   return apiFetch<number>(getWorkTypesCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createWorkTypeRequest)
+    ...jsonRequestOptions('POST', createWorkTypeRequest, options?.headers)
   }
 );}
 
@@ -130,9 +134,7 @@ export const workTypesUpdate = async (id: number,
   return apiFetch<void>(getWorkTypesUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateWorkTypeRequest)
+    ...jsonRequestOptions('PUT', updateWorkTypeRequest, options?.headers)
   }
 );}
 

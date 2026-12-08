@@ -70,6 +70,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getTeamsOfTeamsGetListUrl = (params?: TeamsOfTeamsGetListParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -117,9 +123,7 @@ export const teamsOfTeamsCreate = async (createTeamOfTeamsRequest: CreateTeamOfT
   return apiFetch<ObjectIdAndKey>(getTeamsOfTeamsCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createTeamOfTeamsRequest)
+    ...jsonRequestOptions('POST', createTeamOfTeamsRequest, options?.headers)
   }
 );}
 
@@ -166,9 +170,7 @@ export const teamsOfTeamsUpdate = async (id: string,
   return apiFetch<void>(getTeamsOfTeamsUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateTeamOfTeamsRequest)
+    ...jsonRequestOptions('PUT', updateTeamOfTeamsRequest, options?.headers)
   }
 );}
 
@@ -479,9 +481,7 @@ export const teamsOfTeamsDeactivate = async (id: string,
   return apiFetch<void>(getTeamsOfTeamsDeactivateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(deactivateTeamOfTeamsRequest)
+    ...jsonRequestOptions('PUT', deactivateTeamOfTeamsRequest, options?.headers)
   }
 );}
 
@@ -528,9 +528,7 @@ export const teamsOfTeamsAddTeamMembership = async (id: string,
   return apiFetch<void>(getTeamsOfTeamsAddTeamMembershipUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(addTeamMembershipRequest)
+    ...jsonRequestOptions('POST', addTeamMembershipRequest, options?.headers)
   }
 );}
 
@@ -555,9 +553,7 @@ export const teamsOfTeamsUpdateTeamMembership = async (id: string,
   return apiFetch<void>(getTeamsOfTeamsUpdateTeamMembershipUrl(id,teamMembershipId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateTeamMembershipRequest)
+    ...jsonRequestOptions('PUT', updateTeamMembershipRequest, options?.headers)
   }
 );}
 
@@ -630,9 +626,7 @@ export const teamsOfTeamsSetOperatingModel = async (id: string,
   return apiFetch<string>(getTeamsOfTeamsSetOperatingModelUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setTeamOfTeamsOperatingModelRequest)
+    ...jsonRequestOptions('POST', setTeamOfTeamsOperatingModelRequest, options?.headers)
   }
 );}
 
@@ -716,9 +710,7 @@ export const teamsOfTeamsUpdateOperatingModel = async (id: string,
   return apiFetch<void>(getTeamsOfTeamsUpdateOperatingModelUrl(id,operatingModelId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateTeamOfTeamsOperatingModelRequest)
+    ...jsonRequestOptions('PUT', updateTeamOfTeamsOperatingModelRequest, options?.headers)
   }
 );}
 
@@ -800,9 +792,7 @@ export const teamsOfTeamsCreateRisk = async (id: string,
   return apiFetch<ObjectIdAndKey>(getTeamsOfTeamsCreateRiskUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createRiskRequest)
+    ...jsonRequestOptions('POST', createRiskRequest, options?.headers)
   }
 );}
 
@@ -853,9 +843,7 @@ export const teamsOfTeamsUpdateRisk = async (id: string,
   return apiFetch<void>(getTeamsOfTeamsUpdateRiskUrl(id,riskId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateRiskRequest)
+    ...jsonRequestOptions('PUT', updateRiskRequest, options?.headers)
   }
 );}
 
@@ -902,9 +890,7 @@ export const teamsOfTeamsAddMember = async (id: string,
   return apiFetch<void>(getTeamsOfTeamsAddMemberUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(addTeamMemberRequest)
+    ...jsonRequestOptions('POST', addTeamMemberRequest, options?.headers)
   }
 );}
 
@@ -929,9 +915,7 @@ export const teamsOfTeamsUpdateMember = async (id: string,
   return apiFetch<void>(getTeamsOfTeamsUpdateMemberUrl(id,employeeId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateTeamMemberRequest)
+    ...jsonRequestOptions('PUT', updateTeamMemberRequest, options?.headers)
   }
 );}
 

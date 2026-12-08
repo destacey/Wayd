@@ -36,6 +36,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getVisionsGetVisionsUrl = (params?: VisionsGetVisionsParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -82,9 +88,7 @@ export const visionsCreate = async (createVisionRequest: CreateVisionRequest, op
   return apiFetch<ObjectIdAndKey>(getVisionsCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createVisionRequest)
+    ...jsonRequestOptions('POST', createVisionRequest, options?.headers)
   }
 );}
 
@@ -129,9 +133,7 @@ export const visionsUpdate = async (id: string,
   return apiFetch<void>(getVisionsUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateVisionRequest)
+    ...jsonRequestOptions('PUT', updateVisionRequest, options?.headers)
   }
 );}
 

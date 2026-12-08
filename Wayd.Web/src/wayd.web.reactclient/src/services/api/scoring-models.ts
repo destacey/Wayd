@@ -47,6 +47,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getScoringModelsGetScoringModelsUrl = (params?: ScoringModelsGetScoringModelsParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -94,9 +100,7 @@ export const scoringModelsCreate = async (createScoringModelRequest: CreateScori
   return apiFetch<string>(getScoringModelsCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createScoringModelRequest)
+    ...jsonRequestOptions('POST', createScoringModelRequest, options?.headers)
   }
 );}
 
@@ -174,9 +178,7 @@ export const scoringModelsUpdate = async (id: string,
   return apiFetch<void>(getScoringModelsUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateScoringModelRequest)
+    ...jsonRequestOptions('PUT', updateScoringModelRequest, options?.headers)
   }
 );}
 
@@ -267,9 +269,7 @@ export const scoringModelsEvaluate = async (id: string,
   return apiFetch<ScoringModelEvaluationDto>(getScoringModelsEvaluateUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(evaluateScoringModelRequest)
+    ...jsonRequestOptions('POST', evaluateScoringModelRequest, options?.headers)
   }
 );}
 
@@ -291,9 +291,7 @@ export const scoringModelsAddCriterion = async (id: string,
   return apiFetch<string>(getScoringModelsAddCriterionUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(scoringModelCriterionRequest)
+    ...jsonRequestOptions('POST', scoringModelCriterionRequest, options?.headers)
   }
 );}
 
@@ -317,9 +315,7 @@ export const scoringModelsUpdateCriterion = async (id: string,
   return apiFetch<void>(getScoringModelsUpdateCriterionUrl(id,criterionId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(scoringModelCriterionRequest)
+    ...jsonRequestOptions('PUT', scoringModelCriterionRequest, options?.headers)
   }
 );}
 
@@ -366,9 +362,7 @@ export const scoringModelsReorderCriteria = async (id: string,
   return apiFetch<void>(getScoringModelsReorderCriteriaUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reorderScoringModelCriteriaRequest)
+    ...jsonRequestOptions('POST', reorderScoringModelCriteriaRequest, options?.headers)
   }
 );}
 
@@ -390,9 +384,7 @@ export const scoringModelsAddScale = async (id: string,
   return apiFetch<string>(getScoringModelsAddScaleUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(scoringScaleRequest)
+    ...jsonRequestOptions('POST', scoringScaleRequest, options?.headers)
   }
 );}
 
@@ -416,9 +408,7 @@ export const scoringModelsUpdateScale = async (id: string,
   return apiFetch<void>(getScoringModelsUpdateScaleUrl(id,scaleId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(scoringScaleRequest)
+    ...jsonRequestOptions('PUT', scoringScaleRequest, options?.headers)
   }
 );}
 
@@ -465,9 +455,7 @@ export const scoringModelsReorderScales = async (id: string,
   return apiFetch<void>(getScoringModelsReorderScalesUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reorderScoringScalesRequest)
+    ...jsonRequestOptions('POST', reorderScoringScalesRequest, options?.headers)
   }
 );}
 
@@ -491,9 +479,7 @@ export const scoringModelsAddScaleLevel = async (id: string,
   return apiFetch<string>(getScoringModelsAddScaleLevelUrl(id,scaleId),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(scoringScaleLevelRequest)
+    ...jsonRequestOptions('POST', scoringScaleLevelRequest, options?.headers)
   }
 );}
 
@@ -519,9 +505,7 @@ export const scoringModelsUpdateScaleLevel = async (id: string,
   return apiFetch<void>(getScoringModelsUpdateScaleLevelUrl(id,scaleId,levelId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(scoringScaleLevelRequest)
+    ...jsonRequestOptions('PUT', scoringScaleLevelRequest, options?.headers)
   }
 );}
 
@@ -572,9 +556,7 @@ export const scoringModelsReorderScaleLevels = async (id: string,
   return apiFetch<void>(getScoringModelsReorderScaleLevelsUrl(id,scaleId),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reorderScoringScaleLevelsRequest)
+    ...jsonRequestOptions('POST', reorderScoringScaleLevelsRequest, options?.headers)
   }
 );}
 
@@ -596,9 +578,7 @@ export const scoringModelsAddOutput = async (id: string,
   return apiFetch<string>(getScoringModelsAddOutputUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(scoringModelOutputRequest)
+    ...jsonRequestOptions('POST', scoringModelOutputRequest, options?.headers)
   }
 );}
 
@@ -622,9 +602,7 @@ export const scoringModelsUpdateOutput = async (id: string,
   return apiFetch<void>(getScoringModelsUpdateOutputUrl(id,outputId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(scoringModelOutputRequest)
+    ...jsonRequestOptions('PUT', scoringModelOutputRequest, options?.headers)
   }
 );}
 
@@ -671,9 +649,7 @@ export const scoringModelsReorderOutputs = async (id: string,
   return apiFetch<void>(getScoringModelsReorderOutputsUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reorderScoringModelOutputsRequest)
+    ...jsonRequestOptions('POST', reorderScoringModelOutputsRequest, options?.headers)
   }
 );}
 

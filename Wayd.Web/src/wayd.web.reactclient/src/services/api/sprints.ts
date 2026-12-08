@@ -47,6 +47,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getSprintsGetSprintsUrl = (params?: SprintsGetSprintsParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -297,9 +303,7 @@ export const sprintsStart = async (id: string,
   return apiFetch<void>(getSprintsStartUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(startSprintRequest)
+    ...jsonRequestOptions('POST', startSprintRequest, options?.headers)
   }
 );}
 
@@ -322,9 +326,7 @@ export const sprintsComplete = async (id: string,
   return apiFetch<void>(getSprintsCompleteUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(completeSprintRequest)
+    ...jsonRequestOptions('POST', completeSprintRequest, options?.headers)
   }
 );}
 
@@ -371,9 +373,7 @@ export const sprintsSetTeamDaysOff = async (id: string,
   return apiFetch<void>(getSprintsSetTeamDaysOffUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setSprintTeamDaysOffRequest)
+    ...jsonRequestOptions('PUT', setSprintTeamDaysOffRequest, options?.headers)
   }
 );}
 
@@ -396,9 +396,7 @@ export const sprintsSetSprintType = async (id: string,
   return apiFetch<void>(getSprintsSetSprintTypeUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setSprintTypeRequest)
+    ...jsonRequestOptions('PUT', setSprintTypeRequest, options?.headers)
   }
 );}
 
@@ -420,9 +418,7 @@ export const sprintsCorrectActualDates = async (correctSprintActualDatesRequest:
   return apiFetch<void>(getSprintsCorrectActualDatesUrl(),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(correctSprintActualDatesRequest)
+    ...jsonRequestOptions('PUT', correctSprintActualDatesRequest, options?.headers)
   }
 );}
 

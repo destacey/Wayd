@@ -37,6 +37,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getAzureDevOpsConnectionsSyncOrganizationConfigurationUrl = (id: string,) => {
 
 
@@ -78,9 +84,7 @@ export const azureDevOpsConnectionsInitWorkspaceIntegration = async (id: string,
   return apiFetch<void>(getAzureDevOpsConnectionsInitWorkspaceIntegrationUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(initWorkspaceIntegrationRequest)
+    ...jsonRequestOptions('POST', initWorkspaceIntegrationRequest, options?.headers)
   }
 );}
 
@@ -181,9 +185,7 @@ export const azureDevOpsConnectionsSetWorkspaceSync = async (id: string,
   return apiFetch<void>(getAzureDevOpsConnectionsSetWorkspaceSyncUrl(id,workspaceExternalId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setAzureDevOpsWorkspaceSyncRequest)
+    ...jsonRequestOptions('PUT', setAzureDevOpsWorkspaceSyncRequest, options?.headers)
   }
 );}
 
@@ -237,9 +239,7 @@ export const azureDevOpsConnectionsMapConnectionTeams = async (id: string,
   return apiFetch<void>(getAzureDevOpsConnectionsMapConnectionTeamsUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(azdoConnectionTeamMappingsRequest)
+    ...jsonRequestOptions('POST', azdoConnectionTeamMappingsRequest, options?.headers)
   }
 );}
 
@@ -260,9 +260,7 @@ export const azureDevOpsConnectionsTestConfig = async (testAzureDevOpsConnection
   return apiFetch<void>(getAzureDevOpsConnectionsTestConfigUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(testAzureDevOpsConnectionRequest)
+    ...jsonRequestOptions('POST', testAzureDevOpsConnectionRequest, options?.headers)
   }
 );}
 

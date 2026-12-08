@@ -33,6 +33,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getProjectHealthChecksGetHealthChecksUrl = (id: string,) => {
 
 
@@ -74,9 +80,7 @@ export const projectHealthChecksCreateHealthCheck = async (id: string,
   return apiFetch<string>(getProjectHealthChecksCreateHealthCheckUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createProjectHealthCheckRequest)
+    ...jsonRequestOptions('POST', createProjectHealthCheckRequest, options?.headers)
   }
 );}
 
@@ -126,9 +130,7 @@ export const projectHealthChecksUpdateHealthCheck = async (id: string,
   return apiFetch<ProjectHealthCheckDetailsDto>(getProjectHealthChecksUpdateHealthCheckUrl(id,healthCheckId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateProjectHealthCheckRequest)
+    ...jsonRequestOptions('PUT', updateProjectHealthCheckRequest, options?.headers)
   }
 );}
 

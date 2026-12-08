@@ -35,6 +35,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getIntakeChannelsGetIntakeChannelsUrl = (params?: IntakeChannelsGetIntakeChannelsParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -83,9 +89,7 @@ export const intakeChannelsCreate = async (createIntakeChannelRequest: CreateInt
   return apiFetch<string>(getIntakeChannelsCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createIntakeChannelRequest)
+    ...jsonRequestOptions('POST', createIntakeChannelRequest, options?.headers)
   }
 );}
 
@@ -108,9 +112,7 @@ export const intakeChannelsUpdate = async (id: string,
   return apiFetch<void>(getIntakeChannelsUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateIntakeChannelRequest)
+    ...jsonRequestOptions('PUT', updateIntakeChannelRequest, options?.headers)
   }
 );}
 
@@ -180,9 +182,7 @@ export const intakeChannelsReorder = async (reorderIntakeChannelsRequest: Reorde
   return apiFetch<void>(getIntakeChannelsReorderUrl(),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reorderIntakeChannelsRequest)
+    ...jsonRequestOptions('PUT', reorderIntakeChannelsRequest, options?.headers)
   }
 );}
 

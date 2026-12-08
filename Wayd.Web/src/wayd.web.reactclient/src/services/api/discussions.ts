@@ -38,6 +38,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getDiscussionsGetDiscussionUrl = (channelType: string,
     ownerId: string,) => {
 
@@ -119,9 +125,7 @@ export const discussionsPostMessage = async (channelType: string,
   return apiFetch<string>(getDiscussionsPostMessageUrl(channelType,ownerId),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(postDiscussionMessageRequest)
+    ...jsonRequestOptions('POST', postDiscussionMessageRequest, options?.headers)
   }
 );}
 
@@ -176,9 +180,7 @@ export const discussionsEditMessage = async (channelType: string,
   return apiFetch<void>(getDiscussionsEditMessageUrl(channelType,ownerId,messageId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(editDiscussionMessageRequest)
+    ...jsonRequestOptions('PUT', editDiscussionMessageRequest, options?.headers)
   }
 );}
 
@@ -261,9 +263,7 @@ export const discussionsReply = async (channelType: string,
   return apiFetch<string>(getDiscussionsReplyUrl(channelType,ownerId,messageId),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(replyToDiscussionMessageRequest)
+    ...jsonRequestOptions('POST', replyToDiscussionMessageRequest, options?.headers)
   }
 );}
 

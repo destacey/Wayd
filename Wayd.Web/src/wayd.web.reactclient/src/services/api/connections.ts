@@ -49,6 +49,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getConnectionsGetConnectionsUrl = (params?: ConnectionsGetConnectionsParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -96,9 +102,7 @@ export const connectionsCreateConnection = async (createConnectionRequest: Creat
   return apiFetch<string>(getConnectionsCreateConnectionUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createConnectionRequest)
+    ...jsonRequestOptions('POST', createConnectionRequest, options?.headers)
   }
 );}
 
@@ -168,9 +172,7 @@ export const connectionsUpdateConnection = async (id: string,
   return apiFetch<void>(getConnectionsUpdateConnectionUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateConnectionRequest)
+    ...jsonRequestOptions('PUT', updateConnectionRequest, options?.headers)
   }
 );}
 
@@ -250,9 +252,7 @@ export const connectionsUpdateConnectionIdentity = async (id: string,
   return apiFetch<void>(getConnectionsUpdateConnectionIdentityUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateConnectionIdentityMappingRequest)
+    ...jsonRequestOptions('POST', updateConnectionIdentityMappingRequest, options?.headers)
   }
 );}
 
@@ -274,9 +274,7 @@ export const connectionsVerifyTeamsCommunicationConnection = async (verifyTeamsC
   return apiFetch<void>(getConnectionsVerifyTeamsCommunicationConnectionUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(verifyTeamsConnectionRequest)
+    ...jsonRequestOptions('POST', verifyTeamsConnectionRequest, options?.headers)
   }
 );}
 

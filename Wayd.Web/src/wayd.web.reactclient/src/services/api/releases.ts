@@ -50,6 +50,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getReleasesGetReleasesUrl = (params?: ReleasesGetReleasesParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -106,9 +112,7 @@ export const releasesPlan = async (planReleaseRequest: PlanReleaseRequest, optio
   return apiFetch<ObjectIdAndKey>(getReleasesPlanUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(planReleaseRequest)
+    ...jsonRequestOptions('POST', planReleaseRequest, options?.headers)
   }
 );}
 
@@ -297,9 +301,7 @@ export const releasesUpdate = async (id: string,
   return apiFetch<void>(getReleasesUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateReleaseRequest)
+    ...jsonRequestOptions('PUT', updateReleaseRequest, options?.headers)
   }
 );}
 
@@ -352,9 +354,7 @@ export const releasesSetContents = async (id: string,
   return apiFetch<void>(getReleasesSetContentsUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setReleaseContentsRequest)
+    ...jsonRequestOptions('PUT', setReleaseContentsRequest, options?.headers)
   }
 );}
 
@@ -402,9 +402,7 @@ export const releasesMoveTargetDate = async (id: string,
   return apiFetch<void>(getReleasesMoveTargetDateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(moveReleaseTargetDateRequest)
+    ...jsonRequestOptions('PUT', moveReleaseTargetDateRequest, options?.headers)
   }
 );}
 
@@ -427,9 +425,7 @@ export const releasesCorrectDates = async (id: string,
   return apiFetch<void>(getReleasesCorrectDatesUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(correctReleaseDatesRequest)
+    ...jsonRequestOptions('PUT', correctReleaseDatesRequest, options?.headers)
   }
 );}
 
@@ -452,9 +448,7 @@ export const releasesMarkReleased = async (id: string,
   return apiFetch<void>(getReleasesMarkReleasedUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(markReleaseReleasedRequest)
+    ...jsonRequestOptions('POST', markReleaseReleasedRequest, options?.headers)
   }
 );}
 
@@ -477,9 +471,7 @@ export const releasesWithdraw = async (id: string,
   return apiFetch<void>(getReleasesWithdrawUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(withdrawReleaseRequest)
+    ...jsonRequestOptions('POST', withdrawReleaseRequest, options?.headers)
   }
 );}
 
@@ -502,9 +494,7 @@ export const releasesRevert = async (id: string,
   return apiFetch<void>(getReleasesRevertUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(revertReleaseRequest)
+    ...jsonRequestOptions('POST', revertReleaseRequest, options?.headers)
   }
 );}
 

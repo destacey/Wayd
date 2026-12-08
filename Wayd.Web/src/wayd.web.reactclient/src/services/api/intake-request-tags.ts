@@ -34,6 +34,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getIntakeRequestTagsSearchUrl = (params?: IntakeRequestTagsSearchParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -85,9 +91,7 @@ export const intakeRequestTagsUpdateFreeTag = async (id: string,
   return apiFetch<void>(getIntakeRequestTagsUpdateFreeTagUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateFreeIntakeRequestTagRequest)
+    ...jsonRequestOptions('PUT', updateFreeIntakeRequestTagRequest, options?.headers)
   }
 );}
 
@@ -136,9 +140,7 @@ export const intakeRequestTagsMerge = async (id: string,
   return apiFetch<void>(getIntakeRequestTagsMergeUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(mergeIntakeRequestTagRequest)
+    ...jsonRequestOptions('POST', mergeIntakeRequestTagRequest, options?.headers)
   }
 );}
 

@@ -38,6 +38,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getProfileGetUrl = () => {
 
 
@@ -78,9 +84,7 @@ export const profileUpdate = async (updateProfileRequest: UpdateProfileRequest, 
   return apiFetch<void>(getProfileUpdateUrl(),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateProfileRequest)
+    ...jsonRequestOptions('PUT', updateProfileRequest, options?.headers)
   }
 );}
 
@@ -102,9 +106,7 @@ export const profileChangePassword = async (changePasswordRequest: ChangePasswor
   return apiFetch<void>(getProfileChangePasswordUrl(),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(changePasswordRequest)
+    ...jsonRequestOptions('PUT', changePasswordRequest, options?.headers)
   }
 );}
 
@@ -172,9 +174,7 @@ export const profileUpdatePreferences = async (userPreferencesDto: UserPreferenc
   return apiFetch<void>(getProfileUpdatePreferencesUrl(),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(userPreferencesDto)
+    ...jsonRequestOptions('PUT', userPreferencesDto, options?.headers)
   }
 );}
 
@@ -218,9 +218,7 @@ export const profileUpdateThemeConfig = async (userThemeConfigDto?: UserThemeCon
   return apiFetch<void>(getProfileUpdateThemeConfigUrl(),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(userThemeConfigDto)
+    ...jsonRequestOptions('PUT', userThemeConfigDto, options?.headers)
   }
 );}
 
@@ -266,9 +264,7 @@ export const profileUpdateHomeLayout = async (updateHomeLayoutRequest: UpdateHom
   return apiFetch<void>(getProfileUpdateHomeLayoutUrl(),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateHomeLayoutRequest)
+    ...jsonRequestOptions('PUT', updateHomeLayoutRequest, options?.headers)
   }
 );}
 

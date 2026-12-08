@@ -36,6 +36,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getIncidentSeveritySetsGetSetsUrl = (params?: IncidentSeveritySetsGetSetsParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -84,9 +90,7 @@ export const incidentSeveritySetsCreate = async (createIncidentSeveritySetReques
   return apiFetch<string>(getIncidentSeveritySetsCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createIncidentSeveritySetRequest)
+    ...jsonRequestOptions('POST', createIncidentSeveritySetRequest, options?.headers)
   }
 );}
 
@@ -132,9 +136,7 @@ export const incidentSeveritySetsUpdate = async (id: string,
   return apiFetch<void>(getIncidentSeveritySetsUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateIncidentSeveritySetRequest)
+    ...jsonRequestOptions('PUT', updateIncidentSeveritySetRequest, options?.headers)
   }
 );}
 
@@ -181,9 +183,7 @@ export const incidentSeveritySetsSetActiveStatus = async (id: string,
   return apiFetch<void>(getIncidentSeveritySetsSetActiveStatusUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setIncidentSeveritySetActiveStatusRequest)
+    ...jsonRequestOptions('PUT', setIncidentSeveritySetActiveStatusRequest, options?.headers)
   }
 );}
 
@@ -205,9 +205,7 @@ export const incidentSeveritySetsSelectSet = async (selectIncidentSeveritySetReq
   return apiFetch<void>(getIncidentSeveritySetsSelectSetUrl(),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(selectIncidentSeveritySetRequest)
+    ...jsonRequestOptions('PUT', selectIncidentSeveritySetRequest, options?.headers)
   }
 );}
 

@@ -44,6 +44,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getUsersCreateUserUrl = () => {
 
 
@@ -60,9 +66,7 @@ export const usersCreateUser = async (createUserRequest: CreateUserRequest, opti
   return apiFetch<string>(getUsersCreateUserUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createUserRequest)
+    ...jsonRequestOptions('POST', createUserRequest, options?.headers)
   }
 );}
 
@@ -153,9 +157,7 @@ export const usersUpdateUser = async (id: string,
   return apiFetch<void>(getUsersUpdateUserUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateUserRequest)
+    ...jsonRequestOptions('PUT', updateUserRequest, options?.headers)
   }
 );}
 
@@ -241,9 +243,7 @@ export const usersManageUserRoles = async (id: string,
   return apiFetch<void>(getUsersManageUserRolesUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(assignUserRolesRequest)
+    ...jsonRequestOptions('POST', assignUserRolesRequest, options?.headers)
   }
 );}
 
@@ -264,9 +264,7 @@ export const usersManageRoleUsers = async (manageRoleUsersRequest: ManageRoleUse
   return apiFetch<void>(getUsersManageRoleUsersUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(manageRoleUsersRequest)
+    ...jsonRequestOptions('POST', manageRoleUsersRequest, options?.headers)
   }
 );}
 
@@ -288,9 +286,7 @@ export const usersResetPassword = async (id: string,
   return apiFetch<void>(getUsersResetPasswordUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(resetPasswordRequest)
+    ...jsonRequestOptions('PUT', resetPasswordRequest, options?.headers)
   }
 );}
 
@@ -404,9 +400,7 @@ export const usersStageSignInTenant = async (id: string,
   return apiFetch<void>(getUsersStageSignInTenantUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(stageSignInTenantRequest)
+    ...jsonRequestOptions('PUT', stageSignInTenantRequest, options?.headers)
   }
 );}
 
@@ -428,9 +422,7 @@ export const usersConvertToLocalAccount = async (id: string,
   return apiFetch<void>(getUsersConvertToLocalAccountUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(convertToLocalAccountRequest)
+    ...jsonRequestOptions('POST', convertToLocalAccountRequest, options?.headers)
   }
 );}
 
@@ -452,9 +444,7 @@ export const usersStageProviderMigration = async (id: string,
   return apiFetch<void>(getUsersStageProviderMigrationUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(stageProviderMigrationRequest)
+    ...jsonRequestOptions('PUT', stageProviderMigrationRequest, options?.headers)
   }
 );}
 

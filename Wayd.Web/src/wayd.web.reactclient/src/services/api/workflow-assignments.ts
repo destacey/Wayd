@@ -38,6 +38,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getWorkflowAssignmentsGetWorkflowAssignmentsUrl = (params?: WorkflowAssignmentsGetWorkflowAssignmentsParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -117,9 +123,7 @@ export const workflowAssignmentsReassign = async (id: string,
   return apiFetch<number>(getWorkflowAssignmentsReassignUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reassignWorkflowRequest)
+    ...jsonRequestOptions('POST', reassignWorkflowRequest, options?.headers)
   }
 );}
 
@@ -141,9 +145,7 @@ export const workflowAssignmentsAssignScheme = async (id: string,
   return apiFetch<number>(getWorkflowAssignmentsAssignSchemeUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(assignWorkflowSchemeRequest)
+    ...jsonRequestOptions('POST', assignWorkflowSchemeRequest, options?.headers)
   }
 );}
 

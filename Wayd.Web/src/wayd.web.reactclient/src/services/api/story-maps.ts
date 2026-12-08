@@ -75,6 +75,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getStoryMapsGetListUrl = (params?: StoryMapsGetListParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -123,9 +129,7 @@ export const storyMapsCreate = async (createStoryMapRequest: CreateStoryMapReque
   return apiFetch<ObjectIdAndKey>(getStoryMapsCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createStoryMapRequest)
+    ...jsonRequestOptions('POST', createStoryMapRequest, options?.headers)
   }
 );}
 
@@ -198,9 +202,7 @@ export const storyMapsUpdate = async (id: string,
   return apiFetch<void>(getStoryMapsUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateStoryMapRequest)
+    ...jsonRequestOptions('PUT', updateStoryMapRequest, options?.headers)
   }
 );}
 
@@ -247,9 +249,7 @@ export const storyMapsSetOwners = async (id: string,
   return apiFetch<void>(getStoryMapsSetOwnersUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setStoryMapOwnersRequest)
+    ...jsonRequestOptions('PUT', setStoryMapOwnersRequest, options?.headers)
   }
 );}
 
@@ -272,9 +272,7 @@ export const storyMapsSetEditors = async (id: string,
   return apiFetch<void>(getStoryMapsSetEditorsUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setStoryMapEditorsRequest)
+    ...jsonRequestOptions('PUT', setStoryMapEditorsRequest, options?.headers)
   }
 );}
 
@@ -297,9 +295,7 @@ export const storyMapsSetVisibility = async (id: string,
   return apiFetch<void>(getStoryMapsSetVisibilityUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setStoryMapVisibilityRequest)
+    ...jsonRequestOptions('PUT', setStoryMapVisibilityRequest, options?.headers)
   }
 );}
 
@@ -322,9 +318,7 @@ export const storyMapsSetEditAccess = async (id: string,
   return apiFetch<void>(getStoryMapsSetEditAccessUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setStoryMapEditAccessRequest)
+    ...jsonRequestOptions('PUT', setStoryMapEditAccessRequest, options?.headers)
   }
 );}
 
@@ -371,9 +365,7 @@ export const storyMapsAddGoal = async (storyMapId: string,
   return apiFetch<StoryMapGoalDto>(getStoryMapsAddGoalUrl(storyMapId),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(addGoalRequest)
+    ...jsonRequestOptions('POST', addGoalRequest, options?.headers)
   }
 );}
 
@@ -397,9 +389,7 @@ export const storyMapsRenameGoal = async (storyMapId: string,
   return apiFetch<void>(getStoryMapsRenameGoalUrl(storyMapId,goalId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(renameGoalRequest)
+    ...jsonRequestOptions('PUT', renameGoalRequest, options?.headers)
   }
 );}
 
@@ -448,9 +438,7 @@ export const storyMapsReorderGoal = async (storyMapId: string,
   return apiFetch<void>(getStoryMapsReorderGoalUrl(storyMapId,goalId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reorderGoalRequest)
+    ...jsonRequestOptions('PUT', reorderGoalRequest, options?.headers)
   }
 );}
 
@@ -472,9 +460,7 @@ export const storyMapsAddStep = async (storyMapId: string,
   return apiFetch<StoryMapStepDto>(getStoryMapsAddStepUrl(storyMapId),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(addStepRequest)
+    ...jsonRequestOptions('POST', addStepRequest, options?.headers)
   }
 );}
 
@@ -498,9 +484,7 @@ export const storyMapsRenameStep = async (storyMapId: string,
   return apiFetch<void>(getStoryMapsRenameStepUrl(storyMapId,stepId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(renameStepRequest)
+    ...jsonRequestOptions('PUT', renameStepRequest, options?.headers)
   }
 );}
 
@@ -549,9 +533,7 @@ export const storyMapsReorderStep = async (storyMapId: string,
   return apiFetch<void>(getStoryMapsReorderStepUrl(storyMapId,stepId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reorderStepRequest)
+    ...jsonRequestOptions('PUT', reorderStepRequest, options?.headers)
   }
 );}
 
@@ -575,9 +557,7 @@ export const storyMapsMoveStep = async (storyMapId: string,
   return apiFetch<void>(getStoryMapsMoveStepUrl(storyMapId,stepId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(moveStepRequest)
+    ...jsonRequestOptions('PUT', moveStepRequest, options?.headers)
   }
 );}
 
@@ -600,9 +580,7 @@ export const storyMapsAddTask = async (storyMapId: string,
   return apiFetch<StoryMapTaskDto>(getStoryMapsAddTaskUrl(storyMapId),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(addTaskRequest)
+    ...jsonRequestOptions('POST', addTaskRequest, options?.headers)
   }
 );}
 
@@ -626,9 +604,7 @@ export const storyMapsUpdateTask = async (storyMapId: string,
   return apiFetch<void>(getStoryMapsUpdateTaskUrl(storyMapId,taskId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateTaskRequest)
+    ...jsonRequestOptions('PUT', updateTaskRequest, options?.headers)
   }
 );}
 
@@ -678,9 +654,7 @@ export const storyMapsRenameTask = async (storyMapId: string,
   return apiFetch<void>(getStoryMapsRenameTaskUrl(storyMapId,taskId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(renameTaskRequest)
+    ...jsonRequestOptions('PUT', renameTaskRequest, options?.headers)
   }
 );}
 
@@ -705,9 +679,7 @@ export const storyMapsSetTaskDescription = async (storyMapId: string,
   return apiFetch<void>(getStoryMapsSetTaskDescriptionUrl(storyMapId,taskId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setTaskDescriptionRequest)
+    ...jsonRequestOptions('PUT', setTaskDescriptionRequest, options?.headers)
   }
 );}
 
@@ -731,9 +703,7 @@ export const storyMapsMoveTask = async (storyMapId: string,
   return apiFetch<void>(getStoryMapsMoveTaskUrl(storyMapId,taskId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(moveTaskRequest)
+    ...jsonRequestOptions('PUT', moveTaskRequest, options?.headers)
   }
 );}
 
@@ -758,9 +728,7 @@ export const storyMapsSetTaskPersonas = async (storyMapId: string,
   return apiFetch<void>(getStoryMapsSetTaskPersonasUrl(storyMapId,taskId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setTaskPersonasRequest)
+    ...jsonRequestOptions('PUT', setTaskPersonasRequest, options?.headers)
   }
 );}
 
@@ -812,9 +780,7 @@ export const storyMapsAddChecklistItem = async (storyMapId: string,
   return apiFetch<StoryMapTaskDto>(getStoryMapsAddChecklistItemUrl(storyMapId,taskId),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(addChecklistItemRequest)
+    ...jsonRequestOptions('POST', addChecklistItemRequest, options?.headers)
   }
 );}
 
@@ -840,9 +806,7 @@ export const storyMapsRenameChecklistItem = async (storyMapId: string,
   return apiFetch<void>(getStoryMapsRenameChecklistItemUrl(storyMapId,taskId,itemId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(renameChecklistItemRequest)
+    ...jsonRequestOptions('PUT', renameChecklistItemRequest, options?.headers)
   }
 );}
 
@@ -895,9 +859,7 @@ export const storyMapsSetChecklistItemChecked = async (storyMapId: string,
   return apiFetch<void>(getStoryMapsSetChecklistItemCheckedUrl(storyMapId,taskId,itemId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setChecklistItemCheckedRequest)
+    ...jsonRequestOptions('PUT', setChecklistItemCheckedRequest, options?.headers)
   }
 );}
 
@@ -949,9 +911,7 @@ export const storyMapsLinkWorkItem = async (storyMapId: string,
   return apiFetch<void>(getStoryMapsLinkWorkItemUrl(storyMapId,taskId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(linkWorkItemRequest)
+    ...jsonRequestOptions('PUT', linkWorkItemRequest, options?.headers)
   }
 );}
 
@@ -998,9 +958,7 @@ export const storyMapsAddSwimLane = async (storyMapId: string,
   return apiFetch<StoryMapSwimLaneDto>(getStoryMapsAddSwimLaneUrl(storyMapId),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(addSwimLaneRequest)
+    ...jsonRequestOptions('POST', addSwimLaneRequest, options?.headers)
   }
 );}
 
@@ -1024,9 +982,7 @@ export const storyMapsRenameSwimLane = async (storyMapId: string,
   return apiFetch<void>(getStoryMapsRenameSwimLaneUrl(storyMapId,swimLaneId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(renameSwimLaneRequest)
+    ...jsonRequestOptions('PUT', renameSwimLaneRequest, options?.headers)
   }
 );}
 
@@ -1077,9 +1033,7 @@ export const storyMapsSetSwimLaneDates = async (storyMapId: string,
   return apiFetch<void>(getStoryMapsSetSwimLaneDatesUrl(storyMapId,swimLaneId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setSwimLaneDatesRequest)
+    ...jsonRequestOptions('PUT', setSwimLaneDatesRequest, options?.headers)
   }
 );}
 
@@ -1103,9 +1057,7 @@ export const storyMapsReorderSwimLane = async (storyMapId: string,
   return apiFetch<void>(getStoryMapsReorderSwimLaneUrl(storyMapId,swimLaneId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reorderSwimLaneRequest)
+    ...jsonRequestOptions('PUT', reorderSwimLaneRequest, options?.headers)
   }
 );}
 
@@ -1127,9 +1079,7 @@ export const storyMapsAddPersona = async (storyMapId: string,
   return apiFetch<StoryMapPersonaDto>(getStoryMapsAddPersonaUrl(storyMapId),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(addPersonaRequest)
+    ...jsonRequestOptions('POST', addPersonaRequest, options?.headers)
   }
 );}
 
@@ -1153,9 +1103,7 @@ export const storyMapsUpdatePersona = async (storyMapId: string,
   return apiFetch<void>(getStoryMapsUpdatePersonaUrl(storyMapId,personaId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updatePersonaRequest)
+    ...jsonRequestOptions('PUT', updatePersonaRequest, options?.headers)
   }
 );}
 
@@ -1205,9 +1153,7 @@ export const storyMapsReorderPersona = async (storyMapId: string,
   return apiFetch<void>(getStoryMapsReorderPersonaUrl(storyMapId,personaId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reorderPersonaRequest)
+    ...jsonRequestOptions('PUT', reorderPersonaRequest, options?.headers)
   }
 );}
 
@@ -1232,9 +1178,7 @@ export const storyMapsSetGoalPersonas = async (storyMapId: string,
   return apiFetch<void>(getStoryMapsSetGoalPersonasUrl(storyMapId,goalId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setGoalPersonasRequest)
+    ...jsonRequestOptions('PUT', setGoalPersonasRequest, options?.headers)
   }
 );}
 
@@ -1286,9 +1230,7 @@ export const storyMapsSetStepPersonas = async (storyMapId: string,
   return apiFetch<void>(getStoryMapsSetStepPersonasUrl(storyMapId,stepId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setStepPersonasRequest)
+    ...jsonRequestOptions('PUT', setStepPersonasRequest, options?.headers)
   }
 );}
 

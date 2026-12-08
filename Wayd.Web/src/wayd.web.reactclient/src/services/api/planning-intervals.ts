@@ -80,6 +80,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getPlanningIntervalsGetListUrl = () => {
 
 
@@ -120,9 +126,7 @@ export const planningIntervalsCreate = async (createPlanningIntervalRequest: Cre
   return apiFetch<ObjectIdAndKey>(getPlanningIntervalsCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createPlanningIntervalRequest)
+    ...jsonRequestOptions('POST', createPlanningIntervalRequest, options?.headers)
   }
 );}
 
@@ -281,9 +285,7 @@ export const planningIntervalsUpdate = async (id: string,
   return apiFetch<void>(getPlanningIntervalsUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updatePlanningIntervalRequest)
+    ...jsonRequestOptions('PUT', updatePlanningIntervalRequest, options?.headers)
   }
 );}
 
@@ -354,9 +356,7 @@ export const planningIntervalsManageDates = async (id: string,
   return apiFetch<void>(getPlanningIntervalsManageDatesUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(managePlanningIntervalDatesRequest)
+    ...jsonRequestOptions('POST', managePlanningIntervalDatesRequest, options?.headers)
   }
 );}
 
@@ -379,9 +379,7 @@ export const planningIntervalsManageTeams = async (id: string,
   return apiFetch<void>(getPlanningIntervalsManageTeamsUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(managePlanningIntervalTeamsRequest)
+    ...jsonRequestOptions('POST', managePlanningIntervalTeamsRequest, options?.headers)
   }
 );}
 
@@ -534,9 +532,7 @@ export const planningIntervalsMapTeamSprints = async (id: string,
   return apiFetch<void>(getPlanningIntervalsMapTeamSprintsUrl(id,teamId),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(mapPlanningIntervalSprintsRequest)
+    ...jsonRequestOptions('POST', mapPlanningIntervalSprintsRequest, options?.headers)
   }
 );}
 
@@ -775,9 +771,7 @@ export const planningIntervalsCreateObjective = async (id: string,
   return apiFetch<ObjectIdAndKey>(getPlanningIntervalsCreateObjectiveUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createPlanningIntervalObjectiveRequest)
+    ...jsonRequestOptions('POST', createPlanningIntervalObjectiveRequest, options?.headers)
   }
 );}
 
@@ -802,9 +796,7 @@ export const planningIntervalsUpdateObjective = async (id: string,
   return apiFetch<void>(getPlanningIntervalsUpdateObjectiveUrl(id,objectiveId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updatePlanningIntervalObjectiveRequest)
+    ...jsonRequestOptions('PUT', updatePlanningIntervalObjectiveRequest, options?.headers)
   }
 );}
 
@@ -853,9 +845,7 @@ export const planningIntervalsUpdateObjectivesOrder = async (id: string,
   return apiFetch<void>(getPlanningIntervalsUpdateObjectivesOrderUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updatePlanningIntervalObjectivesOrderRequest)
+    ...jsonRequestOptions('PUT', updatePlanningIntervalObjectivesOrderRequest, options?.headers)
   }
 );}
 
@@ -998,9 +988,7 @@ export const planningIntervalsManageObjectiveWorkItems = async (id: string,
   return apiFetch<void>(getPlanningIntervalsManageObjectiveWorkItemsUrl(id,objectiveId),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(managePlanningIntervalObjectiveWorkItemsRequest)
+    ...jsonRequestOptions('POST', managePlanningIntervalObjectiveWorkItemsRequest, options?.headers)
   }
 );}
 
@@ -1142,9 +1130,7 @@ export const planningIntervalsCreateObjectiveHealthCheck = async (id: string,
   return apiFetch<string>(getPlanningIntervalsCreateObjectiveHealthCheckUrl(id,objectiveId),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createPlanningIntervalObjectiveHealthCheckRequest)
+    ...jsonRequestOptions('POST', createPlanningIntervalObjectiveHealthCheckRequest, options?.headers)
   }
 );}
 
@@ -1198,9 +1184,7 @@ export const planningIntervalsUpdateObjectiveHealthCheck = async (id: string,
   return apiFetch<PlanningIntervalObjectiveHealthCheckDetailsDto>(getPlanningIntervalsUpdateObjectiveHealthCheckUrl(id,objectiveId,healthCheckId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updatePlanningIntervalObjectiveHealthCheckRequest)
+    ...jsonRequestOptions('PUT', updatePlanningIntervalObjectiveHealthCheckRequest, options?.headers)
   }
 );}
 

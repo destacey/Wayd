@@ -77,6 +77,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getProjectsGetProjectsUrl = (params?: ProjectsGetProjectsParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -133,9 +139,7 @@ export const projectsCreate = async (createProjectRequest: CreateProjectRequest,
   return apiFetch<ObjectIdAndKey>(getProjectsCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createProjectRequest)
+    ...jsonRequestOptions('POST', createProjectRequest, options?.headers)
   }
 );}
 
@@ -513,9 +517,7 @@ export const projectsUpdate = async (id: string,
   return apiFetch<void>(getProjectsUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateProjectRequest)
+    ...jsonRequestOptions('PUT', updateProjectRequest, options?.headers)
   }
 );}
 
@@ -620,9 +622,7 @@ export const projectsChangeProgram = async (id: string,
   return apiFetch<void>(getProjectsChangeProgramUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(changeProjectProgramRequest)
+    ...jsonRequestOptions('PUT', changeProjectProgramRequest, options?.headers)
   }
 );}
 
@@ -645,9 +645,7 @@ export const projectsChangeKey = async (id: string,
   return apiFetch<void>(getProjectsChangeKeyUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(changeProjectKeyRequest)
+    ...jsonRequestOptions('PUT', changeProjectKeyRequest, options?.headers)
   }
 );}
 
@@ -766,9 +764,7 @@ export const projectsRevertStatus = async (id: string,
   return apiFetch<void>(getProjectsRevertStatusUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(revertProjectStatusRequest)
+    ...jsonRequestOptions('POST', revertProjectStatusRequest, options?.headers)
   }
 );}
 
@@ -860,9 +856,7 @@ export const projectsAddWorkItems = async (id: string,
   return apiFetch<void>(getProjectsAddWorkItemsUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(projectWorkItemsRequest)
+    ...jsonRequestOptions('POST', projectWorkItemsRequest, options?.headers)
   }
 );}
 
@@ -885,9 +879,7 @@ export const projectsRemoveWorkItems = async (id: string,
   return apiFetch<void>(getProjectsRemoveWorkItemsUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(projectWorkItemsRequest)
+    ...jsonRequestOptions('POST', projectWorkItemsRequest, options?.headers)
   }
 );}
 
@@ -943,9 +935,7 @@ export const projectsAssignLifecycle = async (id: string,
   return apiFetch<void>(getProjectsAssignLifecycleUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(assignProjectLifecycleRequest)
+    ...jsonRequestOptions('POST', assignProjectLifecycleRequest, options?.headers)
   }
 );}
 
@@ -968,9 +958,7 @@ export const projectsChangeProjectLifecycle = async (id: string,
   return apiFetch<void>(getProjectsChangeProjectLifecycleUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(changeProjectLifecycleRequest)
+    ...jsonRequestOptions('POST', changeProjectLifecycleRequest, options?.headers)
   }
 );}
 
@@ -1139,9 +1127,7 @@ export const projectsUpdateProjectStage = async (id: string,
   return apiFetch<void>(getProjectsUpdateProjectStageUrl(id,stageId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateProjectStageRequest)
+    ...jsonRequestOptions('PUT', updateProjectStageRequest, options?.headers)
   }
 );}
 

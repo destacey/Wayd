@@ -45,6 +45,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getProgramsGetProgramsUrl = (params?: ProgramsGetProgramsParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -101,9 +107,7 @@ export const programsCreate = async (createProgramRequest: CreateProgramRequest,
   return apiFetch<ObjectIdAndKey>(getProgramsCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createProgramRequest)
+    ...jsonRequestOptions('POST', createProgramRequest, options?.headers)
   }
 );}
 
@@ -215,9 +219,7 @@ export const programsUpdate = async (id: string,
   return apiFetch<void>(getProgramsUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateProgramRequest)
+    ...jsonRequestOptions('PUT', updateProgramRequest, options?.headers)
   }
 );}
 

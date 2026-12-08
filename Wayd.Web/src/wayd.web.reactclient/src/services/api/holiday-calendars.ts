@@ -38,6 +38,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getHolidayCalendarsGetListUrl = () => {
 
 
@@ -79,9 +85,7 @@ export const holidayCalendarsCreate = async (createHolidayCalendarRequest: Creat
   return apiFetch<ObjectIdAndKey>(getHolidayCalendarsCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createHolidayCalendarRequest)
+    ...jsonRequestOptions('POST', createHolidayCalendarRequest, options?.headers)
   }
 );}
 
@@ -161,9 +165,7 @@ export const holidayCalendarsUpdate = async (id: string,
   return apiFetch<void>(getHolidayCalendarsUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateHolidayCalendarRequest)
+    ...jsonRequestOptions('PUT', updateHolidayCalendarRequest, options?.headers)
   }
 );}
 
@@ -210,9 +212,7 @@ export const holidayCalendarsAddHoliday = async (id: string,
   return apiFetch<string>(getHolidayCalendarsAddHolidayUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(holidayRequest)
+    ...jsonRequestOptions('POST', holidayRequest, options?.headers)
   }
 );}
 
@@ -237,9 +237,7 @@ export const holidayCalendarsChangeHoliday = async (id: string,
   return apiFetch<void>(getHolidayCalendarsChangeHolidayUrl(id,holidayId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(holidayRequest)
+    ...jsonRequestOptions('PUT', holidayRequest, options?.headers)
   }
 );}
 

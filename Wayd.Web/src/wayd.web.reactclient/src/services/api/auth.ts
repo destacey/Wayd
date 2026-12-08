@@ -40,6 +40,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getAuthLoginUrl = () => {
 
 
@@ -56,9 +62,7 @@ export const authLogin = async (loginCommand: LoginCommand, options?: Parameters
   return anonymousApiFetch<TokenResponse>(getAuthLoginUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(loginCommand)
+    ...jsonRequestOptions('POST', loginCommand, options?.headers)
   }
 );}
 
@@ -79,9 +83,7 @@ export const authRefreshToken = async (refreshTokenCommand: RefreshTokenCommand,
   return anonymousApiFetch<TokenResponse>(getAuthRefreshTokenUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(refreshTokenCommand)
+    ...jsonRequestOptions('POST', refreshTokenCommand, options?.headers)
   }
 );}
 
@@ -102,9 +104,7 @@ export const authLogout = async (logoutRequest?: LogoutRequest, options?: Parame
   return logoutApiFetch<void>(getAuthLogoutUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(logoutRequest)
+    ...jsonRequestOptions('POST', logoutRequest, options?.headers)
   }
 );}
 
@@ -148,9 +148,7 @@ export const authGetSessions = async (logoutRequest?: LogoutRequest, options?: P
   return apiFetch<UserSessionResponse[]>(getAuthGetSessionsUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(logoutRequest)
+    ...jsonRequestOptions('POST', logoutRequest, options?.headers)
   }
 );}
 
@@ -194,9 +192,7 @@ export const authExchange = async (exchangeTokenCommand: ExchangeTokenCommand, o
   return anonymousApiFetch<TokenResponse>(getAuthExchangeUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(exchangeTokenCommand)
+    ...jsonRequestOptions('POST', exchangeTokenCommand, options?.headers)
   }
 );}
 
@@ -240,9 +236,7 @@ export const authSetup = async (setupRequest: SetupRequest, options?: Parameters
   return anonymousApiFetch<TokenResponse>(getAuthSetupUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setupRequest)
+    ...jsonRequestOptions('POST', setupRequest, options?.headers)
   }
 );}
 

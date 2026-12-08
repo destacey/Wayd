@@ -34,6 +34,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getTeamMemberRolesGetListUrl = (params?: TeamMemberRolesGetListParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -82,9 +88,7 @@ export const teamMemberRolesCreate = async (createTeamMemberRoleRequest: CreateT
   return apiFetch<string>(getTeamMemberRolesCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createTeamMemberRoleRequest)
+    ...jsonRequestOptions('POST', createTeamMemberRoleRequest, options?.headers)
   }
 );}
 
@@ -131,9 +135,7 @@ export const teamMemberRolesUpdate = async (id: string,
   return apiFetch<void>(getTeamMemberRolesUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateTeamMemberRoleRequest)
+    ...jsonRequestOptions('PUT', updateTeamMemberRoleRequest, options?.headers)
   }
 );}
 

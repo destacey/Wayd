@@ -46,6 +46,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getSystemSettingsGetGeneralSettingsUrl = () => {
 
 
@@ -85,9 +91,7 @@ export const systemSettingsUpdateGeneralSettings = async (updateGeneralSettingsR
   return apiFetch<void>(getSystemSettingsUpdateGeneralSettingsUrl(),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateGeneralSettingsRequest)
+    ...jsonRequestOptions('PUT', updateGeneralSettingsRequest, options?.headers)
   }
 );}
 
@@ -161,9 +165,7 @@ export const systemSettingsUpdateSchedulingSettings = async (updateSchedulingSet
   return apiFetch<void>(getSystemSettingsUpdateSchedulingSettingsUrl(),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateSchedulingSettingsRequest)
+    ...jsonRequestOptions('PUT', updateSchedulingSettingsRequest, options?.headers)
   }
 );}
 
@@ -237,9 +239,7 @@ export const systemSettingsUpdateSprintMetricsSettings = async (updateSprintMetr
   return apiFetch<void>(getSystemSettingsUpdateSprintMetricsSettingsUrl(),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateSprintMetricsSettingsRequest)
+    ...jsonRequestOptions('PUT', updateSprintMetricsSettingsRequest, options?.headers)
   }
 );}
 
@@ -313,9 +313,7 @@ export const systemSettingsUpdateKpiMetricsSettings = async (updateKpiMetricsSet
   return apiFetch<void>(getSystemSettingsUpdateKpiMetricsSettingsUrl(),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateKpiMetricsSettingsRequest)
+    ...jsonRequestOptions('PUT', updateKpiMetricsSettingsRequest, options?.headers)
   }
 );}
 
@@ -389,9 +387,7 @@ export const systemSettingsUpdateProductTagSettings = async (updateProductTagSet
   return apiFetch<void>(getSystemSettingsUpdateProductTagSettingsUrl(),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateProductTagSettingsRequest)
+    ...jsonRequestOptions('PUT', updateProductTagSettingsRequest, options?.headers)
   }
 );}
 

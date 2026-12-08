@@ -36,6 +36,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getProductTypesGetProductTypesUrl = (params?: ProductTypesGetProductTypesParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -88,9 +94,7 @@ export const productTypesCreate = async (createProductTypeRequest: CreateProduct
   return apiFetch<ObjectIdAndKey>(getProductTypesCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createProductTypeRequest)
+    ...jsonRequestOptions('POST', createProductTypeRequest, options?.headers)
   }
 );}
 
@@ -115,9 +119,7 @@ export const productTypesUpdate = async (id: string,
   return apiFetch<void>(getProductTypesUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateProductTypeRequest)
+    ...jsonRequestOptions('PUT', updateProductTypeRequest, options?.headers)
   }
 );}
 
@@ -166,9 +168,7 @@ export const productTypesSetActive = async (id: string,
   return apiFetch<void>(getProductTypesSetActiveUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setProductTypeActiveRequest)
+    ...jsonRequestOptions('PUT', setProductTypeActiveRequest, options?.headers)
   }
 );}
 

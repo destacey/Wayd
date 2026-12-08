@@ -44,6 +44,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getStrategicInitiativesGetStrategicInitiativesUrl = (params?: StrategicInitiativesGetStrategicInitiativesParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -100,9 +106,7 @@ export const strategicInitiativesCreate = async (createStrategicInitiativeReques
   return apiFetch<ObjectIdAndKey>(getStrategicInitiativesCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createStrategicInitiativeRequest)
+    ...jsonRequestOptions('POST', createStrategicInitiativeRequest, options?.headers)
   }
 );}
 
@@ -215,9 +219,7 @@ export const strategicInitiativesUpdate = async (id: string,
   return apiFetch<void>(getStrategicInitiativesUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateStrategicInitiativeRequest)
+    ...jsonRequestOptions('PUT', updateStrategicInitiativeRequest, options?.headers)
   }
 );}
 
@@ -407,9 +409,7 @@ export const strategicInitiativesManageProjects = async (id: string,
   return apiFetch<void>(getStrategicInitiativesManageProjectsUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(manageStrategicInitiativeProjectsRequest)
+    ...jsonRequestOptions('POST', manageStrategicInitiativeProjectsRequest, options?.headers)
   }
 );}
 

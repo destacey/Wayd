@@ -12,11 +12,14 @@ using Wayd.Common.Domain.Models.Organizations;
 using Wayd.Common.Domain.Models.ProjectPortfolioManagement;
 using Wayd.Organization.Application.Teams.Commands;
 using Wayd.Planning.Application.Persistence;
+using Wayd.Planning.Application.PlanningTeams.EventHandlers;
 using Wayd.Planning.Domain.Models;
+using Wayd.ProductManagement.Application;
 using Wayd.ProjectPortfolioManagement.Application;
 using Wayd.ProjectPortfolioManagement.Application.Projects.Commands;
 using Wayd.ProjectPortfolioManagement.Domain.Models;
 using Wayd.Common.Domain.Enums.Organization;
+using Wayd.Infrastructure.Messaging;
 using Wayd.Web.Api.IntegrationTests.Infrastructure;
 using Wayd.Work.Application.Persistence;
 using Wolverine;
@@ -204,14 +207,20 @@ public sealed class DurableEventRoutingTests(WaydSqlServerApiFactory factory)
             typeof(TeamCreatedEvent),
         ];
 
-        // Act / Assert — every durable chain carries the failure policy: three retry-with-cooldown slots
-        // (1s / 5s / 15s) plus a terminal dead-letter slot = four.
+        // Act / Assert — every chain handling a durable event carries the failure policy: three
+        // retry-with-cooldown slots (1s / 5s / 15s) plus a terminal dead-letter slot = four. An event with
+        // several handlers has one chain per handler (MultipleHandlerBehavior.Separated), under the root.
         foreach (var durableEventType in durableEventTypes)
         {
-            var chain = runtime.Handlers.ChainFor(durableEventType);
-            Assert.True(chain is not null, $"No handler chain found for durable event {durableEventType.Name}");
-            var rule = Assert.Single(chain!.Failures);
-            Assert.Equal(4, rule.Count()); // 3 cooldown attempts + MoveToErrorQueue
+            var root = runtime.Handlers.ChainFor(durableEventType);
+            Assert.True(root is not null, $"No handler chain found for durable event {durableEventType.Name}");
+            var chains = root!.ByEndpoint.Prepend(root).Where(c => c.Handlers.Count > 0).ToList();
+            Assert.NotEmpty(chains);
+            Assert.All(chains, chain =>
+            {
+                var rule = Assert.Single(chain.Failures);
+                Assert.Equal(4, rule.Count()); // 3 cooldown attempts + MoveToErrorQueue
+            });
         }
 
         // A non-durable chain (a regular command handler) keeps Wolverine's default — no explicit failure
@@ -329,6 +338,164 @@ public sealed class DurableEventRoutingTests(WaydSqlServerApiFactory factory)
 
         // Cleanup — discard so the poisoned envelope can't bleed into other assertions on this store.
         await store.DeadLetters.DiscardAsync(new DeadLetterEnvelopeQuery([deadLetter.Id]), ct);
+    }
+
+    [Fact]
+    public async Task DurableEvent_WhoseHandlerFailsInOneModule_StillReachesTheOtherModules()
+    {
+        // Arrange — a team with all four copies, then the Work, PPM and Product copies removed. A rename too long
+        // for any copy's 128-char column then fails only where a copy is left to rename (Planning); the other
+        // modules' handlers rebuild their copies from the source team instead.
+        var ct = TestContext.Current.CancellationToken;
+        var code = $"I{Guid.NewGuid():N}"[..8].ToUpperInvariant();
+        var sourceName = $"Isolation Team {code}";
+
+        Guid teamId;
+        int teamKey;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var result = await scope.ServiceProvider.GetRequiredService<IDispatcher>().Send(
+                new CreateTeamCommand(sourceName, new TeamCode(code), null, new LocalDate(2026, 1, 15)), ct);
+            Assert.True(result.IsSuccess, result.IsFailure ? result.Error : null);
+            (teamId, teamKey) = (result.Value.Id, result.Value.Key);
+        }
+
+        Assert.True(await WaitFor(sp => AllTeamCopiesExist(sp, teamId, ct), TimeSpan.FromSeconds(30), ct),
+            "every copy should exist before the change under test is made");
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var sp = scope.ServiceProvider;
+            await sp.GetRequiredService<IWorkDbContext>().WorkTeams.Where(t => t.Id == teamId).ExecuteDeleteAsync(ct);
+            await sp.GetRequiredService<IProjectPortfolioManagementDbContext>().PpmTeams.Where(t => t.Id == teamId).ExecuteDeleteAsync(ct);
+            await sp.GetRequiredService<IProductManagementDbContext>().ProductTeams.Where(t => t.Id == teamId).ExecuteDeleteAsync(ct);
+        }
+
+        var poisonedEvent = new TeamDetailsUpdatedEvent(
+            id: teamId,
+            key: teamKey,
+            code: new TeamCode(code),
+            name: new string('x', 200),
+            description: null,
+            previous: new TeamDetails(new TeamCode(code), sourceName, null),
+            EventActor.System,
+            // Later than the Planning copy's watermark, which the real clock set when the copy was made; an
+            // older change would be skipped rather than fail.
+            timestamp: Instant.FromUtc(2099, 1, 1, 0, 0));
+
+        // Act
+        using (var scope = _factory.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IMessageBus>().PublishAsync(poisonedEvent);
+        }
+
+        // Assert — the other modules' copies are rebuilt while Planning's handler is still retrying: each handler
+        // is its own chain, so Planning's failure neither runs before them nor retries them.
+        Assert.True(await WaitFor(
+            async sp => await sp.GetRequiredService<IWorkDbContext>().WorkTeams.AnyAsync(t => t.Id == teamId, ct)
+                && await sp.GetRequiredService<IProjectPortfolioManagementDbContext>().PpmTeams.AnyAsync(t => t.Id == teamId, ct)
+                && await sp.GetRequiredService<IProductManagementDbContext>().ProductTeams.AnyAsync(t => t.Id == teamId, ct),
+            TimeSpan.FromSeconds(15), ct), "the Work, PPM and Product copies should be rebuilt despite Planning's handler failing");
+
+        // Assert — Planning's handler dead-letters from its own queue after its own retries; the copies rebuilt
+        // above show the other handlers did not fail.
+        var store = _factory.Services.GetRequiredService<IMessageStore>();
+        List<DeadLetterEnvelope> deadLetters = [];
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(90);
+        while (DateTime.UtcNow < deadline && deadLetters.Count == 0)
+        {
+            await Task.Delay(1000, ct);
+            var results = await store.DeadLetters.QueryAsync(
+                new DeadLetterEnvelopeQuery { MessageType = typeof(TeamDetailsUpdatedEvent).FullName }, ct);
+            deadLetters = results.Envelopes
+                .Where(e => e.Envelope.Data is not null
+                    && System.Text.Encoding.UTF8.GetString(e.Envelope.Data).Contains(teamId.ToString(), StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+
+        var runtime = (WolverineRuntime)_factory.Services.GetRequiredService<IWolverineRuntime>();
+        var planningChain = Assert.Single(
+            runtime.Handlers.ChainFor(typeof(TeamDetailsUpdatedEvent))!.ByEndpoint,
+            c => c.Handlers.Any(h => h.HandlerType == typeof(PlanningTeamChangeEventHandler)));
+        var deadLetter = Assert.Single(deadLetters);
+        Assert.Equal(Assert.Single(planningChain.Endpoints).Uri, deadLetter.Envelope.Destination);
+
+        await store.DeadLetters.DiscardAsync(new DeadLetterEnvelopeQuery([deadLetter.Id]), ct);
+    }
+
+    [Fact]
+    public async Task DurableEvent_OnTheQueueNamedForItsType_ReachesEveryHandler()
+    {
+        // Arrange — a team with all four copies, then the copies removed. An event with several handlers once had
+        // one queue named after its type; an envelope stored for that queue before each handler had its own must
+        // still reach them all, here by rebuilding every copy from the source team.
+        var ct = TestContext.Current.CancellationToken;
+        var code = $"L{Guid.NewGuid():N}"[..8].ToUpperInvariant();
+        var name = $"Legacy Queue Team {code}";
+
+        Guid teamId;
+        int teamKey;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var result = await scope.ServiceProvider.GetRequiredService<IDispatcher>().Send(
+                new CreateTeamCommand(name, new TeamCode(code), null, new LocalDate(2026, 1, 15)), ct);
+            Assert.True(result.IsSuccess, result.IsFailure ? result.Error : null);
+            (teamId, teamKey) = (result.Value.Id, result.Value.Key);
+        }
+
+        Assert.True(await WaitFor(sp => AllTeamCopiesExist(sp, teamId, ct), TimeSpan.FromSeconds(30), ct),
+            "every copy should exist before the change under test is made");
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var sp = scope.ServiceProvider;
+            await sp.GetRequiredService<IWorkDbContext>().WorkTeams.Where(t => t.Id == teamId).ExecuteDeleteAsync(ct);
+            await sp.GetRequiredService<IPlanningDbContext>().PlanningTeams.Where(t => t.Id == teamId).ExecuteDeleteAsync(ct);
+            await sp.GetRequiredService<IProjectPortfolioManagementDbContext>().PpmTeams.Where(t => t.Id == teamId).ExecuteDeleteAsync(ct);
+            await sp.GetRequiredService<IProductManagementDbContext>().ProductTeams.Where(t => t.Id == teamId).ExecuteDeleteAsync(ct);
+        }
+
+        var created = new TeamCreatedEvent(teamId, teamKey, new TeamCode(code), name, null, TeamType.Team,
+            new LocalDate(2026, 1, 15), null, true, EventActor.System, Now);
+        var typeNamedQueue = new Uri($"local://{TypeNamedQueueForwarding.QueueNameFor(typeof(TeamCreatedEvent))}/");
+
+        // Act
+        using (var scope = _factory.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IMessageBus>().EndpointFor(typeNamedQueue).SendAsync(created);
+        }
+
+        // Assert
+        Assert.True(await WaitFor(sp => AllTeamCopiesExist(sp, teamId, ct), TimeSpan.FromSeconds(30), ct),
+            "every module's handler should receive an event sent to the queue named for its type");
+
+        var deadLetters = await _factory.Services.GetRequiredService<IMessageStore>().DeadLetters.QueryAsync(
+            new DeadLetterEnvelopeQuery { MessageType = typeof(TeamCreatedEvent).FullName }, ct);
+        Assert.DoesNotContain(deadLetters.Envelopes, e => e.Envelope.Data is not null
+            && System.Text.Encoding.UTF8.GetString(e.Envelope.Data).Contains(teamId.ToString(), StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static async Task<bool> AllTeamCopiesExist(IServiceProvider sp, Guid teamId, CancellationToken ct) =>
+        await sp.GetRequiredService<IWorkDbContext>().WorkTeams.AnyAsync(t => t.Id == teamId, ct)
+            && await sp.GetRequiredService<IPlanningDbContext>().PlanningTeams.AnyAsync(t => t.Id == teamId, ct)
+            && await sp.GetRequiredService<IProjectPortfolioManagementDbContext>().PpmTeams.AnyAsync(t => t.Id == teamId, ct)
+            && await sp.GetRequiredService<IProductManagementDbContext>().ProductTeams.AnyAsync(t => t.Id == teamId, ct);
+
+    private async Task<bool> WaitFor(Func<IServiceProvider, Task<bool>> condition, TimeSpan timeout, CancellationToken ct)
+    {
+        var deadline = DateTime.UtcNow + timeout;
+        while (DateTime.UtcNow < deadline)
+        {
+            using var scope = _factory.Services.CreateScope();
+            if (await condition(scope.ServiceProvider))
+            {
+                return true;
+            }
+
+            await Task.Delay(250, ct);
+        }
+
+        return false;
     }
 
     private async Task<(int ExpenditureCategoryId, Guid PortfolioId)> SeedProjectPrerequisites(CancellationToken ct)

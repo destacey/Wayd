@@ -149,6 +149,15 @@ public static class WolverineConfiguration
             opts.Discovery.IncludeAssembly(marker.Assembly);
         }
 
+        // Each module's handler of an event is its own chain on its own local queue, so one module's failure
+        // retries and dead-letters only that module's handler. Wolverine 7 always behaves this way. A message
+        // type with several handlers can only be delivered durably: InvokeAsync runs one chain, so such an
+        // event must be in DurableEventRoutes (WolverineConfigurationValidityTests checks this). The assertion
+        // fails startup if any handlers are ever combined again.
+        opts.MultipleHandlerBehavior = MultipleHandlerBehavior.Separated;
+        opts.AssertNoCombinedHandlers();
+        TypeNamedQueueForwarding.Apply(opts);
+
         // DURABLE TRANSACTIONAL OUTBOX. PersistMessagesWithSqlServer stores message envelopes in a dedicated
         // "wolverine" schema (never dbo), provisioned by Weasel at startup parallel to our EF migrations.
         // UseEntityFrameworkCoreTransactions lets outgoing messages enlist in a WaydDbContext SaveChanges
@@ -185,10 +194,10 @@ public static class WolverineConfiguration
             opts.UseEntityFrameworkCoreTransactions();
 
             // REQUIRED for the outbox to actually be durable: Wolverine's outbox only persists envelopes destined
-            // for DURABLE endpoints. The durable events route to per-message-type LOCAL queues, which default to
-            // BufferedInMemory — in that mode the "outbox" merely defers an in-memory publish until post-commit,
-            // and a crash between commit and dispatch silently loses the event (verified 2026-07-19: zero envelope
-            // rows were ever written). This policy flips every local queue to durable so the envelope is written to
+            // for DURABLE endpoints. The durable events route to LOCAL queues (one per message type, or one per
+            // handler where an event has several), which default to BufferedInMemory — in that mode the "outbox"
+            // merely defers an in-memory publish until post-commit, writes no envelope row, and a crash between
+            // commit and dispatch silently loses the event. This policy flips every local queue to durable so the envelope is written to
             // wolverine_incoming_envelopes inside the same transaction as the entity change and recovered by the
             // durability agent after a crash. Wolverine's internal system queues (agents) are not affected.
             // Consequence: durable delivery is at-least-once for real now — durable-event handlers must stay

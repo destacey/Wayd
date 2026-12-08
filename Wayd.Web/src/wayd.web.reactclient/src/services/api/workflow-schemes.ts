@@ -41,6 +41,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getWorkflowSchemesGetWorkflowSchemesUrl = (params?: WorkflowSchemesGetWorkflowSchemesParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -87,9 +93,7 @@ export const workflowSchemesCreate = async (createWorkflowSchemeRequest: CreateW
   return apiFetch<string>(getWorkflowSchemesCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createWorkflowSchemeRequest)
+    ...jsonRequestOptions('POST', createWorkflowSchemeRequest, options?.headers)
   }
 );}
 
@@ -134,9 +138,7 @@ export const workflowSchemesUpdate = async (id: string,
   return apiFetch<void>(getWorkflowSchemesUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateWorkflowSchemeRequest)
+    ...jsonRequestOptions('PUT', updateWorkflowSchemeRequest, options?.headers)
   }
 );}
 
@@ -181,9 +183,7 @@ export const workflowSchemesClone = async (id: string,
   return apiFetch<string>(getWorkflowSchemesCloneUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(cloneWorkflowSchemeRequest)
+    ...jsonRequestOptions('POST', cloneWorkflowSchemeRequest, options?.headers)
   }
 );}
 
@@ -207,9 +207,7 @@ export const workflowSchemesSetEntry = async (id: string,
   return apiFetch<number>(getWorkflowSchemesSetEntryUrl(id,recordTypeId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setWorkflowSchemeEntryRequest)
+    ...jsonRequestOptions('PUT', setWorkflowSchemeEntryRequest, options?.headers)
   }
 );}
 
@@ -231,9 +229,7 @@ export const workflowSchemesChangeDefault = async (id: string,
   return apiFetch<number>(getWorkflowSchemesChangeDefaultUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(changeWorkflowSchemeDefaultRequest)
+    ...jsonRequestOptions('PUT', changeWorkflowSchemeDefaultRequest, options?.headers)
   }
 );}
 

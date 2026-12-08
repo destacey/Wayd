@@ -71,6 +71,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getIntakeRequestsGetIntakeRequestsUrl = (params?: IntakeRequestsGetIntakeRequestsParams,) => {
 const encodedParams = { ...params };
 if (encodedParams.closedSince != null) {
@@ -123,9 +129,7 @@ export const intakeRequestsCreate = async (createIntakeRequestRequest: CreateInt
   return apiFetch<ObjectIdAndKey>(getIntakeRequestsCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createIntakeRequestRequest)
+    ...jsonRequestOptions('POST', createIntakeRequestRequest, options?.headers)
   }
 );}
 
@@ -377,9 +381,7 @@ export const intakeRequestsUpdate = async (id: string,
   return apiFetch<void>(getIntakeRequestsUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateIntakeRequestRequest)
+    ...jsonRequestOptions('PUT', updateIntakeRequestRequest, options?.headers)
   }
 );}
 
@@ -426,9 +428,7 @@ export const intakeRequestsChangeAssignee = async (id: string,
   return apiFetch<void>(getIntakeRequestsChangeAssigneeUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(changeIntakeRequestAssigneeRequest)
+    ...jsonRequestOptions('PUT', changeIntakeRequestAssigneeRequest, options?.headers)
   }
 );}
 
@@ -451,9 +451,7 @@ export const intakeRequestsChangeEstimate = async (id: string,
   return apiFetch<void>(getIntakeRequestsChangeEstimateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(changeIntakeRequestEstimateRequest)
+    ...jsonRequestOptions('PUT', changeIntakeRequestEstimateRequest, options?.headers)
   }
 );}
 
@@ -476,9 +474,7 @@ export const intakeRequestsReroute = async (id: string,
   return apiFetch<void>(getIntakeRequestsRerouteUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(rerouteIntakeRequestRequest)
+    ...jsonRequestOptions('POST', rerouteIntakeRequestRequest, options?.headers)
   }
 );}
 
@@ -534,9 +530,7 @@ export const intakeRequestsChangeStatus = async (id: string,
   return apiFetch<void>(getIntakeRequestsChangeStatusUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(changeIntakeRequestStatusRequest)
+    ...jsonRequestOptions('POST', changeIntakeRequestStatusRequest, options?.headers)
   }
 );}
 
@@ -559,9 +553,7 @@ export const intakeRequestsWithdraw = async (id: string,
   return apiFetch<void>(getIntakeRequestsWithdrawUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(withdrawIntakeRequestRequest)
+    ...jsonRequestOptions('POST', withdrawIntakeRequestRequest, options?.headers)
   }
 );}
 
@@ -656,9 +648,7 @@ export const intakeRequestsAddParticipant = async (id: string,
   return apiFetch<void>(getIntakeRequestsAddParticipantUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(addIntakeRequestParticipantRequest)
+    ...jsonRequestOptions('POST', addIntakeRequestParticipantRequest, options?.headers)
   }
 );}
 
@@ -707,9 +697,7 @@ export const intakeRequestsAddOutcome = async (id: string,
   return apiFetch<void>(getIntakeRequestsAddOutcomeUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(addIntakeRequestOutcomeRequest)
+    ...jsonRequestOptions('POST', addIntakeRequestOutcomeRequest, options?.headers)
   }
 );}
 
@@ -760,9 +748,7 @@ export const intakeRequestsSetOutcomeDeliverables = async (id: string,
   return apiFetch<void>(getIntakeRequestsSetOutcomeDeliverablesUrl(id,targetId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setIntakeRequestOutcomeDeliverablesRequest)
+    ...jsonRequestOptions('PUT', setIntakeRequestOutcomeDeliverablesRequest, options?.headers)
   }
 );}
 
@@ -915,9 +901,7 @@ export const intakeRequestsTagByName = async (id: string,
   return apiFetch<string>(getIntakeRequestsTagByNameUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(tagIntakeRequestByNameRequest)
+    ...jsonRequestOptions('POST', tagIntakeRequestByNameRequest, options?.headers)
   }
 );}
 
@@ -1010,9 +994,7 @@ export const intakeRequestsScore = async (id: string,
   return apiFetch<string>(getIntakeRequestsScoreUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(scoreIntakeRequestRequest)
+    ...jsonRequestOptions('POST', scoreIntakeRequestRequest, options?.headers)
   }
 );}
 
@@ -1035,9 +1017,7 @@ export const intakeRequestsPreviewScore = async (id: string,
   return apiFetch<ScoringModelEvaluationDto>(getIntakeRequestsPreviewScoreUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(scoreIntakeRequestRequest)
+    ...jsonRequestOptions('POST', scoreIntakeRequestRequest, options?.headers)
   }
 );}
 

@@ -44,6 +44,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getDeploymentsGetDeploymentsUrl = (params?: DeploymentsGetDeploymentsParams,) => {
 const encodedParams = { ...params };
 if (encodedParams.startedOnOrAfter != null) {
@@ -98,9 +104,7 @@ export const deploymentsStart = async (startDeploymentRequest: StartDeploymentRe
   return apiFetch<ObjectIdAndKey>(getDeploymentsStartUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(startDeploymentRequest)
+    ...jsonRequestOptions('POST', startDeploymentRequest, options?.headers)
   }
 );}
 
@@ -262,9 +266,7 @@ export const deploymentsSucceed = async (id: string,
   return apiFetch<void>(getDeploymentsSucceedUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(succeedDeploymentRequest)
+    ...jsonRequestOptions('POST', succeedDeploymentRequest, options?.headers)
   }
 );}
 
@@ -287,9 +289,7 @@ export const deploymentsFail = async (id: string,
   return apiFetch<void>(getDeploymentsFailUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(failDeploymentRequest)
+    ...jsonRequestOptions('POST', failDeploymentRequest, options?.headers)
   }
 );}
 
@@ -336,9 +336,7 @@ export const deploymentsRollBack = async (id: string,
   return apiFetch<void>(getDeploymentsRollBackUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(rollBackDeploymentRequest)
+    ...jsonRequestOptions('POST', rollBackDeploymentRequest, options?.headers)
   }
 );}
 

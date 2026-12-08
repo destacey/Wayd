@@ -42,6 +42,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getProjectTasksGetProjectTasksUrl = (projectIdOrKey: string,
     params?: ProjectTasksGetProjectTasksParams,) => {
   const normalizedParams = new URLSearchParams();
@@ -91,9 +97,7 @@ export const projectTasksCreateProjectTask = async (projectIdOrKey: string,
   return apiFetch<ProjectTaskIdAndKey>(getProjectTasksCreateProjectTaskUrl(projectIdOrKey),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createProjectTaskRequest)
+    ...jsonRequestOptions('POST', createProjectTaskRequest, options?.headers)
   }
 );}
 
@@ -143,9 +147,7 @@ export const projectTasksUpdateProjectTask = async (projectIdOrKey: string,
   return apiFetch<void>(getProjectTasksUpdateProjectTaskUrl(projectIdOrKey,id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateProjectTaskRequest)
+    ...jsonRequestOptions('PUT', updateProjectTaskRequest, options?.headers)
   }
 );}
 
@@ -222,9 +224,7 @@ export const projectTasksUpdateProjectTaskPlacement = async (projectIdOrKey: str
   return apiFetch<void>(getProjectTasksUpdateProjectTaskPlacementUrl(projectIdOrKey,id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateProjectTaskPlacementRequest)
+    ...jsonRequestOptions('PUT', updateProjectTaskPlacementRequest, options?.headers)
   }
 );}
 
@@ -273,9 +273,7 @@ export const projectTasksAddTaskDependency = async (projectIdOrKey: string,
   return apiFetch<void>(getProjectTasksAddTaskDependencyUrl(projectIdOrKey,id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(addTaskDependencyRequest)
+    ...jsonRequestOptions('POST', addTaskDependencyRequest, options?.headers)
   }
 );}
 

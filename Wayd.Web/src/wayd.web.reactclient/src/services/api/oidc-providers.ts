@@ -42,6 +42,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getOidcProvidersGetListUrl = () => {
 
 
@@ -81,9 +87,7 @@ export const oidcProvidersCreate = async (createOidcProviderRequest: CreateOidcP
   return apiFetch<OidcProviderDto>(getOidcProvidersCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createOidcProviderRequest)
+    ...jsonRequestOptions('POST', createOidcProviderRequest, options?.headers)
   }
 );}
 
@@ -128,9 +132,7 @@ export const oidcProvidersUpdate = async (id: string,
   return apiFetch<void>(getOidcProvidersUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateOidcProviderRequest)
+    ...jsonRequestOptions('PUT', updateOidcProviderRequest, options?.headers)
   }
 );}
 
@@ -285,9 +287,7 @@ export const oidcProvidersStageBulkTenantMigration = async (id: string,
   return apiFetch<BulkTenantMigrationResult>(getOidcProvidersStageBulkTenantMigrationUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(stageBulkTenantMigrationRequest)
+    ...jsonRequestOptions('POST', stageBulkTenantMigrationRequest, options?.headers)
   }
 );}
 

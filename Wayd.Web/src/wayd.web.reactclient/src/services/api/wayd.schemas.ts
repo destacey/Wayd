@@ -124,10 +124,7 @@ export interface AddGoalRequest {
  * Records a note on an incident's operational timeline.
  */
 export interface AddIncidentTimelineNoteRequest {
-  /**
-     * The incident id, repeated from the route.
-     * @minLength 1
-     */
+  /** The incident id, repeated from the route. */
   incidentId: string;
   /**
      * What happened or what responders should know.
@@ -191,10 +188,7 @@ export interface AddIntakeRequestOutcomeRequest {
  * Someone to give access to an intake request as a participant.
  */
 export interface AddIntakeRequestParticipantRequest {
-  /**
-     * The employee to give access. They will read the request and may join its discussion, but cannot change it.
-     * @minLength 1
-     */
+  /** The employee to give access. They will read the request and may join its discussion, but cannot change it. */
   employeeId: string;
 }
 
@@ -205,7 +199,6 @@ export interface AddIntakeRequestsToPokerSessionRequest {
   /**
      * The ids of open requests on the desk to estimate, one round each, in this order.
      * @minItems 1
-     * @items.minLength 1
      */
   requestIds: string[];
 }
@@ -280,10 +273,7 @@ export const InteractionStyle = {
  * Records that a product depends on another.
  */
 export interface AddProductDependencyRequest {
-  /**
-     * The product depended on. Cannot be the product itself, nor anything above or below it in the tree.
-     * @minLength 1
-     */
+  /** The product depended on. Cannot be the product itself, nor anything above or below it in the tree. */
   dependsOnProductId: string;
   /** Whether the product stops working without it (Hard) or carries on without it (Soft). */
   strength: DependencyStrength;
@@ -325,7 +315,6 @@ export interface AddProductTagRequest {
 }
 
 export interface AddStepRequest {
-  /** @minLength 1 */
   goalId: string;
   /**
      * @minLength 1
@@ -343,20 +332,13 @@ export interface AddSwimLaneRequest {
 }
 
 export interface AddTaskDependencyRequest {
-  /**
-     * The ID of the predecessor task (the task that must complete first).
-     * @minLength 1
-     */
+  /** The ID of the predecessor task (the task that must complete first). */
   predecessorId: string;
-  /**
-     * The ID of the successor task (the task that depends on the predecessor).
-     * @minLength 1
-     */
+  /** The ID of the successor task (the task that depends on the predecessor). */
   successorId: string;
 }
 
 export interface AddTaskRequest {
-  /** @minLength 1 */
   stepId: string;
   /**
      * @minLength 1
@@ -373,9 +355,7 @@ export interface AddTeamMemberRequest {
 }
 
 export interface AddTeamMembershipRequest {
-  /** @minLength 1 */
   teamId: string;
-  /** @minLength 1 */
   parentTeamId: string;
   start: string & { readonly __brand: 'CalendarDate' };
   /** @nullable */
@@ -493,10 +473,7 @@ export const ManifestEntryKind = {
  * One component version in a package manifest.
  */
 export interface ManifestEntryRequest {
-  /**
-     * The component this entry is for.
-     * @minLength 1
-     */
+  /** The component this entry is for. */
   productId: string;
   /**
      * The version record this line came from, where one exists. Optional: a package can record a
@@ -543,15 +520,11 @@ export interface AssembleReleasePackageRequest {
 }
 
 export interface AssignPortfolioScoringModelRequest {
-  /** @minLength 1 */
   scoringModelId: string;
 }
 
 export interface AssignProjectLifecycleRequest {
-  /**
-     * The ID of the lifecycle to assign to the project.
-     * @minLength 1
-     */
+  /** The ID of the lifecycle to assign to the project. */
   lifecycleId: string;
 }
 
@@ -574,10 +547,7 @@ export interface StatusRemapDecisionRequest {
  * A request to point a scope at another workflow scheme and move the records whose workflow changes.
  */
 export interface AssignWorkflowSchemeRequest {
-  /**
-     * The scheme the scope should follow.
-     * @minLength 1
-     */
+  /** The scheme the scope should follow. */
   schemeId: string;
   /** Operator choices layered over the automatic mapping, for the statuses whose records move. Needed only when records move. */
   decisions: StatusRemapDecisionRequest[];
@@ -633,15 +603,9 @@ export interface AuthProvidersResponse {
 }
 
 export interface AzdoWorkspaceTeamMappingRequest {
-  /**
-     * The unique identifier for the workspace in the Azure DevOps system.
-     * @minLength 1
-     */
+  /** The unique identifier for the workspace in the Azure DevOps system. */
   workspaceId: string;
-  /**
-     * The unique identifier for the team in the Azure DevOps system.
-     * @minLength 1
-     */
+  /** The unique identifier for the team in the Azure DevOps system. */
   teamId: string;
   /**
      * The unique identifier for the team within Wayd.
@@ -651,10 +615,7 @@ export interface AzdoWorkspaceTeamMappingRequest {
 }
 
 export interface AzdoConnectionTeamMappingsRequest {
-  /**
-     * The unique identifer for the connection.
-     * @minLength 1
-     */
+  /** The unique identifer for the connection. */
   connectionId: string;
   /** List of team mappings. */
   teamMappings: AzdoWorkspaceTeamMappingRequest[];
@@ -1320,10 +1281,7 @@ export interface ChangeIntakeDeskScoringModelRequest {
  * statuses go.
  */
 export interface ChangeIntakeDeskWorkflowRequest {
-  /**
-     * A published intake request workflow, from the workflow choices.
-     * @minLength 1
-     */
+  /** A published intake request workflow, from the workflow choices. */
   workflowId: string;
   /**
      * Choices layered over the automatic mapping the workflow change preview shows: a target for each status it
@@ -1373,10 +1331,7 @@ export interface IntakeRequestReplyRequest {
  * The status to move an intake request to, with what that move needs.
  */
 export interface ChangeIntakeRequestStatusRequest {
-  /**
-     * A status of the workflow governing the request's desk, from its status options.
-     * @minLength 1
-     */
+  /** A status of the workflow governing the request's desk, from its status options. */
   statusId: string;
   /**
      * Why, as the requester reads it. Required for declining, deferring, marking a duplicate and finishing a
@@ -1475,15 +1430,9 @@ export interface ChangeProductDependencyTermsRequest {
  * Moves a product to another status in the workflow governing it.
  */
 export interface ChangeProductStatusRequest {
-  /**
-     * The unique identifier of the product.
-     * @minLength 1
-     */
+  /** The unique identifier of the product. */
   id: string;
-  /**
-     * The target status. Must belong to the workflow assigned to products.
-     * @minLength 1
-     */
+  /** The target status. Must belong to the workflow assigned to products. */
   statusId: string;
   /**
      * Why the product is moving, recorded on its status history. Required when the move's conditions
@@ -1498,10 +1447,7 @@ export interface ChangeProductStatusRequest {
  * The status to move a deliverable to.
  */
 export interface ChangeProjectDeliverableStatusRequest {
-  /**
-     * A status of the deliverable workflow, from the deliverable's status options.
-     * @minLength 1
-     */
+  /** A status of the deliverable workflow, from the deliverable's status options. */
   statusId: string;
   /**
      * Why, at most 1024 characters. Required to descope, or to move to any other Removed status.
@@ -1527,7 +1473,6 @@ export interface ChangeProjectKeyRequest {
 export type ChangeProjectLifecycleRequestStageMapping = {[key: string]: string};
 
 export interface ChangeProjectLifecycleRequest {
-  /** @minLength 1 */
   lifecycleId: string;
   stageMapping: ChangeProjectLifecycleRequestStageMapping;
 }
@@ -1544,10 +1489,7 @@ export interface ChangeProjectProgramRequest {
  * A request to change the workflow followed by every record whose type has no entry in a scheme.
  */
 export interface ChangeWorkflowSchemeDefaultRequest {
-  /**
-     * The published workflow those records follow from now on.
-     * @minLength 1
-     */
+  /** The published workflow those records follow from now on. */
   workflowId: string;
   /** Operator choices layered over the automatic mapping, for the statuses whose records move. Needed only when records move. */
   decisions: StatusRemapDecisionRequest[];
@@ -1858,10 +1800,7 @@ export interface ConvertToLocalAccountRequest {
 }
 
 export interface CopyRoadmapRequest {
-  /**
-     * The Id of the source Roadmap to copy.
-     * @minLength 1
-     */
+  /** The Id of the source Roadmap to copy. */
   sourceRoadmapId: string;
   /**
      * The name of the new Roadmap.
@@ -1872,7 +1811,6 @@ export interface CopyRoadmapRequest {
   /**
      * The owners of the new Roadmap: employee ids, which must include the caller's own.
      * @minItems 1
-     * @items.minLength 1
      */
   ownerIds: string[];
   /** The visibility id for the new Roadmap. If the Roadmap is public, all users can see the Roadmap. Otherwise, only its owners and Roadmaps administrators can see it. */
@@ -2328,12 +2266,8 @@ export interface CreateIncidentRequest {
      * @nullable
      */
   rootCause?: string | null;
-  /** @minLength 1 */
   severityLevelId: string;
-  /**
-     * The employee who reported the incident. Required, and not inferred from who opened it.
-     * @minLength 1
-     */
+  /** The employee who reported the incident. Required, and not inferred from who opened it. */
   reportedByEmployeeId: string;
   /**
      * The employee commanding the response. Empty when nobody is assigned.
@@ -2388,12 +2322,10 @@ export interface CreateIncidentSeveritySetRequest {
  * Extra people are included only in that chat and are not stored.
  */
 export interface CreateIncidentTeamsChatRequest {
-  /** @minLength 1 */
   id: string;
   /**
      * Employees included in this chat only. They are not stored on the incident.
      * @nullable
-     * @items.minLength 1
      */
   extraEmployeeIds?: string[] | null;
 }
@@ -2420,10 +2352,7 @@ export interface CreateIntakeChannelRequest {
  * One employee to name on an intake desk, with their role.
  */
 export interface IntakeDeskMemberRequest {
-  /**
-     * The employee to name on the desk.
-     * @minLength 1
-     */
+  /** The employee to name on the desk. */
   employeeId: string;
   /** What they may do on the desk: Admin runs it, Agent acts on its requests. */
   role: IntakeDeskRole;
@@ -2503,10 +2432,7 @@ export interface CreateIntakeRequestRequest {
      * @nullable
      */
   expectedBenefits?: string | null;
-  /**
-     * The desk to submit to: one that is open and that requesters can pick.
-     * @minLength 1
-     */
+  /** The desk to submit to: one that is open and that requesters can pick. */
   deskId: string;
   /**
      * Where the request came from: a channel the desk offers (see the channels lookup with `deskId`). Required
@@ -2638,7 +2564,6 @@ export interface CreatePersonalAccessTokenResult {
 }
 
 export interface CreatePlanningIntervalObjectiveHealthCheckRequest {
-  /** @minLength 1 */
   planningIntervalObjectiveId: string;
   statusId: number;
   expiration: string & { readonly __brand: 'Instant' };
@@ -2651,7 +2576,6 @@ export interface CreatePlanningIntervalObjectiveHealthCheckRequest {
 
 export interface CreatePlanningIntervalObjectiveRequest {
   planningIntervalId: string;
-  /** @minLength 1 */
   teamId: string;
   /**
      * @minLength 1
@@ -2715,7 +2639,6 @@ export interface CreatePokerSessionRequest {
      * @maxLength 256
      */
   name: string;
-  /** @minLength 1 */
   estimationScaleId: string;
   /**
      * `Public` (the default): anyone with the poker View permission can see and join the session. `Private`:
@@ -2782,10 +2705,7 @@ export interface CreateProductRequest {
      * @nullable
      */
   description?: string | null;
-  /**
-     * The node's type, which decides whether releases can be cut against it.
-     * @minLength 1
-     */
+  /** The node's type, which decides whether releases can be cut against it. */
   productTypeId: string;
   /**
      * The parent node, or null for a root.
@@ -2866,10 +2786,7 @@ export interface CreateProgramRequest {
      * @nullable
      */
   end?: string & { readonly __brand: 'CalendarDate' } | null;
-  /**
-     * The ID of the portfolio to which this program belongs.
-     * @minLength 1
-     */
+  /** The ID of the portfolio to which this program belongs. */
   portfolioId: string;
   /**
      * The sponsors of the program.
@@ -3026,10 +2943,7 @@ export interface CreateProjectRequest {
      * @nullable
      */
   end?: string & { readonly __brand: 'CalendarDate' } | null;
-  /**
-     * The ID of the portfolio to which this project belongs.
-     * @minLength 1
-     */
+  /** The ID of the portfolio to which this project belongs. */
   portfolioId: string;
   /**
      * The ID of the program to which this project belongs (optional).
@@ -3100,7 +3014,6 @@ export interface CreateProjectTaskRequest {
   /**
      * The ID of the parent stage or task. If it matches a stage, the task becomes a root task in that stage.
      * If it matches a task, the new task becomes a child of that task and inherits the stage.
-     * @minLength 1
      */
   parentId: string;
   /**
@@ -3162,7 +3075,6 @@ export interface CreateRecurringJobRequest {
 }
 
 export interface CreateRiskRequest {
-  /** @minLength 1 */
   teamId: string;
   /**
      * @minLength 1
@@ -3196,10 +3108,7 @@ export const CreateRoadmapActivityRequestType = {
 } as const;
 
 export interface CreateRoadmapItemRequest {
-  /**
-     * The Roadmap Id the Roadmap Item belongs to.
-     * @minLength 1
-     */
+  /** The Roadmap Id the Roadmap Item belongs to. */
   roadmapId: string;
   /**
      * The name of the Roadmap Item.
@@ -3276,7 +3185,6 @@ export interface CreateRoadmapRequest {
   /**
      * The owners of the Roadmap: employee ids, which must include the caller's own.
      * @minItems 1
-     * @items.minLength 1
      */
   ownerIds: string[];
   /** The visibility id for the Roadmap. If the Roadmap is public, all users can see the Roadmap. Otherwise, only its owners and Roadmaps administrators can see it. */
@@ -3459,10 +3367,7 @@ export interface CreateStrategicInitiativeRequest {
   start: string & { readonly __brand: 'CalendarDate' };
   /** The end date of the strategic initiative. */
   end: string & { readonly __brand: 'CalendarDate' };
-  /**
-     * The ID of the portfolio to which this strategic initiative belongs.
-     * @minLength 1
-     */
+  /** The ID of the portfolio to which this strategic initiative belongs. */
   portfolioId: string;
   /**
      * The sponsors of the strategic initiative.
@@ -3744,10 +3649,7 @@ export interface CreateWorkflowSchemeRequest {
      * @nullable
      */
   description?: string | null;
-  /**
-     * The published workflow records follow when their type has no entry.
-     * @minLength 1
-     */
+  /** The published workflow records follow when their type has no entry. */
   defaultWorkflowId: string;
 }
 
@@ -4244,13 +4146,11 @@ export interface DateMeasuredTeamMetricsSummary {
 }
 
 export interface DeactivateTeamOfTeamsRequest {
-  /** @minLength 1 */
   id: string;
   inactiveDate: string & { readonly __brand: 'CalendarDate' };
 }
 
 export interface DeactivateTeamRequest {
-  /** @minLength 1 */
   id: string;
   inactiveDate: string & { readonly __brand: 'CalendarDate' };
 }
@@ -6309,10 +6209,7 @@ export interface ImportIntakeRequestOutcomeRequest {
      * @nullable
      */
   importId?: string | null;
-  /**
-     * The intake request, by id. It may be in any status.
-     * @minLength 1
-     */
+  /** The intake request, by id. It may be in any status. */
   requestId: string;
   /**
      * What the request became, case-insensitively: `NewProject` (a project started for it),
@@ -6383,20 +6280,14 @@ export interface ImportIntakeRequestRequest {
      * @nullable
      */
   expectedBenefits?: string | null;
-  /**
-     * The desk the request is on, by id. It must be open; it need not be one requesters can pick.
-     * @minLength 1
-     */
+  /** The desk the request is on, by id. It must be open; it need not be one requesters can pick. */
   deskId: string;
   /**
      * Where the request came from, by id: any active channel, whether or not the desk offers it.
      * @nullable
      */
   channelId?: string | null;
-  /**
-     * The employee the request is for, by id.
-     * @minLength 1
-     */
+  /** The employee the request is for, by id. */
   requesterId: string;
   /**
      * The employee who entered it, by id, when not the requester.
@@ -6501,10 +6392,7 @@ export interface ImportKpiCheckpointRequest {
      * @minLength 1
      */
   kpiImportId: string;
-  /**
-     * The day the planned value is due. One checkpoint per day on a KPI.
-     * @minLength 1
-     */
+  /** The day the planned value is due. One checkpoint per day on a KPI. */
   date: string & { readonly __brand: 'CalendarDate' };
   /**
      * A short name for the checkpoint, such as `Q1` or `Sprint 12`, up to 32 characters.
@@ -6594,10 +6482,7 @@ export interface ImportKpiRequest {
      * @maxLength 64
      */
   subjectType: string;
-  /**
-     * The record the KPI goes on, by id.
-     * @minLength 1
-     */
+  /** The record the KPI goes on, by id. */
   subjectId: string;
   /**
      * What the KPI is called, up to 128 characters.
@@ -6730,15 +6615,9 @@ export interface ImportPlanningIntervalObjectivesRequest {
      * @nullable
      */
   importId?: string | null;
-  /**
-     * The planning interval the objective belongs to, by id. Rows may name different intervals.
-     * @minLength 1
-     */
+  /** The planning interval the objective belongs to, by id. Rows may name different intervals. */
   planningIntervalId: string;
-  /**
-     * The team the objective belongs to, by id.
-     * @minLength 1
-     */
+  /** The team the objective belongs to, by id. */
   teamId: string;
   /**
      * @minLength 1
@@ -6929,10 +6808,7 @@ export interface ImportPpmFinalizationRequest {
      * @minLength 1
      */
   type: string;
-  /**
-     * The program or portfolio this row closes, per Type.
-     * @minLength 1
-     */
+  /** The program or portfolio this row closes, per Type. */
   id: string;
   /**
      * Programs: 'Completed' or 'Canceled'. Portfolios: 'Closed' or 'Archived'.
@@ -7096,15 +6972,9 @@ export interface ImportProductDependencyRequest {
      * @nullable
      */
   importId?: string | null;
-  /**
-     * The product that has the dependency, by id.
-     * @minLength 1
-     */
+  /** The product that has the dependency, by id. */
   productId: string;
-  /**
-     * The product it relies on, by id.
-     * @minLength 1
-     */
+  /** The product it relies on, by id. */
   dependsOnProductId: string;
   /**
      * `Hard` if the product stops working without it, `Soft` if it degrades but keeps working.
@@ -7225,10 +7095,7 @@ export interface ImportProgramRequest {
      * @maxLength 2048
      */
   description: string;
-  /**
-     * The owning portfolio, by id.
-     * @minLength 1
-     */
+  /** The owning portfolio, by id. */
   portfolioId: string;
   /**
      * The program's status.
@@ -7385,10 +7252,7 @@ export interface ImportProjectRequest {
      * @minLength 1
      */
   key: string;
-  /**
-     * The owning portfolio, by id.
-     * @minLength 1
-     */
+  /** The owning portfolio, by id. */
   portfolioId: string;
   /**
      * An expenditure category, by id. Create it in Settings first.
@@ -7641,10 +7505,7 @@ export interface ImportReleasePackageComponentRequest {
      * @minLength 1
      */
   packageImportId: string;
-  /**
-     * The component product, by id.
-     * @minLength 1
-     */
+  /** The component product, by id. */
   productId: string;
   /**
      * The component's version in this package. Free text, never parsed.
@@ -7759,10 +7620,7 @@ export interface ImportRiskRequest {
      * @nullable
      */
   importId?: string | null;
-  /**
-     * The team the risk belongs to, by id.
-     * @minLength 1
-     */
+  /** The team the risk belongs to, by id. */
   teamId: string;
   /**
      * @minLength 1
@@ -7774,15 +7632,9 @@ export interface ImportRiskRequest {
      * @nullable
      */
   description?: string | null;
-  /**
-     * When the risk was reported, in UTC. Must be in the past.
-     * @minLength 1
-     */
+  /** When the risk was reported, in UTC. Must be in the past. */
   reportedOnUtc: string & { readonly __brand: 'Instant' };
-  /**
-     * The employee who reported it, by id.
-     * @minLength 1
-     */
+  /** The employee who reported it, by id. */
   reportedById: string;
   /** 1 Open, 2 Closed. */
   statusId: number;
@@ -7843,25 +7695,16 @@ export interface ImportStrategicInitiativeRequest {
      * @maxLength 2048
      */
   description: string;
-  /**
-     * The owning portfolio, by id.
-     * @minLength 1
-     */
+  /** The owning portfolio, by id. */
   portfolioId: string;
   /**
      * The initiative's status.
      * @minLength 1
      */
   status: string;
-  /**
-     * The initiative's start date.
-     * @minLength 1
-     */
+  /** The initiative's start date. */
   start: string & { readonly __brand: 'CalendarDate' };
-  /**
-     * The initiative's end date. On or after Start.
-     * @minLength 1
-     */
+  /** The initiative's end date. On or after Start. */
   end: string & { readonly __brand: 'CalendarDate' };
   /**
      * Semicolon-separated project keys the initiative delivers through.
@@ -7974,10 +7817,7 @@ export interface ImportTeamMembershipRequest {
      * @maxLength 10
      */
   parentCode: string;
-  /**
-     * When the membership begins. On or after both teams' active dates.
-     * @minLength 1
-     */
+  /** When the membership begins. On or after both teams' active dates. */
   start: string & { readonly __brand: 'CalendarDate' };
   /**
      * When the membership ends. On or after Start; blank for one still in place.
@@ -8016,10 +7856,7 @@ export interface ImportTeamRequest {
      * @nullable
      */
   description?: string | null;
-  /**
-     * The date the team became active.
-     * @minLength 1
-     */
+  /** The date the team became active. */
   activeDate: string & { readonly __brand: 'CalendarDate' };
   /** Whether the team is currently active. */
   isActive: boolean;
@@ -8058,10 +7895,7 @@ export interface ImportVersionRequest {
      * @nullable
      */
   importId?: string | null;
-  /**
-     * The product this version was cut against, by id. Must be a releasable type.
-     * @minLength 1
-     */
+  /** The product this version was cut against, by id. Must be a releasable type. */
   productId: string;
   /**
      * The version as the organization writes it. Free text, never parsed.
@@ -8332,15 +8166,9 @@ export interface IncidentWorkflowActionDto {
 }
 
 export interface InitWorkspaceIntegrationRequest {
-  /**
-     * Connection Id.
-     * @minLength 1
-     */
+  /** Connection Id. */
   id: string;
-  /**
-     * External identifier for the workspace.
-     * @minLength 1
-     */
+  /** External identifier for the workspace. */
   externalId: string;
   /**
      * The key for the workspace.
@@ -10303,7 +10131,6 @@ export interface LinkDto {
  * Wayd does not join the chat.
  */
 export interface LinkIncidentTeamsChatRequest {
-  /** @minLength 1 */
   id: string;
   /**
      * The https link that opens the Teams chat. Empty removes the stored chat.
@@ -10323,10 +10150,7 @@ export interface LinkIncidentTeamsChatRequest {
  * Points a product at the record that owns it in another system, or clears the link.
  */
 export interface LinkProductExternallyRequest {
-  /**
-     * The unique identifier of the product.
-     * @minLength 1
-     */
+  /** The unique identifier of the product. */
   id: string;
   /**
      * The node's identifier in whatever system owns it — a repository, a pipeline, a registry
@@ -10423,7 +10247,6 @@ export interface PlanningIntervalIterationUpsertRequest {
 }
 
 export interface ManagePlanningIntervalDatesRequest {
-  /** @minLength 1 */
   id: string;
   /** Gets or sets the start. */
   start: string & { readonly __brand: 'CalendarDate' };
@@ -10454,10 +10277,7 @@ export interface ManageRoleUsersRequest {
 }
 
 export interface ManageStrategicInitiativeProjectsRequest {
-  /**
-     * The ID of the strategic initiative to manage projects for.
-     * @minLength 1
-     */
+  /** The ID of the strategic initiative to manage projects for. */
   id: string;
   /** The list of project IDs to be associated with the strategic initiative. */
   projectIds: string[];
@@ -10476,15 +10296,9 @@ export type MapPlanningIntervalSprintsRequestIterationSprintMappings = {[key: st
  * Request model for mapping team sprints to Planning Interval iterations.
  */
 export interface MapPlanningIntervalSprintsRequest {
-  /**
-     * The ID of the planning interval.
-     * @minLength 1
-     */
+  /** The ID of the planning interval. */
   id: string;
-  /**
-     * The ID of the team whose sprints are being synchronized.
-     * @minLength 1
-     */
+  /** The ID of the team whose sprints are being synchronized. */
   teamId: string;
   /**
      * Dictionary representing the complete desired state where key is iteration ID and value is sprint ID.
@@ -10584,10 +10398,7 @@ export interface MeResponse {
  * The tag a free tag's requests move to.
  */
 export interface MergeIntakeRequestTagRequest {
-  /**
-     * Another free tag, or an active tag in an active category.
-     * @minLength 1
-     */
+  /** Another free tag, or an active tag in an active category. */
   targetTagId: string;
 }
 
@@ -10595,10 +10406,7 @@ export interface MergeIntakeRequestTagRequest {
  * Merges a free tag into another tag.
  */
 export interface MergeProductTagRequest {
-  /**
-     * The tag the free tag's products move to: another free tag, or an active tag in an active category.
-     * @minLength 1
-     */
+  /** The tag the free tag's products move to: another free tag, or an active tag in an active category. */
   targetTagId: string;
 }
 
@@ -10624,20 +10432,14 @@ export const Methodology = {
 } as const;
 
 export interface MoveEmployeeAllocationRequest {
-  /**
-     * The team or team of teams the time is taken from.
-     * @minLength 1
-     */
+  /** The team or team of teams the time is taken from. */
   fromTeamId: string;
   /**
      * The role the time is taken from on that team, or null for the allocation with no role.
      * @nullable
      */
   fromRoleId?: string | null;
-  /**
-     * The team or team of teams the time is given to. It can be the same team, in another role.
-     * @minLength 1
-     */
+  /** The team or team of teams the time is given to. It can be the same team, in another role. */
   toTeamId: string;
   /**
      * The role the time is given to on that team, or null for none.
@@ -10663,7 +10465,6 @@ export interface MoveProjectRanksRequest {
   /**
      * The projects to (re)position, already in their intended order. Supports multi-select drag.
      * @minItems 1
-     * @items.minLength 1
      */
   projectIds: string[];
   /**
@@ -10689,15 +10490,12 @@ export interface MoveReleaseTargetDateRequest {
 }
 
 export interface MoveStepRequest {
-  /** @minLength 1 */
   targetGoalId: string;
   newOrder: number;
 }
 
 export interface MoveTaskRequest {
-  /** @minLength 1 */
   targetStepId: string;
-  /** @minLength 1 */
   targetSwimLaneId: string;
   newOrder: number;
 }
@@ -12185,10 +11983,7 @@ export interface PlanReleaseRequest {
 }
 
 export interface PlanVersionRequest {
-  /**
-     * The product this version is for. Its type must permit versions.
-     * @minLength 1
-     */
+  /** The product this version is for. Its type must permit versions. */
   productId: string;
   /**
      * The version as your organization writes it — 4.8.2, 2026.08, v3-beta, a build number, a git tag.
@@ -13600,7 +13395,6 @@ export interface ProjectWorkItemsRequest {
   /**
      * The work items' UUIDs, at most 100; work item keys are not accepted.
      * @minItems 1
-     * @items.minLength 1
      */
   workItemIds: string[];
 }
@@ -13624,10 +13418,7 @@ export interface ReasonMuteDto {
  * A request to move a scope onto another workflow and bring its records with it.
  */
 export interface ReassignWorkflowRequest {
-  /**
-     * The workflow the scope should move onto.
-     * @minLength 1
-     */
+  /** The workflow the scope should move onto. */
   targetWorkflowId: string;
   /**
      * Operator choices layered over the automatic mapping — the statuses it could not decide, plus
@@ -14134,10 +13925,7 @@ export interface ReorderWorkflowStatusesRequest {
 }
 
 export interface ReparentProductRequest {
-  /**
-     * The unique identifier of the product being moved.
-     * @minLength 1
-     */
+  /** The unique identifier of the product being moved. */
   id: string;
   /**
      * The new parent, or null to make this a root node.
@@ -14158,10 +13946,7 @@ export interface ReplyToDiscussionMessageRequest {
  * The desk to move an intake request to.
  */
 export interface RerouteIntakeRequestRequest {
-  /**
-     * The desk to move the request to. It must be open to new requests; it need not be one the mover works.
-     * @minLength 1
-     */
+  /** The desk to move the request to. It must be open to new requests; it need not be one the mover works. */
   deskId: string;
   /**
      * Confirms a move to a less private desk, which makes the request visible to more people. Such a move is
@@ -14192,15 +13977,9 @@ export interface ResumedImport {
 }
 
 export interface RetypeProductRequest {
-  /**
-     * The unique identifier of the product.
-     * @minLength 1
-     */
+  /** The unique identifier of the product. */
   id: string;
-  /**
-     * The type to move the product onto.
-     * @minLength 1
-     */
+  /** The type to move the product onto. */
   productTypeId: string;
 }
 
@@ -14782,7 +14561,6 @@ export interface ScoringScaleRequest {
 }
 
 export interface SelectIncidentSeveritySetRequest {
-  /** @minLength 1 */
   severitySetId: string;
 }
 
@@ -14811,10 +14589,7 @@ export interface SetConsensusRequest {
  * Takes an environment out of use, or puts it back. Deployments already recorded against it stand.
  */
 export interface SetDeploymentEnvironmentActiveRequest {
-  /**
-     * The unique identifier of the environment.
-     * @minLength 1
-     */
+  /** The unique identifier of the environment. */
   id: string;
   /** Whether this environment can still be deployed into. */
   isActive: boolean;
@@ -14824,10 +14599,7 @@ export interface SetDeploymentEnvironmentActiveRequest {
  * Whether an estimation scale is available to new poker sessions.
  */
 export interface SetEstimationScaleActiveStatusRequest {
-  /**
-     * The scale's id, matching the one in the path.
-     * @minLength 1
-     */
+  /** The scale's id, matching the one in the path. */
   id: string;
   /** True to make the scale available to new sessions, false to withdraw it. */
   isActive: boolean;
@@ -14925,10 +14697,7 @@ export interface SetProductTagActiveRequest {
  * Takes a tag category out of use, or puts it back. Products already tagged keep their tags.
  */
 export interface SetProductTagCategoryActiveRequest {
-  /**
-     * The unique identifier of the tag category.
-     * @minLength 1
-     */
+  /** The unique identifier of the tag category. */
   id: string;
   /** Whether products can still be tagged in this category. */
   isActive: boolean;
@@ -14941,7 +14710,6 @@ export interface SetProductTeamsRequest {
   /**
      * Every team that works on the product, at most 100. Teams not listed are unlinked; an empty list unlinks
      * them all. Teams linked to the products beneath it are not affected.
-     * @items.minLength 1
      */
   teamIds: string[];
 }
@@ -14950,10 +14718,7 @@ export interface SetProductTeamsRequest {
  * Takes a product type out of use, or puts it back.
  */
 export interface SetProductTypeActiveRequest {
-  /**
-     * The unique identifier of the product type.
-     * @minLength 1
-     */
+  /** The unique identifier of the product type. */
   id: string;
   /** Whether new products can be created with this type. */
   isActive: boolean;
@@ -14963,10 +14728,7 @@ export interface SetProductTypeActiveRequest {
  * The plan tasks that serve a deliverable, replacing its links.
  */
 export interface SetProjectDeliverableTasksRequest {
-  /**
-     * Every task of the same project that should serve the deliverable, by id. Empty unlinks them all.
-     * @items.minLength 1
-     */
+  /** Every task of the same project that should serve the deliverable, by id. Empty unlinks them all. */
   taskIds: string[];
 }
 
@@ -15156,7 +14918,6 @@ export interface SetTeamProductsRequest {
   /**
      * Every product the team works on, at most 500. Products not listed are unlinked; an empty list unlinks the
      * team from every product.
-     * @items.minLength 1
      */
   productIds: string[];
 }
@@ -15863,10 +15624,7 @@ export interface StartDeploymentRequest {
      * @nullable
      */
   packageId?: string | null;
-  /**
-     * The environment being reached. Must be active.
-     * @minLength 1
-     */
+  /** The environment being reached. Must be active. */
   environmentId: string;
   /**
      * The build that actually shipped — 4.8.2.008 where the version number is 4.8.2. Two builds of
@@ -15895,7 +15653,6 @@ export interface StartIntakeDeskPokerSessionRequest {
   /**
      * The ids of open requests on the desk to estimate, one round each, in this order. May be empty; requests can
      * be added to the session later.
-     * @items.minLength 1
      */
   requestIds: string[];
   /**
@@ -17936,10 +17693,7 @@ export const UpdateAzureDevOpsConnectionRequestType = {
 } as const;
 
 export interface UpdateConnectionRequest {
-  /**
-     * The unique identifier for the connection.
-     * @minLength 1
-     */
+  /** The unique identifier for the connection. */
   id: string;
   /**
      * The name of the connection.
@@ -18009,15 +17763,9 @@ export type UpdateAzureOpenAIConnectionRequest = Omit<UpdateConnectionRequest & 
  * One admin decision about one external identity on a connection.
  */
 export interface UpdateConnectionIdentityMappingRequest {
-  /**
-     * The connection the identity belongs to.
-     * @minLength 1
-     */
+  /** The connection the identity belongs to. */
   connectionId: string;
-  /**
-     * The identity mapping being decided.
-     * @minLength 1
-     */
+  /** The identity mapping being decided. */
   mappingId: string;
   /** Map, Ignore, or Clear. */
   action: IdentityMappingAction;
@@ -18032,10 +17780,7 @@ export interface UpdateConnectionIdentityMappingRequest {
  * Renames an environment, repositions it, and sets what kind of target it is.
  */
 export interface UpdateDeploymentEnvironmentRequest {
-  /**
-     * The unique identifier of the environment.
-     * @minLength 1
-     */
+  /** The unique identifier of the environment. */
   id: string;
   /**
      * What your organization calls it.
@@ -18190,10 +17935,7 @@ export type UpdateEntraConnectionRequest = Omit<UpdateConnectionRequest & ({
  * An estimation scale's name, description and values, all set from the body.
  */
 export interface UpdateEstimationScaleRequest {
-  /**
-     * The scale's id, matching the one in the path.
-     * @minLength 1
-     */
+  /** The scale's id, matching the one in the path. */
   id: string;
   /**
      * The scale's name, at most 128 characters.
@@ -18290,10 +18032,7 @@ export interface UpdateGeneralSettingsRequest {
 }
 
 export interface UpdateHolidayCalendarRequest {
-  /**
-     * The calendar's id, which must match the route.
-     * @minLength 1
-     */
+  /** The calendar's id, which must match the route. */
   id: string;
   /**
      * The calendar's name, unique across calendars.
@@ -18326,7 +18065,6 @@ export interface UpdateHomeLayoutRequest {
 }
 
 export interface UpdateIncidentDetailsRequest {
-  /** @minLength 1 */
   id: string;
   /**
      * @minLength 1
@@ -18351,12 +18089,8 @@ export interface UpdateIncidentDetailsRequest {
      * @nullable
      */
   rootCause?: string | null;
-  /** @minLength 1 */
   severityLevelId: string;
-  /**
-     * The employee who reported the incident.
-     * @minLength 1
-     */
+  /** The employee who reported the incident. */
   reportedByEmployeeId: string;
   /**
      * The employee commanding the response. Empty when nobody is assigned.
@@ -18374,7 +18108,6 @@ export interface UpdateIncidentDetailsRequest {
 }
 
 export interface UpdateIncidentSeveritySetRequest {
-  /** @minLength 1 */
   id: string;
   /**
      * @minLength 1
@@ -18394,10 +18127,7 @@ export interface UpdateIncidentSeveritySetRequest {
  * A channel's new name and description. Every request carrying the channel reads the new name.
  */
 export interface UpdateIntakeChannelRequest {
-  /**
-     * The channel being changed; must match the route.
-     * @minLength 1
-     */
+  /** The channel being changed; must match the route. */
   id: string;
   /**
      * What the company calls the channel. Unique among active and archived channels.
@@ -18417,10 +18147,7 @@ export interface UpdateIntakeChannelRequest {
  * An intake desk's settings and members, overwriting what it has. Settings that do not change record nothing.
  */
 export interface UpdateIntakeDeskRequest {
-  /**
-     * The desk being changed; must match the route.
-     * @minLength 1
-     */
+  /** The desk being changed; must match the route. */
   id: string;
   /**
      * What its members and administrators call the desk. Unique.
@@ -18457,7 +18184,6 @@ export interface UpdateIntakeDeskRequest {
      * Ignored unless `offersAllChannels` is false. A channel already chosen may stay after it is archived;
      * a newly chosen one must be active.
      * @nullable
-     * @items.minLength 1
      */
   channelIds?: string[] | null;
   /**
@@ -18471,7 +18197,6 @@ export interface UpdateIntakeDeskRequest {
      * it out to keep the ones it has. Ignored unless `offersAllTagCategories` is false. A category already chosen
      * may stay after it is deactivated; a newly chosen one must be active. Requests keep tags in any category.
      * @nullable
-     * @items.minLength 1
      */
   tagCategoryIds?: string[] | null;
   /**
@@ -18490,7 +18215,6 @@ export interface UpdateIntakeDeskRequest {
      * change; empty means nobody, and the desk triages from its board. Leave it out to keep the desk's triagers.
      * Each must be in `members`; a member named in this change can triage at once, and a member removed stops.
      * @nullable
-     * @items.minLength 1
      */
   triagerIds?: string[] | null;
   /**
@@ -18504,10 +18228,7 @@ export interface UpdateIntakeDeskRequest {
  * An intake request's editable fields, overwritten as a whole. Fields that did not change record nothing.
  */
 export interface UpdateIntakeRequestRequest {
-  /**
-     * The request's id.
-     * @minLength 1
-     */
+  /** The request's id. */
   id: string;
   /**
      * What is being asked for, in a line.
@@ -18539,10 +18260,7 @@ export interface UpdateIntakeRequestRequest {
  * A tag category's new name and description.
  */
 export interface UpdateIntakeRequestTagCategoryRequest {
-  /**
-     * The category being changed; must match the route.
-     * @minLength 1
-     */
+  /** The category being changed; must match the route. */
   id: string;
   /**
      * What the company calls the category. Unique among active and inactive categories.
@@ -18586,7 +18304,6 @@ export interface UpdateKpiMetricsSettingsRequest {
 }
 
 export interface UpdateOidcProviderRequest {
-  /** @minLength 1 */
   id: string;
   /**
      * @minLength 1
@@ -18654,9 +18371,7 @@ export interface UpdatePersonaRequest {
 }
 
 export interface UpdatePlanningIntervalObjectiveHealthCheckRequest {
-  /** @minLength 1 */
   planningIntervalObjectiveId: string;
-  /** @minLength 1 */
   id: string;
   statusId: number;
   expiration: string & { readonly __brand: 'Instant' };
@@ -18745,15 +18460,11 @@ export interface UpdatePokerSessionRequest {
      * @maxLength 256
      */
   name: string;
-  /** @minLength 1 */
   estimationScaleId: string;
 }
 
 export interface UpdatePortfolioRequest {
-  /**
-     * The unique identifier of the portfolio.
-     * @minLength 1
-     */
+  /** The unique identifier of the portfolio. */
   id: string;
   /**
      * The name of the portfolio.
@@ -18807,10 +18518,7 @@ export interface UpdateProductDependencyRequest {
  * A whole-record update of a product's descriptive fields.
  */
 export interface UpdateProductRequest {
-  /**
-     * The unique identifier of the product.
-     * @minLength 1
-     */
+  /** The unique identifier of the product. */
   id: string;
   /**
      * What the product, component, or service is called.
@@ -18830,10 +18538,7 @@ export interface UpdateProductRequest {
  * Edits a tag category.
  */
 export interface UpdateProductTagCategoryRequest {
-  /**
-     * The unique identifier of the tag category.
-     * @minLength 1
-     */
+  /** The unique identifier of the tag category. */
   id: string;
   /**
      * What the organization calls this category.
@@ -18861,10 +18566,7 @@ export interface UpdateProductTagSettingsRequest {
  * A whole-record update of a product type.
  */
 export interface UpdateProductTypeRequest {
-  /**
-     * The unique identifier of the product type.
-     * @minLength 1
-     */
+  /** The unique identifier of the product type. */
   id: string;
   /**
      * What this kind of node is called.
@@ -18917,10 +18619,7 @@ export interface UpdateProfileRequest {
 }
 
 export interface UpdateProgramRequest {
-  /**
-     * The unique identifier of the program.
-     * @minLength 1
-     */
+  /** The unique identifier of the program. */
   id: string;
   /**
      * The name of the program.
@@ -19033,10 +18732,7 @@ export interface UpdateProjectLifecycleRequest {
 }
 
 export interface UpdateProjectRequest {
-  /**
-     * The unique identifier of the project.
-     * @minLength 1
-     */
+  /** The unique identifier of the project. */
   id: string;
   /**
      * The name of the project.
@@ -19130,15 +18826,11 @@ export interface UpdateProjectStageRequest {
 }
 
 export interface UpdateProjectTaskPlacementRequest {
-  /**
-     * The ID of the task.
-     * @minLength 1
-     */
+  /** The ID of the task. */
   taskId: string;
   /**
      * The ID of the parent stage or task. If it matches a stage, the task becomes a root task in that stage.
      * If it matches a task, the task becomes a child of that task.
-     * @minLength 1
      */
   parentId: string;
   /**
@@ -19150,10 +18842,7 @@ export interface UpdateProjectTaskPlacementRequest {
 }
 
 export interface UpdateProjectTaskRequest {
-  /**
-     * The ID of the task.
-     * @minLength 1
-     */
+  /** The ID of the task. */
   id: string;
   /**
      * The name of the task.
@@ -19217,10 +18906,7 @@ export interface UpdateProjectTaskRequest {
  * A whole-record update of a release's descriptive fields.
  */
 export interface UpdateReleaseRequest {
-  /**
-     * The unique identifier of the release.
-     * @minLength 1
-     */
+  /** The unique identifier of the release. */
   id: string;
   /**
      * The release's own version label. Free text, never parsed.
@@ -19254,7 +18940,6 @@ export interface UpdateReleaseRequest {
 
 export interface UpdateRiskRequest {
   riskId: string;
-  /** @minLength 1 */
   teamId: string;
   /**
      * @minLength 1
@@ -19289,15 +18974,9 @@ export const UpdateRoadmapActivityDatesRequestType = {
 } as const;
 
 export interface UpdateRoadmapItemDatesRequest {
-  /**
-     * The Roadmap Id the Roadmap Item belongs to.
-     * @minLength 1
-     */
+  /** The Roadmap Id the Roadmap Item belongs to. */
   roadmapId: string;
-  /**
-     * The Roadmap Item Id.
-     * @minLength 1
-     */
+  /** The Roadmap Item Id. */
   itemId: string;
   $type: string;
 }
@@ -19312,11 +18991,9 @@ export type UpdateRoadmapActivityDatesRequest = Omit<UpdateRoadmapItemDatesReque
 };
 
 export interface UpdateRoadmapActivityPlacementRequest {
-  /** @minLength 1 */
   roadmapId: string;
   /** @nullable */
   parentId?: string | null;
-  /** @minLength 1 */
   itemId: string;
   /** @exclusiveMinimum 0 */
   order: number;
@@ -19330,15 +19007,9 @@ export const UpdateRoadmapActivityRequestType = {
 } as const;
 
 export interface UpdateRoadmapItemRequest {
-  /**
-     * The Roadmap Id the Roadmap Item belongs to.
-     * @minLength 1
-     */
+  /** The Roadmap Id the Roadmap Item belongs to. */
   roadmapId: string;
-  /**
-     * The Roadmap Item Id.
-     * @minLength 1
-     */
+  /** The Roadmap Item Id. */
   itemId: string;
   /**
      * The name of the Roadmap Item.
@@ -19386,10 +19057,7 @@ export interface UpsertRoadmapColorRequest {
 }
 
 export interface UpdateRoadmapColorsRequest {
-  /**
-     * The unique identifier of the Roadmap.
-     * @minLength 1
-     */
+  /** The unique identifier of the Roadmap. */
   roadmapId: string;
   /** The colors to configure on the Roadmap. The provided set fully replaces the existing colors. */
   colors: UpsertRoadmapColorRequest[];
@@ -19424,10 +19092,7 @@ export type UpdateRoadmapMilestoneRequest = Omit<UpdateRoadmapItemRequest & {
 };
 
 export interface UpdateRoadmapRequest {
-  /**
-     * The unique identifier of the Roadmap.
-     * @minLength 1
-     */
+  /** The unique identifier of the Roadmap. */
   id: string;
   /**
      * The name of the Roadmap.
@@ -19448,7 +19113,6 @@ export interface UpdateRoadmapRequest {
   /**
      * The owners of the Roadmap: employee ids, which must include the caller's own unless they are a Roadmaps administrator.
      * @minItems 1
-     * @items.minLength 1
      */
   ownerIds: string[];
   /** The visibility id for the Roadmap. If the Roadmap is public, all users can see the Roadmap. Otherwise, only its owners and Roadmaps administrators can see it. */
@@ -19574,7 +19238,6 @@ export interface UpdateStoryMapRequest {
 }
 
 export interface UpdateStrategicInitiativeRequest {
-  /** @minLength 1 */
   id: string;
   /**
      * The name of the strategic initiative.
@@ -19605,10 +19268,7 @@ export interface UpdateStrategicInitiativeRequest {
 }
 
 export interface UpdateStrategicThemeRequest {
-  /**
-     * The unique identifier of the strategic theme.
-     * @minLength 1
-     */
+  /** The unique identifier of the strategic theme. */
   id: string;
   /**
      * The name of the strategic theme, highlighting its focus or priority.
@@ -19625,10 +19285,7 @@ export interface UpdateStrategicThemeRequest {
 }
 
 export interface UpdateStrategyRequest {
-  /**
-     * The unique identifier of the strategy.
-     * @minLength 1
-     */
+  /** The unique identifier of the strategy. */
   id: string;
   /**
      * The concise statement describing the strategy and its purpose or focus area.
@@ -19690,9 +19347,7 @@ export interface UpdateTeamMemberRoleRequest {
 }
 
 export interface UpdateTeamMembershipRequest {
-  /** @minLength 1 */
   teamId: string;
-  /** @minLength 1 */
   teamMembershipId: string;
   start: string & { readonly __brand: 'CalendarDate' };
   /** @nullable */
@@ -19835,10 +19490,7 @@ export interface UpdateUserRequest {
  * A whole-record update of a version's descriptive fields.
  */
 export interface UpdateVersionRequest {
-  /**
-     * The unique identifier of the version.
-     * @minLength 1
-     */
+  /** The unique identifier of the version. */
   id: string;
   /**
      * The version as your organization writes it. Free text, never parsed.
@@ -19866,10 +19518,7 @@ export interface UpdateVersionRequest {
 }
 
 export interface UpdateVisionRequest {
-  /**
-     * The unique identifier of the vision.
-     * @minLength 1
-     */
+  /** The unique identifier of the vision. */
   id: string;
   /**
      * A concise statement describing the vision of the organization.
@@ -19962,10 +19611,7 @@ export interface UpdateWorkflowSchemeRequest {
 }
 
 export interface UpdateWorkItemProjectRequest {
-  /**
-     * The work item's UUID; must match `workItemId` in the route.
-     * @minLength 1
-     */
+  /** The work item's UUID; must match `workItemId` in the route. */
   workItemId: string;
   /**
      * The project to assign, or null to clear the work item's own project so it inherits its parent's.

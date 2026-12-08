@@ -42,6 +42,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getProjectDeliverablesGetDeliverablesUrl = (idOrKey: string,) => {
 
 
@@ -109,9 +115,7 @@ export const projectDeliverablesCreateDeliverable = async (id: string,
   return apiFetch<string>(getProjectDeliverablesCreateDeliverableUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createProjectDeliverableRequest)
+    ...jsonRequestOptions('POST', createProjectDeliverableRequest, options?.headers)
   }
 );}
 
@@ -136,9 +140,7 @@ export const projectDeliverablesUpdateDeliverable = async (id: string,
   return apiFetch<void>(getProjectDeliverablesUpdateDeliverableUrl(id,deliverableId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateProjectDeliverableRequest)
+    ...jsonRequestOptions('PUT', updateProjectDeliverableRequest, options?.headers)
   }
 );}
 
@@ -224,9 +226,7 @@ export const projectDeliverablesChangeStatus = async (id: string,
   return apiFetch<void>(getProjectDeliverablesChangeStatusUrl(id,deliverableId),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(changeProjectDeliverableStatusRequest)
+    ...jsonRequestOptions('POST', changeProjectDeliverableStatusRequest, options?.headers)
   }
 );}
 
@@ -275,9 +275,7 @@ export const projectDeliverablesReorderDeliverables = async (id: string,
   return apiFetch<void>(getProjectDeliverablesReorderDeliverablesUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reorderProjectDeliverablesRequest)
+    ...jsonRequestOptions('PUT', reorderProjectDeliverablesRequest, options?.headers)
   }
 );}
 
@@ -302,9 +300,7 @@ export const projectDeliverablesSetDeliverableTasks = async (id: string,
   return apiFetch<void>(getProjectDeliverablesSetDeliverableTasksUrl(id,deliverableId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setProjectDeliverableTasksRequest)
+    ...jsonRequestOptions('PUT', setProjectDeliverableTasksRequest, options?.headers)
   }
 );}
 

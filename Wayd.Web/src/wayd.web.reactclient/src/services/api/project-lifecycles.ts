@@ -37,6 +37,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getProjectLifecyclesGetProjectLifecyclesUrl = (params?: ProjectLifecyclesGetProjectLifecyclesParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -84,9 +90,7 @@ export const projectLifecyclesCreate = async (createProjectLifecycleRequest: Cre
   return apiFetch<string>(getProjectLifecyclesCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createProjectLifecycleRequest)
+    ...jsonRequestOptions('POST', createProjectLifecycleRequest, options?.headers)
   }
 );}
 
@@ -132,9 +136,7 @@ export const projectLifecyclesUpdate = async (id: string,
   return apiFetch<void>(getProjectLifecyclesUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateProjectLifecycleRequest)
+    ...jsonRequestOptions('PUT', updateProjectLifecycleRequest, options?.headers)
   }
 );}
 
@@ -229,9 +231,7 @@ export const projectLifecyclesAddStage = async (id: string,
   return apiFetch<string>(getProjectLifecyclesAddStageUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(projectLifecycleStageRequest)
+    ...jsonRequestOptions('POST', projectLifecycleStageRequest, options?.headers)
   }
 );}
 
@@ -256,9 +256,7 @@ export const projectLifecyclesUpdateStage = async (id: string,
   return apiFetch<void>(getProjectLifecyclesUpdateStageUrl(id,stageId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(projectLifecycleStageRequest)
+    ...jsonRequestOptions('PUT', projectLifecycleStageRequest, options?.headers)
   }
 );}
 
@@ -307,9 +305,7 @@ export const projectLifecyclesReorderStages = async (id: string,
   return apiFetch<void>(getProjectLifecyclesReorderStagesUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reorderProjectLifecycleStagesRequest)
+    ...jsonRequestOptions('POST', reorderProjectLifecycleStagesRequest, options?.headers)
   }
 );}
 

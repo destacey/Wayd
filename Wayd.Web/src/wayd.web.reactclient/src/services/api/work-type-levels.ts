@@ -34,6 +34,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getWorkTypeLevelsGetListUrl = () => {
 
 
@@ -75,9 +81,7 @@ export const workTypeLevelsCreate = async (createWorkTypeLevelRequest: CreateWor
   return apiFetch<number>(getWorkTypeLevelsCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createWorkTypeLevelRequest)
+    ...jsonRequestOptions('POST', createWorkTypeLevelRequest, options?.headers)
   }
 );}
 
@@ -123,9 +127,7 @@ export const workTypeLevelsUpdate = async (id: number,
   return apiFetch<void>(getWorkTypeLevelsUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateWorkTypeLevelRequest)
+    ...jsonRequestOptions('PUT', updateWorkTypeLevelRequest, options?.headers)
   }
 );}
 
@@ -147,9 +149,7 @@ export const workTypeLevelsUpdateOrder = async (updateWorkTypeLevelsOrderRequest
   return apiFetch<void>(getWorkTypeLevelsUpdateOrderUrl(),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateWorkTypeLevelsOrderRequest)
+    ...jsonRequestOptions('PUT', updateWorkTypeLevelsOrderRequest, options?.headers)
   }
 );}
 

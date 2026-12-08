@@ -55,6 +55,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getPortfoliosGetPortfoliosUrl = (params?: PortfoliosGetPortfoliosParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -108,9 +114,7 @@ export const portfoliosCreate = async (createPortfolioRequest: CreatePortfolioRe
   return apiFetch<ObjectIdAndKey>(getPortfoliosCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createPortfolioRequest)
+    ...jsonRequestOptions('POST', createPortfolioRequest, options?.headers)
   }
 );}
 
@@ -256,9 +260,7 @@ export const portfoliosUpdate = async (id: string,
   return apiFetch<void>(getPortfoliosUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updatePortfolioRequest)
+    ...jsonRequestOptions('PUT', updatePortfolioRequest, options?.headers)
   }
 );}
 
@@ -402,9 +404,7 @@ export const portfoliosAssignScoringModel = async (id: string,
   return apiFetch<void>(getPortfoliosAssignScoringModelUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(assignPortfolioScoringModelRequest)
+    ...jsonRequestOptions('PUT', assignPortfolioScoringModelRequest, options?.headers)
   }
 );}
 
@@ -451,9 +451,7 @@ export const portfoliosMoveProjectRanks = async (id: string,
   return apiFetch<void>(getPortfoliosMoveProjectRanksUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(moveProjectRanksRequest)
+    ...jsonRequestOptions('PUT', moveProjectRanksRequest, options?.headers)
   }
 );}
 

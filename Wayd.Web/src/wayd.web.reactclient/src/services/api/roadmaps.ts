@@ -48,6 +48,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getRoadmapsGetRoadmapsUrl = (params?: RoadmapsGetRoadmapsParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -104,9 +110,7 @@ export const roadmapsCreate = async (createRoadmapRequest: CreateRoadmapRequest,
   return apiFetch<ObjectIdAndKey>(getRoadmapsCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createRoadmapRequest)
+    ...jsonRequestOptions('POST', createRoadmapRequest, options?.headers)
   }
 );}
 
@@ -151,9 +155,7 @@ export const roadmapsCopy = async (copyRoadmapRequest: CopyRoadmapRequest, optio
   return apiFetch<ObjectIdAndKey>(getRoadmapsCopyUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(copyRoadmapRequest)
+    ...jsonRequestOptions('POST', copyRoadmapRequest, options?.headers)
   }
 );}
 
@@ -176,9 +178,7 @@ export const roadmapsUpdate = async (id: string,
   return apiFetch<void>(getRoadmapsUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateRoadmapRequest)
+    ...jsonRequestOptions('PUT', updateRoadmapRequest, options?.headers)
   }
 );}
 
@@ -225,9 +225,7 @@ export const roadmapsUpdateColors = async (id: string,
   return apiFetch<void>(getRoadmapsUpdateColorsUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateRoadmapColorsRequest)
+    ...jsonRequestOptions('PUT', updateRoadmapColorsRequest, options?.headers)
   }
 );}
 
@@ -369,9 +367,7 @@ export const roadmapsCreateItem = async (roadmapId: string,
   return apiFetch<string>(getRoadmapsCreateItemUrl(roadmapId),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createRoadmapItemRequest)
+    ...jsonRequestOptions('POST', createRoadmapItemRequest, options?.headers)
   }
 );}
 
@@ -396,9 +392,7 @@ export const roadmapsUpdateItem = async (roadmapId: string,
   return apiFetch<void>(getRoadmapsUpdateItemUrl(roadmapId,itemId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateRoadmapItemRequest)
+    ...jsonRequestOptions('PUT', updateRoadmapItemRequest, options?.headers)
   }
 );}
 
@@ -476,9 +470,7 @@ export const roadmapsUpdateItemDates = async (roadmapId: string,
   return apiFetch<void>(getRoadmapsUpdateItemDatesUrl(roadmapId,itemId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateRoadmapItemDatesRequest)
+    ...jsonRequestOptions('PUT', updateRoadmapItemDatesRequest, options?.headers)
   }
 );}
 
@@ -503,9 +495,7 @@ export const roadmapsUpdateActivityPlacement = async (roadmapId: string,
   return apiFetch<void>(getRoadmapsUpdateActivityPlacementUrl(roadmapId,itemId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateRoadmapActivityPlacementRequest)
+    ...jsonRequestOptions('PUT', updateRoadmapActivityPlacementRequest, options?.headers)
   }
 );}
 

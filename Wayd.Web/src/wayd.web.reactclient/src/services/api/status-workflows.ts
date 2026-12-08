@@ -46,6 +46,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getStatusWorkflowsGetStatusWorkflowsUrl = (params?: StatusWorkflowsGetStatusWorkflowsParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -92,9 +98,7 @@ export const statusWorkflowsCreate = async (createStatusWorkflowRequest: CreateS
   return apiFetch<string>(getStatusWorkflowsCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createStatusWorkflowRequest)
+    ...jsonRequestOptions('POST', createStatusWorkflowRequest, options?.headers)
   }
 );}
 
@@ -194,9 +198,7 @@ export const statusWorkflowsUpdate = async (id: string,
   return apiFetch<void>(getStatusWorkflowsUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateStatusWorkflowRequest)
+    ...jsonRequestOptions('PUT', updateStatusWorkflowRequest, options?.headers)
   }
 );}
 
@@ -218,9 +220,7 @@ export const statusWorkflowsClone = async (id: string,
   return apiFetch<string>(getStatusWorkflowsCloneUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(cloneStatusWorkflowRequest)
+    ...jsonRequestOptions('POST', cloneStatusWorkflowRequest, options?.headers)
   }
 );}
 
@@ -288,9 +288,7 @@ export const statusWorkflowsAddStatus = async (id: string,
   return apiFetch<string>(getStatusWorkflowsAddStatusUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(addWorkflowStatusRequest)
+    ...jsonRequestOptions('POST', addWorkflowStatusRequest, options?.headers)
   }
 );}
 
@@ -314,9 +312,7 @@ export const statusWorkflowsRenameStatus = async (id: string,
   return apiFetch<void>(getStatusWorkflowsRenameStatusUrl(id,statusId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(renameWorkflowStatusRequest)
+    ...jsonRequestOptions('PUT', renameWorkflowStatusRequest, options?.headers)
   }
 );}
 
@@ -366,9 +362,7 @@ export const statusWorkflowsDescribeStatus = async (id: string,
   return apiFetch<void>(getStatusWorkflowsDescribeStatusUrl(id,statusId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(describeWorkflowStatusRequest)
+    ...jsonRequestOptions('PUT', describeWorkflowStatusRequest, options?.headers)
   }
 );}
 
@@ -393,9 +387,7 @@ export const statusWorkflowsReclassifyStatus = async (id: string,
   return apiFetch<void>(getStatusWorkflowsReclassifyStatusUrl(id,statusId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reclassifyWorkflowStatusRequest)
+    ...jsonRequestOptions('PUT', reclassifyWorkflowStatusRequest, options?.headers)
   }
 );}
 
@@ -417,9 +409,7 @@ export const statusWorkflowsReorderStatuses = async (id: string,
   return apiFetch<void>(getStatusWorkflowsReorderStatusesUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reorderWorkflowStatusesRequest)
+    ...jsonRequestOptions('POST', reorderWorkflowStatusesRequest, options?.headers)
   }
 );}
 
@@ -441,9 +431,7 @@ export const statusWorkflowsSetTransitionMode = async (id: string,
   return apiFetch<void>(getStatusWorkflowsSetTransitionModeUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setWorkflowTransitionModeRequest)
+    ...jsonRequestOptions('PUT', setWorkflowTransitionModeRequest, options?.headers)
   }
 );}
 
@@ -465,9 +453,7 @@ export const statusWorkflowsSetTransitions = async (id: string,
   return apiFetch<void>(getStatusWorkflowsSetTransitionsUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setWorkflowTransitionsRequest)
+    ...jsonRequestOptions('PUT', setWorkflowTransitionsRequest, options?.headers)
   }
 );}
 

@@ -41,6 +41,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getDeploymentEnvironmentsGetDeploymentEnvironmentsUrl = (params?: DeploymentEnvironmentsGetDeploymentEnvironmentsParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -89,9 +95,7 @@ export const deploymentEnvironmentsCreate = async (createDeploymentEnvironmentRe
   return apiFetch<ObjectIdAndKey>(getDeploymentEnvironmentsCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createDeploymentEnvironmentRequest)
+    ...jsonRequestOptions('POST', createDeploymentEnvironmentRequest, options?.headers)
   }
 );}
 
@@ -185,9 +189,7 @@ export const deploymentEnvironmentsUpdate = async (id: string,
   return apiFetch<void>(getDeploymentEnvironmentsUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateDeploymentEnvironmentRequest)
+    ...jsonRequestOptions('PUT', updateDeploymentEnvironmentRequest, options?.headers)
   }
 );}
 
@@ -236,9 +238,7 @@ export const deploymentEnvironmentsSetActive = async (id: string,
   return apiFetch<void>(getDeploymentEnvironmentsSetActiveUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setDeploymentEnvironmentActiveRequest)
+    ...jsonRequestOptions('PUT', setDeploymentEnvironmentActiveRequest, options?.headers)
   }
 );}
 

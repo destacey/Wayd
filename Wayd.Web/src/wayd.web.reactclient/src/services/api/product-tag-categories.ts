@@ -40,6 +40,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getProductTagCategoriesGetProductTagCategoriesUrl = (params?: ProductTagCategoriesGetProductTagCategoriesParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -92,9 +98,7 @@ export const productTagCategoriesCreate = async (createProductTagCategoryRequest
   return apiFetch<ObjectIdAndKey>(getProductTagCategoriesCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createProductTagCategoryRequest)
+    ...jsonRequestOptions('POST', createProductTagCategoryRequest, options?.headers)
   }
 );}
 
@@ -117,9 +121,7 @@ export const productTagCategoriesUpdate = async (id: string,
   return apiFetch<void>(getProductTagCategoriesUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateProductTagCategoryRequest)
+    ...jsonRequestOptions('PUT', updateProductTagCategoryRequest, options?.headers)
   }
 );}
 
@@ -168,9 +170,7 @@ export const productTagCategoriesSetActive = async (id: string,
   return apiFetch<void>(getProductTagCategoriesSetActiveUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setProductTagCategoryActiveRequest)
+    ...jsonRequestOptions('PUT', setProductTagCategoryActiveRequest, options?.headers)
   }
 );}
 
@@ -192,9 +192,7 @@ export const productTagCategoriesReorder = async (reorderProductTagCategoriesReq
   return apiFetch<void>(getProductTagCategoriesReorderUrl(),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reorderProductTagCategoriesRequest)
+    ...jsonRequestOptions('PUT', reorderProductTagCategoriesRequest, options?.headers)
   }
 );}
 
@@ -217,9 +215,7 @@ export const productTagCategoriesAddTag = async (id: string,
   return apiFetch<string>(getProductTagCategoriesAddTagUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(addProductTagRequest)
+    ...jsonRequestOptions('POST', addProductTagRequest, options?.headers)
   }
 );}
 
@@ -246,9 +242,7 @@ export const productTagCategoriesRenameTag = async (id: string,
   return apiFetch<void>(getProductTagCategoriesRenameTagUrl(id,tagId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(renameProductTagRequest)
+    ...jsonRequestOptions('PUT', renameProductTagRequest, options?.headers)
   }
 );}
 
@@ -301,9 +295,7 @@ export const productTagCategoriesSetTagActive = async (id: string,
   return apiFetch<void>(getProductTagCategoriesSetTagActiveUrl(id,tagId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setProductTagActiveRequest)
+    ...jsonRequestOptions('PUT', setProductTagActiveRequest, options?.headers)
   }
 );}
 

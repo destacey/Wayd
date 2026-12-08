@@ -46,6 +46,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getKpisGetMetricsUrl = (subjectType: string,) => {
 
 
@@ -116,9 +122,7 @@ export const kpisAddKpi = async (subjectType: string,
   return apiFetch<ObjectIdAndKey>(getKpisAddKpiUrl(subjectType,subjectId),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(kpiRequest)
+    ...jsonRequestOptions('POST', kpiRequest, options?.headers)
   }
 );}
 
@@ -199,9 +203,7 @@ export const kpisUpdateKpi = async (subjectType: string,
   return apiFetch<void>(getKpisUpdateKpiUrl(subjectType,subjectId,kpiId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(kpiRequest)
+    ...jsonRequestOptions('PUT', kpiRequest, options?.headers)
   }
 );}
 
@@ -310,9 +312,7 @@ export const kpisReorder = async (subjectType: string,
   return apiFetch<void>(getKpisReorderUrl(subjectType,subjectId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reorderKpisRequest)
+    ...jsonRequestOptions('PUT', reorderKpisRequest, options?.headers)
   }
 );}
 
@@ -339,9 +339,7 @@ export const kpisRecordMeasurement = async (subjectType: string,
   return apiFetch<string>(getKpisRecordMeasurementUrl(subjectType,subjectId,kpiId),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(kpiMeasurementRequest)
+    ...jsonRequestOptions('POST', kpiMeasurementRequest, options?.headers)
   }
 );}
 
@@ -370,9 +368,7 @@ export const kpisChangeMeasurement = async (subjectType: string,
   return apiFetch<void>(getKpisChangeMeasurementUrl(subjectType,subjectId,kpiId,measurementId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(kpiMeasurementRequest)
+    ...jsonRequestOptions('PUT', kpiMeasurementRequest, options?.headers)
   }
 );}
 
@@ -429,9 +425,7 @@ export const kpisChangeSource = async (subjectType: string,
   return apiFetch<KpiSnapshotRun>(getKpisChangeSourceUrl(subjectType,subjectId,kpiId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(changeKpiSourceRequest)
+    ...jsonRequestOptions('PUT', changeKpiSourceRequest, options?.headers)
   }
 );}
 
@@ -458,9 +452,7 @@ export const kpisBackfill = async (subjectType: string,
   return apiFetch<KpiSnapshotRun>(getKpisBackfillUrl(subjectType,subjectId,kpiId),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(backfillKpiRequest)
+    ...jsonRequestOptions('POST', backfillKpiRequest, options?.headers)
   }
 );}
 
@@ -487,9 +479,7 @@ export const kpisRecalculateKpi = async (subjectType: string,
   return apiFetch<KpiRecalculation>(getKpisRecalculateKpiUrl(subjectType,subjectId,kpiId),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(recalculateKpiRequest)
+    ...jsonRequestOptions('POST', recalculateKpiRequest, options?.headers)
   }
 );}
 
@@ -518,9 +508,7 @@ export const kpisRecalculateMeasurement = async (subjectType: string,
   return apiFetch<KpiRecalculation>(getKpisRecalculateMeasurementUrl(subjectType,subjectId,kpiId,measurementId),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(recalculateKpiRequest)
+    ...jsonRequestOptions('POST', recalculateKpiRequest, options?.headers)
   }
 );}
 
@@ -549,9 +537,7 @@ export const kpisCorrectMeasurement = async (subjectType: string,
   return apiFetch<void>(getKpisCorrectMeasurementUrl(subjectType,subjectId,kpiId,measurementId),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(correctKpiMeasurementRequest)
+    ...jsonRequestOptions('POST', correctKpiMeasurementRequest, options?.headers)
   }
 );}
 
@@ -636,9 +622,7 @@ export const kpisChangeCheckpointPlan = async (subjectType: string,
   return apiFetch<void>(getKpisChangeCheckpointPlanUrl(subjectType,subjectId,kpiId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(kpiCheckpointPlanRequest)
+    ...jsonRequestOptions('PUT', kpiCheckpointPlanRequest, options?.headers)
   }
 );}
 

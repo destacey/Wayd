@@ -58686,7 +58686,6 @@
         "type": "object",
         "properties": {
           "incidentId": {
-            "minLength": 1,
             "type": "string",
             "description": "The incident id, repeated from the route.",
             "format": "uuid"
@@ -58769,7 +58768,6 @@
         "type": "object",
         "properties": {
           "employeeId": {
-            "minLength": 1,
             "type": "string",
             "description": "The employee to give access. They will read the request and may join its discussion, but cannot change it.",
             "format": "uuid"
@@ -58788,7 +58786,6 @@
             "minItems": 1,
             "type": "array",
             "items": {
-              "minLength": 1,
               "type": "string",
               "format": "uuid"
             },
@@ -58878,7 +58875,6 @@
         "type": "object",
         "properties": {
           "dependsOnProductId": {
-            "minLength": 1,
             "type": "string",
             "description": "The product depended on. Cannot be the product itself, nor anything above or below it in the tree.",
             "format": "uuid"
@@ -58953,7 +58949,6 @@
         "type": "object",
         "properties": {
           "goalId": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           },
@@ -58987,13 +58982,11 @@
         "type": "object",
         "properties": {
           "predecessorId": {
-            "minLength": 1,
             "type": "string",
             "description": "The ID of the predecessor task (the task that must complete first).",
             "format": "uuid"
           },
           "successorId": {
-            "minLength": 1,
             "type": "string",
             "description": "The ID of the successor task (the task that depends on the predecessor).",
             "format": "uuid"
@@ -59009,7 +59002,6 @@
         "type": "object",
         "properties": {
           "stepId": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           },
@@ -59058,12 +59050,10 @@
         "type": "object",
         "properties": {
           "teamId": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           },
           "parentTeamId": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           },
@@ -59276,7 +59266,6 @@
         "type": "object",
         "properties": {
           "scoringModelId": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           }
@@ -59290,7 +59279,6 @@
         "type": "object",
         "properties": {
           "lifecycleId": {
-            "minLength": 1,
             "type": "string",
             "description": "The ID of the lifecycle to assign to the project.",
             "format": "uuid"
@@ -59325,7 +59313,6 @@
         "type": "object",
         "properties": {
           "schemeId": {
-            "minLength": 1,
             "type": "string",
             "description": "The scheme the scope should follow.",
             "format": "uuid"
@@ -59420,7 +59407,6 @@
         "type": "object",
         "properties": {
           "connectionId": {
-            "minLength": 1,
             "type": "string",
             "description": "The unique identifer for the connection.",
             "format": "uuid"
@@ -59443,13 +59429,11 @@
         "type": "object",
         "properties": {
           "workspaceId": {
-            "minLength": 1,
             "type": "string",
             "description": "The unique identifier for the workspace in the Azure DevOps system.",
             "format": "uuid"
           },
           "teamId": {
-            "minLength": 1,
             "type": "string",
             "description": "The unique identifier for the team in the Azure DevOps system.",
             "format": "uuid"
@@ -60463,7 +60447,6 @@
         "type": "object",
         "properties": {
           "workflowId": {
-            "minLength": 1,
             "type": "string",
             "description": "A published intake request workflow, from the workflow choices.",
             "format": "uuid"
@@ -60515,7 +60498,6 @@
         "type": "object",
         "properties": {
           "statusId": {
-            "minLength": 1,
             "type": "string",
             "description": "A status of the workflow governing the request's desk, from its status options.",
             "format": "uuid"
@@ -60637,13 +60619,11 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The unique identifier of the product.",
             "format": "uuid"
           },
           "statusId": {
-            "minLength": 1,
             "type": "string",
             "description": "The target status. Must belong to the workflow assigned to products.",
             "format": "uuid"
@@ -60667,7 +60647,6 @@
         "type": "object",
         "properties": {
           "statusId": {
-            "minLength": 1,
             "type": "string",
             "description": "A status of the deliverable workflow, from the deliverable's status options.",
             "format": "uuid"
@@ -60714,7 +60693,6 @@
         "type": "object",
         "properties": {
           "lifecycleId": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           },
@@ -60750,7 +60728,6 @@
         "type": "object",
         "properties": {
           "workflowId": {
-            "minLength": 1,
             "type": "string",
             "description": "The published workflow those records follow from now on.",
             "format": "uuid"
@@ -61397,7 +61374,6 @@
         "type": "object",
         "properties": {
           "sourceRoadmapId": {
-            "minLength": 1,
             "type": "string",
             "description": "The Id of the source Roadmap to copy.",
             "format": "uuid"
@@ -61412,7 +61388,6 @@
             "minItems": 1,
             "type": "array",
             "items": {
-              "minLength": 1,
               "type": "string",
               "format": "uuid"
             },
@@ -62017,12 +61992,10 @@
             "description": "Why it happened, once that is known. Empty until a cause is recorded."
           },
           "severityLevelId": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           },
           "reportedByEmployeeId": {
-            "minLength": 1,
             "type": "string",
             "description": "The employee who reported the incident. Required, and not inferred from who opened it.",
             "format": "uuid"
@@ -62110,7 +62083,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           },
@@ -62120,7 +62092,6 @@
               "array"
             ],
             "items": {
-              "minLength": 1,
               "type": "string",
               "format": "uuid"
             },
@@ -62236,7 +62207,6 @@
             "description": "What gets better, and for whom, if the ask is delivered."
           },
           "deskId": {
-            "minLength": 1,
             "type": "string",
             "description": "The desk to submit to: one that is open and that requesters can pick.",
             "format": "uuid"
@@ -62484,7 +62454,6 @@
         "type": "object",
         "properties": {
           "planningIntervalObjectiveId": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           },
@@ -62520,7 +62489,6 @@
             "format": "uuid"
           },
           "teamId": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           },
@@ -62626,7 +62594,6 @@
             "type": "string"
           },
           "estimationScaleId": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           },
@@ -62751,7 +62718,6 @@
             "description": "What the node is and why it exists."
           },
           "productTypeId": {
-            "minLength": 1,
             "type": "string",
             "description": "The node's type, which decides whether releases can be cut against it.",
             "format": "uuid"
@@ -62875,7 +62841,6 @@
             "format": "date"
           },
           "portfolioId": {
-            "minLength": 1,
             "type": "string",
             "description": "The ID of the portfolio to which this program belongs.",
             "format": "uuid"
@@ -63105,7 +63070,6 @@
             "format": "date"
           },
           "portfolioId": {
-            "minLength": 1,
             "type": "string",
             "description": "The ID of the portfolio to which this project belongs.",
             "format": "uuid"
@@ -63243,7 +63207,6 @@
             "format": "decimal"
           },
           "parentId": {
-            "minLength": 1,
             "type": "string",
             "description": "The ID of the parent stage or task. If it matches a stage, the task becomes a root task in that stage.\nIf it matches a task, the new task becomes a child of that task and inherits the stage.",
             "format": "uuid"
@@ -63358,7 +63321,6 @@
         "type": "object",
         "properties": {
           "teamId": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           },
@@ -63454,7 +63416,6 @@
         "type": "object",
         "properties": {
           "roadmapId": {
-            "minLength": 1,
             "type": "string",
             "description": "The Roadmap Id the Roadmap Item belongs to.",
             "format": "uuid"
@@ -63561,7 +63522,6 @@
             "minItems": 1,
             "type": "array",
             "items": {
-              "minLength": 1,
               "type": "string",
               "format": "uuid"
             },
@@ -63789,7 +63749,6 @@
             "format": "date"
           },
           "portfolioId": {
-            "minLength": 1,
             "type": "string",
             "description": "The ID of the portfolio to which this strategic initiative belongs.",
             "format": "uuid"
@@ -64208,7 +64167,6 @@
             "description": "An optional explanation shown to administrators choosing between schemes."
           },
           "defaultWorkflowId": {
-            "minLength": 1,
             "type": "string",
             "description": "The published workflow records follow when their type has no entry.",
             "format": "uuid"
@@ -64715,7 +64673,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           },
@@ -64734,7 +64691,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           },
@@ -68784,7 +68740,6 @@
             "x-csv-column": "ImportId"
           },
           "requestId": {
-            "minLength": 1,
             "type": "string",
             "description": "The intake request, by id. It may be in any status.",
             "format": "uuid",
@@ -68894,7 +68849,6 @@
             "x-csv-column": "ExpectedBenefits"
           },
           "deskId": {
-            "minLength": 1,
             "type": "string",
             "description": "The desk the request is on, by id. It must be open; it need not be one requesters can pick.",
             "format": "uuid",
@@ -68910,7 +68864,6 @@
             "x-csv-column": "ChannelId"
           },
           "requesterId": {
-            "minLength": 1,
             "type": "string",
             "description": "The employee the request is for, by id.",
             "format": "uuid",
@@ -69086,7 +69039,6 @@
             "x-csv-column": "KpiImportId"
           },
           "date": {
-            "minLength": 1,
             "type": "string",
             "description": "The day the planned value is due. One checkpoint per day on a KPI.",
             "format": "date",
@@ -69229,7 +69181,6 @@
             "x-csv-column": "SubjectType"
           },
           "subjectId": {
-            "minLength": 1,
             "type": "string",
             "description": "The record the KPI goes on, by id.",
             "format": "uuid",
@@ -69490,14 +69441,12 @@
             "x-csv-column": "ImportId"
           },
           "planningIntervalId": {
-            "minLength": 1,
             "type": "string",
             "description": "The planning interval the objective belongs to, by id. Rows may name different intervals.",
             "format": "uuid",
             "x-csv-column": "PlanningIntervalId"
           },
           "teamId": {
-            "minLength": 1,
             "type": "string",
             "description": "The team the objective belongs to, by id.",
             "format": "uuid",
@@ -69781,7 +69730,6 @@
             ]
           },
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The program or portfolio this row closes, per Type.",
             "format": "uuid",
@@ -70032,14 +69980,12 @@
             "x-csv-column": "ImportId"
           },
           "productId": {
-            "minLength": 1,
             "type": "string",
             "description": "The product that has the dependency, by id.",
             "format": "uuid",
             "x-csv-column": "ProductId"
           },
           "dependsOnProductId": {
-            "minLength": 1,
             "type": "string",
             "description": "The product it relies on, by id.",
             "format": "uuid",
@@ -70208,7 +70154,6 @@
             "x-csv-column": "Description"
           },
           "portfolioId": {
-            "minLength": 1,
             "type": "string",
             "description": "The owning portfolio, by id.",
             "format": "uuid",
@@ -70435,7 +70380,6 @@
             "x-csv-column": "Key"
           },
           "portfolioId": {
-            "minLength": 1,
             "type": "string",
             "description": "The owning portfolio, by id.",
             "format": "uuid",
@@ -70917,7 +70861,6 @@
             "x-csv-column": "PackageImportId"
           },
           "productId": {
-            "minLength": 1,
             "type": "string",
             "description": "The component product, by id.",
             "format": "uuid",
@@ -71093,7 +71036,6 @@
             "x-csv-column": "ImportId"
           },
           "teamId": {
-            "minLength": 1,
             "type": "string",
             "description": "The team the risk belongs to, by id.",
             "format": "uuid",
@@ -71114,14 +71056,12 @@
             "x-csv-column": "Description"
           },
           "reportedOnUtc": {
-            "minLength": 1,
             "type": "string",
             "description": "When the risk was reported, in UTC. Must be in the past.",
             "format": "date-time",
             "x-csv-column": "ReportedOnUtc"
           },
           "reportedById": {
-            "minLength": 1,
             "type": "string",
             "description": "The employee who reported it, by id.",
             "format": "uuid",
@@ -71237,7 +71177,6 @@
             "x-csv-column": "Description"
           },
           "portfolioId": {
-            "minLength": 1,
             "type": "string",
             "description": "The owning portfolio, by id.",
             "format": "uuid",
@@ -71258,14 +71197,12 @@
             ]
           },
           "start": {
-            "minLength": 1,
             "type": "string",
             "description": "The initiative's start date.",
             "format": "date",
             "x-csv-column": "Start"
           },
           "end": {
-            "minLength": 1,
             "type": "string",
             "description": "The initiative's end date. On or after Start.",
             "format": "date",
@@ -71422,7 +71359,6 @@
             "x-csv-column": "ParentCode"
           },
           "start": {
-            "minLength": 1,
             "type": "string",
             "description": "When the membership begins. On or after both teams' active dates.",
             "format": "date",
@@ -71490,7 +71426,6 @@
             "x-csv-column": "Description"
           },
           "activeDate": {
-            "minLength": 1,
             "type": "string",
             "description": "The date the team became active.",
             "format": "date",
@@ -71538,7 +71473,6 @@
             "x-csv-column": "ImportId"
           },
           "productId": {
-            "minLength": 1,
             "type": "string",
             "description": "The product this version was cut against, by id. Must be a releasable type.",
             "format": "uuid",
@@ -72183,13 +72117,11 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "Connection Id.",
             "format": "uuid"
           },
           "externalId": {
-            "minLength": 1,
             "type": "string",
             "description": "External identifier for the workspace.",
             "format": "uuid"
@@ -72514,7 +72446,6 @@
         "type": "object",
         "properties": {
           "employeeId": {
-            "minLength": 1,
             "type": "string",
             "description": "The employee to name on the desk.",
             "format": "uuid"
@@ -76278,7 +76209,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           },
@@ -76309,7 +76239,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The unique identifier of the product.",
             "format": "uuid"
@@ -76521,7 +76450,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           },
@@ -76629,7 +76557,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The ID of the strategic initiative to manage projects for.",
             "format": "uuid"
@@ -76661,7 +76588,6 @@
         "type": "object",
         "properties": {
           "productId": {
-            "minLength": 1,
             "type": "string",
             "description": "The component this entry is for.",
             "format": "uuid"
@@ -76701,13 +76627,11 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The ID of the planning interval.",
             "format": "uuid"
           },
           "teamId": {
-            "minLength": 1,
             "type": "string",
             "description": "The ID of the team whose sprints are being synchronized.",
             "format": "uuid"
@@ -76859,7 +76783,6 @@
         "type": "object",
         "properties": {
           "targetTagId": {
-            "minLength": 1,
             "type": "string",
             "description": "Another free tag, or an active tag in an active category.",
             "format": "uuid"
@@ -76875,7 +76798,6 @@
         "type": "object",
         "properties": {
           "targetTagId": {
-            "minLength": 1,
             "type": "string",
             "description": "The tag the free tag's products move to: another free tag, or an active tag in an active category.",
             "format": "uuid"
@@ -76935,7 +76857,6 @@
         "type": "object",
         "properties": {
           "fromTeamId": {
-            "minLength": 1,
             "type": "string",
             "description": "The team or team of teams the time is taken from.",
             "format": "uuid"
@@ -76949,7 +76870,6 @@
             "format": "uuid"
           },
           "toTeamId": {
-            "minLength": 1,
             "type": "string",
             "description": "The team or team of teams the time is given to. It can be the same team, in another role.",
             "format": "uuid"
@@ -76995,7 +76915,6 @@
             "minItems": 1,
             "type": "array",
             "items": {
-              "minLength": 1,
               "type": "string",
               "format": "uuid"
             },
@@ -77042,7 +76961,6 @@
         "type": "object",
         "properties": {
           "targetGoalId": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           },
@@ -77062,12 +76980,10 @@
         "type": "object",
         "properties": {
           "targetStepId": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           },
           "targetSwimLaneId": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           },
@@ -80670,7 +80586,6 @@
         "type": "object",
         "properties": {
           "productId": {
-            "minLength": 1,
             "type": "string",
             "description": "The product this version is for. Its type must permit versions.",
             "format": "uuid"
@@ -84381,7 +84296,6 @@
             "minItems": 1,
             "type": "array",
             "items": {
-              "minLength": 1,
               "type": "string",
               "format": "uuid"
             },
@@ -84430,7 +84344,6 @@
         "type": "object",
         "properties": {
           "targetWorkflowId": {
-            "minLength": 1,
             "type": "string",
             "description": "The workflow the scope should move onto.",
             "format": "uuid"
@@ -85578,7 +85491,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The unique identifier of the product being moved.",
             "format": "uuid"
@@ -85616,7 +85528,6 @@
         "type": "object",
         "properties": {
           "deskId": {
-            "minLength": 1,
             "type": "string",
             "description": "The desk to move the request to. It must be open to new requests; it need not be one the mover works.",
             "format": "uuid"
@@ -85678,13 +85589,11 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The unique identifier of the product.",
             "format": "uuid"
           },
           "productTypeId": {
-            "minLength": 1,
             "type": "string",
             "description": "The type to move the product onto.",
             "format": "uuid"
@@ -87333,7 +87242,6 @@
         "type": "object",
         "properties": {
           "severitySetId": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           }
@@ -87388,7 +87296,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The unique identifier of the environment.",
             "format": "uuid"
@@ -87409,7 +87316,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The scale's id, matching the one in the path.",
             "format": "uuid"
@@ -87608,7 +87514,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The unique identifier of the tag category.",
             "format": "uuid"
@@ -87630,7 +87535,6 @@
           "teamIds": {
             "type": "array",
             "items": {
-              "minLength": 1,
               "type": "string",
               "format": "uuid"
             },
@@ -87648,7 +87552,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The unique identifier of the product type.",
             "format": "uuid"
@@ -87670,7 +87573,6 @@
           "taskIds": {
             "type": "array",
             "items": {
-              "minLength": 1,
               "type": "string",
               "format": "uuid"
             },
@@ -88018,7 +87920,6 @@
           "productIds": {
             "type": "array",
             "items": {
-              "minLength": 1,
               "type": "string",
               "format": "uuid"
             },
@@ -89731,7 +89632,6 @@
             "format": "uuid"
           },
           "environmentId": {
-            "minLength": 1,
             "type": "string",
             "description": "The environment being reached. Must be active.",
             "format": "uuid"
@@ -89772,7 +89672,6 @@
           "requestIds": {
             "type": "array",
             "items": {
-              "minLength": 1,
               "type": "string",
               "format": "uuid"
             },
@@ -94597,13 +94496,11 @@
         "type": "object",
         "properties": {
           "connectionId": {
-            "minLength": 1,
             "type": "string",
             "description": "The connection the identity belongs to.",
             "format": "uuid"
           },
           "mappingId": {
-            "minLength": 1,
             "type": "string",
             "description": "The identity mapping being decided.",
             "format": "uuid"
@@ -94637,7 +94534,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The unique identifier for the connection.",
             "format": "uuid"
@@ -94682,7 +94578,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The unique identifier of the environment.",
             "format": "uuid"
@@ -94907,7 +94802,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The scale's id, matching the one in the path.",
             "format": "uuid"
@@ -95054,7 +94948,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The calendar's id, which must match the route.",
             "format": "uuid"
@@ -95116,7 +95009,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           },
@@ -95150,12 +95042,10 @@
             "description": "Why it happened, once that is known. Empty until a cause is recorded."
           },
           "severityLevelId": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           },
           "reportedByEmployeeId": {
-            "minLength": 1,
             "type": "string",
             "description": "The employee who reported the incident.",
             "format": "uuid"
@@ -95213,7 +95103,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           },
@@ -95247,7 +95136,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The channel being changed; must match the route.",
             "format": "uuid"
@@ -95285,7 +95173,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The desk being changed; must match the route.",
             "format": "uuid"
@@ -95335,7 +95222,6 @@
               "array"
             ],
             "items": {
-              "minLength": 1,
               "type": "string",
               "format": "uuid"
             },
@@ -95354,7 +95240,6 @@
               "array"
             ],
             "items": {
-              "minLength": 1,
               "type": "string",
               "format": "uuid"
             },
@@ -95380,7 +95265,6 @@
               "array"
             ],
             "items": {
-              "minLength": 1,
               "type": "string",
               "format": "uuid"
             },
@@ -95404,7 +95288,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The request's id.",
             "format": "uuid"
@@ -95458,7 +95341,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The category being changed; must match the route.",
             "format": "uuid"
@@ -95536,7 +95418,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           },
@@ -95660,12 +95541,10 @@
         "type": "object",
         "properties": {
           "planningIntervalObjectiveId": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           },
           "id": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           },
@@ -95847,7 +95726,6 @@
             "type": "string"
           },
           "estimationScaleId": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           }
@@ -95863,7 +95741,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The unique identifier of the portfolio.",
             "format": "uuid"
@@ -95949,7 +95826,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The unique identifier of the product.",
             "format": "uuid"
@@ -95980,7 +95856,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The unique identifier of the tag category.",
             "format": "uuid"
@@ -96026,7 +95901,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The unique identifier of the product type.",
             "format": "uuid"
@@ -96104,7 +95978,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The unique identifier of the program.",
             "format": "uuid"
@@ -96296,7 +96169,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The unique identifier of the project.",
             "format": "uuid"
@@ -96467,13 +96339,11 @@
         "type": "object",
         "properties": {
           "taskId": {
-            "minLength": 1,
             "type": "string",
             "description": "The ID of the task.",
             "format": "uuid"
           },
           "parentId": {
-            "minLength": 1,
             "type": "string",
             "description": "The ID of the parent stage or task. If it matches a stage, the task becomes a root task in that stage.\nIf it matches a task, the task becomes a child of that task.",
             "format": "uuid"
@@ -96501,7 +96371,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The ID of the task.",
             "format": "uuid"
@@ -96609,7 +96478,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The unique identifier of the release.",
             "format": "uuid"
@@ -96673,7 +96541,6 @@
             "format": "uuid"
           },
           "teamId": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           },
@@ -96765,7 +96632,6 @@
         "type": "object",
         "properties": {
           "roadmapId": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           },
@@ -96777,7 +96643,6 @@
             "format": "uuid"
           },
           "itemId": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           },
@@ -96824,7 +96689,6 @@
         "type": "object",
         "properties": {
           "roadmapId": {
-            "minLength": 1,
             "type": "string",
             "description": "The unique identifier of the Roadmap.",
             "format": "uuid"
@@ -96848,13 +96712,11 @@
         "type": "object",
         "properties": {
           "roadmapId": {
-            "minLength": 1,
             "type": "string",
             "description": "The Roadmap Id the Roadmap Item belongs to.",
             "format": "uuid"
           },
           "itemId": {
-            "minLength": 1,
             "type": "string",
             "description": "The Roadmap Item Id.",
             "format": "uuid"
@@ -96883,13 +96745,11 @@
         "type": "object",
         "properties": {
           "roadmapId": {
-            "minLength": 1,
             "type": "string",
             "description": "The Roadmap Id the Roadmap Item belongs to.",
             "format": "uuid"
           },
           "itemId": {
-            "minLength": 1,
             "type": "string",
             "description": "The Roadmap Item Id.",
             "format": "uuid"
@@ -96991,7 +96851,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The unique identifier of the Roadmap.",
             "format": "uuid"
@@ -97024,7 +96883,6 @@
             "minItems": 1,
             "type": "array",
             "items": {
-              "minLength": 1,
               "type": "string",
               "format": "uuid"
             },
@@ -97249,7 +97107,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           },
@@ -97309,7 +97166,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The unique identifier of the strategic theme.",
             "format": "uuid"
@@ -97339,7 +97195,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The unique identifier of the strategy.",
             "format": "uuid"
@@ -97458,12 +97313,10 @@
         "type": "object",
         "properties": {
           "teamId": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           },
           "teamMembershipId": {
-            "minLength": 1,
             "type": "string",
             "format": "uuid"
           },
@@ -97719,7 +97572,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The unique identifier of the version.",
             "format": "uuid"
@@ -97766,7 +97618,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "minLength": 1,
             "type": "string",
             "description": "The unique identifier of the vision.",
             "format": "uuid"
@@ -97903,7 +97754,6 @@
         "type": "object",
         "properties": {
           "workItemId": {
-            "minLength": 1,
             "type": "string",
             "description": "The work item's UUID; must match `workItemId` in the route.",
             "format": "uuid"

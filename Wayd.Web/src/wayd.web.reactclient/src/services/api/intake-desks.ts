@@ -49,6 +49,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getIntakeDesksGetIntakeDesksUrl = (params?: IntakeDesksGetIntakeDesksParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -95,9 +101,7 @@ export const intakeDesksCreate = async (createIntakeDeskRequest: CreateIntakeDes
   return apiFetch<ObjectIdAndKey>(getIntakeDesksCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createIntakeDeskRequest)
+    ...jsonRequestOptions('POST', createIntakeDeskRequest, options?.headers)
   }
 );}
 
@@ -143,9 +147,7 @@ export const intakeDesksUpdate = async (id: string,
   return apiFetch<void>(getIntakeDesksUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateIntakeDeskRequest)
+    ...jsonRequestOptions('PUT', updateIntakeDeskRequest, options?.headers)
   }
 );}
 
@@ -272,9 +274,7 @@ export const intakeDesksChangeWorkflow = async (id: string,
   return apiFetch<number>(getIntakeDesksChangeWorkflowUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(changeIntakeDeskWorkflowRequest)
+    ...jsonRequestOptions('PUT', changeIntakeDeskWorkflowRequest, options?.headers)
   }
 );}
 
@@ -297,9 +297,7 @@ export const intakeDesksChangeScoringModel = async (id: string,
   return apiFetch<void>(getIntakeDesksChangeScoringModelUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(changeIntakeDeskScoringModelRequest)
+    ...jsonRequestOptions('PUT', changeIntakeDeskScoringModelRequest, options?.headers)
   }
 );}
 
@@ -346,9 +344,7 @@ export const intakeDesksChangeEstimationScale = async (id: string,
   return apiFetch<void>(getIntakeDesksChangeEstimationScaleUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(changeIntakeDeskEstimationScaleRequest)
+    ...jsonRequestOptions('PUT', changeIntakeDeskEstimationScaleRequest, options?.headers)
   }
 );}
 
@@ -419,9 +415,7 @@ export const intakeDesksStartPokerSession = async (id: string,
   return apiFetch<ObjectIdAndKey>(getIntakeDesksStartPokerSessionUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(startIntakeDeskPokerSessionRequest)
+    ...jsonRequestOptions('POST', startIntakeDeskPokerSessionRequest, options?.headers)
   }
 );}
 
@@ -446,9 +440,7 @@ export const intakeDesksAddRequestsToPokerSession = async (id: string,
   return apiFetch<void>(getIntakeDesksAddRequestsToPokerSessionUrl(id,sessionId),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(addIntakeRequestsToPokerSessionRequest)
+    ...jsonRequestOptions('POST', addIntakeRequestsToPokerSessionRequest, options?.headers)
   }
 );}
 

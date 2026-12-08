@@ -39,6 +39,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getIntakeRequestTagCategoriesGetIntakeRequestTagCategoriesUrl = (params?: IntakeRequestTagCategoriesGetIntakeRequestTagCategoriesParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -87,9 +93,7 @@ export const intakeRequestTagCategoriesCreate = async (createIntakeRequestTagCat
   return apiFetch<string>(getIntakeRequestTagCategoriesCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createIntakeRequestTagCategoryRequest)
+    ...jsonRequestOptions('POST', createIntakeRequestTagCategoryRequest, options?.headers)
   }
 );}
 
@@ -112,9 +116,7 @@ export const intakeRequestTagCategoriesUpdate = async (id: string,
   return apiFetch<void>(getIntakeRequestTagCategoriesUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateIntakeRequestTagCategoryRequest)
+    ...jsonRequestOptions('PUT', updateIntakeRequestTagCategoryRequest, options?.headers)
   }
 );}
 
@@ -161,9 +163,7 @@ export const intakeRequestTagCategoriesSetActive = async (id: string,
   return apiFetch<void>(getIntakeRequestTagCategoriesSetActiveUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setIntakeRequestTagCategoryActiveRequest)
+    ...jsonRequestOptions('PUT', setIntakeRequestTagCategoryActiveRequest, options?.headers)
   }
 );}
 
@@ -185,9 +185,7 @@ export const intakeRequestTagCategoriesReorder = async (reorderIntakeRequestTagC
   return apiFetch<void>(getIntakeRequestTagCategoriesReorderUrl(),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reorderIntakeRequestTagCategoriesRequest)
+    ...jsonRequestOptions('PUT', reorderIntakeRequestTagCategoriesRequest, options?.headers)
   }
 );}
 
@@ -210,9 +208,7 @@ export const intakeRequestTagCategoriesAddTag = async (id: string,
   return apiFetch<string>(getIntakeRequestTagCategoriesAddTagUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(addIntakeRequestTagRequest)
+    ...jsonRequestOptions('POST', addIntakeRequestTagRequest, options?.headers)
   }
 );}
 
@@ -237,9 +233,7 @@ export const intakeRequestTagCategoriesUpdateTag = async (id: string,
   return apiFetch<void>(getIntakeRequestTagCategoriesUpdateTagUrl(id,tagId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateIntakeRequestTagRequest)
+    ...jsonRequestOptions('PUT', updateIntakeRequestTagRequest, options?.headers)
   }
 );}
 
@@ -290,9 +284,7 @@ export const intakeRequestTagCategoriesSetTagActive = async (id: string,
   return apiFetch<void>(getIntakeRequestTagCategoriesSetTagActiveUrl(id,tagId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setIntakeRequestTagActiveRequest)
+    ...jsonRequestOptions('PUT', setIntakeRequestTagActiveRequest, options?.headers)
   }
 );}
 

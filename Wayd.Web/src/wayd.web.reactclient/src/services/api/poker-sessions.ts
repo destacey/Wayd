@@ -50,6 +50,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getPokerSessionsGetListUrl = (params?: PokerSessionsGetListParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -98,9 +104,7 @@ export const pokerSessionsCreate = async (createPokerSessionRequest: CreatePoker
   return apiFetch<ObjectIdAndKey>(getPokerSessionsCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createPokerSessionRequest)
+    ...jsonRequestOptions('POST', createPokerSessionRequest, options?.headers)
   }
 );}
 
@@ -173,9 +177,7 @@ export const pokerSessionsUpdate = async (id: string,
   return apiFetch<void>(getPokerSessionsUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updatePokerSessionRequest)
+    ...jsonRequestOptions('PUT', updatePokerSessionRequest, options?.headers)
   }
 );}
 
@@ -246,9 +248,7 @@ export const pokerSessionsAddRound = async (id: string,
   return apiFetch<PokerRoundDto>(getPokerSessionsAddRoundUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(addPokerRoundRequest)
+    ...jsonRequestOptions('POST', addPokerRoundRequest, options?.headers)
   }
 );}
 
@@ -297,9 +297,7 @@ export const pokerSessionsFocusRound = async (id: string,
   return apiFetch<void>(getPokerSessionsFocusRoundUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(focusPokerRoundRequest)
+    ...jsonRequestOptions('PUT', focusPokerRoundRequest, options?.headers)
   }
 );}
 
@@ -376,9 +374,7 @@ export const pokerSessionsSetConsensus = async (id: string,
   return apiFetch<void>(getPokerSessionsSetConsensusUrl(id,roundId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setConsensusRequest)
+    ...jsonRequestOptions('PUT', setConsensusRequest, options?.headers)
   }
 );}
 
@@ -453,9 +449,7 @@ export const pokerSessionsUpdateRoundLabel = async (id: string,
   return apiFetch<void>(getPokerSessionsUpdateRoundLabelUrl(id,roundId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updatePokerRoundLabelRequest)
+    ...jsonRequestOptions('PUT', updatePokerRoundLabelRequest, options?.headers)
   }
 );}
 
@@ -480,9 +474,7 @@ export const pokerSessionsUpdateRoundDescription = async (id: string,
   return apiFetch<void>(getPokerSessionsUpdateRoundDescriptionUrl(id,roundId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updatePokerRoundDescriptionRequest)
+    ...jsonRequestOptions('PUT', updatePokerRoundDescriptionRequest, options?.headers)
   }
 );}
 
@@ -507,9 +499,7 @@ export const pokerSessionsSubmitVote = async (id: string,
   return apiFetch<void>(getPokerSessionsSubmitVoteUrl(id,roundId),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(submitVoteRequest)
+    ...jsonRequestOptions('POST', submitVoteRequest, options?.headers)
   }
 );}
 
@@ -558,9 +548,7 @@ export const pokerSessionsSetVisibility = async (id: string,
   return apiFetch<void>(getPokerSessionsSetVisibilityUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setPokerSessionVisibilityRequest)
+    ...jsonRequestOptions('PUT', setPokerSessionVisibilityRequest, options?.headers)
   }
 );}
 
@@ -583,9 +571,7 @@ export const pokerSessionsSetFacilitators = async (id: string,
   return apiFetch<void>(getPokerSessionsSetFacilitatorsUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setPokerSessionFacilitatorsRequest)
+    ...jsonRequestOptions('PUT', setPokerSessionFacilitatorsRequest, options?.headers)
   }
 );}
 
@@ -608,9 +594,7 @@ export const pokerSessionsSetInvitees = async (id: string,
   return apiFetch<void>(getPokerSessionsSetInviteesUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setPokerSessionInviteesRequest)
+    ...jsonRequestOptions('PUT', setPokerSessionInviteesRequest, options?.headers)
   }
 );}
 
@@ -633,9 +617,7 @@ export const pokerSessionsJoin = async (id: string,
   return apiFetch<PokerSessionMemberDto>(getPokerSessionsJoinUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(joinPokerSessionRequest)
+    ...jsonRequestOptions('POST', joinPokerSessionRequest, options?.headers)
   }
 );}
 
@@ -658,9 +640,7 @@ export const pokerSessionsSetVoting = async (id: string,
   return apiFetch<PokerSessionMemberDto>(getPokerSessionsSetVotingUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setPokerSessionVotingRequest)
+    ...jsonRequestOptions('PUT', setPokerSessionVotingRequest, options?.headers)
   }
 );}
 

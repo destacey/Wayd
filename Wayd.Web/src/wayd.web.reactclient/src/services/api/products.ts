@@ -61,6 +61,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getProductsGetProductsUrl = (params?: ProductsGetProductsParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -123,9 +129,7 @@ export const productsCreate = async (createProductRequest: CreateProductRequest,
   return apiFetch<ObjectIdAndKey>(getProductsCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createProductRequest)
+    ...jsonRequestOptions('POST', createProductRequest, options?.headers)
   }
 );}
 
@@ -354,9 +358,7 @@ export const productsUpdate = async (id: string,
   return apiFetch<void>(getProductsUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateProductRequest)
+    ...jsonRequestOptions('PUT', updateProductRequest, options?.headers)
   }
 );}
 
@@ -409,9 +411,7 @@ export const productsLinkExternally = async (id: string,
   return apiFetch<void>(getProductsLinkExternallyUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(linkProductExternallyRequest)
+    ...jsonRequestOptions('PUT', linkProductExternallyRequest, options?.headers)
   }
 );}
 
@@ -438,9 +438,7 @@ export const productsReparent = async (id: string,
   return apiFetch<void>(getProductsReparentUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reparentProductRequest)
+    ...jsonRequestOptions('PUT', reparentProductRequest, options?.headers)
   }
 );}
 
@@ -465,9 +463,7 @@ export const productsRetype = async (id: string,
   return apiFetch<void>(getProductsRetypeUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(retypeProductRequest)
+    ...jsonRequestOptions('PUT', retypeProductRequest, options?.headers)
   }
 );}
 
@@ -492,9 +488,7 @@ export const productsChangeStatus = async (id: string,
   return apiFetch<void>(getProductsChangeStatusUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(changeProductStatusRequest)
+    ...jsonRequestOptions('PUT', changeProductStatusRequest, options?.headers)
   }
 );}
 
@@ -577,9 +571,7 @@ export const productsTagByName = async (id: string,
   return apiFetch<string>(getProductsTagByNameUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(tagProductByNameRequest)
+    ...jsonRequestOptions('POST', tagProductByNameRequest, options?.headers)
   }
 );}
 
@@ -651,9 +643,7 @@ export const productsAddDependency = async (id: string,
   return apiFetch<string>(getProductsAddDependencyUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(addProductDependencyRequest)
+    ...jsonRequestOptions('POST', addProductDependencyRequest, options?.headers)
   }
 );}
 
@@ -682,9 +672,7 @@ export const productsUpdateDependency = async (id: string,
   return apiFetch<void>(getProductsUpdateDependencyUrl(id,dependencyId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateProductDependencyRequest)
+    ...jsonRequestOptions('PUT', updateProductDependencyRequest, options?.headers)
   }
 );}
 
@@ -711,9 +699,7 @@ export const productsEndDependency = async (id: string,
   return apiFetch<void>(getProductsEndDependencyUrl(id,dependencyId),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(endProductDependencyRequest)
+    ...jsonRequestOptions('POST', endProductDependencyRequest, options?.headers)
   }
 );}
 
@@ -746,9 +732,7 @@ export const productsChangeDependencyTerms = async (id: string,
   return apiFetch<string>(getProductsChangeDependencyTermsUrl(id,dependencyId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(changeProductDependencyTermsRequest)
+    ...jsonRequestOptions('PUT', changeProductDependencyTermsRequest, options?.headers)
   }
 );}
 
@@ -773,9 +757,7 @@ export const productsRemoveDependency = async (id: string,
   return apiFetch<void>(getProductsRemoveDependencyUrl(id,dependencyId),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(removeProductDependencyRequest)
+    ...jsonRequestOptions('POST', removeProductDependencyRequest, options?.headers)
   }
 );}
 
@@ -852,9 +834,7 @@ export const productsSetTeamProducts = async (teamId: string,
   return apiFetch<void>(getProductsSetTeamProductsUrl(teamId),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setTeamProductsRequest)
+    ...jsonRequestOptions('PUT', setTeamProductsRequest, options?.headers)
   }
 );}
 
@@ -933,9 +913,7 @@ export const productsSetTeams = async (id: string,
   return apiFetch<void>(getProductsSetTeamsUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(setProductTeamsRequest)
+    ...jsonRequestOptions('PUT', setProductTeamsRequest, options?.headers)
   }
 );}
 

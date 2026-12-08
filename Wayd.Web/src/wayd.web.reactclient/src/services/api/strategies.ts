@@ -37,6 +37,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getStrategiesGetStrategiesUrl = (params?: StrategiesGetStrategiesParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -83,9 +89,7 @@ export const strategiesCreate = async (createStrategyRequest: CreateStrategyRequ
   return apiFetch<ObjectIdAndKey>(getStrategiesCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createStrategyRequest)
+    ...jsonRequestOptions('POST', createStrategyRequest, options?.headers)
   }
 );}
 
@@ -130,9 +134,7 @@ export const strategiesUpdate = async (id: string,
   return apiFetch<void>(getStrategiesUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateStrategyRequest)
+    ...jsonRequestOptions('PUT', updateStrategyRequest, options?.headers)
   }
 );}
 

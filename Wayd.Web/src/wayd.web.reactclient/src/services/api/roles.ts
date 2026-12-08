@@ -35,6 +35,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getRolesGetListUrl = () => {
 
 
@@ -74,9 +80,7 @@ export const rolesCreateOrUpdate = async (createOrUpdateRoleRequest: CreateOrUpd
   return apiFetch<string>(getRolesCreateOrUpdateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(createOrUpdateRoleRequest)
+    ...jsonRequestOptions('POST', createOrUpdateRoleRequest, options?.headers)
   }
 );}
 
@@ -167,9 +171,7 @@ export const rolesUpdatePermissions = async (id: string,
   return apiFetch<void>(getRolesUpdatePermissionsUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateRolePermissionsRequest)
+    ...jsonRequestOptions('PUT', updateRolePermissionsRequest, options?.headers)
   }
 );}
 

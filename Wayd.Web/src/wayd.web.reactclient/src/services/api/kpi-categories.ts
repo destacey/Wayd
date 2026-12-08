@@ -34,6 +34,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getKpiCategoriesGetCategoriesUrl = (params?: KpiCategoriesGetCategoriesParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -82,9 +88,7 @@ export const kpiCategoriesCreate = async (kpiCategoryRequest: KpiCategoryRequest
   return apiFetch<string>(getKpiCategoriesCreateUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(kpiCategoryRequest)
+    ...jsonRequestOptions('POST', kpiCategoryRequest, options?.headers)
   }
 );}
 
@@ -107,9 +111,7 @@ export const kpiCategoriesUpdate = async (id: string,
   return apiFetch<void>(getKpiCategoriesUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(kpiCategoryRequest)
+    ...jsonRequestOptions('PUT', kpiCategoryRequest, options?.headers)
   }
 );}
 
@@ -203,9 +205,7 @@ export const kpiCategoriesReorder = async (reorderKpiCategoriesRequest: ReorderK
   return apiFetch<void>(getKpiCategoriesReorderUrl(),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(reorderKpiCategoriesRequest)
+    ...jsonRequestOptions('PUT', reorderKpiCategoriesRequest, options?.headers)
   }
 );}
 

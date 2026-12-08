@@ -176,7 +176,6 @@ export function GridHeaderCell<T extends RowData>({
   thStyle,
   sortable,
 }: GridHeaderCellProps<T>) {
-  // eslint-disable-next-line react-compiler/react-compiler -- see the note above: header.column identity outlives its sort state
   'use no memo'
 
   const canSort = header.column.getCanSort()

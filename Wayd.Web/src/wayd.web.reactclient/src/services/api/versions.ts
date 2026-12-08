@@ -49,6 +49,12 @@ const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string 
   return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
 };
 
+const jsonRequestOptions = <Method extends string>(method: Method, body: unknown, headers: globalThis.Parameters<typeof getHeaders>[number]) => ({
+  method,
+  headers: getHeaders({ 'Content-Type': 'application/json' }, headers),
+  body: JSON.stringify(body),
+});
+
 export const getVersionsGetVersionsUrl = (params?: VersionsGetVersionsParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -105,9 +111,7 @@ export const versionsPlan = async (planVersionRequest: PlanVersionRequest, optio
   return apiFetch<ObjectIdAndKey>(getVersionsPlanUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(planVersionRequest)
+    ...jsonRequestOptions('POST', planVersionRequest, options?.headers)
   }
 );}
 
@@ -293,9 +297,7 @@ export const versionsUpdate = async (id: string,
   return apiFetch<void>(getVersionsUpdateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(updateVersionRequest)
+    ...jsonRequestOptions('PUT', updateVersionRequest, options?.headers)
   }
 );}
 
@@ -342,9 +344,7 @@ export const versionsMoveTargetDate = async (id: string,
   return apiFetch<void>(getVersionsMoveTargetDateUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(moveVersionTargetDateRequest)
+    ...jsonRequestOptions('PUT', moveVersionTargetDateRequest, options?.headers)
   }
 );}
 
@@ -367,9 +367,7 @@ export const versionsCorrectDates = async (id: string,
   return apiFetch<void>(getVersionsCorrectDatesUrl(id),
   {
     ...options,
-    method: 'PUT',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(correctVersionDatesRequest)
+    ...jsonRequestOptions('PUT', correctVersionDatesRequest, options?.headers)
   }
 );}
 
@@ -392,9 +390,7 @@ export const versionsCut = async (id: string,
   return apiFetch<void>(getVersionsCutUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(cutVersionRequest)
+    ...jsonRequestOptions('POST', cutVersionRequest, options?.headers)
   }
 );}
 
@@ -417,9 +413,7 @@ export const versionsMarkReleased = async (id: string,
   return apiFetch<void>(getVersionsMarkReleasedUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(markVersionReleasedRequest)
+    ...jsonRequestOptions('POST', markVersionReleasedRequest, options?.headers)
   }
 );}
 
@@ -442,9 +436,7 @@ export const versionsWithdraw = async (id: string,
   return apiFetch<void>(getVersionsWithdrawUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(withdrawVersionRequest)
+    ...jsonRequestOptions('POST', withdrawVersionRequest, options?.headers)
   }
 );}
 
@@ -467,9 +459,7 @@ export const versionsRevert = async (id: string,
   return apiFetch<void>(getVersionsRevertUrl(id),
   {
     ...options,
-    method: 'POST',
-    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
-    body: JSON.stringify(revertVersionReleaseRequest)
+    ...jsonRequestOptions('POST', revertVersionReleaseRequest, options?.headers)
   }
 );}
 

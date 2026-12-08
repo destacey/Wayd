@@ -15,7 +15,7 @@ The root [AGENTS.md](../../../AGENTS.md) covers the client's conventions (API ca
 ### React Compiler and TanStack Table
 
 - `next.config.mjs` sets `reactCompiler: true`. Do not add `useMemo`, `useCallback` or `React.memo` to compiled code — only to a component that opts out with `'use no memo'`, where nothing else memoizes.
-- Compiler memoization is safe for grid code on TanStack Table v9: it issues a new `table` (and new objects for rows that changed) on each state change. The exception is a component that reads sort or pin state off `header.column` — v9 reuses that object across state changes, so the compiled cache freezes `getIsSorted()` / `getIsPinned()` at their first value and the arrow or checkmark never moves while the rows still sort. Such a component starts its body with `'use no memo'` (`GridHeaderCell`, `ColumnMenuTrigger`). The lint rule calling that directive unused is wrong there.
+- Compiler memoization is safe for grid code on TanStack Table v9: it issues a new `table` (and new objects for rows that changed) on each state change. The exception is a component that reads sort or pin state off `header.column` — v9 reuses that object across state changes, so the compiled cache freezes `getIsSorted()` / `getIsPinned()` at their first value and the arrow or checkmark never moves while the rows still sort. Such a component starts its body with `'use no memo'` (`GridHeaderCell`, `ColumnMenuTrigger`).
 
 ### Components
 
@@ -50,3 +50,11 @@ The root [AGENTS.md](../../../AGENTS.md) covers the client's conventions (API ca
 
 - **A server-side 404 on a route that exists, with no API call made, is a corrupted `.next/dev`** (truncated `routes.d.ts`), typically after adding a folder under a dynamic segment while `next dev` runs. Restart the dev server (optionally deleting `.next`) before looking at code; deleting the types alone is not enough.
 - **Run Prettier on an explicit file list, never a glob.** `.prettierrc.json` sets no `printWidth`, so the 80-column default reflows files you never touched.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

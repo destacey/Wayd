@@ -37,43 +37,5 @@
             ],
             "problemMatcher": "$msCompile"
         },
-        {
-            "label": "Compose and Wait",
-            "dependsOn": [
-                "Compose Up",
-                "Wait"
-            ],
-            "dependsOrder": "sequence"
-        },
-        {
-            "label": "Wait",
-            "type": "shell",
-            "command": "sleep 10",
-        },
-        {
-            "label": "Compose Up",
-            "type": "docker-compose",
-            "dockerCompose": {
-                "up": {
-                    "detached": true,
-                    "build": true
-                },
-                "files": [
-                    "${workspaceFolder}/docker-compose.yml"
-                ]
-            }
-        },
-        {
-            "label": "Compose Down",
-            "type": "docker-compose",
-            "dockerCompose": {
-                "down": {
-                    "removeVolumes": false
-                },
-                "files": [
-                    "${workspaceFolder}/docker-compose.yml"
-                ]
-            }
-        },
     ]
 }

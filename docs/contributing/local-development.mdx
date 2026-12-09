@@ -112,12 +112,11 @@ These tests enforce Clean Architecture dependency rules across the solution.
 ## VS Code Launch Configurations
 
 - **Compound: Launch Wayd on Host** - Runs API and client natively
-- **Compound: Launch Wayd with Compose** - Full stack via Docker Compose
-- **Debug Wayd API on Host**, **Docker: Attach to API in Docker** - The API alone
-- **Next.js: debug server-side / client-side / full stack**, **Browser: Launch Wayd React Client in Chrome** - The client alone
+- **Debug Wayd API on Host** - The API alone
+- **Next.js: debug server-side / client-side / full stack** - The client alone
 
 ## Debugging
 
 - Backend: Attach to the `Wayd.Web.Api` process or use VS Code launch config
 - Frontend: Use browser DevTools or VS Code debugger
-- Logs: Check Aspire dashboard or Seq (Docker) for structured logs
+- Logs: Check the Aspire dashboard, or a Serilog sink configured with `Serilog__*` environment variables

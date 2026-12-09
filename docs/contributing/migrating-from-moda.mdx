@@ -119,16 +119,15 @@ Helper scripts are included so you can keep your existing data. Both run the sam
 `scripts/rename-localdb.sql`, which works against any SQL Server despite the file name:
 
 ```bash
-./scripts/rename-db.sh            # Linux / macOS - compose `mssql` service by default
+./scripts/rename-db.sh            # Linux / macOS - localhost SQL Server, sqlcmd on PATH
 ```
 
 ```powershell
 pwsh ./scripts/rename-localdb.ps1 # Windows - LocalDB
 ```
 
-`rename-db.sh` reads the same `MSSQL_SERVER` / `MSSQL_PORT` / `MSSQL_USER` / `MSSQL_SA_PASSWORD`
-variables as `docker-compose.yml`, and falls back to running `sqlcmd` inside the container when it is
-not installed on the host.
+`rename-db.sh` needs `sqlcmd` on `PATH`. It connects to `localhost,1433` as `sa` with the Development
+password unless `MSSQL_SERVER`, `MSSQL_PORT`, `MSSQL_USER` or `MSSQL_SA_PASSWORD` say otherwise.
 
 The script is idempotent — if `[Moda]` doesn't exist, it prints a no-op and EF Core will create `[Wayd]` fresh on the next API run.
 

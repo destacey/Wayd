@@ -1,7 +1,11 @@
 **/.classpath
 **/.dockerignore
 **/.env
-**/.env.local
+**/.env.*
+**/.iac
+**/.claude
+**/.seq
+**/TestResults
 **/.git
 **/.gitignore
 **/.project

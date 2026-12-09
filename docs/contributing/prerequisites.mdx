@@ -37,12 +37,14 @@ not found."*
 ## Database
 
 The checked-in Development defaults in `Wayd.Web.Api/Configurations/database.Development.json` and
-`hangfire.Development.json` point at the `mssql` service in `docker-compose.yml`, which runs on
-Windows, Linux and macOS:
+`hangfire.Development.json` point at `localhost,1433` with the `sa` password `Wayd_Dev_P@ssw0rd!`.
+SQL Server 2025 in a container bound to the loopback address matches that:
 
 ```bash
-cp .env.example .env      # optional - override the SA password or host port
-docker compose up mssql
+docker run --name wayd-mssql --detach --restart unless-stopped \
+  --publish 127.0.0.1:1433:1433 \
+  --env ACCEPT_EULA=Y --env MSSQL_SA_PASSWORD='Wayd_Dev_P@ssw0rd!' \
+  mcr.microsoft.com/mssql/server:2025-CU9-GDR1-ubuntu-24.04
 ```
 
 To use a different server - SQL Server LocalDB on Windows, or a shared instance - override both keys
@@ -99,7 +101,7 @@ certificate imported separately.
 
 | Software | Version | Purpose |
 |----------|---------|---------|
-| Docker Desktop | Latest | The default `mssql` database, `docker compose`, and the Testcontainers integration suites |
+| Docker Desktop | Latest | The local SQL Server container above, and the Testcontainers integration suites |
 | Aspire CLI | Latest | Optional `aspire run`; the AppHost itself needs nothing beyond the .NET SDK (its Aspire packages come from NuGet) |
 | Visual Studio Code | Latest | Recommended IDE |
 | Visual Studio | 2022+ | Alternative IDE for .NET |

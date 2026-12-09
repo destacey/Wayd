@@ -6,7 +6,6 @@
         <NoWarn>$(NoWarn);1591</NoWarn>
         <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
         <DockerfileContext>..\..\..</DockerfileContext>
-        <DockerComposeProjectPath>..\..\..\docker-compose.dcproj</DockerComposeProjectPath>
         <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
         <!-- The package's own build step cannot set the environment the host needs; GenerateOpenApiDocument runs its tool instead. -->
         <OpenApiGenerateDocumentsOnBuild>false</OpenApiGenerateDocumentsOnBuild>

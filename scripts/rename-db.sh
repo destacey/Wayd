@@ -6,13 +6,9 @@
 # Usage, from the repository root:
 #   ./scripts/rename-db.sh
 #
-# Runs against the compose `mssql` service by default. Override with the same variables
-# used by docker-compose.yml / .env:
+# Needs sqlcmd on PATH. Defaults match the Development connection string:
 #   MSSQL_SERVER (default localhost,$MSSQL_PORT)  MSSQL_PORT (default 1433)
-#   MSSQL_USER   (default sa)                     MSSQL_SA_PASSWORD
-#
-# Uses sqlcmd from PATH when present, otherwise runs it inside the compose container -
-# so it works without SQL Server tools installed on the host.
+#   MSSQL_USER   (default sa)                     MSSQL_SA_PASSWORD (the Development password)
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -26,15 +22,12 @@ password="${MSSQL_SA_PASSWORD:-Wayd_Dev_P@ssw0rd!}"
 
 echo 'Renaming database [moda] -> [wayd]...'
 
-if command -v sqlcmd >/dev/null 2>&1; then
-    sqlcmd -S "$server" -U "$user" -P "$password" -C -b -i "$sql_file"
-elif docker compose ps --status running --services 2>/dev/null | grep -qx mssql; then
-    docker compose exec -T mssql \
-        /opt/mssql-tools18/bin/sqlcmd -S localhost -U "$user" -P "$password" -C -b < "$sql_file"
-else
-    echo "error: need sqlcmd on PATH, or the compose 'mssql' service running (docker compose up mssql)" >&2
+if ! command -v sqlcmd >/dev/null 2>&1; then
+    echo "error: sqlcmd is not on PATH" >&2
     exit 1
 fi
+
+sqlcmd -S "$server" -U "$user" -P "$password" -C -b -i "$sql_file"
 
 echo
 echo 'Done. If new migrations need to be applied, run:'

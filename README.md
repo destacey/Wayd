@@ -51,7 +51,7 @@ The [developer documentation](https://wayd.dev/docs/contributing/prerequisites) 
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 - [Node.js 26+](https://nodejs.org/) and npm
-- SQL Server 2019+ — the `mssql` service in `docker-compose.yml` (needs [Docker](https://www.docker.com/)), or LocalDB on Windows, or another instance
+- SQL Server 2019+ — a container on `localhost:1433` (needs [Docker](https://www.docker.com/)), or LocalDB on Windows, or another instance
 - [Git](https://git-scm.com/)
 
 ### 1. Clone and Restore
@@ -68,11 +68,13 @@ dotnet dev-certs https --trust
 
 ### 2. Configure the Database
 
-The checked-in Development configuration points at the `mssql` service in `docker-compose.yml`:
+The checked-in Development configuration points at `localhost,1433` as `sa`, password `Wayd_Dev_P@ssw0rd!`:
 
 ```bash
-cp .env.example .env      # optional - override the SA password or host port
-docker compose up mssql
+docker run --name wayd-mssql --detach --restart unless-stopped \
+  --publish 127.0.0.1:1433:1433 \
+  --env ACCEPT_EULA=Y --env MSSQL_SA_PASSWORD='Wayd_Dev_P@ssw0rd!' \
+  mcr.microsoft.com/mssql/server:2025-CU9-GDR1-ubuntu-24.04
 ```
 
 To use another server, set **both** connection strings in the API's user secrets (Hangfire reads its own). Aspire reads its connection string from `database.json` and user secrets, not from `database.Development.json`, so set these when running through Aspire as well:
@@ -108,22 +110,6 @@ On first boot with an empty database, the API prints a one-time **bootstrap toke
 Local (Wayd) username/password sign-in works out of the box. To let your team sign in with Microsoft Entra ID or another OIDC provider, add a provider in the app under **Settings → Access → Identity Providers** — identity providers are stored in the database, not in configuration files. See the [Entra app registration guide](docs/contributing/entra-app-registration.mdx) and [Configuration → Authentication](docs/contributing/configuration.mdx#authentication).
 
 Every sign-in ends in a Wayd JWT signed with `SecuritySettings:LocalJwt:Secret`. Development-only values for it and for `SecuritySettings:DataProtection:MasterKey` live in `security.Development.json`, which loads only in Development; any other host must set both, and refuses to start with the development values.
-
-### Alternative: Run with Docker Compose
-
-```bash
-cp .env.example .env
-docker compose up
-```
-
-The client container gets its API address from `API_BASE_URL` in `.env`, and the API container mounts your user secrets and dev certificate from the paths `.env` describes — see [Installation](docs/contributing/installation.mdx#option-3-docker-compose).
-
-- Client: <http://localhost:5002>
-- API: <https://localhost:5001> (<http://localhost:5000>)
-- API reference: <https://localhost:5001/scalar>
-- Seq (logs): <http://localhost:8081>
-
-Environment variable changes require a full teardown: `docker compose down && docker compose up`.
 
 ### Alternative: Run Components Individually
 
@@ -216,7 +202,7 @@ See [Architecture](docs/contributing/architecture.mdx) and [AGENTS.md](AGENTS.md
 
 ### Database Connection Issues
 
-- Verify SQL Server is running (`docker compose up mssql` for the default configuration)
+- Verify SQL Server is running (the container in [Configure the Database](#2-configure-the-database), for the default configuration)
 - Check both `DatabaseSettings:ConnectionString` and `HangfireSettings:Storage:ConnectionString` — see [Prerequisites → Database](docs/contributing/prerequisites.mdx#database)
 - Ensure the database user has proper permissions
 
@@ -267,7 +253,15 @@ NEXT_PUBLIC_API_BASE_URL='{Your API URL}'
 
 The client needs no identity-provider environment variables. The login page discovers configured identity providers at runtime from `GET /api/auth/providers`; providers are managed in the database via **Settings → Access → Identity Providers**.
 
-The API container needs the following:
+TLS ends at the ingress. The API container listens on HTTP 8080, which is what the chiseled image binds as its unprivileged user, and `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` makes `IsHttps` follow `X-Forwarded-Proto`. That trust is sound only while ingress is the only path to the container.
+
+The reference deployment (`.iac/wayd`) gives the API a user-assigned managed identity and connects with `Authentication=Active Directory Managed Identity` and that identity's client id. The identity is `db_owner` on this one database, which is the narrowest role that still lets startup apply EF migrations and lets Hangfire and Wolverine create their schemas. The deploy job applies migrations as the SQL administrator and creates the identity's database user. A SQL login cannot create an Entra user, so that step signs in with Azure CLI; the deploy service principal has to be a member of the SQL server's Entra admin group. See [`.iac/wayd/README.md`](.iac/wayd/README.md).
+
+The same deployment keeps the JWT secret, the SignalR connection string and the data-protection master key in Key Vault. The master key is written once: changing the Terraform variable later does not rotate it, and bumping `value_wo_version` does, which makes every stored connector credential unreadable. Back it up outside the vault.
+
+`SwaggerSettings__Enable=false` unpublishes `/scalar`, `/openapi` and the API catalog. The OpenAPI document is still built, because the hosted MCP server describes its tools from it. Local development leaves `Enable` true.
+
+The API container needs the following when you are not using that deployment:
 
 ```env
 CorsSettings__WebClient={your client URL}

@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text;
+using System.Text.Json;
 using Microsoft.IdentityModel.Tokens;
 using Wayd.Web.Api.IntegrationTests.Infrastructure;
 
@@ -78,13 +79,15 @@ public sealed class AuthEndpointAuthorizationTests(WaydSqlServerApiFactory facto
         // Act
         var response = await client.PostAsJsonAsync("/api/auth/refresh-token", command, TestContext.Current.CancellationToken);
 
-        // Assert — only that the pipeline let the call through. Do not pin the status:
-        // TokenService.GetPrincipalFromExpiredToken lets SecurityTokenException escape, so an untrusted token
-        // currently yields 500 rather than 401.
-        Assert.NotEqual(HttpStatusCode.Unauthorized, response.StatusCode);
+        // Assert — the handler, not the auth pipeline, refused the token: its 401 carries the handler's
+        // message and no challenge header.
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.False(
             response.Headers.WwwAuthenticate.Any(),
             "a challenge header would mean the auth pipeline rejected the call rather than the handler.");
+
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("Invalid token.", problem.RootElement.GetProperty("detail").GetString());
     }
 
     private static string ForeignlySignedJwt()

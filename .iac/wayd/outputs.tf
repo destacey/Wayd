@@ -1,6 +1,19 @@
+# The deploy job runs EF migrations as the SQL administrator. The API connects as its managed identity.
 output "sql_server_connection_string" {
-  value     = local.sql_conn_string
+  value     = local.sql_admin_conn_string
   sensitive = true
+}
+
+output "sql_server_fqdn" {
+  value = azurerm_mssql_server.wayd_sql_server.fully_qualified_domain_name
+}
+
+output "sql_database_name" {
+  value = azurerm_mssql_database.wayd_db.name
+}
+
+output "api_identity_name" {
+  value = azurerm_user_assigned_identity.api.name
 }
 
 # The deploy job opens the SQL firewall to its runner's IP by name, so it needs these two.

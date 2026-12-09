@@ -5,6 +5,7 @@ using Wayd.Common.Domain.FeatureManagement;
 using Wayd.ProjectPortfolioManagement.Application.Projects.HealthChecks.Queries;
 using Wayd.ProjectPortfolioManagement.Application.Projects.Models;
 using Wayd.ProjectPortfolioManagement.Application.Projects.Queries;
+using Wayd.ProjectPortfolioManagement.Application.ProjectTasks.Dtos;
 using Wayd.ProjectPortfolioManagement.Application.ProjectTasks.Queries;
 using Wayd.Web.Api.Dtos.Ppm;
 using Wayd.Work.Application.WorkItems.Forecasting;
@@ -27,10 +28,6 @@ public sealed class ProjectHealthCheckEvidenceComposer(IDispatcher dispatcher, I
     /// check is reported as truncated rather than read without bound.
     /// </summary>
     private const int MaxActivityPages = 5;
-
-    /// <summary>The reason given for the critical-path evidence that is never available.</summary>
-    public const string CriticalPathUnavailable =
-        "Critical-path analysis is not implemented yet, so there is no critical-path evidence. Say so in the note.";
 
     private readonly IDispatcher _dispatcher = dispatcher;
     private readonly IFeatureFlags _featureFlags = featureFlags;
@@ -55,6 +52,10 @@ public sealed class ProjectHealthCheckEvidenceComposer(IDispatcher dispatcher, I
             .Where(t => t.PlannedEnd is { } end && end < today)
             .OrderBy(t => t.PlannedEnd)
             .ToList();
+
+        var tasksById = tasks.ToDictionary(t => t.Id);
+        var criticalPath = await _dispatcher.Send(new GetCriticalPathQuery(project.Id.ToString()), cancellationToken);
+        List<ProjectTaskListDto> TasksFor(IEnumerable<Guid> ids) => [.. ids.Where(tasksById.ContainsKey).Select(id => tasksById[id])];
 
         var stages = project.ProjectLifecycle is null
             ? []
@@ -94,7 +95,8 @@ public sealed class ProjectHealthCheckEvidenceComposer(IDispatcher dispatcher, I
             ForecastUnavailableReason = forecastEnabled
                 ? null
                 : "Delivery forecasting is turned off (the delivery-forecasting feature flag), so there is no forecast. Leave it out of the classification.",
-            CriticalPathUnavailableReason = CriticalPathUnavailable,
+            CriticalPathTasks = TasksFor(criticalPath.TaskIds),
+            CriticalPathLoopTasks = TasksFor(criticalPath.CyclicTaskIds),
             LatestHealthCheck = latestCheck,
             ActivitySinceLatestCheck = activity,
             ActivityTruncated = truncated,

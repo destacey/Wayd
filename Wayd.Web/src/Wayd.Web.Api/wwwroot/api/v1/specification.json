@@ -26517,8 +26517,8 @@
         "tags": [
           "Projects"
         ],
-        "summary": "Gather the evidence for recommending a project health check in one read: the project, plan summary, overdue tasks with keys, stages flagged when past their end, the delivery forecast, the latest check, and activity since it.",
-        "description": "Use it first when recommending a health check. `overdueTasks` are the open tasks the plan summary counts as overdue. A stage with `pastEndNotComplete` ended before `asOf` and is neither completed nor canceled. `forecast` is the Projects_GetForecast result against the project's end, or null with `forecastUnavailableReason` when delivery forecasting is off — leave it out of the classification then. Critical-path evidence is never available (`criticalPathUnavailableReason`); never read that as \"no critical tasks\". `activitySinceLatestCheck` holds the project's own changes after the latest check, newest first, without tasks or stages; `activityTruncated` means there was more. The forecast options are those of Projects_GetForecast. Take the worst status any signal supports: Unhealthy for a forecast chance below 50% or an 85% date well past the project's end, a Blocked by Dependency outcome, a large share of tasks overdue, or a stage past its end with substantial work left; AtRisk for a chance of 50–80% or an 85% date just past the end, several overdue tasks, a predecessor with a high shareOfTrialsSettingFinish, or stage progress lagging elapsed time; otherwise Healthy. A forecast whose outcome is neither Forecast nor Blocked by Dependency and that has no dates is left out of the classification too.Draft a note (at most 1024 characters) citing this evidence and present the status, the signal that set it and the note. Logging is a separate Projects_CreateProjectHealthCheck call, made only after the user confirms and only where that tool is listed.",
+        "summary": "Gather the evidence for recommending a project health check in one read: the project, plan summary, overdue tasks with keys, the critical path, stages flagged when past their end, the delivery forecast, the latest check, and activity since it.",
+        "description": "Use it first when recommending a health check. `overdueTasks` are the open tasks the plan summary counts as overdue. A stage with `pastEndNotComplete` ended before `asOf` and is neither completed nor canceled. `forecast` is the Projects_GetForecast result against the project's end, or null with `forecastUnavailableReason` when delivery forecasting is off — leave it out of the classification then. `criticalPathTasks` are the Tasks_GetCriticalPath tasks, earliest first: the dated tasks with no slack; empty when the plan has no dated tasks. `criticalPathLoopTasks` are dated tasks left out because they sit in or after a dependency loop — when not empty the critical path covers only the rest of the plan, so say so in the note and never read a short path as on schedule. `activitySinceLatestCheck` holds the project's own changes after the latest check, newest first, without tasks or stages; `activityTruncated` means there was more. The forecast options are those of Projects_GetForecast. Take the worst status any signal supports: Unhealthy for a forecast chance below 50% or an 85% date well past the project's end, a Blocked by Dependency outcome, a large share of tasks overdue, several critical-path tasks overdue or not started past their planned start, or a stage past its end with substantial work left; AtRisk for a chance of 50–80% or an 85% date just past the end, several overdue tasks, a critical-path task overdue or behind its planned dates, a predecessor with a high shareOfTrialsSettingFinish, or stage progress lagging elapsed time; otherwise Healthy. A forecast whose outcome is neither Forecast nor Blocked by Dependency and that has no dates is left out of the classification too.Draft a note (at most 1024 characters) citing this evidence and present the status, the signal that set it and the note. Logging is a separate Projects_CreateProjectHealthCheck call, made only after the user confirms and only where that tool is listed.",
         "operationId": "Projects_GetHealthCheckEvidence",
         "parameters": [
           {
@@ -28602,7 +28602,7 @@
           "ProjectTasks"
         ],
         "summary": "Update a project task's placement within a parent.",
-        "description": "Moves a task, with its subtasks, to another place in the plan or reorders it among its siblings; nothing else about the task changes. `parentId` is a stage id (the task becomes a top-level task in that stage) or another task's id (it becomes that task's child); a milestone cannot be a parent, and a task cannot move under itself or its own subtasks. `order` is the 1-based position among the new parent's children; omit it to place the task last. Moving to another stage moves its subtasks too. `taskId` in the body must match the id path parameter, which takes the task's UUID only; the project accepts a UUID or key. Confirm with the user before calling.",
+        "description": "Moves a task, with its subtasks, to another place in the plan or reorders it among its siblings; nothing else about the task changes. `parentId` is a stage id (the task becomes a top-level task in that stage) or another task's id (it becomes that task's child); a milestone cannot be a parent, and a task cannot move under itself or its own subtasks; a move is refused when the task's dependencies, with those of the summary tasks it would sit under, would then form a loop or link a task to its own summary task or subtask. `order` is the 1-based position among the new parent's children; omit it to place the task last. Moving to another stage moves its subtasks too. `taskId` in the body must match the id path parameter, which takes the task's UUID only; the project accepts a UUID or key. Confirm with the user before calling.",
         "operationId": "ProjectTasks_UpdateProjectTaskPlacement",
         "parameters": [
           {
@@ -28671,7 +28671,7 @@
           "ProjectTasks"
         ],
         "summary": "Get the critical path for the project.",
-        "description": "Returns an ordered list of task IDs on the critical path.",
+        "description": "Returns the IDs of the tasks on the critical path, earliest first: the tasks with no slack, which cannot slip a day without moving the plan's finish. Calculated over dated tasks and milestones with their finish-to-start dependencies, in calendar days: any gap between a task and its successor, a weekend included, is slack. A dependency on a summary task applies to the tasks beneath it. An undated or open-ended task carries its predecessors' finish through to its successors but is never returned. Canceled tasks are left out, as are tasks in or after a dependency loop already in the plan (Projects_GetHealthCheckEvidence lists those). Empty when the project is not found or has no dated tasks.",
         "operationId": "ProjectTasks_GetCriticalPath",
         "parameters": [
           {
@@ -28722,7 +28722,7 @@
           "ProjectTasks"
         ],
         "summary": "Add a dependency to a task.",
-        "description": "Creates a finish-to-start dependency where the specified task is the predecessor.",
+        "description": "Creates a finish-to-start dependency where the specified task is the predecessor. A dependency on a summary task applies to every task beneath it. Refused when it would close a loop, including through a summary task's dependencies, or join a task to its own summary task or subtask.",
         "operationId": "ProjectTasks_AddTaskDependency",
         "parameters": [
           {
@@ -83472,10 +83472,11 @@
         "required": [
           "project",
           "planSummary",
-          "criticalPathUnavailableReason",
           "asOf",
           "overdueTasks",
           "stages",
+          "criticalPathTasks",
+          "criticalPathLoopTasks",
           "activitySinceLatestCheck",
           "activityTruncated"
         ],
@@ -83534,9 +83535,19 @@
             ],
             "description": "Why `forecast` is null; null when there is a forecast."
           },
-          "criticalPathUnavailableReason": {
-            "type": "string",
-            "description": "Why there is no critical-path evidence. Critical-path analysis is not implemented, so this is always\nset; do not read its absence as \"no critical tasks\"."
+          "criticalPathTasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectTaskListDto"
+            },
+            "description": "The tasks on the critical path, earliest first: the dated tasks with no slack, which cannot slip without\nmoving the plan's finish. Empty when the plan has no dated tasks, or when `criticalPathLoopTasks` holds\nall of them."
+          },
+          "criticalPathLoopTasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectTaskListDto"
+            },
+            "description": "Dated tasks left out of the critical path because they sit in, or after, a dependency loop, which has no\nschedule. When not empty, `criticalPathTasks` covers only the rest of the plan."
           },
           "latestHealthCheck": {
             "oneOf": [
@@ -98299,7 +98310,7 @@
           },
           "parentId": {
             "type": "string",
-            "description": "The ID of the parent stage or task. If it matches a stage, the task becomes a root task in that stage.\nIf it matches a task, the task becomes a child of that task.",
+            "description": "The ID of the parent stage or task. If it matches a stage, the task becomes a root task in that stage.\nIf it matches a task, the task becomes a child of that task. Refused when the task's dependencies would then\nform a loop or link a task to its own summary task or subtask.",
             "format": "uuid"
           },
           "order": {
@@ -98375,7 +98386,7 @@
           },
           "parentId": {
             "type": "string",
-            "description": "The ID of the parent stage or task.",
+            "description": "The ID of the parent stage or task. A different one moves the task, which is refused when its dependencies\nwould then form a loop or link a task to its own summary task or subtask.",
             "format": "uuid"
           },
           "plannedStart": {

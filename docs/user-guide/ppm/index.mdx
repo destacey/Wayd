@@ -77,7 +77,7 @@ graph LR
 | Portfolio ranking | Every project is ranked within its portfolio from creation; portfolio Owners/Managers (and [PPM administrators](../settings/permissions.mdx#ppm-administrator)) can reorder non-closed projects in the Ranking section |
 | Task hierarchy | Milestones cannot have children |
 | Task deletion | Cannot delete tasks with children or active dependencies |
-| Dependencies | A task cannot depend on itself, and both tasks must be in the same project |
+| Dependencies | Both tasks must be in the same project; a dependency cannot close a loop or join a task to its own summary task |
 | Lifecycle lock | Stages cannot be modified after lifecycle activation |
 | Financial freeze | An [expenditure category](../settings/index.mdx#expenditure-categories)'s capitalizable and depreciation settings are frozen once it is active |
 | Initiative read-only | Completed/Canceled [initiatives](./strategic-initiatives.mdx) take no linked-project changes and their page offers no edits; their KPIs stay open to change |

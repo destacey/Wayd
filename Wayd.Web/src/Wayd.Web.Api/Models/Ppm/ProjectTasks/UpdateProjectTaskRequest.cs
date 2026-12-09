@@ -46,7 +46,8 @@ public sealed record UpdateProjectTaskRequest
     public decimal? Progress { get; set; }
 
     /// <summary>
-    /// The ID of the parent stage or task.
+    /// The ID of the parent stage or task. A different one moves the task, which is refused when its dependencies
+    /// would then form a loop or link a task to its own summary task or subtask.
     /// </summary>
     public Guid ParentId { get; set; }
 

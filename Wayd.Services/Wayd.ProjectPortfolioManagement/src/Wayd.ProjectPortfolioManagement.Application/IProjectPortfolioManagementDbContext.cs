@@ -25,4 +25,12 @@ public interface IProjectPortfolioManagementDbContext : IWaydDbContext
 
     /// <summary>Opens a transaction over several saves; see <see cref="IUnitOfWork"/>.</summary>
     Task<IUnitOfWork> BeginUnitOfWork(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Holds an update lock on the project's row until the open unit of work ends, so changes to one project's plan
+    /// that depend on the whole plan — a new task's number, the dependency-loop check — take turns. Call it inside
+    /// <see cref="BeginUnitOfWork"/> and load the plan after it: under read committed snapshot only a statement that
+    /// starts after the lock sees what the previous change saved.
+    /// </summary>
+    Task LockProjectPlan(Guid projectId, CancellationToken cancellationToken);
 }

@@ -214,7 +214,7 @@ export const getProjectTasksUpdateProjectTaskPlacementUrl = (projectIdOrKey: str
 }
 
 /**
- * Moves a task, with its subtasks, to another place in the plan or reorders it among its siblings; nothing else about the task changes. `parentId` is a stage id (the task becomes a top-level task in that stage) or another task's id (it becomes that task's child); a milestone cannot be a parent, and a task cannot move under itself or its own subtasks. `order` is the 1-based position among the new parent's children; omit it to place the task last. Moving to another stage moves its subtasks too. `taskId` in the body must match the id path parameter, which takes the task's UUID only; the project accepts a UUID or key. Confirm with the user before calling.
+ * Moves a task, with its subtasks, to another place in the plan or reorders it among its siblings; nothing else about the task changes. `parentId` is a stage id (the task becomes a top-level task in that stage) or another task's id (it becomes that task's child); a milestone cannot be a parent, and a task cannot move under itself or its own subtasks; a move is refused when the task's dependencies, with those of the summary tasks it would sit under, would then form a loop or link a task to its own summary task or subtask. `order` is the 1-based position among the new parent's children; omit it to place the task last. Moving to another stage moves its subtasks too. `taskId` in the body must match the id path parameter, which takes the task's UUID only; the project accepts a UUID or key. Confirm with the user before calling.
  * @summary Update a project task's placement within a parent.
  */
 export const projectTasksUpdateProjectTaskPlacement = async (projectIdOrKey: string,
@@ -238,7 +238,7 @@ export const getProjectTasksGetCriticalPathUrl = (projectIdOrKey: string,) => {
 }
 
 /**
- * Returns an ordered list of task IDs on the critical path.
+ * Returns the IDs of the tasks on the critical path, earliest first: the tasks with no slack, which cannot slip a day without moving the plan's finish. Calculated over dated tasks and milestones with their finish-to-start dependencies, in calendar days: any gap between a task and its successor, a weekend included, is slack. A dependency on a summary task applies to the tasks beneath it. An undated or open-ended task carries its predecessors' finish through to its successors but is never returned. Canceled tasks are left out, as are tasks in or after a dependency loop already in the plan (Projects_GetHealthCheckEvidence lists those). Empty when the project is not found or has no dated tasks.
  * @summary Get the critical path for the project.
  */
 export const projectTasksGetCriticalPath = async (projectIdOrKey: string, options?: Parameters<typeof apiFetch>[1]): Promise<string[]> => {
@@ -263,7 +263,7 @@ export const getProjectTasksAddTaskDependencyUrl = (projectIdOrKey: string,
 }
 
 /**
- * Creates a finish-to-start dependency where the specified task is the predecessor.
+ * Creates a finish-to-start dependency where the specified task is the predecessor. A dependency on a summary task applies to every task beneath it. Refused when it would close a loop, including through a summary task's dependencies, or join a task to its own summary task or subtask.
  * @summary Add a dependency to a task.
  */
 export const projectTasksAddTaskDependency = async (projectIdOrKey: string,

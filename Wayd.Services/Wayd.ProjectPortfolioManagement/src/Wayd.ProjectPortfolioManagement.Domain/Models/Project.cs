@@ -1144,7 +1144,8 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
     /// <summary>
     /// Changes the placement of a task within the project hierarchy. The newParentId can reference
     /// either a project stage (moving the task to root level in that stage) or another task (making it a child).
-    /// When a task moves across stages, all its descendants are updated to the new stage.
+    /// When a task moves across stages, all its descendants are updated to the new stage. Needs every task with its
+    /// active <see cref="ProjectTask.Successors"/> loaded: a move that would close a dependency loop is refused.
     /// </summary>
     /// <param name="actor">The acting employee and their administrator standing; moving a task takes delivery leadership.</param>
     /// <param name="ancestry">Role assignments on the parent portfolio and program.</param>
@@ -1159,6 +1160,47 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
         }
 
         return PlaceTask(taskId, newParentId, order);
+    }
+
+    /// <summary>
+    /// Checks that <paramref name="task"/> may sit under <paramref name="newParentId"/>, a stage or a task, without
+    /// changing anything, and returns the stage and parent task it would sit under. A parent change is checked against
+    /// the task's dependencies, so a refused move gives the reason that applies first: an unknown or milestone parent,
+    /// a parent among the task's own subtasks, and only then a dependency loop.
+    /// </summary>
+    private Result<(ProjectStage Stage, ProjectTask? ParentTask)> ValidateMove(ProjectTask task, Guid newParentId)
+    {
+        var resolveResult = ResolveParent(newParentId);
+        if (resolveResult.IsFailure)
+        {
+            return resolveResult;
+        }
+
+        var newParentTask = resolveResult.Value.Item2;
+        if (newParentTask?.Type == ProjectTaskType.Milestone)
+        {
+            return Result.Failure<(ProjectStage, ProjectTask?)>("Milestones cannot have child tasks.");
+        }
+
+        if (newParentTask is not null && newParentTask.Id == task.Id)
+        {
+            return Result.Failure<(ProjectStage, ProjectTask?)>("A task cannot be its own parent.");
+        }
+        if (newParentTask is not null && task.IsDescendantOf(newParentTask.Id))
+        {
+            return Result.Failure<(ProjectStage, ProjectTask?)>("A task cannot be moved under one of its descendants.");
+        }
+
+        if (task.ParentId != newParentTask?.Id)
+        {
+            var dependencyResult = CheckDependenciesAfterMove(task, newParentTask?.Id);
+            if (dependencyResult.IsFailure)
+            {
+                return Result.Failure<(ProjectStage, ProjectTask?)>(dependencyResult.Error);
+            }
+        }
+
+        return resolveResult;
     }
 
     /// <summary>
@@ -1178,30 +1220,15 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
             return Result.Failure("Order must be greater than zero.");
         }
 
-        // newParentId may name a stage or a task.
-        var resolveResult = ResolveParent(newParentId);
-        if (resolveResult.IsFailure)
+        var moveResult = ValidateMove(task, newParentId);
+        if (moveResult.IsFailure)
         {
-            return Result.Failure(resolveResult.Error);
+            return Result.Failure(moveResult.Error);
         }
 
-        var (targetStage, newParentTask) = resolveResult.Value;
+        var (targetStage, newParentTask) = moveResult.Value;
         Guid? newTaskParentId = newParentTask?.Id;
         var newStageId = targetStage.Id;
-
-        if (newParentTask?.Type == ProjectTaskType.Milestone)
-        {
-            return Result.Failure("Milestones cannot have child tasks.");
-        }
-
-        if (newTaskParentId.HasValue && newTaskParentId == taskId)
-        {
-            return Result.Failure("A task cannot be its own parent.");
-        }
-        if (newTaskParentId.HasValue && task.IsDescendantOf(newTaskParentId.Value))
-        {
-            return Result.Failure("A task cannot be moved under one of its descendants.");
-        }
 
         var origParentId = task.ParentId;
         var origStageId = task.ProjectStageId;
@@ -1430,7 +1457,9 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
     /// and progress.
     /// </summary>
     /// <remarks>
-    /// Needs the project's tasks loaded with their <see cref="ProjectTask.Roles"/>. A milestone's progress follows its
+    /// Needs the project's tasks loaded with their <see cref="ProjectTask.Roles"/>, and their active
+    /// <see cref="ProjectTask.Successors"/> when the parent may change: a move that would close a dependency loop is
+    /// refused. A milestone's progress follows its
     /// status, so a requested progress is ignored for it. Deliverable links are set apart, by
     /// <see cref="SetTaskDeliverables"/>, which applies the same change-based rule.
     /// </remarks>
@@ -1505,6 +1534,14 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
             }
         }
 
+        if (isLeader && parentChanging)
+        {
+            // Checked before anything changes, so a refused move leaves the task as it was.
+            var moveResult = ValidateMove(task, parentId);
+            if (moveResult.IsFailure)
+                return Result.Failure(moveResult.Error);
+        }
+
         if (isLeader)
         {
             var details = task.UpdateDetails(name!, description, priority);
@@ -1548,7 +1585,8 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
 
     /// <summary>
     /// Makes one task a predecessor of another, on behalf of an actor who must be authorized to manage the project.
-    /// Needs the predecessor's <see cref="ProjectTask.Successors"/> loaded.
+    /// Needs every task with its active <see cref="ProjectTask.Successors"/> loaded: a dependency that would close a
+    /// loop, or join a task to its own summary task, is refused, which only the whole plan can show.
     /// </summary>
     /// <param name="actor">The acting employee and their administrator standing.</param>
     /// <param name="ancestry">Role assignments on the parent portfolio and program.</param>
@@ -1568,7 +1606,66 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
         }
 
         var successor = _tasks.FirstOrDefault(t => t.Id == successorId);
-        return successor is null ? Result.Failure("Successor task not found") : predecessor.AddDependency(successor);
+        if (successor is null)
+        {
+            return Result.Failure("Successor task not found");
+        }
+
+        if (predecessorId == successorId)
+        {
+            return Result.Failure("A task cannot depend on itself.");
+        }
+
+        var plan = PlanShape();
+        var links = ActiveDependencies();
+        var proposed = new TaskDependencyRules.Link(predecessorId, successorId);
+        if (TaskDependencyRules.WithinOneBranch(plan)(proposed))
+        {
+            return Result.Failure("A task cannot depend on its own summary task or subtask.");
+        }
+
+        if (TaskDependencyRules.CreatesLoop(plan, links, plan, [.. links, proposed]))
+        {
+            return Result.Failure($"{successor.Key} already leads back to {predecessor.Key}, so this dependency would create a loop.");
+        }
+
+        return predecessor.AddDependency(successor);
+    }
+
+    /// <summary>Each task's place in the plan, with <paramref name="movedTaskId"/> under <paramref name="newParentId"/>.</summary>
+    private List<TaskDependencyRules.PlanTask> PlanShape(Guid? movedTaskId = null, Guid? newParentId = null) =>
+        [.. _tasks.Select(t => new TaskDependencyRules.PlanTask(t.Id, t.Id == movedTaskId ? newParentId : t.ParentId))];
+
+    /// <summary>The plan's active dependencies, as far as the tasks' successors are loaded.</summary>
+    private List<TaskDependencyRules.Link> ActiveDependencies() =>
+        [.. _tasks.SelectMany(t => t.Successors.Where(d => d.IsActive))
+            .Select(d => new TaskDependencyRules.Link(d.PredecessorId, d.SuccessorId))];
+
+    /// <summary>
+    /// Refuses moving <paramref name="task"/> under <paramref name="newParentId"/> when its dependencies would then
+    /// close a loop, or join it or a subtask to a new summary task above it.
+    /// </summary>
+    private Result CheckDependenciesAfterMove(ProjectTask task, Guid? newParentId)
+    {
+        var links = ActiveDependencies();
+        if (links.Count == 0)
+        {
+            return Result.Success();
+        }
+
+        var before = PlanShape();
+        var after = PlanShape(task.Id, newParentId);
+
+        var withinBefore = TaskDependencyRules.WithinOneBranch(before);
+        var withinAfter = TaskDependencyRules.WithinOneBranch(after);
+        if (links.Any(l => withinAfter(l) && !withinBefore(l)))
+        {
+            return Result.Failure($"Moving {task.Key} there would leave a task depending on its own summary task or subtask.");
+        }
+
+        return TaskDependencyRules.CreatesLoop(before, links, after, links)
+            ? Result.Failure($"Moving {task.Key} there would create a dependency loop.")
+            : Result.Success();
     }
 
     /// <summary>

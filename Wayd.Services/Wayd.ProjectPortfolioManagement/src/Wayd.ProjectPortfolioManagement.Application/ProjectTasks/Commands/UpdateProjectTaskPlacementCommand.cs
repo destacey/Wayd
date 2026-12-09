@@ -1,4 +1,6 @@
-﻿namespace Wayd.ProjectPortfolioManagement.Application.ProjectTasks.Commands;
+﻿using Wayd.ProjectPortfolioManagement.Domain.Models;
+
+namespace Wayd.ProjectPortfolioManagement.Application.ProjectTasks.Commands;
 
 /// <summary>
 /// Represents a command to update the placement of a task within a project, including its parent and/or order among
@@ -47,18 +49,32 @@ public sealed class UpdateProjectTaskPlacementCommandHandler(
     {
         var actor = await _currentPrincipal.ResolvePpmActor(_currentUser, cancellationToken);
 
-        var taskExists = await _ppmDbContext.ProjectTasks
-        .AnyAsync(t => t.Id == request.TaskId, cancellationToken);
-        if (!taskExists)
+        var placement = await _ppmDbContext.ProjectTasks
+            .Where(t => t.Id == request.TaskId)
+            .Select(t => new { Parent = t.ParentId ?? t.ProjectStageId })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (placement is null)
         {
             _logger.LogInformation("Project Task {TaskId} not found.", request.TaskId);
             return Result.Failure($"Project Task not found.");
         }
 
-        var project = await _ppmDbContext.Projects
+        // A move that would close a dependency loop is refused, which reads the whole plan with its dependencies,
+        // so moves in one plan take turns, or two could each pass the check and together save a loop. A reorder
+        // among the same siblings reads neither.
+        var parentChanging = placement.Parent != request.ParentId;
+        await using var unitOfWork = parentChanging ? await _ppmDbContext.BeginUnitOfWork(cancellationToken) : null;
+        if (parentChanging)
+            await _ppmDbContext.LockProjectPlan(request.ProjectId, cancellationToken);
+
+        IQueryable<Project> query = _ppmDbContext.Projects
             .AsSplitQuery()
             .Include(p => p.Stages)
-            .Include(p => p.Tasks)
+            .Include(p => p.Tasks);
+        if (parentChanging)
+            query = query.Include(p => p.Tasks).ThenInclude(t => t.Successors.Where(d => d.RemovedOn == null));
+
+        var project = await query
             .Include(p => p.Roles)
             .Include(p => p.Portfolio).ThenInclude(p => p!.Roles)
             .Include(p => p.Program).ThenInclude(p => p!.Roles)
@@ -69,6 +85,15 @@ public sealed class UpdateProjectTaskPlacementCommandHandler(
             return Result.Failure($"Project {request.ProjectId} not found.");
         }
 
+        // The parent was read before the lock; a move that landed since would make this reorder a move without its
+        // dependencies loaded, so with no loop check.
+        var task = project.Tasks.FirstOrDefault(t => t.Id == request.TaskId);
+        if (!parentChanging && task is not null && (task.ParentId ?? task.ProjectStageId) != request.ParentId)
+        {
+            _logger.LogInformation("Project task {TaskId} was moved while it was being reordered.", request.TaskId);
+            return Result.Failure("This task was moved while you were reordering it. Reload the plan and try again.");
+        }
+
         var changeResult = project.ChangeTaskPlacement(actor, project.AncestryRoles(), request.TaskId, request.ParentId, request.Order);
         if (changeResult.IsFailure)
         {
@@ -77,6 +102,8 @@ public sealed class UpdateProjectTaskPlacementCommandHandler(
         }
 
         await _ppmDbContext.SaveChangesAsync(cancellationToken);
+        if (unitOfWork is not null)
+            await unitOfWork.CommitAsync(cancellationToken);
 
         _logger.LogInformation("Successfully changed placement for task {TaskId} and parent {ParentId}.", request.TaskId, request.ParentId);
 

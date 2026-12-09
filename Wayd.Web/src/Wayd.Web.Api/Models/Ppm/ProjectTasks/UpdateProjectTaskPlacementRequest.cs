@@ -12,7 +12,8 @@ public sealed record UpdateProjectTaskPlacementRequest
 
     /// <summary>
     /// The ID of the parent stage or task. If it matches a stage, the task becomes a root task in that stage.
-    /// If it matches a task, the task becomes a child of that task.
+    /// If it matches a task, the task becomes a child of that task. Refused when the task's dependencies would then
+    /// form a loop or link a task to its own summary task or subtask.
     /// </summary>
     public Guid ParentId { get; set; }
 

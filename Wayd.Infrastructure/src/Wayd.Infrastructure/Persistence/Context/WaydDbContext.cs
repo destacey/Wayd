@@ -352,6 +352,15 @@ public class WaydDbContext : BaseDbContext, IAppIntegrationDbContext, IDemandMan
     async Task<IUnitOfWork> IProjectPortfolioManagementDbContext.BeginUnitOfWork(CancellationToken cancellationToken) =>
         await BeginUnitOfWork(cancellationToken);
 
+    /// <summary>Takes an update lock on the project's row, held until the open transaction ends.</summary>
+    async Task IProjectPortfolioManagementDbContext.LockProjectPlan(Guid projectId, CancellationToken cancellationToken) =>
+        await Database
+            .SqlQuery<Guid>($@"
+                SELECT [Id] AS [Value]
+                FROM [Ppm].[Projects] WITH (UPDLOCK, ROWLOCK)
+                WHERE [Id] = {projectId}")
+            .ToListAsync(cancellationToken);
+
     public IQueryable<WorkItem> SearchWorkItems(string searchTerm, WorkTypeTier? tier, int top)
     {
         var query = HasFullTextWord(searchTerm) && IsFtsAvailable()

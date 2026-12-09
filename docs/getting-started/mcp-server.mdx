@@ -325,7 +325,7 @@ Most records expose an **activity history**: every recorded change, newest first
 | -------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | `Tasks_GetProjectTasks`                                                    | List tasks with status/parent filters                        |
 | `Tasks_GetProjectTask`                                                     | Get task details                                             |
-| `Tasks_GetCriticalPath`                                                    | Get critical path task IDs. Not implemented yet: it always returns an empty list |
+| `Tasks_GetCriticalPath`                                                    | Get the IDs of the tasks with no slack, earliest first       |
 | `Tasks_CreateProjectTask`                                                  | Create a new task or milestone                               |
 | `Tasks_UpdateProjectTask`                                                  | Update task fields                                           |
 | `Tasks_DeleteProjectTask`                                                  | Delete a task                                                |
@@ -557,7 +557,7 @@ Besides the tools in the tables above, these are offered:
 | `Me_MarkNotificationRead` / `Me_MarkRecordNotificationsRead` / `Me_MarkAllNotificationsRead` | (every connection) | Mark one notification, everything about one record, or all of your notifications read (`following` feature flag) |
 | `Me_MuteRecord` / `Me_UnmuteRecord` / `Me_GetRecordMuteStatus` / `Me_GetMutedRecords` | (every connection) | Mute or unmute a project, program, PI objective, intake request or incident you can read, check whether you muted one, and list what you muted; muting changes no access, role or follow (`following` feature flag) |
 | `Me_MuteReason` / `Me_UnmuteReason` / `Me_GetReasonMutes` | (every connection) | Stop or start being told for a whole reason — records you follow, or records you work on — and see which you muted (`following` feature flag) |
-| `Projects_GetHealthCheckEvidence` | `ppm` | Everything needed to recommend a project health check, in one read: the plan summary, overdue tasks, stages past their end, the forecast, the latest check, and activity since it |
+| `Projects_GetHealthCheckEvidence` | `ppm` | Everything needed to recommend a project health check, in one read: the plan summary, overdue tasks, the critical path, stages past their end, the forecast, the latest check, and activity since it |
 | `PlanningIntervals_GetObjectiveHealthCheckEvidence` | `planning` | Everything needed to recommend a PI objective health check, in one read: schedule, work items and metrics, the forecast, past checks, activity since the last one, and the team's risks |
 | `Portfolios_Patch` / `Programs_Patch` / `Projects_Patch` | `ppm` | Change some of a record's details, roles or strategic themes, leaving the rest as they are |
 | `Projects_PatchStage` / `Tasks_PatchProjectTask` | `ppm` | Change some of a project stage's or task's fields |

@@ -90,6 +90,9 @@ public class FakeProjectPortfolioManagementDbContext : IProjectPortfolioManageme
     public Task<IUnitOfWork> BeginUnitOfWork(CancellationToken cancellationToken) =>
         Task.FromResult<IUnitOfWork>(new FakeUnitOfWork());
 
+    /// <summary>Locks nothing: the fake has no concurrent writers.</summary>
+    public Task LockProjectPlan(Guid projectId, CancellationToken cancellationToken) => Task.CompletedTask;
+
     private sealed class FakeUnitOfWork : IUnitOfWork
     {
         public Task CommitAsync(CancellationToken cancellationToken) => Task.CompletedTask;

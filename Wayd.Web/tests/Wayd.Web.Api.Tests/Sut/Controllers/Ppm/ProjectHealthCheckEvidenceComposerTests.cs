@@ -15,6 +15,7 @@ using Wayd.ProjectPortfolioManagement.Application.Projects.HealthChecks.Queries;
 using Wayd.ProjectPortfolioManagement.Application.Projects.Queries;
 using Wayd.ProjectPortfolioManagement.Application.ProjectTasks.Dtos;
 using Wayd.ProjectPortfolioManagement.Application.ProjectTasks.Queries;
+using Wayd.ProjectPortfolioManagement.Domain.Models;
 using Wayd.Web.Api.Controllers.Ppm;
 using Wayd.Tests.Shared;
 using Wayd.Web.Api.Dtos.Ppm;
@@ -41,6 +42,7 @@ public sealed class ProjectHealthCheckEvidenceComposerTests
         Dispatcher.Setup(d => d.Send(It.IsAny<GetProjectPlanSummaryQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ProjectPlanSummaryDto { Overdue = 2, TotalLeafTasks = 10 });
         SetupTasks();
+        SetupCriticalPath();
         SetupStages();
         SetupHealthChecks();
         SetupActivity();
@@ -82,6 +84,10 @@ public sealed class ProjectHealthCheckEvidenceComposerTests
     private void SetupTasks(params ProjectTaskListDto[] tasks) =>
         Dispatcher.Setup(d => d.Send(It.IsAny<GetProjectTasksQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(tasks);
+
+    private void SetupCriticalPath(Guid[]? taskIds = null, Guid[]? loopTaskIds = null) =>
+        Dispatcher.Setup(d => d.Send(It.IsAny<GetCriticalPathQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CriticalPath(taskIds ?? [], loopTaskIds ?? []));
 
     private void SetupStages(params ProjectStageListDto[] stages) =>
         Dispatcher.Setup(d => d.Send(It.IsAny<GetProjectStagesQuery>(), It.IsAny<CancellationToken>()))
@@ -316,15 +322,53 @@ public sealed class ProjectHealthCheckEvidenceComposerTests
     }
 
     [Fact]
-    public async Task Compose_ShouldAlwaysReportCriticalPathUnavailable()
+    public async Task Compose_ShouldListCriticalPathTasksInPathOrder()
     {
         // Arrange
         SetupForecasting(false);
+        var first = TaskItem("APOLLO-1", TaskStatus.InProgress, Today.PlusDays(5));
+        var second = TaskItem("APOLLO-2", TaskStatus.NotStarted, Today.PlusDays(20));
+        var offPath = TaskItem("APOLLO-3", TaskStatus.NotStarted, Today.PlusDays(2));
+        SetupTasks(second, offPath, first);
+        SetupCriticalPath([first.Id, second.Id]);
 
         // Act
         var evidence = await Compose();
 
         // Assert
-        evidence!.CriticalPathUnavailableReason.Should().Be(ProjectHealthCheckEvidenceComposer.CriticalPathUnavailable);
+        evidence!.CriticalPathTasks.Select(t => t.Key).Should().Equal("APOLLO-1", "APOLLO-2");
+    }
+
+    [Fact]
+    public async Task Compose_ShouldReturnNoCriticalPathTasks_WhenThePlanHasNone()
+    {
+        // Arrange
+        SetupForecasting(false);
+        SetupTasks(TaskItem("APOLLO-1", TaskStatus.NotStarted, null));
+
+        // Act
+        var evidence = await Compose();
+
+        // Assert
+        evidence!.CriticalPathTasks.Should().BeEmpty();
+        evidence.CriticalPathLoopTasks.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Compose_ShouldListTasksLeftOutOfTheCriticalPathByALoop()
+    {
+        // Arrange
+        SetupForecasting(false);
+        var looped = TaskItem("APOLLO-1", TaskStatus.NotStarted, Today.PlusDays(5));
+        var critical = TaskItem("APOLLO-2", TaskStatus.NotStarted, Today.PlusDays(9));
+        SetupTasks(looped, critical);
+        SetupCriticalPath([critical.Id], [looped.Id]);
+
+        // Act
+        var evidence = await Compose();
+
+        // Assert
+        evidence!.CriticalPathTasks.Select(t => t.Key).Should().Equal("APOLLO-2");
+        evidence.CriticalPathLoopTasks.Select(t => t.Key).Should().Equal("APOLLO-1");
     }
 }

@@ -163,4 +163,27 @@ public sealed class UpdateProjectTaskCommandHandlerTests
         result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
         (await Links(ct)).Should().HaveCount(3);
     }
+
+    [Fact]
+    public async Task Handle_RefusesAParentChangeThatClosesADependencyLoop()
+    {
+        // Arrange — under Test, Design would inherit Build → Test and so come after Build, which it precedes.
+        var ct = TestContext.Current.CancellationToken;
+        var plan = await ProposedProjectWithLinkedPlan.Seed(_fixture, ct, employeeOwnsThePortfolio: true);
+        await plan.ChainDependencies(_fixture, ct);
+
+        // Act
+        CSharpFunctionalExtensions.Result result;
+        await using (var context = _fixture.CreateContext())
+        {
+            var design = await context.ProjectTasks.AsNoTracking().SingleAsync(t => t.Id == plan.DesignId, ct);
+            result = await HandlerFor(context, plan.EmployeeId).Handle(Unchanged(design, null) with { ParentId = plan.TestId }, ct);
+        }
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Contain("loop");
+        await using var verify = _fixture.CreateContext();
+        (await verify.ProjectTasks.SingleAsync(t => t.Id == plan.DesignId, ct)).ParentId.Should().BeNull();
+    }
 }

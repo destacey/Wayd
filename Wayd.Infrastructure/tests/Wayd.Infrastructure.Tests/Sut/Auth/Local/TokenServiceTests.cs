@@ -726,6 +726,51 @@ public class TokenServiceTests
         hasher.Verify(h => h.VerifyHashedPassword(It.IsAny<ApplicationUser>(), It.IsAny<string>(), "Password123!"), Times.Once);
     }
 
+    [Fact]
+    public async Task GetTokenAsync_ChecksTheUnknownUserHash_WithTheHasherThatMadeIt()
+    {
+        // Arrange — the hash is cached for the process, so one hasher's hash must never reach another
+        var recordingHasher = new RecordingPasswordHasher();
+        _mockUserManager.Setup(x => x.FindByNameAsync("nobody")).ReturnsAsync((ApplicationUser?)null);
+        var login = () => _sut.GetTokenAsync(new LoginCommand("nobody", "Password123!"), TestContext.Current.CancellationToken);
+
+        // Act
+        _mockUserManager.Object.PasswordHasher = recordingHasher;
+        var withTheRecordingHasher = await Record.ExceptionAsync(login);
+        _mockUserManager.Object.PasswordHasher = new PasswordHasher<ApplicationUser>();
+        var withTheRealHasher = await Record.ExceptionAsync(login);
+        _mockUserManager.Object.PasswordHasher = recordingHasher;
+        var withTheRecordingHasherAgain = await Record.ExceptionAsync(login);
+
+        // Assert
+        new[] { withTheRecordingHasher, withTheRealHasher, withTheRecordingHasherAgain }.Should().AllSatisfy(e =>
+            e.Should().BeOfType<UnauthorizedException>().Which.Message.Should().Be(TokenService.SignInRefused));
+        recordingHasher.VerifiedHashes.Should().Equal(RecordingPasswordHasher.Hash, RecordingPasswordHasher.Hash);
+    }
+
+    /// <summary>
+    /// A hasher of its own type, so the hash <see cref="TokenService"/> caches for it is never shared with a Moq hasher,
+    /// whose proxy type every mock in the process has in common.
+    /// </summary>
+    private sealed class RecordingPasswordHasher : IPasswordHasher<ApplicationUser>
+    {
+        /// <summary>The hash this hasher makes for every password.</summary>
+        public const string Hash = "recording-hasher-hash";
+
+        /// <summary>The hashes this hasher was asked to verify, in order.</summary>
+        public List<string> VerifiedHashes { get; } = [];
+
+        /// <inheritdoc />
+        public string HashPassword(ApplicationUser user, string password) => Hash;
+
+        /// <inheritdoc />
+        public PasswordVerificationResult VerifyHashedPassword(ApplicationUser user, string hashedPassword, string providedPassword)
+        {
+            VerifiedHashes.Add(hashedPassword);
+            return PasswordVerificationResult.Failed;
+        }
+    }
+
     #endregion
 
     #region RefreshTokenAsync

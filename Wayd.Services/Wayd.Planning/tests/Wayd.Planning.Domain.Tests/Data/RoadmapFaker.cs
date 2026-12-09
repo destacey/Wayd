@@ -20,7 +20,6 @@ public class RoadmapFaker : PrivateConstructorFaker<Roadmap>
         RuleFor(x => x.DateRange, f => new LocalDateRange(BaseDate, BaseDate.PlusDays(10)));
         RuleFor(x => x.Visibility, f => f.PickRandom<Visibility>());
         RuleFor(x => x.State, f => RoadmapState.Active);
-        //RuleFor(x => x.Owners, f => ownerFaker.Generate(1)); // TODO not working
     }
 
     public LocalDate BaseDate { get; }
@@ -108,25 +107,4 @@ public static class RoadmapFakerExtensions
 
         return faker.WithColors(colors);
     }
-
-    //public static Roadmap WithChildren(this RoadmapFaker faker, int childrenCount)
-    //{
-    //    var roadmapId = Guid.NewGuid();
-
-    //    var childFaker = new RoadmapFaker(faker.BaseDate);
-
-    //    List<Roadmap> children = new(childrenCount);
-    //    for (int i = 0; i < childrenCount; i++)
-    //    {
-    //        var child = childFaker.WithParentId(roadmapId).WithOrder(i + 1).Generate();
-    //        children.Add(child);
-    //    }
-
-    //    var owners = new RoadmapOwnerFaker(roadmapId).Generate(1);
-
-    //    faker.RuleFor("_children", f => children.ToList());
-    //    faker.RuleFor("_owners", f => owners.ToList());
-
-    //    return faker.WithId(roadmapId).Generate();
-    //}
 }

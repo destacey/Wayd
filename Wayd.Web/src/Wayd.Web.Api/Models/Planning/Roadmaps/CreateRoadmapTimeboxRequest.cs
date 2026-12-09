@@ -4,6 +4,9 @@ using OneOf;
 
 namespace Wayd.Web.Api.Models.Planning.Roadmaps;
 
+/// <summary>
+/// A new roadmap timebox: a span of dates on the roadmap. Sent with <c>$type</c> timebox.
+/// </summary>
 public sealed record CreateRoadmapTimeboxRequest : CreateRoadmapItemRequest
 {
     /// <summary>

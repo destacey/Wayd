@@ -58,8 +58,8 @@ public sealed class UpdateAzureDevOpsConnectionTeamMappingsCommandHandler : ICom
                 {
                     if (team.InternalTeamId is null)
                     {
-                        // TODO: this is a hack because EF/SQL is throwing an exception when we set the InternalTeamId to null.  This seems to happen
-                        // because the stored procedure paramater value is NULL.  It works when the paramater is bypassed.
+                        // TODO: ResetTeam works around EF/SQL throwing when InternalTeamId is set to null (the
+                        // stored procedure parameter is NULL); bypassing the parameter works.
                         var resetTeamResult = teamConfig.ResetTeam(team.ExternalTeamId);
                         if (resetTeamResult.IsFailure)
                             return resetTeamResult;
@@ -72,13 +72,13 @@ public sealed class UpdateAzureDevOpsConnectionTeamMappingsCommandHandler : ICom
                 }
                 else
                 {
-                    // reset the InternalTeamId if it is no longer valid.
+                    // Reset the InternalTeamId if it is no longer valid.
                     if (existingTeam.InternalTeamId.HasValue && !request.ValidTeamIds.Contains(existingTeam.InternalTeamId.Value))
                     {
                         _logger.LogError("{AppRequestName}: Invalid current internal team {TeamId} for connection {ConnectionId} workspace {WorkspaceId} and team {ExternalTeamId}.", AppRequestName, existingTeam.InternalTeamId, request.ConnectionId, team.WorkspaceId, team.ExternalTeamId);
 
-                        // TODO: this is a hack because EF/SQL is throwing an exception when we set the InternalTeamId to null.  This seems to happen
-                        // because the stored procedure paramater value is NULL.  It works when the paramater is bypassed.
+                        // TODO: ResetTeam works around EF/SQL throwing when InternalTeamId is set to null (the
+                        // stored procedure parameter is NULL); bypassing the parameter works.
                         var resetTeamResult = teamConfig.ResetTeam(team.ExternalTeamId);
                         if (resetTeamResult.IsFailure)
                             return resetTeamResult;

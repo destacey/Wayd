@@ -30,9 +30,8 @@ import type { GridState } from './use-grid-table'
  *   the grid (reconcileColumnOrder) before it reaches the table, so a stale or
  *   partial order can't strand columns. Bump {@link GRID_STATE_VERSION} on
  *   wholesale shape or column renames.
- * - `columnOrder` is optional in the persisted payload: v1 entries written
- *   before column ordering existed have no `columnOrder` key and still load
- *   (treated as no custom order), so the version stays at 1.
+ * - `columnOrder` is optional in the persisted payload: an entry without it
+ *   loads as no custom order.
  */
 
 /** Prefix shared by every key this feature writes to localStorage. */
@@ -53,7 +52,7 @@ export interface PersistedColumnState {
   columnSizing: ColumnSizingState
   userColumnVisibility: VisibilityState
   columnPinning: ColumnPinningState
-  /** Optional so pre-ordering v1 entries stay valid; absent = no custom order. */
+  /** Absent = no custom order; entries saved before column ordering lack it. */
   columnOrder?: ColumnOrderState
 }
 
@@ -118,10 +117,9 @@ const isStringArrayOrAbsent = (value: unknown): boolean =>
 /**
  * Upcasts a v1 payload's pinning state to v2.
  *
- * TanStack v9 renamed columnPinning's sides from left/right to start/end.
- * Without this, a v1 entry fails the v2 shape guard and the user silently
- * loses every pinned column; the v1 key is read directly because
- * removeStaleVersions deletes it right after.
+ * v1 stores columnPinning's sides as left/right; v2 as start/end. Without
+ * this, a v1 entry fails the v2 shape guard and the user silently loses every
+ * pinned column.
  */
 function upcastV1Pinning(value: unknown): unknown {
   if (!isPlainObject(value)) return value
@@ -154,7 +152,7 @@ export function isPersistedColumnState(
 }
 
 /**
- * Serializes the three slices, or null when everything is default — the
+ * Serializes the four slices, or null when everything is default — the
  * null payload means "remove the entry" so pristine/reset grids leave no
  * localStorage residue.
  */

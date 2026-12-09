@@ -10,7 +10,7 @@ public sealed class MembershipDateRangeFaker : Faker<MembershipDateRange>
     {
         CustomInstantiator(f =>
         {
-            var startDateTime = f.Date.Recent(days: 180); // Within last 180 days
+            var startDateTime = f.Date.Recent(days: 180);
             return new MembershipDateRange(LocalDate.FromDateTime(startDateTime), null);
         });
     }

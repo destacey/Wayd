@@ -71,7 +71,7 @@ describe('IterationDates', () => {
     const eveningEnd = new Date('2025-11-08T16:00:00')
     render(<IterationDates start={morningStart} end={eveningEnd} />)
 
-    // Should be same as 5pm start - time should be ignored
+    // The time of day is ignored, so this matches a 5pm start.
     expect(screen.getByText('14 Days')).toBeInTheDocument()
   })
 

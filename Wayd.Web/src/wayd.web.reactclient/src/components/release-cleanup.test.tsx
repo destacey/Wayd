@@ -108,8 +108,7 @@ describe('ReleaseCleanup', () => {
   })
 
   it('does not overwrite an already-populated destination key during migration', async () => {
-    // Edge case: another device / tab already seeded the new key.
-    // Preserve the new value, drop the old one.
+    // Another tab already seeded the new key: keep the new value, drop the old one.
     const reload = vi.fn()
     mockServiceWorker()
     mockCaches()
@@ -169,11 +168,8 @@ describe('ReleaseCleanup', () => {
   })
 
   it('continues cleanup when one service worker unregister rejects (uses allSettled)', async () => {
-    // Rationale: if SW unregister throws and aborts the cleanup pipeline, the
-    // user still gets the marker written (finally block) and the reload — but
-    // none of the migrations/deletions after the SW step ran, and now the
-    // marker prevents a retry. allSettled keeps the pipeline going so the
-    // downstream steps (caches, migrations, legacy deletions) complete.
+    // An unregister that threw would skip every later step, and the marker
+    // (written in finally) would prevent a retry. The later steps must still run.
     const reload = vi.fn()
     const failingUnregister = vi.fn().mockRejectedValue(new Error('sw failure'))
     const succeedingUnregister = vi.fn().mockResolvedValue(true)

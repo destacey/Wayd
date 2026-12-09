@@ -77,9 +77,8 @@ public sealed class ActivityLogEntry : BaseEntity<long>
     /// <remarks>
     /// The deduplication identity, and the reason this is not just another column: an aggregate that writes a
     /// durable record and an event about the same occurrence gives the event that record's id, so a backfill
-    /// replaying old records produces the same value and collides instead of inserting a second copy. The
-    /// unique index is what enforces that — it used to be the primary key, and the guarantee moved with the
-    /// name rather than being given up.
+    /// replaying old records produces the same value and collides instead of inserting a second copy. A unique
+    /// index enforces that.
     /// </remarks>
     public Guid EventId { get; private init; }
 

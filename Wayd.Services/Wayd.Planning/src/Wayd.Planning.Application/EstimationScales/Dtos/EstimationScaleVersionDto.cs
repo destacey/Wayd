@@ -7,11 +7,13 @@ namespace Wayd.Planning.Application.EstimationScales.Dtos;
 /// </summary>
 public sealed class EstimationScaleVersionDto : IMapFrom<EstimationScaleVersion>
 {
+    /// <summary>The version's id.</summary>
     public Guid Id { get; set; }
 
     /// <summary>The version's number within its scale, starting at 1.</summary>
     public int Number { get; set; }
 
+    /// <summary>When the version was published.</summary>
     public Instant PublishedOn { get; set; }
 
     /// <summary>The values a participant can vote, in display order.</summary>

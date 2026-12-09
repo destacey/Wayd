@@ -1,14 +1,13 @@
 'use client'
 
-// use-gantt-pane.tsx — the generic Gantt "chart pane" that attaches to the right
-// of a WaydGrid (its rightPane slot). WaydGrid owns the rows + row geometry;
+// The generic Gantt chart pane that attaches to the right of a WaydGrid (its
+// rightPane slot). WaydGrid owns the rows + row geometry;
 // this only draws, per row, a bar/diamond positioned on a shared time axis.
 // Parent (container) rows get a rolled-up summary bar spanning their children
 // (see core/rollup).
 //
 // Domain-agnostic: the consumer supplies accessors (see ./types) describing its
-// own node shape, so the roadmap, the project plan, and anything after them
-// share one engine rather than one copy each.
+// own node shape.
 
 import { useMemo } from 'react'
 import dayjs from 'dayjs'
@@ -37,9 +36,8 @@ const AXIS_HEIGHT = 48
 // Padding around the domain so the first/last bars aren't flush to the edges.
 const DOMAIN_PAD_DAYS = 14
 // Fallback window when a tree has no dated rows and no hint, so the axis still
-// renders instead of collapsing to zero width. Anchored a month before today
-// rather than a fixed date: with the chart on by default, an empty plan would
-// otherwise open on a calendar window years away from the user.
+// renders instead of collapsing to zero width. It starts this many days before
+// today so an empty plan opens on the current calendar.
 const FALLBACK_LEAD_DAYS = 30
 
 export const toMs = (
@@ -84,10 +82,9 @@ export function computeGanttDomain<T>(
   }
   walk(treeData)
 
-  // Nothing dated on one or both sides — fall back to a one-year window, anchored
-  // to whichever bound we do have so a one-sided hint is always inside the domain
-  // (anchoring both sides to `now` could otherwise put the hinted end before the
-  // start, inverting the axis and the drag clamp).
+  // Nothing dated on one or both sides — fall back to a one-year window anchored
+  // to whichever bound exists. Do not anchor to `now` when one bound is known: a
+  // hinted end could land before the start, inverting the axis and drag clamp.
   let start: number
   let end: number
   if (min != null && max != null) {
@@ -182,9 +179,8 @@ export function useGanttPane<T>(
 
     const { upper, lower } = scale.tiers()
 
-    // Vertical gridlines at the lower-tier tick boundaries (same positions as the
-    // axis ticks — month when zoomed out, week/day when zoomed in), matching the
-    // timeline's gridline approach. Rendered full-height behind the bars.
+    // Full-height vertical gridlines behind the bars, at the lower-tier axis
+    // ticks (month when zoomed out, week/day when zoomed in).
     const gridlineMs = lower.map((s) => s.startMs)
     const renderBackground = ({ totalHeight }: { totalHeight: number }) => (
       <>
@@ -336,11 +332,10 @@ export function useGanttPane<T>(
         const left = scale.toX(s)
         const w = Math.max(2, scale.toX(e) - left)
         const muted = getVariant?.(node) === 'muted'
-        // Derive readable text color from the BAR's fill (not the page theme) so
-        // a light bar (e.g. yellow) gets dark text in any theme — same contrast
-        // logic the timeline uses. Muted bars keep the theme's secondary text.
+        // Derive text color from the bar's fill, not the page theme, so a light
+        // bar (e.g. yellow) gets dark text in any theme. Muted bars keep the
+        // theme's secondary text.
         const useCustomBg = !!color && !muted
-        // Draggable range bars carry a stable item shape for the shared hook.
         const dragItem: GanttDragItem = {
           id: getId(node),
           start: own[0],
@@ -353,20 +348,19 @@ export function useGanttPane<T>(
         const progressPct =
           pct == null ? undefined : Math.min(100, Math.max(0, pct))
 
-        // Live date indicator shown while THIS bar is being dragged/resized, so
-        // the user sees where the endpoint(s) will land.
+        // Live date indicator while this bar is dragged or resized.
         let dragLabelNode: React.ReactNode = null
         if (dragging) {
           const { text, anchor } = dragLabel(activeDrag!.mode, s, e)
-          // On MOVE, anchor the label to the CURSOR (bar-left + captured grab
+          // On move, anchor the label to the cursor (bar-left + captured grab
           // offset), clamped within the bar; on resize, to the dragged edge.
           const cursorX = left + Math.min(Math.max(moveGrabOffset ?? w / 2, 0), w)
           const anchorX =
             anchor === 'start' ? left : anchor === 'end' ? left + w : cursorX
           const xShift =
             anchor === 'cursor' ? '-50%' : anchor === 'end' ? '-100%' : '0'
-          // Flip the label BELOW the bar when there isn't room above it (top
-          // rows), so it's never clipped by the canvas top. ~24px = label height.
+          // Flip the label below the bar in the top rows so the canvas top never
+          // clips it. ~24px = label height.
           const below = barTop < 24
           dragLabelNode = (
             <div

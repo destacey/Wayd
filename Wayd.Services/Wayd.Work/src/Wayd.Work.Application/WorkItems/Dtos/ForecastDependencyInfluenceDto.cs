@@ -1,8 +1,12 @@
 ﻿namespace Wayd.Work.Application.WorkItems.Dtos;
 
+/// <summary>A dependency the forecast simulated, and how often it decided when its successor finished.</summary>
 public sealed record ForecastDependencyInfluenceDto
 {
+    /// <summary>The work item the successor waits on.</summary>
     public required ForecastWorkItemDto Predecessor { get; init; }
+
+    /// <summary>The work item that depends on the predecessor.</summary>
     public required ForecastWorkItemDto Successor { get; init; }
 
     /// <summary>

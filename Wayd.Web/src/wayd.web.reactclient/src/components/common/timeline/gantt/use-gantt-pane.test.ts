@@ -74,9 +74,8 @@ describe('computeGanttDomain', () => {
     const now = Date.parse(asInstant('2026-08-20T12:00:00.000Z'))
     // Act
     const domain = computeGanttDomain(roots, accessors, undefined, now)
-    // Assert — the axis opens near today (the chart is on by default, so an
-    // empty plan must not land on a calendar window years away), and spans a
-    // finite year so it still renders.
+    // Assert — the axis opens near today and spans a finite year so it still
+    // renders.
     expect(domain.domainStart).toBe(now - day(30) - PAD)
     expect(domain.domainEnd).toBe(now - day(30) + day(365) + PAD)
     expect(domain.domainStart).toBeLessThan(now)

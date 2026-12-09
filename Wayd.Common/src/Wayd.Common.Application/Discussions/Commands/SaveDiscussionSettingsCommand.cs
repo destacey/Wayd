@@ -5,7 +5,7 @@ namespace Wayd.Common.Application.Discussions.Commands;
 
 /// <summary>
 /// Saves how conversations behave in one scope, such as an intake desk, or by default for a channel type when
-/// <see cref="ScopeId"/> is null. Each change is recorded with both ends in the Activity log.
+/// <c>scopeId</c> is null. Each change is recorded with both ends in the Activity log.
 /// </summary>
 /// <param name="ChannelType">The registered channel type.</param>
 /// <param name="ScopeId">The scope's record, or null for the channel type's default.</param>

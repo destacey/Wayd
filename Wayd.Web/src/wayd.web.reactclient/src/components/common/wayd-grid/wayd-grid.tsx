@@ -181,8 +181,7 @@ const EMPTY_NODE_SET: Set<string> = new Set<string>()
 
 const EMPTY_DATA: never[] = []
 
-/** Column-reorder drags move along the header row only — lock the y axis.
- *  (Inlined rather than pulling in @dnd-kit/modifiers for one function.) */
+/** Column-reorder drags move along the header row only — lock the y axis. */
 const restrictToHorizontalAxis: Modifier = ({ transform }) => ({
   ...transform,
   y: 0,
@@ -465,8 +464,6 @@ function GridBody<T extends RowData>({
   placeholderColumns,
   listGeneration,
 }: GridBodyProps<T>) {
-  // Owns virtualizer + TanStack row JSX — same staleness hazard as the grid.
-
   // Rows render at a content-driven height (29px against the 28px estimate is
   // typical). The virtualizer sizes rows at the measured height; on the
   // estimate, scroll-to-row targets and chart bars fall a pixel short per row.
@@ -591,9 +588,8 @@ function GridBody<T extends RowData>({
     // focus; the body fills the gap around it with a spacer row.
     rangeExtractor: (range) =>
       withPinnedIndex(defaultRangeExtractor(range), pinnedIndex),
-    // The grid's own table wrapper is the single vertical scroller (unchanged
-    // from the no-pane case, so scroll performance is identical to baseline).
-    // When a right (chart) pane is present the bar track FOLLOWS this scroller's
+    // The grid's own table wrapper is the single vertical scroller. When a
+    // right (chart) pane is present the bar track FOLLOWS this scroller's
     // scrollTop — one virtualizer drives both, so bars can't drift from rows.
     getScrollElement: () => bodyViewportRef.current,
     estimateSize: () => rowHeight,
@@ -667,10 +663,9 @@ function GridBody<T extends RowData>({
   // entirely off-screen.
   const showStatusOverlay = isLoading || rows.length === 0
 
-  // The grid's table wrapper — the single vertical + horizontal scroller. This
-  // is unchanged whether or not a right (chart) pane is present, so scroll
-  // performance matches the baseline grid exactly; the bar track follows this
-  // element's scrollTop rather than sharing a different scroller.
+  // The grid's table wrapper — the single vertical + horizontal scroller,
+  // with or without a right (chart) pane; the bar track follows this
+  // element's scrollTop rather than scrolling itself.
   const tableWrapperEl = (
     <div
       className={
@@ -964,8 +959,7 @@ function GridBody<T extends RowData>({
   }
 
   // ─── Right chart pane: bar track FOLLOWS the grid's own scroller ──────────
-  // The grid table keeps its original, untouched scroller (fast). The bar track
-  // clips (overflow hidden) and its canvas is translated by the grid's scrollTop
+  // The grid table keeps its own scroller. The bar track clips (overflow hidden) and its canvas is translated by the grid's scrollTop
   // (set in onBodyScroll, rAF-throttled) so bars track their rows. One
   // virtualizer drives both — the bar track renders the SAME virtualRows — so
   // geometry can't drift; only a scroll position is followed. The bar track owns
@@ -1332,11 +1326,10 @@ function WaydGridInner<T extends RowData>(
     ? describeServerFailure(serverSnapshot?.error)
     : undefined
 
-  // Undefined data (a query hook still loading) renders as an empty grid —
-  // the old ag-grid WaydGrid tolerated undefined rowData the same way, and
-  // TanStack's row model throws on it. Stable fallback so the table's data
-  // identity doesn't churn while loading. In server mode the table holds the
-  // fetched pages.
+  // Undefined data (a query hook still loading) renders as an empty grid;
+  // TanStack's row model throws on it. The fallback is stable so the table's
+  // data identity doesn't churn while loading. In server mode the table holds
+  // the fetched pages.
   const data = serverRows?.data ?? dataProp ?? (EMPTY_DATA as T[])
 
   // A new query starts the list over, at the top.
@@ -1383,7 +1376,7 @@ function WaydGridInner<T extends RowData>(
   const dataWithDrafts = useMemo(() => {
     if (!createDraftNode || draftTasks.length === 0) return data
     // Draft rows require tree-shaped nodes ({ id, children }); the cast is
-    // localized here (same contract the old TreeGrid enforced via its bound).
+    // localized here.
     return mergeDraftsIntoTree(
       data as unknown as TreeNode[],
       draftTasks,
@@ -1454,8 +1447,8 @@ function WaydGridInner<T extends RowData>(
 
   // ─── Resolved columns ───────────────────────────────────
   // Resolved outside the memo below and passed as a boolean: keying the column
-  // defs on `data` would rebuild them on every refetch, which is the header
-  // churn the note on resolvedColumns describes. rowsHaveId reads one row.
+  // defs on `data` would rebuild them, and the headers, on every refetch.
+  // rowsHaveId reads one row.
   // Server mode remembers that its rows had one: the fetched window empties on
   // every new query and on a filter that matches nothing, and the column must
   // not drop out of the header (and Choose Columns) each time.
@@ -1475,9 +1468,9 @@ function WaydGridInner<T extends RowData>(
 
   // applySafeAccessor must run before applyColumnType (the type's raw-value
   // reader handles accessorFns but not dotted keys). Memoized on `columns`:
-  // rebuilding defs every render made TanStack rebuild its headers, replacing
-  // the filter Popover's trigger DOM node — which antd read as a click-outside
-  // and closed the open popover on every checkbox toggle.
+  // new defs make TanStack rebuild its headers, replacing the filter Popover's
+  // trigger DOM node, which antd reads as a click-outside — the open popover
+  // would close on every checkbox toggle.
   const serverFields = server?.fields
   const resolvedColumns = useMemo(() => {
     const typed = columns.map((col) =>
@@ -2049,7 +2042,7 @@ function WaydGridInner<T extends RowData>(
   // ─── Column menu (sort / pin / autosize / choose / reset) ──
   /**
    * Sizes columns to their rendered content (header label + the virtualized
-   * window's cells — all the DOM that exists; ag-grid measured the same way).
+   * window's cells — all the DOM that exists).
    * Applies through columnSizing so the shared colgroup updates both tables.
    */
   const autosizeColumns = useCallback(
@@ -2233,8 +2226,8 @@ function WaydGridInner<T extends RowData>(
           setOpenFilterColumnId(open ? header.column.id : null)
         }
         getPopupContainer={() => document.body}
-        // See renderSetFilter: the panels focus on mount, so the popup must not
-        // stay alive between opens.
+        // The panels focus on mount, so the popup must not stay alive between
+        // opens or only the first open would focus.
         destroyOnHidden
         content={
           // Stop clicks inside the popup from bubbling to the <th> sort handler
@@ -2305,9 +2298,8 @@ function WaydGridInner<T extends RowData>(
    * For a multi-value column (`meta.multiValues`), the values are read from
    * each faceted row, so the list shows individual values rather than whole
    * combinations, and a value containing a comma stays whole. When the data
-   * contains blank
-   * cells (null/undefined/''), a "(Blanks)" sentinel entry is appended so
-   * blanks can be filtered like any value.
+   * contains blank cells (null/undefined/''), a "(Blanks)" sentinel entry is
+   * appended so blanks can be filtered like any value.
    */
   const getSetValues = (header: Header<T, unknown>): string[] => {
     const meta = header.column.columnDef.meta

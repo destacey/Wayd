@@ -1,5 +1,6 @@
 ﻿namespace Wayd.Web.Api.Models.Ppm.ProjectTasks;
 
+/// <summary>Adds a finish-to-start dependency between two tasks of the same project; <c>predecessorId</c> must match the task id in the route.</summary>
 public sealed record AddTaskDependencyRequest
 {
     /// <summary>

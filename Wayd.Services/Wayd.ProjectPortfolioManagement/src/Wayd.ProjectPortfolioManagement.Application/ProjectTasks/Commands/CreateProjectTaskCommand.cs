@@ -153,7 +153,6 @@ public sealed class CreateProjectTaskCommandHandler(
         if (peopleExist.IsFailure)
             return Result.Failure<ProjectTaskIdAndKey>(peopleExist.Error);
 
-        // Create the task through the project
         var createResult = project.CreateTask(
             actor,
             project.AncestryRoles(),

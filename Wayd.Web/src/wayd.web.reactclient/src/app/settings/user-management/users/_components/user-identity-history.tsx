@@ -108,10 +108,6 @@ const columns: ColumnDef<UserIdentityDto, any>[] = [
 
 /**
  * Every provider identity this account has been bound to, current and past.
- *
- * A `WaydGrid` rather than a bare antd `Table`, so it sorts, filters and
- * exports like every other table in the product — an audit trail is exactly
- * the sort of thing someone needs to search.
  */
 const UserIdentityHistory = ({ userId }: UserIdentityHistoryProps) => {
   const { data, isLoading, isFetching, error, refetch } =

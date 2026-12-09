@@ -6,7 +6,7 @@ import type { RowData } from '@tanstack/react-table'
  * Column-ordering helpers for WaydGrid. Pure and table-agnostic so they're
  * unit-testable without a table instance.
  *
- * Background — how TanStack (v8) composes columnOrder with pinning:
+ * Background — how TanStack composes columnOrder with pinning:
  *  - `columnOrder` is a list of leaf column ids. TanStack orders the columns
  *    by it, then APPENDS any leaf id missing from the list at the end (not at
  *    its def position).
@@ -88,8 +88,8 @@ export function reorderIds(
  * The visible leaf columns in RENDER order: left-pinned → center → right-pinned
  * (the center honours columnOrder). Everything that iterates columns for the
  * user — the colgroup, CSV export, the column chooser, autosize-all — must use
- * this, because plain getVisibleLeafColumns() stays in def order and ignores
- * both pinning and columnOrder.
+ * this, because plain getVisibleLeafColumns() applies columnOrder but ignores
+ * pinning.
  */
 export function getOrderedVisibleLeafColumns<T extends RowData>(
   table: Table<T>,

@@ -8,7 +8,7 @@ namespace Wayd.Web.Api.Models.DemandManagement.IntakeRequests;
 public sealed record UpdateIntakeRequestRequest
 {
     /// <summary>
-    /// The request's id.
+    /// The request being changed; must match the route.
     /// </summary>
     public Guid Id { get; set; }
 

@@ -2,10 +2,13 @@ using Wayd.AppIntegration.Application.Connections.Commands.Teams;
 
 namespace Wayd.Web.Api.Models.AppIntegrations.Connections;
 
+/// <summary>Updates a Microsoft Teams connection; send it with the type discriminator <c>teams</c>.</summary>
 public sealed record UpdateTeamsConnectionRequest : UpdateConnectionRequest
 {
+    /// <summary>The Microsoft Entra tenant id of the organization's Microsoft Teams. Required; changing it requires <c>clientSecret</c> to be entered again.</summary>
     public required string TenantId { get; set; }
 
+    /// <summary>The application (client) id of the Entra app registration used to call Microsoft Graph. Required; changing it requires <c>clientSecret</c> to be entered again.</summary>
     public required string ClientId { get; set; }
 
     /// <summary>

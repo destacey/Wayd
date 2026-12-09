@@ -19,14 +19,12 @@ public static class ConfigureServices
 
         services.AddValidatorsFromAssembly(assembly);
 
-        // Dispatch goes through IDispatcher; the Wolverine message bus itself is registered by
-        // UseWolverine on the host builder (see Program.cs / AddWaydWolverine).
+        // The Wolverine bus behind IDispatcher is registered on the host builder by AddWaydWolverine.
         services.AddScoped<IDispatcher, WolverineDispatcher>();
 
-        // Import definitions are registered explicitly rather than through the IScopedService marker scan:
-        // that scan binds each implementation to its FIRST interface, which is unreliable when several
-        // classes share one. Registering them by hand also keeps IEnumerable<IImportDefinition> — what the
-        // registry takes instead of a service provider, so Wolverine's codegen can inline it.
+        // Register import definitions here, not through the IScopedService marker scan: the scan binds an
+        // implementation to its first interface only. The registry takes IEnumerable<IImportDefinition>
+        // rather than a service provider so Wolverine's codegen can inline it.
         services.AddScoped<IImportPayloadSerializer, ImportPayloadSerializer>();
         services.AddScoped<IImportDefinition, EmployeeImportDefinition>();
         services.AddScoped<IImportDefinition, EmployeeNumberImportDefinition>();

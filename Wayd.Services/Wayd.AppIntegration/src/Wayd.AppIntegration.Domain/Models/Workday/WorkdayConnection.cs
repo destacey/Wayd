@@ -72,10 +72,8 @@ public sealed class WorkdayConnection : Connection<WorkdayConnectionConfiguratio
         if (!UpdateValuesChanged(newName, newDescription, newWsdlUrl, newIsuUsername, newIsuPassword, workerKey, includeInactive, matchBy, useUserIdAsEmailFallback, usePreferredName, normalizeNameCasing, newDepartmentOrgTypeId, newOrgExclusions, configurationIsValid))
             return Result.Success();
 
-        // Parse the URL *before* any mutation so a bad URL doesn't leave the entity
-        // half-updated. The command-layer validator already rejects unparseable URLs, so this
-        // is defensive — it documents the invariant (no configuration with an unparseable URL
-        // ever persists) and protects against any caller that bypasses the validator.
+        // Parse the URL before any mutation so a bad URL cannot leave the entity half-updated. The command
+        // validator already rejects unparseable URLs; this holds the invariant for any caller that bypasses it.
         if (!WorkdayConnectionConfiguration.TryParse(newWsdlUrl, out var parts))
             return Result.Failure(
                 $"WsdlUrl '{newWsdlUrl}' is not a valid Workday Staffing endpoint URL. Expected form: https://{{host}}/ccx/service/{{tenant}}/Staffing/{{version}}.");

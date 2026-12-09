@@ -15,6 +15,7 @@ public sealed record TeamThroughputForecastDto
     /// </summary>
     public required SimpleNavigationDto Outcome { get; init; }
 
+    /// <summary>The team, and the history its throughput was sampled from.</summary>
     public required ForecastTeamDto Team { get; init; }
 
     /// <summary>
@@ -22,6 +23,7 @@ public sealed record TeamThroughputForecastDto
     /// </summary>
     public required LocalDate ForecastStart { get; init; }
 
+    /// <summary>The last simulated day, included: the date the caller asked about, at most 730 days ahead.</summary>
     public required LocalDate TargetDate { get; init; }
 
     /// <summary>
@@ -44,9 +46,15 @@ public sealed record TeamThroughputForecastDto
     /// </summary>
     public int BacklogWorkItems { get; init; }
 
+    /// <summary>How many trials were simulated; 0 when no forecast was made.</summary>
     public int Trials { get; init; }
 
+    /// <summary>
+    /// How many work items the team finishes at the 50, 70, 85 and 95 percent confidence levels; empty when no
+    /// forecast was made.
+    /// </summary>
     public List<ThroughputPercentileDto> Percentiles { get; init; } = [];
 
+    /// <summary>How many trials finished each number of work items; empty when no forecast was made.</summary>
     public List<ThroughputHistogramBucketDto> Histogram { get; init; } = [];
 }

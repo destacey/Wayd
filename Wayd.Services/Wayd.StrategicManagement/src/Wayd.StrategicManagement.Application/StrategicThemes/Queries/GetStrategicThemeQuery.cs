@@ -6,7 +6,7 @@ using Wayd.StrategicManagement.Domain.Models;
 namespace Wayd.StrategicManagement.Application.StrategicThemes.Queries;
 
 /// <summary>
-/// Get a StrategicTheme by Id or Key
+/// One strategic theme by id or key, or null when none matches.
 /// </summary>
 public sealed record GetStrategicThemeQuery : IQuery<StrategicThemeDetailsDto?>
 {

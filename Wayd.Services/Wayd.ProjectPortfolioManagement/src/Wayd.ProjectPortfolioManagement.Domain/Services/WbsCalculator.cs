@@ -33,7 +33,7 @@ public static class WbsCalculator
         var taskList = allTasks.ToList();
         var stageList = stages?.ToList();
 
-        // Build path from current task to root
+        // Walks from the task up to the root, prepending each level's 1-based position.
         while (current is not null)
         {
             // For root tasks with stages, scope siblings to the same stage
@@ -48,16 +48,14 @@ public static class WbsCalculator
             var index = orderedSiblings.FindIndex(t => t.Id == current.Id);
             if (index >= 0)
             {
-                path.Insert(0, index + 1); // 1-based indexing
+                path.Insert(0, index + 1);
             }
 
-            // Navigate to parent
             current = current.ParentId.HasValue
                 ? taskList.FirstOrDefault(t => t.Id == current.ParentId)
                 : null;
         }
 
-        // Prefix with stage order if stages are provided
         if (stageList is not null)
         {
             var stage = stageList.FirstOrDefault(p => p.Id == task.ProjectStageId);

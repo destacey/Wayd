@@ -12,8 +12,11 @@ namespace Wayd.ProjectPortfolioManagement.Application.Projects.Deliverables.Dtos
 /// </summary>
 public sealed record ProjectDeliverableDto : IMapFrom<ProjectDeliverable>
 {
+    /// <summary>The deliverable's id.</summary>
     public Guid Id { get; init; }
+    /// <summary>The id of the project the deliverable belongs to.</summary>
     public Guid ProjectId { get; init; }
+    /// <summary>The deliverable's name.</summary>
     public required string Name { get; init; }
 
     /// <summary>What the deliverable is, in Markdown.</summary>
@@ -31,6 +34,7 @@ public sealed record ProjectDeliverableDto : IMapFrom<ProjectDeliverable>
     /// <summary>When the deliverable is due, if a date has been committed to.</summary>
     public LocalDate? TargetDate { get; init; }
 
+    /// <summary>Where the deliverable stands in its workflow: the status name, category and well-known alias (such as Accepted).</summary>
     public required StatusNavigationDto Status { get; init; }
 
     /// <summary>Why the deliverable is in its status, when the move needed or was given a reason.</summary>

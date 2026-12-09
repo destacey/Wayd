@@ -8,7 +8,7 @@ public sealed record TeamsDependencyHealthDto
 
     /// <summary>
     /// The open dependencies at risk or unhealthy across all the teams, each counted once, so a dependency between
-    /// two of the teams is not counted twice as summing <see cref="Teams"/> would.
+    /// two of the teams is not counted twice as summing <c>teams</c> would.
     /// </summary>
     public int AtRiskOrUnhealthyCount { get; init; }
 }

@@ -13,4 +13,5 @@ public sealed class GetRoadmapStatesQueryHandler : IQueryHandler<GetRoadmapState
     }
 }
 
+/// <summary>A state a roadmap can be in: Active (in use) or Archived (kept for history). Returned by the roadmap states lookup.</summary>
 public sealed record RoadmapStateDto : CommonEnumDto<RoadmapState> { }

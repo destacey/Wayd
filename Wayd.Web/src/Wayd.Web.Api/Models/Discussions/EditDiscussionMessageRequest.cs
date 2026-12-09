@@ -9,7 +9,7 @@ public sealed record EditDiscussionMessageRequest
     public string? Subject { get; set; }
 
     /// <summary>
-    /// The new text as markdown, up to 10,000 characters. Mention someone as `@[Name](employee:{employeeId})`.
+    /// The new text as markdown, up to 10,000 characters. Mention someone as <c>@[Name](employee:{employeeId})</c>.
     /// </summary>
     public string Body { get; set; } = default!;
 }

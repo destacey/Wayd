@@ -3,14 +3,12 @@ import { render, screen } from '@testing-library/react'
 import ContainerCard from './container-card'
 import useTheme from '../contexts/theme'
 
-// Mock the useTheme hook
 vi.mock('../contexts/theme', () => ({
   default: vi.fn(),
 }))
 
 describe('ContainerCard', () => {
   beforeEach(() => {
-    // Mock the theme context
     ;(useTheme as Mock).mockReturnValue({ badgeColor: '#2196f3' })
   })
 
@@ -63,15 +61,5 @@ describe('ContainerCard', () => {
     expect(screen.getByText('Action')).toBeInTheDocument()
   })
 
-  // TODO: fix this test
-  //   it('applies the correct badge color from the theme', () => {
-  //     render(
-  //       <ContainerCard title="Test Title" count={8}>
-  //         <div>Test Children</div>
-  //       </ContainerCard>,
-  //     )
-
-  //     const badge = screen.getByText('8')
-  //     expect(badge).toHaveStyle('background-color: #2196f3')
-  //   })
+  // TODO: cover the count badge taking its color from the theme's badgeColor.
 })

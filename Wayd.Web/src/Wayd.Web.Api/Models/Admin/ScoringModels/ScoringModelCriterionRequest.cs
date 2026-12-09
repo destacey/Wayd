@@ -3,6 +3,7 @@ using Wayd.Common.Domain.Scoring;
 
 namespace Wayd.Web.Api.Models.Admin.ScoringModels;
 
+/// <summary>Adds a criterion (a rated input) to a proposed scoring model, or replaces an existing criterion's details.</summary>
 public sealed record ScoringModelCriterionRequest
 {
     /// <summary>
@@ -21,12 +22,12 @@ public sealed record ScoringModelCriterionRequest
     public string? Description { get; set; }
 
     /// <summary>
-    /// An optional, non-authoritative weight (used only by the weighted-formula scaffolder).
+    /// An optional weight, used only to scaffold a weighted formula; it does not affect any score.
     /// </summary>
     public decimal? Weight { get; set; }
 
     /// <summary>
-    /// The optional rating scale this criterion is rated against. Null = free numeric entry.
+    /// The rating scale this criterion is rated against, or null for free numeric entry.
     /// </summary>
     public Guid? ScaleId { get; set; }
 

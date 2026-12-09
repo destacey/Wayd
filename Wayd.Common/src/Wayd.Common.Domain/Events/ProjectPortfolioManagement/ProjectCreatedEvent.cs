@@ -15,11 +15,9 @@ public sealed record ProjectCreatedEvent : DomainEvent<ProjectCreatedEvent>, IDo
     {
     }
 
-    // Deserialization constructor for the Wolverine durable outbox. System.Text.Json binds every
-    // parameter to a property by name, so this event can round-trip through the envelope store; the
-    // primary constructor above destructures an ISimpleProject, whose `project` parameter STJ cannot bind.
-    // Both constructors funnel through here, so the defensive copy of the mutable collections lives here
-    // and applies regardless of which constructor a caller uses.
+    // Deserialization constructor for the Wolverine durable outbox (STJ binds parameters to properties by
+    // name; the primary constructor's `project` parameter cannot be bound). Both constructors funnel
+    // through here, so the defensive copy of the mutable collections applies whichever a caller uses.
     [JsonConstructor]
     public ProjectCreatedEvent(Guid id, ProjectKey key, string name, string description, int expenditureCategoryId, int statusId, LocalDateRange? dateRange, Guid portfolioId, Guid? programId, string? businessCase, string? expectedBenefits, Dictionary<int, Guid[]>? roles, Guid[] strategicThemes, EventActor actor, Instant timestamp)
         : base(actor, "1.1")

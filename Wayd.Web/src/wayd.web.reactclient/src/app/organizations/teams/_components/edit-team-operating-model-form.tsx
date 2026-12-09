@@ -102,7 +102,6 @@ const EditTeamOperatingModelForm = ({
       permission: 'Permissions.Teams.Update',
     })
 
-  // Set form values when operating model data is loaded
   useEffect(() => {
     if (operatingModel && !isLoading && !isFetching) {
       form.setFieldsValue({
@@ -131,7 +130,7 @@ const EditTeamOperatingModelForm = ({
       okText="Save"
       confirmLoading={isSaving}
       onCancel={handleCancel}
-      keyboard={false} // disable esc key to close modal
+      keyboard={false}
       destroyOnHidden
     >
       <Spin spinning={isLoadingData} description="Loading operating model...">

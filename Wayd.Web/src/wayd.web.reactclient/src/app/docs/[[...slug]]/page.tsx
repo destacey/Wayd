@@ -9,10 +9,8 @@ interface DocsPageProps {
 export default async function DocsPage({ params }: DocsPageProps) {
   const { slug = [] } = await params
 
-  // Determine the effective slug for loading the doc.
-  // Always try with 'index' appended first for directories, then the slug itself.
-  // This ensures we always know whether we loaded an index page or a leaf page,
-  // which matters for resolving relative links.
+  // A directory's index wins over a leaf page of the same path. Which one loaded
+  // decides how relative links resolve.
   let doc = null
   let isIndex = false
 
@@ -20,12 +18,10 @@ export default async function DocsPage({ params }: DocsPageProps) {
     doc = getDocBySlug(['index'])
     isIndex = true
   } else {
-    // Try as directory index first
     doc = getDocBySlug([...slug, 'index'])
     if (doc) {
       isIndex = true
     } else {
-      // Try as leaf page
       doc = getDocBySlug(slug)
     }
   }
@@ -34,9 +30,8 @@ export default async function DocsPage({ params }: DocsPageProps) {
     notFound()
   }
 
-  // Build the file-system slug for the remark plugin.
-  // For index pages, append 'index' so the plugin knows the file is in the directory.
-  // For leaf pages, the slug is the file path directly.
+  // The file's path for the remark plugin: an index page ends in 'index' so
+  // its links resolve from inside the directory.
   const fileSlug = isIndex
     ? (slug.length === 0 ? ['index'] : [...slug, 'index'])
     : slug

@@ -153,12 +153,11 @@ export const ExportActivitiesModal: FC<ExportActivitiesModalProps> = ({
     try {
       let allRecords: ActivityLogDto[] = []
 
-      // If all records are already loaded or no batch fetcher is provided, use client activities
+      // Everything is already loaded, or there is no way to fetch more: export what the client holds.
       if (activities.length >= effectiveTotal || !onFetchBatch) {
         allRecords = [...activities]
         setProgressPercent(100)
       } else {
-        // Sequentially fetch all batches of 100
         const batchSize = 100
         const totalPages = Math.ceil(effectiveTotal / batchSize)
 
@@ -182,7 +181,6 @@ export const ExportActivitiesModal: FC<ExportActivitiesModalProps> = ({
 
       setProgressText('Filtering and formatting events...')
 
-      // Apply scope filter
       let targetEvents = allRecords
 
       if (scope === 'dateRange' && dateRange) {
@@ -204,7 +202,6 @@ export const ExportActivitiesModal: FC<ExportActivitiesModalProps> = ({
         )
       }
 
-      // Build envelope
       const exportEnvelope = {
         exportedAt: dayjs().toISOString(),
         entity: exportFilename,

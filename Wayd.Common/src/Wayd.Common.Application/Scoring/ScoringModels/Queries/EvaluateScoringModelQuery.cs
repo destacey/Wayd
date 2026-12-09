@@ -11,6 +11,9 @@ namespace Wayd.Common.Application.Scoring.ScoringModels.Queries;
 public sealed record EvaluateScoringModelQuery(Guid Id, IReadOnlyList<EvaluateScoringModelQuery.CriterionValue> CriterionValues)
     : IQuery<Result<ScoringModelEvaluationDto>>
 {
+    /// <summary>The value to use for one criterion when evaluating the model.</summary>
+    /// <param name="CriterionId">Id of the model's criterion the value is for. Every criterion of the model must be given a value; when one is given twice, the last wins.</param>
+    /// <param name="Value">The number substituted for the criterion's token in the formulas, such as a rating level's value.</param>
     public sealed record CriterionValue(Guid CriterionId, decimal Value);
 }
 

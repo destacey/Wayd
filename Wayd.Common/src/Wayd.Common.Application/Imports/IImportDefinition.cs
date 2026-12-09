@@ -8,9 +8,8 @@ namespace Wayd.Common.Application.Imports;
 /// Everything the runner, the endpoint and the Settings page need to know about one kind of import.
 /// </summary>
 /// <remarks>
-/// Declared per import type rather than inferred, because the values genuinely differ: a strategic-theme
-/// row is trivial while a project row resolves six references, so one global chunk size would be wrong for
-/// most of them.
+/// Declared per import type because the values genuinely differ: a strategic-theme row is trivial while a
+/// project row resolves several references, so no one global chunk size suits them all.
 /// </remarks>
 public interface IImportDefinition
 {

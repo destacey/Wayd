@@ -2,6 +2,7 @@
 
 namespace Wayd.Web.Api.Models.Ppm.Portfolios;
 
+/// <summary>Creates a portfolio in the Proposed status, with its initial role assignments.</summary>
 public sealed record CreatePortfolioRequest
 {
     /// <summary>

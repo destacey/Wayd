@@ -11,8 +11,7 @@ describe('DependencyHealthTooltip', () => {
         </DependencyHealthTooltip>,
       )
       const content = screen.getByText('Test Content')
-      // Tooltip content in Ant Design v6 uses portals and doesn't render in test DOM without hover simulation
-      // Testing that the component renders with correct props is sufficient
+      // The tooltip renders in a portal only on hover, so only the trigger is checked.
       expect(content).toBeInTheDocument()
     })
 

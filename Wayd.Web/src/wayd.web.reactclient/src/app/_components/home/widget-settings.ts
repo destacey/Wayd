@@ -218,8 +218,7 @@ const ROW_CHOICES = [3, 5, 8, 10, 15]
 export const MAX_ROWS = Math.max(...ROW_CHOICES)
 
 /**
- * How many rows a list widget shows, defaulting to the number it showed
- * before the user could choose.
+ * How many rows a list widget shows, defaulting to `defaultRows`.
  */
 export const rowsSetting = (
   defaultRows: number,

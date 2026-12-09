@@ -34,14 +34,14 @@ const { Header } = Layout
 const { Title, Text } = Typography
 const { useBreakpoint } = Grid
 
-// Menu item type with custom route property
+// A menu item carrying the route it navigates to.
 type MenuItemWithRoute = {
   route?: string
   children?: MenuItemWithRoute[]
   [key: string]: any
 }
 
-// Flatten nested menu items for mobile display
+// One level for the mobile drawer: each section becomes a group of its items.
 const flattenMenuItems = (
   items: ItemType<MenuItemType>[],
 ): ItemType<MenuItemType>[] => {
@@ -50,14 +50,11 @@ const flattenMenuItems = (
   items.forEach((item) => {
     if (!item || typeof item === 'string') return
 
-    // Skip dividers
     if ('type' in item && item.type === 'divider') return
 
     const menuItem = item as any
 
-    // If item has children, add as a group with children
     if (menuItem.children && menuItem.children.length > 0) {
-      // Add as menu group
       flattened.push({
         type: 'group',
         label: menuItem.label?.props?.children || menuItem.label,
@@ -65,7 +62,6 @@ const flattenMenuItems = (
         children: menuItem.children,
       })
     } else {
-      // Add regular item
       flattened.push(menuItem)
     }
   })
@@ -77,7 +73,7 @@ const AppHeader: FC = React.memo(() => {
   const { menuCollapsed, setMenuCollapsed } = useMenuToggle()
   const { appBar } = useTheme()
   const screens = useBreakpoint()
-  const isMobile = !screens.md // Mobile/tablet for md and below (< 768px)
+  const isMobile = !screens.md // Below md (< 768px)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const { menuItems } = useAppMenuItems()
   const router = useRouter()
@@ -88,14 +84,12 @@ const AppHeader: FC = React.memo(() => {
     consumeRequestedScope,
   } = useGlobalSearch()
 
-  // Flatten menu for mobile
   const mobileMenuItems = flattenMenuItems(menuItems)
 
-  // Avoid re-renders when authentication state changes
   const profileComponent = <ProfileMenu />
 
   const handleMenuClick: MenuProps['onClick'] = (e) => {
-    // Find the clicked item and navigate using the custom route property
+    // Navigates by the item's `route`, not its key.
     const findItem = (items: any[], key: string): MenuItemWithRoute | null => {
       for (const item of items) {
         if (!item || typeof item === 'string') continue

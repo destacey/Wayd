@@ -83,9 +83,8 @@ const WorkItemProgressPieChart = ({
         layout: { justifyContent: 'center' },
       },
     },
-  } as any // this is a hack to fix typescript error. Should be as PieConfig
+  } as any // TODO: type as PieConfig; the Pie component rejects it
 
-  // TODO: fix typescript error on Pie component
   return (
     <ChartCard
       title="Progress"

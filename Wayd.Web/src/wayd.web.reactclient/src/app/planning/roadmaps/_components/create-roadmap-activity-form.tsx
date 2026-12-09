@@ -116,7 +116,7 @@ const CreateRoadmapActivityForm = ({
       okText="Create"
       confirmLoading={isSaving}
       onCancel={handleCancel}
-      keyboard={false} // disable esc key to close modal
+      keyboard={false}
       destroyOnHidden
     >
       <Form
@@ -131,7 +131,7 @@ const CreateRoadmapActivityForm = ({
           hidden={(activities?.length ?? 0) < 1}
         >
           <TreeSelect
-            //showSearch // TODO: not working
+            // TODO: showSearch does not work on this TreeSelect
             treeLine={true}
             placeholder="Please select parent activity"
             allowClear

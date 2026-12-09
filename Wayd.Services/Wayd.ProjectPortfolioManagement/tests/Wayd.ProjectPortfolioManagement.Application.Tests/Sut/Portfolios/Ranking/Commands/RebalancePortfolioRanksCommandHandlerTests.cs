@@ -99,8 +99,8 @@ public class RebalancePortfolioRanksCommandHandlerTests : IDisposable
     [Fact]
     public async Task Handle_WhenSystemContext_BypassesAuthorizationAndSaves()
     {
-        // Arrange — the scheduled job runs as the system actor: no employee id, ActorKind.System,
-        // and not a portfolio owner. The rebalance should still proceed.
+        // Arrange — the scheduled job runs as ActorKind.System with no employee and no portfolio role,
+        // and must still rebalance.
         _mockCurrentPrincipal.Setup(u => u.GetEmployeeId(It.IsAny<CancellationToken>())).ReturnsAsync((Guid?)null);
         _mockCurrentUser.Setup(u => u.Kind).Returns(ActorKind.System);
 

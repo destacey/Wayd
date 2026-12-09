@@ -8,8 +8,8 @@ using Microsoft.Extensions.Logging;
 
 var builder = DistributedApplication.CreateBuilder(args);
 
-// Option 1: External SQL Server (uses connection string from Wayd.Web.Api/Configurations/database.json)
-// Load connection string from Wayd.Web.Api database.json configuration
+// Option 1: an external SQL Server, reached with the API's own connection string (Wayd.Web.Api's
+// Configurations/database.json, overridden by its user secrets).
 var databaseConfigPath = Path.Combine(builder.AppHostDirectory, "..", "Wayd.Web", "src", "Wayd.Web.Api", "Configurations", "database.json");
 var databaseConfig = new ConfigurationBuilder()
     .AddJsonFile(databaseConfigPath, optional: false)
@@ -19,12 +19,10 @@ var databaseConfig = new ConfigurationBuilder()
 var connectionString = databaseConfig["DatabaseSettings:ConnectionString"]
     ?? throw new InvalidOperationException("Connection string not found in database.json");
 
-// Add the connection string as a parameter with the value from database.json
 builder.Configuration["ConnectionStrings:WaydDb"] = connectionString;
 var waydDb = builder.AddConnectionString("WaydDb");
 
-// Option 2: SQL Server Container (for local development)
-// Uncomment below to use a containerized SQL Server
+// Option 2: a containerized SQL Server. To use it, replace Option 1 with:
 // var sqlServer = builder.AddSqlServer("sql")
 //     .WithDataVolume("wayd-sqldata");
 // var waydDb = sqlServer.AddDatabase("WaydDb");
@@ -33,42 +31,22 @@ var waydApi = builder.AddDotnetProject("wayd-api", "../Wayd.Web/src/Wayd.Web.Api
     .WithReference(waydDb)
     .WaitFor(waydDb)
     .WithHttpHealthCheck(global::Wayd.Infrastructure.ServiceEndpoints.HealthEndpointPath)
-    // Surface the JasperFx/Wolverine CLI verbs as one-click buttons on the wayd-api dashboard tile.
-    // Default (no options) adds only the READ-ONLY verbs — `check-env`, `describe`, `codegen` (preview) —
-    // so an operator can run an environment check or inspect the generated handler code / Wolverine config
-    // against the running service without a terminal, and with no confirmation prompts. The mutating verbs
-    // (`resources`, `codegen write`, `projections`) are intentionally NOT added: `resources setup` already
-    // runs as the startup gate below, and mutating buttons would need IncludeMutatingCommands = true.
+    // Dashboard buttons for the read-only JasperFx verbs (`check-env`, `describe`, `codegen` preview). Do not
+    // add the mutating ones (IncludeMutatingCommands): `resources setup` already runs as the startup gate.
     .WithJasperFxCommands()
-    // JasperFx startup gate: a short-lived, run-to-completion invocation of the API (via
-    // RunJasperFxCommands in Program.cs) that runs BEFORE the long-running API boots.
+    // Startup gate: a run-to-completion `resources setup` of the API (RunJasperFxCommands in Program.cs) that
+    // provisions the Wolverine outbox tables in the `wolverine` schema before the API boots, as
+    // AddResourceSetupOnStartup() does for a plain `dotnet run`. Keep it after WithReference/WaitFor so it
+    // inherits the database dependency and connection string.
     //
-    //   `resources setup` — provisions the Wolverine durable-outbox tables in the dedicated `wolverine`
-    //   schema: the orchestrated-environment equivalent of the AddResourceSetupOnStartup() call that keeps
-    //   a plain `dotnet run`/Testcontainers boot self-sufficient. Placed after WithReference/WaitFor so it
-    //   inherits the DB dependency, and it reads the connection string exactly as the API does — from
-    //   database.json's DatabaseSettings:ConnectionString, mirrored into ConnectionStrings:WaydDb above.
-    //
-    // NOTE: a `codegen write` gate is deliberately NOT run here. Local runs compile handlers at runtime (Auto),
-    // and Wayd.Web.Api.csproj leaves any generated tree out of a local compile, so a gate would produce files
-    // nothing loads. The Static tree is generated once per CI run and tested there by the integration dispatch
-    // suite.
-    //
-    // ConfigureGate strips the gate's HTTP/HTTPS endpoints. JasperFx.Aspire builds a gate as a second
-    // AddProject on the SAME csproj, so it inherits the API's launch-profile endpoints — but it is a
-    // run-to-completion process that never listens, so Aspire logs "service '/wayd-api-...-https' ... is not
-    // produced by this Executable" / "service-producer annotation is invalid" and the phantom service tangles
-    // the API's own endpoint allocation (leaving wayd-api stuck Running-Unhealthy). Removing the gate's
-    // EndpointAnnotations makes it a pure run-to-completion executable with no service to expose.
+    // Do not add a `codegen write` gate: local runs compile handlers at runtime (Auto) and a local build leaves
+    // any generated tree out, so nothing would load its output. CI generates and tests the Static tree.
     .WithJasperFxStartup(c => c.Run("resources", "setup", StripGateEndpoints));
 
-// "Reset Database" command in the Aspire dashboard. Destruction lives here — in the orchestrator, out
-// of band from the running app — so it is never reachable via an HTTP request and simply does not exist
-// in any environment that isn't launched from this AppHost (i.e. production). That AppHost-only nature
-// is the gate; no additional env flag is needed. It stops the API, drops and recreates the target
-// database, then starts the API again, which re-applies migrations and reference seeding on boot (the
-// verified startup path) and drops the operator into first-run setup. Stopping first (rather than dropping
-// while it runs, then restarting) keeps the recreate from racing the API's reconnect.
+// "Reset Database" dashboard command. It lives in the orchestrator so no HTTP request can reach it and it does
+// not exist outside an AppHost launch (production); that is its only gate. It stops the API, drops and
+// recreates the database, then starts the API, which re-applies migrations and reference seeding and opens
+// first-run setup.
 waydApi.WithCommand(
     name: "reset-database",
     displayName: "Reset Database",
@@ -81,11 +59,9 @@ waydApi.WithCommand(
             var notifications = context.Services
                 .GetRequiredService<Aspire.Hosting.ApplicationModel.ResourceNotificationService>();
 
-            // Stop the API BEFORE touching the database, and wait until it has actually exited, so no app
-            // connection is open when we drop it. Dropping while the API is still running forces the DB into
-            // SINGLE_USER to evict that connection, and the API's restart (its `resources setup` gate) can
-            // then race the recreate and hit "Connection Timeout ... during the post-login phase" — or leave
-            // the DB stuck in SINGLE_USER. Stopping first removes the race entirely.
+            // Stop the API and wait for it to exit before dropping. Dropping under a running API lets its
+            // restart (the `resources setup` gate) race the recreate: "Connection Timeout ... during the
+            // post-login phase", or a database left stuck in SINGLE_USER.
             await commandService.ExecuteCommandAsync(
                 waydApi.Resource,
                 Aspire.Hosting.ApplicationModel.KnownResourceCommands.StopCommand,
@@ -97,9 +73,7 @@ waydApi.WithCommand(
 
             await DropAndRecreateDatabase(connectionString);
 
-            // Start the API against the fresh DB. On boot InitializeDatabases() re-migrates + reference-seeds,
-            // and the `resources setup` gate provisions the Wolverine tables — now with the DB idle and no
-            // competing connection.
+            // On boot the gate provisions the Wolverine tables and InitializeDatabases() migrates and seeds.
             await commandService.ExecuteCommandAsync(
                 waydApi.Resource,
                 Aspire.Hosting.ApplicationModel.KnownResourceCommands.StartCommand,
@@ -120,9 +94,7 @@ waydApi.WithCommand(
         ConfirmationMessage = "This permanently deletes ALL data in the database and restarts the API. Continue?",
     });
 
-// The dashboard is token-protected and Aspire generates a fresh token per run, so the only way to
-// open a browser straight onto it is to choose the token ourselves before the host is built.
-// Null when the browser should not be opened at all — see ResolveDashboardLoginUrl.
+// Null when no browser should be opened.
 var dashboardLoginUrl = ResolveDashboardLoginUrl(builder);
 
 builder.AddNextJsApp("wayd-client", "../Wayd.Web/src/wayd.web.reactclient", runScriptName: "dev")
@@ -130,7 +102,7 @@ builder.AddNextJsApp("wayd-client", "../Wayd.Web/src/wayd.web.reactclient", runS
     .WaitFor(waydApi)
     .WithEnvironment("NEXT_PUBLIC_API_BASE_URL", waydApi.GetEndpoint("http"))
     .WithEnvironment("NEXT_OTEL_VERBOSE", "1")
-    //.WithEnvironment("NODE_TLS_REJECT_UNAUTHORIZED", "0"); // Add if switching the local API URL back to self-signed HTTPS.  not needed for http.
+    //.WithEnvironment("NODE_TLS_REJECT_UNAUTHORIZED", "0") // Needed only if the API URL is self-signed HTTPS.
     .WithNpm(install: false)
     .WithHttpEndpoint(env: "PORT", port: 3000)
     .WithExternalHttpEndpoints();
@@ -141,8 +113,10 @@ OpenDashboardWhenStarted(app, dashboardLoginUrl);
 
 app.Run();
 
-// Removes a JasperFx startup gate's inherited HTTP/HTTPS endpoint annotations (see the WithJasperFxStartup
-// comment above for why). Shared by every gate so the endpoint-stripping logic lives in one place.
+// Removes a JasperFx startup gate's HTTP/HTTPS endpoint annotations. A gate is a second AddProject on the API's
+// csproj, so it inherits the launch-profile endpoints, but it never listens: left in place, Aspire logs
+// "service-producer annotation is invalid" and the phantom service tangles the API's own endpoint allocation,
+// leaving wayd-api stuck Running-Unhealthy.
 static void StripGateEndpoints(JasperFx.Aspire.JasperFxStartupGate gate) =>
     gate.ConfigureGate = g =>
     {
@@ -154,10 +128,8 @@ static void StripGateEndpoints(JasperFx.Aspire.JasperFxStartupGate gate) =>
         }
     };
 
-// Drops and recreates the target database by connecting to `master`. The reset command stops the API
-// first, so no app connection should be open here — but SINGLE_USER WITH ROLLBACK IMMEDIATE is kept as a
-// safety net to evict any stray session (a leftover connection, a health probe) so the DROP cannot hang.
-// Recreated empty; the API's startup path re-applies migrations and reference seeding on its next boot.
+// Drops the target database through `master` and recreates it empty. Keep SINGLE_USER WITH ROLLBACK IMMEDIATE
+// even though the API is stopped first: it evicts any stray session (a health probe) so the DROP cannot hang.
 static async Task DropAndRecreateDatabase(string appConnectionString)
 {
     var appBuilder = new SqlConnectionStringBuilder(appConnectionString);
@@ -190,13 +162,12 @@ static async Task DropAndRecreateDatabase(string appConnectionString)
 /// The dashboard URL to open on startup, token and all, or null to open nothing.
 /// </summary>
 /// <remarks>
-/// Aspire logs the dashboard link but never opens it. On Windows Visual Studio does that itself, from
-/// launchSettings' <c>launchBrowser</c> — which is why this only bites on Linux and macOS, where
-/// `dotnet run` and `aspire run` both just print the link.
+/// Aspire logs the dashboard link but never opens it; Visual Studio opens it from launchSettings'
+/// <c>launchBrowser</c>, but <c>dotnet run</c> and <c>aspire run</c> only print it.
 /// <para>
-/// Fixing the token here rather than letting Aspire generate one is what makes the link land on the
-/// dashboard instead of its login page. It is a per-run random value that never leaves this machine,
-/// so it is no weaker than the one it replaces.
+/// The dashboard is token-protected and Aspire generates a fresh token per run, so this sets the token
+/// itself before the host is built; that is what lands the link on the dashboard rather than its login
+/// page. It is a per-run random value that never leaves this machine, so it is no weaker than Aspire's.
 /// </para>
 /// </remarks>
 static string? ResolveDashboardLoginUrl(IDistributedApplicationBuilder builder)

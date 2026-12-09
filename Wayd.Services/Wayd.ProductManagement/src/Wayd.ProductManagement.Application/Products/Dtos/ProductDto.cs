@@ -18,19 +18,31 @@ namespace Wayd.ProductManagement.Application.Products.Dtos;
 /// </remarks>
 public sealed record ProductDto
 {
+    /// <summary>The product's id.</summary>
     public Guid Id { get; init; }
+
+    /// <summary>The product's auto-generated numeric key, an alternate to <c>id</c>.</summary>
     public int Key { get; init; }
+
+    /// <summary>The product node's name.</summary>
     public string Name { get; init; } = default!;
+
+    /// <summary>What the node is and why it exists. Null when none is recorded.</summary>
     public string? Description { get; init; }
+
+    /// <summary>
+    /// The node's identifier in whatever system owns it, such as a repository, pipeline or registry package.
+    /// Free text; null when none is recorded.
+    /// </summary>
     public string? ExternalId { get; init; }
 
     /// <summary>
-    /// The node's type, which decides whether releases can be cut against it.
+    /// The node's type, which decides whether versions can be cut against it.
     /// </summary>
     public NavigationDto Type { get; init; } = default!;
 
     /// <summary>
-    /// Whether releases can be cut against this node.
+    /// Whether versions can be cut against this node.
     /// </summary>
     /// <remarks>
     /// Flattened out of the type rather than left to a second lookup: it is the type's most
@@ -52,6 +64,7 @@ public sealed record ProductDto
     /// </summary>
     public StatusNavigationDto Status { get; init; } = default!;
 
+    /// <summary>The tags the product carries, from categories and free tags alike.</summary>
     public IReadOnlyCollection<ProductTagDto> Tags { get; init; } = [];
 
     /// <summary>
@@ -69,7 +82,7 @@ public sealed record ProductDto
     /// <remarks>Null when the product has no active incident.</remarks>
     public string? ActiveIncidentSeverityName { get; init; }
 
-    /// <summary>Color of <see cref="ActiveIncidentSeverityName"/>, from the severity level.</summary>
+    /// <summary>Color of <c>activeIncidentSeverityName</c>, from the severity level.</summary>
     public string? ActiveIncidentSeverityColor { get; init; }
 
     /// <summary>
@@ -135,9 +148,13 @@ public sealed record ProductDto
     }
 }
 
+/// <summary>One tag carried by a product.</summary>
 public sealed record ProductTagDto
 {
+    /// <summary>The tag's id.</summary>
     public Guid TagId { get; init; }
+
+    /// <summary>The tag's label.</summary>
     public string TagName { get; init; } = default!;
 
     /// <summary>The tag's category, or null for a free tag.</summary>

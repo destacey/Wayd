@@ -15,9 +15,8 @@ namespace Wayd.StrategicManagement.Application.StrategicThemes.Imports;
 /// Imports strategic themes.
 /// </summary>
 /// <remarks>
-/// Atomic, matching the single save the command it replaces did. Themes are the natural-key anchor the
-/// program and project imports resolve against by name, so a half-applied file leaves those imports
-/// silently resolving some names and rejecting others.
+/// Atomic: themes are the natural-key anchor the program and project imports resolve against by name, so a
+/// half-applied file leaves those imports silently resolving some names and rejecting others.
 /// </remarks>
 public sealed class StrategicThemeImportDefinition(
     IStrategicManagementDbContext strategicManagementDbContext,

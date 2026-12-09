@@ -38,7 +38,6 @@ public sealed class DeleteProjectTaskCommandHandler(
             return Result.Failure("Project task not found.");
         }
 
-        // Load the project to call DeleteTask
         var project = await _ppmDbContext.Projects
             .AsSplitQuery()
             .Include(p => p.Tasks.Where(t => t.ParentId == task.ParentId))
@@ -52,7 +51,6 @@ public sealed class DeleteProjectTaskCommandHandler(
             return Result.Failure("Project not found.");
         }
 
-        // Attempt to delete through the project aggregate
         var deleteResult = project.DeleteTask(actor, project.AncestryRoles(), request.Id);
         if (deleteResult.IsFailure)
         {

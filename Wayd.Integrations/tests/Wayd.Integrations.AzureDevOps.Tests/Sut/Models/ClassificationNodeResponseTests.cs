@@ -22,41 +22,13 @@ public class ClassificationNodeResponseTests : CommonResponseOptions
         actualResponse.Id.Should().Be(45);
         actualResponse.Identifier.Should().Be(Guid.Parse("e060e843-5539-4ec4-becf-f61c5f3c5f85"));
         actualResponse.Name.Should().Be("Wayd");
-        //actualResponse.HasChildren.Should().BeTrue();
         actualResponse.Children.Should().NotBeNull();
         actualResponse.Children!.Count.Should().Be(3);
-        //actualResponse.Path.Should().Be("\\Wayd\\Area");
 
         var list = actualResponse.FlattenHierarchy(a => a.Children).ToList();
 
         list.Count.Should().Be(7);
     }
-
-    //[Theory]
-    //[InlineData("\\Wayd\\Area", "Wayd")]
-    //[InlineData("\\Wayd\\Area\\Core", "Wayd\\Core")]
-    //[InlineData("\\Wayd\\Area\\Core\\Integrations", "Wayd\\Core\\Integrations")]
-    //[InlineData("\\Wayd\\Area\\Data", "Wayd\\Data")]
-    //[InlineData("\\Wayd\\Area\\Product", "Wayd\\Product")]
-    //[InlineData("\\Wayd\\Area\\Product\\Planning", "Wayd\\Product\\Planning")]
-    //[InlineData("\\Wayd\\Area\\Product\\Work Management", "Wayd\\Product\\Work Management")]
-    //public void WorkItemPath_ReturnsCorrectPath(string path, string expected)
-    //{
-    //    // Arrange
-    //    var node = new ClassificationNodeResponse 
-    //    { 
-    //        Id = 1,
-    //        Identifier = Guid.NewGuid(),
-    //        Name = "Test",
-    //        Path = path
-    //    };
-
-    //    // Act
-    //    var actual = node.WorkItemPath;
-
-    //    // Assert
-    //    actual.Should().Be(expected);
-    //}
 
     private static string GetJson()
     {

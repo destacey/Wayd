@@ -18,7 +18,10 @@ namespace Wayd.ProductManagement.Application.Versions.Dtos;
 /// </remarks>
 public sealed record VersionDto : IMapFrom<Version>
 {
+    /// <summary>The version's id.</summary>
     public Guid Id { get; init; }
+
+    /// <summary>The version's auto-generated numeric key, an alternate to <c>id</c>.</summary>
     public int Key { get; init; }
 
     /// <summary>The product this version is for.</summary>
@@ -27,14 +30,22 @@ public sealed record VersionDto : IMapFrom<Version>
     /// <summary>The version as the organization writes it. Free text, never parsed.</summary>
     public string Number { get; init; } = default!;
 
+    /// <summary>An optional human name for the version, where a team gives one.</summary>
     public string? Name { get; init; }
+
+    /// <summary>Engineering notes on what changed in this version, written for an engineering reader rather than customers. Null when none.</summary>
     public string? Notes { get; init; }
 
     /// <summary>A manual ordering override, used only where chronology misleads.</summary>
     public long? Sequence { get; init; }
 
+    /// <summary>The calendar date (YYYY-MM-DD) the version is expected to ship. Null when not planned.</summary>
     public LocalDate? TargetDate { get; init; }
+
+    /// <summary>When scope was frozen: the build or tag that cut the version. Null until cut; a version can be released without being cut.</summary>
     public Instant? CutAt { get; init; }
+
+    /// <summary>When the version actually shipped. Null until released.</summary>
     public Instant? ReleasedAt { get; init; }
 
     /// <summary>The version's current status: the organization's name for it, its category and its well-known alias.</summary>

@@ -100,8 +100,7 @@ const PokerSessionDetailPage: FC = () => {
     PresenceParticipant[]
   >([])
 
-  // Real-time updates via SignalR (falls back to polling above)
-  // Skip connection for completed sessions — no live updates needed.
+  // Real-time updates via SignalR. A completed session takes none, so it is not connected.
   const isSessionActive = session?.status === 'Active'
   // The user lost access while in the session. The cached session would stay on screen, so show what a
   // fresh load now shows.
@@ -210,7 +209,7 @@ const PokerSessionDetailPage: FC = () => {
           request: { label: '' },
         })
       } catch {
-        // non-critical — the round list will still refresh via SignalR/polling
+        // non-critical — SignalR still refreshes the round list
       }
     }
     setSelectedRoundId(undefined)
@@ -223,7 +222,6 @@ const PokerSessionDetailPage: FC = () => {
     setFollowing(follow)
   }
 
-  // Determine center column view mode
   const centerViewMode = !activeRound
     ? ('lobby' as const)
     : activeRound.status === 'Accepted'
@@ -369,8 +367,7 @@ const PokerSessionDetailPage: FC = () => {
           Export CSV
         </Button>
       )}
-      {/* Presence lives above the session sidebar, not here — see
-          ConnectedParticipants. */}
+      {/* Presence avatars belong in the page's presence row, not among these actions. */}
     </Flex>
   )
 

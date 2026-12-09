@@ -22,8 +22,8 @@ internal static class ConfigureServices
     /// <remarks>
     /// Descriptors and implementations are registered together, one line each, so a module joining is visible in one
     /// place, as for discussions. Implementations are registered by hand rather than by the marker scan, which binds
-    /// one implementation per interface and would collapse them to one. A subject type not registered here is refused
-    /// by every KPI endpoint, and its KPI events are filed under the KPI alone.
+    /// each class to its first interface only. A subject type not registered here is refused by every KPI endpoint,
+    /// and its KPI events are filed under the KPI alone.
     /// <para>
     /// Metrics are registered the same way: each module's descriptors, then the implementation that computes each. A
     /// descriptor with no implementation is not offered, and a KPI already sourced from it is skipped by the snapshot

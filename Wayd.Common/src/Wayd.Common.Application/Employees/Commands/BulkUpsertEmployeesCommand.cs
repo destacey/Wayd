@@ -29,10 +29,9 @@ public sealed record BulkUpsertEmployeesResult(
 public sealed record BulkUpsertEmployeesCommand : ICommand<BulkUpsertEmployeesResult>, ILongRunningRequest
 {
     /// <param name="matchBy">
-    /// Required — no default. Every caller reads this from the connection's configuration, and a
-    /// default here could only ever disagree with one of the connectors (both default to
-    /// <see cref="EmployeeMatchProperty.Email"/>), silently giving an omitting caller the opposite
-    /// matching behavior from every real sync.
+    /// Which key identifies an existing employee. Required, with no default: every caller reads it from the
+    /// connection's configuration, and a default would silently give a caller that omits it different matching
+    /// from a real sync.
     /// </param>
     /// <param name="connector">The kind of people system the records come from.</param>
     /// <param name="systemId">The instance of that system, such as the Entra or Workday tenant.</param>
@@ -65,14 +64,12 @@ public sealed record BulkUpsertEmployeesCommand : ICommand<BulkUpsertEmployeesRe
 
     /// <summary>
     /// Which unique field on <c>Employee</c> the upsert <em>prefers</em> when finding an existing
-    /// row. Driven by the active PeopleSync connection's <c>MatchBy</c> setting — admins choose
-    /// whether identity is keyed on email (the cross-source-stable choice) or on the source's
-    /// <c>EmployeeNumber</c>. Both candidate fields are DB-uniquely indexed.
+    /// row, from the people connection's <c>MatchBy</c> setting: email (stable across sources) or the
+    /// source's <c>EmployeeNumber</c>. Both fields are uniquely indexed.
     /// <para>
-    /// When the preferred key finds nothing the upsert falls back to the other candidate key before
-    /// deciding to create. Creating a row for someone who already exists under the other key is never
-    /// the desired outcome — it either violates the unique index (failing the whole batch) or silently
-    /// forks one person into two rows.
+    /// When the preferred key finds nothing the upsert tries the other key before creating, because
+    /// creating someone who exists under the other key either violates the unique index (failing the
+    /// whole batch) or forks one person into two rows.
     /// </para>
     /// <para>
     /// When the two keys find different rows, the preferred key decides: its row is updated and the
@@ -98,17 +95,13 @@ public sealed class BulkUpsertEmployeesCommandValidator : CustomValidator<BulkUp
         RuleFor(e => e.Employees)
             .NotNull()
             .NotEmpty()
-            // Case-insensitive to match the handler's lookup indexes and the DB's unique indexes
-            // (SQL Server's default collation is case-insensitive). A case-sensitive comparison here
-            // would pass a payload carrying "a1b2" and "A1B2", which the handler then treats as the
-            // same employee — the second record silently overwriting the first — or which collides
-            // at SaveChanges and fails the batch.
-            // Trimmed, as the stored value is: "A1" and "A1 " are the same employee number.
+            // Trimmed and case-insensitive, as the stored value and the unique index are: "a1b2", "A1B2"
+            // and "A1B2 " are one employee, so a payload carrying two of them would have the second
+            // overwrite the first or fail the batch at SaveChanges.
             .Must(e => e.Select(emp => emp.EmployeeNumber.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() == e.Count())
                 .WithMessage("EmployeeNumber must be unique.")
-            // Email is uniquely indexed too, so two payload records sharing an address would fail
-            // the whole batch at SaveChanges. Reject the payload here, where the message names the
-            // offending field, rather than surfacing a raw SQL duplicate-key error.
+            // Email is uniquely indexed too; reject a shared address here, where the message names the
+            // field, rather than as a raw duplicate-key error that fails the batch.
             .Must(e => e.Select(emp => emp.Email.Value).Distinct(StringComparer.OrdinalIgnoreCase).Count() == e.Count())
                 .WithMessage("Email must be unique.");
 
@@ -144,9 +137,7 @@ public sealed class BulkUpsertEmployeesCommandHandler(IWaydDbContext waydDbConte
 
         var blacklist = await _waydDbContext.ExternalEmployeeBlacklistItems.Select(b => b.ObjectId).ToListAsync(cancellationToken);
 
-        // Lookup indexes for the active match property. Both candidate fields are uniquely indexed
-        // in the DB; case-insensitive is the right comparison for both (emails are not case-sensitive
-        // in any HRIS we'd plausibly sync from, and EmployeeNumber is also commonly mixed-case).
+        // Case-insensitive, matching the database's unique indexes on both candidate keys.
         var employeesByEmail = employees
             .GroupBy(e => e.Email.Value, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
@@ -154,11 +145,9 @@ public sealed class BulkUpsertEmployeesCommandHandler(IWaydDbContext waydDbConte
             .GroupBy(e => e.EmployeeNumber, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
-        // Track which rows the payload "claimed" — both matched-existing rows and rows created during
-        // this run. Drives the deactivation pass at the end. We collect Employee.Id rather than
-        // EmployeeNumber because match-by-email may rewrite EmployeeNumber, so the post-upsert "what's
-        // in the payload" set has to be identity-stable. Newly created rows MUST be included here or
-        // the deactivation pass would immediately deactivate them (they're saved before it runs).
+        // Rows the payload claimed, matched or created, which the deactivation pass spares. Keyed by Id
+        // because an update may rewrite EmployeeNumber. Created rows must be added too, or the pass
+        // deactivates them: they are saved before it runs.
         var claimedEmployeeIds = new HashSet<Guid>();
 
         foreach (var externalEmployee in request.Employees.Where(e => !blacklist.Contains(e.EmployeeNumber.Trim())))
@@ -169,12 +158,8 @@ public sealed class BulkUpsertEmployeesCommandHandler(IWaydDbContext waydDbConte
                 // value would miss the row and take the create branch.
                 var sourceEmployeeNumber = externalEmployee.EmployeeNumber.Trim();
 
-                // Pre-flight the length-constrained columns. The command validator enforces these
-                // too, but a validator failure rejects the entire payload — one over-long value
-                // from the source would block every other employee in the run. Sync is a bulk
-                // reconciliation against data we do not control, so a malformed record is skipped
-                // and reported while the rest proceed. Reaching SaveChanges with an over-long value
-                // would throw a truncation error and roll back the whole batch.
+                // Checked per record so an over-long value skips that employee; a validator failure
+                // would reject the whole payload, and reaching SaveChanges would roll back the batch.
                 var lengthError = FindLengthViolation(externalEmployee);
                 if (lengthError is not null)
                 {
@@ -280,11 +265,9 @@ public sealed class BulkUpsertEmployeesCommandHandler(IWaydDbContext waydDbConte
                         conflicts.Add(externalEmployee.EmployeeNumber, conflict);
                     }
 
-                    // Re-point the indexes at the row's new keys. Without this the indexes stay a
-                    // snapshot of the pre-run state, so a later payload record carrying the email
-                    // this row just moved to would miss both keys and take the create branch —
-                    // inserting a duplicate of a row already being updated to that address, and
-                    // failing the entire batch on IX_Employees_Email.
+                    // Re-point the indexes at the row's new keys, or a later record carrying the email
+                    // this row just moved to misses both and inserts a duplicate, failing the batch on
+                    // IX_Employees_Email.
                     Reindex(employeesByEmail, previousEmail, existing.Email.Value, existing);
                     Reindex(employeesByNumber, previousNumber, existing.EmployeeNumber, existing);
 
@@ -310,8 +293,7 @@ public sealed class BulkUpsertEmployeesCommandHandler(IWaydDbContext waydDbConte
                         ToDomainEmails(externalEmployee)
                         );
 
-                    // Claim the new row so the deactivation pass below doesn't deactivate it. Id is
-                    // assigned at construction, so it's stable before SaveChanges.
+                    // Id is assigned at construction, so it is stable before SaveChanges.
                     claimedEmployeeIds.Add(newEmployee.Id);
 
                     // Index the new row on both candidate keys so a later payload record carrying
@@ -322,7 +304,6 @@ public sealed class BulkUpsertEmployeesCommandHandler(IWaydDbContext waydDbConte
                     await _waydDbContext.Employees.AddAsync(newEmployee, cancellationToken);
                 }
 
-                // check only when no errors on update or create
                 if (managerId is null && externalEmployee.ManagerEmployeeNumber is not null)
                 {
                     // Assigned, not added: two records can resolve to the same row, and the last
@@ -365,20 +346,13 @@ public sealed class BulkUpsertEmployeesCommandHandler(IWaydDbContext waydDbConte
     /// alone: <c>EmployeeNumber</c> falls back to the Entra object id when a tenant leaves <c>employeeId</c>
     /// unset (an opaque GUID that matches nothing an admin can see), while email is the actual lookup key
     /// whenever the connection matches on it.
-    /// <para>
-    /// This is one line per failed record, not per row of a batch — the volume that truncates a log entry
-    /// comes from dumping every parameter of a bulk command, not from naming the records that failed.
-    /// </para>
     /// </summary>
     private static string Describe(IExternalEmployee employee) =>
         $"employee '{employee.EmployeeNumber}' ({employee.Email.Value})";
 
     /// <summary>
-    /// Column length limits from <c>EmployeeConfig</c>. Duplicated here rather than reflected out of
-    /// the model because the Application layer cannot reference Infrastructure — the
-    /// <see cref="FindLengthViolation"/> tests pin these to the configured values so a schema change
-    /// that moves a limit fails the build's test run rather than surfacing as a truncation error in
-    /// production.
+    /// Column length limits copied from <c>EmployeeConfig</c>, which the Application layer cannot reference.
+    /// Change them with the configuration: the handler tests pin these values.
     /// </summary>
     // A synced employee's number is also its external id, whose shared ownership column is 64 long.
     private const int EmployeeNumberMaxLength = 64;
@@ -425,9 +399,9 @@ public sealed class BulkUpsertEmployeesCommandHandler(IWaydDbContext waydDbConte
     }
 
     /// <summary>
-    /// Flattens the source's work addresses into the tuple shape the domain takes. The canonical
-    /// address is appended when the source omitted it so the collection always carries it, though
-    /// the domain enforces that independently.
+    /// Flattens the source's work addresses into the tuple shape the domain takes. When the source sends
+    /// none, the canonical address stands in as the primary; the domain ensures the collection carries the
+    /// canonical address either way.
     /// </summary>
     private static IEnumerable<(EmailAddress Email, bool IsPrimary)> ToDomainEmails(IExternalEmployee employee)
     {
@@ -540,11 +514,9 @@ public sealed class BulkUpsertEmployeesCommandHandler(IWaydDbContext waydDbConte
         if (missingManagers.Count == 0)
             return;
 
-        // Build sets to limit queries to only affected employees and managers
         var employeeNumbersNeedingManagers = missingManagers.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var managerNumbersNeeded = missingManagers.Values.Where(v => !string.IsNullOrWhiteSpace(v)).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        // Load employees that need manager updates into a dictionary for O(1) lookups
         var employeesNeedingUpdate = await _waydDbContext.Employees
             .Where(e => employeeNumbersNeedingManagers.Contains(e.EmployeeNumber))
             .ToDictionaryAsync(e => e.EmployeeNumber, e => e, StringComparer.OrdinalIgnoreCase, cancellationToken);
@@ -552,12 +524,10 @@ public sealed class BulkUpsertEmployeesCommandHandler(IWaydDbContext waydDbConte
         if (employeesNeedingUpdate.Count == 0)
             return;
 
-        // Load managers referenced directly into a dictionary
         var managerLookup = await _waydDbContext.Employees
             .Where(e => managerNumbersNeeded.Contains(e.EmployeeNumber))
             .ToDictionaryAsync(e => e.EmployeeNumber, e => e.Id, StringComparer.OrdinalIgnoreCase, cancellationToken);
 
-        // Update tracked employee entities with resolved manager ids
         foreach (var kvp in missingManagers)
         {
             if (!employeesNeedingUpdate.TryGetValue(kvp.Key, out var employee))
@@ -574,12 +544,11 @@ public sealed class BulkUpsertEmployeesCommandHandler(IWaydDbContext waydDbConte
 
     private async Task DeactivateEmployeesNotInPayload(HashSet<Guid> claimedEmployeeIds, CancellationToken cancellationToken)
     {
-        // An active managed employee the payload did not claim — neither matched nor created from any
-        // record — is deactivated, whichever people system manages it. Only one people connection is
-        // active, so it is the source of truth for everyone a sync brought in: after a switch of source,
-        // the previous system's employees the new one does not send would otherwise keep access with
-        // nothing left to end it. They stay managed by their old system, so the new source takes them
-        // over if it sends them later. Employees Wayd owns are never a sync's to deactivate.
+        // Every active managed employee the payload did not claim is deactivated, whichever system manages
+        // it: only one people connection is active, so after a switch of source the previous system's
+        // employees would otherwise keep access with nothing to end it. They stay managed by their old
+        // system, so the new source takes them over if it sends them later. Wayd-owned employees are never
+        // a sync's to deactivate.
         var toDeactivate = await _waydDbContext.Employees
             .Where(e => e.IsActive
                 && e.OwnershipInfo.Ownership == Ownership.Managed

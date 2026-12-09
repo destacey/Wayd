@@ -52,8 +52,8 @@ public sealed record KpiGoalDto(
 /// <param name="ProgressToTarget">How far the value has moved from the baseline toward the target, where 1 is the target reached; null without a baseline.</param>
 /// <param name="Health">Whether the value meets its checkpoint's planned value, or the target past the plan, is at risk, or neither; null when nothing has been measured.</param>
 /// <param name="Trend">Whether the latest value moved the right way from the one before it.</param>
-/// <param name="LatestValue">The latest raw measurement, which differs from <paramref name="Value"/> only when it is a rolling average.</param>
-/// <param name="AveragedCount">How many measurements <paramref name="Value"/> averages, or null when it is the latest alone; fewer than the KPI asks for while it has fewer.</param>
+/// <param name="LatestValue">The latest raw measurement, which differs from <c>value</c> only when it is a rolling average.</param>
+/// <param name="AveragedCount">How many measurements <c>value</c> averages, or null when it is the latest alone; fewer than the KPI asks for while it has fewer.</param>
 /// <param name="Checkpoint">The checkpoint health was judged against, or null when it was judged against the target.</param>
 public sealed record KpiReadingDto(
     double? Value,
@@ -159,7 +159,7 @@ public sealed record KpiSummaryDto
     /// <summary>The KPI's id.</summary>
     public required Guid Id { get; init; }
 
-    /// <summary>The KPI's key.</summary>
+    /// <summary>The KPI's unique number, an alternate key to its id.</summary>
     public required int Key { get; init; }
 
     /// <summary>What it is called.</summary>

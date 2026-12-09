@@ -25,9 +25,9 @@ public class BulkUpsertEmployeesCommandHandlerTests
         new(_dbContext, _dateTimeProvider, NullLogger<BulkUpsertEmployeesCommandHandler>.Instance);
 
     /// <summary>
-    /// Regression test for the first-sync deactivation bug: on an empty database, every employee in
-    /// the payload is newly created. With <c>DeactivateMissing = true</c> (the default for a full
-    /// sync), the deactivation pass must NOT deactivate the rows this very sync just created.
+    /// On an empty database every employee in the payload is newly created. With
+    /// <c>DeactivateMissing = true</c> (the default for a full sync), the deactivation pass must not
+    /// deactivate the rows this sync just created.
     /// </summary>
     [Fact]
     public async Task Handle_FirstSync_NewActiveEmployeesRemainActive()
@@ -95,8 +95,8 @@ public class BulkUpsertEmployeesCommandHandlerTests
     }
 
     /// <summary>
-    /// Regression test for the duplicate-key sync failure: an upstream email domain migration makes
-    /// the configured Email key miss, but the employee still exists under the same EmployeeNumber.
+    /// An upstream email domain migration makes the configured Email key miss, but the employee still
+    /// exists under the same EmployeeNumber.
     /// The upsert must fall back to the number key and update in place rather than creating a second
     /// row — the create would violate the unique EmployeeNumber index and fail the whole batch.
     /// </summary>
@@ -194,8 +194,7 @@ public class BulkUpsertEmployeesCommandHandlerTests
     }
 
     /// <summary>
-    /// Regression test for the stale-lookup-index bug. Employee A migrates onto an address, and a
-    /// later record in the same payload is the same person under a reissued number. The indexes must
+    /// Employee A migrates onto an address, and a later record in the same payload is the same person under a reissued number. The indexes must
     /// reflect A's in-run mutation, otherwise the second record misses both keys, takes the create
     /// branch, and collides with A on the unique email index — failing the entire batch.
     /// </summary>

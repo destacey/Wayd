@@ -1,5 +1,9 @@
 namespace Wayd.Common.Application.SystemSettings.SprintMetrics.Dtos;
 
+/// <summary>
+/// Organization-wide settings for how sprint metrics are averaged. Returned by the get sprint metrics settings
+/// endpoint.
+/// </summary>
 public sealed record SprintMetricsSettingsDto
 {
     /// <summary>

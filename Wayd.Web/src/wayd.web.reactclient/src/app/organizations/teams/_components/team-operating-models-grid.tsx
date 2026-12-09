@@ -52,9 +52,9 @@ const getRowMenuItems = (props: RowMenuProps): ItemType[] => {
   if (!props.operatingModel) return []
 
   const isCurrent = props.operatingModel.isCurrent
-  // Can only edit the current operating model
+  // Only the current model can be edited, and deleted only while an earlier
+  // one remains to reinstate.
   const canEdit = props.canUpdate && isCurrent
-  // Can only delete the current operating model, and only if there is more than one
   const canDelete = props.canUpdate && isCurrent && props.totalModelsCount > 1
 
   const items: ItemType[] = []

@@ -3,7 +3,7 @@
 namespace Wayd.Integrations.AzureDevOps.Tests.Sut.Utils;
 
 /// <summary>
-/// Tests for CacheKeyGenerator, focusing on cache key optimization and consistency.
+/// Tests that CacheKeyGenerator keys are deterministic and distinguish what they must.
 /// </summary>
 public class CacheKeyGeneratorTests
 {
@@ -196,7 +196,7 @@ public class CacheKeyGeneratorTests
     }
 
     /// <summary>
-    /// Helper method to invoke CacheKeyGenerator.GetCacheKey.
+    /// Calls <see cref="CacheKeyGenerator.GetCacheKey"/>.
     /// </summary>
     private static string InvokeGetCacheKey(string resourceType, string organizationUrl, string projectIdOrName, Dictionary<Guid, Guid?>? teamSettings, string? extra = null)
     {

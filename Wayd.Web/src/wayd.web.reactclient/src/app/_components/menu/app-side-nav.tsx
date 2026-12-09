@@ -31,7 +31,7 @@ const AppSideNav: FC<AppSideNavProps> = memo(
       return luminance < 0.5 ? 'dark' : 'light'
     }, [token.colorBgContainer])
 
-    // Return null for mobile since the dropdown is handled in AppHeader
+    // On mobile the menu lives in AppHeader's drawer.
     if (isMobile) {
       return null
     }

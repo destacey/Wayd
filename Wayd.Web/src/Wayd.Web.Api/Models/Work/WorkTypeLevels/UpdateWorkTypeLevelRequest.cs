@@ -2,8 +2,10 @@
 
 namespace Wayd.Web.Api.Models.Work.WorkTypeLevels;
 
+/// <summary>Renames a work type level of any tier or changes its description; its tier and order do not change. An omitted description is cleared.</summary>
 public sealed record UpdateWorkTypeLevelRequest
 {
+    /// <summary>The work type level's id; must match the id in the route.</summary>
     public int Id { get; set; }
 
     /// <summary>The work type level's new name, unique among levels.</summary>

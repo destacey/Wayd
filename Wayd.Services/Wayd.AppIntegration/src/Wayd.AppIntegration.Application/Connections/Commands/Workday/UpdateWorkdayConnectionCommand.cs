@@ -74,9 +74,8 @@ public sealed class UpdateWorkdayConnectionCommandHandler(
 
         var isuPassword = ConnectionSecret.Replacement(request.IsuPassword, connection.Configuration!.IsuPassword);
 
-        // Map the API-level input list to the domain WorkdayOrgExclusion. Fully qualified
-        // because Common.Application also exports a WorkdayOrgExclusion record (the runtime
-        // shape passed to the SOAP service) — same name, parallel types across layers.
+        // Fully qualified: Common.Application also has a WorkdayOrgExclusion record, the shape passed to the
+        // SOAP service.
         var exclusions = request.OrgExclusions?
             .Select(e => new Wayd.AppIntegration.Domain.Models.Workday.WorkdayOrgExclusion(e.OrganizationTypeId, e.OrganizationReference, e.DisplayName))
             .ToList();
@@ -139,7 +138,8 @@ public sealed class UpdateWorkdayConnectionCommandHandler(
             UsePreferredName: connection.Configuration.UsePreferredName,
             NormalizeNameCasing: connection.Configuration.NormalizeNameCasing,
             DepartmentOrganizationTypeId: connection.Configuration.DepartmentOrganizationTypeId,
-            // Init probe doesn't apply exclusions — see CreateWorkdayConnectionCommand for rationale.
+            // No exclusions: the probe shows admins everything the ISU can read, including workers
+            // they are about to filter out at sync time.
             OrgExclusions: null);
 
         var result = await _initializer.Initialize(context, cancellationToken);

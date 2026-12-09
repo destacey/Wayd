@@ -31,9 +31,8 @@ export function isNetworkError(error: unknown): boolean {
 
 /**
  * True for a failure `apiFetch` has already logged: a refused response or no
- * response at all. Code
- * above the transport logs only what this rejects, such as a bug in the code
- * making the call.
+ * response at all. Code above the transport logs only what this rejects, such
+ * as a bug in the code making the call.
  */
 export function isLoggedRequestFailure(error: unknown): boolean {
   return toApiResponseError(error) !== undefined || isNetworkError(error)

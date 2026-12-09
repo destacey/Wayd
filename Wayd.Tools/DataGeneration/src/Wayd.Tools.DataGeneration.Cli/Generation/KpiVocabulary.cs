@@ -1,8 +1,8 @@
 namespace Wayd.Tools.DataGeneration.Cli.Generation;
 
 /// <summary>
-/// The KPIs a generated team, ART, project, program or portfolio can carry, and the categories a scorecard groups
-/// them by.
+/// The KPIs a generated team, ART, project, program, portfolio or strategic initiative can carry, and the categories
+/// a scorecard groups them by.
 /// </summary>
 /// <remarks>
 /// Each definition says where a typical team starts, how its goal is stated and how its measurements are windowed,
@@ -27,7 +27,7 @@ public static class KpiVocabulary
     /// <summary>The categories created for every seed, in scorecard order.</summary>
     public static readonly IReadOnlyList<string> Categories = [Flow, Quality, People];
 
-    /// <summary>The categories added, after <see cref="Categories"/>, when projects, programs or portfolios carry KPIs.</summary>
+    /// <summary>The categories added, after <see cref="Categories"/>, when PPM records or strategic initiatives carry KPIs.</summary>
     public static readonly IReadOnlyList<string> PpmCategories = [Delivery, Benefits];
 
     /// <summary>What each category is for, shown in settings.</summary>

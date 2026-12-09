@@ -381,9 +381,9 @@ public sealed class StatusWorkflowSeedingTests(SqlServerDbContextFixture fixture
     [Fact]
     public async Task ProductTypeSeeder_ShouldSeedTagCategories_WhenTypesAlreadyExist()
     {
-        // The categories used to share the types guard, so an install holding types but no categories never got
-        // the Platform category — and there is no recovery, since the category is IsSystem and the create
-        // command only makes non-system ones.
+        // The categories must not share the types guard: an install holding types but no categories would never
+        // get the Platform category, with no recovery, since it is IsSystem and the create command only makes
+        // non-system ones.
         // Arrange
         ProductWorkflowOwners.Register();
         await using var context = _fixture.CreateContext();

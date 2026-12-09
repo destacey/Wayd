@@ -133,9 +133,8 @@ public static class ProjectPortfolioFakerExtensions
     }
 
     /// <summary>
-    /// Attaches the given projects to the portfolio's internal _projects set, simulating EF Core's
-    /// Include behaviour for unit tests (the aggregate's collection is otherwise only populated by EF).
-    /// Each project's PortfolioId is set to this portfolio's Id so the graph is internally consistent.
+    /// Replaces the portfolio's projects with the given ones and points each project's PortfolioId at it, as
+    /// loading the portfolio with its projects would.
     /// </summary>
     public static ProjectPortfolio WithProjects(this ProjectPortfolio portfolio, params Project[] projects)
     {

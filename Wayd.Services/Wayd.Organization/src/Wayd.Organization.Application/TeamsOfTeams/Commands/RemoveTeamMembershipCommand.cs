@@ -38,7 +38,7 @@ public sealed class RemoveTeamMembershipCommandHandler : ICommandHandler<RemoveT
         var team = await _organizationDbContext.TeamOfTeams
             .Include(t => t.ParentMemberships.Where(m => m.Id == request.TeamMembershipId))
                 .ThenInclude(m => m.Target)
-            .AsNoTracking() // needed until the EF Core bug below is fixed
+            .AsNoTracking() // works around an EF Core 7 bug; the removed membership is deleted explicitly below
             .SingleOrDefaultAsync(t => t.Id == request.TeamId, cancellationToken);
         if (team is null)
             return Result.Failure("Team of teams not found.");
@@ -54,7 +54,7 @@ public sealed class RemoveTeamMembershipCommandHandler : ICommandHandler<RemoveT
         // it or the removal leaves no activity. Entry().State tracks that one entity, not its graph.
         _organizationDbContext.Entry(team).State = EntityState.Unchanged;
 
-        // Cleans up deleted team memberships.  This is needed because of a bug in EF Core 7.x.
+        // The team is untracked, so SaveChanges cannot see the membership leave it: delete it explicitly.
         _organizationDbContext.Entry(result.Value).State = EntityState.Deleted;
 
         await _organizationDbContext.SaveChangesAsync(cancellationToken);

@@ -2,18 +2,22 @@
 
 namespace Wayd.Web.Api.Models.Planning.PlanningIntervals;
 
+/// <summary>
+/// New name, description and objectives lock for a planning interval. Its dates and iterations are set
+/// separately.
+/// </summary>
 public sealed record UpdatePlanningIntervalRequest
 {
-    /// <summary>Gets or sets the identifier.</summary>
+    /// <summary>The planning interval's id, matching the one in the path.</summary>
     public Guid Id { get; set; }
 
-    /// <summary>Gets the team name.</summary>
+    /// <summary>The planning interval's name.</summary>
     public string Name { get; set; } = default!;
 
-    /// <summary>Gets the team description.</summary>
+    /// <summary>What the planning interval is for.</summary>
     public string? Description { get; set; }
 
-    /// <summary>Gets or sets the objectives locked.</summary>
+    /// <summary>Whether the interval's objectives are locked against changes.</summary>
     public bool ObjectivesLocked { get; set; }
 
     public UpdatePlanningIntervalCommand ToUpdatePlanningIntervalCommand()

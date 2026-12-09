@@ -2,7 +2,6 @@ import { render, screen } from '@testing-library/react'
 import { CycleTimeAnalysisChart } from './cycle-time-analysis-chart'
 import { WorkItemListDto } from '@/src/services/api/wayd.schemas'
 
-// Mock Next.js dynamic import
 vi.mock('next/dynamic', () => ({
   default: (fn: any, options: any) => {
     const Component = (props: any) => {
@@ -15,7 +14,6 @@ vi.mock('next/dynamic', () => ({
   },
 }))
 
-// Mock the useTheme hook
 vi.mock('../../contexts/theme', () => ({
   default: vi.fn(() => ({
     antDesignChartsTheme: 'light',
@@ -27,7 +25,6 @@ vi.mock('../../contexts/theme', () => ({
   })),
 }))
 
-// Helper to create mock work items
 const createMockWorkItem = (
   key: string,
   storyPoints: number | undefined,
@@ -341,8 +338,8 @@ describe('CycleTimeAnalysisChart', () => {
         <CycleTimeAnalysisChart workItems={workItems} isLoading={false} />,
       )
 
-      // We can't test the exact function logic through JSON serialization,
-      // but we can verify that the style object exists in the rendered component
+      // The style callback does not survive JSON serialization, so only the
+      // chart's presence is checked.
       expect(
         container.querySelector('[data-testid="column-chart"]'),
       ).toBeInTheDocument()
@@ -359,11 +356,10 @@ describe('CycleTimeAnalysisChart', () => {
       const chart = screen.getByTestId('column-chart')
       const config = JSON.parse(chart.getAttribute('data-config') || '{}')
 
-      // Verify that all three category types are present in the data
       const categories = config.data.map((d: any) => d.storyPointCategory)
-      expect(categories).toContain('3') // regular story point
-      expect(categories).toContain('No Story Points') // no story points
-      expect(categories).toContain('Overall') // overall category
+      expect(categories).toContain('3')
+      expect(categories).toContain('No Story Points')
+      expect(categories).toContain('Overall')
     })
   })
 
@@ -406,7 +402,6 @@ describe('CycleTimeAnalysisChart', () => {
       expect(overallData.averageCycleTime).toBe(4.43) // (2+3+5+8+4+6+3)/7 = 4.428571..., rounded to 4.43
       expect(overallData.count).toBe(7)
 
-      // Check order
       const categories = config.data.map((d: any) => d.storyPointCategory)
       expect(categories).toEqual([
         '1',

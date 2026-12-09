@@ -2,8 +2,16 @@ using Wayd.Common.Application.Dtos;
 
 namespace Wayd.Common.Application.SystemSettings.Scheduling.Dtos;
 
+/// <summary>
+/// Organization-wide scheduling defaults: working week, working day length, holiday calendar and sprint commitment
+/// timing. Returned by the get scheduling settings endpoint.
+/// </summary>
 public sealed record SchedulingSettingsDto
 {
+    /// <summary>
+    /// Default number of days after a sprint's planned start that its commitment is taken when the team does not start
+    /// it, from 0 to 14; 1 is the end of the first planned day.
+    /// </summary>
     public int DefaultCommitmentGraceDays { get; init; }
 
     /// <summary>The days of the week new team operating models work, Monday first.</summary>

@@ -2,6 +2,9 @@
 
 namespace Wayd.Web.Api.Models.ProductManagement.ProductTagCategories;
 
+/// <summary>
+/// Creates a product tag category.
+/// </summary>
 /// <remarks>
 /// A new category lands at the end of the list — its position is set by reordering, not on creation.
 /// </remarks>

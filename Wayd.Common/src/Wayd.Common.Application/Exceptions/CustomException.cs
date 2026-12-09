@@ -2,6 +2,10 @@
 
 namespace Wayd.Common.Application.Exceptions;
 
+/// <summary>
+/// A deliberate outcome the exception middleware answers with <see cref="StatusCode"/> and this message as the
+/// response's detail, rather than a generic 500.
+/// </summary>
 public class CustomException : Exception
 {
     public List<string>? ErrorMessages { get; }

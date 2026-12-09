@@ -11,7 +11,6 @@ internal static class ClassificationNodeUtils
     /// </summary>
     /// <remarks>
     /// Azure DevOps classification paths follow the format: \\{ProjectName}\\{ClassificationType}\\{Hierarchy...}
-    /// This method removes the classification type to return just the project and hierarchy.
     ///
     /// Examples:
     /// - "\\Wayd\\Iteration\\Team Wayd" -> "\\Wayd\\Team Wayd"
@@ -40,8 +39,6 @@ internal static class ClassificationNodeUtils
             return path[..secondBackslash];
         }
 
-        // Combine project name with the rest of the hierarchy
-        // Uses Span<char> to minimize allocations for performance
         return string.Concat(
             path.AsSpan(0, secondBackslash),
             path.AsSpan(thirdBackslash)

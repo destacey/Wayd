@@ -2,6 +2,7 @@
 
 namespace Wayd.Web.Api.Models.Ppm.ProjectLifecycles;
 
+/// <summary>Adds a stage to the end of a proposed project lifecycle, or replaces an existing stage's name and description.</summary>
 public sealed record ProjectLifecycleStageRequest
 {
     /// <summary>

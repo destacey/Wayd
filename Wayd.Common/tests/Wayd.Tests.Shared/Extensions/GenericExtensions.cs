@@ -6,27 +6,19 @@ namespace Wayd.Tests.Shared.Extensions;
 public static class GenericExtensions
 {
     /// <summary>
-    /// A generic method to get the value of a private or protected property.
+    /// Sets a property whose setter is private or protected, named by <paramref name="propertyExpression"/>.
+    /// Does nothing when <paramref name="instance"/> is null or the property is not found.
     /// </summary>
-    /// <typeparam name="T"></typeparam>
-    /// <typeparam name="TValue"></typeparam>
-    /// <param name="instance"></param>
-    /// <param name="propertyExpression"></param>
-    /// <param name="value"></param>
     public static void SetPrivate<T, TValue>(this T instance, Expression<Func<T, TValue>> propertyExpression, TValue value)
     {
         instance?.GetType().GetProperty(GetName(propertyExpression))?.SetValue(instance, value, null);
     }
 
     /// <summary>
-    /// Sets the value of a private or protected field on an instance.
-    /// Useful for configuring Bogus fakers that need to set private fields.
+    /// Sets a private or protected instance field declared on <typeparamref name="T"/>. Does nothing when no such
+    /// field exists.
     /// </summary>
-    /// <typeparam name="T">The type of the instance</typeparam>
-    /// <typeparam name="TValue">The type of the field value</typeparam>
-    /// <param name="instance">The instance to modify</param>
-    /// <param name="fieldName">The name of the private field (e.g., "_workStatus")</param>
-    /// <param name="value">The value to set</param>
+    /// <param name="fieldName">The field's name, such as <c>_workStatus</c>.</param>
     public static void SetPrivateField<T, TValue>(this T instance, string fieldName, TValue value)
     {
         var field = typeof(T).GetField(fieldName, BindingFlags.NonPublic | BindingFlags.Instance);
@@ -34,16 +26,11 @@ public static class GenericExtensions
     }
 
     /// <summary>
-    /// A generic method to get the value of a private or protected list field and add an item to it.
+    /// Adds <paramref name="item"/> to a private or protected <see cref="List{T}"/> field declared on
+    /// <typeparamref name="T"/>.
     /// </summary>
-    /// <typeparam name="T"></typeparam>
-    /// <typeparam name="TItem"></typeparam>
-    /// <param name="instance"></param>
-    /// <param name="fieldName"></param>
-    /// <param name="item"></param>
-    /// <exception cref="ArgumentNullException"></exception>
-    /// <exception cref="ArgumentException"></exception>
-    /// <exception cref="InvalidOperationException"></exception>
+    /// <exception cref="ArgumentNullException">An argument is null, or <paramref name="fieldName"/> is blank.</exception>
+    /// <exception cref="InvalidOperationException">The field is not found or holds null.</exception>
     public static void AddToPrivateList<T, TItem>(this T instance, string fieldName, TItem item)
     {
         ArgumentNullException.ThrowIfNull(instance);
@@ -61,13 +48,9 @@ public static class GenericExtensions
     }
 
     /// <summary>
-    /// A generic method to get a reference of a private or protected list field.
+    /// Returns the live <see cref="List{T}"/> held in a private or protected instance field, so a test can change it.
     /// </summary>
-    /// <typeparam name="T"></typeparam>
-    /// <param name="instance"></param>
-    /// <param name="fieldName"></param>
-    /// <returns></returns>
-    /// <exception cref="InvalidOperationException"></exception>
+    /// <exception cref="InvalidOperationException">The field is not found or is not a <see cref="List{T}"/>.</exception>
     public static List<T> GetPrivateList<T>(object instance, string fieldName)
     {
         var fieldInfo = instance.GetType().GetField(fieldName, BindingFlags.NonPublic | BindingFlags.Instance)
@@ -78,13 +61,9 @@ public static class GenericExtensions
     }
 
     /// <summary>
-    /// A generic method to get a reference of a private or protected hashset field.
+    /// Returns the live <see cref="HashSet{T}"/> held in a private or protected instance field, so a test can change it.
     /// </summary>
-    /// <typeparam name="T"></typeparam>
-    /// <param name="instance"></param>
-    /// <param name="fieldName"></param>
-    /// <returns></returns>
-    /// <exception cref="InvalidOperationException"></exception>
+    /// <exception cref="InvalidOperationException">The field is not found or is not a <see cref="HashSet{T}"/>.</exception>
     public static HashSet<T> GetPrivateHashSet<T>(object instance, string fieldName)
     {
         var fieldInfo = instance.GetType().GetField(fieldName, BindingFlags.NonPublic | BindingFlags.Instance)

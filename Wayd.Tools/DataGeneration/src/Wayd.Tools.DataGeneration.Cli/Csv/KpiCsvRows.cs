@@ -6,7 +6,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Csv;
 // ImportKpiMeasurementRequest and ImportKpiCheckpointRequest in Wayd.Web.Api/Models/Kpis, and every column
 // has to be present even when the seed leaves it empty: a missing header fails the whole file.
 
-/// <summary>One row of the KPI file: a KPI on a team or a team of teams, by id.</summary>
+/// <summary>One row of the KPI file: a KPI on one record, named by subject type and id.</summary>
 [CsvRecord]
 public sealed partial class KpiCsvRow
 {

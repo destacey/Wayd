@@ -19,8 +19,8 @@ namespace Wayd.ProjectPortfolioManagement.IntegrationTests.Sut;
 /// <para>
 /// These need the container. The handler builds its DTO with <c>ProjectToType</c>, so every mapping clause
 /// must translate to SQL, and one that cannot throws only under a real provider — the in-memory
-/// <c>FakeWaydDbContext</c> runs the same projection as LINQ-to-Objects and evaluates anything. Any change
-/// to the <c>ProjectDetailsDto</c> mapping needs a test here, not just a unit test.
+/// <c>FakeProjectPortfolioManagementDbContext</c> runs the same projection as LINQ-to-Objects and evaluates
+/// anything. Any change to the <c>ProjectDetailsDto</c> mapping needs a test here, not just a unit test.
 /// </para>
 /// </summary>
 [Collection(SqlServerTestCollection.Name)]

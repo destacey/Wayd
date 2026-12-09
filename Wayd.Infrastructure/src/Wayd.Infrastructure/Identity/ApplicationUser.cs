@@ -30,7 +30,8 @@ public class ApplicationUser : IdentityUser, IEntity
     /// <summary>
     /// Staged tenant migration target. When set, an Entra login from this tenant
     /// triggers a transactional rebind of the user's active <see cref="UserIdentity"/>
-    /// row in the exchange handler. Cleared on completion or admin cancellation.
+    /// row. Also stages an admin-created Entra user's first link. Cleared on completion or
+    /// admin cancellation.
     /// </summary>
     public string? PendingMigrationTenantId { get; set; }
 

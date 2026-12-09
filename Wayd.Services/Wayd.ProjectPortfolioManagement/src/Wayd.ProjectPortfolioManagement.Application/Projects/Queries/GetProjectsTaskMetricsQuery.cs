@@ -44,7 +44,6 @@ public sealed class GetProjectsTaskMetricsQueryHandler(
 
         var openStatuses = new[] { Domain.Enums.TaskStatus.NotStarted, Domain.Enums.TaskStatus.InProgress };
 
-        // Filter to projects the user is involved in
         IQueryable<Domain.Models.Project> projectQuery = _ppmDbContext.Projects;
 
         if (request.StatusFilter is { Length: > 0 })

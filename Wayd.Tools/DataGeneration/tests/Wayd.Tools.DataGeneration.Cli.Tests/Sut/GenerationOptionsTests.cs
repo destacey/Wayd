@@ -13,8 +13,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Tests.Sut;
 /// <remarks>
 /// The two front ends are only equals while this holds. A field with no flag can be set in the page and in
 /// a recipe file but not on a command line, so the command the page prints silently stops reproducing what
-/// is on screen — which is the one thing that command exists to do. Seven flags were being dropped that
-/// way before this pairing was asserted rather than maintained.
+/// is on screen — which is the one thing that command exists to do.
 /// </remarks>
 public class GenerationOptionsTests
 {

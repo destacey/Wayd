@@ -128,7 +128,7 @@ public static class DurableEventRoutes
         typeof(WorkflowStatusAliasChangedEvent),
 
         // Organization Team → PlanningTeam / WorkTeam / PpmTeam / ProductTeam. The one cross-domain edge with a downstream
-        // required FK (PlanningIntervalTeam.TeamId → PlanningTeam); ManagePlanningIntervalTeamsCommand now
+        // required FK (PlanningIntervalTeam.TeamId → PlanningTeam); ManagePlanningIntervalTeamsCommand
         // validates team existence and fails cleanly rather than FK-faulting, so async replication is safe.
         // TeamDeactivatedEvent also ends every employee's allocations to the team, in a handler chain of its
         // own: a failure there retries only the allocations, never the copies.

@@ -9,7 +9,7 @@ namespace Wayd.Web.Api.Models.Admin.ScoringModels;
 public sealed record EvaluateScoringModelRequest
 {
     /// <summary>
-    /// The value to plug in for each criterion, keyed by criterion id.
+    /// The value to use for each criterion, identified by criterion id.
     /// </summary>
     public List<CriterionValue> CriterionValues { get; set; } = [];
 
@@ -22,9 +22,13 @@ public sealed record EvaluateScoringModelRequest
                 .ToList());
     }
 
+    /// <summary>The value to use for one criterion when evaluating a scoring model.</summary>
     public sealed record CriterionValue
     {
+        /// <summary>Id of the criterion in the scoring model being evaluated. Every criterion of the model needs a value; if an id appears more than once, the last value wins.</summary>
         public Guid CriterionId { get; set; }
+
+        /// <summary>The numeric value to use for the criterion, such as the value of the chosen rating level.</summary>
         public decimal Value { get; set; }
     }
 }

@@ -1,9 +1,9 @@
 'use client'
 
-// timeline/render/timeline-toolbar.tsx — the timeline's action bar, following
-// the tree-grid toolbar pattern (WaydTooltip + text/circle icon buttons +
-// leftSlot/rightSlot + dividers). leftSlot is where drill-through +/- controls
-// will live; the built-in right-side actions are save-as-image and fullscreen.
+// The timeline's action bar, following the tree-grid toolbar pattern
+// (WaydTooltip + text/circle icon buttons + leftSlot/rightSlot + dividers).
+// leftSlot holds the drill-through controls; the built-in right-side actions
+// are zoom, refresh, save-as-image, fullscreen and settings.
 
 import { ReactNode } from 'react'
 import { Button, Dropdown, Popover, Space, Switch, Typography, type MenuProps } from 'antd'
@@ -22,9 +22,9 @@ import WaydTooltip from '@/src/components/common/wayd-tooltip'
 import styles from './timeline.module.css'
 
 export interface TimelineToolbarProps {
-  /** Left-aligned controls (e.g. future drill-through +/- buttons). */
+  /** Left-aligned controls (e.g. the drill-through +/- buttons). */
   leftSlot?: ReactNode
-  /** Extra right-aligned controls, placed before the built-in actions. */
+  /** Extra right-aligned controls, placed after the built-in actions. */
   rightSlot?: ReactNode
   allowZoom?: boolean
   onZoomIn?: () => void

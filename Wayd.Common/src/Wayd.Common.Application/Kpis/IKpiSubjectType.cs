@@ -16,8 +16,8 @@ namespace Wayd.Common.Application.Kpis;
 /// moved under another team of teams changes who may manage its KPIs the moment it moves.
 /// </para>
 /// <para>
-/// <strong>Deliberately unmarked</strong>, like <c>IDiscussionChannelType</c>: the marker scan binds one
-/// implementation per interface, so several subject types would collapse to one. Registration is explicit, and the
+/// <strong>Deliberately unmarked</strong>, like <c>IDiscussionChannelType</c>: the marker scan registers a
+/// class only under its first interface. Registration is explicit, and the
 /// implementation must be <c>public</c>, because Wolverine's generated handlers construct it directly.
 /// </para>
 /// </remarks>

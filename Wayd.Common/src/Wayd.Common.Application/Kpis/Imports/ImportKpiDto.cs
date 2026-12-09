@@ -25,10 +25,10 @@ namespace Wayd.Common.Application.Kpis.Imports;
 /// <param name="AtRisk">The optional at-risk threshold.</param>
 /// <param name="IsClosed">Whether it arrives closed, as history only.</param>
 /// <param name="Measurements">Its history, in any order.</param>
-/// <param name="Window">How its measurements are windowed; per period when null, as every payload queued before windows existed means.</param>
+/// <param name="Window">How its measurements are windowed; per period when null. Keep that default: payloads already queued omit it.</param>
 /// <param name="RollingAverageOf">How many of the latest measurements its reading averages, or null for the latest alone.</param>
-/// <param name="Checkpoints">Its checkpoint plan, in any order; null in every payload queued before plans existed, which had none.</param>
-/// <param name="Metric">The metric its values are computed from, or null for values entered by hand, as in every payload queued before metrics existed.</param>
+/// <param name="Checkpoints">Its checkpoint plan, in any order; null for none, as payloads already queued may omit it.</param>
+/// <param name="Metric">The metric its values are computed from, or null for values entered by hand, as payloads already queued may omit it.</param>
 public sealed record ImportKpiDto(
     string SubjectType,
     Guid SubjectId,

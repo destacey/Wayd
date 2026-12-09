@@ -2,7 +2,6 @@ import { render, screen } from '@testing-library/react'
 import CompletionRateMetric from './completion-rate-metric'
 import { SizingMethod } from '@/src/services/api/wayd.schemas'
 
-// Mock useTheme
 vi.mock('../../contexts/theme', () => ({
   default: () => ({
     token: {

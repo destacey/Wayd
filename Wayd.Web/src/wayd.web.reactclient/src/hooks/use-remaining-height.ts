@@ -15,7 +15,7 @@ import { findScrollParent } from '@/src/utils/scroll-parent'
  * open, which shifts the element's viewport position while the scroll ancestor's
  * own box stays the same.
  *
- * @param bottomOffset - Optional pixel padding to subtract from the bottom (e.g., for page margins). Defaults to 30.
+ * @param bottomOffset - Pixels to leave below the element (e.g., for page margins). Defaults to 50.
  * @returns A tuple of `[callbackRef, height]`.
  *
  * @example
@@ -46,7 +46,6 @@ export function useRemainingHeight(
     )
   }, [bottomOffset])
 
-  // Recalculate on window resize
   useEffect(() => {
     window.addEventListener('resize', calculate, { passive: true })
     return () => window.removeEventListener('resize', calculate)
@@ -56,7 +55,6 @@ export function useRemainingHeight(
   // Must be stable so React doesn't repeatedly detach/reattach.
   const callbackRef = useCallback(
     (node: HTMLElement | null) => {
-      // Clean up previous observer
       roRef.current?.disconnect()
       roRef.current = null
       elementRef.current = node
@@ -88,7 +86,6 @@ export function useRemainingHeight(
     [calculate, bottomOffset],
   )
 
-  // Disconnect observer on unmount
   useEffect(() => {
     return () => {
       roRef.current?.disconnect()

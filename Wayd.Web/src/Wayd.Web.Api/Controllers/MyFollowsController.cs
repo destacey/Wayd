@@ -42,7 +42,7 @@ public class MyFollowsController(IDispatcher dispatcher) : ControllerBase
         [FromQuery] SortDirection direction = SortDirection.Descending,
         CancellationToken cancellationToken = default)
     {
-        // A blank value (`?ownerType=`) means no filter, as it did when the parameter took one value.
+        // A blank value (`?ownerType=`) means no filter.
         var ownerTypes = ownerType?.Where(t => !string.IsNullOrWhiteSpace(t)).ToList();
         var result = await _dispatcher.Send(new GetMyFollowsQuery(new PageRequest(page, pageSize), ownerTypes, view, search, sort, direction), cancellationToken);
 

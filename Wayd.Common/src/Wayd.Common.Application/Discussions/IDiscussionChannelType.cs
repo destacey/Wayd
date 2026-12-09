@@ -16,9 +16,9 @@ namespace Wayd.Common.Application.Discussions;
 /// rerouted request or a moved project changes who may read its conversation the moment it moves.
 /// </para>
 /// <para>
-/// <strong>Deliberately unmarked</strong>, like <c>IRecordReadRule</c>: the marker scan binds one implementation
-/// per interface, so several channel types would collapse to one. Registration is explicit, and the implementation
-/// must be <c>public</c>, because Wolverine's generated handlers construct it directly.
+/// <strong>Do not mark it <c>IScopedService</c> or <c>ITransientService</c>.</strong> The marker scan registers a
+/// class only under its first interface; register each channel type explicitly. Make the
+/// implementation <c>public</c>: Wolverine's generated handlers construct it directly.
 /// </para>
 /// <para>
 /// <strong>Its key must be the record's read rule owner type.</strong> A conversation shows the record's activity

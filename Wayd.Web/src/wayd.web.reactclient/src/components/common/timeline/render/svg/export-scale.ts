@@ -1,8 +1,7 @@
-// timeline/render/svg/export-scale.ts
 // Derives the time scale an export should use from the chart's live scroll
 // position and viewport width.
 //
-// The chart's own `scale` spans the WHOLE domain (minDate→maxDate) across the
+// The chart's own `scale` spans the whole domain (minDate→maxDate) across the
 // full scrollable canvas, which for a multi-year roadmap is tens of thousands of
 // px wide and mostly empty. Exporting that is correct but unrecognisable, so the
 // export re-projects the currently visible slice onto a viewport-sized scale.

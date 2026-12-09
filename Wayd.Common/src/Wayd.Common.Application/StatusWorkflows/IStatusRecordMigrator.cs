@@ -9,16 +9,14 @@ namespace Wayd.Common.Application.StatusWorkflows;
 /// Moves every record of one owner type onto the workflow a remap targets.
 /// </summary>
 /// <remarks>
-/// The engine lives in Common, but the records it governs belong to the modules — Products, Releases,
-/// Release Packages and Deployments today. Common has no reference to those projects and must not gain
-/// one, so reassignment asks through this seam instead of reaching for tables it cannot see.
+/// The engine lives in Common, but the records it governs belong to the modules. Common has no reference
+/// to those projects and must not gain one, so reassignment asks through this seam instead of reaching for
+/// tables it cannot see.
 /// <para>
-/// <strong>Deliberately unmarked.</strong> It carries neither <c>IScopedService</c> nor
-/// <c>ITransientService</c>, for two reasons. The convention-based registration scan binds one
-/// implementation per interface, so four migrators sharing this one would silently collapse to
-/// whichever was scanned last. And an unmarked abstraction is not a "service" as the layering rule
-/// defines one, so a handler injecting a collection of these is not depending on a peer. Registration
-/// is explicit, in Infrastructure, beside the owner-type registration it mirrors.
+/// Do not mark this <c>IScopedService</c> or <c>ITransientService</c>. The convention-based registration
+/// scan registers a class only under its first interface. And an unmarked abstraction is not a "service" as the layering rule
+/// defines one, so a handler injecting a collection of these is not depending on a peer. Register each
+/// explicitly in Infrastructure, beside the owner-type registration it mirrors.
 /// </para>
 /// </remarks>
 public interface IStatusRecordMigrator

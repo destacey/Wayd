@@ -33,7 +33,7 @@ public class AzureDevOpsService(
     {
         try
         {
-            // use the GetInstanceId method to test the connection
+            // Reading the organization's system id is the cheapest authenticated call.
             var result = await GetSystemId(connection, CancellationToken.None).ConfigureAwait(false);
 
             return result.IsSuccess
@@ -235,11 +235,11 @@ public class AzureDevOpsService(
         if (result.IsFailure)
             return Result.Failure<List<IterationDto>>(result.Error);
 
-        // ensure we never cache null; allow empty list
+        // Never cache null; an empty list is a valid result.
         var toCache = result.Value ?? [];
         var iterationCacheOptions = new MemoryCacheEntryOptions
         {
-            // the goal is to have a short-lived cache for a single sync run
+            // Lives for one sync run only.
             AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(2)
         };
 

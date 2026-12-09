@@ -141,11 +141,9 @@ describe('csv-utils', () => {
     let mockLink: any
 
     beforeEach(() => {
-      // Mock URL.createObjectURL and URL.revokeObjectURL
       global.URL.createObjectURL = vi.fn(() => 'blob:mock-url')
       global.URL.revokeObjectURL = vi.fn()
 
-      // Mock document.createElement and element methods
       mockLink = {
         href: '',
         download: '',

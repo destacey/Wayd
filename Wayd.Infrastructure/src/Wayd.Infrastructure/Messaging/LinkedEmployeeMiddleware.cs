@@ -9,10 +9,10 @@ namespace Wayd.Infrastructure.Messaging;
 /// <remarks>
 /// This is the bridge between the two authorization systems. Permissions are checked against the user
 /// (<c>MustHavePermission</c>); the domain checks assignments, managers, and membership against the
-/// employee. Without a declared precondition, a user holding the right permission but no employee link
-/// failed inside the handler in whatever way that handler happened to be written — a guard-clause 500,
-/// a "could not determine employee id" failure, or silent emptiness. Those become one 403 carrying an
-/// instruction the caller can act on.
+/// employee. Without it, a user holding the right permission but no employee link fails inside the handler
+/// in whatever way that handler is written — a guard-clause 500, a "could not determine employee id"
+/// failure, or silent emptiness. This turns all of those into one 403 carrying an instruction the caller can
+/// act on.
 /// <para>
 /// Wolverine's generated <c>HandleAsync</c> calls middleware before it constructs the handler, so this
 /// also short-circuits the Planning handlers that resolve the employee id in primary-constructor field

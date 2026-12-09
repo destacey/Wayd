@@ -5,6 +5,9 @@ using OneOf;
 
 namespace Wayd.Web.Api.Models.Planning.Roadmaps;
 
+/// <summary>
+/// The full replacement values for a roadmap milestone. Sent with <c>$type</c> milestone.
+/// </summary>
 public sealed record UpdateRoadmapMilestoneRequest : UpdateRoadmapItemRequest
 {
     /// <summary>
@@ -13,7 +16,7 @@ public sealed record UpdateRoadmapMilestoneRequest : UpdateRoadmapItemRequest
     public LocalDate Date { get; set; }
 
     /// <summary>
-    /// Creates an UpdateRoadmapMilestoneRequest from a RoadmapMilestoneDetailsDto.
+    /// The request matching the milestone's current details, for applying a patch to.
     /// </summary>
     public static UpdateRoadmapMilestoneRequest FromDto(RoadmapMilestoneDetailsDto dto)
     {

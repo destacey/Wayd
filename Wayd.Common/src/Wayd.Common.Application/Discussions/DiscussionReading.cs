@@ -134,7 +134,7 @@ internal static class DiscussionReading
                 Id = m.Id,
                 ParentMessageId = m.ParentMessageId,
                 Kind = m.Kind,
-                // The domain clears both on delete; never relying on it alone keeps a tombstone's text unreadable.
+                // The domain clears both on delete; blank them here too so a tombstone's text can never be read.
                 Subject = m.IsDeleted ? null : m.Subject,
                 Body = m.IsDeleted ? null : m.Body,
                 Author = Name(m.AuthorEmployeeId),

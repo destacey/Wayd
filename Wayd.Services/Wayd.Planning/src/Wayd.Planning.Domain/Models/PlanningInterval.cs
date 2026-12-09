@@ -123,15 +123,12 @@ public sealed class PlanningInterval : BaseSoftDeletableEntity, ILocalSchedule, 
     /// <summary>
     /// Gets a calendar with PI and iteration dates.
     /// </summary>
-    /// <returns></returns>
     public PlanningIntervalCalendar GetCalendar()
     {
         return new PlanningIntervalCalendar(this, Iterations);
     }
 
-    /// <summary>Iteration state on given date.</summary>
-    /// <param name="date">The date.</param>
-    /// <returns></returns>
+    /// <summary>The interval's state on <paramref name="date"/>: completed once its range is past, active within it, otherwise future.</summary>
     public IterationState StateOn(LocalDate date)
     {
         if (DateRange.IsPastOn(date)) { return IterationState.Completed; }
@@ -169,18 +166,16 @@ public sealed class PlanningInterval : BaseSoftDeletableEntity, ILocalSchedule, 
     }
 
     /// <summary>
-    /// Manages the PI dates and iterations.
+    /// Sets the interval's date range and replaces its iterations: those not listed are removed, with their sprint
+    /// mappings, and the rest are updated or added.
     /// </summary>
-    /// <param name="dateRange"></param>
-    /// <returns></returns>
     public Result ManageDates(LocalDateRange dateRange, List<UpsertPlanningIntervalIteration> iterations, EventActor actor, Instant timestamp)
     {
         var previousDateRange = DateRange;
         var previousMappings = SprintMappings();
 
-        //TODO: we are currently allowing gaps in the date ranges, but we should not allow that
+        // TODO: refuse gaps between iteration date ranges.
 
-        // verify no duplicate names
         var iterationNames = iterations.Select(i => i.Name).ToList();
         if (iterationNames.Distinct().Count() != iterationNames.Count)
             return Result.Failure("Iteration names must be unique within the PI.");
@@ -204,7 +199,6 @@ public sealed class PlanningInterval : BaseSoftDeletableEntity, ILocalSchedule, 
         if (!newDateRange.Equals(previousDateRange))
             AddKeyedDomainEvent(() => new PlanningIntervalDateRangeChangedEvent(Id, Key, previousDateRange, newDateRange, actor, timestamp));
 
-        // remove any iterations that are not in the list
         var removedIterations = _iterations.Where(i => !iterations.Any(x => x.Id == i.Id)).ToList();
         foreach (var removedIteration in removedIterations)
         {
@@ -213,7 +207,6 @@ public sealed class PlanningInterval : BaseSoftDeletableEntity, ILocalSchedule, 
                 return Result.Failure(deleteResult.Error);
         }
 
-        // update existing iterations
         foreach (var iteration in iterations.Where(x => !x.IsNew))
         {
             var updateResult = UpdateIteration(iteration.Id!.Value, iteration.Name, iteration.Category, iteration.DateRange, actor, timestamp);
@@ -221,7 +214,6 @@ public sealed class PlanningInterval : BaseSoftDeletableEntity, ILocalSchedule, 
                 return Result.Failure(updateResult.Error);
         }
 
-        // add new iterations
         foreach (var iteration in iterations.Where(x => x.IsNew))
         {
             var addResult = AddIteration(iteration.Name, iteration.Category, iteration.DateRange, actor, timestamp);
@@ -234,9 +226,8 @@ public sealed class PlanningInterval : BaseSoftDeletableEntity, ILocalSchedule, 
         return Result.Success();
     }
 
-    /// <summary>Manages the planning interval teams.</summary>
-    /// <param name="teamIds">The team ids.</param>
-    /// <returns></returns>
+    /// <summary>Replaces the interval's teams; a removed team's sprint mappings go with it.</summary>
+    /// <param name="teamIds">The complete set of teams the interval should have.</param>
     public Result ManageTeams(IEnumerable<Guid> teamIds, EventActor actor, Instant timestamp)
     {
         Guard.Against.Null(teamIds, nameof(teamIds));
@@ -248,7 +239,6 @@ public sealed class PlanningInterval : BaseSoftDeletableEntity, ILocalSchedule, 
         {
             _teams.Remove(removedTeam);
 
-            // Remove sprint mappings for the removed team
             var removedTeamSprints = _iterationSprints
                 .Where(s => s.Sprint?.TeamId == removedTeam.TeamId)
                 .ToList();
@@ -280,11 +270,10 @@ public sealed class PlanningInterval : BaseSoftDeletableEntity, ILocalSchedule, 
     #region Iterations
 
     /// <summary>
-    /// Auto-generates iterations if none exist.
+    /// Generates the interval's iterations back to back from its start. Fails if it already has iterations.
     /// </summary>
-    /// <param name="iterationWeeks">Specifies the default length of each iteration.  The length of final iteration will also depend on the planning interval end date.</param>
-    /// <param name="iterationPrefix">By default each iteration is named based on its sequence.  Providing a prefix can reduce confusion with iterations in other planning intervals.</param>
-    /// <returns></returns>
+    /// <param name="iterationWeeks">The length of each iteration in weeks; the final one also depends on the interval's end date.</param>
+    /// <param name="iterationPrefix">Prepended to each iteration's sequence number to form its name, so iterations of different intervals can be told apart.</param>
     public Result InitializeIterations(int iterationWeeks, string? iterationPrefix, EventActor actor, Instant timestamp)
     {
         return InitializeIterationsCore(iterationWeeks, iterationPrefix, iteration => RaiseIterationAdded(iteration, actor, timestamp));
@@ -432,33 +421,28 @@ public sealed class PlanningInterval : BaseSoftDeletableEntity, ILocalSchedule, 
     {
         Guard.Against.Null(sprint, nameof(sprint));
 
-        // Validate iteration exists
         var iteration = _iterations.FirstOrDefault(i => i.Id == iterationId);
         if (iteration is null)
             return Result.Failure($"Iteration {iterationId} not found in this Planning Interval.");
 
-        // Validate sprint type
         if (sprint.Type != IterationType.Sprint)
             return Result.Failure("Only sprints of type Sprint can be mapped to iterations.");
 
-        // Validate sprint belongs to a team in the PI
         if (!sprint.TeamId.HasValue || !_teams.Any(t => t.TeamId == sprint.TeamId.Value))
             return Result.Failure("The sprint must belong to a team that is part of this Planning Interval.");
 
-        // Check if sprint is already mapped
         var existingMapping = _iterationSprints.FirstOrDefault(s => s.SprintId == sprint.Id);
         if (existingMapping is not null)
         {
-            // If already mapped to this iteration, operation is idempotent - return success
+            // Already mapped to this iteration: nothing to do.
             if (existingMapping.PlanningIntervalIterationId == iterationId)
                 return Result.Success();
 
-            // Sprint is mapped to a different iteration - unmap it and continue to map to new iteration
+            // Mapped to another iteration: move it.
             _iterationSprints.Remove(existingMapping);
         }
 
-        // If the team already has a different sprint mapped to this iteration, unmap it first
-        // This ensures a team can only have one sprint per iteration (replace behavior)
+        // A team has one sprint per iteration, so this one replaces any other the team has mapped there.
         var teamSprintInIteration = _iterationSprints
             .Where(s => s.PlanningIntervalIterationId == iterationId && s.SprintId != sprint.Id)
             .FirstOrDefault(s => s.Sprint?.TeamId == sprint.TeamId);
@@ -467,7 +451,6 @@ public sealed class PlanningInterval : BaseSoftDeletableEntity, ILocalSchedule, 
             _iterationSprints.Remove(teamSprintInIteration);
         }
 
-        // Add the mapping
         var mapping = new PlanningIntervalIterationSprint(Id, iterationId, sprint.Id);
         _iterationSprints.Add(mapping);
 
@@ -511,15 +494,12 @@ public sealed class PlanningInterval : BaseSoftDeletableEntity, ILocalSchedule, 
     }
 
     /// <summary>
-    /// Synchronizes team sprint mappings to the desired state, raising one event for the whole change.
-    /// This is a sync/replace operation that:
-    /// - Maps sprints as specified in the dictionary
-    /// - Unmaps sprints not included in the desired state
-    /// - Ensures idempotency and proper validation
+    /// Replaces a team's sprint mappings with the desired state, raising one event for the whole change: maps each
+    /// sprint given and unmaps every sprint of the team that is not.
     /// </summary>
     /// <param name="teamId">The team whose sprints are being synchronized.</param>
-    /// <param name="iterationSprintMappings">Dictionary where key is iteration ID and value is sprint ID (null to unmap).</param>
-    /// <param name="sprints">Dictionary of available sprints keyed by ID.</param>
+    /// <param name="iterationSprintMappings">Sprint id by iteration id; a null sprint unmaps the team's sprint from that iteration.</param>
+    /// <param name="sprints">The sprints named in <paramref name="iterationSprintMappings"/>, keyed by id.</param>
     /// <returns>A result indicating success or failure with an error message. Fails, changing nothing, when a mapped sprint is not one of <paramref name="teamId"/>'s.</returns>
     public Result SyncTeamSprintMappings(Guid teamId, Dictionary<Guid, Guid?> iterationSprintMappings, Dictionary<Guid, PlanningSprint> sprints, EventActor actor, Instant timestamp)
     {
@@ -539,12 +519,11 @@ public sealed class PlanningInterval : BaseSoftDeletableEntity, ILocalSchedule, 
 
         var previousMappings = SprintMappings();
 
-        // Process each mapping in the dictionary
         foreach (var (iterationId, sprintId) in iterationSprintMappings)
         {
             if (!sprintId.HasValue)
             {
-                // Null value means unmap any existing team sprint from this iteration
+                // A null sprint unmaps the team's sprint from this iteration.
                 var teamSprintsInIteration = _iterationSprints
                     .Where(s => s.PlanningIntervalIterationId == iterationId &&
                                s.Sprint?.TeamId == teamId)
@@ -559,7 +538,6 @@ public sealed class PlanningInterval : BaseSoftDeletableEntity, ILocalSchedule, 
             }
             else
             {
-                // Map the sprint to the iteration (domain handles all validation)
                 if (!sprints.TryGetValue(sprintId.Value, out var sprint))
                     return Result.Failure($"Sprint {sprintId.Value} not found.");
 
@@ -569,7 +547,7 @@ public sealed class PlanningInterval : BaseSoftDeletableEntity, ILocalSchedule, 
             }
         }
 
-        // Unmap any team sprints that are currently mapped but not in the desired state
+        // Unmap the team's sprints the desired state leaves out.
         var desiredSprintIds = iterationSprintMappings.Values
             .Where(id => id.HasValue)
             .Select(id => id!.Value)

@@ -8,68 +8,44 @@ public abstract class BaseMembership : BaseSoftDeletableEntity
 {
     private MembershipDateRange _dateRange = default!;
 
-    /// <summary>Gets the source identifier.</summary>
-    /// <value>The source identifier.</value>
+    /// <summary>The id of the member side: the child team or team of teams.</summary>
     public Guid SourceId { get; protected init; }
 
-    /// <summary>Gets the target identifier.</summary>
-    /// <value>The target identifier.</value>
+    /// <summary>The id of the parent team of teams.</summary>
     public Guid TargetId { get; protected init; }
 
-    /// <summary>Gets or sets the date range.</summary>
-    /// <value>The date range.</value>
+    /// <summary>The days the membership is in effect; an open end means no planned end. Never null.</summary>
     public MembershipDateRange DateRange
     {
         get => _dateRange;
         protected set => _dateRange = Guard.Against.Null(value, nameof(DateRange));
     }
 
-    /// <summary>Updates the specified date range.</summary>
-    /// <param name="dateRange">The date range.</param>
+    /// <summary>Replaces the days the membership is in effect.</summary>
     public void Update(MembershipDateRange dateRange)
     {
         DateRange = dateRange;
     }
 
-    /// <summary>
-    /// Determines whether [is past on] [the specified date].
-    /// </summary>
-    /// <param name="date">The date.</param>
-    /// <returns>
-    ///   <c>true</c> if [is past on] [the specified date]; otherwise, <c>false</c>.
-    /// </returns>
+    /// <summary>Whether the membership had ended before <paramref name="date"/>.</summary>
     public bool IsPastOn(LocalDate date)
     {
         return DateRange.End.HasValue && DateRange.End < date;
     }
 
-    /// <summary>
-    /// Determines whether [is active on] [the specified date].
-    /// </summary>
-    /// <param name="date">The date.</param>
-    /// <returns>
-    ///   <c>true</c> if [is active on] [the specified date]; otherwise, <c>false</c>.
-    /// </returns>
+    /// <summary>Whether the membership is in effect on <paramref name="date"/>.</summary>
     public bool IsActiveOn(LocalDate date)
     {
         return DateRange.Includes(date);
     }
 
-    /// <summary>
-    /// Determines whether [is future on] [the specified date].
-    /// </summary>
-    /// <param name="date">The date.</param>
-    /// <returns>
-    ///   <c>true</c> if [is future on] [the specified date]; otherwise, <c>false</c>.
-    /// </returns>
+    /// <summary>Whether the membership starts after <paramref name="date"/>.</summary>
     public bool IsFutureOn(LocalDate date)
     {
         return date < DateRange.Start;
     }
 
-    /// <summary>States the on.</summary>
-    /// <param name="date">The date.</param>
-    /// <returns></returns>
+    /// <summary>Whether the membership is past, active or future on <paramref name="date"/>.</summary>
     public MembershipState StateOn(LocalDate date)
     {
         if (IsPastOn(date)) { return MembershipState.Past; }

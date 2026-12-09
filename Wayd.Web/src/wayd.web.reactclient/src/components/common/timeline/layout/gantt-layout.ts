@@ -1,8 +1,5 @@
-// timeline/layout/gantt-layout.ts
-// Gantt variant: ONE row per record, no lane-packing. Groups render as tree
-// rows (children are their own rows, indented by depth). Minimal v1 — dependency
-// arrows and the multi-column grid-left panel are deferred, additive layers
-// (spec non-goal) and are NOT handled here.
+// Gantt variant: one row per record, no lane-packing. Groups render as tree
+// rows (children are their own rows, indented by depth).
 
 import type { ResolvedRow, TimelineItem } from '../core/types'
 import {

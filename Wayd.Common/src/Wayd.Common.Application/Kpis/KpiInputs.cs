@@ -7,7 +7,7 @@ namespace Wayd.Common.Application.Kpis;
 /// A KPI's baseline as a caller supplies it: a value and, optionally, the days it was taken over.
 /// </summary>
 /// <param name="Value">The baseline value, or null when the KPI has not been measured yet.</param>
-/// <param name="WindowStart">The first day the baseline was taken over. Given with <paramref name="WindowEnd"/> or not at all.</param>
+/// <param name="WindowStart">The first day the baseline was taken over. Given with <c>windowEnd</c> or not at all.</param>
 /// <param name="WindowEnd">The last day the baseline was taken over.</param>
 public sealed record KpiBaselineInput(double? Value, LocalDate? WindowStart, LocalDate? WindowEnd)
 {
@@ -31,7 +31,7 @@ public sealed record KpiBaselineInput(double? Value, LocalDate? WindowStart, Loc
 /// <param name="TargetKind">How the target is stated.</param>
 /// <param name="TargetValue">The value to reach, or the percentage change from the baseline.</param>
 /// <param name="AtRiskKind">How the at-risk threshold is stated, or null for none.</param>
-/// <param name="AtRiskValue">The threshold value, or the percentage of the way to the target. Required with <paramref name="AtRiskKind"/>.</param>
+/// <param name="AtRiskValue">The threshold value, or the percentage of the way to the target. Required with <c>atRiskKind</c>.</param>
 public sealed record KpiTargetInput(
     KpiTargetDirection Direction,
     KpiTargetKind TargetKind,

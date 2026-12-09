@@ -7,10 +7,11 @@ using System.IO;
 using System;
 namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 {
+    /// <summary>
+    /// Creates an expenditure category in the Proposed state; it must be activated before a project can use it.
+    /// </summary>
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
-    #pragma warning disable CS1591
     public partial class CreateExpenditureCategoryRequest : IParsable
-    #pragma warning restore CS1591
     {
         /// <summary>Reporting codes or financial classifications for the expenditure category.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER

@@ -19,13 +19,7 @@ public class AzureOpenAIConnectionsController(IDispatcher dispatcher) : Controll
         if (string.IsNullOrWhiteSpace(request.BaseUrl) || string.IsNullOrWhiteSpace(request.ApiKey))
             return BadRequest(ProblemDetailsExtensions.ForBadRequest("BaseUrl and ApiKey required.", HttpContext));
 
-        // TODO: Implement IAzureOpenAIService to test connection
-        // For now, return success if basic validation passes
+        // TODO: test the connection through an Azure OpenAI service; until then only the fields are checked.
         return await Task.FromResult(NoContent());
-
-        /* Implementation when service is available:
-        var result = await azureOpenAIService.TestConnection(request.BaseUrl, request.ApiKey, request.DeploymentName);
-        return result.IsSuccess ? NoContent() : BadRequest(result.ToBadRequestObject(HttpContext));
-        */
     }
 }

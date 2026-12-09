@@ -75,9 +75,9 @@ public sealed class KpiSnapshotter(
     }
 
     /// <summary>
-    /// Computes a value for each snapshot day from <paramref name="from"/> to the latest due day that has no
-    /// measurement yet. Values whose settle period has passed are recorded final. The KPI must be loaded with its
-    /// measurements.
+    /// Computes a value for each snapshot day from <paramref name="from"/> (or the window's anchor, when later) through
+    /// yesterday that has no measurement yet. Values whose settle period has passed are recorded final. The KPI must be
+    /// loaded with its measurements.
     /// </summary>
     public async Task<Result<KpiSnapshotRun>> Backfill(Kpi kpi, LocalDate from, KpiSnapshotClock clock, EventActor actor, CancellationToken cancellationToken)
     {
@@ -258,6 +258,7 @@ public sealed record KpiSnapshotRun(int Recorded, int NoValue, int Settled, int 
     /// <summary>Nothing done.</summary>
     public static KpiSnapshotRun None { get; } = new(0, 0, 0, 0);
 
+    /// <summary>The two runs' counts added together.</summary>
     public static KpiSnapshotRun operator +(KpiSnapshotRun a, KpiSnapshotRun b) =>
         new(a.Recorded + b.Recorded, a.NoValue + b.NoValue, a.Settled + b.Settled, a.Removed + b.Removed);
 }

@@ -14,7 +14,7 @@ const TOUR_KEY = 'storyMapBoard'
  * - `build` — the board is empty, so the tour walks the user through creating a goal, a step, and
  *   a task, waiting at each step until they do it.
  * - `walkthrough` — the board already has content, so "create your first goal" would read as
- *   nonsense; the tour instead points at the existing board and describes it, my-projects style.
+ *   nonsense; the tour instead points at the existing board and describes it.
  */
 type TourMode = 'build' | 'walkthrough'
 

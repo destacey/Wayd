@@ -5,9 +5,8 @@ using Wayd.Planning.Application.PlanningIntervals.Dtos;
 namespace Wayd.Web.Api.Models.Planning.PlanningIntervals;
 
 /// <summary>
-/// A single CSV row for the planning interval import. The teams that ran the interval ride on the same
-/// row as <c>TeamIds</c>, a semicolon-separated list of ids — the repo's multi-value column
-/// convention — so one row is one planning interval and there is no second file.
+/// A single CSV row for the planning interval import: one row is one planning interval, with the teams that
+/// ran it in <c>TeamIds</c>.
 /// </summary>
 [CsvRecord]
 public sealed partial class ImportPlanningIntervalRequest
@@ -19,13 +18,16 @@ public sealed partial class ImportPlanningIntervalRequest
     /// </summary>
     public string? ImportId { get; set; }
 
+    /// <summary>The planning interval's name; required, at most 128 characters.</summary>
     public string Name { get; set; } = default!;
+
+    /// <summary>What the planning interval is for, at most 2048 characters.</summary>
     public string? Description { get; set; }
 
-    /// <summary>The dates the interval ran over. Its iterations are generated inside this range.</summary>
+    /// <summary>The first date the interval ran over. Its iterations are generated between this and <c>End</c>.</summary>
     public DateOnly? Start { get; set; }
 
-    /// <summary>The last date the interval ran over. On or after Start.</summary>
+    /// <summary>The last date the interval ran over, on or after <c>Start</c>.</summary>
     public DateOnly? End { get; set; }
 
     /// <summary>
@@ -36,8 +38,8 @@ public sealed partial class ImportPlanningIntervalRequest
     public int IterationWeeks { get; set; }
 
     /// <summary>
-    /// Prefixes each generated iteration's name, which is otherwise just its sequence number — so
-    /// iterations from different intervals stay tellable apart.
+    /// Prefixes each generated iteration's name, which is otherwise its sequence number, so iterations from
+    /// different intervals can be told apart. At most 32 characters.
     /// </summary>
     public string? IterationPrefix { get; set; }
 

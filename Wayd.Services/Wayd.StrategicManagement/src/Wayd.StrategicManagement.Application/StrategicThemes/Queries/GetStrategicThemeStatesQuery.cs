@@ -13,4 +13,5 @@ public sealed class GetStrategicThemeStatesQueryHandler : IQueryHandler<GetStrat
     }
 }
 
+/// <summary>A lifecycle state a strategic theme can be in: Proposed, Active or Archived. Returned by the strategic theme states lookup.</summary>
 public sealed record StrategicThemeStateDto : CommonEnumDto<StrategicThemeState> { }

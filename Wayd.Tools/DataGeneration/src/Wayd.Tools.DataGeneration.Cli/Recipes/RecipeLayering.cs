@@ -5,10 +5,8 @@
 /// lower one through.
 /// </summary>
 /// <remarks>
-/// Written out field by field rather than reflected over. A reflective merge would need no editing when a
-/// knob is added, which sounds like the advantage until a knob is added and silently not merged because it
-/// did not match whatever shape the reflection assumed. Here, adding a knob and forgetting to layer it
-/// leaves an obvious gap in a short method.
+/// Written out field by field rather than reflected over: a knob added and not layered then leaves an obvious
+/// gap in a short method, rather than being silently skipped by a merge whose assumed shape it does not fit.
 /// </remarks>
 public static class RecipeLayering
 {

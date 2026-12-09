@@ -1,10 +1,9 @@
-// timeline/render/svg/theme.ts
 // Resolves the antd design tokens the timeline draws with into literal colors.
 //
 // The live chart styles itself entirely through CSS variables (per the repo's
 // theming rule). An exported SVG is a standalone document with no antd
 // stylesheet, so every var must be flattened to a concrete value at export
-// time — read from the live element so the export matches the user's ACTIVE
+// Read from the live element so the export matches the user's active
 // theme (light/dark) rather than a hardcoded palette.
 
 /** The token set the SVG renderer needs, flattened to literal CSS colors. */

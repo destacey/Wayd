@@ -2,6 +2,7 @@
 
 namespace Wayd.Web.Api.Models.ProductManagement.Versions;
 
+/// <summary>Plans a version of a releasable product, with an optional target date; cutting and releasing it are separate actions.</summary>
 public sealed record PlanVersionRequest
 {
     /// <summary>

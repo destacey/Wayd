@@ -255,7 +255,7 @@ export const portfoliosApi = apiSlice.injectEndpoints({
     getPortfolioProgramOptions: builder.query<BaseOptionType[], string>({
       queryFn: (portfolioIdOrKey) =>
         fromApi(async () => {
-          // TODO: hard coding status for now.  Need status values from the client.
+          // TODO: take the statuses from the caller rather than fixing Active.
           const programs = await portfoliosGetPrograms(portfolioIdOrKey, {
             status: [ProgramStatus.Active],
           })

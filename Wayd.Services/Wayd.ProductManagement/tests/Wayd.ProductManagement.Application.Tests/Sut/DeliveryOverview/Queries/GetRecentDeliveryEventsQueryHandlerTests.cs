@@ -194,9 +194,9 @@ public sealed class GetRecentDeliveryEventsQueryHandlerTests : ProductCommandTes
     [Fact]
     public async Task Handle_ShouldFindScopedEvents_BehindABusierProduct()
     {
-        // Arrange — the defect this test exists for: the scope filter used to run in memory over a
-        // window taken globally, so a quiet product's events fell outside the rows the database
-        // returned and the feed came back empty while the product plainly had activity.
+        // Arrange — the scope filter must run in the database: applied in memory over a window taken
+        // globally, a quiet product's events fall outside the rows returned and the feed comes back
+        // empty while the product plainly has activity.
         var noisy = SeedReleasableProduct("Noisy Service");
         var quiet = SeedReleasableProduct("Quiet Service");
 

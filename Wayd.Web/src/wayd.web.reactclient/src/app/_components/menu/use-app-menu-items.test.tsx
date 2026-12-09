@@ -3,7 +3,7 @@ import type { ItemType, MenuItemType } from 'antd/es/menu/interface'
 
 const mockAuth = { employeeId: 'emp-1' as string | null }
 
-/** Feature flags the menu reads, keyed by flag name. Default off, as the suite assumed before. */
+/** Feature flags the menu reads, keyed by flag name; any flag not set is off. */
 const mockFlags: Record<string, boolean> = {}
 
 /**
@@ -147,8 +147,8 @@ describe('useAppMenuItems', () => {
   })
 
   it('omits Versions while the Product Management flag is off', () => {
-    // Versions ride the same module flag as the catalog: delivery is schema-separated to keep a
-    // later module split cheap, but one module answers for both and its endpoints 404 together.
+    // Versions ride the same module flag as the catalog: one module answers for both, and its
+    // endpoints 404 together.
     const { result } = renderHook(() => useAppMenuItems())
 
     expect(keysOf(result.current.menuItems)).not.toContain('product.versions')
@@ -166,10 +166,9 @@ describe('useAppMenuItems', () => {
   })
 
   it('guards Releases on its own permission, not the Delivery one', () => {
-    // Releases carry Permissions.Releases.* rather than riding Delivery's, because the audience
-    // differs: a product manager drafting 2026.07 is a different person from whoever records that
-    // the pipeline ran. Someone holding only the Delivery claim sees the engineering records and
-    // not the announcement.
+    // Releases carry Permissions.Releases.* rather than Delivery's: whoever drafts a release is
+    // often not whoever records that the pipeline ran. Someone holding only the Delivery claim sees
+    // the engineering records and not the announcement.
     mockFlags['product-management'] = true
     mockClaims.held = new Set(['Permissions.Delivery.View'])
 
@@ -238,8 +237,8 @@ describe('useAppMenuItems', () => {
   })
 
   it('guards Environments on the environment permission, not the Delivery one', () => {
-    // Environments moved out of Settings into this section, but kept their own claim: recording
-    // that a deployment ran and defining the targets it can run into are separate rights.
+    // Environments keep their own claim: recording that a deployment ran and defining the targets
+    // it can run into are separate rights.
     mockFlags['product-management'] = true
     mockClaims.held = new Set(['Permissions.Delivery.View'])
 
@@ -281,11 +280,8 @@ describe('useAppMenuItems', () => {
   it('keys every child under the section it is rendered in', () => {
     // `findMenuKeysByPathname` opens the section named by the part of a key before the first dot, so
     // a child keyed outside its parent asks to open a section that is not in the tree — and antd
-    // renders the item selected with its parent collapsed.
-    //
-    // Two entries shipped that way: the delivery items were keyed `delivery.*` inside the `product`
-    // section, and Strategic Themes was keyed `strategy.*` inside `ppm`. Both looked reasonable in
-    // isolation, which is why this is asserted over the whole tree rather than per entry.
+    // renders the item selected with its parent collapsed. Asserted over the whole tree so a new
+    // entry is covered without a test of its own.
     mockFlags['product-management'] = true
     mockFlags['planning-poker'] = true
     mockFlags['story-maps'] = true

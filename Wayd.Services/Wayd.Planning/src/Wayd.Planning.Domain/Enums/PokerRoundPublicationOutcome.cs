@@ -5,7 +5,7 @@ namespace Wayd.Planning.Domain.Enums;
 /// <summary>
 /// What came of publishing a poker round's consensus to the record it estimates.
 /// </summary>
-// max length of 32 characters
+// Stored by name in a varchar(32) column: keep member names within 32 characters.
 public enum PokerRoundPublicationOutcome
 {
     /// <summary>The record's owner took the consensus.</summary>

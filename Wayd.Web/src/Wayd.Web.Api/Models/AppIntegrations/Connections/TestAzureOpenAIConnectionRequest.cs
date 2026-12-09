@@ -1,14 +1,15 @@
 ﻿namespace Wayd.Web.Api.Models.AppIntegrations.Connections;
 
+/// <summary>Azure OpenAI settings to check before saving a connection. Nothing is stored.</summary>
 public sealed record TestAzureOpenAIConnectionRequest
 {
     /// <summary>
-    /// Azure OpenAI resource URL.
+    /// The Azure OpenAI resource URL.
     /// </summary>
     public string BaseUrl { get; set; } = default!;
 
     /// <summary>
-    /// The API key for Azure OpenAI resource.
+    /// The API key for the Azure OpenAI resource.
     /// </summary>
     public string ApiKey { get; set; } = default!;
 

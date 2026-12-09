@@ -67,7 +67,7 @@ public sealed record Tenure(string EmployeeNumber, DateOnly HiredOn, DateOnly? L
 
 /// <summary>
 /// A value stream (top of the delivery hierarchy). In a small org this may be a single ART with no separate
-/// value-stream team of teams, in which case <see cref="EngineeringLeadEmployeeNumber"/> is null.
+/// value-stream team of teams, in which case <see cref="TeamCode"/> and both leads are null.
 /// </summary>
 public sealed record ValueStreamNode(
     string Domain,

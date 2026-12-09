@@ -741,10 +741,9 @@ public sealed class RefreshTokenStoreTests(SqlServerDbContextFixture fixture)
     [Fact]
     public async Task FindSessionId_ShouldMatchAJustRotatedToken()
     {
-        // Regression. A background refresh can rotate the stored token between the client
-        // reading it and using it, so a seconds-old token must still identify its session.
-        // When it did not, logout could not find the session and fell back to revoking
-        // everything — one sign-out ended every device the user had.
+        // A background refresh can rotate the stored token between the client reading it and
+        // using it, so a seconds-old token must still identify its session. Otherwise logout
+        // cannot find the session and falls back to revoking every device the user has.
 
         // Arrange
         var ct = TestContext.Current.CancellationToken;

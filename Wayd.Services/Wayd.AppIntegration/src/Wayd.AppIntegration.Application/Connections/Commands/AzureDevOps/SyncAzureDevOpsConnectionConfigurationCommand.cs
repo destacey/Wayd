@@ -34,7 +34,7 @@ public sealed class SyncAzureDevOpsConnectionConfigurationCommandHandler(IAppInt
         }
 
 
-        // this is a temporary process to set the SystemId if it is missing
+        // Temporary: backfills the SystemId of a connection that has none.
         if (string.IsNullOrWhiteSpace(connection.SystemId))
         {
             var setSystemIdResult = await SetConnectionSystemId(connection, cancellationToken);
@@ -132,7 +132,6 @@ public sealed class SyncAzureDevOpsConnectionConfigurationCommandHandler(IAppInt
             return Result.Failure("The connection changed while its projects were being refreshed. Refresh them again.");
         }
 
-        // Detect and handle workspace process changes
         await UpdateWorkspaceProcessAssignments(connection, workspaceProcessesBefore, cancellationToken);
 
         return Result.Success();

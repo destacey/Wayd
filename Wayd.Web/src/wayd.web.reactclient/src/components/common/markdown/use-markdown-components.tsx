@@ -45,7 +45,7 @@ export const useMarkdownComponents = (): Components => {
     p: ({ node: _node, ...props }) => <Paragraph {...props} />,
     strong: ({ node: _node, ...props }) => <Text strong {...props} />,
     em: ({ node: _node, ...props }) => <Text italic {...props} />,
-    u: ({ node: _node, ...props }) => <Text underline {...props} />, // TODO: add to toolbar
+    u: ({ node: _node, ...props }) => <Text underline {...props} />,
     del: ({ node: _node, ...props }) => <Text delete {...props} />,
     code: ({ node: _node, ...props }) => <Text code {...props} />,
     pre: ({ node: _node, ...props }: MarkdownCodeBlockProps) => (
@@ -69,7 +69,7 @@ export const useMarkdownComponents = (): Components => {
           {children}
         </AntDLink>
       ),
-    // `ref` is dropped as well because antd 6.6 types Divider's ref as DividerRef,
+    // `ref` is dropped as well because antd types Divider's ref as DividerRef,
     // which is incompatible with the HTMLHRElement ref react-markdown passes for <hr>.
     hr: ({ ref: _ref, node: _node, ...props }) => <Divider {...props} />,
     img: ({ node: _node, src, alt, title }) => (

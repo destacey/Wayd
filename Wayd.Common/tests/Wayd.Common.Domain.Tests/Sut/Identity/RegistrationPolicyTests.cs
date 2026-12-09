@@ -3,12 +3,10 @@
 namespace Wayd.Common.Domain.Tests.Sut.Identity;
 
 /// <summary>
-/// Pins the discriminated-shape invariant on <see cref="RegistrationPolicy"/>: the
-/// employee-gate and default-role settings are only observable while
-/// auto-registration is enabled, so an illegal "disabled but configured" state is
-/// unrepresentable rather than merely discouraged. The invariant is enforced by the
-/// constructor (the single chokepoint for state), so the FromFlat cases below — which
-/// forward raw inputs straight to it — exercise that enforcement, not a factory's.
+/// Pins the shape of <see cref="RegistrationPolicy"/>: the employee-record gate and default role carry a value
+/// only while auto-registration is enabled, so a "disabled but configured" policy cannot exist.
+/// <see cref="RegistrationPolicy.FromFlat"/> builds a disabled policy without its dependent inputs rather than
+/// passing them on.
 /// </summary>
 public sealed class RegistrationPolicyTests
 {

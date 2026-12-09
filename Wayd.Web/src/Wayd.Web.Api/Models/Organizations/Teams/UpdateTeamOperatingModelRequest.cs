@@ -4,6 +4,7 @@ using Wayd.Common.Domain.Enums.Organization;
 
 namespace Wayd.Web.Api.Models.Organizations.Teams;
 
+/// <summary>Corrects one of a team's operating models for its whole period without changing its dates. A whole-record overwrite: an omitted <c>holidayCalendarId</c> reverts to the system default and omitted cadence fields remove the cadence; only an omitted <c>workingDays</c> keeps the model's own.</summary>
 public sealed record UpdateTeamOperatingModelRequest
 {
     /// <summary>
@@ -22,7 +23,7 @@ public sealed record UpdateTeamOperatingModelRequest
     public string TimeZone { get; set; } = default!;
 
     /// <summary>
-    /// Days after a sprint's planned start that its commitment is taken when the team does not start it.
+    /// Days after a sprint's planned start that its commitment is taken when the team does not start it; 0 to 14.
     /// </summary>
     public int CommitmentGraceDays { get; set; }
 
@@ -44,7 +45,7 @@ public sealed record UpdateTeamOperatingModelRequest
 
     /// <summary>
     /// The first day of one of the cadence's periods, which aligns the others. Required with
-    /// <see cref="CadenceWeeks"/>, and omitted without it.
+    /// <c>cadenceWeeks</c>, and omitted without it.
     /// </summary>
     public LocalDate? CadenceAnchor { get; set; }
 

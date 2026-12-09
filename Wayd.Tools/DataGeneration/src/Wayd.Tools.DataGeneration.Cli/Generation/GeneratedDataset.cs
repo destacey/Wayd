@@ -5,12 +5,12 @@ namespace Wayd.Tools.DataGeneration.Cli.Generation;
 
 /// <summary>
 /// One resolved recipe, generated: the organization and, unless the recipe switched them off, the PPM,
-/// Product Management, Planning and Request Desk datasets over it.
+/// Product Management, Planning, Request Desk and KPI datasets over it.
 /// </summary>
 /// <remarks>
 /// Exists so the two front ends produce the same thing rather than each assembling the generators for
-/// itself. The CLI's <c>generate</c> verb and the UI's preview both go through here, which is what makes
-/// "the page shows you the command that would do this" a true statement rather than an intention.
+/// itself. The CLI's <c>generate</c> verb and the UI's preview both go through here, so the command the page
+/// shows produces exactly what it previews.
 /// </remarks>
 public sealed record GeneratedDataset(
     GeneratedOrg Org,
@@ -64,7 +64,7 @@ public sealed record GeneratedDataset(
     /// </summary>
     /// <remarks>
     /// The organization files are postable as they stand — every reference in them is a natural key the
-    /// generator owns. The PPM, Product Management and Planning files are the generated model, naming the records
+    /// generator owns. The other areas' files are the generated model, naming the records
     /// they point at rather than carrying ids, because those ids only exist once a run has created the
     /// records. They are for reading; <c>seed</c> resolves them stage by stage as it goes.
     /// </remarks>

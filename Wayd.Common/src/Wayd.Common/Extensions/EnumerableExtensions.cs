@@ -4,11 +4,10 @@ namespace Wayd.Common.Extensions;
 
 public static class EnumerableExtensions
 {
-    /// <summary>Batches the specified batch size.</summary>
-    /// <typeparam name="T"></typeparam>
-    /// <param name="source">The source.</param>
-    /// <param name="batchSize">Size of the batch.</param>
-    /// <returns></returns>
+    /// <summary>
+    /// Splits a sequence into consecutive lists of <paramref name="batchSize"/> items, lazily; the last list
+    /// holds the remainder and may be shorter. Throws when <paramref name="batchSize"/> is less than 1.
+    /// </summary>
     public static IEnumerable<IList<T>> Batch<T>(this IEnumerable<T> source, int batchSize)
     {
         Guard.Against.Null(source);
@@ -31,10 +30,7 @@ public static class EnumerableExtensions
         }
     }
 
-    /// <summary>Nots the null and any.</summary>
-    /// <typeparam name="T"></typeparam>
-    /// <param name="source">The source.</param>
-    /// <returns></returns>
+    /// <summary>Whether the sequence is non-null and has at least one item.</summary>
     public static bool NotNullAndAny<T>(this IEnumerable<T>? source)
     {
         return source is not null && source.Any();

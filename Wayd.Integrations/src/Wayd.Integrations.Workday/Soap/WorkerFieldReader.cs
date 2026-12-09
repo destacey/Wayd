@@ -12,11 +12,9 @@ namespace Wayd.Integrations.Workday.Soap;
 /// </summary>
 /// <remarks>
 /// Performance: <see cref="Extensions.XPathSelectElement(XNode, string)"/> recompiles the XPath
-/// string on every call. A bulk sync evaluates ~18 fields per worker across hundreds of workers,
-/// so that recompilation dominated the projection cost. We compile each distinct XPath once into a
-/// reusable <see cref="XPathExpression"/> and cache it. Compiled expressions aren't safe for
-/// concurrent evaluation, so each lookup hands back a cheap <see cref="XPathExpression.Clone"/>
-/// rather than the shared instance — Clone is orders of magnitude cheaper than Compile.
+/// string on every call, which would dominate projection cost across ~18 fields per worker. Each
+/// distinct XPath is compiled once and cached. Compiled expressions aren't safe for concurrent
+/// evaluation, so each lookup uses a <see cref="XPathExpression.Clone"/>, far cheaper than Compile.
 /// </remarks>
 internal static class WorkerFieldReader
 {
@@ -28,13 +26,13 @@ internal static class WorkerFieldReader
 
     /// <summary>
     /// Returns the first node matching <paramref name="xpath"/> using a cached compiled expression,
-    /// or null. Centralizes the compile-once-and-clone pattern so every reader method benefits.
+    /// or null.
     /// </summary>
     private static XPathNavigator? SelectSingleNode(XElement element, string xpath)
     {
         var expr = _compiled.GetOrAdd(xpath, static x => XPathExpression.Compile(x, _ns));
         var navigator = element.CreateNavigator();
-        // Clone so concurrent syncs (or future parallelism) never share a live expression context.
+        // Clone so concurrent syncs never share a live expression context.
         return navigator.SelectSingleNode(expr.Clone());
     }
 

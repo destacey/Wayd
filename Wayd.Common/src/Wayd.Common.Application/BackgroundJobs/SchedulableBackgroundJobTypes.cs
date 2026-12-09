@@ -1,17 +1,12 @@
 namespace Wayd.Common.Application.BackgroundJobs;
 
 /// <summary>
-/// The job types that may be registered as recurring (cron) jobs.
-///
-/// Every type can be run on demand; only these can be scheduled. The set is deliberately narrower
-/// than <see cref="BackgroundJobType"/> — the data-replication syncs are triggered by the flows that
-/// change the underlying data, not on a clock.
+/// The job types that may be registered as recurring (cron) jobs. Every type can be run on demand; the
+/// data-replication syncs are left out because the flows that change their data trigger them, not a clock.
 /// </summary>
 /// <remarks>
-/// This is the single source of truth: the recurring-job endpoint's expression switch and the
-/// <see cref="BackgroundJobTypeDto.IsSchedulable"/> flag the UI filters on must both derive from it.
-/// Two independent lists would drift, and the failure mode is a job type the form offers but the API
-/// rejects.
+/// Derive both the recurring-job endpoint's expression switch and <see cref="BackgroundJobTypeDto.IsSchedulable"/>
+/// from this set, never from a second list: a drift shows as a job type the form offers but the API rejects.
 /// </remarks>
 public static class SchedulableBackgroundJobTypes
 {

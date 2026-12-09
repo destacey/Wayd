@@ -17,9 +17,9 @@ export interface SecretFormItemProps {
 }
 
 /**
- * A connector secret input. On edit it starts blank and is optional — the API never returns the
- * stored credential, and a blank submission means "keep it". Marking it required in edit mode
- * would force admins to re-enter a secret they may not have just to change an unrelated field.
+ * A connector secret input. On edit it starts blank and is optional: the API never returns the
+ * stored credential, a blank submission keeps it, and an admin changing an unrelated field may not
+ * have the secret to hand.
  */
 export const SecretFormItem: React.FC<SecretFormItemProps> = ({
   label,

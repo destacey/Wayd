@@ -93,10 +93,9 @@ public sealed class PlanningIntervalImportDefinition(
 
         var teamIds = context.Rows.SelectMany(r => r.Data.TeamIds).Distinct().ToList();
 
-        // PlanningIntervalTeam.TeamId is a required cascade FK to the PlanningTeam projection, and Team
-        // replication from Organization is delivered asynchronously — so a team created moments ago may not
-        // have landed here yet. Reject the row rather than letting the runner's save FK-fault and take the
-        // whole file down with it.
+        // PlanningIntervalTeam.TeamId is a required FK to PlanningTeam, which Organization replicates
+        // asynchronously, so a team created moments ago may not be here yet. Reject the row, or the runner's
+        // save fails the whole file.
         var knownTeamIds = (await _planningDbContext.PlanningTeams
                 .Where(t => teamIds.Contains(t.Id))
                 .Select(t => t.Id)
@@ -158,9 +157,8 @@ public sealed class PlanningIntervalImportDefinition(
 
             await _planningDbContext.PlanningIntervals.AddAsync(planningInterval, cancellationToken);
 
-            // The name this row just claimed. Uniqueness within the file is the submission command's rule,
-            // so nothing here should reach it — but the set is what this pass answers "taken" from, and
-            // leaving it stale would make the pass depend silently on a rule enforced elsewhere.
+            // The submission command already refuses duplicate names within the file; keep the set current anyway
+            // so this pass does not depend on that rule.
             takenNames.Add(name);
 
             row.Created(planningInterval.Id);

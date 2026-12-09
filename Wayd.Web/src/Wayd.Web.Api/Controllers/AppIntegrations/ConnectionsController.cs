@@ -223,8 +223,7 @@ public class ConnectionsController(IDispatcher dispatcher) : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult> ActivateConnection(Guid id, CancellationToken cancellationToken)
     {
-        // Pre-check existence so a missing connection surfaces as 404 rather than 400 — matches
-        // the DeleteConnection pattern and the documented OpenAPI responses.
+        // Checked first so a missing connection is the documented 404 rather than a 400.
         var connection = await _dispatcher.Send(new GetConnectionQuery(id), cancellationToken);
         if (connection is null)
             return NotFound();
@@ -243,8 +242,7 @@ public class ConnectionsController(IDispatcher dispatcher) : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult> DeactivateConnection(Guid id, CancellationToken cancellationToken)
     {
-        // Pre-check existence so a missing connection surfaces as 404 rather than 400 — matches
-        // the DeleteConnection pattern and the documented OpenAPI responses.
+        // Checked first so a missing connection is the documented 404 rather than a 400.
         var connection = await _dispatcher.Send(new GetConnectionQuery(id), cancellationToken);
         if (connection is null)
             return NotFound();
@@ -433,7 +431,7 @@ public class ConnectionsController(IDispatcher dispatcher) : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult> DeleteConnection(Guid id, CancellationToken cancellationToken)
     {
-        // Determine connection type first to dispatch correct command
+        // Each connector has its own delete command, so the connection's type picks the command.
         var connection = await _dispatcher.Send(new GetConnectionQuery(id), cancellationToken);
         if (connection is null)
             return NotFound();

@@ -29,10 +29,6 @@ internal class ConnectionStringValidator : IConnectionStringValidator
                 case DbProviderKeys.SqlServer:
                     var mssqlcs = new SqlConnectionStringBuilder(connectionString);
                     break;
-
-                    //case DbProviderKeys.Npgsql:
-                    //    var postgresqlcs = new NpgsqlConnectionStringBuilder(connectionString);
-                    //    break;
             }
 
             return true;

@@ -13,7 +13,8 @@ public sealed record EmployeeTimeAwayDto
 {
     /// <summary>
     /// Whether the caller may record, change and remove this employee's time away: the employee, anyone they
-    /// report up to, and a time away administrator. Each stretch's reason is given only when this is true.
+    /// report up to, and a time away administrator. False through a read-only token, which still receives each
+    /// stretch's reason when the caller could otherwise manage it; for everyone else the reason is left out.
     /// </summary>
     public required bool CanManage { get; set; }
 

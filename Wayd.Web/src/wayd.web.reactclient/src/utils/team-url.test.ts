@@ -14,8 +14,8 @@ describe('teamUrl', () => {
   })
 
   it('treats a missing type as a team of teams (only Team is a team)', () => {
-    // Arrange / Act / Assert — matches the existing behavior: type !== 'Team'
-    // falls through to the team-of-teams route.
+    // Arrange / Act / Assert — any type but 'Team' falls through to the
+    // team-of-teams route.
     expect(teamUrl({ key: 7 })).toBe('/organizations/team-of-teams/7')
   })
 

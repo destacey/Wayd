@@ -5,8 +5,13 @@ namespace Wayd.ProductManagement.Application.ProductTags.Dtos;
 /// </summary>
 public sealed record ProductTagListItemDto
 {
+    /// <summary>The tag's id.</summary>
     public Guid Id { get; init; }
+
+    /// <summary>The tag's label, unique within its category (or among free tags) ignoring case.</summary>
     public string Name { get; init; } = default!;
+
+    /// <summary>What the label means, where it is not obvious. Null when none is recorded.</summary>
     public string? Description { get; init; }
 
     /// <summary>The tag's category, or null for a free tag.</summary>

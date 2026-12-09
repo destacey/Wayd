@@ -5,8 +5,13 @@ using Wayd.Work.Domain.Models;
 
 namespace Wayd.Work.Application.Iterations.Dtos;
 
+/// <summary>
+/// A team's sprint with its dates, lifecycle state, calendar and what the caller may do with it; returned by the
+/// get-sprint operation.
+/// </summary>
 public sealed record SprintDetailsDto : IMapFrom<Iteration>
 {
+    /// <summary>The sprint's id.</summary>
     public Guid Id { get; set; }
 
     /// <summary>
@@ -34,6 +39,7 @@ public sealed record SprintDetailsDto : IMapFrom<Iteration>
     /// </summary>
     public LocalDate End { get; set; }
 
+    /// <summary>The team or team of teams the sprint belongs to.</summary>
     public required WorkTeamNavigationDto Team { get; set; }
 
     /// <summary>

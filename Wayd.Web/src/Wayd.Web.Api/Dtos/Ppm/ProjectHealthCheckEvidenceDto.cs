@@ -31,12 +31,12 @@ public sealed record ProjectHealthCheckEvidenceDto
     public List<ProjectHealthCheckEvidenceStageDto> Stages { get; init; } = [];
 
     /// <summary>
-    /// The delivery forecast against the project's end, or null when it could not be produced — see
-    /// <see cref="ForecastUnavailableReason"/>.
+    /// The delivery forecast against the project's end, or null when it could not be produced, with
+    /// <c>forecastUnavailableReason</c> saying why.
     /// </summary>
     public WorkItemForecastDto? Forecast { get; init; }
 
-    /// <summary>Why <see cref="Forecast"/> is null; null when there is a forecast.</summary>
+    /// <summary>Why <c>forecast</c> is null; null when there is a forecast.</summary>
     public string? ForecastUnavailableReason { get; init; }
 
     /// <summary>
@@ -49,7 +49,7 @@ public sealed record ProjectHealthCheckEvidenceDto
     public ProjectHealthCheckDetailsDto? LatestHealthCheck { get; init; }
 
     /// <summary>
-    /// The project's activity since <see cref="LatestHealthCheck"/> was reported, newest first: schedule,
+    /// The project's activity since <c>latestHealthCheck</c> was reported, newest first: schedule,
     /// status, role and detail changes. Tasks and stages are not included. For a project never checked, the
     /// most recent entries.
     /// </summary>

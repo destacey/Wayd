@@ -651,9 +651,8 @@ public class ProjectServiceTests : CommonResponseOptions
         var result = FlattenIterationNode(root!, iterationTeamMappings);
 
         // Assert
-        result.Should().HaveCount(14); // Same count as the old FlattenHierarchy test
+        result.Should().HaveCount(14);
 
-        // Verify specific iterations exist
         var iterationNoDates = result.Single(i => i.Id == 421);
         iterationNoDates.StartDate.Should().BeNull();
         iterationNoDates.EndDate.Should().BeNull();
@@ -664,7 +663,6 @@ public class ProjectServiceTests : CommonResponseOptions
         iterationWithDates.EndDate.Should().Be(new DateTime(2022, 10, 9, 0, 0, 0, DateTimeKind.Utc));
         iterationWithDates.Name.Should().Be("22.3.7");
 
-        // Verify team ID inheritance
         var teamWayd = result.Single(i => i.Id == 422);
         teamWayd.TeamId.Should().Be(teamId);
 
@@ -674,8 +672,7 @@ public class ProjectServiceTests : CommonResponseOptions
     }
 
     /// <summary>
-    /// Helper method that mimics the private FlattenAndSetTeamIds logic for testing purposes.
-    /// This uses the same algorithm as the actual implementation.
+    /// A copy of ProjectService's private FlattenAndSetTeamIds; keep the two in step.
     /// </summary>
     private static List<IterationDto> FlattenIterationNode(IterationNodeResponse root, Dictionary<Guid, Guid> iterationTeamMapping)
     {

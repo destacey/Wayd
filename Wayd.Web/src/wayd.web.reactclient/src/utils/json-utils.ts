@@ -22,7 +22,7 @@ export const downloadJson = (jsonContent: string, filename: string): void => {
 }
 
 /**
- * Downloads a JSON string as a file with a current date timestamp suffix: `${baseFilename}-${YYYY-MM-DD}.json`.
+ * Downloads a JSON string as `{baseFilename}-YYYY-MM-DD.json`, dated today.
  */
 export const downloadJsonWithTimestamp = (
   jsonContent: string,

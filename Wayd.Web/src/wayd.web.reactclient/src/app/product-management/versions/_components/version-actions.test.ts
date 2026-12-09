@@ -136,8 +136,8 @@ describe('versionActionAvailability', () => {
   })
 
   it('offers correcting dates on a released version, which every other action refuses', () => {
-    // Arrange / Act -- a typo outlives the lifecycle, and the alternative was to withdraw the
-    // version and version it again, writing two status changes that never happened.
+    // Arrange / Act -- a typo outlives the lifecycle, and fixing it must not record status changes
+    // that never happened.
     const available = versionActionAvailability(released())
 
     // Assert
@@ -175,7 +175,7 @@ describe('versionActionAvailability', () => {
 
   it('offers correcting dates on a planned version with nothing recorded', () => {
     // Arrange / Act — setting a target date is a correction rather than a lifecycle move, so there
-    // is nothing to refuse. Requiring an existing date left no way to record one at all.
+    // is nothing to refuse. Requiring an existing date would leave no way to record one at all.
     const available = versionActionAvailability(planned())
 
     // Assert

@@ -8,6 +8,9 @@ public sealed record CreateProjectLifecycleCommand(
     List<CreateProjectLifecycleCommand.StageInput>? Stages)
     : ICommand<Guid>
 {
+    /// <summary>One stage to create on the new lifecycle; stages are ordered as listed, starting at 1.</summary>
+    /// <param name="Name">The stage's name, such as "Planning" or "Execution". Required; at most 32 characters.</param>
+    /// <param name="Description">The stage's purpose and expected activities. Required; at most 1024 characters.</param>
     public sealed record StageInput(string Name, string Description);
 }
 

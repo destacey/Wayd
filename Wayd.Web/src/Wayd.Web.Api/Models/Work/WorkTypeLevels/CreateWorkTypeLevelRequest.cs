@@ -2,9 +2,10 @@
 
 namespace Wayd.Web.Api.Models.Work.WorkTypeLevels;
 
+/// <summary>Adds a work type level to the bottom of the Portfolio tier, the only tier that takes new levels.</summary>
 public sealed record CreateWorkTypeLevelRequest
 {
-    /// <summary>The name of the work type level.  The name cannot be changed.</summary>
+    /// <summary>The name of the work type level, unique among levels.</summary>
     public string Name { get; set; } = default!;
 
     /// <summary>The description of the work type level.</summary>

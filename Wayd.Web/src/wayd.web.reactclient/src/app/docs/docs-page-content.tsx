@@ -14,7 +14,6 @@ function DocsLink({
 }: React.AnchorHTMLAttributes<HTMLAnchorElement>) {
   if (!href) return <a {...props}>{children}</a>
 
-  // External links — open in new tab
   if (href.startsWith('http://') || href.startsWith('https://')) {
     return (
       <a href={href} target="_blank" rel="noopener noreferrer" {...props}>
@@ -23,7 +22,7 @@ function DocsLink({
     )
   }
 
-  // Internal links (absolute paths from remark plugin, or anchors)
+  // Absolute paths written by the remark plugin, or anchors.
   return (
     <Link href={href} {...props}>
       {children}
@@ -31,7 +30,6 @@ function DocsLink({
   )
 }
 
-// Custom components for MDX rendering
 const mdxComponents = {
   a: DocsLink,
   pre: ({ children, ...props }: React.HTMLAttributes<HTMLPreElement>) => {

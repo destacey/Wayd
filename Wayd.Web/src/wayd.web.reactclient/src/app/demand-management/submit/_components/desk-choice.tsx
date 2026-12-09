@@ -17,7 +17,7 @@ export interface DeskChoiceProps {
 /**
  * The first question when more than one desk takes requests. Each desk is offered in its own
  * requester-facing words, and says who reviews it, so the requester knows exactly where the request is
- * going. There is no "not sure" choice in v1: every request is on a desk from the moment it exists.
+ * going. There is no "not sure" choice: every request is on a desk from the moment it exists.
  */
 const DeskChoice: FC<DeskChoiceProps> = ({ desks, onPick }) => (
   <Flex vertical gap={12} className={styles.chooser}>

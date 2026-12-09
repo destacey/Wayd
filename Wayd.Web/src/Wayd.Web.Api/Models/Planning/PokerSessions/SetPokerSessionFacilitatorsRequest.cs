@@ -2,6 +2,9 @@ using Wayd.Planning.Application.PokerSessions.Commands;
 
 namespace Wayd.Web.Api.Models.Planning.PokerSessions;
 
+/// <summary>
+/// The complete list of a poker session's facilitators; it replaces the current list.
+/// </summary>
 public sealed class SetPokerSessionFacilitatorsRequest
 {
     /// <summary>

@@ -121,9 +121,9 @@ const OwnerLink = ({ owner }: { owner: ProjectDeliverableDto['owner'] }) =>
  * full in a side panel (a drawer on narrow screens).
  *
  * The grid's order is the deliverables' order, so dragging a row reorders
- * them. Progress is derived from the plan tasks linked to each one. Descoped deliverables are hidden until asked for, since they no longer
- * count toward the project being done; reordering the rest leaves them where
- * they were.
+ * them. Progress is derived from the plan tasks linked to each one. Descoped
+ * deliverables are hidden until asked for, since they no longer count toward
+ * the project being done; reordering the rest leaves them where they were.
  */
 const ProjectDeliverables = ({
   project,

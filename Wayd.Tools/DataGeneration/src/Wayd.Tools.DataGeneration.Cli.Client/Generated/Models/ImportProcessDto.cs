@@ -8,7 +8,7 @@ using System;
 namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 {
     /// <summary>
-    /// One import run, as the person who submitted it sees it.
+    /// One import run: its status, row counts, and whether the caller may act on it.
     /// </summary>
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
     public partial class ImportProcessDto : IParsable

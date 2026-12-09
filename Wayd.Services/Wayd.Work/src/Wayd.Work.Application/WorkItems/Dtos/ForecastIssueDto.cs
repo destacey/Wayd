@@ -2,8 +2,10 @@
 
 namespace Wayd.Work.Application.WorkItems.Dtos;
 
+/// <summary>A work item the forecast could not forecast, and why.</summary>
 public sealed record ForecastIssueDto
 {
+    /// <summary>The work item that could not be forecast.</summary>
     public required ForecastWorkItemDto WorkItem { get; init; }
 
     /// <summary>

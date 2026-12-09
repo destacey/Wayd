@@ -237,9 +237,8 @@ public class OrgGeneratorTests
     public void Generate_NoStaffingRowIsEmittedTwice()
     {
         // Arrange
-        // The same person, team and role stated twice is the same fact twice. The import rejects it — each
-        // row's import id must be unique within a file — and before that check existed it silently
-        // collapsed the pair, so the seeded data quietly lost a row instead of failing.
+        // The same person, team and role stated twice is the same fact twice, and the import rejects it:
+        // each row's import id must be unique within a file.
         var org = Generate();
 
         // Act
@@ -337,10 +336,9 @@ public class OrgGeneratorTests
     [Fact]
     public void Generate_AnchorsDatesOnAsOfRatherThanTheRealToday()
     {
-        // Arrange — the bug this replaced: dates were measured back from Bogus's own DateTime.Now, so a
-        // pinned seed still produced a different dataset tomorrow while the tool claimed otherwise. A test
-        // cannot stage two different days in one process, so it pins asOf far enough into the past that
-        // anything still reading the real clock lands outside the window and is caught.
+        // Arrange — a date read from the real clock (Bogus's own DateTime.Now) would make a pinned seed
+        // generate a different dataset tomorrow. A test cannot stage two days in one process, so it pins asOf
+        // far enough into the past that anything reading the real clock lands outside the window.
         var asOf = new DateOnly(2020, 6, 15);
         var context = new GenerationContext { AsOf = asOf, Seed = 42 };
 
@@ -492,7 +490,7 @@ public class OrgGeneratorTests
     [Fact]
     public void Generate_OnAuto_MatchesTheSizeDerivedShape()
     {
-        // Arrange — Auto is what a run did before the switches existed, and a pinned seed depends on it
+        // Arrange — leaving the switches unset must mean Auto, or a pinned seed stops reproducing its data
         var options = new OrgOptions { ValueStreams = 3, Teams = 20 };
         var explicitAuto = new OrgOptions { ValueStreams = 3, Teams = 20, ValueStreamTier = StructureMode.Auto, ArtTier = StructureMode.Auto };
 
@@ -552,7 +550,7 @@ public class OrgGeneratorTests
     [Fact]
     public void Generate_ReachesDeliveryTeamsAndManagers()
     {
-        // Arrange — the flat fraction this replaced could only touch non-delivery individual contributors
+        // Arrange — attrition reaches every kind of position, not only non-delivery individual contributors
         var org = Generate(new OrgOptions { ValueStreams = 3, Teams = 20, AttritionRate = 0.2 });
         var leavers = org.Employees.Where(e => !e.IsActive).ToList();
         var managers = org.Employees.Where(e => e.ManagerNumber != null).Select(e => e.ManagerNumber).ToHashSet();

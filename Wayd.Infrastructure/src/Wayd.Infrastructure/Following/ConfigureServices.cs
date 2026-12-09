@@ -21,9 +21,9 @@ internal static class ConfigureServices
     /// </summary>
     /// <remarks>
     /// Owner types and read rules are registered together, one line each, so a module joining is visible in
-    /// one place. Read rules are registered by hand rather than by the marker scan, which binds one
-    /// implementation per interface and would collapse them to one. <c>FollowRegistrationTests</c> pins
-    /// that every owner type registered here has exactly one read rule.
+    /// one place. Read rules are registered by hand rather than by the marker scan, which binds each class
+    /// to its first interface only. <c>FollowRegistrationTests</c> pins that every owner type registered
+    /// here has exactly one read rule.
     /// </remarks>
     internal static IServiceCollection AddFollowing(this IServiceCollection services)
     {

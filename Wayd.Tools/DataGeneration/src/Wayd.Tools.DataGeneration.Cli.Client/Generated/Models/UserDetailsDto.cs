@@ -7,12 +7,13 @@ using System.IO;
 using System;
 namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 {
+    /// <summary>
+    /// A user account&apos;s details: profile, sign-in provider, staged migrations, linked employee and roles. Returned by theuser endpoints.
+    /// </summary>
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
-    #pragma warning disable CS1591
     public partial class UserDetailsDto : IParsable
-    #pragma warning restore CS1591
     {
-        /// <summary>The email property</summary>
+        /// <summary>The user&apos;s email address.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? Email { get; set; }
@@ -20,7 +21,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 #else
         public string Email { get; set; }
 #endif
-        /// <summary>The employee property</summary>
+        /// <summary>The employee record linked to the user; null when none is linked.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public global::Wayd.Tools.DataGeneration.Cli.Client.Models.NavigationDto? Employee { get; set; }
@@ -28,7 +29,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 #else
         public global::Wayd.Tools.DataGeneration.Cli.Client.Models.NavigationDto Employee { get; set; }
 #endif
-        /// <summary>The firstName property</summary>
+        /// <summary>The user&apos;s first name.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? FirstName { get; set; }
@@ -38,7 +39,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 #endif
         /// <summary>Whether the user has an identity they can sign in with. False for an admin-createdEntra user who has not yet signed in.</summary>
         public bool? HasActiveIdentity { get; set; }
-        /// <summary>The id property</summary>
+        /// <summary>The user&apos;s id.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? Id { get; set; }
@@ -46,11 +47,11 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 #else
         public string Id { get; set; }
 #endif
-        /// <summary>The isActive property</summary>
+        /// <summary>Whether the account is active; an inactive user cannot sign in.</summary>
         public bool? IsActive { get; set; }
-        /// <summary>The lastActivityAt property</summary>
+        /// <summary>When the user was last seen making a request, recorded at most every 30 minutes; null if never seen.</summary>
         public DateTimeOffset? LastActivityAt { get; set; }
-        /// <summary>The lastName property</summary>
+        /// <summary>The user&apos;s last name.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? LastName { get; set; }
@@ -58,9 +59,9 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 #else
         public string LastName { get; set; }
 #endif
-        /// <summary>The lockoutEnd property</summary>
+        /// <summary>When the account&apos;s lockout ends; null or a past instant when the account is not locked out.</summary>
         public DateTimeOffset? LockoutEnd { get; set; }
-        /// <summary>The loginProvider property</summary>
+        /// <summary>How the user signs in: Wayd for a local account, otherwise the name of the identity provider they sign inthrough.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? LoginProvider { get; set; }
@@ -92,7 +93,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 #endif
         /// <summary>When the tenant link was staged.</summary>
         public DateTimeOffset? PendingMigrationTenantStagedAt { get; set; }
-        /// <summary>The phoneNumber property</summary>
+        /// <summary>The user&apos;s phone number; null when none is recorded.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? PhoneNumber { get; set; }
@@ -100,7 +101,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 #else
         public string PhoneNumber { get; set; }
 #endif
-        /// <summary>The roles property</summary>
+        /// <summary>The roles assigned to the user.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public List<global::Wayd.Tools.DataGeneration.Cli.Client.Models.RoleListDto>? Roles { get; set; }
@@ -108,7 +109,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 #else
         public List<global::Wayd.Tools.DataGeneration.Cli.Client.Models.RoleListDto> Roles { get; set; }
 #endif
-        /// <summary>The userName property</summary>
+        /// <summary>The user&apos;s user name, used to sign in to a local account.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? UserName { get; set; }

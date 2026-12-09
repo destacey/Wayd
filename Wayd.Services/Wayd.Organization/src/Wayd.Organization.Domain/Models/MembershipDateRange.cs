@@ -18,21 +18,13 @@ public sealed class MembershipDateRange : ValueObject, IDateRange<LocalDate, Loc
         }
     }
 
-    /// <summary>Gets the start.</summary>
-    /// <value>The start.</value>
+    /// <summary>The first day of the membership.</summary>
     public LocalDate Start { get; private set; }
 
-    /// <summary>Gets the end.</summary>
-    /// <value>The end.</value>
+    /// <summary>The last day of the membership, inclusive; null when it has no planned end.</summary>
     public LocalDate? End { get; private set; }
 
-    /// <summary>Gets the days.</summary>
-    /// <value>The days.</value>
-    //public int Days => Period.DaysBetween(Start, End) + 1;
-
-    /// <summary>Includeses the specified value.</summary>
-    /// <param name="value">The value.</param>
-    /// <returns></returns>
+    /// <summary>Whether <paramref name="value"/> falls within the range, both ends inclusive.</summary>
     public bool Includes(LocalDate value)
     {
         return End is null
@@ -40,9 +32,10 @@ public sealed class MembershipDateRange : ValueObject, IDateRange<LocalDate, Loc
             : (Start <= value) && (value <= End);
     }
 
-    /// <summary>Includes the specified range.</summary>
-    /// <param name="range">The range.</param>
-    /// <returns></returns>
+    /// <summary>
+    /// Whether <paramref name="range"/> lies wholly within this one. An open-ended range is within only another
+    /// open-ended range.
+    /// </summary>
     public bool Includes(MembershipDateRange range)
     {
         if (End is null)
@@ -59,9 +52,7 @@ public sealed class MembershipDateRange : ValueObject, IDateRange<LocalDate, Loc
         }
     }
 
-    /// <summary>Overlapses the specified range.</summary>
-    /// <param name="range">The range.</param>
-    /// <returns></returns>
+    /// <summary>Whether the two ranges share at least one day.</summary>
     public bool Overlaps(MembershipDateRange range)
     {
         if (Includes(range) || range.Includes(this))
@@ -106,8 +97,7 @@ public sealed class MembershipDateRange : ValueObject, IDateRange<LocalDate, Loc
         return end.HasValue && end < start ? null : new MembershipDateRange(start, end);
     }
 
-    /// <summary>Gets the equality components.</summary>
-    /// <returns></returns>
+    /// <summary>Two ranges are equal when their start and end are.</summary>
     protected override IEnumerable<IComparable?> GetEqualityComponents()
     {
         yield return Start;

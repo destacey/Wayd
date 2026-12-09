@@ -21,8 +21,8 @@ import {
  * Which child collection the overview is reporting on.
  *
  * A tab per collection because the three have *different* status vocabularies
- * — a project is Approved(5) where an initiative is Approved(2), and a program
- * has no Approved at all. One shared filter above all three could only ever be
+ * — an initiative can be On Hold where a project cannot, and a program is never
+ * Approved. One shared filter above all three could only ever be
  * right for one of them, so each keeps its own inside its own tab.
  */
 export enum OverviewTab {

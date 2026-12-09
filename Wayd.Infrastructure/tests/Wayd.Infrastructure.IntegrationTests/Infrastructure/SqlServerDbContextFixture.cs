@@ -6,9 +6,8 @@ namespace Wayd.Infrastructure.IntegrationTests.Infrastructure;
 
 /// <summary>
 /// Creates a SQL Server database of its own (see <see cref="SqlServerTestDatabase"/>), applies the real migrations, and hands out
-/// <see cref="WaydDbContext"/> instances pointed at it. Refresh-token sessions depend on
-/// behaviour an in-memory provider does not have — the filtered unique index, NodaTime
-/// <c>Instant</c> mapping, and cascade delete from Users — so they are tested here.
+/// <see cref="WaydDbContext"/> instances pointed at it, for behaviour an in-memory provider does not have:
+/// translation, indexes, cascades, row versions and provider type mappings.
 /// </summary>
 /// <remarks>Requires Docker on the machine running the tests.</remarks>
 public sealed class SqlServerDbContextFixture : IAsyncLifetime

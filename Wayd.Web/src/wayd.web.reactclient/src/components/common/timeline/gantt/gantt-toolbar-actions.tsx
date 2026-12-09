@@ -1,9 +1,7 @@
 'use client'
 
-// gantt-toolbar-actions.tsx — the show/hide + zoom controls every Gantt pane
-// puts in its grid's actionsSlot. Shared so the roadmap and the project plan
-// present the same affordances (and the same icons/labels) rather than each
-// hand-rolling the button row.
+// The show/hide + zoom controls every Gantt pane puts in its grid's
+// actionsSlot, so every Gantt presents the same buttons, icons and labels.
 
 import {
   BarChartOutlined,

@@ -4,6 +4,11 @@ using Wayd.Planning.Domain.Models.Roadmaps;
 
 namespace Wayd.Planning.Application.Roadmaps.Dtos;
 
+/// <summary>
+/// An item on a roadmap in a list or tree of items. The <c>$type</c> discriminator says which kind it is:
+/// <c>activity</c>, <c>milestone</c> or <c>timebox</c>, each adding its own dates; <c>roadmap-item</c> for an item of no
+/// known kind.
+/// </summary>
 [JsonDerivedType(typeof(RoadmapItemListDto), typeDiscriminator: "roadmap-item")]
 [JsonDerivedType(typeof(RoadmapActivityListDto), typeDiscriminator: "activity")]
 [JsonDerivedType(typeof(RoadmapMilestoneListDto), typeDiscriminator: "milestone")]

@@ -220,8 +220,7 @@ const INTERACTIVE_SELECTOR =
  * it: the actions dropdown would open the panel behind itself, and a link cell
  * would both navigate and activate.
  *
- * The search is bounded by `currentTarget` so content outside the row never
- * counts.
+ * The search is bounded by `row` so content outside the row never counts.
  */
 const isInteractiveTarget = (
   target: EventTarget | null,
@@ -283,8 +282,8 @@ export interface FlatGridRowProps<T extends RowData>
   /** Display index within the rendered row list (drives zebra striping). */
   index: number
   classes: GridRowClasses
-  /** Column ids whose cells right-align (numeric columns); resolved once at
-   *  the grid level — see the grid's numericColumnIds. */
+  /** Column ids whose cells right-align (numeric columns), resolved once by
+   *  the grid. */
   numericColumnIds?: ReadonlySet<string>
 }
 
@@ -295,14 +294,12 @@ const cellStyle = (pinned: {
 /**
  * The FLAT form of the row-renderer seam: a plain `<tr>` of the row's visible
  * cells plus the trailing filler cell that keeps the zebra/hover band
- * edge-to-edge. Tree mode supplies its own form (sortable-row wrapper +
- * indent/caret + editable-cell attributes) behind the same seam — do not
- * thread `if (isTree)` through this one.
+ * edge-to-edge. Tree mode supplies its own form ({@link TreeGridRow}) behind
+ * the same seam — do not thread `if (isTree)` through this one.
  *
- * Safe to memoize: v9 hands back a new `table` reference on every state
- * change (and new row objects for rows that actually changed), so compiler
- * memoization invalidates correctly. Under v8 these were long-lived mutating
- * objects, which is why this tree used to be opted out with `'use no memo'`.
+ * Safe to memoize: TanStack Table v9 hands back a new `table` reference on
+ * every state change (and new row objects for rows that changed), so compiler
+ * memoization invalidates correctly.
  */
 export function FlatGridRow<T extends RowData>({
   row,
@@ -417,7 +414,6 @@ export interface SortableFlatGridRowProps<
  * for flat row-reorder DnD. Rendered (with dragging possibly disabled) for
  * every row whenever the grid has `onRowReorder`, so drag-handle cells can
  * always reach the `useGridDragHandle` context.
- *
  */
 export function SortableFlatGridRow<T extends RowData>({
   row,
@@ -486,9 +482,9 @@ export interface TreeGridRowProps<T extends RowData>
   /** The row's data id (not TanStack's row.id). */
   nodeId: string
   /**
-   * Whether the row is expanded. Passed in rather than read off `row`: the
+   * Whether the row is expanded. Pass it in; do not read it off `row`: the
    * compiled component can reuse its output while `row` is the same object,
-   * and a collapse read inside it was seen to leave `aria-expanded` stale.
+   * which leaves `aria-expanded` stale after a collapse.
    */
   isExpanded: boolean
   /** Whether this row is currently being dragged. */
@@ -578,7 +574,8 @@ export interface GroupGridRowProps<
   colSpan: number
   /** The heading content; the default is the value and a row count. */
   header?: React.ReactNode
-  /** Whether the group is expanded; see `TreeGridRowProps.isExpanded`. */
+  /** Whether the group is expanded. Passed in, not read off `row`, so the
+   *  compiled component cannot reuse a stale `aria-expanded`. */
   isExpanded: boolean
 }
 

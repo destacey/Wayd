@@ -18,12 +18,11 @@ using Wayd.Tests.Shared.Infrastructure;
 namespace Wayd.Common.Application.Tests.Infrastructure;
 
 /// <summary>
-/// A test double for IWaydDbContext that provides in-memory collections for all DbSets.
-/// This eliminates the need for complex Moq setups in tests and is reusable across all Common domain tests.
+/// An in-memory <see cref="IWaydDbContext"/>, and the other Common context views it implements, for Common's handler
+/// tests. Each set reads a list the test fills through the <c>Add*</c> helpers.
 /// </summary>
 public class FakeWaydDbContext : IWaydDbContext, IStatusWorkflowDbContext, INotificationsDbContext, IDiscussionsDbContext, IActivityLogDbContext, IFeatureManagementDbContext, IDisposable
 {
-    // Common domain entities
     private readonly List<Employee> _employees = [];
     private readonly List<ExternalEmployeeBlacklistItem> _externalEmployeeBlacklistItems = [];
     private readonly List<ExternalIdentityMapping> _externalIdentityMappings = [];
@@ -54,7 +53,6 @@ public class FakeWaydDbContext : IWaydDbContext, IStatusWorkflowDbContext, INoti
     private readonly List<DiscussionMessage> _discussionMessages = [];
     private readonly List<DiscussionSettings> _discussionSettings = [];
 
-    // DbSet properties
     public DbSet<Employee> Employees => _employees.AsDbSet();
     public DbSet<ExternalEmployeeBlacklistItem> ExternalEmployeeBlacklistItems => _externalEmployeeBlacklistItems.AsDbSet();
     public DbSet<ExternalIdentityMapping> ExternalIdentityMappings => _externalIdentityMappings.AsDbSet();
@@ -81,14 +79,13 @@ public class FakeWaydDbContext : IWaydDbContext, IStatusWorkflowDbContext, INoti
     public DbSet<DiscussionMessage> DiscussionMessages => _discussionMessages.AsDbSet();
     public DbSet<DiscussionSettings> DiscussionSettings => _discussionSettings.AsDbSet();
 
-    // ChangeTracker - we can't create a real one, so we return null and the handler uses defensive coding (_dbContext.ChangeTracker?.Clear())
+    // A real ChangeTracker cannot be built without a context, so this is null; handlers clear it with `ChangeTracker?.Clear()`.
     public ChangeTracker ChangeTracker => null!;
 
     public DatabaseFacade Database => throw new NotImplementedException("Database operations are not supported in FakeWaydDbContext. Use integration tests with a real DbContext for database-specific functionality.");
 
     /// <summary>
-    /// Gets the number of times SaveChangesAsync has been called.
-    /// Useful for asserting that the handler saved changes at the expected times.
+    /// The number of times <see cref="SaveChangesAsync"/> has been called, including saves that threw.
     /// </summary>
     public int SaveChangesCallCount { get; private set; }
 
@@ -108,15 +105,12 @@ public class FakeWaydDbContext : IWaydDbContext, IStatusWorkflowDbContext, INoti
             throw failure;
         }
 
-        // Return the total number of entities as a simple success indicator
         var count = _employees.Count + _externalEmployeeBlacklistItems.Count + _externalIdentityMappings.Count + _personalAccessTokens.Count;
         return Task.FromResult(count);
     }
 
     public EntityEntry<TEntity> Entry<TEntity>(TEntity entity) where TEntity : class
     {
-        // For unit tests, entity tracking is typically not needed
-        // If you need this for specific tests, consider using integration tests with a real DbContext
         throw new NotImplementedException("Entry tracking is not needed for unit tests. If you need this, consider using integration tests with a real DbContext.");
     }
 
@@ -127,7 +121,7 @@ public class FakeWaydDbContext : IWaydDbContext, IStatusWorkflowDbContext, INoti
 
     #region Helper Methods for Test Setup
 
-    // Note for anyone writing workflow tests: a workflow added here carries its statuses in memory, so
+    // A workflow added here carries its statuses in memory, so
     // `.Include(w => w.Statuses)` is a no-op and a handler that omits it still passes. Only an
     // integration test against a real context can catch that.
     public void AddStatusWorkflow(StatusWorkflow workflow) => _statusWorkflows.Add(workflow);
@@ -168,7 +162,6 @@ public class FakeWaydDbContext : IWaydDbContext, IStatusWorkflowDbContext, INoti
 
     public void Dispose()
     {
-        // Nothing to dispose for in-memory collections
         GC.SuppressFinalize(this);
     }
 }

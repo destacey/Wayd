@@ -4,7 +4,7 @@ using Wayd.Common.Application.Persistence;
 namespace Wayd.Common.Application.Identity.PersonalAccessTokens.Queries;
 
 /// <summary>
-/// Query to get all personal access tokens for the current user.
+/// Every personal access token the current user owns, active or not.
 /// </summary>
 public sealed record GetMyPersonalAccessTokensQuery : IQuery<Result<List<PersonalAccessTokenDto>>>;
 

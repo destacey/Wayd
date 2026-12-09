@@ -119,7 +119,6 @@ export const PlanningIntervalTeamSprintMappings = ({
 
   const isLoading = teamsLoading || sprintsLoading
 
-  // Build sprint lookup by team and iteration
   const sprintsByTeamAndIteration = (() => {
     if (!iterationSprintsData) return new Map<string, PlanningSprintListDto>()
 
@@ -135,7 +134,6 @@ export const PlanningIntervalTeamSprintMappings = ({
     return lookup
   })()
 
-  // Build table data with team rows, filtered to only Teams (not Team of Teams), sorted alphabetically
   const tableData: TeamRowData[] = (() => {
     if (!teamsData || !iterationSprintsData) return []
 
@@ -164,7 +162,6 @@ export const PlanningIntervalTeamSprintMappings = ({
       })
   })()
 
-  // Build table columns dynamically based on iterations
   const columns: ColumnsType<TeamRowData> = (() => {
     const cols: ColumnsType<TeamRowData> = [
       {

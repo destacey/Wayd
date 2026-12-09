@@ -144,14 +144,12 @@ const GlobalSearchModal: FC<GlobalSearchModalProps> = memo(
       }
     }, [scope])
 
-    // Active data based on scope
     const data = scope === 'app' ? appData : docsData
     const isFetching = scope === 'app' ? appFetching : docsFetching
     // A failed search keeps the last search's results as data, which belong to another term.
     const searchFailed =
       scope === 'app' && loadFailed({ error: appError }) && searchTerm.length >= 2
 
-    // Debounced search
     useEffect(() => {
       if (!searchTerm || searchTerm.length < 2) return
 
@@ -169,15 +167,13 @@ const GlobalSearchModal: FC<GlobalSearchModalProps> = memo(
       return () => clearTimeout(debounceTimerRef.current)
     }, [searchTerm, maxResults, scope, triggerSearch, docsIndex])
 
-    // Reset state when opening
     useEffect(() => {
       if (open) {
-        // If opened via keyboard shortcut, use the requested scope
+        // A keyboard shortcut may ask for a scope; otherwise the last one used stays.
         const requested = consumeRequestedScope?.()
         if (requested) {
           setScope(requested)
         }
-        // Otherwise keep the current scope (remembers last selection)
         setSearchTerm('')
         setActiveTab('all')
         setActiveIndex(-1)
@@ -185,11 +181,9 @@ const GlobalSearchModal: FC<GlobalSearchModalProps> = memo(
       }
     }, [open, consumeRequestedScope])
 
-    // Reset results when scope changes
     useEffect(() => {
       setActiveTab('all')
       setActiveIndex(-1)
-      // Re-trigger search if there's a term
       if (searchTerm.length >= 2) {
         if (scope === 'app') {
           triggerSearch({
@@ -202,7 +196,6 @@ const GlobalSearchModal: FC<GlobalSearchModalProps> = memo(
       }
     }, [scope]) // eslint-disable-line react-hooks/exhaustive-deps
 
-    // Compute visible items based on active tab
     const visibleItems = (() => {
       if (!data?.categories) return []
 
@@ -221,7 +214,6 @@ const GlobalSearchModal: FC<GlobalSearchModalProps> = memo(
       )
     })()
 
-    // Reset active index when search term or tab changes
     useEffect(() => {
       setActiveIndex(-1)
     }, [searchTerm, activeTab])
@@ -241,7 +233,6 @@ const GlobalSearchModal: FC<GlobalSearchModalProps> = memo(
       onClose()
     }
 
-    // Keyboard navigation
     const handleKeyDown = (e: React.KeyboardEvent) => {
       // Scope switching: Ctrl+D for docs, Ctrl+K for app (chord shortcut)
       if ((e.metaKey || e.ctrlKey) && e.key === 'd') {
@@ -276,7 +267,6 @@ const GlobalSearchModal: FC<GlobalSearchModalProps> = memo(
       }
     }
 
-    // Build tab items
     const tabItems = (() => {
       const categories = data?.categories ?? []
       const tabs = [
@@ -294,7 +284,6 @@ const GlobalSearchModal: FC<GlobalSearchModalProps> = memo(
       return tabs
     })()
 
-    // Group items by category for "All" tab
     const groupedResults =
       !data?.categories || activeTab !== 'all'
         ? null

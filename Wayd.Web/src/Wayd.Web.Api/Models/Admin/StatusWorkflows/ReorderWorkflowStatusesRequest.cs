@@ -2,6 +2,7 @@
 
 namespace Wayd.Web.Api.Models.Admin.StatusWorkflows;
 
+/// <summary>Sets the order of a status workflow's statuses; system, synced and archived workflows cannot be changed.</summary>
 public sealed record ReorderWorkflowStatusesRequest
 {
     /// <summary>

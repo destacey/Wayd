@@ -1,14 +1,15 @@
 ﻿namespace Wayd.Web.Api.Models.AppIntegrations.Connections;
 
+/// <summary>Maps Azure DevOps teams on a connection to Wayd teams; <c>connectionId</c> must match the connection id in the route.</summary>
 public sealed record AzdoConnectionTeamMappingsRequest
 {
     /// <summary>
-    /// The unique identifer for the connection.
+    /// The unique identifier of the Azure DevOps connection.
     /// </summary>
     public Guid ConnectionId { get; set; }
 
     /// <summary>
-    /// List of team mappings.
+    /// The Azure DevOps teams and the Wayd team each maps to.
     /// </summary>
     public List<AzdoWorkspaceTeamMappingRequest> TeamMappings { get; set; } = [];
 

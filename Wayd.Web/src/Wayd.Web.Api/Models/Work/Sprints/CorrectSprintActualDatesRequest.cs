@@ -17,6 +17,7 @@ public sealed record CorrectSprintActualDatesRequest
 /// </summary>
 public sealed record SprintActualDatesRequest
 {
+    /// <summary>Id of the sprint to correct; every sprint in the request must belong to the same team.</summary>
     public Guid SprintId { get; set; }
 
     /// <summary>When the team actually started the sprint. Omit to follow the planned start.</summary>

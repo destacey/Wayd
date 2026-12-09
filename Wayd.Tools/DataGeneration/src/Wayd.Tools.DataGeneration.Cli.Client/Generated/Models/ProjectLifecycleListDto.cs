@@ -7,12 +7,13 @@ using System.IO;
 using System;
 namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 {
+    /// <summary>
+    /// A project lifecycle as a row in the lifecycle list.
+    /// </summary>
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
-    #pragma warning disable CS1591
     public partial class ProjectLifecycleListDto : IParsable
-    #pragma warning restore CS1591
     {
-        /// <summary>The description property</summary>
+        /// <summary>The lifecycle&apos;s purpose and recommended use.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? Description { get; set; }
@@ -20,11 +21,11 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 #else
         public string Description { get; set; }
 #endif
-        /// <summary>The id property</summary>
+        /// <summary>The lifecycle&apos;s id.</summary>
         public Guid? Id { get; set; }
-        /// <summary>The key property</summary>
+        /// <summary>The lifecycle&apos;s auto-generated numeric key, an alternate to `id`.</summary>
         public int? Key { get; set; }
-        /// <summary>The name property</summary>
+        /// <summary>The lifecycle&apos;s name, such as &quot;Standard Waterfall&quot;.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? Name { get; set; }
@@ -32,9 +33,9 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 #else
         public string Name { get; set; }
 #endif
-        /// <summary>The stageCount property</summary>
+        /// <summary>How many stages the lifecycle defines.</summary>
         public int? StageCount { get; set; }
-        /// <summary>The state property</summary>
+        /// <summary>The lifecycle&apos;s state: Proposed, Active or Archived. Only an Active lifecycle can be assigned to a project.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public global::Wayd.Tools.DataGeneration.Cli.Client.Models.SimpleNavigationDto? State { get; set; }

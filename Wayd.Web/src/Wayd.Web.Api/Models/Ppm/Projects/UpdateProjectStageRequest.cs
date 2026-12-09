@@ -4,13 +4,25 @@ using TaskStatus = Wayd.ProjectPortfolioManagement.Domain.Enums.TaskStatus;
 
 namespace Wayd.Web.Api.Models.Ppm.Projects;
 
+/// <summary>Replaces a project stage's description, status, planned dates, progress and assignees; every field is overwritten. The stage's name comes from its lifecycle and cannot be changed.</summary>
 public sealed record UpdateProjectStageRequest
 {
+    /// <summary>What the stage covers in this project. Required; at most 1024 characters.</summary>
     public required string Description { get; set; }
+
+    /// <summary>The stage's status, as a task status id: 1 Not Started, 2 In Progress, 3 Completed, 4 Canceled.</summary>
     public int Status { get; set; }
+
+    /// <summary>The stage's planned first day, as a calendar date (yyyy-MM-dd). Set together with <c>plannedEnd</c> or leave both null; the range must cover the stage's dated top-level tasks.</summary>
     public LocalDate? PlannedStart { get; set; }
+
+    /// <summary>The stage's planned last day, as a calendar date (yyyy-MM-dd), on or after <c>plannedStart</c>. Set together with <c>plannedStart</c> or leave both null.</summary>
     public LocalDate? PlannedEnd { get; set; }
+
+    /// <summary>The stage's percent complete, from 0 to 100.</summary>
     public decimal Progress { get; set; }
+
+    /// <summary>Employee ids of the stage's assignees, replacing the current ones; an omitted or empty list removes every assignee, and only an explicit null leaves them unchanged.</summary>
     public List<Guid>? AssigneeIds { get; set; } = [];
 
     public UpdateProjectStageCommand ToCommand(Guid projectId, Guid stageId)

@@ -225,7 +225,7 @@ export const importTemplates = {
             type: 'text',
             required: false,
             description:
-              'When it moved into the status, with its offset. Blank for SubmittedAt; needs SubmittedAt, and a Status the request moves to.',
+              'When it moved into the status, with its offset. Blank for `SubmittedAt`; needs `SubmittedAt`, and a `Status` the request moves to.',
           },
           {
             name: 'StatusReason',
@@ -335,24 +335,32 @@ export const importTemplates = {
             name: 'FirstName',
             type: 'text',
             required: true,
+            description:
+              "The employee's first name. Required; at most 100 characters.",
             maxLength: 100,
           },
           {
             name: 'MiddleName',
             type: 'text',
             required: false,
+            description:
+              "The employee's middle name, if any; at most 100 characters.",
             maxLength: 100,
           },
           {
             name: 'LastName',
             type: 'text',
             required: true,
+            description:
+              "The employee's last name. Required; at most 100 characters.",
             maxLength: 100,
           },
           {
             name: 'Email',
             type: 'text',
             required: true,
+            description:
+              "The employee's primary email address. Required; a valid address of at most 256 characters.",
             maxLength: 256,
           },
           {
@@ -365,18 +373,22 @@ export const importTemplates = {
             name: 'JobTitle',
             type: 'text',
             required: false,
+            description: "The employee's job title; at most 256 characters.",
             maxLength: 256,
           },
           {
             name: 'Department',
             type: 'text',
             required: false,
+            description:
+              'The department the employee belongs to; at most 256 characters.',
             maxLength: 256,
           },
           {
             name: 'OfficeLocation',
             type: 'text',
             required: false,
+            description: 'Where the employee works; at most 256 characters.',
             maxLength: 256,
           },
           {
@@ -772,12 +784,16 @@ export const importTemplates = {
             name: 'Name',
             type: 'text',
             required: true,
+            description:
+              'The objective itself, the commitment the team makes; required, at most 256 characters.',
             maxLength: 256,
           },
           {
             name: 'Description',
             type: 'text',
             required: false,
+            description:
+              'Optional detail about the objective, at most 1024 characters.',
             maxLength: 1024,
           },
           {
@@ -797,12 +813,14 @@ export const importTemplates = {
             name: 'StartDate',
             type: 'date',
             required: false,
-            description: 'Before TargetDate where both are given.',
+            description:
+              'When both dates are given, must be before `TargetDate`.',
           },
           {
             name: 'TargetDate',
             type: 'date',
             required: false,
+            description: 'Optional day the objective is due to be met.',
           },
           {
             name: 'IsStretch',
@@ -815,7 +833,7 @@ export const importTemplates = {
             type: 'timestamp',
             required: false,
             description:
-              'When the objective closed, in UTC. Required when the status is Completed or Canceled, and empty otherwise.',
+              'When the objective closed, in UTC. Required when the status is Completed, Canceled or Missed, and empty otherwise.',
           },
           {
             name: 'Order',
@@ -854,12 +872,16 @@ export const importTemplates = {
             name: 'Name',
             type: 'text',
             required: true,
+            description:
+              "The planning interval's name; required, at most 128 characters.",
             maxLength: 128,
           },
           {
             name: 'Description',
             type: 'text',
             required: false,
+            description:
+              'What the planning interval is for, at most 2048 characters.',
             maxLength: 2048,
           },
           {
@@ -867,14 +889,14 @@ export const importTemplates = {
             type: 'date',
             required: true,
             description:
-              'The dates the interval ran over. Its iterations are generated inside this range.',
+              'The first date the interval ran over. Its iterations are generated between this and `End`.',
           },
           {
             name: 'End',
             type: 'date',
             required: true,
             description:
-              'The last date the interval ran over. On or after Start.',
+              'The last date the interval ran over, on or after `Start`.',
           },
           {
             name: 'IterationWeeks',
@@ -888,7 +910,7 @@ export const importTemplates = {
             type: 'text',
             required: false,
             description:
-              "Prefixes each generated iteration's name, which is otherwise just its sequence number — so iterations from different intervals stay tellable apart.",
+              "Prefixes each generated iteration's name, which is otherwise its sequence number, so iterations from different intervals can be told apart. At most 32 characters.",
             maxLength: 32,
           },
           {
@@ -933,12 +955,16 @@ export const importTemplates = {
             name: 'Summary',
             type: 'text',
             required: true,
+            description:
+              'A short statement of the risk; required, at most 256 characters.',
             maxLength: 256,
           },
           {
             name: 'Description',
             type: 'text',
             required: false,
+            description:
+              'Optional detail about the risk, at most 1024 characters.',
             maxLength: 1024,
           },
           {
@@ -988,11 +1014,14 @@ export const importTemplates = {
             name: 'FollowUpDate',
             type: 'date',
             required: false,
+            description: 'Optional day the risk is next to be reviewed.',
           },
           {
             name: 'Response',
             type: 'text',
             required: false,
+            description:
+              'Optional account of what is being done about the risk, at most 1024 characters.',
             maxLength: 1024,
           },
           {
@@ -1080,12 +1109,16 @@ export const importTemplates = {
             name: 'Name',
             type: 'text',
             required: true,
+            description:
+              "The portfolio's name. Required; at most 128 characters.",
             maxLength: 128,
           },
           {
             name: 'Description',
             type: 'text',
             required: true,
+            description:
+              'What the portfolio is for. Required; at most 1024 characters.',
             maxLength: 1024,
           },
           {
@@ -1100,14 +1133,14 @@ export const importTemplates = {
             type: 'date',
             required: true,
             description:
-              'The date the portfolio was proposed. Required on every row. Nothing stores it yet — a portfolio keeps no creation date beyond the audit stamp, which records when the file was uploaded — but the column is required now so that no file has to change on the day one is kept.',
+              'The date the portfolio was proposed. Required on every row, though not yet stored: a portfolio keeps no creation date beyond the audit stamp, which records when the file was uploaded.',
           },
           {
             name: 'ActivatedOn',
             type: 'date',
             required: false,
             description:
-              'The date the portfolio was activated. Required unless the portfolio is Proposed. There is no closing date here: an import cannot close a portfolio, so the finalize import carries that one.',
+              'The date the portfolio was activated. Required unless the portfolio is Proposed. An import cannot close a portfolio, so the closing date belongs to the finalize import.',
           },
           {
             name: 'Sponsors',
@@ -1156,12 +1189,16 @@ export const importTemplates = {
             name: 'Name',
             type: 'text',
             required: true,
+            description:
+              "The program's name. Required; at most 128 characters.",
             maxLength: 128,
           },
           {
             name: 'Description',
             type: 'text',
             required: true,
+            description:
+              'What the program is for. Required; at most 2048 characters.',
             maxLength: 2048,
           },
           {
@@ -1181,7 +1218,7 @@ export const importTemplates = {
             name: 'Start',
             type: 'date',
             required: false,
-            description: 'The timeline the program plans to run over.',
+            description: 'The first day the program plans to run.',
           },
           {
             name: 'End',
@@ -1195,14 +1232,14 @@ export const importTemplates = {
             type: 'date',
             required: true,
             description:
-              'The date the program was proposed. Required on every row. Nothing stores it yet — a program keeps no transition dates beyond the audit stamp, which records when the file was uploaded — but the column is required now so that no file has to change on the day one is kept.',
+              'The date the program was proposed. Required on every row, though not yet stored: a program keeps no transition dates beyond the audit stamp, which records when the file was uploaded.',
           },
           {
             name: 'ActivatedOn',
             type: 'date',
             required: false,
             description:
-              'The date the program became active. Required once the status is Active or Completed, optional on a canceled program, and rejected on one that never got that far. There is no closing date here: an import cannot complete or cancel a program, so the finalize import carries that one.',
+              'The date the program became active. Required once the status is Active or Completed, optional on a canceled program, and rejected on one that never got that far. An import cannot complete or cancel a program, so the closing date belongs to the finalize import.',
           },
           {
             name: 'StrategicThemes',
@@ -1390,12 +1427,14 @@ export const importTemplates = {
             name: 'Name',
             type: 'text',
             required: true,
+            description: "The task's name. Required; at most 128 characters.",
             maxLength: 128,
           },
           {
             name: 'Description',
             type: 'text',
             required: false,
+            description: 'What the task involves; at most 2048 characters.',
             maxLength: 2048,
           },
           {
@@ -1430,12 +1469,16 @@ export const importTemplates = {
             name: 'Status',
             type: 'text',
             required: true,
+            description:
+              "The task's status (case-insensitive): NotStarted, InProgress, Completed or Canceled; defaults to NotStarted. A milestone cannot be InProgress.",
             values: ['NotStarted', 'InProgress', 'Completed', 'Canceled'],
           },
           {
             name: 'Priority',
             type: 'text',
             required: true,
+            description:
+              "The task's priority (case-insensitive): Low, Medium or High; defaults to Medium.",
             values: ['Low', 'Medium', 'High', 'Critical'],
           },
           {
@@ -1507,12 +1550,16 @@ export const importTemplates = {
             name: 'Name',
             type: 'text',
             required: true,
+            description:
+              "The project's name. Required; at most 128 characters.",
             maxLength: 128,
           },
           {
             name: 'Description',
             type: 'text',
             required: true,
+            description:
+              'A concise summary of what the project delivers. Required; at most 4096 characters.',
             maxLength: 4096,
           },
           {
@@ -1560,19 +1607,23 @@ export const importTemplates = {
             name: 'BusinessCase',
             type: 'text',
             required: false,
+            description:
+              'Why the project should be funded: the problem or opportunity and the strategic rationale; at most 4096 characters.',
             maxLength: 4096,
           },
           {
             name: 'ExpectedBenefits',
             type: 'text',
             required: false,
+            description:
+              'The measurable outcomes expected when the project is delivered; at most 4096 characters.',
             maxLength: 4096,
           },
           {
             name: 'Start',
             type: 'date',
             required: false,
-            description: 'The timeline the project plans to run over.',
+            description: 'The first day the project plans to run.',
           },
           {
             name: 'End',
@@ -1663,12 +1714,16 @@ export const importTemplates = {
             name: 'Name',
             type: 'text',
             required: true,
+            description:
+              "The initiative's name. Required; at most 128 characters.",
             maxLength: 128,
           },
           {
             name: 'Description',
             type: 'text',
             required: true,
+            description:
+              'What the initiative aims to achieve. Required; at most 2048 characters.',
             maxLength: 2048,
           },
           {
@@ -2072,18 +2127,22 @@ export const importTemplates = {
             type: 'text',
             required: false,
             description:
-              "The caller's own key for this row, unique within the file (case-insensitively). Results are reported against it, and child rows name it as their ParentImportId. Leave a cell blank and the row is known by its position instead — but a file with parents should fill it, since a position is a fragile thing to reference. The column itself must be in the file.",
+              "The caller's own key for this row, unique within the file (case-insensitively). Results are reported against it, and child rows name it as their `ParentImportId`. Leave a cell blank and the row is known by its position instead; a file with parents should fill it. The column itself must be in the file.",
           },
           {
             name: 'Name',
             type: 'text',
             required: true,
+            description:
+              'What the product, component or service is called. Required; at most 128 characters.',
             maxLength: 128,
           },
           {
             name: 'Description',
             type: 'text',
             required: false,
+            description:
+              'What the product is and why it exists; at most 1024 characters.',
             maxLength: 1024,
           },
           {
@@ -2160,6 +2219,8 @@ export const importTemplates = {
             name: 'Name',
             type: 'text',
             required: false,
+            description:
+              'An optional human name for the package; at most 128 characters.',
             maxLength: 128,
           },
           {
@@ -2236,13 +2297,15 @@ export const importTemplates = {
             type: 'text',
             required: true,
             description:
-              'The release as the organization announces it — `2026.07`. Free text, never parsed.',
+              'The release as the organization announces it, such as `2026.07`. Free text, never parsed.',
             maxLength: 64,
           },
           {
             name: 'Name',
             type: 'text',
             required: false,
+            description:
+              'An optional human name for the release; at most 128 characters.',
             maxLength: 128,
           },
           {
@@ -2353,6 +2416,8 @@ export const importTemplates = {
             name: 'Name',
             type: 'text',
             required: false,
+            description:
+              'An optional human name for the version; at most 128 characters.',
             maxLength: 128,
           },
           {
@@ -2410,19 +2475,24 @@ export const importTemplates = {
             name: 'Name',
             type: 'text',
             required: true,
+            description:
+              "The theme's name, highlighting its focus or priority. Required; at most 64 characters.",
             maxLength: 64,
           },
           {
             name: 'Description',
             type: 'text',
             required: true,
+            description:
+              'What the theme is and why it matters. Required; at most 1024 characters.',
             maxLength: 1024,
           },
           {
             name: 'State',
             type: 'text',
             required: true,
-            description: "The theme's state.",
+            description:
+              "The theme's state on creation: `Proposed`, `Active` or `Archived`, case-insensitively. Set directly rather than through the activate and archive transitions.",
             values: ['Proposed', 'Active', 'Archived'],
           },
         ],
@@ -2496,7 +2566,7 @@ export const importTemplates = {
             type: 'text',
             required: true,
             description:
-              "The parent's code. Must be a Team of Teams, and cannot equal ChildCode.",
+              "The parent's code. Must be a Team of Teams, and cannot equal `ChildCode`.",
             maxLength: 10,
           },
           {
@@ -2511,7 +2581,7 @@ export const importTemplates = {
             type: 'date',
             required: false,
             description:
-              'When the membership ends. On or after Start; blank for one still in place.',
+              'When the membership ends. On or after `Start`; blank for one still in place.',
           },
         ],
       },
@@ -2535,12 +2605,16 @@ export const importTemplates = {
             name: 'Type',
             type: 'text',
             required: true,
+            description:
+              'Whether the row is a Team or a TeamOfTeams (case-insensitive). Required.',
             values: ['Team', 'TeamOfTeams'],
           },
           {
             name: 'Name',
             type: 'text',
             required: true,
+            description:
+              "The team's name, unique across teams and teams of teams. Required; at most 128 characters.",
             maxLength: 128,
           },
           {
@@ -2555,6 +2629,7 @@ export const importTemplates = {
             name: 'Description',
             type: 'text',
             required: false,
+            description: 'What the team does; at most 1024 characters.',
             maxLength: 1024,
           },
           {

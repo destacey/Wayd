@@ -250,8 +250,8 @@ public class PlanningGeneratorTests
     [Fact]
     public void Generate_ReportsEveryRiskInThePastBySomeoneOnTheTeam()
     {
-        // Arrange — the import refuses a report or a close dated after the moment it runs
-        // — someone who held a position on the team, whether or not they still do
+        // Arrange — the import refuses a report or a close dated after the moment it runs, and the reporter
+        // is someone who held a position on the team, whether or not they still do
         var structure = _default.Org.Structure;
         var teams = structure.ValueStreams.SelectMany(v => v.Arts).SelectMany(a => a.Teams).ToDictionary(t => t.TeamCode);
         string TodaysHolder(string employeeNumber) => structure.Positions![employeeNumber][^1].EmployeeNumber;

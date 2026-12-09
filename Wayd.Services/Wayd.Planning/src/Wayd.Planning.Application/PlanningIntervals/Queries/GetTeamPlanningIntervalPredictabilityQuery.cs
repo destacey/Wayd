@@ -25,7 +25,6 @@ public sealed class GetTeamPlanningIntervalPredictabilityQueryHandler(IPlanningD
 
     public async Task<double?> Handle(GetTeamPlanningIntervalPredictabilityQuery request, CancellationToken cancellationToken)
     {
-        // TODO: filter by team on teams and objectives
         var planningInterval = await _planningDbContext.PlanningIntervals
             .Include(p => p.Teams.Where(t => t.TeamId == request.TeamId && t.Team.Type == TeamType.Team))
             .Include(p => p.Objectives.Where(o => o.TeamId == request.TeamId && o.Type == PlanningIntervalObjectiveType.Team))

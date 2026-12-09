@@ -26,9 +26,9 @@ internal static class ConfigureServices
     /// </summary>
     /// <remarks>
     /// Descriptors and implementations are registered together, one line each, so a module joining is visible in one
-    /// place, as for KPIs. Implementations are registered by hand rather than by the marker scan, which binds one
-    /// implementation per interface and would collapse them to one. An owner type not registered here is refused by
-    /// every link endpoint, and its link events are filed under the link alone.
+    /// place, as for KPIs. Implementations are registered by hand rather than by the marker scan, which binds each
+    /// class to its first interface only. An owner type not registered here is refused by every link endpoint, and
+    /// its link events are filed under the link alone.
     /// </remarks>
     internal static IServiceCollection AddLinks(this IServiceCollection services)
     {

@@ -163,8 +163,8 @@ interface DebouncedTextInputProps {
  *
  * The input is *uncontrolled* (`defaultValue`, not `value`): the DOM owns the
  * text so every keystroke lands regardless of re-renders, and the debounced
- * descriptor echo can't clobber characters mid-typing — the bug a controlled
- * value caused. External resets (Clear / popup edits) are applied by remounting
+ * descriptor echo can't clobber characters mid-typing, as a controlled value
+ * would. External resets (Clear / popup edits) are applied by remounting
  * via `key={value}`, which reseeds `defaultValue`. A ref tracks what we last
  * committed so an external change can be distinguished from our own echo.
  */

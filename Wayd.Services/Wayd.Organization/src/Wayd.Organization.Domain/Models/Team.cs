@@ -11,8 +11,6 @@ namespace Wayd.Organization.Domain.Models;
 /// <summary>
 /// A team is a collection of team members that work together to execute against a prioritized set of goals.
 /// </summary>
-/// <seealso cref="Wayd.Organization.Domain.Models.BaseTeam" />
-/// <seealso cref="Wayd.Common.Domain.Interfaces.Organization.IActivatable{NodaTime.Instant, Wayd.Organization.Domain.Models.TeamDeactivatableArgs}" />"/>
 public sealed class Team : BaseTeam, IActivatable<TeamActivatableArgs, TeamDeactivatableArgs>, IHasTeamIdAndCode
 {
     private readonly List<TeamOperatingModel> _operatingModels = [];
@@ -28,19 +26,15 @@ public sealed class Team : BaseTeam, IActivatable<TeamActivatableArgs, TeamDeact
         ActiveDate = activeDate;
     }
 
-    /// <summary>Gets the operating models for this team.</summary>
+    /// <summary>The team's operating models, one per period; the current one has no end date.</summary>
     public IReadOnlyCollection<TeamOperatingModel> OperatingModels => _operatingModels.AsReadOnly();
 
-    /// <summary>
-    /// The process for activating an organization.
-    /// </summary>
+    /// <summary>Reactivates the team and clears its inactive date. Does nothing to an active team.</summary>
     /// <param name="args">The actor making the change and the timestamp of it.</param>
-    /// <returns>Result that indicates success or a list of errors</returns>
     public Result Activate(TeamActivatableArgs args)
     {
         if (!IsActive)
         {
-            // TODO is there logic that would prevent activation?
             IsActive = true;
             InactiveDate = null;
             var code = Code;
@@ -52,10 +46,9 @@ public sealed class Team : BaseTeam, IActivatable<TeamActivatableArgs, TeamDeact
     }
 
     /// <summary>
-    /// The process for deactivating an organization.
+    /// Deactivates the team as of <c>args.AsOfDate</c>. Fails when it is already inactive, the date is not after its
+    /// active date, or its latest parent membership is open-ended or ends after that date.
     /// </summary>
-    /// <param name="args"></param>
-    /// <returns>Result that indicates success or a list of errors</returns>
     public Result Deactivate(TeamDeactivatableArgs args)
     {
         if (!IsActive)
@@ -87,13 +80,8 @@ public sealed class Team : BaseTeam, IActivatable<TeamActivatableArgs, TeamDeact
         return Result.Success();
     }
 
-    /// <summary>Updates the team's code, name and description.</summary>
-    /// <param name="name">The name.</param>
-    /// <param name="code">The code.</param>
-    /// <param name="description">The description.</param>
+    /// <summary>Updates the team's code, name and description. Raises nothing when none of them changes.</summary>
     /// <param name="actor">Who is making the change, for the domain event this raises.</param>
-    /// <param name="timestamp">The timestamp.</param>
-    /// <returns></returns>
     public Result UpdateDetails(string name, TeamCode code, string? description, EventActor actor, Instant timestamp)
     {
         var before = new TeamDetails(Code, Name, Description);
@@ -209,11 +197,7 @@ public sealed class Team : BaseTeam, IActivatable<TeamActivatableArgs, TeamDeact
     private static TeamOperatingModelSettings SettingsOf(TeamOperatingModel model) =>
         new(model.Methodology, model.SizingMethod, model.TimeZone, model.CommitmentGraceDays, model.WorkingWeek.Days, model.HolidayCalendarId, model.Cadence?.Weeks, model.Cadence?.Anchor);
 
-    /// <summary>Creates the specified team with an initial operating model.</summary>
-    /// <param name="name">The name.</param>
-    /// <param name="code">The code.</param>
-    /// <param name="description">The description.</param>
-    /// <param name="activeDate">The active date.</param>
+    /// <summary>Creates an active team with an initial operating model starting on <paramref name="activeDate"/>.</summary>
     /// <param name="methodology">The initial methodology for the team's operating model.</param>
     /// <param name="sizingMethod">The initial sizing method for the team's operating model.</param>
     /// <param name="timeZone">The IANA id of the initial operating model's time zone.</param>

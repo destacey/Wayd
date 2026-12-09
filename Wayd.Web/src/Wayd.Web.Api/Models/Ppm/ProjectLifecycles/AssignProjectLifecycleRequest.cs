@@ -2,6 +2,7 @@
 
 namespace Wayd.Web.Api.Models.Ppm.ProjectLifecycles;
 
+/// <summary>Assigns an Active lifecycle to a project that has none, creating one project stage for each lifecycle stage, in order.</summary>
 public sealed record AssignProjectLifecycleRequest
 {
     /// <summary>

@@ -1,7 +1,7 @@
 export enum ConnectorType {
   AzureDevOps = 0,
   AzureOpenAI = 1,
-  // 2 was OpenAI — removed before any integration shipped; do not reuse the value
+  // 2 was OpenAI; do not reuse the value
   Entra = 3,
   Workday = 4,
   Teams = 5,

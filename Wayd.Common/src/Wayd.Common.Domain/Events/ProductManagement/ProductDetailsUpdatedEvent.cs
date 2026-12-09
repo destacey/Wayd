@@ -8,14 +8,12 @@ namespace Wayd.Common.Domain.Events.ProductManagement;
 /// A product node's name, description or external identifier changed.
 /// </summary>
 /// <remarks>
-/// One type for all three deliberately. Renaming a product and rewording its description lead to
-/// identical handling everywhere, so splitting them would produce ceremony rather than clarity — the
-/// test for splitting is whether any consumer would react differently, not whether the fields differ.
+/// One type for all three, because no consumer handles a rename differently from a reworded description;
+/// split an event only when some consumer would react differently.
 /// <para>
-/// Scoped rather than generic, which is what separates it from the <c>ProductUpdated</c> the design
-/// warns against: it names which facet changed and carries the new values, instead of telling a
-/// subscriber only to re-read the record. Changes a consumer <em>does</em> react differently to —
-/// reparenting, retyping, a lifecycle move — have their own types.
+/// Scoped rather than a generic "product updated": it names which facet changed and carries the new values,
+/// instead of telling a subscriber only to re-read the record. Changes a consumer <em>does</em> react
+/// differently to — reparenting, retyping, a lifecycle move — have their own types.
 /// </para>
 /// </remarks>
 public sealed record ProductDetailsUpdatedEvent : DomainEvent<ProductDetailsUpdatedEvent>, IDomainEventDescriptor, IProductManagementEvent, ISimpleProduct

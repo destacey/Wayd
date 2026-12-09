@@ -1,10 +1,10 @@
 ﻿namespace Wayd.Common.Domain.Models;
 
 /// <summary>
-/// Represents the registration of an external id with the internal object's id and state.
+/// Pairs an external system's id for a record with the internal record's id and state.
 /// </summary>
-/// <typeparam name="TE">Type of the ExternalId</typeparam>
-/// <typeparam name="TI">Type of the InternalId</typeparam>
-/// <param name="ExternalId"></param>
-/// <param name="IntegrationState"></param>
+/// <typeparam name="TE">The type of the external id.</typeparam>
+/// <typeparam name="TI">The type of the internal id.</typeparam>
+/// <param name="ExternalId">The record's id in the external system.</param>
+/// <param name="IntegrationState">The internal record's id and whether it is active.</param>
 public sealed record IntegrationRegistration<TE, TI>(TE ExternalId, IntegrationState<TI> IntegrationState);

@@ -100,9 +100,8 @@ describe('buildContentsColumns', () => {
 
   it('reports the product name as the Product column value', () => {
     // Arrange
-    // The bug this guards: the column rendered the product correctly while its accessor returned the
-    // route, so the CSV export wrote "Direct" under Product and sorting ordered by route while the
-    // visible names looked unsorted. A cell renders; an accessor answers.
+    // A cell can render the product while its accessor returns the route, so the CSV export writes
+    // "Direct" under Product and sorting orders by route. A cell renders; an accessor answers.
     const [, direct] = toEntries(withContents())
 
     // Act

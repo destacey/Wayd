@@ -231,8 +231,7 @@ internal class TokenService(
         }
 
         // The validator owns provider lookup, enabled-checks, and signature
-        // validation. Unknown or disabled providers throw UnauthorizedException
-        // there — no special-case for Entra config here anymore.
+        // validation. Unknown or disabled providers throw UnauthorizedException there.
         var (principal, provider) = await _oidcTokenValidator.Validate(command.Provider, command.SubjectToken, cancellationToken);
 
         string userId;
@@ -265,9 +264,8 @@ internal class TokenService(
             }
 
             // GenericOidc path: resolves existing identities and applies pending
-            // cross-provider migrations. Full new-user provisioning is a follow-up
-            // (tracked separately) — unknown users are rejected explicitly here
-            // rather than silently mis-provisioned.
+            // cross-provider migrations. It provisions no new users: an unknown user is
+            // rejected here rather than silently mis-provisioned.
             var resolved = await _userService.ResolveFromGenericOidcPrincipalAsync(
                 provider.Name, principal, cancellationToken);
 
@@ -302,10 +300,9 @@ internal class TokenService(
     {
         // Signs out the calling device only, leaving the user's other sessions alone.
         //
-        // An unusable token revokes NOTHING rather than falling back to revoking everything.
-        // "I cannot tell which session this is" is not the same as "end them all": treating it
-        // that way once made a single sign-out destroy every session the user had. The caller
-        // is signed out locally either way, and the orphaned session still expires on its own.
+        // An unusable token revokes NOTHING; never fall back to revoking everything, which would
+        // make one sign-out end every session the user has. The caller is signed out locally
+        // either way, and the orphaned session still expires on its own.
         if (string.IsNullOrWhiteSpace(refreshToken))
         {
             _logger.LogWarning(
@@ -510,10 +507,8 @@ internal class TokenService(
 
     public async Task<AuthProvidersResponse> GetAuthProviders(CancellationToken cancellationToken)
     {
-        // Local username/password is always available. Wayd doesn't currently
-        // support disabling it — every deployment can mint Wayd-local accounts
-        // even when SSO is the primary path. If that changes, this is the spot
-        // to gate it on a configuration flag.
+        // Local username/password is always available: no deployment can disable it,
+        // even when SSO is the primary path.
         var oidcProviders = await _oidcProviderRegistry.GetEnabled(cancellationToken);
 
         var infos = oidcProviders

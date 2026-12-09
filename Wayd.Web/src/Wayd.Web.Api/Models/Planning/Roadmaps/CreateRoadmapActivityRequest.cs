@@ -4,6 +4,9 @@ using OneOf;
 
 namespace Wayd.Web.Api.Models.Planning.Roadmaps;
 
+/// <summary>
+/// A new roadmap activity: a bar spanning dates that can hold other items. Sent with <c>$type</c> activity.
+/// </summary>
 public sealed record CreateRoadmapActivityRequest : CreateRoadmapItemRequest
 {
     /// <summary>

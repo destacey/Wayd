@@ -3,6 +3,7 @@ using Wayd.StrategicManagement.Domain.Models;
 
 namespace Wayd.StrategicManagement.Application.Strategies.Dtos;
 
+/// <summary>A strategy in a list of strategies, without its description.</summary>
 public sealed record StrategyListDto : IMapFrom<Strategy>
 {
     /// <summary>

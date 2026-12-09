@@ -5,10 +5,10 @@ using Wayd.ProjectPortfolioManagement.Domain.Enums;
 namespace Wayd.ProjectPortfolioManagement.Application.StrategicInitiatives.Queries;
 
 /// <summary>
-/// Retrieves a list of strategic initiatives based on the provided filter.  Returns all strategic initiatives if no filter is provided.
+/// Lists strategic initiatives, optionally narrowed by status and portfolio.
 /// </summary>
-/// <param name="StatusFilter"></param>
-/// <param name="PortfolioIdOrKey"></param>
+/// <param name="StatusFilter">The statuses to include; null or empty includes every status.</param>
+/// <param name="PortfolioIdOrKey">The portfolio whose initiatives to list; null lists every portfolio's.</param>
 public sealed record GetStrategicInitiativesQuery(StrategicInitiativeStatus[]? StatusFilter = null, IdOrKey? PortfolioIdOrKey = null) : IQuery<List<StrategicInitiativeListDto>>;
 
 public sealed class GetStrategicInitiativesQueryHandler(IProjectPortfolioManagementDbContext projectPortfolioManagementDbContext)

@@ -78,7 +78,7 @@ public class LocalDateRangeTests
         LocalDate end = new(2020, 1, 1);
 
         // ACT & ASSERT
-        // The Guard.Against clause should return an ArgumentNullException, but it isn't
+        // The nullable cast throws before the constructor's guard runs.
         var excpetion = Assert.Throws<InvalidOperationException>(() => new LocalDateRange((LocalDate)start!, end));
 
         // ASSERT
@@ -93,7 +93,7 @@ public class LocalDateRangeTests
         LocalDate? end = null;
 
         // ACT & ASSERT
-        // The Guard.Against clause should return an ArgumentNullException, but it isn't
+        // The nullable cast throws before the constructor's guard runs.
         var excpetion = Assert.Throws<InvalidOperationException>(() => new LocalDateRange(start, (LocalDate)end!));
 
         // ASSERT

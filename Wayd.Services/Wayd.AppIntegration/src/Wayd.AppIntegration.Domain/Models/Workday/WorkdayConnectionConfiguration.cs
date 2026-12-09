@@ -38,11 +38,9 @@ public sealed class WorkdayConnectionConfiguration
         OrgExclusions = orgExclusions?.ToList() ?? [];
         ConfigVersion = 9;
 
-        // Derive endpoint parts at construction so the runtime sync path doesn't reparse on every
-        // call. The command-layer validator (BeParseable) rejects unparseable URLs before they
-        // reach this constructor, so the throw here is defensive — it documents the invariant
-        // (no configuration object exists with an unparseable URL) and protects against any
-        // future code path that bypasses the validator (direct seed, new command handler, etc.).
+        // Derive endpoint parts once, so the sync path does not reparse on every call. The command validator
+        // (BeParseable) already rejects unparseable URLs; the throw holds the invariant for any path that
+        // bypasses it.
         if (!TryParse(WsdlUrl, out var parsed))
             throw new ArgumentException(
                 $"WsdlUrl '{wsdlUrl}' is not a valid Workday Staffing endpoint URL. Expected form: https://{{host}}/ccx/service/{{tenant}}/Staffing/{{version}}.",

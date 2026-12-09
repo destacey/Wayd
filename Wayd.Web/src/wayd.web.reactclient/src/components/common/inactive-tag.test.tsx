@@ -1,7 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import InactiveTag from './inactive-tag'
 
-// Mock the useTheme hook
 vi.mock('../contexts/theme', () => ({
   default: () => ({
     token: {

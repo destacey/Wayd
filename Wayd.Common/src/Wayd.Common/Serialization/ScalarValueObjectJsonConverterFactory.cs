@@ -105,7 +105,6 @@ internal sealed class ScalarValueObjectConverter<TDerived, TValue> : JsonConvert
             throw new JsonException($"Expected property 'value' when deserializing {typeof(TDerived).Name} from an object.");
         }
 
-        // Standard scalar deserialization
         var scalar = JsonSerializer.Deserialize<TValue>(ref reader, options);
         return scalar is not null ? Factory(scalar) : null;
     }

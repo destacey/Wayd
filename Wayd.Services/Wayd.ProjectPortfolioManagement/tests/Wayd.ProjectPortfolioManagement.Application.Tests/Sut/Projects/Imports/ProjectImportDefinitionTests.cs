@@ -327,8 +327,8 @@ public sealed class ProjectImportDefinitionTests : IDisposable
     [Fact]
     public async Task CreateProjects_DatesTheOpeningHistoryEntryWithCreatedOn()
     {
-        // Arrange & Act — the import used to stamp every entry with the moment the file ran, so a
-        // project proposed in 2024 read as though its whole life happened on upload day
+        // Arrange & Act — not the moment the file ran, or a project proposed in 2024 would read as though
+        // its whole life happened on upload day
         var result = await Run(Row("APOLLO", ProjectStatus.Proposed, start: null));
 
         // Assert

@@ -4,10 +4,11 @@ using Wayd.Common.Domain.Enums.Organization;
 
 namespace Wayd.Web.Api.Models.Organizations.Teams;
 
+/// <summary>Starts a new operating model for a team from <c>startDate</c>, closing the current one the day before; use it for a real change in how the team works.</summary>
 public sealed record SetTeamOperatingModelRequest
 {
     /// <summary>
-    /// The start date for this operating model.
+    /// The day this operating model takes effect.
     /// </summary>
     public LocalDate StartDate { get; set; }
 
@@ -27,7 +28,7 @@ public sealed record SetTeamOperatingModelRequest
     public string TimeZone { get; set; } = default!;
 
     /// <summary>
-    /// Days after a sprint's planned start that its commitment is taken when the team does not start it.
+    /// Days after a sprint's planned start that its commitment is taken when the team does not start it; 0 to 14.
     /// </summary>
     public int CommitmentGraceDays { get; set; }
 
@@ -49,7 +50,7 @@ public sealed record SetTeamOperatingModelRequest
 
     /// <summary>
     /// The first day of one of the cadence's periods, which aligns the others. Required with
-    /// <see cref="CadenceWeeks"/>, and omitted without it.
+    /// <c>cadenceWeeks</c>, and omitted without it.
     /// </summary>
     public LocalDate? CadenceAnchor { get; set; }
 

@@ -11,8 +11,8 @@ import { useMessage } from '../contexts/messaging'
  * @template P - The props of the wrapped form component.
  * @param {React.ComponentType<P>} WrappedForm - The form component to be wrapped.
  * @param {() => void} onNotAuthorized - Callback to be called when the user is not authorized.
- * @param {string} [requiredClaimType] - The type of claim required to access the form.
- * @param {string} [requiredClaimValue] - The value of the claim required to access the form.
+ * @param {string} requiredClaimType - The type of claim required to access the form.
+ * @param {string} requiredClaimValue - The value of the claim required to access the form.
  * @returns {React.FC<P>} - A new component that either renders the form or calls the callback and renders nothing.
  */
 const authorizeForm = <P extends object>(
@@ -21,7 +21,6 @@ const authorizeForm = <P extends object>(
   requiredClaimType: string,
   requiredClaimValue: string,
 ): FC<P> => {
-  // Compute the name outside the component render to avoid reassigning on each render.
   const wrappedFormName =
     WrappedForm.displayName || WrappedForm.name || 'Component'
 
@@ -63,13 +62,13 @@ export type WithAuthorizationProps<P> = P & {
 
 /**
  * A higher-order component that wraps a form component and checks if the user has the required claim.
- * This version accepts the onNotAuthorized callback as a prop instead of during HOC creation,
- * making it compatible with React's new compiler rules that prohibit creating components during render.
+ * Takes onNotAuthorized as a prop rather than at HOC creation, so a caller can wrap the form once at
+ * module scope: the React Compiler forbids creating a component during render.
  *
  * @template P - The props of the wrapped form component.
  * @param {React.ComponentType<P>} WrappedForm - The form component to be wrapped.
- * @param {string} [requiredClaimType] - The type of claim required to access the form.
- * @param {string} [requiredClaimValue] - The value of the claim required to access the form.
+ * @param {string} requiredClaimType - The type of claim required to access the form.
+ * @param {string} requiredClaimValue - The value of the claim required to access the form.
  * @returns {React.FC<WithAuthorizationProps<P>>} - A new component that accepts onNotAuthorized as a prop.
  */
 export const authorizeFormWithPropCallback = <P extends object>(

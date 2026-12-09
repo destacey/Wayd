@@ -6,10 +6,8 @@ namespace Wayd.Infrastructure.Auth.Oidc;
 
 /// <summary>
 /// Lazy, process-wide cache of <see cref="ConfigurationManager{T}"/> instances
-/// keyed by authority URL. Replaces the single-singleton registration the
-/// Entra-only flow used: we now have N providers, each with its own authority,
-/// each needing its own long-lived ConfigurationManager so JWKS + discovery
-/// fetches stay cached.
+/// keyed by authority URL. Each provider's authority needs its own long-lived
+/// ConfigurationManager so its JWKS and discovery fetches stay cached.
 /// </summary>
 /// <remarks>
 /// Normalization: authority URLs are stored without trailing slashes and with

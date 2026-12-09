@@ -9,6 +9,7 @@ namespace Wayd.Work.Application.WorkTeams.Dtos;
 /// </summary>
 public sealed record TeamBacklogHealthDto
 {
+    /// <summary>The team whose backlog was graded.</summary>
     public required WorkTeamNavigationDto Team { get; init; }
 
     /// <summary>
@@ -40,6 +41,7 @@ public sealed record TeamBacklogHealthDto
     /// </summary>
     public SizingMethod SizingMethod { get; init; }
 
+    /// <summary>How many open requirement-level work items are on the team's backlog.</summary>
     public int TotalWorkItems { get; init; }
 
     /// <summary>
@@ -47,8 +49,10 @@ public sealed record TeamBacklogHealthDto
     /// </summary>
     public double TotalEstimate { get; init; }
 
+    /// <summary>How many of the open backlog work items are in a Proposed status.</summary>
     public int ProposedWorkItems { get; init; }
 
+    /// <summary>How many of the open backlog work items are in an Active status.</summary>
     public int ActiveWorkItems { get; init; }
 
     /// <summary>
@@ -87,6 +91,7 @@ public sealed record TeamBacklogHealthDto
     /// </summary>
     public double? OversizedEstimate { get; init; }
 
+    /// <summary>One result per backlog health check, in a fixed order.</summary>
     public List<BacklogHealthCheckDto> Checks { get; init; } = [];
 
     /// <summary>
@@ -95,6 +100,7 @@ public sealed record TeamBacklogHealthDto
     public List<BacklogHealthWorkItemDto> WorkItems { get; init; } = [];
 }
 
+/// <summary>The result of one backlog health check against a team's backlog.</summary>
 public sealed record BacklogHealthCheckDto : IMapFrom<BacklogHealthCheckResult>
 {
     /// <summary>
@@ -118,8 +124,16 @@ public sealed record BacklogHealthCheckDto : IMapFrom<BacklogHealthCheckResult>
     /// </summary>
     public double? Value { get; init; }
 
+    /// <summary>
+    /// How many work items the check flagged; null for checks that measure the whole backlog rather than flag items
+    /// (Runway, Net Flow, WIP Load), and when the check was not assessed.
+    /// </summary>
     public int? Flagged { get; init; }
 
+    /// <summary>
+    /// How many work items the check looked at; null for checks that measure the whole backlog rather than flag items,
+    /// and when the check was not assessed.
+    /// </summary>
     public int? InScope { get; init; }
 
     public void ConfigureMapping(TypeAdapterConfig config)

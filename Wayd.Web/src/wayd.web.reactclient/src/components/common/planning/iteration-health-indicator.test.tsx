@@ -3,7 +3,6 @@ import IterationHealthIndicator from './iteration-health-indicator'
 import * as iterationHealthUtils from '../../../utils/iteration-health'
 import { asCalendarDate } from '@/src/utils/calendar-date'
 
-// Mock the iteration health utility
 vi.mock('../../../utils/iteration-health', () => ({
   calculateSprintHealth: vi.fn(),
   IterationHealthStatus: {
@@ -101,7 +100,7 @@ describe('IterationHealthIndicator', () => {
 
     const { container } = render(<IterationHealthIndicator {...baseProps} />)
 
-    // Tooltip is wrapped in a span, check for the badge component
+    // The Tooltip wraps the badge in a span.
     const badge = container.querySelector('.ant-badge')
     expect(badge).toBeInTheDocument()
   })
@@ -121,7 +120,6 @@ describe('IterationHealthIndicator', () => {
       completed: 50,
     })
 
-    // Update completed value
     rerender(<IterationHealthIndicator {...baseProps} completed={75} />)
 
     expect(iterationHealthUtils.calculateSprintHealth).toHaveBeenCalledWith({

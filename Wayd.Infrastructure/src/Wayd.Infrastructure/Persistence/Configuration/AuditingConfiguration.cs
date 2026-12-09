@@ -13,11 +13,8 @@ public class AuditTrailConfig : IEntityTypeConfiguration<Trail>
         builder.HasIndex(x => x.UserId);
         builder.HasIndex(x => x.PrimaryKey);
 
-        // An identity, so the rows append. The application used to supply a Guid.CreateVersion7 through
-        // BaseEntity: a v7 sorts by its leading bytes, but SQL Server orders uniqueidentifier by bytes
-        // 10-15, which in a v7 are random, so every insert landed at a random point in the clustered index.
-        // On the most written table in the application that is a page split every few rows — 99%
-        // fragmentation and 25,071 pages within one import run, at roughly half density.
+        // An identity, so the rows append. Do not use a v7 Guid: SQL Server orders uniqueidentifier by bytes
+        // 10-15, which in a v7 are random, so on the most written table every insert would split a page.
         builder.Property(x => x.Id).ValueGeneratedOnAdd();
         builder.Property(x => x.UserId).IsRequired().HasMaxLength(450);
         builder.Property(x => x.Type).HasMaxLength(32).HasColumnType("varchar");

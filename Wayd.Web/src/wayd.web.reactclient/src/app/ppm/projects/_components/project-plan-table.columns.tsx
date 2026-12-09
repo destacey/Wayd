@@ -65,7 +65,7 @@ const NAME_TEXT_STYLE = {
   textOverflow: 'ellipsis',
 } as const
 
-// Drag handle component that uses the context from the sortable row
+// Takes its drag listeners from the sortable row it renders in.
 function DragHandleCell({ isDragEnabled }: { isDragEnabled: boolean }) {
   const { listeners, attributes } = useGridDragHandle()
 

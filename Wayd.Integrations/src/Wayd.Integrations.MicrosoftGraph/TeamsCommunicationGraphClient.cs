@@ -275,9 +275,8 @@ public sealed class TeamsCommunicationGraphClient : ITeamsCommunicationGraphClie
         string userId,
         CancellationToken cancellationToken)
     {
-        // Graph rejects a date-only value for an all-day event. The day starts at midnight and the
-        // end is the next midnight; the time zone is carried separately, so the timestamp has no offset. The day is
-        // today in the system zone, the organization's day.
+        // Graph rejects a date-only value for an all-day event: send midnight to the next midnight, with no
+        // offset, since the zone travels in TimeZone. The day is today in the system zone.
         var startDate = await _systemCalendar.Today(cancellationToken);
         var calendarEvent = new Event
         {

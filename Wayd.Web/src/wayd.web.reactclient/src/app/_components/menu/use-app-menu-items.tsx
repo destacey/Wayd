@@ -127,18 +127,14 @@ const buildMenuItems = (options: MenuOptions): (Item | MenuItem)[] => [
               'product.products',
               '/product-management/products',
             ),
-            // Delivery is schema-separated from the catalog so a later module split stays a code
-            // move, but it is one module today and belongs in one section — which is why these route
-            // under `/product-management/`, matching both this section and the API, where every one
-            // of these endpoints already lives under `api/product-management/`. "Delivery" names the
-            // schema and the concept, not a URL namespace.
+            // Delivery items route under `/product-management/`, as their API endpoints do: "Delivery"
+            // names a schema and a concept, not a URL namespace.
             //
-            // Releases lead, then the engineering chain ordered as delivery runs: what was cut, what
-            // it was bundled into, where it went, and how that went. The announcement is what a
-            // product manager opens the section for, and it reads as the whole the rest feeds.
+            // Releases lead, then the engineering chain in the order delivery runs: what was cut, what
+            // it was bundled into, where it went, and how that went.
             //
-            // Guarded on its own permission rather than Delivery's: a product manager drafting
-            // 2026.07 is a different person from whoever records that the pipeline ran.
+            // Releases are guarded on their own permission rather than Delivery's: whoever drafts a
+            // release is often not whoever records that the pipeline ran.
             restrictedPermissionMenuItem(
               'Permissions.Releases.View',
               'Releases',
@@ -146,9 +142,8 @@ const buildMenuItems = (options: MenuOptions): (Item | MenuItem)[] => [
               '/product-management/releases',
             ),
             { key: 'settings-product-divider', type: 'divider' },
-            // Leads the engineering chain rather than the whole section: it summarises what the
-            // items below record, so it reads as their overview rather than as a sibling of the
-            // catalog. Guarded on Delivery — it reads version records, not products.
+            // Leads the engineering chain as the overview of what the items below record. Guarded on
+            // Delivery: it reads version records, not products.
             restrictedPermissionMenuItem(
               'Permissions.Delivery.View',
               'Delivery',
@@ -191,8 +186,7 @@ const buildMenuItems = (options: MenuOptions): (Item | MenuItem)[] => [
             ),
             { key: 'product-environments-divider', type: 'divider' },
             // After the chain rather than beside Deployments: these answer "where can it go" and
-            // "what is there now", so slotting them between "where it went" and "how that went"
-            // would break the sequence the items above are ordered to read as.
+            // "what is there now", which would break the chain's sequence.
             //
             // Rollout is guarded on Delivery rather than the environment claim: it is the deployment
             // record read by environment, and someone who may define targets need not be able to see
@@ -258,20 +252,6 @@ const buildMenuItems = (options: MenuOptions): (Item | MenuItem)[] => [
       '/strategic-management/strategic-themes',
     ),
   ]),
-  // restrictedMenuSection(
-  //   'Strategic Management',
-  //   'strategy',
-  //   null,
-  //   menuIcons.strategy,
-  //   [
-  //     restrictedPermissionMenuItem(
-  //       'Permissions.StrategicThemes.View',
-  //       'Strategic Themes',
-  //       'strategy.strategic-themes',
-  //       '/strategic-management/strategic-themes',
-  //     ),
-  //   ],
-  // ),
   ...(options.demandManagement
     ? [
         restrictedMenuSection(

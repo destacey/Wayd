@@ -10,7 +10,7 @@ namespace Wayd.Common.Application.Requests.Organization;
 /// </summary>
 /// <remarks>
 /// Null when the answer does not apply: the Team Capacity Management feature is off, or the team has no such
-/// allocation in the range. The caller then counts the team's days as it did before allocations existed.
+/// allocation in the range. The caller then counts the team's days without allocations.
 /// Neither the team's working week, its own holiday calendar nor a sprint's team days off is applied here: a
 /// person's holidays come from the calendar assigned to them or the system default, and the rest are the caller's.
 /// </remarks>

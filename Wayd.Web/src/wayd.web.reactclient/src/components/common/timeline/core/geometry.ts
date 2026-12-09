@@ -1,4 +1,3 @@
-// timeline/core/geometry.ts
 // Pure pixel-box computation: given a TimeScale, a resolved row, and lane sizing,
 // produce absolute {left, top, width, height} boxes for items and backgrounds.
 // No React, no DOM. Consumed by the render layer.
@@ -21,14 +20,12 @@ export interface ItemBox extends Box {
 const MIN_RANGE_WIDTH = 4
 /** Milliseconds in a day — a range shorter than this is a single-day item. */
 const ONE_DAY_MS = 24 * 60 * 60 * 1000
-/** Milestone diamonds are square; sized to the lane height at render time. */
-
 export interface GeometryConfig {
   laneHeight: number
   /** Inset within a lane so bars don't touch lane edges, px. */
   lanePadding: number
-  /** Padding added below the bar area in each row (from the layout). Half of
-   *  this is also added above so bars are vertically centred in the row. */
+  /** Total vertical padding in each row (from the layout); bars are offset by
+   *  half of it so they sit centred, the other half below. */
   rowPadding?: number
 }
 
@@ -45,8 +42,7 @@ export function itemBox(
   config: GeometryConfig,
 ): ItemBox {
   // Offset bars below any reserved headroom (e.g. a timebox label band), plus
-  // half the row padding so bars are vertically centred (the other half sits
-  // below the bar area as breathing room between rows).
+  // half the row padding so bars are vertically centred.
   const halfRowPad = (config.rowPadding ?? 0) / 2
   const top =
     row.top + (row.topInset ?? 0) + halfRowPad + lane * config.laneHeight + config.lanePadding
@@ -57,9 +53,8 @@ export function itemBox(
     return { item, left: center, top, width: 0, height }
   }
 
-  // Clamp the bar to the rendered domain [0, scale.width]. Items can extend past
-  // the hard bounds (min/max); we cut them at the edge rather than let them
-  // overflow the canvas into a gridline-less, scrollable void (legacy behavior).
+  // Clamp the bar to the rendered domain [0, scale.width]: an item past the
+  // hard bounds is cut at the edge rather than overflowing the canvas.
   const rawX1 = scale.toX(item.start)
   const rawX2 = scale.toX(item.end)
   const x1 = Math.max(0, Math.min(scale.width, rawX1))
@@ -99,7 +94,7 @@ export function backgroundBox(
   return { left: x1, top: 0, width, height: fullHeight ?? 0 }
 }
 
-/** Clamp a box's horizontal span to the visible [0,width] viewport (for culling). */
+/** Whether a box's horizontal span overlaps the [0, viewportWidth] viewport (for culling). */
 export function isHorizontallyVisible(
   box: Box,
   viewportWidth: number,

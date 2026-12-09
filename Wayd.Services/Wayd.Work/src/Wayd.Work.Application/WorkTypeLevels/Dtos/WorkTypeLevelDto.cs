@@ -3,8 +3,10 @@ using Wayd.Common.Application.Requests.WorkManagement.Interfaces;
 
 namespace Wayd.Work.Application.WorkTypeLevels.Dtos;
 
+/// <summary>A level of the work type hierarchy, such as Epics or Stories, within a tier.</summary>
 public sealed record WorkTypeLevelDto : IMapFrom<WorkTypeLevel>, IWorkTypeLevelDto
 {
+    /// <summary>The work type level's id.</summary>
     public int Id { get; set; }
 
     /// <summary>The name of the work type level.</summary>

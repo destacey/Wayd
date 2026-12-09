@@ -1,7 +1,8 @@
 ﻿namespace Wayd.Common.Application.Interfaces;
 
 /// <summary>
-/// Represents a contract for a long-running request operation.  Requests implementing this interface will be ignored by the <see cref="Behaviors.PerformanceBehavior"/> slow-message warning.
+/// Marks a command or query expected to run long, so the <see cref="Behaviors.PerformanceBehavior"/> slow-message
+/// warning skips it.
 /// </summary>
 public interface ILongRunningRequest
 {

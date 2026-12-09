@@ -65,8 +65,8 @@ public sealed class GetReleasePackagesQueryHandlerTests : ProductCommandTestBase
     [Fact]
     public async Task Handle_FilteringByRelease_IgnoresAManifestLineWithNoRelease()
     {
-        // Arrange — a carried-forward line often names a version never cut as a release here, so its
-        // ReleaseId is null. Such a package is not an answer to "which packages carried this release?"
+        // Arrange — a carried-forward line often names a version never cut here, so its VersionId is
+        // null. Such a package is not an answer to "which packages carried this version?"
         var product = SeedProduct("Wayd API");
         var release = SeedVersion(product.Id, "4.10.0");
 

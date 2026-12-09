@@ -6,7 +6,7 @@ namespace Wayd.Planning.Application.StoryMaps.Queries;
 
 /// <summary>
 /// Lists the story maps the caller can see. By default, archived (Removed) maps are excluded so
-/// the list shows current work; pass <see cref="IncludeArchived"/> to include them.
+/// the list shows current work; pass <c>includeArchived</c> to include them.
 /// </summary>
 public sealed record GetStoryMapsQuery(bool IncludeArchived = false) : IQuery<IReadOnlyList<StoryMapListDto>>;
 

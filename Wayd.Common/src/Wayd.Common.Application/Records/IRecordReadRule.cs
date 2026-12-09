@@ -10,8 +10,8 @@ namespace Wayd.Common.Application.Records;
 /// and "what does each one look like now".
 /// </summary>
 /// <remarks>
-/// Anything in Common that points at a module's records by owner type and id — a follow today, a
-/// notification next — must show a record only to someone who can read it, and must describe it as it is
+/// Anything in Common that points at a module's records by owner type and id — a follow, a
+/// notification — must show a record only to someone who can read it, and must describe it as it is
 /// now. The records and the rule for who may read them belong to the modules, so each module implements
 /// this once per owner type, in its own Application project, and Infrastructure registers it. Everything
 /// that points at records shares that one rule, so no two features can disagree about who may see a record.
@@ -28,8 +28,8 @@ namespace Wayd.Common.Application.Records;
 /// <see cref="Describe"/>, for one page at a time.
 /// </para>
 /// <para>
-/// <strong>Deliberately unmarked</strong>, like <c>IStatusRecordMigrator</c>: the marker scan binds one
-/// implementation per interface, so several read rules would collapse to one. Registration is explicit.
+/// <strong>Do not mark it <c>IScopedService</c> or <c>ITransientService</c>.</strong> The marker scan registers a
+/// class only under its first interface; register each read rule explicitly.
 /// </para>
 /// </remarks>
 public interface IRecordReadRule

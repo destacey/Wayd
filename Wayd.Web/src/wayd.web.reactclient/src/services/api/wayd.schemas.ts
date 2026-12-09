@@ -58,26 +58,57 @@ export const EventActorKind = {
   Automation: 'Automation',
 } as const;
 
+/**
+ * A compact reference to another record: its id, human-readable key and name, enough to show and link to it.
+ */
 export interface NavigationDtoOfGuidAndInteger {
+  /** The referenced record's id. */
   id: string;
+  /** The referenced record's human-readable key, shown in place of the id in the UI and in URLs. */
   key: number;
-  /** @minLength 1 */
+  /**
+     * The referenced record's name.
+     * @minLength 1
+     */
   name: string;
 }
 
+/**
+ * A compact reference to another record with a GUID id and a numeric key.
+ */
 export type NavigationDto = NavigationDtoOfGuidAndInteger;
 
+/**
+ * A compact reference to an employee: id, numeric key, and display name (first and last name).
+ */
 export type EmployeeNavigationDto = NavigationDto;
 
+/**
+ * One entry in the activity log: a business event recorded on a record, with who made the change, when, and the
+ * event's serialized payload. Returned in pages by the Activity endpoints.
+ */
 export interface ActivityLogDto {
   /** The entry's key, used only to tell one row from another. It is not the id of the event the entry records. */
   id: number;
+  /**
+     * Name of the domain event type that was raised, such as ProjectCreatedEvent; a superseding contract carries a
+     * version suffix such as V2.
+     */
   eventType: string;
+  /** What kind of occurrence the event records: a creation, an update, a schedule or status change, and so on. */
   category: ActivityCategory;
+  /** Module the event was raised in, such as Ppm, Organization, Planning, ProductManagement or Work. */
   domainArea: string;
+  /** Type of record the event was raised on, such as Project, Team or Product. */
   aggregateType: string;
+  /** Id of the record the event was raised on, of the type named by `aggregateType`. */
   aggregateId: string;
+  /** The mechanism that made the change: a user, the system, an import, an integration sync, or an anonymous request. */
   actorKind: EventActorKind;
+  /**
+     * The employee behind the change. Null when no employee is linked to the account that made it, or the change was
+     * made by the system.
+     */
   employee?: EmployeeNavigationDto | null;
   /**
      * The OAuth client the change was made through, such as an agent connected to the hosted MCP endpoint: its
@@ -85,12 +116,26 @@ export interface ActivityLogDto {
      * @nullable
      */
   clientId?: string | null;
+  /** When the event occurred, as a UTC instant. */
   timestamp: string & { readonly __brand: 'Instant' };
-  /** @nullable */
+  /**
+     * Identifier shared by every entry caused by the same request or background operation; null when none was
+     * recorded.
+     * @nullable
+     */
   correlationId?: string | null;
+  /** Schema version of the event's payload, such as 1.0. */
   eventVersion: string;
+  /**
+     * The event serialized as a JSON string, with camelCase enum values; its shape depends on `eventType` and
+     * `eventVersion`.
+     */
   payload: string;
-  /** @nullable */
+  /**
+     * Human-readable description of the event, derived from the event and record type names; null when none was
+     * recorded.
+     * @nullable
+     */
   summary?: string | null;
   /**
      * Whether the entry was raised on another record and is listed here because its event names this one.
@@ -104,16 +149,24 @@ export interface ActivityLogDto {
   raisedOn?: NavigationDto | null;
 }
 
+/**
+ * A new checklist item on a story map task.
+ */
 export interface AddChecklistItemRequest {
   /**
+     * The checklist item's text; required, at most 128 characters.
      * @minLength 1
      * @maxLength 128
      */
   name: string;
 }
 
+/**
+ * A new goal on a story map, created empty.
+ */
 export interface AddGoalRequest {
   /**
+     * The goal's name; required, at most 128 characters.
      * @minLength 1
      * @maxLength 128
      */
@@ -158,8 +211,8 @@ export interface AddIntakeRequestOutcomeRequest {
      */
   kind: IntakeRequestOutcomeKind;
   /**
-     * The project, for `NewProject` and `ExistingProjectScope`; leave it out for `WorkItem`. Recording the outcome
-     * does not change it.
+     * The project, for `NewProject` and `ExistingProjectScope`; leave it out for `WorkItem`.
+     * Recording the outcome does not change it.
      * @nullable
      */
   projectId?: string | null;
@@ -221,26 +274,37 @@ export interface AddIntakeRequestTagRequest {
   description?: string | null;
 }
 
+/**
+ * A new persona on a story map: a kind of user that goals, steps and tasks can be tagged with.
+ */
 export interface AddPersonaRequest {
   /**
+     * The persona's name; required, at most 128 characters.
      * @minLength 1
      * @maxLength 128
      */
   name: string;
   /**
+     * Optional description of who the persona is, at most 256 characters.
      * @maxLength 256
      * @nullable
      */
   description?: string | null;
   /**
+     * The color the persona's tags are drawn in, as a hex code such as #4096FF; required.
      * @minLength 1
      * @pattern ^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$
      */
   color: string;
 }
 
+/**
+ * A new round for a poker session: one item to estimate. The round opens in Voting, after the session's other
+ * rounds.
+ */
 export interface AddPokerRoundRequest {
   /**
+     * Optional name for the item being estimated, such as a story's title or key; at most 512 characters.
      * @maxLength 512
      * @nullable
      */
@@ -278,7 +342,7 @@ export interface AddProductDependencyRequest {
   /** Whether the product stops working without it (Hard) or carries on without it (Soft). */
   strength: DependencyStrength;
   /**
-     * How the product reaches the one it depends on — both where it calls it and subscribes to it. Omit or
+     * How the product reaches the one it depends on: `Synchronous`, `Asynchronous`, or both. Omit or
      * send an empty list to record none, which is not the same as recording that there are none.
      * @nullable
      */
@@ -314,23 +378,35 @@ export interface AddProductTagRequest {
   description?: string | null;
 }
 
+/**
+ * A new step under a story map goal, added after the goal's existing steps.
+ */
 export interface AddStepRequest {
+  /** Id of the goal the step belongs to; required. */
   goalId: string;
   /**
+     * The step's name; required, at most 128 characters.
      * @minLength 1
      * @maxLength 128
      */
   name: string;
 }
 
+/**
+ * A new swim lane on a story map, added below the existing ones.
+ */
 export interface AddSwimLaneRequest {
   /**
+     * The swim lane's name; required, at most 128 characters.
      * @minLength 1
      * @maxLength 128
      */
   name: string;
 }
 
+/**
+ * Adds a finish-to-start dependency between two tasks of the same project; `predecessorId` must match the task id in the route.
+ */
 export interface AddTaskDependencyRequest {
   /** The ID of the predecessor task (the task that must complete first). */
   predecessorId: string;
@@ -338,27 +414,49 @@ export interface AddTaskDependencyRequest {
   successorId: string;
 }
 
+/**
+ * A new task (story card) under a story map step.
+ */
 export interface AddTaskRequest {
+  /** Id of the step the task belongs to; required. */
   stepId: string;
   /**
+     * The task's title; required, at most 128 characters.
      * @minLength 1
      * @maxLength 128
      */
   title: string;
-  /** @nullable */
+  /**
+     * Id of the swim lane to place the task in; omitted or null places it in the default swim lane.
+     * @nullable
+     */
   swimLaneId?: string | null;
 }
 
+/**
+ * Adds an employee to a team or team of teams with one or more roles. Adding someone who is already a member adds the roles; a role they already hold there is refused. Membership does not allocate their time.
+ */
 export interface AddTeamMemberRequest {
+  /** Id of the employee to add; the employee must be active. */
   employeeId: string;
+  /** Ids of the team member roles to give the employee; at least one. */
   roleIds: string[];
 }
 
+/**
+ * Places a team, or a team of teams, under a parent team of teams for a date range. The range must not overlap the child's other memberships, and both must be active.
+ */
 export interface AddTeamMembershipRequest {
+  /** Id of the child team or team of teams; must match the id in the route. */
   teamId: string;
+  /** Id of the parent team of teams. */
   parentTeamId: string;
+  /** First day of the membership, as a calendar date (yyyy-MM-dd). Required. */
   start: string & { readonly __brand: 'CalendarDate' };
-  /** @nullable */
+  /**
+     * Last day of the membership, as a calendar date (yyyy-MM-dd), on or after `start`; null for open-ended.
+     * @nullable
+     */
   end?: string & { readonly __brand: 'CalendarDate' } | null;
 }
 
@@ -372,6 +470,9 @@ export const StatusCategory = {
   Removed: 'Removed',
 } as const;
 
+/**
+ * Adds a status to the end of a draft status workflow; system and synced workflows cannot be changed.
+ */
 export interface AddWorkflowStatusRequest {
   /**
      * The name of the status.
@@ -395,7 +496,9 @@ export interface AddWorkflowStatusRequest {
  * Running totals since the job store was created.
  */
 export interface AllTimeJobCountsResponse {
+  /** Jobs that have ever succeeded, including those whose records have been purged. */
   succeeded: number;
+  /** Jobs that have ever been deleted, including those whose records have been purged. */
   deleted: number;
 }
 
@@ -429,7 +532,7 @@ export interface ApplyIncidentWorkflowActionRequest {
   /** The action to apply. */
   action: IncidentWorkflowAction;
   /**
-     * Why the incident was canceled, when IncidentWorkflowAction ApplyIncidentWorkflowActionRequest.Action is Cancel.
+     * Why the incident was canceled, when `action` is `Cancel`.
      * @nullable
      */
   reason?: string | null;
@@ -519,17 +622,29 @@ export interface AssembleReleasePackageRequest {
   components: ManifestEntryRequest[];
 }
 
+/**
+ * Assigns a scoring model to a portfolio, replacing any model already assigned, so its projects can be scored and ranked.
+ */
 export interface AssignPortfolioScoringModelRequest {
+  /** Id of the scoring model to assign; it must be Active. */
   scoringModelId: string;
 }
 
+/**
+ * Assigns an Active lifecycle to a project that has none, creating one project stage for each lifecycle stage, in order.
+ */
 export interface AssignProjectLifecycleRequest {
   /** The ID of the lifecycle to assign to the project. */
   lifecycleId: string;
 }
 
+/**
+ * Replaces the roles a user holds. You cannot change your own roles, and the change is refused if it would leave no active user holding every permission.
+ */
 export interface AssignUserRolesRequest {
+  /** The user's id; must match the id in the route. */
   userId: string;
+  /** Names of every role the user should hold; roles left out are removed. */
   roleNames: string[];
 }
 
@@ -602,47 +717,90 @@ export interface AuthProvidersResponse {
   oidc: OidcProviderInfo[];
 }
 
+/**
+ * One Azure DevOps team and the Wayd team it maps to, sent in `teamMappings`.
+ */
 export interface AzdoWorkspaceTeamMappingRequest {
   /** The unique identifier for the workspace in the Azure DevOps system. */
   workspaceId: string;
   /** The unique identifier for the team in the Azure DevOps system. */
   teamId: string;
   /**
-     * The unique identifier for the team within Wayd.
+     * The Wayd team the Azure DevOps team maps to, or null to leave it unmapped.
      * @nullable
      */
   internalTeamId?: string | null;
 }
 
+/**
+ * Maps Azure DevOps teams on a connection to Wayd teams; `connectionId` must match the connection id in the route.
+ */
 export interface AzdoConnectionTeamMappingsRequest {
-  /** The unique identifer for the connection. */
+  /** The unique identifier of the Azure DevOps connection. */
   connectionId: string;
-  /** List of team mappings. */
+  /** The Azure DevOps teams and the Wayd team each maps to. */
   teamMappings: AzdoWorkspaceTeamMappingRequest[];
 }
 
+/**
+ * Links an object in an external system to the Wayd record it syncs to, and whether that sync is running.
+ */
 export interface IntegrationStateDto {
+  /** Id of the Wayd record the external object is linked to, such as a workspace or work process. */
   internalId: string;
+  /** Whether syncing from the external object is active; false while it is paused. */
   isActive: boolean;
 }
 
+/**
+ * An Azure DevOps process discovered in a connection's organization.
+ */
 export interface AzureDevOpsWorkProcessDto {
+  /** The process's id in Azure DevOps. */
   externalId: string;
+  /** The process's name in Azure DevOps. */
   name: string;
-  /** @nullable */
+  /**
+     * The process's description in Azure DevOps; null when it has none.
+     * @nullable
+     */
   description?: string | null;
+  /**
+     * The Wayd work process the Azure DevOps process is integrated as, and whether that integration is active;
+     * null when the process has not been integrated.
+     */
   integrationState?: IntegrationStateDto | null;
 }
 
+/**
+ * An Azure DevOps project discovered in a connection's organization, which can be integrated as a Wayd workspace.
+ */
 export interface AzureDevOpsWorkspaceDto {
+  /** The project's id in Azure DevOps. */
   externalId: string;
+  /** The project's name in Azure DevOps. */
   name: string;
-  /** @nullable */
+  /**
+     * The project's description in Azure DevOps; null when it has none.
+     * @nullable
+     */
   description?: string | null;
+  /**
+     * The Azure DevOps id (`externalId` of a work process) of the process the project uses; the empty GUID when
+     * it is not known.
+     */
   workProcessId: string;
+  /**
+     * The Wayd workspace the project is integrated as, and whether that integration is active; null when the
+     * project has not been integrated.
+     */
   integrationState?: IntegrationStateDto | null;
 }
 
+/**
+ * An Azure DevOps connection's settings and the work processes and projects discovered in its organization;
+ * the `configuration` of an Azure DevOps connection's details.
+ */
 export interface AzureDevOpsConnectionConfigurationDto {
   /** The Azure DevOps organization name. */
   organization: string;
@@ -669,9 +827,16 @@ export const AzureDevOpsConnectionDetailsDtoType = {
   'azure-devops': 'azure-devops',
 } as const;
 
+/**
+ * A compact reference to a value with a numeric id and a display name, such as an enum value or a lookup entry.
+ */
 export interface SimpleNavigationDto {
+  /** Numeric id of the value. */
   id: number;
-  /** @minLength 1 */
+  /**
+     * Display name of the value.
+     * @minLength 1
+     */
   name: string;
 }
 
@@ -698,12 +863,19 @@ export interface ExternalSystemNavigationDto {
  * A capability a connector supports, with the display category it is grouped under.
  */
 export interface ConnectorCapabilityDto {
+  /** The capability's numeric code. */
   id: number;
+  /** The capability's display name. */
   name: string;
   /** The display category grouping this capability (e.g. "Work Management"); "Other" when the capability has no category. */
   category: string;
 }
 
+/**
+ * A connection to an outside system, returned by the get-connection operation. The `$type` discriminator
+ * names the connector (`azure-devops`, `azure-openai`, `entra`, `workday`, `teams`), and
+ * each adds its own `configuration`.
+ */
 export interface ConnectionDetailsDto {
   /** The unique identifier for the connection. */
   id: string;
@@ -738,6 +910,9 @@ export interface ConnectionDetailsDto {
   $type: string;
 }
 
+/**
+ * An Azure DevOps team in one of a connection's projects, and the Wayd team it is mapped to.
+ */
 export interface AzureDevOpsWorkspaceTeamDto {
   /** The unique identifier for the workspace in the Azure DevOps system. */
   workspaceId: string;
@@ -757,11 +932,18 @@ export interface AzureDevOpsWorkspaceTeamDto {
   internalTeamId?: string | null;
 }
 
+/**
+ * The Azure DevOps teams an Azure DevOps connection knows of in its projects, and the Wayd team each is mapped to.
+ */
 export interface AzureDevOpsTeamConfigurationDto {
   /** Teams that are associated with the workspace. */
   workspaceTeams: AzureDevOpsWorkspaceTeamDto[];
 }
 
+/**
+ * An Azure DevOps Boards connection with its configuration and team mappings, returned by the get-connection
+ * operation with the `$type` discriminator `azure-devops`.
+ */
 export type AzureDevOpsConnectionDetailsDto = Omit<ConnectionDetailsDto & ({
   /**
      * The unique identifier for the external system that this connection connects to.
@@ -783,6 +965,10 @@ export const AzureDevOpsConnectionListDtoType = {
   'azure-devops': 'azure-devops',
 } as const;
 
+/**
+ * A connection to an outside system in a connection list. The `$type` discriminator names the connector
+ * (`azure-devops`, `azure-openai`, `entra`, `workday`, `teams`).
+ */
 export interface ConnectionListDto {
   /** The unique identifier for the connection. */
   id: string;
@@ -797,7 +983,7 @@ export interface ConnectionListDto {
   systemId?: string | null;
   /**
      * The outside system the connection reaches, which other connections to it share. Null whenever
-     * string? ConnectionListDto.SystemId is.
+     * `systemId` is.
      */
   externalSystem?: ExternalSystemNavigationDto | null;
   /** The type of connector for the connection. This value cannot be changed once set. */
@@ -818,6 +1004,9 @@ export interface ConnectionListDto {
   $type: string;
 }
 
+/**
+ * An Azure DevOps Boards connection in a connection list, with the `$type` discriminator `azure-devops`.
+ */
 export type AzureDevOpsConnectionListDto = Omit<ConnectionListDto, '$type'> & {
   $type: AzureDevOpsConnectionListDtoType;
 };
@@ -863,6 +1052,9 @@ export interface AzureDevOpsExistingWorkspaceDto {
   heldBy?: AzureDevOpsWorkspaceHolderDto | null;
 }
 
+/**
+ * An Azure OpenAI connection's settings; the `configuration` of an Azure OpenAI connection's details.
+ */
 export interface AzureOpenAIConnectionConfigurationDto {
   /** Azure OpenAI resource URL. */
   baseUrl: string;
@@ -885,6 +1077,10 @@ export const AzureOpenAIConnectionDetailsDtoType = {
   'azure-openai': 'azure-openai',
 } as const;
 
+/**
+ * An Azure OpenAI connection with its configuration, returned by the get-connection operation with the
+ * `$type` discriminator `azure-openai`.
+ */
 export type AzureOpenAIConnectionDetailsDto = Omit<ConnectionDetailsDto & {
   /** The configuration for the Azure OpenAI connection. */
   configuration: AzureOpenAIConnectionConfigurationDto;
@@ -899,6 +1095,9 @@ export const AzureOpenAIConnectionListDtoType = {
   'azure-openai': 'azure-openai',
 } as const;
 
+/**
+ * An Azure OpenAI connection in a connection list, with the `$type` discriminator `azure-openai`.
+ */
 export type AzureOpenAIConnectionListDto = Omit<ConnectionListDto, '$type'> & {
   $type: AzureOpenAIConnectionListDtoType;
 };
@@ -911,23 +1110,46 @@ export interface BackfillKpiRequest {
   from: string & { readonly __brand: 'CalendarDate' };
 }
 
+/**
+ * A background job currently being processed by the job scheduler. Returned by the running jobs endpoint.
+ */
 export interface BackgroundJobDto {
+  /** The scheduler's id for the job. */
   id: string;
+  /** Running when the job is in the processing state, otherwise Not Running. */
   status: string;
+  /** Namespace of the .NET type the job runs, or Unknown. */
   namespace: string;
+  /** Name of the .NET type the job runs. */
   type: string;
+  /** Name of the method the job invokes on `type`. */
   action: string;
+  /** Whether the scheduler reports the job as in its processing state. */
   inProcessingState: boolean;
-  /** @nullable */
+  /**
+     * When the job started processing; null when the scheduler has not recorded a start.
+     * @nullable
+     */
   startedAt?: string & { readonly __brand: 'Instant' } | null;
 }
 
+/**
+ * A kind of background job that can be run on demand, and possibly scheduled as a recurring job. Returned by the job
+ * types endpoint.
+ */
 export interface BackgroundJobTypeDto {
+  /** Numeric code of the job type, passed back when running or scheduling a job of this type. */
   id: number;
+  /** Display name of the job type. */
   name: string;
-  /** @nullable */
+  /**
+     * What a job of this type does; null when none is defined.
+     * @nullable
+     */
   description?: string | null;
+  /** Position of the job type within its group, for sorting. */
   order: number;
+  /** Name of the group the job type is listed under, or Other when it has none. */
   groupName: string;
   /**
      * Whether this type can be registered as a recurring job. Every type can be run on demand
@@ -936,6 +1158,9 @@ export interface BackgroundJobTypeDto {
   isSchedulable: boolean;
 }
 
+/**
+ * The result of one backlog health check against a team's backlog.
+ */
 export interface BacklogHealthCheckDto {
   /** The backlog health check this result is for, such as Runway, Net Flow, Stale or Aging WIP. */
   check: SimpleNavigationDto;
@@ -949,9 +1174,17 @@ export interface BacklogHealthCheckDto {
      * @nullable
      */
   value?: number | null;
-  /** @nullable */
+  /**
+     * How many work items the check flagged; null for checks that measure the whole backlog rather than flag items
+     * (Runway, Net Flow, WIP Load), and when the check was not assessed.
+     * @nullable
+     */
   flagged?: number | null;
-  /** @nullable */
+  /**
+     * How many work items the check looked at; null for checks that measure the whole backlog rather than flag items,
+     * and when the check was not assessed.
+     * @nullable
+     */
   inScope?: number | null;
 }
 
@@ -1033,14 +1266,27 @@ export interface BacklogHealthThresholds {
   wipLoadUnhealthy: number;
 }
 
+/**
+ * A compact reference to another record: its id, human-readable key and name, enough to show and link to it.
+ */
 export interface NavigationDtoOfGuidAndString {
+  /** The referenced record's id. */
   id: string;
-  /** @minLength 1 */
+  /**
+     * The referenced record's human-readable key, shown in place of the id in the UI and in URLs.
+     * @minLength 1
+     */
   key: string;
-  /** @minLength 1 */
+  /**
+     * The referenced record's name.
+     * @minLength 1
+     */
   name: string;
 }
 
+/**
+ * A compact reference to a workspace; its `key` is the workspace key that prefixes its work item keys.
+ */
 export type WorkspaceNavigationDto = NavigationDtoOfGuidAndString;
 
 /**
@@ -1054,29 +1300,55 @@ export interface SourceLinkDto {
   systemName: string;
 }
 
+/**
+ * A compact reference to a work item: its id, key, title and workspace.
+ */
 export interface WorkItemNavigationDto {
+  /** The work item's id. */
   id: string;
+  /** The work item's key: its workspace key and number, such as `ABC-123`. */
   key: string;
+  /** The work item's title. */
   title: string;
+  /** The key of the workspace the work item belongs to. */
   workspaceKey: string;
   /** The link to the work item in the outside system it came from, when its workspace has one. */
   sourceLink?: SourceLinkDto | null;
 }
 
+/**
+ * A compact reference to a team or team of teams, with its code and type.
+ */
 export type WorkTeamNavigationDto = NavigationDto & {
+  /** The team's short code, unique across teams and teams of teams. */
   code: string;
+  /** The team's type by display name: Team or Team of Teams. */
   type: string;
 };
 
+/**
+ * A compact reference to a sprint, with the team it belongs to.
+ */
 export type WorkIterationNavigationDto = NavigationDto & ({
+  /** The team or team of teams the sprint belongs to; null when it belongs to none. */
   team?: WorkTeamNavigationDto | null;
 });
 
+/**
+ * A compact reference to a project that work items count toward.
+ */
 export interface WorkProjectNavigationDto {
+  /** The project's id. */
   id: string;
-  /** @minLength 1 */
+  /**
+     * The project's key, its short unique code.
+     * @minLength 1
+     */
   key: string;
-  /** @minLength 1 */
+  /**
+     * The project's name.
+     * @minLength 1
+     */
   name: string;
 }
 
@@ -1084,25 +1356,45 @@ export interface WorkProjectNavigationDto {
  * A work item on a team's backlog, with the backlog health checks that flagged it.
  */
 export interface BacklogHealthWorkItemDto {
+  /** The work item's id. */
   id: string;
+  /** The work item's key: its workspace key and number, such as `ABC-123`. */
   key: string;
+  /** The work item's title. */
   title: string;
+  /** The workspace the work item belongs to. */
   workspace: WorkspaceNavigationDto;
+  /** The name of the work item's type, such as User Story or Bug. */
   type: string;
+  /** The name of the work item's status in its workflow, such as New or In Progress. */
   status: string;
+  /** The category the status falls in: Proposed or Active, since the backlog holds only open work. */
   statusCategory: SimpleNavigationDto;
+  /** The work item's parent in the work item hierarchy; null when it has none. */
   parent?: WorkItemNavigationDto | null;
+  /** The sprint the work item is in; null when it is in no sprint. */
   sprint?: WorkIterationNavigationDto | null;
+  /** The employee the work item is assigned to; null when it is unassigned or the assignee is not a known employee. */
   assignedTo?: EmployeeNavigationDto | null;
+  /**
+     * The project the work item counts toward: its own project, or else the one it inherits from its parent; null when
+     * neither is set.
+     */
   project?: WorkProjectNavigationDto | null;
   /**
      * The item's estimate in the team's sizing method; null when it has none, or when the team sizes by count.
      * @nullable
      */
   estimate?: number | null;
+  /** When the work item was created in its source system. */
   created: string & { readonly __brand: 'Instant' };
+  /** When the work item was last changed in its source system; the Stale check reads it. */
   lastModified: string & { readonly __brand: 'Instant' };
-  /** @nullable */
+  /**
+     * When work on the item started, as it first entered an Active status; the done time when it skipped Active; null
+     * when it has not started.
+     * @nullable
+     */
   activated?: string & { readonly __brand: 'Instant' } | null;
   /** The link to the work item in the outside system it came from, when its workspace has one. */
   sourceLink?: SourceLinkDto | null;
@@ -1112,6 +1404,9 @@ export interface BacklogHealthWorkItemDto {
   flags: SimpleNavigationDto[];
 }
 
+/**
+ * A user left out of a bulk staging run, with the reason they no longer qualified.
+ */
 export interface SkippedUser {
   userId: string;
   reason: string;
@@ -1126,6 +1421,7 @@ export interface SkippedUser {
 export interface BulkTenantMigrationResult {
   stagedUserIds: string[];
   skipped: SkippedUser[];
+  /** How many users had their migration staged. */
   stagedCount: number;
 }
 
@@ -1169,6 +1465,9 @@ export const CapacityReportInterval = {
   Month: 'Month',
 } as const;
 
+/**
+ * One change in `changes`: what share of the employee's time a team and role have over a date range.
+ */
 export interface EmployeeAllocationChangeRequest {
   /** The team or team of teams. The employee need not be a member of it. */
   teamId: string;
@@ -1188,6 +1487,9 @@ export interface EmployeeAllocationChangeRequest {
   percent: number;
 }
 
+/**
+ * Sets the share of an employee's time one or more teams have over date ranges. No day may end up above 100% across all teams.
+ */
 export interface ChangeEmployeeAllocationsRequest {
   /**
      * The changes to make, applied together or not at all. Each sets what one team and role have over its date
@@ -1258,9 +1560,9 @@ export interface ChangeIntakeDeskEstimationScaleRequest {
      */
   estimationScaleId?: string | null;
   /**
-     * What happens to the estimates on the desk's open requests, on whatever version each was given: `Keep` (the
-     * default) leaves each on its version until it is re-estimated, `Clear` clears every one. Done and Removed
-     * requests keep theirs either way.
+     * What happens to the estimates on the desk's open requests, on whatever version each was given: `Keep`
+     * (the default) leaves each on its version until it is re-estimated, `Clear` clears every one. Done and
+     * Removed requests keep theirs either way.
      */
   openEstimates: ScaleChangeEstimateHandling;
 }
@@ -1323,7 +1625,7 @@ export interface IntakeRequestReplyRequest {
      * @nullable
      */
   subject?: string | null;
-  /** The reply as markdown, mentions written `@[Name](employee:{id})`. */
+  /** The reply as markdown, up to 10,000 characters. Mention someone as `@[Name](employee:{employeeId})`. */
   body: string;
 }
 
@@ -1400,8 +1702,13 @@ export interface ChangeKpiSourceRequest {
   backfillFrom?: string & { readonly __brand: 'CalendarDate' } | null;
 }
 
+/**
+ * Changes the signed-in local user's password. Ends every session the user has, this one included, so the user signs in again with the new password.
+ */
 export interface ChangePasswordRequest {
+  /** The user's current password. Required. */
   currentPassword: string;
+  /** The new password: at least 8 characters with an uppercase letter, a lowercase letter and a digit, and different from the current one. */
   newPassword: string;
 }
 
@@ -1462,6 +1769,9 @@ export interface ChangeProjectDeliverableStatusRequest {
   expectedRevision?: number | null;
 }
 
+/**
+ * Changes a project's key, its human-facing identifier. Task keys and saved links that use the old key stop resolving to it.
+ */
 export interface ChangeProjectKeyRequest {
   /**
      * The new key to assign to the Project (2-20 uppercase alphanumeric characters).
@@ -1470,16 +1780,28 @@ export interface ChangeProjectKeyRequest {
   key: string;
 }
 
+/**
+ * Maps each current project stage id to the id of a stage in the new lifecycle that receives its tasks. Every current stage holding tasks must be mapped and at least one entry is required; tasks in an unmapped stage go to the new lifecycle's first stage.
+ */
 export type ChangeProjectLifecycleRequestStageMapping = {[key: string]: string};
 
+/**
+ * Replaces a project's lifecycle and all its stages, moving tasks to the new stages. The current stages' status, dates, progress and assignees are lost.
+ */
 export interface ChangeProjectLifecycleRequest {
+  /** Id of the new lifecycle; it must be Active and differ from the project's current lifecycle. */
   lifecycleId: string;
+  /** Maps each current project stage id to the id of a stage in the new lifecycle that receives its tasks. Every current stage holding tasks must be mapped and at least one entry is required; tasks in an unmapped stage go to the new lifecycle's first stage. */
   stageMapping: ChangeProjectLifecycleRequestStageMapping;
 }
 
+/**
+ * Moves a project into a program of its portfolio, or out of its program.
+ */
 export interface ChangeProjectProgramRequest {
   /**
-     * The new ProgramId to assign to the Project. If null the Program will be removed.
+     * The program to move the project into, which must be in the project's portfolio, or null to take it out of
+     * its program.
      * @nullable
      */
   programId?: string | null;
@@ -1495,8 +1817,13 @@ export interface ChangeWorkflowSchemeDefaultRequest {
   decisions: StatusRemapDecisionRequest[];
 }
 
+/**
+ * A feature flag as the client needs it to show or hide gated features. Only enabled, non-archived flags are returned.
+ */
 export interface ClientFeatureFlagDto {
+  /** The flag's name, as used to gate features in code. */
   name: string;
+  /** Whether the flag is on; true for every flag returned, since only enabled flags are listed. */
   isEnabled: boolean;
 }
 
@@ -1536,11 +1863,20 @@ export interface CloneWorkflowSchemeRequest {
   description?: string | null;
 }
 
+/**
+ * One value of a fixed set of options, with its display metadata. Returned by lookup endpoints that list such a set.
+ */
 export interface CommonEnumDto {
+  /** Numeric code of the value. */
   id: number;
+  /** Display name of the value. */
   name: string;
-  /** @nullable */
+  /**
+     * What the value means; null when none is defined.
+     * @nullable
+     */
   description?: string | null;
+  /** Position of the value in the set, for sorting. */
   order: number;
 }
 
@@ -1782,10 +2118,18 @@ export const Connector = {
   Teams: 'Teams',
 } as const;
 
+/**
+ * A kind of outside system Wayd can connect to, returned by the list-connectors operation.
+ */
 export interface ConnectorListDto {
+  /** The connector's numeric code. */
   id: number;
+  /** The connector's display name. */
   name: string;
-  /** @nullable */
+  /**
+     * What the connector connects to; null when it has no description.
+     * @nullable
+     */
   description?: string | null;
   /**
      * The capabilities this connector supports, each with its display category. Multi-surface
@@ -1794,11 +2138,21 @@ export interface ConnectorListDto {
   capabilities: ConnectorCapabilityDto[];
 }
 
+/**
+ * Converts a user who signs in through an OIDC provider to a local account that signs in with a password.
+ */
 export interface ConvertToLocalAccountRequest {
-  /** @minLength 8 */
+  /**
+     * The password the user will sign in with: at least 8 characters with an uppercase letter, a lowercase letter and a digit.
+     * @minLength 8
+     */
   newPassword: string;
 }
 
+/**
+ * A copy of an existing roadmap, with its description, dates and every item, under a new name, owners and
+ * visibility. The source's color legend is not copied.
+ */
 export interface CopyRoadmapRequest {
   /** The Id of the source Roadmap to copy. */
   sourceRoadmapId: string;
@@ -1813,7 +2167,10 @@ export interface CopyRoadmapRequest {
      * @minItems 1
      */
   ownerIds: string[];
-  /** The visibility id for the new Roadmap. If the Roadmap is public, all users can see the Roadmap. Otherwise, only its owners and Roadmaps administrators can see it. */
+  /**
+     * The new Roadmap's visibility: 1 Public, which all users can see, or 2 Private, which only its owners and
+     * Roadmaps administrators can see.
+     */
   visibilityId: number;
 }
 
@@ -1834,9 +2191,15 @@ export interface CorrectKpiMeasurementRequest {
  * Corrects a release's recorded target and released dates.
  */
 export interface CorrectReleaseDatesRequest {
-  /** @nullable */
+  /**
+     * The corrected target date, as a calendar date (yyyy-MM-dd). Omitting it clears the target date.
+     * @nullable
+     */
   targetDate?: string & { readonly __brand: 'CalendarDate' } | null;
-  /** @nullable */
+  /**
+     * The corrected day the release was announced, as a calendar date (yyyy-MM-dd). Can be added or changed but not cleared once set; revert the release instead.
+     * @nullable
+     */
   releasedDate?: string & { readonly __brand: 'CalendarDate' } | null;
 }
 
@@ -1844,9 +2207,15 @@ export interface CorrectReleaseDatesRequest {
  * Corrects a package's recorded target date and released moment.
  */
 export interface CorrectReleasePackageDatesRequest {
-  /** @nullable */
+  /**
+     * When the package is expected to ship, as a calendar date (yyyy-MM-dd). Omitting it clears the target date.
+     * @nullable
+     */
   targetDate?: string & { readonly __brand: 'CalendarDate' } | null;
-  /** @nullable */
+  /**
+     * When the package shipped, as an instant with its offset (copy the pipeline's timestamp as-is). Can be changed on a released package but not cleared, and cannot be set on one that has not been released.
+     * @nullable
+     */
   releasedAt?: string & { readonly __brand: 'Instant' } | null;
   /**
      * The released day, read as 12:00 in the system time zone.
@@ -1860,6 +2229,7 @@ export interface CorrectReleasePackageDatesRequest {
  * A sprint's corrected actual dates. Both values are replaced; omit one to revert it to the sprint's default.
  */
 export interface SprintActualDatesRequest {
+  /** Id of the sprint to correct; every sprint in the request must belong to the same team. */
   sprintId: string;
   /**
      * When the team actually started the sprint. Omit to follow the planned start.
@@ -1929,6 +2299,9 @@ export const CreateAzureDevOpsConnectionRequestType = {
   'azure-devops': 'azure-devops',
 } as const;
 
+/**
+ * Creates a connection to an external system. The JSON type discriminator `$type` names the connector: `azure-devops`, `azure-openai`, `entra`, `workday` or `teams`, and the connector's own fields follow.
+ */
 export interface CreateConnectionRequest {
   /**
      * The name of the connection.
@@ -1945,6 +2318,9 @@ export interface CreateConnectionRequest {
   $type: string;
 }
 
+/**
+ * Creates an Azure DevOps connection; send it with the type discriminator `azure-devops`.
+ */
 export type CreateAzureDevOpsConnectionRequest = Omit<CreateConnectionRequest & {
   /**
      * The Azure DevOps Organization name.
@@ -1969,6 +2345,9 @@ export const CreateAzureOpenAIConnectionRequestType = {
   'azure-openai': 'azure-openai',
 } as const;
 
+/**
+ * Creates an Azure OpenAI connection; send it with the type discriminator `azure-openai`.
+ */
 export type CreateAzureOpenAIConnectionRequest = Omit<CreateConnectionRequest & {
   /**
      * The Azure OpenAI resource URL: absolute HTTPS, with no credentials in it.
@@ -1977,13 +2356,13 @@ export type CreateAzureOpenAIConnectionRequest = Omit<CreateConnectionRequest & 
      */
   baseUrl: string;
   /**
-     * The API key for Azure OpenAI resource.
+     * The API key for the Azure OpenAI resource.
      * @minLength 1
      * @maxLength 256
      */
   apiKey: string;
   /**
-     * The OpenAI model deployment name to use for this connection (e.g. "gpt-4o")
+     * The OpenAI model deployment name to use for this connection (e.g. "gpt-4o").
      * @minLength 1
      * @maxLength 128
      */
@@ -2003,6 +2382,9 @@ export const EnvironmentCategory = {
   Other: 'Other',
 } as const;
 
+/**
+ * Defines a deployment environment that any product can deploy into, with its category and place in a progressive rollout.
+ */
 export interface CreateDeploymentEnvironmentRequest {
   /**
      * What your organization calls it — "Production", "prod-eu", "QA2".
@@ -2023,74 +2405,77 @@ export interface CreateDeploymentEnvironmentRequest {
   ringOrder: number;
 }
 
+/**
+ * Creates an active employee owned by Wayd, for someone no people connector syncs. Creates no sign-in account.
+ */
 export interface CreateEmployeeRequest {
   /**
-     * Gets the first name.
+     * The employee's first name. Required; at most 100 characters.
      * @minLength 1
      * @maxLength 100
      */
   firstName: string;
   /**
-     * Gets the middle name.
+     * The employee's middle name, if any; at most 100 characters.
      * @maxLength 100
      * @nullable
      */
   middleName?: string | null;
   /**
-     * Gets the last name.
+     * The employee's last name. Required; at most 100 characters.
      * @minLength 1
      * @maxLength 100
      */
   lastName: string;
   /**
-     * Gets the suffix.
+     * A name suffix such as Jr. or III; at most 50 characters.
      * @maxLength 50
      * @nullable
      */
   suffix?: string | null;
   /**
-     * Gets the employee's personal title.
+     * A personal title such as Dr. or Ms., not the job title; at most 50 characters.
      * @maxLength 50
      * @nullable
      */
   title?: string | null;
   /**
-     * Gets the employee number.
+     * The organization's identifier for the employee. Required; at most 64 characters.
      * @minLength 1
      * @maxLength 64
      */
   employeeNumber: string;
   /**
-     * Gets the hire date.
+     * When the employee was hired, if known.
      * @nullable
      */
   hireDate?: string & { readonly __brand: 'Instant' } | null;
   /**
-     * Gets the email.
+     * The employee's email address. Required; at most 256 characters.
      * @minLength 1
      * @maxLength 256
      */
   email: string;
   /**
-     * Gets the job title.
+     * The employee's job title; at most 256 characters.
      * @maxLength 256
      * @nullable
      */
   jobTitle?: string | null;
   /**
-     * Gets the department.
+     * The department the employee belongs to; at most 256 characters.
      * @maxLength 256
      * @nullable
      */
   department?: string | null;
   /**
-     * Gets the office location.
+     * Where the employee works; at most 256 characters.
      * @maxLength 256
      * @nullable
      */
   officeLocation?: string | null;
   /**
-     * Gets the manager identifier.
+     * The id of the employee's manager, or null for none.
      * @nullable
      */
   managerId?: string | null;
@@ -2124,6 +2509,9 @@ export const EmployeeMatchProperty = {
   EmployeeNumber: 'EmployeeNumber',
 } as const;
 
+/**
+ * Creates a Microsoft Entra ID connection that syncs employees; send it with the type discriminator `entra`.
+ */
 export type CreateEntraConnectionRequest = Omit<CreateConnectionRequest & ({
   /**
      * The Entra ID (Azure AD) tenant identifier.
@@ -2202,6 +2590,9 @@ export interface CreateEstimationScaleRequest {
   values: EstimationScaleValueRequest[];
 }
 
+/**
+ * Creates an expenditure category in the Proposed state; it must be activated before a project can use it.
+ */
 export interface CreateExpenditureCategoryRequest {
   /**
      * The name of the expenditure category (e.g., "Opex", "Capex", "Hybrid", etc.).
@@ -2227,6 +2618,9 @@ export interface CreateExpenditureCategoryRequest {
   accountingCode?: string | null;
 }
 
+/**
+ * Creates a holiday calendar with no holidays; add its days separately, then assign it to teams or people.
+ */
 export interface CreateHolidayCalendarRequest {
   /**
      * The calendar's name, unique across calendars, such as "United States".
@@ -2242,8 +2636,12 @@ export interface CreateHolidayCalendarRequest {
   description?: string | null;
 }
 
+/**
+ * Opens an incident: what is happening, how severe it is, and which products and releases it affects.
+ */
 export interface CreateIncidentRequest {
   /**
+     * A short headline for the incident. Required; at most 256 characters.
      * @minLength 1
      * @maxLength 256
      */
@@ -2266,6 +2664,7 @@ export interface CreateIncidentRequest {
      * @nullable
      */
   rootCause?: string | null;
+  /** Id of the incident's severity level, which must belong to the organization's selected severity set. Required. */
   severityLevelId: string;
   /** The employee who reported the incident. Required, and not inferred from who opened it. */
   reportedByEmployeeId: string;
@@ -2274,12 +2673,22 @@ export interface CreateIncidentRequest {
      * @nullable
      */
   commanderEmployeeId?: string | null;
-  /** @nullable */
+  /**
+     * When the incident was first noticed. Defaults to the time of the request when omitted.
+     * @nullable
+     */
   noticedAt?: string & { readonly __brand: 'Instant' } | null;
-  /** @nullable */
+  /**
+     * When active response began, if it has; not before `noticedAt`.
+     * @nullable
+     */
   startedAt?: string & { readonly __brand: 'Instant' } | null;
-  /** @nullable */
+  /**
+     * When service was restored, if it has been; not before `startedAt`, or `noticedAt` when response has no start.
+     * @nullable
+     */
   recoveredAt?: string & { readonly __brand: 'Instant' } | null;
+  /** Ids of the products implicated in the incident; each must exist. May be empty. */
   productIds: string[];
   /** Releases this incident points at. One incident may point at several. */
   releaseIds: string[];
@@ -2294,26 +2703,35 @@ export interface IncidentSeveritySetLevelRequest {
      * @nullable
      */
   id?: string | null;
+  /** The level's name, such as Critical. Required; at most 64 characters. */
   name: string;
   /**
-     * Hex accent color (e.g. "#E07A4C"). Defaults by rank when omitted on create.
+     * Hex accent color (e.g. "#E07A4C"). Omitted, it defaults to a color chosen by the level's position.
      * @nullable
      */
   color?: string | null;
 }
 
+/**
+ * Creates a custom incident severity set with its ordered levels.
+ */
 export interface CreateIncidentSeveritySetRequest {
   /**
+     * The severity set's name. Required; at most 64 characters.
      * @minLength 1
      * @maxLength 64
      */
   name: string;
   /**
+     * What the severity set is for; at most 512 characters.
      * @maxLength 512
      * @nullable
      */
   description?: string | null;
-  /** @minItems 1 */
+  /**
+     * The set's levels, most severe first; at least two.
+     * @minItems 1
+     */
   levels: IncidentSeveritySetLevelRequest[];
 }
 
@@ -2322,6 +2740,7 @@ export interface CreateIncidentSeveritySetRequest {
  * Extra people are included only in that chat and are not stored.
  */
 export interface CreateIncidentTeamsChatRequest {
+  /** The incident's id; must match the id in the route. */
   id: string;
   /**
      * Employees included in this chat only. They are not stored on the incident.
@@ -2417,7 +2836,8 @@ export interface IntakeRequestNeedByRequest {
  */
 export interface CreateIntakeRequestRequest {
   /**
-     * What is being asked for, in a line. On most desks everyone who can view requests reads the title, even when the detail stays with the desk.
+     * What is being asked for, in a line. On most desks everyone who can view requests reads the title, even when
+     * the detail stays with the desk.
      * @minLength 1
      * @maxLength 256
      */
@@ -2480,61 +2900,96 @@ export const OidcProviderType = {
   GenericOidc: 'GenericOidc',
 } as const;
 
+/**
+ * Configures a new OIDC identity provider that users can sign in with.
+ */
 export interface CreateOidcProviderRequest {
   /**
+     * Stable key for the provider, stored on every account that signs in through it, so it cannot be changed later. Required; at most 50 characters and unique. A Microsoft Entra ID provider must be named `MicrosoftEntraId`, no other provider may use that name, and `Wayd` is reserved.
      * @minLength 1
      * @maxLength 50
      */
   name: string;
   /**
+     * Label shown for the provider on the sign-in page, such as Acme Okta. Required; at most 100 characters.
      * @minLength 1
      * @maxLength 100
      */
   displayName: string;
+  /** The kind of provider: MicrosoftEntraId, which checks each sign-in's tenant against `allowedTenantIds`, or GenericOidc for any other standards-compliant provider. Cannot be changed later. */
   providerType: OidcProviderType;
   /**
+     * The provider's OIDC issuer URL; discovery reads `/.well-known/openid-configuration` under it. Required; an absolute HTTPS URL of at most 500 characters.
      * @minLength 1
      * @maxLength 500
      */
   authority: string;
   /**
+     * The public OAuth client id the provider issued for this Wayd deployment. Required; at most 200 characters.
      * @minLength 1
      * @maxLength 200
      */
   clientId: string;
   /**
+     * The `aud` claim value a token must carry, exactly as the provider issues it (for Entra v2 tokens usually the client id; for v1 tokens `api://` followed by the client id). Required; at most 500 characters.
      * @minLength 1
      * @maxLength 500
      */
   audience: string;
+  /** OAuth scopes the sign-in page requests from the provider. Not enforced when tokens are validated. */
   scopes: string[];
-  /** @nullable */
+  /**
+     * Entra tenant ids whose sign-ins are accepted. Required, with at least one id, for a Microsoft Entra ID provider; ignored for a generic OIDC provider.
+     * @nullable
+     */
   allowedTenantIds?: string[] | null;
   /**
+     * Tolerance, in seconds, allowed between the provider's clock and Wayd's when checking a token's lifetime; 0 to 600.
      * @minimum 0
      * @maximum 600
      */
   clockSkewSeconds: number;
+  /** Whether users can sign in through the provider. A disabled provider is hidden from the sign-in page and its tokens are refused, but its configuration and linked accounts are kept. */
   isEnabled: boolean;
+  /** Whether a first sign-in by someone with no Wayd account creates one. Required: when true, `requireEmployeeRecord` and `defaultRoleId` must be set; when false, both must be omitted. */
   allowAutoRegistration: boolean;
-  /** @nullable */
+  /**
+     * Whether auto-registration is limited to people who have a matching employee record. Required when `allowAutoRegistration` is true; must be omitted when it is false.
+     * @nullable
+     */
   requireEmployeeRecord?: boolean | null;
-  /** @nullable */
+  /**
+     * Id of the role given to accounts created by auto-registration; it cannot be a built-in role or one that grants a privileged permission. Required when `allowAutoRegistration` is true; must be omitted when it is false.
+     * @nullable
+     */
   defaultRoleId?: string | null;
 }
 
+/**
+ * Creates a role, or renames and redescribes an existing one when `id` is set. Built-in roles cannot be changed.
+ */
 export interface CreateOrUpdateRoleRequest {
-  /** @nullable */
+  /**
+     * Id of the role to update; omit it to create a new role.
+     * @nullable
+     */
   id?: string | null;
   /**
+     * The role's name. Required; at most 256 characters.
      * @minLength 1
      * @maxLength 256
      */
   name: string;
-  /** @nullable */
+  /**
+     * What the role is for.
+     * @nullable
+     */
   description?: string | null;
 }
 
+/**
+ * Creates a personal access token for the signed-in user. The token value is returned once, in the response, and cannot be read again.
+ */
 export interface CreatePersonalAccessTokenRequest {
   /**
      * The user-friendly name for this token.
@@ -2563,63 +3018,95 @@ export interface CreatePersonalAccessTokenResult {
   scope: TokenScope;
 }
 
+/**
+ * A new health check to log on a planning interval objective. Logging one expires the objective's currently
+ * active check.
+ */
 export interface CreatePlanningIntervalObjectiveHealthCheckRequest {
+  /** The objective's id; required and must match the objective id in the path. */
   planningIntervalObjectiveId: string;
+  /** The objective's health: 1 Healthy, 2 AtRisk, 3 Unhealthy. */
   statusId: number;
+  /** When the check expires; required and must be in the future. */
   expiration: string & { readonly __brand: 'Instant' };
   /**
+     * Optional note explaining the status, at most 1024 characters.
      * @maxLength 1024
      * @nullable
      */
   note?: string | null;
 }
 
+/**
+ * A new team objective for a planning interval. The objective starts Not Started at 0% progress; creation is
+ * refused while the interval's objectives are locked.
+ */
 export interface CreatePlanningIntervalObjectiveRequest {
+  /** The planning interval's id; must match the interval id in the path. */
   planningIntervalId: string;
+  /**
+     * Id of the team or team of teams the objective belongs to; required, and it must be taking part in the
+     * interval.
+     */
   teamId: string;
   /**
+     * The objective itself, the commitment the team makes; required, at most 256 characters.
      * @minLength 1
      * @maxLength 256
      */
   name: string;
   /**
+     * Optional detail about the objective, at most 1024 characters.
      * @maxLength 1024
      * @nullable
      */
   description?: string | null;
-  /** @nullable */
+  /**
+     * Optional day work on the objective starts; when `targetDate` is also given, it must be earlier.
+     * @nullable
+     */
   startDate?: string & { readonly __brand: 'CalendarDate' } | null;
-  /** @nullable */
+  /**
+     * Optional day the objective is due to be met.
+     * @nullable
+     */
   targetDate?: string & { readonly __brand: 'CalendarDate' } | null;
+  /** Whether the objective is a stretch goal rather than a commitment; a stretch objective is not counted in the team's committed objectives for predictability. */
   isStretch: boolean;
-  /** @nullable */
+  /**
+     * Optional sort position among the interval's objectives; omitted leaves the objective unordered.
+     * @nullable
+     */
   order?: number | null;
 }
 
+/**
+ * A new planning interval, with the cadence its iterations are generated from.
+ */
 export interface CreatePlanningIntervalRequest {
   /**
-     * Gets the team name.
+     * The planning interval's name, at most 128 characters.
      * @minLength 1
      * @maxLength 128
      */
   name: string;
   /**
-     * Gets the team description.
+     * What the planning interval is for, at most 2048 characters.
      * @maxLength 2048
      * @nullable
      */
   description?: string | null;
-  /** Gets or sets the start. */
+  /** The planning interval's first day. */
   start: string & { readonly __brand: 'CalendarDate' };
-  /** Gets or sets the end. */
+  /** The planning interval's last day, on or after `start`. */
   end: string & { readonly __brand: 'CalendarDate' };
   /**
-     * Gets or sets the length of iterations in weeks.
+     * The length in weeks of each iteration generated inside the interval, greater than 0.
      * @exclusiveMinimum 0
      */
   iterationWeeks: number;
   /**
-     * Gets or sets the iteration prefix.
+     * Prefixes each generated iteration's name, which is otherwise its sequence number.
      * @nullable
      */
   iterationPrefix?: string | null;
@@ -2633,12 +3120,20 @@ export const Visibility = {
   Private: 'Private',
 } as const;
 
+/**
+ * A new poker session. It starts Active, with the caller as its first facilitator and no rounds.
+ */
 export interface CreatePokerSessionRequest {
   /**
+     * The session's name; required, at most 256 characters.
      * @minLength 1
      * @maxLength 256
      */
   name: string;
+  /**
+     * Id of the active estimation scale the session votes on; required. The session is pinned to the scale's
+     * current version.
+     */
   estimationScaleId: string;
   /**
      * `Public` (the default): anyone with the poker View permission can see and join the session. `Private`:
@@ -2662,6 +3157,9 @@ export interface CreatePokerSessionRequest {
   invitedTeamIds?: string[] | null;
 }
 
+/**
+ * Creates a portfolio in the Proposed status, with its initial role assignments.
+ */
 export interface CreatePortfolioRequest {
   /**
      * The name of the portfolio.
@@ -2692,6 +3190,9 @@ export interface CreatePortfolioRequest {
   managerIds?: string[] | null;
 }
 
+/**
+ * Adds a product, component or service to the product catalog, under a parent or as a root. Its type must be active.
+ */
 export interface CreateProductRequest {
   /**
      * What the product, component, or service is called.
@@ -2705,7 +3206,7 @@ export interface CreateProductRequest {
      * @nullable
      */
   description?: string | null;
-  /** The node's type, which decides whether releases can be cut against it. */
+  /** The node's type, which decides whether versions can be cut against it. */
   productTypeId: string;
   /**
      * The parent node, or null for a root.
@@ -2720,6 +3221,9 @@ export interface CreateProductRequest {
   externalId?: string | null;
 }
 
+/**
+ * Creates a product tag category.
+ */
 export interface CreateProductTagCategoryRequest {
   /**
      * What the organization calls this category — Platform, Tech Stack, Compliance.
@@ -2741,6 +3245,9 @@ export interface CreateProductTagCategoryRequest {
   allowsMany: boolean;
 }
 
+/**
+ * Creates a product type for the product catalog; names must be unique, and `isReleasable` decides whether versions can be cut against products of the type.
+ */
 export interface CreateProductTypeRequest {
   /**
      * What this kind of node is called — Application, Service, Library.
@@ -2754,7 +3261,7 @@ export interface CreateProductTypeRequest {
      * @nullable
      */
   description?: string | null;
-  /** Whether releases can be cut against nodes of this type. */
+  /** Whether versions can be planned and cut against products of this type. */
   isReleasable: boolean;
   /**
      * Display position when presenting the catalog. Presentation only.
@@ -2763,6 +3270,9 @@ export interface CreateProductTypeRequest {
   order: number;
 }
 
+/**
+ * Creates a program inside a portfolio, in the Proposed status, with its initial role assignments and strategic themes.
+ */
 export interface CreateProgramRequest {
   /**
      * The name of the program.
@@ -2858,16 +3368,25 @@ export const HealthStatus = {
   Unhealthy: 'Unhealthy',
 } as const;
 
+/**
+ * Logs a new health check on a project; it becomes the current check and expires the previous one.
+ */
 export interface CreateProjectHealthCheckRequest {
+  /** The project's assessed health: Healthy, AtRisk or Unhealthy. */
   status: HealthStatus;
+  /** When the check expires and stops being the project's current health; an instant that must be in the future. */
   expiration: string & { readonly __brand: 'Instant' };
   /**
+     * What the assessment is based on; at most 1024 characters.
      * @maxLength 1024
      * @nullable
      */
   note?: string | null;
 }
 
+/**
+ * A stage to create with the lifecycle; stages are created in the order listed.
+ */
 export interface StageInput {
   /** The name of the stage. */
   name: string;
@@ -2875,6 +3394,9 @@ export interface StageInput {
   description: string;
 }
 
+/**
+ * Creates a project lifecycle, a reusable template of ordered stages, in the Proposed state; it must be activated before projects can use it.
+ */
 export interface CreateProjectLifecycleRequest {
   /**
      * The name of the project lifecycle.
@@ -2895,6 +3417,9 @@ export interface CreateProjectLifecycleRequest {
   stages?: StageInput[] | null;
 }
 
+/**
+ * Creates a project in the Proposed status in a portfolio, optionally inside one of its programs, with its initial role assignments.
+ */
 export interface CreateProjectRequest {
   /**
      * The name of the project.
@@ -2982,6 +3507,9 @@ export interface CreateProjectRequest {
   strategicThemeIds?: string[] | null;
 }
 
+/**
+ * Creates a task or milestone in a project, under a stage or another task.
+ */
 export interface CreateProjectTaskRequest {
   /**
      * The name of the task.
@@ -2995,11 +3523,11 @@ export interface CreateProjectTaskRequest {
      * @nullable
      */
   description?: string | null;
-  /** The type of task (Task or Milestone). */
+  /** The type of task: 1 Task, 2 Milestone. */
   typeId: number;
-  /** The current status of the task. */
+  /** The task's status: 1 Not Started, 2 In Progress, 3 Completed, 4 Canceled. A milestone cannot be In Progress. */
   statusId: number;
-  /** The priority level of the task. */
+  /** The task's priority: 1 Low, 2 Medium, 3 High. */
   priorityId: number;
   /**
      * The assignees of the project task.
@@ -3007,7 +3535,8 @@ export interface CreateProjectTaskRequest {
      */
   assigneeIds?: string[] | null;
   /**
-     * The progress of the task (optional). Ranges from 0.0 to 100.0. Milestones can not update progress directly.
+     * The task's percent complete, 0 to 100. Required for a task; omit it for a milestone, whose progress follows
+     * its status.
      * @nullable
      */
   progress?: number | null;
@@ -3068,32 +3597,54 @@ export interface CreateRecordTypeRequest {
   name: string;
 }
 
+/**
+ * Registers a background job to run on a cron schedule, or replaces the schedule of the recurring job with the same `jobId`.
+ */
 export interface CreateRecurringJobRequest {
+  /** Id for the recurring job. Registering with an id that already exists replaces that job. */
   jobId: string;
+  /** Id of the job type to run, from the background job types list; the type must be schedulable or the request is rejected. */
   jobTypeId: number;
+  /** Cron expression for the schedule, evaluated in UTC (for example `0 2 * * *` for 02:00 every day). */
   cronExpression: string;
 }
 
+/**
+ * A new risk for a team or team of teams. The risk starts Open, reported now by the caller.
+ */
 export interface CreateRiskRequest {
+  /** Id of the team or team of teams that owns the risk; required. */
   teamId: string;
   /**
+     * A short statement of the risk; required, at most 256 characters.
      * @minLength 1
      * @maxLength 256
      */
   summary: string;
   /**
+     * Optional detail about the risk, at most 1024 characters.
      * @maxLength 1024
      * @nullable
      */
   description?: string | null;
+  /** The ROAM category: 1 Resolved, 2 Owned, 3 Accepted, 4 Mitigated. */
   categoryId: number;
+  /** How much harm the risk would do if it happened: 1 Low, 2 Medium, 3 High. */
   impactId: number;
+  /** How likely the risk is to happen: 1 Low, 2 Medium, 3 High. */
   likelihoodId: number;
-  /** @nullable */
+  /**
+     * Optional id of the employee the risk is assigned to.
+     * @nullable
+     */
   assigneeId?: string | null;
-  /** @nullable */
+  /**
+     * Optional day the risk is next to be reviewed.
+     * @nullable
+     */
   followUpDate?: string & { readonly __brand: 'CalendarDate' } | null;
   /**
+     * Optional account of what is being done about the risk, at most 1024 characters.
      * @maxLength 1024
      * @nullable
      */
@@ -3107,6 +3658,9 @@ export const CreateRoadmapActivityRequestType = {
   activity: 'activity',
 } as const;
 
+/**
+ * A new roadmap item. The `$type` discriminator picks the kind: activity, milestone or timebox.
+ */
 export interface CreateRoadmapItemRequest {
   /** The Roadmap Id the Roadmap Item belongs to. */
   roadmapId: string;
@@ -3123,18 +3677,21 @@ export interface CreateRoadmapItemRequest {
      */
   description?: string | null;
   /**
-     * The parent Roadmap Item Id. This is used to connect Roadmap Items together.
+     * The id of the Roadmap Item this one sits under, or null for a root item.
      * @nullable
      */
   parentId?: string | null;
   /**
-     * The color of the Roadmap Item. This is used to display the Roadmap Item in the UI.
+     * The color the Roadmap Item is drawn in.
      * @nullable
      */
   color?: string | null;
   $type: string;
 }
 
+/**
+ * A new roadmap activity: a bar spanning dates that can hold other items. Sent with `$type` activity.
+ */
 export type CreateRoadmapActivityRequest = Omit<CreateRoadmapItemRequest & ({
   /** The Activity start date. */
   start: string & { readonly __brand: 'CalendarDate' };
@@ -3158,6 +3715,9 @@ export const CreateRoadmapMilestoneRequestType = {
   milestone: 'milestone',
 } as const;
 
+/**
+ * A new roadmap milestone: a single date on the roadmap. Sent with `$type` milestone.
+ */
 export type CreateRoadmapMilestoneRequest = Omit<CreateRoadmapItemRequest & {
   /** The Milestone date. */
   date: string & { readonly __brand: 'CalendarDate' };
@@ -3165,6 +3725,9 @@ export type CreateRoadmapMilestoneRequest = Omit<CreateRoadmapItemRequest & {
   $type: CreateRoadmapMilestoneRequestType;
 };
 
+/**
+ * A new roadmap, with its dates, owners and visibility.
+ */
 export interface CreateRoadmapRequest {
   /**
      * The name of the Roadmap.
@@ -3187,7 +3750,10 @@ export interface CreateRoadmapRequest {
      * @minItems 1
      */
   ownerIds: string[];
-  /** The visibility id for the Roadmap. If the Roadmap is public, all users can see the Roadmap. Otherwise, only its owners and Roadmaps administrators can see it. */
+  /**
+     * The Roadmap's visibility: 1 Public, which all users can see, or 2 Private, which only its owners and Roadmaps
+     * administrators can see.
+     */
   visibilityId: number;
 }
 
@@ -3198,6 +3764,9 @@ export const CreateRoadmapTimeboxRequestType = {
   timebox: 'timebox',
 } as const;
 
+/**
+ * A new roadmap timebox: a span of dates on the roadmap. Sent with `$type` timebox.
+ */
 export type CreateRoadmapTimeboxRequest = Omit<CreateRoadmapItemRequest & {
   /** The Timebox start date. */
   start: string & { readonly __brand: 'CalendarDate' };
@@ -3207,6 +3776,9 @@ export type CreateRoadmapTimeboxRequest = Omit<CreateRoadmapItemRequest & {
   $type: CreateRoadmapTimeboxRequestType;
 };
 
+/**
+ * One rating level of a new scale, listed in display order.
+ */
 export interface ScaleLevelInput {
   /** The label for the rating level (e.g., "Very High"). */
   label: string;
@@ -3214,6 +3786,9 @@ export interface ScaleLevelInput {
   value: number;
 }
 
+/**
+ * A rating scale to create with the model; criteria refer to it by `name` through their `scaleName`.
+ */
 export interface ScaleInput {
   /** The name of the scale (e.g., "Fibonacci", "Impact"). */
   name: string;
@@ -3221,6 +3796,9 @@ export interface ScaleInput {
   levels: ScaleLevelInput[];
 }
 
+/**
+ * A criterion (a rated input) to create with the model, listed in display order.
+ */
 export interface CriterionInput {
   /** The name of the criterion. */
   name: string;
@@ -3232,17 +3810,20 @@ export interface CriterionInput {
      */
   description?: string | null;
   /**
-     * An optional, non-authoritative weight (used only by the weighted-formula scaffolder).
+     * An optional weight, used only to scaffold a weighted formula; it does not affect any score.
      * @nullable
      */
   weight?: number | null;
   /**
-     * The name of a scale (from Scales) this criterion is rated against, or null for free numeric entry.
+     * The name of a scale in `scales` this criterion is rated against, or null for free numeric entry.
      * @nullable
      */
   scaleName?: string | null;
 }
 
+/**
+ * An output formula to create with the model, listed in evaluation order: a formula may reference only criteria and outputs listed before it.
+ */
 export interface OutputInput {
   /** The name of the output (e.g., "Cost of Delay", "WSJF"). */
   name: string;
@@ -3254,6 +3835,9 @@ export interface OutputInput {
   isPrimary: boolean;
 }
 
+/**
+ * Creates a scoring model in the Proposed state, optionally with its rating scales, criteria and output formulas.
+ */
 export interface CreateScoringModelRequest {
   /**
      * The name of the scoring model.
@@ -3284,6 +3868,9 @@ export interface CreateScoringModelRequest {
   outputs?: OutputInput[] | null;
 }
 
+/**
+ * Creates a draft status workflow, with no statuses yet, for one owner type.
+ */
 export interface CreateStatusWorkflowRequest {
   /**
      * The name of the status workflow.
@@ -3298,7 +3885,7 @@ export interface CreateStatusWorkflowRequest {
      */
   description?: string | null;
   /**
-     * The key of the owner type the workflow is built for (e.g., "Release").
+     * The key of the owner type the workflow is built for, such as `delivery.release`.
      * @minLength 1
      */
   ownerType: string;
@@ -3317,11 +3904,13 @@ export const StoryMapEditAccess = {
  */
 export interface CreateStoryMapRequest {
   /**
+     * The story map's name; required, at most 128 characters.
      * @minLength 1
      * @maxLength 128
      */
   name: string;
   /**
+     * Optional description of what the map covers, at most 2048 characters.
      * @maxLength 2048
      * @nullable
      */
@@ -3350,6 +3939,9 @@ export interface CreateStoryMapRequest {
   editorTeamIds?: string[] | null;
 }
 
+/**
+ * Creates a strategic initiative in the Proposed status in an active or on-hold portfolio.
+ */
 export interface CreateStrategicInitiativeRequest {
   /**
      * The name of the strategic initiative.
@@ -3381,6 +3973,9 @@ export interface CreateStrategicInitiativeRequest {
   ownerIds?: string[] | null;
 }
 
+/**
+ * Creates a strategic theme in the Proposed state.
+ */
 export interface CreateStrategicThemeRequest {
   /**
      * The name of the strategic theme, highlighting its focus or priority.
@@ -3396,9 +3991,12 @@ export interface CreateStrategicThemeRequest {
   description: string;
 }
 
+/**
+ * Creates a strategy for the organization with the given status and optional dates.
+ */
 export interface CreateStrategyRequest {
   /**
-     * The concise statement describing the strategy and its purpose or focus area.
+     * The strategy's name, stating its purpose or focus area.
      * @minLength 1
      * @maxLength 1024
      */
@@ -3411,12 +4009,12 @@ export interface CreateStrategyRequest {
   /** The current status id of the strategy. */
   statusId: number;
   /**
-     * The start date of when the strategy became active.
+     * The day the strategy became active. Without it, `end` is ignored.
      * @nullable
      */
   start?: string & { readonly __brand: 'CalendarDate' } | null;
   /**
-     * The end date of when the strategy became archived.
+     * The day the strategy was archived.
      * @nullable
      */
   end?: string & { readonly __brand: 'CalendarDate' } | null;
@@ -3438,49 +4036,55 @@ export interface CreateTeamMemberRoleRequest {
   countsTowardDeliveryCapacity?: boolean | null;
 }
 
+/**
+ * Creates a team of teams; `name` and `code` must each be unique across teams and teams of teams. It starts with an operating model in the system time zone.
+ */
 export interface CreateTeamOfTeamsRequest {
   /**
-     * Gets the team name.
+     * The name of the team of teams. Required; at most 128 characters.
      * @minLength 1
      * @maxLength 128
      */
   name: string;
   /**
-     * Gets the code.
+     * The short code of the team of teams: 2-10 uppercase letters and digits.
      * @minLength 2
      * @maxLength 10
      */
   code: string;
   /**
-     * Gets the team description.
+     * What the team of teams does; at most 1024 characters.
      * @maxLength 1024
      * @nullable
      */
   description?: string | null;
-  /** The active date for the team. */
+  /** The day the team of teams becomes active, in `YYYY-MM-DD` form. Required. */
   activeDate: string & { readonly __brand: 'CalendarDate' };
 }
 
+/**
+ * Creates a team; `name` and `code` must each be unique across teams and teams of teams. The team starts with a Kanban, Count-sized operating model in the system time zone.
+ */
 export interface CreateTeamRequest {
   /**
-     * Gets the team name.
+     * The team's name. Required; at most 128 characters.
      * @minLength 1
      * @maxLength 128
      */
   name: string;
   /**
-     * Gets the code.
+     * The team's short code: 2-10 uppercase letters and digits.
      * @minLength 2
      * @maxLength 10
      */
   code: string;
   /**
-     * Gets the team description.
+     * What the team does; at most 1024 characters.
      * @maxLength 1024
      * @nullable
      */
   description?: string | null;
-  /** The active date for the team. */
+  /** The day the team becomes active, in `YYYY-MM-DD` form. Required. */
   activeDate: string & { readonly __brand: 'CalendarDate' };
 }
 
@@ -3491,18 +4095,24 @@ export const CreateTeamsConnectionRequestType = {
   teams: 'teams',
 } as const;
 
+/**
+ * Creates a Microsoft Teams connection, which holds the Microsoft Graph credentials used to create chats and calendar events and syncs no data; send it with the type discriminator `teams`. Saving does not test the credentials.
+ */
 export type CreateTeamsConnectionRequest = Omit<CreateConnectionRequest & {
   /**
+     * The Microsoft Entra tenant id of the organization's Microsoft Teams. Required; at most 64 characters.
      * @minLength 1
      * @maxLength 64
      */
   tenantId: string;
   /**
+     * The application (client) id of the Entra app registration used to call Microsoft Graph. Required; at most 64 characters.
      * @minLength 1
      * @maxLength 64
      */
   clientId: string;
   /**
+     * The client secret of the Entra app registration. Required; at most 512 characters. Returned only in masked form.
      * @minLength 1
      * @maxLength 512
      */
@@ -3511,14 +4121,27 @@ export type CreateTeamsConnectionRequest = Omit<CreateConnectionRequest & {
   $type: CreateTeamsConnectionRequestType;
 };
 
+/**
+ * Creates a user account that signs in either with a local password or through Microsoft Entra ID.
+ */
 export interface CreateUserRequest {
+  /** The user's first name. Required; at most 100 characters. */
   firstName: string;
+  /** The user's last name. Required; at most 100 characters. */
   lastName: string;
+  /** The user's email address, unique across users. Required. */
   email: string;
-  /** @nullable */
+  /**
+     * The user's phone number, unique across users when given.
+     * @nullable
+     */
   phoneNumber?: string | null;
-  /** @nullable */
+  /**
+     * Id of the employee record to link the user to; an employee can be linked to only one user. Omit to leave the user unlinked.
+     * @nullable
+     */
   employeeId?: string | null;
+  /** How the user signs in: `Wayd` for a local account with a password, or `MicrosoftEntraId`. Required. */
   loginProvider: string;
   /**
      * Microsoft Entra ID users only: the tenant their first sign-in is linked from.
@@ -3526,11 +4149,18 @@ export interface CreateUserRequest {
      * @nullable
      */
   tenantId?: string | null;
-  /** @nullable */
+  /**
+     * The initial password for a `Wayd` account, which the user must change at first sign-in: at least 8 characters with an uppercase letter, a lowercase letter and a digit. Required for `Wayd` accounts and must be omitted for any other provider.
+     * @nullable
+     */
   password?: string | null;
+  /** Names of the roles to give the user; at least one, and each must exist. */
   roleNames: string[];
 }
 
+/**
+ * Creates an organization vision in the Proposed state.
+ */
 export interface CreateVisionRequest {
   /**
      * A concise statement describing the vision of the organization.
@@ -3556,7 +4186,8 @@ export const WorkdayWorkerKey = {
 } as const;
 
 /**
- * API-shaped exclusion rule. Maps 1:1 to `WorkdayOrgExclusionInput` on the command layer.
+ * A rule that drops the workers of one Workday organization from the sync: its `Organization_Type_ID`,
+ * the organization's WID, and an optional name to show for it.
  */
 export interface WorkdayOrgExclusionRequest {
   organizationTypeId: string;
@@ -3565,6 +4196,9 @@ export interface WorkdayOrgExclusionRequest {
   displayName?: string | null;
 }
 
+/**
+ * Creates a Workday connection that syncs employees; send it with the type discriminator `workday`.
+ */
 export type CreateWorkdayConnectionRequest = Omit<CreateConnectionRequest & ({
   /**
      * The WSDL URL from Workday's "View API Clients" screen (with or without `?wsdl`).
@@ -3592,8 +4226,8 @@ export type CreateWorkdayConnectionRequest = Omit<CreateConnectionRequest & ({
   matchBy: EmployeeMatchProperty;
   /**
      * When true, use Workday's `User_ID` as the email source when `Contact_Data` is
-     * missing — provided the User_ID parses as a valid email. Workaround for tenants whose ISU
-     * ISSG doesn't grant Worker Data: Personal Contact Information.
+     * missing — provided the User_ID parses as a valid email. For tenants whose ISU security group is not
+     * granted Worker Data: Personal Contact Information.
      */
   useUserIdAsEmailFallback: boolean;
   /**
@@ -3603,9 +4237,8 @@ export type CreateWorkdayConnectionRequest = Omit<CreateConnectionRequest & ({
      */
   usePreferredName: boolean;
   /**
-     * When true, names that come back from Workday in all-caps are title-cased before storage
-     * (mixed-case input is preserved). Default true — most HRIS sources emit upper-cased legal
-     * names that look inconsistent next to manually-entered records.
+     * When true, names that come back from Workday in all-caps are title-cased before storage.
+     * Mixed-case input is preserved. Default true.
      */
   normalizeNameCasing: boolean;
   /**
@@ -3653,9 +4286,12 @@ export interface CreateWorkflowSchemeRequest {
   defaultWorkflowId: string;
 }
 
+/**
+ * Adds a work type level to the bottom of the Portfolio tier, the only tier that takes new levels.
+ */
 export interface CreateWorkTypeLevelRequest {
   /**
-     * The name of the work type level.  The name cannot be changed.
+     * The name of the work type level, unique among levels.
      * @minLength 1
      * @maxLength 128
      */
@@ -3668,9 +4304,12 @@ export interface CreateWorkTypeLevelRequest {
   description?: string | null;
 }
 
+/**
+ * Creates a work type at a work type level; the name must be unique.
+ */
 export interface CreateWorkTypeRequest {
   /**
-     * The name of the work type.  The name cannot be changed.
+     * The name of the work type. It cannot be changed later.
      * @minLength 1
      * @maxLength 64
      */
@@ -3688,16 +4327,31 @@ export interface CreateWorkTypeRequest {
   levelId: number;
 }
 
+/**
+ * The rating given to one criterion of the scoring model.
+ */
 export interface CriterionRatingRequest {
+  /** Id of the scoring model criterion being rated. */
   criterionId: string;
-  /** @nullable */
+  /**
+     * The numeric rating, for a criterion with no rating scale; leave null when the criterion is rated by `ratingLevelId`.
+     * @nullable
+     */
   value?: number | null;
-  /** @nullable */
+  /**
+     * Id of the chosen level of the criterion's rating scale, for a criterion that has a scale; leave null for a criterion rated by `value`.
+     * @nullable
+     */
   ratingLevelId?: string | null;
 }
 
+/**
+ * The value to use for one criterion when evaluating a scoring model.
+ */
 export interface CriterionValue {
+  /** Id of the criterion in the scoring model being evaluated. Every criterion of the model needs a value; if an id appears more than once, the last value wins. */
   criterionId: string;
+  /** The numeric value to use for the criterion, such as the value of the chosen rating level. */
   value: number;
 }
 
@@ -3705,11 +4359,17 @@ export interface CriterionValue {
  * Counts of jobs that exist now. Each agrees with the matching job list.
  */
 export interface CurrentJobCountsResponse {
+  /** Jobs waiting in a queue for a worker. */
   enqueued: number;
+  /** Jobs scheduled to be enqueued at a later time. */
   scheduled: number;
+  /** Jobs a worker is running now. */
   processing: number;
+  /** Jobs whose last attempt failed and that will not be retried automatically. */
   failed: number;
+  /** Succeeded jobs still retained; far fewer than the all-time `succeeded` total, which keeps counting after records are purged. */
   succeeded: number;
+  /** Deleted jobs still retained. */
   deleted: number;
   /**
      * Null when the storage provider does not compute it.
@@ -3721,7 +4381,9 @@ export interface CurrentJobCountsResponse {
      * @nullable
      */
   awaiting?: number | null;
+  /** Registered recurring jobs. */
   recurring: number;
+  /** Job servers currently registered with the scheduler. */
   servers: number;
 }
 
@@ -3764,7 +4426,7 @@ export interface DiscussionMessageDto {
   subject?: string | null;
   /**
      * The message as markdown, mentions written `@[Name](employee:{id})`; show each mention by the current name
-     * in List&lt;EmployeeNavigationDto&gt; DiscussionMessageDto.Mentions. Null once deleted.
+     * in `mentions`. Null once deleted.
      * @nullable
      */
   body?: string | null;
@@ -3813,14 +4475,14 @@ export interface DiscussionMessageDto {
  * One entry in a conversation: a top-level message, or a change to the record between messages.
  */
 export interface DiscussionEntryDto {
-  /** Which of DiscussionMessageDto? DiscussionEntryDto.Message and ActivityLogDto? DiscussionEntryDto.Activity is set. */
+  /** Which of `message` and `activity` is set. */
   type: DiscussionEntryType;
   /** When the message was posted or the change happened; the conversation's order. */
   timestamp: string & { readonly __brand: 'Instant' };
-  /** The message, when DiscussionEntryType DiscussionEntryDto.Type is DiscussionEntryType.Message. */
+  /** The message, when `type` is `Message`. */
   message?: DiscussionMessageDto | null;
   /**
-     * The change, when DiscussionEntryType DiscussionEntryDto.Type is DiscussionEntryType.Activity, exactly as the record's own
+     * The change, when `type` is `Activity`, exactly as the record's own
      * Activity section shows it to the caller.
      */
   activity?: ActivityLogDto | null;
@@ -3833,7 +4495,8 @@ export interface CursorPageOfDiscussionEntryDto {
   /** The items on this page, in the list's order. */
   items: DiscussionEntryDto[];
   /**
-     * Pass this back as the next request's cursor, or null when this page is the last. Opaque: its format is not part of the contract.
+     * Pass this back as the next request's cursor, or null when this page is the last. Opaque: its format is not
+     * part of the contract.
      * @nullable
      */
   nextCursor?: string | null;
@@ -3941,7 +4604,8 @@ export interface CursorPageOfNotificationDto {
   /** The items on this page, in the list's order. */
   items: NotificationDto[];
   /**
-     * Pass this back as the next request's cursor, or null when this page is the last. Opaque: its format is not part of the contract.
+     * Pass this back as the next request's cursor, or null when this page is the last. Opaque: its format is not
+     * part of the contract.
      * @nullable
      */
   nextCursor?: string | null;
@@ -4013,7 +4677,11 @@ export interface CycleTimeSummary {
   averageCycleTimeDays?: number | null;
 }
 
+/**
+ * A compact reference to a work type, with its level and tier.
+ */
 export interface WorkTypeNavigationDto {
+  /** The work type's id. */
   id: number;
   /** The name of the work type. */
   name: string;
@@ -4023,20 +4691,38 @@ export interface WorkTypeNavigationDto {
   tier: SimpleNavigationDto;
 }
 
+/**
+ * A work item in a work item list.
+ */
 export interface WorkItemListDto {
+  /** The work item's id. */
   id: string;
+  /** The work item's key: its workspace key and number, such as `ABC-123`. */
   key: string;
+  /** The work item's title. */
   title: string;
+  /** The workspace the work item belongs to. */
   workspace: WorkspaceNavigationDto;
+  /** The work item's type. */
   type: WorkTypeNavigationDto;
+  /** The name of the work item's status in its workflow, such as New or In Progress. */
   status: string;
+  /** The category the status falls in: Proposed, Active, Done or Removed. */
   statusCategory: SimpleNavigationDto;
+  /** The work item's parent in the work item hierarchy; null when it has none. */
   parent?: WorkItemNavigationDto | null;
+  /** The team the work item is assigned to; null when it has none. */
   team?: WorkTeamNavigationDto | null;
+  /** The sprint the work item is in; null when it is in no sprint. */
   sprint?: WorkIterationNavigationDto | null;
+  /** The employee the work item is assigned to; null when it is unassigned or the assignee is not a known employee. */
   assignedTo?: EmployeeNavigationDto | null;
+  /** The item's stack rank from its source system, which orders its backlog; lower comes first. */
   stackRank: number;
-  /** @nullable */
+  /**
+     * The story points estimate, the relative size a team sets in sprint planning; null when unestimated.
+     * @nullable
+     */
   storyPoints?: number | null;
   /**
      * The level-of-effort estimate, Scrum's backlog item estimate; null when unestimated.
@@ -4048,16 +4734,32 @@ export interface WorkItemListDto {
      * @nullable
      */
   size?: number | null;
+  /**
+     * The project the work item counts toward: its own project, or else the one it inherits from its parent; null when
+     * neither is set.
+     */
   project?: WorkProjectNavigationDto | null;
   /** The link to the work item in the outside system it came from, when its workspace has one. */
   sourceLink?: SourceLinkDto | null;
+  /** When the work item was created in its source system. */
   created: string & { readonly __brand: 'Instant' };
-  /** @nullable */
+  /**
+     * When work on the item started, as it first entered an Active status; the done time when it skipped Active; null
+     * when it has not started.
+     * @nullable
+     */
   activated?: string & { readonly __brand: 'Instant' } | null;
-  /** @nullable */
+  /**
+     * When the work item was finished, as it entered a Done or Removed status; null while it is open.
+     * @nullable
+     */
   done?: string & { readonly __brand: 'Instant' } | null;
+  /** The work item's tags; empty when it has none. */
   tags: string[];
-  /** @nullable */
+  /**
+     * Days from `activated` to `done`, for a work item in the Done category; null otherwise.
+     * @nullable
+     */
   cycleTime?: number | null;
 }
 
@@ -4083,7 +4785,9 @@ export interface CycleTimeWorkItemsDto {
  * Releases on one day.
  */
 export interface DailyReleaseCountDto {
+  /** The calendar day (YYYY-MM-DD), in the requested time zone, the versions were released on. */
   date: string & { readonly __brand: 'CalendarDate' };
+  /** Versions of this node released on that day, including any since withdrawn. Always at least one. */
   released: number;
   /** How many of that day's versions have since been withdrawn. */
   withdrawn: number;
@@ -4104,6 +4808,7 @@ export const SizingMethod = {
  * is scoped to an iteration for a Kanban team, so it has no total, committed or not-started figures.
  */
 export interface DateMeasuredTeamMetricsSummary {
+  /** The Kanban team measured. */
   team: NavigationDto;
   /**
      * When the measured window begins: the start of the iteration's first day in the team's time zone that day,
@@ -4124,9 +4829,11 @@ export interface DateMeasuredTeamMetricsSummary {
   sizingMethod: SizingMethod;
   /** Requirement-tier items that reached a Done-category status within the window, by done date. Removed work is left out. */
   completedWorkItems: number;
+  /** Sum of the completed items' estimates in `sizingMethod`; unestimated items add nothing. */
   completedEstimate: number;
   /** Requirement-tier items in an In Progress-category status at `inProgressAsOf`. */
   inProgressWorkItems: number;
+  /** Sum of the in-progress items' estimates in `sizingMethod`; unestimated items add nothing. */
   inProgressEstimate: number;
   /**
      * When in progress was read: the window's end for a past iteration, now for the current one, and null for a
@@ -4145,13 +4852,23 @@ export interface DateMeasuredTeamMetricsSummary {
   isHistoryIncomplete: boolean;
 }
 
+/**
+ * Deactivates a team of teams from a date. Refused when it is already inactive, or when its own latest parent membership, or that of any team beneath it, is open-ended or ends after `inactiveDate`.
+ */
 export interface DeactivateTeamOfTeamsRequest {
+  /** The team of teams' id; must match the id in the route. */
   id: string;
+  /** The day the team of teams becomes inactive, as a calendar date (yyyy-MM-dd); must be after its active date. */
   inactiveDate: string & { readonly __brand: 'CalendarDate' };
 }
 
+/**
+ * Deactivates a team from a date. Refused when the team is already inactive or its latest team-of-teams membership is open-ended or ends after `inactiveDate`.
+ */
 export interface DeactivateTeamRequest {
+  /** The team's id; must match the id in the route. */
   id: string;
+  /** The day the team becomes inactive, as a calendar date (yyyy-MM-dd); must be after the team's active date. */
   inactiveDate: string & { readonly __brand: 'CalendarDate' };
 }
 
@@ -4159,7 +4876,9 @@ export interface DeactivateTeamRequest {
  * A single dead-lettered message envelope: what failed, where, and why.
  */
 export interface DeadLetterMessageResponse {
+  /** The message envelope's id; pass it to replay or discard the message. */
   id: string;
+  /** The message's type name, identifying which kind of message failed. */
   messageType: string;
   /**
      * The listener/queue URI the message was received at (e.g. local://durable/).
@@ -4171,30 +4890,52 @@ export interface DeadLetterMessageResponse {
      * @nullable
      */
   source?: string | null;
-  /** @nullable */
+  /**
+     * Type of the exception that moved the message to the dead letter queue.
+     * @nullable
+     */
   exceptionType?: string | null;
-  /** @nullable */
+  /**
+     * Message of the exception that moved the message to the dead letter queue.
+     * @nullable
+     */
   exceptionMessage?: string | null;
+  /** When the message was originally sent. */
   sentAt: string & { readonly __brand: 'Instant' };
   /** Whether the durability agent is set to move this envelope back to incoming for another attempt. */
   replayable: boolean;
+  /** How many times handling the message was attempted before it was dead-lettered. */
   attempts: number;
 }
 
 /**
- * Full detail for a single dead-lettered message, including the serialized message body
- * (System.Text.Json per the Wolverine host configuration, so it renders as JSON).
+ * Full detail for a single dead-lettered message, including its message body serialized as JSON.
  */
 export type DeadLetterMessageDetailsResponse = DeadLetterMessageResponse & ({
-  /** @nullable */
+  /**
+     * The message body as UTF-8 text, normally JSON; null when the envelope carries no body.
+     * @nullable
+     */
   body?: string | null;
-  /** @nullable */
+  /**
+     * The body's content type, such as `application/json`.
+     * @nullable
+     */
   contentType?: string | null;
-  /** @nullable */
+  /**
+     * Correlation id shared by the message and the messages and operations that led to it, for tracing.
+     * @nullable
+     */
   correlationId?: string | null;
-  /** @nullable */
+  /**
+     * URI of the endpoint the message was sent to.
+     * @nullable
+     */
   destination?: string | null;
-  /** @nullable */
+  /**
+     * When the message was scheduled to run, for a scheduled message; null when it was not scheduled.
+     * @nullable
+     */
   executionTime?: string & { readonly __brand: 'Instant' } | null;
 });
 
@@ -4202,6 +4943,7 @@ export type DeadLetterMessageDetailsResponse = DeadLetterMessageResponse & ({
  * Identifies the dead-lettered messages a replay or discard operation targets.
  */
 export interface DeadLetterMessagesRequest {
+  /** Ids of the dead-lettered messages to act on; at least one is required. */
   ids: string[];
 }
 
@@ -4261,7 +5003,9 @@ export interface DeliveryMetricsDto {
   from: string & { readonly __brand: 'Instant' };
   /** The end of the window these measures cover, inclusive. */
   to: string & { readonly __brand: 'Instant' };
+  /** How often production deployments completed in the window (DORA deployment frequency). */
   deploymentFrequency: DeploymentFrequencyDto;
+  /** The share of the window's production deployments that failed or were rolled back (DORA change failure rate). */
   changeFailureRate: ChangeFailureRateDto;
   /** The measures this module cannot compute yet, each with the reason. */
   unavailable: UnavailableMetricDto[];
@@ -4281,8 +5025,11 @@ export interface DeliveryScopeDto {
  * How often versions shipped.
  */
 export interface ReleaseFrequencyDto {
+  /** Versions in scope released during the window. */
   count: number;
+  /** Calendar days the window spans, counting both the first and last day. */
   windowDays: number;
+  /** Releases per week: `count` divided by `windowDays`, times seven. Zero when the window is empty. */
   perWeek: number;
   /**
      * The same measure over the window immediately before this one, or `null` where nothing
@@ -4296,6 +5043,7 @@ export interface ReleaseFrequencyDto {
  * One node of the catalog subtree, with its releases day by day.
  */
 export interface ProductActivityDto {
+  /** The catalog node (product or grouping) this row describes. */
   product: NavigationDto;
   /**
      * How far beneath the scope's root this node sits, so the view can indent without walking the
@@ -4314,8 +5062,11 @@ export interface ProductActivityDto {
  * Version activity over a window, for one product subtree or the whole catalog.
  */
 export interface DeliveryOverviewDto {
+  /** The product subtree the figures cover, and how many releasable nodes it holds. */
   scope: DeliveryScopeDto;
+  /** How many versions were released in the window, and the weekly rate against the previous window. */
   frequency: ReleaseFrequencyDto;
+  /** How long versions released in the window waited between being cut and being released. */
   cutToReleased: CutToReleasedDto;
   /** The catalog subtree in scope, in reading order, one row per node. */
   activity: ProductActivityDto[];
@@ -4421,39 +5172,82 @@ export interface DependencyAnalysisSummaryDto {
   predecessorRemoved: number;
   /** Teams owning either end of a counted dependency, in scope or not. Items with no team add none. */
   teamsInvolved: number;
-  /** Of int DependencyAnalysisSummaryDto.TeamsInvolved, the teams outside the scope: for a team, every other team. */
+  /** Of `teamsInvolved`, the teams outside the scope: for a team, every other team. */
   teamsOutside: number;
 }
 
+/**
+ * A reference to a work item with its type, status, team, sprint and timestamps, such as an end of a dependency.
+ */
 export interface WorkItemDetailsNavigationDto {
+  /** The work item's id. */
   id: string;
+  /** The work item's key: its workspace key and number, such as `ABC-123`. */
   key: string;
+  /** The work item's title. */
   title: string;
+  /** The key of the workspace the work item belongs to. */
   workspaceKey: string;
+  /** The name of the work item's type, such as User Story or Bug. */
   type: string;
+  /** The name of the work item's status in its workflow, such as New or In Progress. */
   status: string;
+  /** The category the status falls in: Proposed, Active, Done or Removed. */
   statusCategory: SimpleNavigationDto;
+  /** The team the work item is assigned to; null when it has none. */
   team?: WorkTeamNavigationDto | null;
+  /** The sprint the work item is in; null when it is in no sprint. */
   sprint?: WorkIterationNavigationDto | null;
-  /** @nullable */
+  /**
+     * When work on the item started, as it first entered an Active status; the done time when it skipped Active; null
+     * when it has not started.
+     * @nullable
+     */
   activatedTimestamp?: string & { readonly __brand: 'Instant' } | null;
-  /** @nullable */
+  /**
+     * When the work item was finished, as it entered a Done or Removed status; null while it is open.
+     * @nullable
+     */
   doneTimestamp?: string & { readonly __brand: 'Instant' } | null;
   /** The link to the work item in the outside system it came from, when its workspace has one. */
   sourceLink?: SourceLinkDto | null;
 }
 
+/**
+ * A predecessor/successor dependency between two work items: the `target` needs the `source`.
+ */
 export interface DependencyDto {
+  /** The dependency's id. */
   id: string;
+  /** The predecessor: the work item the other one depends on. */
   source: WorkItemDetailsNavigationDto;
+  /** The successor: the work item that depends on the other one. */
   target: WorkItemDetailsNavigationDto;
+  /** The kind of link, always Dependency. */
   linkType: SimpleNavigationDto;
+  /**
+     * How far the dependency has been delivered, following the predecessor's status category: To Do, In Progress,
+     * Done or Removed; Deleted once the link itself was removed.
+     */
   state: SimpleNavigationDto;
+  /**
+     * Whether the predecessor is planned to finish in time for the successor, comparing each end's planned dates
+     * and status: Healthy, At Risk, Unhealthy, Unknown or Closed.
+     */
   health: SimpleNavigationDto;
+  /**
+     * Intra-Team when both work items belong to the same team, Cross-Team when they belong to different teams,
+     * Unknown when either has no team.
+     */
   scope: SimpleNavigationDto;
+  /** When the dependency link was created. */
   createdOn: string & { readonly __brand: 'Instant' };
+  /** The employee who created the link; null when unknown or not linked to an employee. */
   createdBy?: EmployeeNavigationDto | null;
-  /** @nullable */
+  /**
+     * The comment left on the link; null when there is none.
+     * @nullable
+     */
   comment?: string | null;
 }
 
@@ -4461,6 +5255,7 @@ export interface DependencyDto {
  * The status a record currently holds, as a reader needs it.
  */
 export interface StatusNavigationDto {
+  /** Id of the workflow status the record holds. */
   id: string;
   /**
      * What the status was called when the record last moved. Frozen, so renaming a status does not
@@ -4506,10 +5301,12 @@ export const ProductStatusAlias = {
 } as const;
 
 /**
- * One release or package reaching one environment.
+ * One version or package reaching one environment.
  */
 export interface DeploymentDto {
+  /** The deployment's id. */
   id: string;
+  /** The deployment's auto-generated numeric key, an alternate to `id`. */
   key: number;
   /**
      * The version deployed, when this deployment carries a single version. Its `name` is the
@@ -4530,6 +5327,7 @@ export interface DeploymentDto {
      * @nullable
      */
   artifactId?: string | null;
+  /** When the deployment began. */
   startedAt: string & { readonly __brand: 'Instant' };
   /**
      * When it reached a terminal outcome, or null while still in flight.
@@ -4561,8 +5359,11 @@ export interface DeploymentDto {
  * A deployment target.
  */
 export interface DeploymentEnvironmentDto {
+  /** The environment's id. */
   id: string;
+  /** The environment's auto-generated numeric key, an alternate to `id`. */
   key: number;
+  /** What the organization calls the environment, such as "Production", "prod-eu" or "QA2". */
   name: string;
   /**
      * What kind of target this is. Every delivery measure scoped to production counts on this rather
@@ -4592,15 +5393,30 @@ export interface DescribeWorkflowStatusRequest {
   description?: string | null;
 }
 
+/**
+ * A compact reference to another record that also carries its description: its id, human-readable key, name and
+ * description.
+ */
 export interface DescriptiveNavigationDtoOfGuidAndInteger {
+  /** The referenced record's id. */
   id: string;
+  /** The referenced record's human-readable key, shown in place of the id in the UI and in URLs. */
   key: number;
-  /** @minLength 1 */
+  /**
+     * The referenced record's name.
+     * @minLength 1
+     */
   name: string;
-  /** @nullable */
+  /**
+     * The referenced record's description; null when it has none.
+     * @nullable
+     */
   description?: string | null;
 }
 
+/**
+ * A compact reference, with description, to another record with a GUID id and a numeric key.
+ */
 export type DescriptiveNavigationDto = DescriptiveNavigationDtoOfGuidAndInteger;
 
 /**
@@ -4704,8 +5520,13 @@ export interface EditDiscussionMessageRequest {
   body: string;
 }
 
+/**
+ * A reference to a team or team of teams: its id, key and name, with its code and type.
+ */
 export type TeamNavigationDto = NavigationDto & {
+  /** The team's short code, unique across teams and teams of teams. */
   code: string;
+  /** The kind of team, by display name: Team or Team of Teams. */
   type: string;
 };
 
@@ -4713,6 +5534,7 @@ export type TeamNavigationDto = NavigationDto & {
  * A share of an employee's time given to a team, in one role, for a stretch of days.
  */
 export interface EmployeeAllocationDto {
+  /** The allocation's id. */
   id: string;
   /** The team or team of teams the time is given to. */
   team: TeamNavigationDto;
@@ -4747,6 +5569,10 @@ export interface EmployeeEmailDto {
   isPrimary: boolean;
 }
 
+/**
+ * An employee's full profile: name, contact and organizational details, manager and sync source. Returned by the get-
+ * employee endpoint.
+ */
 export interface EmployeeDetailsDto {
   /** The employee's unique identifier. */
   id: string;
@@ -4775,7 +5601,7 @@ export interface EmployeeDetailsDto {
      * @nullable
      */
   title?: string | null;
-  /** The employee number assigned by the source system. */
+  /** The employee's number, unique across employees: from its people system when one manages it, otherwise set by an admin. */
   employeeNumber: string;
   /**
      * When the employee was hired, or null when unknown.
@@ -4804,11 +5630,12 @@ export interface EmployeeDetailsDto {
      * @nullable
      */
   officeLocation?: string | null;
+  /** The employee's manager, or null when none is recorded. */
   manager?: EmployeeNavigationDto | null;
   /** Whether the employee is currently active. */
   isActive: boolean;
   /**
-     * Source-system classification of the working relationship (e.g. "Regular Employee", "Contingent Worker"). Free-form, preserved verbatim from the source system; null when not provided.
+     * The working relationship, such as "Regular Employee" or "Contractor": free text from the people system or an admin; null when not given.
      * @nullable
      */
   employeeType?: string | null;
@@ -4844,6 +5671,9 @@ export interface EmployeeIntakeInvolvementDto {
   openRequestsRaisedCount: number;
 }
 
+/**
+ * An employee as listed in the employee directory: name, contact and organizational details and manager.
+ */
 export interface EmployeeListDto {
   /** The employee's unique identifier. */
   id: string;
@@ -4870,7 +5700,7 @@ export interface EmployeeListDto {
      * @nullable
      */
   title?: string | null;
-  /** The employee number assigned by the source system. */
+  /** The employee's number, unique across employees: from its people system when one manages it, otherwise set by an admin. */
   employeeNumber: string;
   /** The employee's primary work email address. */
   email: string;
@@ -4889,11 +5719,12 @@ export interface EmployeeListDto {
      * @nullable
      */
   officeLocation?: string | null;
+  /** The employee's manager, or null when none is recorded. */
   manager?: EmployeeNavigationDto | null;
   /** Whether the employee is currently active. */
   isActive: boolean;
   /**
-     * Source-system classification of the working relationship (e.g. "Regular Employee", "Contingent Worker"). Free-form; null when not provided.
+     * The working relationship, such as "Regular Employee" or "Contractor": free text from the people system or an admin; null when not given.
      * @nullable
      */
   employeeType?: string | null;
@@ -4932,7 +5763,8 @@ export interface EmployeeTimeAwayEntryDto {
 export interface EmployeeTimeAwayDto {
   /**
      * Whether the caller may record, change and remove this employee's time away: the employee, anyone they
-     * report up to, and a time away administrator. Each stretch's reason is given only when this is true.
+     * report up to, and a time away administrator. False through a read-only token, which still receives each
+     * stretch's reason when the caller could otherwise manage it; for everyone else the reason is left out.
      */
   canManage: boolean;
   /**
@@ -4990,6 +5822,10 @@ export interface EndProductDependencyRequest {
   endsOn?: string & { readonly __brand: 'CalendarDate' } | null;
 }
 
+/**
+ * A Microsoft Entra ID connection's settings for syncing users as employees; the `configuration` of an
+ * Entra connection's details.
+ */
 export interface EntraConnectionConfigurationDto {
   /** The Entra ID (Azure AD) tenant identifier. */
   tenantId: string;
@@ -5018,6 +5854,10 @@ export const EntraConnectionDetailsDtoType = {
   entra: 'entra',
 } as const;
 
+/**
+ * A Microsoft Entra ID connection with its configuration, returned by the get-connection operation with the
+ * `$type` discriminator `entra`.
+ */
 export type EntraConnectionDetailsDto = Omit<ConnectionDetailsDto & {
   /** The configuration for the Entra connection. */
   configuration: EntraConnectionConfigurationDto;
@@ -5032,6 +5872,9 @@ export const EntraConnectionListDtoType = {
   entra: 'entra',
 } as const;
 
+/**
+ * A Microsoft Entra ID connection in a connection list, with the `$type` discriminator `entra`.
+ */
 export type EntraConnectionListDto = Omit<ConnectionListDto, '$type'> & {
   $type: EntraConnectionListDtoType;
 };
@@ -5042,6 +5885,7 @@ export type EntraConnectionListDto = Omit<ConnectionListDto, '$type'> & {
 export interface RolloutItemDto {
   /** The deployment this was read from, so a caller can open the record behind the answer. */
   deploymentId: string;
+  /** The numeric key of that deployment. */
   deploymentKey: number;
   /** The product running. */
   product: NavigationDto;
@@ -5066,8 +5910,11 @@ export interface RolloutItemDto {
  * What one environment is running right now, derived from its deployments rather than stored.
  */
 export interface EnvironmentRolloutDto {
+  /** The environment's id. */
   id: string;
+  /** The environment's auto-generated numeric key, an alternate to `id`. */
   key: number;
+  /** What the organization calls the environment, such as "Production" or "QA2". */
   name: string;
   /** What kind of target this is. */
   category: EnvironmentCategory;
@@ -5096,9 +5943,11 @@ export interface EstimationScaleValueDto {
  * One published version of an estimation scale. A version never changes once published.
  */
 export interface EstimationScaleVersionDto {
+  /** The version's id. */
   id: string;
   /** The version's number within its scale, starting at 1. */
   number: number;
+  /** When the version was published. */
   publishedOn: string & { readonly __brand: 'Instant' };
   /** The values a participant can vote, in display order. */
   values: EstimationScaleValueDto[];
@@ -5108,11 +5957,18 @@ export interface EstimationScaleVersionDto {
  * An estimation scale with its current version, the values anything newly choosing the scale votes on.
  */
 export interface EstimationScaleDto {
+  /** The estimation scale's id. */
   id: string;
+  /** The estimation scale's numeric key, an alternate to its `id`. */
   key: number;
+  /** The scale's display name, such as Fibonacci or T-Shirt Sizes. */
   name: string;
-  /** @nullable */
+  /**
+     * What the scale is for, or null when none was given.
+     * @nullable
+     */
   description?: string | null;
+  /** Whether new poker sessions can choose the scale. Sessions already using an inactive scale keep it. */
   isActive: boolean;
   /** The latest published version. */
   currentVersion: EstimationScaleVersionDto;
@@ -5130,8 +5986,11 @@ export type EstimationScaleDetailsDto = EstimationScaleDto & {
  * Identifies an estimation scale from a record that uses it.
  */
 export interface EstimationScaleNavigationDto {
+  /** The estimation scale's id. */
   id: string;
+  /** The estimation scale's numeric key, an alternate to its `id`. */
   key: number;
+  /** The scale's display name. */
   name: string;
 }
 
@@ -5158,7 +6017,7 @@ export interface EstimationScaleVersionNavigationDto {
  * the resulting output values without persisting anything.
  */
 export interface EvaluateScoringModelRequest {
-  /** The value to plug in for each criterion, keyed by criterion id. */
+  /** The value to use for each criterion, identified by criterion id. */
   criterionValues: CriterionValue[];
 }
 
@@ -5174,7 +6033,11 @@ export interface ExchangeTokenCommand {
   subjectToken: string;
 }
 
+/**
+ * An expenditure category in full, as returned when reading a single category.
+ */
 export interface ExpenditureCategoryDetailsDto {
+  /** The expenditure category's numeric id. */
   id: number;
   /** The name of the expenditure category (e.g., "Opex", "Capex", "Hybrid", etc.). */
   name: string;
@@ -5193,7 +6056,11 @@ export interface ExpenditureCategoryDetailsDto {
   accountingCode?: string | null;
 }
 
+/**
+ * An expenditure category as a row in the category list.
+ */
 export interface ExpenditureCategoryListDto {
+  /** The expenditure category's numeric id. */
   id: number;
   /** The name of the expenditure category (e.g., "Opex", "Capex", "Hybrid", etc.). */
   name: string;
@@ -5210,10 +6077,15 @@ export interface ExpenditureCategoryListDto {
   accountingCode?: string | null;
 }
 
+/**
+ * An expenditure category as a picker option. Only Active categories are listed unless archived ones are requested.
+ */
 export interface ExpenditureCategoryOptionDto {
+  /** The expenditure category's numeric id. */
   id: number;
   /** The name of the expenditure category (e.g., "Opex", "Capex", "Hybrid", etc.). */
   name: string;
+  /** The category's lifecycle state as its display name: "Active" or "Archived". */
   state: string;
 }
 
@@ -5221,6 +6093,7 @@ export interface ExpenditureCategoryOptionDto {
  * One external system user and the employee it resolves to, for the connection's People tab.
  */
 export interface ExternalIdentityMappingDto {
+  /** The identity mapping's id. */
   id: string;
   /** The external system's stable identifier for this person. */
   externalId: string;
@@ -5229,14 +6102,20 @@ export interface ExternalIdentityMappingDto {
      * @nullable
      */
   email?: string | null;
-  /** @nullable */
+  /**
+     * The display name the external system last reported for this person; null when it reports none.
+     * @nullable
+     */
   displayName?: string | null;
   /**
      * The person's account handle in the external system; identifies them when there is no email.
      * @nullable
      */
   handle?: string | null;
-  /** @nullable */
+  /**
+     * The id of the employee this identity resolves to; null when it is unmapped or ignored.
+     * @nullable
+     */
   employeeId?: string | null;
   /**
      * The mapped employee's first and last name; null when the identity is not mapped to an employee.
@@ -5295,6 +6174,9 @@ export interface FeatureFlagDto {
  */
 export type FeatureFlagModuleDto = CommonEnumDtoOfFeatureFlagModule;
 
+/**
+ * The round a facilitator points a poker session at, shown to everyone following the facilitator.
+ */
 export interface FocusPokerRoundRequest {
   /**
      * The round to show everyone following the facilitator, or null to return them to the round in play.
@@ -5328,7 +6210,7 @@ export const FollowView = {
  * How many followed records fall in one "needs a look" view.
  */
 export interface FollowViewCountDto {
-  /** The view. */
+  /** The "needs a look" view counted. */
   view: FollowView;
   /** How many readable followed records it holds. */
   count: number;
@@ -5342,7 +6224,7 @@ export interface FollowCountsDto {
   total: number;
   /** One entry per owner type the caller can read, ordered by display name, including types with none followed. */
   types: FollowTypeCountDto[];
-  /** One entry per FollowView, across every owner type. */
+  /** One entry per "needs a look" view, across every owner type. */
   views: FollowViewCountDto[];
 }
 
@@ -5402,7 +6284,7 @@ export interface FollowedRecordDto {
   /** The record's current health, or null when it has none. */
   health?: HealthStatus | null;
   /**
-     * The health check HealthStatus? FollowedRecordDto.Health comes from, with its id for reading the rest of it — who reported
+     * The health check `health` comes from, with its id for reading the rest of it — who reported
      * it, when, and the note. Null when the record has no current health.
      */
   healthCheck?: FollowedHealthCheckDto | null;
@@ -5460,9 +6342,9 @@ export interface FollowedRecordDetailDto {
      * @nullable
      */
   end?: string & { readonly __brand: 'CalendarDate' } | null;
-  /** The record's activity since the caller followed it, newest first, at most `ChangeLimit` entries. */
+  /** The record's activity since the caller followed it, newest first, at most 20 entries. */
   changesSinceFollowed: ActivityLogDto[];
-  /** Whether more activity since following exists than List&lt;ActivityLogDto&gt; FollowedRecordDetailDto.ChangesSinceFollowed holds. */
+  /** Whether more activity since following exists than `changesSinceFollowed` holds. */
   hasMoreChanges: boolean;
 }
 
@@ -5490,15 +6372,27 @@ export interface FollowStatusDto {
   followedOn?: string & { readonly __brand: 'Instant' } | null;
 }
 
+/**
+ * A compact reference to a work item named in a forecast.
+ */
 export interface ForecastWorkItemDto {
+  /** The work item's id. */
   id: string;
+  /** The work item's key, its workspace key and a number (for example `ABC-123`). */
   key: string;
+  /** The key of the workspace the work item belongs to. */
   workspaceKey: string;
+  /** The work item's title. */
   title: string;
 }
 
+/**
+ * A dependency the forecast simulated, and how often it decided when its successor finished.
+ */
 export interface ForecastDependencyInfluenceDto {
+  /** The work item the successor waits on. */
   predecessor: ForecastWorkItemDto;
+  /** The work item that depends on the predecessor. */
   successor: ForecastWorkItemDto;
   /**
      * The share of trials (0 to 1) in which waiting on the predecessor made the successor
@@ -5509,24 +6403,43 @@ export interface ForecastDependencyInfluenceDto {
   shareOfTrialsSettingFinish?: number | null;
 }
 
+/**
+ * A dependency the forecast left out, and why.
+ */
 export interface ForecastDependencyLinkDto {
+  /** The work item the successor depends on. */
   predecessor: ForecastWorkItemDto;
+  /** The work item that depends on the predecessor. */
   successor: ForecastWorkItemDto;
   /** Why the forecast left the dependency out: Closes a Cycle or Predecessor Removed. */
   reason: SimpleNavigationDto;
 }
 
+/**
+ * One day of a forecast's histogram: how many simulated trials finished on that day. Days on which no trial
+ * finished are left out.
+ */
 export interface ForecastHistogramBucketDto {
+  /** The calendar day (UTC) the trials finished on. */
   date: string & { readonly __brand: 'CalendarDate' };
+  /** How many trials finished on `date`. */
   trials: number;
 }
 
+/**
+ * A work item the forecast could not forecast, and why.
+ */
 export interface ForecastIssueDto {
+  /** The work item that could not be forecast. */
   workItem: ForecastWorkItemDto;
   /** Why the work item could not be forecast: No Team, Not a Backlog Item or Not Enough History. */
   type: SimpleNavigationDto;
 }
 
+/**
+ * The day by which a given share of a forecast's trials finished. A forecast reports the 50, 70, 85 and 95
+ * percent levels.
+ */
 export interface ForecastPercentileDto {
   /** The share of trials, as a whole percent, that finished on or before `date`. */
   confidence: number;
@@ -5542,9 +6455,13 @@ export interface ForecastPercentileDto {
  * days, inclusive.
  */
 export interface ForecastTeamDto {
+  /** The team whose throughput was sampled. */
   team: WorkTeamNavigationDto;
+  /** The first day of the sampled history. */
   from: string & { readonly __brand: 'CalendarDate' };
+  /** The last day of the sampled history: the day before the forecast was made. */
   to: string & { readonly __brand: 'CalendarDate' };
+  /** How many work items the team completed between `from` and `to`. */
   itemsCompleted: number;
 }
 
@@ -5552,9 +6469,14 @@ export interface ForecastTeamDto {
  * The status a transition moved out of, as it was called at the time.
  */
 export interface FrozenStatusDto {
+  /** Id of the workflow status moved out of. */
   id: string;
-  /** @minLength 1 */
+  /**
+     * What the status was called when the change was made; a later rename does not alter it.
+     * @minLength 1
+     */
   name: string;
+  /** The status's category when the change was made: Proposed, Active, Done or Removed. */
   category: StatusCategory;
   /**
      * What the record's owner type calls the category — its own word for the bucket, or the category's
@@ -5568,21 +6490,38 @@ export interface FrozenStatusDto {
  * A team or team of teams in the functional organization chart, with the units beneath it.
  */
 export interface OrganizationalUnitDto {
+  /** The team's id. */
   id: string;
+  /** The team's numeric key, an alternate identifier. */
   key: number;
+  /** The team's display name. */
   name: string;
+  /** The team's short code, unique across teams and teams of teams. */
   code: string;
+  /** The kind of unit: Team or Team of Teams. */
   type: SimpleNavigationDto;
+  /** How deep the unit sits in the chart: 0 for a top-level unit, 1 for one directly beneath it, and so on. */
   level: number;
+  /** The codes of the units from the top of the chart down to this one, joined by " -&gt; ". */
   path: string;
-  /** @nullable */
+  /**
+     * The units directly beneath this one, ordered by name, or null when it has none.
+     * @nullable
+     */
   children?: OrganizationalUnitDto[] | null;
 }
 
+/**
+ * The functional organization chart: every team and team of teams active on a date, nested under the team of teams each belongs to on that date.
+ */
 export interface FunctionalOrganizationChartDto {
+  /** The calendar date the chart describes; today in the system time zone when none was asked for. */
   asOfDate: string & { readonly __brand: 'CalendarDate' };
+  /** The top-level units, those belonging to no team of teams on the date, ordered by name. Empty when no team is active. */
   organization: OrganizationalUnitDto[];
+  /** How many units the chart holds, at every level. */
   total: number;
+  /** The deepest `level` in the chart: 0 when every unit is top-level or there are none. */
   maxDepth: number;
 }
 
@@ -5597,32 +6536,66 @@ export interface GeneralSettingsDto {
   timeZone: string;
 }
 
+/**
+ * One record matching a global search.
+ */
 export interface GlobalSearchResultItemDto {
+  /** The matched record's name. */
   title: string;
-  /** @nullable */
+  /**
+     * Context for the match, such as the planning interval an iteration belongs to; null when there is none.
+     * @nullable
+     */
   subtitle?: string | null;
+  /** The record's key, used with `entityType` to link to it; a numeric key or a code, depending on the type. */
   key: string;
+  /** Type of the matched record, such as Team, TeamOfTeams or PlanningIntervalIteration. */
   entityType: string;
-  /** @nullable */
+  /**
+     * A second key needed to link to some records, such as the key of the planning interval an iteration belongs to;
+     * null when not needed.
+     * @nullable
+     */
   auxKey?: string | null;
 }
 
+/**
+ * The matches of one kind of record in a global search.
+ */
 export interface GlobalSearchCategoryDto {
+  /** Display name of the category, such as Teams or PI Iterations. */
   name: string;
+  /** Stable identifier of the category, such as teams or pi-iterations. */
   slug: string;
+  /** The first matches, up to the requested maximum per category. */
   items: GlobalSearchResultItemDto[];
+  /** Number of matches in the category, which can exceed the number of `items` returned. */
   totalCount: number;
 }
 
+/**
+ * Results of a global search, grouped by kind of record. Returned by the global search endpoint.
+ */
 export interface GlobalSearchResultDto {
+  /** One group of matches per kind of record searched, such as teams or employees. */
   categories: GlobalSearchCategoryDto[];
 }
 
+/**
+ * One of the health statuses a health check can report: Healthy, At Risk or Unhealthy. Returned by the health statuses
+ * lookup.
+ */
 export interface HealthStatusDto {
+  /** Numeric code of the status: 1 Healthy, 2 At Risk, 3 Unhealthy. */
   id: number;
+  /** Display name of the status. */
   name: string;
-  /** @nullable */
+  /**
+     * What the status means; null when none is defined.
+     * @nullable
+     */
   description?: string | null;
+  /** Position of the status for sorting, from healthiest to least healthy. */
   order: number;
 }
 
@@ -5630,9 +6603,14 @@ export interface HealthStatusDto {
  * A day off in a holiday calendar.
  */
 export interface HolidayDto {
+  /** The holiday's id. */
   id: string;
+  /** The calendar date of the holiday. */
   date: string & { readonly __brand: 'CalendarDate' };
-  /** @minLength 1 */
+  /**
+     * The holiday's name, such as New Year's Day.
+     * @minLength 1
+     */
   name: string;
 }
 
@@ -5640,11 +6618,19 @@ export interface HolidayDto {
  * A holiday calendar with its holidays.
  */
 export interface HolidayCalendarDetailsDto {
+  /** The holiday calendar's id. */
   id: string;
+  /** The holiday calendar's numeric key, an alternate identifier. */
   key: number;
-  /** @minLength 1 */
+  /**
+     * The calendar's display name.
+     * @minLength 1
+     */
   name: string;
-  /** @nullable */
+  /**
+     * What the calendar covers, or null when none was given.
+     * @nullable
+     */
   description?: string | null;
   /** Whether this is the system default, used by every team operating model that names no calendar. */
   isDefault: boolean;
@@ -5660,11 +6646,19 @@ export interface HolidayCalendarDetailsDto {
  * A holiday calendar in a list.
  */
 export interface HolidayCalendarListDto {
+  /** The holiday calendar's id. */
   id: string;
+  /** The holiday calendar's numeric key, an alternate identifier. */
   key: number;
-  /** @minLength 1 */
+  /**
+     * The calendar's display name.
+     * @minLength 1
+     */
   name: string;
-  /** @nullable */
+  /**
+     * What the calendar covers, or null when none was given.
+     * @nullable
+     */
   description?: string | null;
   /** How many holidays the calendar holds, across all years. */
   holidayCount: number;
@@ -5672,6 +6666,9 @@ export interface HolidayCalendarListDto {
   isDefault: boolean;
 }
 
+/**
+ * A holiday to add to a calendar, or the new date and name of an existing one. Both fields are required; every team and person on the calendar loses the day from their capacity.
+ */
 export interface HolidayRequest {
   /** The day off. A calendar holds at most one holiday per date. */
   date: string & { readonly __brand: 'CalendarDate' };
@@ -5697,11 +6694,17 @@ export interface HomeTeamsContextResponse {
  * Summary of the current user's project involvement, with counts per role.
  */
 export interface MyProjectsSummaryDto {
+  /** Projects the current user holds any project role on or is assigned a task in, each counted once. */
   totalCount: number;
+  /** Of those, projects where the user is a Sponsor. */
   sponsorCount: number;
+  /** Of those, projects where the user is an Owner. */
   ownerCount: number;
+  /** Of those, projects where the user is a Manager. */
   managerCount: number;
+  /** Of those, projects where the user is a Member. */
   memberCount: number;
+  /** Of those, projects where the user is assigned at least one task. A project can count under several roles. */
   assigneeCount: number;
 }
 
@@ -5915,7 +6918,7 @@ export interface ImportDeploymentEnvironmentRequest {
  * outcome is walked through the same transitions a person would record, with the real timestamps
  * supplied here. A rollback is recorded as a success first, so it needs both the time it completed
  * and the time it was reverted.
- * Timestamps are instants, and each must carry its offset (see `OffsetTimestamp`).
+ * Timestamps are ISO-8601 and must carry their offset, such as `2026-03-01T14:30:00Z`.
  */
 export interface ImportDeploymentRequest {
   /**
@@ -6030,21 +7033,25 @@ export interface ImportEmployeeRequest {
      */
   employeeNumber: string;
   /**
+     * The employee's first name. Required; at most 100 characters.
      * @minLength 1
      * @maxLength 100
      */
   firstName: string;
   /**
+     * The employee's middle name, if any; at most 100 characters.
      * @maxLength 100
      * @nullable
      */
   middleName?: string | null;
   /**
+     * The employee's last name. Required; at most 100 characters.
      * @minLength 1
      * @maxLength 100
      */
   lastName: string;
   /**
+     * The employee's primary email address. Required; a valid address of at most 256 characters.
      * @minLength 1
      * @maxLength 256
      */
@@ -6055,16 +7062,19 @@ export interface ImportEmployeeRequest {
      */
   hireDate?: string & { readonly __brand: 'Instant' } | null;
   /**
+     * The employee's job title; at most 256 characters.
      * @maxLength 256
      * @nullable
      */
   jobTitle?: string | null;
   /**
+     * The department the employee belongs to; at most 256 characters.
      * @maxLength 256
      * @nullable
      */
   department?: string | null;
   /**
+     * Where the employee works; at most 256 characters.
      * @maxLength 256
      * @nullable
      */
@@ -6348,8 +7358,8 @@ export interface ImportIntakeRequestRequest {
      */
   status?: string | null;
   /**
-     * When it moved into the status, with its offset. Blank for SubmittedAt; needs SubmittedAt, and a Status the
-     * request moves to.
+     * When it moved into the status, with its offset. Blank for `SubmittedAt`; needs `SubmittedAt`, and
+     * a `Status` the request moves to.
      * @nullable
      */
   statusChangedAt?: string | null;
@@ -6607,6 +7617,9 @@ export interface ImportKpiRequest {
   snapshotWeekday?: string | null;
 }
 
+/**
+ * A single CSV row for the planning interval objective import: one row is one team objective.
+ */
 export interface ImportPlanningIntervalObjectivesRequest {
   /**
      * The caller's own key for this row, unique within the file (case-insensitively). Results are
@@ -6620,11 +7633,13 @@ export interface ImportPlanningIntervalObjectivesRequest {
   /** The team the objective belongs to, by id. */
   teamId: string;
   /**
+     * The objective itself, the commitment the team makes; required, at most 256 characters.
      * @minLength 1
      * @maxLength 256
      */
   name: string;
   /**
+     * Optional detail about the objective, at most 1024 characters.
      * @maxLength 1024
      * @nullable
      */
@@ -6638,16 +7653,19 @@ export interface ImportPlanningIntervalObjectivesRequest {
      */
   progress: number;
   /**
-     * Before TargetDate where both are given.
+     * When both dates are given, must be before `TargetDate`.
      * @nullable
      */
   startDate?: string & { readonly __brand: 'CalendarDate' } | null;
-  /** @nullable */
+  /**
+     * Optional day the objective is due to be met.
+     * @nullable
+     */
   targetDate?: string & { readonly __brand: 'CalendarDate' } | null;
   /** Whether the objective is a stretch goal. */
   isStretch: boolean;
   /**
-     * When the objective closed, in UTC. Required when the status is Completed or Canceled, and empty otherwise.
+     * When the objective closed, in UTC. Required when the status is Completed, Canceled or Missed, and empty otherwise.
      * @nullable
      */
   closedDateUtc?: string & { readonly __brand: 'Instant' } | null;
@@ -6667,9 +7685,8 @@ export interface ImportPlanningIntervalObjectivesRequest {
 }
 
 /**
- * A single CSV row for the planning interval import. The teams that ran the interval ride on the same
- * row as `TeamIds`, a semicolon-separated list of ids — the repo's multi-value column
- * convention — so one row is one planning interval and there is no second file.
+ * A single CSV row for the planning interval import: one row is one planning interval, with the teams that
+ * ran it in `TeamIds`.
  */
 export interface ImportPlanningIntervalRequest {
   /**
@@ -6680,18 +7697,20 @@ export interface ImportPlanningIntervalRequest {
      */
   importId?: string | null;
   /**
+     * The planning interval's name; required, at most 128 characters.
      * @minLength 1
      * @maxLength 128
      */
   name: string;
   /**
+     * What the planning interval is for, at most 2048 characters.
      * @maxLength 2048
      * @nullable
      */
   description?: string | null;
-  /** The dates the interval ran over. Its iterations are generated inside this range. */
+  /** The first date the interval ran over. Its iterations are generated between this and `End`. */
   start: string & { readonly __brand: 'CalendarDate' };
-  /** The last date the interval ran over. On or after Start. */
+  /** The last date the interval ran over, on or after `Start`. */
   end: string & { readonly __brand: 'CalendarDate' };
   /**
      * The cadence the interval's iterations are generated from. There is no column for the iterations
@@ -6701,8 +7720,8 @@ export interface ImportPlanningIntervalRequest {
      */
   iterationWeeks: number;
   /**
-     * Prefixes each generated iteration's name, which is otherwise just its sequence number — so
-     * iterations from different intervals stay tellable apart.
+     * Prefixes each generated iteration's name, which is otherwise its sequence number, so iterations from
+     * different intervals can be told apart. At most 32 characters.
      * @maxLength 32
      * @nullable
      */
@@ -6739,11 +7758,13 @@ export interface ImportPortfolioRequest {
      */
   importId?: string | null;
   /**
+     * The portfolio's name. Required; at most 128 characters.
      * @minLength 1
      * @maxLength 128
      */
   name: string;
   /**
+     * What the portfolio is for. Required; at most 1024 characters.
      * @minLength 1
      * @maxLength 1024
      */
@@ -6754,14 +7775,13 @@ export interface ImportPortfolioRequest {
      */
   status: string;
   /**
-     * The date the portfolio was proposed. Required on every row. Nothing stores it yet — a portfolio
-     * keeps no creation date beyond the audit stamp, which records when the file was uploaded — but the
-     * column is required now so that no file has to change on the day one is kept.
+     * The date the portfolio was proposed. Required on every row, though not yet stored: a portfolio keeps no
+     * creation date beyond the audit stamp, which records when the file was uploaded.
      */
   createdOn: string & { readonly __brand: 'CalendarDate' };
   /**
-     * The date the portfolio was activated. Required unless the portfolio is Proposed. There is no
-     * closing date here: an import cannot close a portfolio, so the finalize import carries that one.
+     * The date the portfolio was activated. Required unless the portfolio is Proposed. An import cannot close a
+     * portfolio, so the closing date belongs to the finalize import.
      * @nullable
      */
   activatedOn?: string & { readonly __brand: 'CalendarDate' } | null;
@@ -6836,7 +7856,7 @@ export const ImportProcessStatus = {
 } as const;
 
 /**
- * One import run, as the person who submitted it sees it.
+ * One import run: its status, row counts, and whether the caller may act on it.
  */
 export interface ImportProcessDto {
   id: string;
@@ -7007,28 +8027,27 @@ export interface ImportProductDependencyRequest {
 }
 
 /**
- * A single CSV row for the product import.
- * `ParentImportId` must name another row in the same file by its `ImportId`,
- * or be empty for a root. A product already in the catalog cannot be named as a parent — this import
- * stands a catalog up rather than grafting single products onto one, which is what the screens are
- * for. Names cannot serve as the link: a tree legitimately holds the same name in two places, so
- * keying on names would make such a file unimportable.
+ * A single CSV row for the product import. `ParentImportId` must name another row in the same file
+ * by its `ImportId`, or be empty for a root. A product already in the catalog cannot be named as a
+ * parent: this import builds a new catalog tree; add single products to an existing one in the app.
  */
 export interface ImportProductRequest {
   /**
      * The caller's own key for this row, unique within the file (case-insensitively). Results are
-     * reported against it, and child rows name it as their ParentImportId. Leave a cell blank and the
-     * row is known by its position instead — but a file with parents should fill it, since a position
-     * is a fragile thing to reference. The column itself must be in the file.
+     * reported against it, and child rows name it as their `ParentImportId`. Leave a cell blank and
+     * the row is known by its position instead; a file with parents should fill it. The column itself
+     * must be in the file.
      * @nullable
      */
   importId?: string | null;
   /**
+     * What the product, component or service is called. Required; at most 128 characters.
      * @minLength 1
      * @maxLength 128
      */
   name: string;
   /**
+     * What the product is and why it exists; at most 1024 characters.
      * @maxLength 1024
      * @nullable
      */
@@ -7086,11 +8105,13 @@ export interface ImportProgramRequest {
      */
   importId?: string | null;
   /**
+     * The program's name. Required; at most 128 characters.
      * @minLength 1
      * @maxLength 128
      */
   name: string;
   /**
+     * What the program is for. Required; at most 2048 characters.
      * @minLength 1
      * @maxLength 2048
      */
@@ -7103,7 +8124,7 @@ export interface ImportProgramRequest {
      */
   status: string;
   /**
-     * The timeline the program plans to run over.
+     * The first day the program plans to run.
      * @nullable
      */
   start?: string & { readonly __brand: 'CalendarDate' } | null;
@@ -7113,15 +8134,14 @@ export interface ImportProgramRequest {
      */
   end?: string & { readonly __brand: 'CalendarDate' } | null;
   /**
-     * The date the program was proposed. Required on every row. Nothing stores it yet — a program keeps
-     * no transition dates beyond the audit stamp, which records when the file was uploaded — but the
-     * column is required now so that no file has to change on the day one is kept.
+     * The date the program was proposed. Required on every row, though not yet stored: a program keeps no
+     * transition dates beyond the audit stamp, which records when the file was uploaded.
      */
   createdOn: string & { readonly __brand: 'CalendarDate' };
   /**
      * The date the program became active. Required once the status is Active or Completed, optional on a
-     * canceled program, and rejected on one that never got that far. There is no closing date here: an
-     * import cannot complete or cancel a program, so the finalize import carries that one.
+     * canceled program, and rejected on one that never got that far. An import cannot complete or cancel a
+     * program, so the closing date belongs to the finalize import.
      * @nullable
      */
   activatedOn?: string & { readonly __brand: 'CalendarDate' } | null;
@@ -7238,11 +8258,13 @@ export interface ImportProjectRequest {
      */
   importId?: string | null;
   /**
+     * The project's name. Required; at most 128 characters.
      * @minLength 1
      * @maxLength 128
      */
   name: string;
   /**
+     * A concise summary of what the project delivers. Required; at most 4096 characters.
      * @minLength 1
      * @maxLength 4096
      */
@@ -7275,17 +8297,19 @@ export interface ImportProjectRequest {
      */
   projectLifecycleId?: string | null;
   /**
+     * Why the project should be funded: the problem or opportunity and the strategic rationale; at most 4096 characters.
      * @maxLength 4096
      * @nullable
      */
   businessCase?: string | null;
   /**
+     * The measurable outcomes expected when the project is delivered; at most 4096 characters.
      * @maxLength 4096
      * @nullable
      */
   expectedBenefits?: string | null;
   /**
-     * The timeline the project plans to run over.
+     * The first day the project plans to run.
      * @nullable
      */
   start?: string & { readonly __brand: 'CalendarDate' } | null;
@@ -7397,11 +8421,13 @@ export interface ImportProjectTaskRequest {
      */
   projectKey: string;
   /**
+     * The task's name. Required; at most 128 characters.
      * @minLength 1
      * @maxLength 128
      */
   name: string;
   /**
+     * What the task involves; at most 2048 characters.
      * @maxLength 2048
      * @nullable
      */
@@ -7426,9 +8452,15 @@ export interface ImportProjectTaskRequest {
      * @minLength 1
      */
   type: string;
-  /** @minLength 1 */
+  /**
+     * The task's status (case-insensitive): NotStarted, InProgress, Completed or Canceled; defaults to NotStarted. A milestone cannot be InProgress.
+     * @minLength 1
+     */
   status: string;
-  /** @minLength 1 */
+  /**
+     * The task's priority (case-insensitive): Low, Medium or High; defaults to Medium.
+     * @minLength 1
+     */
   priority: string;
   /**
      * Percent complete (0-100). Required for tasks, not allowed for milestones.
@@ -7541,6 +8573,7 @@ export interface ImportReleasePackageRequest {
      */
   version: string;
   /**
+     * An optional human name for the package; at most 128 characters.
      * @maxLength 128
      * @nullable
      */
@@ -7560,9 +8593,8 @@ export interface ImportReleasePackageRequest {
 
 /**
  * A single CSV row for the release import — one release, without its contents.
- * A release is identified by `Version` alone. `ProductId` is optional by
- * design: a release spanning product lines has no single owner, so requiring one would force a
- * misleading choice.
+ * A release is identified by `Version` alone. `ProductId` is optional: a release spanning
+ * product lines has no single owner.
  */
 export interface ImportReleaseRequest {
   /**
@@ -7574,12 +8606,13 @@ export interface ImportReleaseRequest {
      */
   importId?: string | null;
   /**
-     * The release as the organization announces it — `2026.07`. Free text, never parsed.
+     * The release as the organization announces it, such as `2026.07`. Free text, never parsed.
      * @minLength 1
      * @maxLength 64
      */
   version: string;
   /**
+     * An optional human name for the release; at most 128 characters.
      * @maxLength 128
      * @nullable
      */
@@ -7612,6 +8645,9 @@ export interface ImportReleaseRequest {
   notes?: string | null;
 }
 
+/**
+ * A single CSV row for the risk import: one row is one risk, open or closed.
+ */
 export interface ImportRiskRequest {
   /**
      * The caller's own key for this row, unique within the file (case-insensitively). Results are
@@ -7623,11 +8659,13 @@ export interface ImportRiskRequest {
   /** The team the risk belongs to, by id. */
   teamId: string;
   /**
+     * A short statement of the risk; required, at most 256 characters.
      * @minLength 1
      * @maxLength 256
      */
   summary: string;
   /**
+     * Optional detail about the risk, at most 1024 characters.
      * @maxLength 1024
      * @nullable
      */
@@ -7649,9 +8687,13 @@ export interface ImportRiskRequest {
      * @nullable
      */
   assigneeId?: string | null;
-  /** @nullable */
+  /**
+     * Optional day the risk is next to be reviewed.
+     * @nullable
+     */
   followUpDate?: string & { readonly __brand: 'CalendarDate' } | null;
   /**
+     * Optional account of what is being done about the risk, at most 1024 characters.
      * @maxLength 1024
      * @nullable
      */
@@ -7686,11 +8728,13 @@ export interface ImportStrategicInitiativeRequest {
      */
   importId?: string | null;
   /**
+     * The initiative's name. Required; at most 128 characters.
      * @minLength 1
      * @maxLength 128
      */
   name: string;
   /**
+     * What the initiative aims to achieve. Required; at most 2048 characters.
      * @minLength 1
      * @maxLength 2048
      */
@@ -7732,9 +8776,7 @@ export interface ImportStrategicInitiativeRequest {
 }
 
 /**
- * A single CSV row for the strategic theme import. `State` is the theme's state on creation
- * (case-insensitive: "Proposed" / "Active" / "Archived"), applied directly rather than through the
- * activate/archive transitions.
+ * A single CSV row for the strategic theme import.
  */
 export interface ImportStrategicThemeRequest {
   /**
@@ -7745,17 +8787,20 @@ export interface ImportStrategicThemeRequest {
      */
   importId?: string | null;
   /**
+     * The theme's name, highlighting its focus or priority. Required; at most 64 characters.
      * @minLength 1
      * @maxLength 64
      */
   name: string;
   /**
+     * What the theme is and why it matters. Required; at most 1024 characters.
      * @minLength 1
      * @maxLength 1024
      */
   description: string;
   /**
-     * The theme's state.
+     * The theme's state on creation: `Proposed`, `Active` or `Archived`, case-insensitively.
+     * Set directly rather than through the activate and archive transitions.
      * @minLength 1
      */
   state: string;
@@ -7812,7 +8857,7 @@ export interface ImportTeamMembershipRequest {
      */
   childCode: string;
   /**
-     * The parent's code. Must be a Team of Teams, and cannot equal ChildCode.
+     * The parent's code. Must be a Team of Teams, and cannot equal `ChildCode`.
      * @minLength 1
      * @maxLength 10
      */
@@ -7820,7 +8865,7 @@ export interface ImportTeamMembershipRequest {
   /** When the membership begins. On or after both teams' active dates. */
   start: string & { readonly __brand: 'CalendarDate' };
   /**
-     * When the membership ends. On or after Start; blank for one still in place.
+     * When the membership ends. On or after `Start`; blank for one still in place.
      * @nullable
      */
   end?: string & { readonly __brand: 'CalendarDate' } | null;
@@ -7838,9 +8883,13 @@ export interface ImportTeamRequest {
      * @nullable
      */
   importId?: string | null;
-  /** @minLength 1 */
+  /**
+     * Whether the row is a Team or a TeamOfTeams (case-insensitive). Required.
+     * @minLength 1
+     */
   type: string;
   /**
+     * The team's name, unique across teams and teams of teams. Required; at most 128 characters.
      * @minLength 1
      * @maxLength 128
      */
@@ -7852,6 +8901,7 @@ export interface ImportTeamRequest {
      */
   code: string;
   /**
+     * What the team does; at most 1024 characters.
      * @maxLength 1024
      * @nullable
      */
@@ -7884,8 +8934,8 @@ export interface ImportTeamRequest {
  * planned, a `CutAt` makes it ready, and a `ReleasedAt` makes it
  * released. A released moment without a cut moment is legitimate — a version recorded after the fact
  * often has no record of when scope froze.
- * Both moments are instants and must carry their offset (see `OffsetTimestamp`): copy the
- * CI/CD timestamps as-is.
+ * Both moments are ISO-8601 timestamps that must carry their offset, such as `2026-03-01T14:30:00Z`:
+ * copy the CI/CD timestamps as-is.
  */
 export interface ImportVersionRequest {
   /**
@@ -7904,6 +8954,7 @@ export interface ImportVersionRequest {
      */
   number: string;
   /**
+     * An optional human name for the version; at most 128 characters.
      * @maxLength 128
      * @nullable
      */
@@ -7939,8 +8990,11 @@ export interface ImportVersionRequest {
  * Severity level shown on incident pages.
  */
 export interface IncidentSeverityLevelNavigationDto {
+  /** The severity level's id. */
   id: string;
+  /** The level's display name, such as "SEV-1". */
   name: string;
+  /** Position within its scale. Lower numbers are more severe. */
   sortOrder: number;
   /** Hex accent color (e.g. "#E07A4C"). */
   color: string;
@@ -7973,8 +9027,11 @@ export interface IncidentDurationsDto {
  * One incident in full.
  */
 export interface IncidentDto {
+  /** The incident's id. */
   id: string;
+  /** The incident's numeric key. The record is addressed by this key. */
   key: number;
+  /** What went wrong, as the incident is titled. */
   title: string;
   /**
      * What responders are seeing. Null when nothing has been recorded yet.
@@ -7997,16 +9054,27 @@ export interface IncidentDto {
   reportedBy: EmployeeNavigationDto;
   /** The employee commanding the response, when one is assigned. */
   commander?: EmployeeNavigationDto | null;
+  /** How severe the incident is; the lowest sort order is the most severe. */
   severityLevel: IncidentSeverityLevelNavigationDto;
+  /** When the incident was first noticed. */
   noticedAt: string & { readonly __brand: 'Instant' };
-  /** @nullable */
+  /**
+     * When active response began. Null until recorded.
+     * @nullable
+     */
   startedAt?: string & { readonly __brand: 'Instant' } | null;
-  /** @nullable */
+  /**
+     * When service was restored. Null until recorded.
+     * @nullable
+     */
   recoveredAt?: string & { readonly __brand: 'Instant' } | null;
+  /** The products affected by the incident. */
   products: NavigationDto[];
   /** Releases this incident points at. One incident may point at several. */
   releases: NavigationDto[];
+  /** Where the incident is in its workflow: the organization's status name, category and alias. */
   status: StatusNavigationDto;
+  /** The well-known meaning of the current status, unaffected by how the organization named it. */
   statusAlias: ProductStatusAlias;
   /**
      * The Teams chat id, when Wayd created the chat. A pasted link has none.
@@ -8063,22 +9131,40 @@ export interface IncidentFiguresDto {
   meanTimeToRecoverMilliseconds?: number | null;
 }
 
+/**
+ * One level of an incident severity scale, as listed within its scale.
+ */
 export interface IncidentSeverityLevelDto {
+  /** The severity level's id. */
   id: string;
+  /** The level's display name, such as "SEV-1". */
   name: string;
+  /** Position within the scale. Lower numbers are more severe and sort first. */
   sortOrder: number;
   /** Hex accent color (e.g. "#E07A4C"). */
   color: string;
 }
 
+/**
+ * An incident severity scale and its levels, as returned by the severity scale list.
+ */
 export interface IncidentSeveritySetDto {
+  /** The severity scale's id. */
   id: string;
+  /** The scale's display name. */
   name: string;
-  /** @nullable */
+  /**
+     * What the scale is for. Null when none is recorded.
+     * @nullable
+     */
   description?: string | null;
+  /** Whether Wayd seeded this scale. System scales cannot be renamed, edited, or deleted. */
   isSystem: boolean;
+  /** Whether the scale is active and can be selected for new incidents. */
   isActive: boolean;
+  /** Whether this is the organization's selected scale, the one new incidents draw their severity from. Exactly one scale is selected. */
   isSelected: boolean;
+  /** The scale's levels, most severe (lowest `sortOrder`) first. */
   levels: IncidentSeverityLevelDto[];
 }
 
@@ -8086,13 +9172,23 @@ export interface IncidentSeveritySetDto {
  * One incident on a list page.
  */
 export interface IncidentSummaryDto {
+  /** The incident's id. */
   id: string;
+  /** The incident's numeric key. The record is addressed by this key. */
   key: number;
+  /** What went wrong, as the incident is titled. */
   title: string;
+  /** When the incident was first noticed. */
   noticedAt: string & { readonly __brand: 'Instant' };
-  /** @nullable */
+  /**
+     * When active response began. Null until recorded.
+     * @nullable
+     */
   startedAt?: string & { readonly __brand: 'Instant' } | null;
-  /** @nullable */
+  /**
+     * When service was restored. Null until recorded.
+     * @nullable
+     */
   recoveredAt?: string & { readonly __brand: 'Instant' } | null;
   /** The employee who opened the incident. */
   submittedBy: EmployeeNavigationDto;
@@ -8100,9 +9196,13 @@ export interface IncidentSummaryDto {
   reportedBy: EmployeeNavigationDto;
   /** The employee commanding the response, when one is assigned. */
   commander?: EmployeeNavigationDto | null;
+  /** How severe the incident is; the lowest sort order is the most severe. */
   severityLevel: IncidentSeverityLevelNavigationDto;
+  /** Where the incident is in its workflow: the organization's status name, category and alias. */
   status: StatusNavigationDto;
+  /** The well-known meaning of the current status, unaffected by how the organization named it. */
   statusAlias: ProductStatusAlias;
+  /** The products affected by the incident. */
   products: NavigationDto[];
   /** Releases this incident points at. One incident may point at several. */
   releases: NavigationDto[];
@@ -8129,11 +9229,17 @@ export const IncidentTimelineLinkKind = {
  * One link add, update, or remove entry on an incident timeline.
  */
 export interface IncidentTimelineLinkEntryDto {
+  /** The timeline entry's id. */
   id: string;
+  /** Whether the link is to a work item or a generic web link. */
   kind: IncidentTimelineLinkKind;
+  /** Whether the link was added, updated, or removed. */
   action: IncidentTimelineLinkAction;
+  /** Readable name of the target: the work item title or the link name. */
   label: string;
+  /** When the change was recorded on the timeline. */
   recordedAt: string & { readonly __brand: 'Instant' };
+  /** The employee who made the link change. */
   actor: EmployeeNavigationDto;
   /**
      * The work item or link this entry is about.
@@ -8151,9 +9257,13 @@ export interface IncidentTimelineLinkEntryDto {
  * One commander-authored entry on an incident timeline.
  */
 export interface IncidentTimelineNoteDto {
+  /** The timeline note's id. */
   id: string;
+  /** What happened or what responders should know. */
   body: string;
+  /** When the event occurred or was recorded on the timeline. */
   recordedAt: string & { readonly __brand: 'Instant' };
+  /** The employee who recorded the note. */
   author: EmployeeNavigationDto;
 }
 
@@ -8165,19 +9275,22 @@ export interface IncidentWorkflowActionDto {
   action: IncidentWorkflowAction;
 }
 
+/**
+ * Sets up an Azure DevOps project on a connection for syncing by creating its Wayd workspace; `id` must match the connection id in the route.
+ */
 export interface InitWorkspaceIntegrationRequest {
-  /** Connection Id. */
+  /** The unique identifier of the connection. */
   id: string;
-  /** External identifier for the workspace. */
+  /** The workspace's identifier in the external system. */
   externalId: string;
   /**
-     * The key for the workspace.
+     * The key for the new Wayd workspace: 2 to 20 uppercase letters and digits, starting with a letter.
      * @minLength 2
      * @maxLength 20
      */
   workspaceKey: string;
   /**
-     * The name for the workspace.
+     * The name for the new Wayd workspace.
      * @minLength 1
      * @maxLength 64
      */
@@ -8304,7 +9417,7 @@ export interface IntakeDeskDto {
   offersAllChannels: boolean;
   /**
      * The company channels the desk chose, in the company's order, while it does not offer them all; an
-     * archived one stays chosen but is not offered. Empty with bool IntakeDeskDto.OffersAllChannels false means the
+     * archived one stays chosen but is not offered. Empty with `offersAllChannels` false means the
      * desk offers none.
      */
   channelIds: string[];
@@ -8312,7 +9425,7 @@ export interface IntakeDeskDto {
   offersAllTagCategories: boolean;
   /**
      * The tag categories the desk chose, in the company's order, while it does not offer them all; an inactive one
-     * stays chosen but is not offered. Empty with bool IntakeDeskDto.OffersAllTagCategories false means its agents tag
+     * stays chosen but is not offered. Empty with `offersAllTagCategories` false means its agents tag
      * in none.
      */
   tagCategoryIds: string[];
@@ -8668,7 +9781,7 @@ export interface IntakeRequestSubstanceDto {
   estimate?: IntakeRequestEstimateDto | null;
   /**
      * The card a planning poker round settled on in place of an estimate, such as `?` for an ask that needs
-     * clarifying or `∞` for one that needs splitting. Set only while IntakeRequestEstimateDto? IntakeRequestSubstanceDto.Estimate is null; any
+     * clarifying or `∞` for one that needs splitting. Set only while `estimate` is null; any
      * later change to the estimate clears it.
      * @nullable
      */
@@ -8983,50 +10096,115 @@ export interface IntakeRequestScoreDto {
   outputs: IntakeRequestScoreOutputDto[];
 }
 
+/**
+ * A criterion of a scoring model: one input that items are rated on, referred to in formulas by its token.
+ */
 export interface ScoringModelCriterionDto {
+  /** The criterion's id. */
   id: string;
+  /** The criterion's name, such as Business Value. */
   name: string;
+  /**
+     * Short identifier formulas use to refer to the criterion's rating, such as BV; unique within the model across
+     * criteria and outputs.
+     */
   token: string;
-  /** @nullable */
+  /**
+     * What the criterion measures; null when none is given.
+     * @nullable
+     */
   description?: string | null;
-  /** @nullable */
+  /**
+     * Optional weight, kept for reference only: the outputs' formulas, not weights, decide the score. Null when none
+     * is set.
+     * @nullable
+     */
   weight?: number | null;
-  /** @nullable */
+  /**
+     * Id of the scale in the model's `scales` the criterion is rated against; null when it is rated by entering a
+     * number.
+     * @nullable
+     */
   scaleId?: string | null;
+  /** Position of the criterion within the model, starting at 1. */
   order: number;
 }
 
+/**
+ * One rating level of a scoring scale, such as Very High = 5.
+ */
 export interface ScoringRatingLevelDto {
+  /** The rating level's id. */
   id: string;
+  /** The label shown when choosing the level. */
   label: string;
+  /** The number a rating at this level contributes to the criterion's token in formulas. */
   value: number;
+  /** Position of the level within its scale, starting at 1. */
   order: number;
 }
 
+/**
+ * A named rating scale of a scoring model, such as Fibonacci; criteria rated against it choose one of its levels.
+ */
 export interface ScoringScaleDto {
+  /** The scale's id. */
   id: string;
+  /** The scale's name, unique within the model. */
   name: string;
+  /** Position of the scale within the model, starting at 1. */
   order: number;
+  /** The scale's rating levels, in display order. */
   levels: ScoringRatingLevelDto[];
 }
 
+/**
+ * An output of a scoring model: a value computed by a formula over criterion tokens and earlier outputs' tokens.
+ */
 export interface ScoringModelOutputDto {
+  /** The output's id. */
   id: string;
+  /** The output's name, such as Cost of Delay. */
   name: string;
+  /**
+     * Short identifier later outputs' formulas use to refer to this output, such as CoD; unique within the model
+     * across criteria and outputs.
+     */
   token: string;
+  /**
+     * Arithmetic expression computing the output, over criterion tokens and the tokens of outputs before it, such as
+     * (BV + TC) / JS.
+     */
   formula: string;
+  /** Whether this output is the model's score; exactly one output per model is primary. */
   isPrimary: boolean;
+  /** Position of the output in evaluation order, starting at 1. */
   order: number;
 }
 
+/**
+ * A scoring model with its criteria, rating scales and outputs, each in display order. Returned by the get-scoring-
+ * model endpoint.
+ */
 export interface ScoringModelDetailsDto {
+  /** The scoring model's id. */
   id: string;
+  /** The scoring model's numeric key, unique across scoring models. */
   key: number;
+  /** The scoring model's name, such as WSJF. */
   name: string;
+  /** What the model is for and when to use it. */
   description: string;
+  /**
+     * The model's lifecycle state: 1 Proposed, still being defined and editable; 2 Active, available for scoring; 3
+     * Archived, kept for reference.
+     */
   state: SimpleNavigationDto;
+  /** The criteria items are rated on, in display order. */
   criteria: ScoringModelCriterionDto[];
+  /** The rating scales criteria can be rated against, in display order. */
   scales: ScoringScaleDto[];
+  /** The computed outputs, in evaluation order; exactly one is the primary score. */
   outputs: ScoringModelOutputDto[];
 }
 
@@ -9167,11 +10345,21 @@ export interface IntakeScoringModelChoiceDto {
   description: string;
 }
 
+/**
+ * One state transition in a job's history, returned in a job's `history`.
+ */
 export interface JobStateHistoryResponse {
+  /** The state the job entered, such as Enqueued, Processing, Succeeded or Failed. */
   state: string;
-  /** @nullable */
+  /**
+     * Why the job entered the state, as recorded by the scheduler; null when none was recorded.
+     * @nullable
+     */
   reason?: string | null;
-  /** @nullable */
+  /**
+     * When the job entered the state.
+     * @nullable
+     */
   changedAt?: string & { readonly __brand: 'Instant' } | null;
 }
 
@@ -9179,21 +10367,42 @@ export interface JobStateHistoryResponse {
  * Full detail for one job, including the stack trace of the exception it last failed with.
  */
 export interface JobDetailResponse {
+  /** The job's id in the background job scheduler. */
   id: string;
+  /** The job's current state, the most recent entry in `history`: for example Enqueued, Scheduled, Processing, Succeeded, Failed or Deleted. */
   state: string;
+  /** Name of the class that declares the job method, without its namespace; "Unknown" when the job's invocation data no longer resolves. */
   type: string;
+  /** Namespace of the class that declares the job method; "Unknown" when the job's invocation data no longer resolves. */
   namespace: string;
+  /** Name of the method the job invokes; "Unknown" when the job's invocation data no longer resolves. */
   action: string;
-  /** @nullable */
+  /**
+     * When the job was created. Null when the scheduler has no record of it.
+     * @nullable
+     */
   createdAt?: string & { readonly __brand: 'Instant' } | null;
-  /** @nullable */
+  /**
+     * When the job's record is purged from the scheduler. Null for jobs still in flight.
+     * @nullable
+     */
   expiresAt?: string & { readonly __brand: 'Instant' } | null;
+  /** The arguments the job method was invoked with, in parameter order, each as text ("null" for a null argument). */
   arguments: string[];
-  /** @nullable */
+  /**
+     * Type of the exception the job last failed with. Set only when the job is in the Failed state.
+     * @nullable
+     */
   exceptionType?: string | null;
-  /** @nullable */
+  /**
+     * Message of the exception the job last failed with. Set only when the job is in the Failed state.
+     * @nullable
+     */
   exceptionMessage?: string | null;
-  /** @nullable */
+  /**
+     * Full stack trace of the exception the job last failed with. Set only when the job is in the Failed state.
+     * @nullable
+     */
   exceptionDetails?: string | null;
   /** State transitions, most recent first. */
   history: JobStateHistoryResponse[];
@@ -9203,12 +10412,21 @@ export interface JobDetailResponse {
  * A worker process polling for jobs. A stale heartbeat indicates a wedged or stopped worker.
  */
 export interface JobServerResponse {
+  /** The server's name, unique among running servers; a processing job's `serverName` refers to it. */
   name: string;
+  /** Number of jobs the server can run at the same time. */
   workerCount: number;
+  /** Names of the queues the server takes jobs from. */
   queues: string[];
-  /** @nullable */
+  /**
+     * When the server started.
+     * @nullable
+     */
   startedAt?: string & { readonly __brand: 'Instant' } | null;
-  /** @nullable */
+  /**
+     * When the server last reported in. A heartbeat that has stopped advancing means the server is wedged or gone.
+     * @nullable
+     */
   heartbeat?: string & { readonly __brand: 'Instant' } | null;
 }
 
@@ -9232,7 +10450,9 @@ export const JobStateFilter = {
  * matching job list; `AllTime` values are running totals that outlive the job records.
  */
 export interface JobStatisticsResponse {
+  /** Counts of jobs that exist now; each agrees with the matching job list. */
   current: CurrentJobCountsResponse;
+  /** Running totals since the job store was created; these keep counting after job records are purged, so they are not comparable with `current`. */
   allTime: AllTimeJobCountsResponse;
 }
 
@@ -9240,21 +10460,35 @@ export interface JobStatisticsResponse {
  * A job as it appears in a list.
  */
 export interface JobSummaryResponse {
+  /** The job's id in the background job scheduler; use it to fetch the job's detail. */
   id: string;
+  /** The job's state, matching the list it was requested from: Enqueued, Scheduled, Processing, Succeeded, Failed or Deleted. */
   state: string;
+  /** Name of the class that declares the job method, without its namespace; "Unknown" when the job's invocation data no longer resolves. */
   type: string;
+  /** Namespace of the class that declares the job method; "Unknown" when the job's invocation data no longer resolves. */
   namespace: string;
+  /** Name of the method the job invokes; "Unknown" when the job's invocation data no longer resolves. */
   action: string;
   /**
      * The timestamp that matters for the requested state; `TimestampLabel` names it.
      * @nullable
      */
   timestamp?: string & { readonly __brand: 'Instant' } | null;
-  /** @nullable */
+  /**
+     * What `timestamp` measures for this state, suitable as a column header: Enqueued, Runs At, Started, Succeeded, Failed or Deleted.
+     * @nullable
+     */
   timestampLabel?: string | null;
-  /** @nullable */
+  /**
+     * Type of the exception that ended the attempt. Set for failed jobs only.
+     * @nullable
+     */
   exceptionType?: string | null;
-  /** @nullable */
+  /**
+     * Message of the exception that ended the attempt. Set for failed jobs only.
+     * @nullable
+     */
   exceptionMessage?: string | null;
   /**
      * The scheduler server running the job, matching a server's `name` from the servers endpoint.
@@ -9522,12 +10756,12 @@ export interface KpiReadingDto {
   /** Whether the latest value moved the right way from the one before it. */
   trend: KpiTrend;
   /**
-     * The latest raw measurement, which differs from Value only when it is a rolling average.
+     * The latest raw measurement, which differs from `value` only when it is a rolling average.
      * @nullable
      */
   latestValue?: number | null;
   /**
-     * How many measurements Value averages, or null when it is the latest alone; fewer than the KPI asks for while it has fewer.
+     * How many measurements `value` averages, or null when it is the latest alone; fewer than the KPI asks for while it has fewer.
      * @nullable
      */
   averagedCount?: number | null;
@@ -9690,7 +10924,7 @@ export interface KpiGoalDto {
 export interface KpiSummaryDto {
   /** The KPI's id. */
   id: string;
-  /** The KPI's key. */
+  /** The KPI's unique number, an alternate key to its id. */
   key: number;
   /** What it is called. */
   name: string;
@@ -9932,6 +11166,9 @@ export interface KpiMetricDto {
   defaultWindow: KpiMeasurementWindowDto;
 }
 
+/**
+ * Organization-wide settings for how KPI values are computed. Returned by the get KPI metrics settings endpoint.
+ */
 export interface KpiMetricsSettingsDto {
   /** How many days after its snapshot day a computed KPI value is recalculated once and made final. */
   settleDays: number;
@@ -10110,11 +11347,22 @@ export interface KpiSnapshotRun {
   removed: number;
 }
 
+/**
+ * A status value together with the lifecycle category it belongs to, such as a project or portfolio status.
+ */
 export interface LifecycleNavigationDto {
+  /** Numeric code of the status. */
   id: number;
-  /** @minLength 1 */
+  /**
+     * Display name of the status, such as Proposed or Active.
+     * @minLength 1
+     */
   name: string;
-  /** @minLength 1 */
+  /**
+     * Lifecycle category the status belongs to: NotStarted, Active, Completed or Canceled, or Unknown when the status
+     * has none.
+     * @minLength 1
+     */
   lifecycleCategory: string;
 }
 
@@ -10131,6 +11379,7 @@ export interface LinkDto {
  * Wayd does not join the chat.
  */
 export interface LinkIncidentTeamsChatRequest {
+  /** The incident's id; must match the id in the route. */
   id: string;
   /**
      * The https link that opens the Teams chat. Empty removes the stored chat.
@@ -10171,8 +11420,15 @@ export interface LinkRequest {
   url: string;
 }
 
+/**
+ * The work item to link a story map task to. A work item can be linked to at most one task per map.
+ */
 export interface LinkWorkItemRequest {
-  /** @exclusiveMinimum 0 */
+  /**
+     * Numeric id of the work item to link, greater than 0. It is stored as given: nothing checks that a work
+     * item with this id exists.
+     * @exclusiveMinimum 0
+     */
   workItemId: number;
 }
 
@@ -10196,16 +11452,29 @@ export interface ListFilterOptionsDto {
   hasMore: boolean;
 }
 
+/**
+ * A named stretch of calendar days, such as a planning interval iteration, with its first and last day.
+ */
 export interface LocalScheduleDto {
+  /** The scheduled record's id, such as the iteration's. */
   id: string;
+  /** The scheduled record's numeric key, an alternate to its `id`. */
   key: number;
+  /** The scheduled record's name. */
   name: string;
+  /** The first day of the schedule. */
   start: string & { readonly __brand: 'CalendarDate' };
+  /** The last day of the schedule, included in it. */
   end: string & { readonly __brand: 'CalendarDate' };
 }
 
+/**
+ * Credentials for signing in to a local Wayd account, exchanged for an access token and a refresh token.
+ */
 export interface LoginCommand {
+  /** The account's user name. */
   userName: string;
+  /** The account's password. */
   password: string;
 }
 
@@ -10215,7 +11484,10 @@ export interface LoginCommand {
  * Use `logout-all` to end every session.
  */
 export interface LogoutRequest {
-  /** @nullable */
+  /**
+     * The refresh token of the session the request is made from. When omitted, logout revokes nothing and the session list marks no session as the current device.
+     * @nullable
+     */
   refreshToken?: string | null;
 }
 
@@ -10229,39 +11501,63 @@ export interface ManageIncidentWorkItemsRequest {
   workItemIds: string[];
 }
 
+/**
+ * One iteration in the list sent to set a planning interval's dates: updates the iteration named by
+ * `iterationId`, or adds a new one when it is null.
+ */
 export interface PlanningIntervalIterationUpsertRequest {
-  /** @nullable */
+  /**
+     * The existing iteration's id, or null to add a new iteration.
+     * @nullable
+     */
   iterationId?: string | null;
   /**
-     * The name of the iteration.
+     * The iteration's name.
      * @minLength 1
      * @maxLength 128
      */
   name: string;
-  /** The category of iteration. */
+  /** The iteration's category: 1 Development, 2 Innovation and Planning. */
   categoryId: number;
-  /** Gets or sets the start. */
+  /** The iteration's first day. */
   start: string & { readonly __brand: 'CalendarDate' };
-  /** Gets or sets the end. */
+  /** The iteration's last day. */
   end: string & { readonly __brand: 'CalendarDate' };
 }
 
+/**
+ * A planning interval's dates and its complete list of iterations. The list replaces the current one: an
+ * iteration left out is deleted.
+ */
 export interface ManagePlanningIntervalDatesRequest {
+  /** The planning interval's id; required and must match the id in the path. */
   id: string;
-  /** Gets or sets the start. */
+  /** The planning interval's first day. */
   start: string & { readonly __brand: 'CalendarDate' };
-  /** Gets or sets the end. */
+  /** The planning interval's last day, on or after `start`. */
   end: string & { readonly __brand: 'CalendarDate' };
-  /** The iterations for the Planning Interval. */
+  /** The planning interval's iterations. */
   iterations: PlanningIntervalIterationUpsertRequest[];
 }
 
+/**
+ * The complete set of work items linked to a planning interval objective; it replaces the current links.
+ */
 export interface ManagePlanningIntervalObjectiveWorkItemsRequest {
+  /** The planning interval's id; must match the interval id in the path. */
   planningIntervalId: string;
+  /** The objective's id; must match the objective id in the path. */
   objectiveId: string;
+  /**
+     * Ids of every work item that should be linked to the objective. A linked item left out is unlinked, and an
+     * empty list unlinks them all.
+     */
   workItemIds: string[];
 }
 
+/**
+ * The complete roster of teams taking part in a planning interval; it replaces the current roster.
+ */
 export interface ManagePlanningIntervalTeamsRequest {
   /** The ID of the planning interval to manage teams for. */
   id: string;
@@ -10269,13 +11565,24 @@ export interface ManagePlanningIntervalTeamsRequest {
   teamIds: string[];
 }
 
+/**
+ * Adds users to a role and removes users from it in one request; at least one user must be added or removed.
+ */
 export interface ManageRoleUsersRequest {
-  /** @minLength 1 */
+  /**
+     * Id of the role whose holders change. Required.
+     * @minLength 1
+     */
   roleId: string;
+  /** Ids of the users to give the role. */
   userIdsToAdd: string[];
+  /** Ids of the users to take the role from. */
   userIdsToRemove: string[];
 }
 
+/**
+ * Sets the complete set of projects linked to a strategic initiative as the work delivering it: projects not listed are unlinked, so an empty list unlinks every project. Rejected once the initiative is completed or canceled.
+ */
 export interface ManageStrategicInitiativeProjectsRequest {
   /** The ID of the strategic initiative to manage projects for. */
   id: string;
@@ -10284,11 +11591,9 @@ export interface ManageStrategicInitiativeProjectsRequest {
 }
 
 /**
- * Dictionary representing the complete desired state where key is iteration ID and value is sprint ID.
- * This is a sync/replace operation - any team sprints currently mapped but not included will be unmapped.
- * - Non-null value: Maps the sprint to the iteration.
- * - Null value: Explicitly unmaps any sprint from that iteration for this team.
- * - Omitted iteration: the team's sprint mapped to it, if any, is unmapped like any other sprint not named.
+ * The team's complete set of mappings, keyed by iteration id with the sprint id as the value. It replaces the
+ * team's current mappings: a null value, or an iteration left out, leaves that iteration with no sprint for
+ * the team.
  */
 export type MapPlanningIntervalSprintsRequestIterationSprintMappings = {[key: string]: string | null};
 
@@ -10301,11 +11606,9 @@ export interface MapPlanningIntervalSprintsRequest {
   /** The ID of the team whose sprints are being synchronized. */
   teamId: string;
   /**
-     * Dictionary representing the complete desired state where key is iteration ID and value is sprint ID.
-     * This is a sync/replace operation - any team sprints currently mapped but not included will be unmapped.
-     * - Non-null value: Maps the sprint to the iteration.
-     * - Null value: Explicitly unmaps any sprint from that iteration for this team.
-     * - Omitted iteration: the team's sprint mapped to it, if any, is unmapped like any other sprint not named.
+     * The team's complete set of mappings, keyed by iteration id with the sprint id as the value. It replaces the
+     * team's current mappings: a null value, or an iteration left out, leaves that iteration with no sprint for
+     * the team.
      */
   iterationSprintMappings: MapPlanningIntervalSprintsRequestIterationSprintMappings;
 }
@@ -10332,6 +11635,7 @@ export interface MarkReleasePackageReleasedRequest {
  * Records that a release was announced to customers.
  */
 export interface MarkReleaseReleasedRequest {
+  /** The day the release was announced to customers, as a calendar date (yyyy-MM-dd). Often later than the day its contents shipped. */
   releasedDate: string & { readonly __brand: 'CalendarDate' };
 }
 
@@ -10361,7 +11665,7 @@ export interface MarkVersionReleasedRequest {
 export interface MeResponse {
   /**
      * The caller's user account id. Pass it only where a parameter's description says it takes a user
-     * id; role, assignee and employeeId parameters take NavigationDto? MeResponse.Employee's id instead.
+     * id; role, assignee and employeeId parameters take `employee`'s id instead.
      */
   userId: string;
   /**
@@ -10416,10 +11720,15 @@ export interface MergeProductTagRequest {
  * linger during backlog, scheduled delivery, or after an unclean shutdown.
  */
 export interface MessagingCountsResponse {
+  /** Received messages persisted and waiting to be handled. */
   incoming: number;
+  /** Messages persisted for delivery at a later time. */
   scheduled: number;
+  /** Messages persisted and waiting to be sent. */
   outgoing: number;
+  /** Handled messages still retained, kept briefly so a duplicate delivery is recognised. */
   handled: number;
+  /** Messages that failed and were moved to the dead letter queue. */
   deadLetter: number;
 }
 
@@ -10431,6 +11740,9 @@ export const Methodology = {
   Kanban: 'Kanban',
 } as const;
 
+/**
+ * Moves a share of an employee's time from one team and role to another over a date range, as one change. Fails if the source has less than `percent` on any day of the range.
+ */
 export interface MoveEmployeeAllocationRequest {
   /** The team or team of teams the time is taken from. */
   fromTeamId: string;
@@ -10461,6 +11773,9 @@ export interface MoveEmployeeAllocationRequest {
   percent: number;
 }
 
+/**
+ * Moves an ordered batch of a portfolio's projects to a new place in its ranking, between the `afterProjectId` and `beforeProjectId` anchors.
+ */
 export interface MoveProjectRanksRequest {
   /**
      * The projects to (re)position, already in their intended order. Supports multi-select drag.
@@ -10485,18 +11800,36 @@ export interface MoveProjectRanksRequest {
  * Moves or clears a release's target date.
  */
 export interface MoveReleaseTargetDateRequest {
-  /** @nullable */
+  /**
+     * The new date the release is expected to be announced, as a calendar date (yyyy-MM-dd). Omitting it records that the release is no longer targeted. Refused on a released or withdrawn release.
+     * @nullable
+     */
   targetDate?: string & { readonly __brand: 'CalendarDate' } | null;
 }
 
+/**
+ * Where to move a story map step: a goal, and its position among that goal's steps. The step's tasks move
+ * with it.
+ */
 export interface MoveStepRequest {
+  /** Id of the goal to move the step into; required. Its current goal just reorders it. */
   targetGoalId: string;
+  /** The step's 0-based position among the target goal's steps; a value past the end places it last. */
   newOrder: number;
 }
 
+/**
+ * Where to move a story map task: a step, a swim lane, and its position in the cell where they cross.
+ */
 export interface MoveTaskRequest {
+  /** Id of the step to move the task to; required, and may be its current step. */
   targetStepId: string;
+  /** Id of the swim lane to move the task to; required, and may be its current swim lane. */
   targetSwimLaneId: string;
+  /**
+     * The task's 0-based position among the tasks in the target step and swim lane; a value past the end places
+     * it last.
+     */
   newOrder: number;
 }
 
@@ -10949,7 +12282,7 @@ export interface OAuthAuthorizationRequestResponse {
   redirectHost?: string | null;
   /** The redirect URI's path, without its query. */
   redirectPath: string;
-  /** Whether the redirect URI's host is not the client's host; the consent page warns when it is not. */
+  /** Whether the redirect URI's host differs from the client's host; the consent page warns when it does. */
   redirectHostDiffers: boolean;
   /** Whether the redirect URI is on this computer's loopback interface, as a desktop app's is. */
   redirectIsLoopback: boolean;
@@ -10962,8 +12295,13 @@ export interface OAuthAuthorizationRequestResponse {
   expiresAt: string & { readonly __brand: 'Instant' };
 }
 
+/**
+ * The id and key of a record just created. Returned by create endpoints.
+ */
 export interface ObjectIdAndKey {
+  /** The new record's id. */
   id: string;
+  /** The new record's numeric key, unique among records of its type. */
   key: number;
 }
 
@@ -11000,6 +12338,9 @@ export interface ObjectiveChangesSinceLastCheckDto {
   activityTruncated: boolean;
 }
 
+/**
+ * A planning interval in full, with its state and predictability today. Returned when one planning interval is fetched.
+ */
 export interface PlanningIntervalDetailsDto {
   /** The planning interval's unique identifier. */
   id: string;
@@ -11024,10 +12365,18 @@ export interface PlanningIntervalDetailsDto {
      * an error; its description, status, progress and dates stay editable.
      */
   objectivesLocked: boolean;
-  /** @nullable */
+  /**
+     * The share of the committed (non-stretch) team objectives that are completed, as a percentage from 0 to 100 with
+     * two decimals; completed stretch objectives also count, capped at 100. Null when the planning interval has not
+     * started or has no team objectives; 0 when every team objective is a stretch objective.
+     * @nullable
+     */
   predictability?: number | null;
 }
 
+/**
+ * A planning interval objective's current health check: how the objective is doing, by whom, and until when the reading stands.
+ */
 export interface PlanningHealthCheckDto {
   /** The id of the health check. */
   id: string;
@@ -11046,11 +12395,19 @@ export interface PlanningHealthCheckDto {
   note?: string | null;
 }
 
+/**
+ * A reference to a team or team of teams taking part in planning: its id, key and name, with its code and type.
+ */
 export type PlanningTeamNavigationDto = NavigationDto & {
+  /** The team's short code, unique across teams and teams of teams. */
   code: string;
+  /** The kind of team, by display name: Team or Team of Teams. */
   type: string;
 };
 
+/**
+ * A planning interval objective in full, with its current health check. Returned when one objective is fetched.
+ */
 export interface PlanningIntervalObjectiveDetailsDto {
   /** The objective's unique identifier. */
   id: string;
@@ -11067,8 +12424,11 @@ export interface PlanningIntervalObjectiveDetailsDto {
   status: SimpleNavigationDto;
   /** The objective's current health check; null when it has none that has not expired. */
   healthCheck?: PlanningHealthCheckDto | null;
+  /** How far along the objective is, as a percentage from 0 to 100, set by whoever updates it. */
   progress: number;
+  /** The planning interval the objective belongs to. */
   planningInterval: NavigationDto;
+  /** The team or team of teams that owns the objective. */
   team: PlanningTeamNavigationDto;
   /** The objective's type. */
   type: SimpleNavigationDto;
@@ -11116,21 +12476,39 @@ export interface ObjectiveScheduleEvidenceDto {
  * Progress data for a collection of work items.  Work items with a status category of Proposed, Active, and Done are counted.  Work items with a status category of Removed are not included
  */
 export interface WorkItemProgressRollupDto {
+  /** How many work items are in a Proposed status. */
   proposed: number;
+  /** How many work items are in an Active status. */
   active: number;
+  /** How many work items are in a Done status. */
   done: number;
+  /** The sum of `proposed`, `active` and `done`. */
   total: number;
 }
 
+/**
+ * The work items linked to a record such as an objective, with their progress counts.
+ */
 export interface WorkItemsSummaryDto {
+  /** Counts of the linked work items' work by status category. */
   progressSummary: WorkItemProgressRollupDto;
+  /** The work items linked to the record. */
   workItems: WorkItemListDto[];
 }
 
+/**
+ * Counts of requirement-level work items by status category as of the end of one day, one entry of a daily progress
+ * series. Removed items are not counted.
+ */
 export type WorkItemProgressDailyRollupDto = WorkItemProgressRollupDto & {
+  /** The calendar day, in the system time zone, the counts are as of the end of. */
   date: string & { readonly __brand: 'CalendarDate' };
 };
 
+/**
+ * A Monte Carlo forecast of when a work item, or the open backlog work under it, will be done, simulated from
+ * its teams' recent throughput and its dependencies.
+ */
 export interface WorkItemForecastDto {
   /**
      * Whether a forecast could be made: Forecast, Done, Not Enough History, Blocked by Dependency,
@@ -11175,10 +12553,18 @@ export interface WorkItemForecastDto {
      * @nullable
      */
   chanceOfFinishingByTargetDate?: number | null;
+  /** How many trials were simulated; 0 when no forecast was made. */
   trials: number;
+  /**
+     * How many trials did not finish within the forecast horizon (730 days); they are missing from
+     * `histogram`.
+     */
   trialsBeyondHorizon: number;
+  /** The days by which 50, 70, 85 and 95 percent of trials finished; empty when no forecast was made. */
   percentiles: ForecastPercentileDto[];
+  /** How many trials finished on each day, in date order; empty when no forecast was made. */
   histogram: ForecastHistogramBucketDto[];
+  /** The dependencies the forecast simulated, each with how often it set its successor's finish. */
   dependencies: ForecastDependencyInfluenceDto[];
   /**
      * Dependencies left out of the forecast, each with its `reason`:
@@ -11189,6 +12575,9 @@ export interface WorkItemForecastDto {
   issues: ForecastIssueDto[];
 }
 
+/**
+ * A health check on a planning interval objective, with the objective it is on. Returned when a health check is fetched or updated.
+ */
 export interface PlanningIntervalObjectiveHealthCheckDetailsDto {
   /** The id of the health check. */
   id: string;
@@ -11209,17 +12598,32 @@ export interface PlanningIntervalObjectiveHealthCheckDetailsDto {
   note?: string | null;
 }
 
+/**
+ * A risk in a list of risks.
+ */
 export interface RiskListDto {
+  /** The risk's id. */
   id: string;
+  /** The risk's numeric key, an alternate to its `id`. */
   key: number;
+  /** The risk in a line. */
   summary: string;
+  /** The team or team of teams the risk belongs to, or null when it belongs to none. */
   team?: PlanningTeamNavigationDto | null;
+  /** When the risk was reported. */
   reportedOn: string & { readonly __brand: 'Instant' };
+  /** The risk's status, by display name: Open or Closed. */
   status: string;
+  /** The risk's ROAM category, by display name: Resolved, Owned, Accepted or Mitigated. */
   category: string;
+  /** The risk's overall grade from its impact and likelihood, by display name: Low, Medium or High. */
   exposure: string;
+  /** The employee responsible for managing the risk, or null when no one is assigned. */
   assignee?: EmployeeNavigationDto | null;
-  /** @nullable */
+  /**
+     * The calendar date the risk is next to be reviewed, or null when none is set.
+     * @nullable
+     */
   followUpDate?: string & { readonly __brand: 'CalendarDate' } | null;
 }
 
@@ -11270,17 +12674,37 @@ export interface ObjectiveHealthCheckEvidenceDto {
  * An OIDC identity provider's full configuration, as an administrator edits it.
  */
 export interface OidcProviderDto {
+  /** The identity provider's id. */
   id: string;
+  /**
+     * Stable key of the provider, recorded on every login identity that signed in through it; cannot be changed after
+     * creation.
+     */
   name: string;
+  /** Label shown for the provider on the login page. */
   displayName: string;
+  /** Kind of provider: MicrosoftEntraId or GenericOidc. Cannot be changed after creation. */
   providerType: string;
+  /** The provider's HTTPS issuer base URL, used for OpenID Connect discovery. */
   authority: string;
+  /** Public OAuth client id the provider issued for this Wayd deployment. */
   clientId: string;
+  /** The aud claim value tokens from this provider must carry. */
   audience: string;
+  /** OAuth scopes the client requests when signing in through this provider. */
   scopes: string[];
-  /** @nullable */
+  /**
+     * Tenant ids allowed to sign in, matched against the token's tid claim. Required for MicrosoftEntraId; null or
+     * ignored for GenericOidc.
+     * @nullable
+     */
   allowedTenantIds?: string[] | null;
+  /** Seconds of clock difference tolerated when validating token lifetimes, from 0 to 600. */
   clockSkewSeconds: number;
+  /**
+     * Whether the provider is offered on the login page and accepts sign-ins. A disabled provider keeps its
+     * configuration and linked identities.
+     */
   isEnabled: boolean;
   /** Whether first-time sign-ins through this provider auto-create an account. */
   allowAutoRegistration: boolean;
@@ -11302,11 +12726,17 @@ export interface OidcProviderDto {
  * An OIDC identity provider as it appears in the list of providers.
  */
 export interface OidcProviderListItemDto {
+  /** The identity provider's id. */
   id: string;
+  /** Stable key of the provider, recorded on every login identity that signed in through it. */
   name: string;
+  /** Label shown for the provider on the login page. */
   displayName: string;
+  /** Kind of provider: MicrosoftEntraId or GenericOidc. */
   providerType: string;
+  /** The provider's HTTPS issuer base URL. */
   authority: string;
+  /** Whether the provider is offered on the login page and accepts sign-ins. */
   isEnabled: boolean;
 }
 
@@ -11442,18 +12872,29 @@ export interface PagedResponseOfMutedRecordDto {
  * destination they'll rebind to on their next sign-in.
  */
 export interface PendingTenantMigrationDto {
+  /** The user's id. */
   userId: string;
-  /** @nullable */
+  /**
+     * The user's user name; null when none is set.
+     * @nullable
+     */
   userName?: string | null;
-  /** @nullable */
+  /**
+     * The user's email address; null when none is set.
+     * @nullable
+     */
   email?: string | null;
   /**
      * The tenant of the user's active sign-in identity, or null when the user has no active identity.
      * @nullable
      */
   sourceTenantId?: string | null;
+  /** The Entra tenant the user is staged to move to on their next sign-in. */
   targetTenantId: string;
-  /** @nullable */
+  /**
+     * When the migration was staged; null when it was staged before this time was recorded.
+     * @nullable
+     */
   stagedAt?: string & { readonly __brand: 'Instant' } | null;
   /**
      * When the staged link stops being honoured, from which the user's sign-in no longer completes the migration and
@@ -11468,20 +12909,35 @@ export interface PendingTenantMigrationDto {
  * included; it is returned only once, when the token is created.
  */
 export interface PersonalAccessTokenDto {
+  /** The token's id. */
   id: string;
+  /** Name the owner gave the token to recognize it. */
   name: string;
+  /** When the token stops being accepted. */
   expiresAt: string & { readonly __brand: 'Instant' };
-  /** @nullable */
+  /**
+     * When the token last authenticated a request; null if it has never been used.
+     * @nullable
+     */
   lastUsedAt?: string & { readonly __brand: 'Instant' } | null;
-  /** @nullable */
+  /**
+     * When the token was revoked; null unless it has been.
+     * @nullable
+     */
   revokedAt?: string & { readonly __brand: 'Instant' } | null;
+  /** Whether the token can still authenticate: neither expired nor revoked. */
   isActive: boolean;
+  /** Whether `expiresAt` has passed. */
   isExpired: boolean;
+  /** Whether the token has been revoked. */
   isRevoked: boolean;
   /** How much of its owner's access the token may use. */
   scope: TokenScope;
 }
 
+/**
+ * A planning interval's dates with the dates of each of its iterations, for drawing it on a calendar.
+ */
 export interface PlanningIntervalCalendarDto {
   /** The Planning Interval Id. */
   id: string;
@@ -11501,9 +12957,11 @@ export interface PlanningIntervalCalendarDto {
  * An iteration of a planning interval, as a capacity column.
  */
 export interface PlanningIntervalCapacityIterationDto {
+  /** The iteration's id. */
   id: string;
   /** The iteration's key, an alternate to its id. */
   key: number;
+  /** The iteration's name. */
   name: string;
   /** The iteration's category, such as Development or Innovation and Planning. */
   category: SimpleNavigationDto;
@@ -11540,6 +12998,7 @@ export interface TeamDayOffDto {
  * One team's capacity across a planning interval.
  */
 export interface PlanningIntervalTeamCapacityDto {
+  /** The team or team of teams the row is for. */
   team: PlanningTeamNavigationDto;
   /** Whether the team is active; an inactive team's allocations can no longer be added to. */
   isActive: boolean;
@@ -11579,14 +13038,26 @@ export interface PlanningIntervalCapacityDto {
   teams: PlanningIntervalTeamCapacityDto[];
 }
 
+/**
+ * A category a planning interval iteration can have: Development, or IP (innovation and planning). Returned by the iteration categories lookup.
+ */
 export interface PlanningIntervalIterationCategoryDto {
+  /** The category's numeric value: 1 for Development, 2 for IP. */
   id: number;
+  /** The category's display name. */
   name: string;
-  /** @nullable */
+  /**
+     * What the category is for.
+     * @nullable
+     */
   description?: string | null;
+  /** The position the category is listed in, lowest first. */
   order: number;
 }
 
+/**
+ * An iteration of a planning interval in full, with its state today and the planning interval it belongs to.
+ */
 export interface PlanningIntervalIterationDetailsDto {
   /** The primary identifier of the PI iteration. */
   id: string;
@@ -11602,9 +13073,13 @@ export interface PlanningIntervalIterationDetailsDto {
   state: string;
   /** The PI iteration category. */
   category: SimpleNavigationDto;
+  /** The planning interval the iteration belongs to. */
   planningInterval: NavigationDto;
 }
 
+/**
+ * An iteration of a planning interval in a list of the planning interval's iterations.
+ */
 export interface PlanningIntervalIterationListDto {
   /** The primary identifier of the PI iteration. */
   id: string;
@@ -11623,18 +13098,25 @@ export interface PlanningIntervalIterationListDto {
 }
 
 /**
- * Metrics summary for an individual sprint within the PI Iteration.
+ * Metrics summary for an individual sprint within the PI Iteration. Only requirement-tier work counts, and
+ * each item counts once, in the bucket its status category puts it in.
  */
 export interface SprintMetricsSummary {
+  /** The sprint's id. */
   sprintId: string;
+  /** The sprint's numeric key. */
   sprintKey: number;
+  /** The sprint's name. */
   sprintName: string;
+  /** The sprint's current state, such as Future, Active or Completed. */
   state: SimpleNavigationDto;
+  /** The sprint's first planned day. */
   start: string & { readonly __brand: 'CalendarDate' };
+  /** The sprint's last planned day, inclusive. */
   end: string & { readonly __brand: 'CalendarDate' };
   /**
      * When the sprint became Active: when the team started it, or else the start of its first planned day in
-     * `TimeZone`. Null for a sprint whose team is not mapped.
+     * `timeZone`. Null for a sprint whose team is not mapped.
      * @nullable
      */
   activeFrom?: string & { readonly __brand: 'Instant' } | null;
@@ -11649,21 +13131,30 @@ export interface SprintMetricsSummary {
      * @nullable
      */
   timeZone?: string | null;
+  /** The team that owns the sprint. */
   team: NavigationDto;
   /**
      * The estimate the sprint is measured in: its team's sizing method on the sprint's planned start. Under
      * Count every estimate equals its item count.
      */
   sizingMethod: SizingMethod;
+  /** Items in the sprint, whatever their status. */
   totalWorkItems: number;
+  /** Sum of every item's estimate in `sizingMethod`; unestimated items add nothing. */
   totalEstimate: number;
+  /** Items in a Done- or Removed-category status. */
   completedWorkItems: number;
+  /** Sum of the completed items' estimates in `sizingMethod`. */
   completedEstimate: number;
+  /** Items in an In Progress-category status. */
   inProgressWorkItems: number;
+  /** Sum of the in-progress items' estimates in `sizingMethod`. */
   inProgressEstimate: number;
+  /** Items in a Proposed-category (not started) status. */
   notStartedWorkItems: number;
+  /** Sum of the not-started items' estimates in `sizingMethod`. */
   notStartedEstimate: number;
-  /** Items with no value in `SizingMethod`. An estimate of 0 is an estimate. */
+  /** Items with no value in `sizingMethod`. An estimate of 0 is an estimate. */
   unestimatedWorkItems: number;
   /** Cycle-time rollup for this sprint. */
   cycleTime: CycleTimeSummary;
@@ -11674,14 +13165,21 @@ export interface SprintMetricsSummary {
  * interval's Kanban teams, which are measured by the iteration's dates.
  */
 export interface PlanningIntervalIterationMetricsResponse {
+  /** The PI iteration's id. */
   iterationId: string;
+  /** The PI iteration's numeric key. */
   iterationKey: number;
+  /** The PI iteration's name. */
   iterationName: string;
+  /** The PI iteration's first day. */
   start: string & { readonly __brand: 'CalendarDate' };
+  /** The PI iteration's last day, inclusive. */
   end: string & { readonly __brand: 'CalendarDate' };
+  /** The PI iteration's category, such as Development or Innovation and Planning. */
   category: SimpleNavigationDto;
   /** Teams measured in the iteration: those with a sprint mapped to it, and its Kanban teams. */
   teamCount: number;
+  /** Sprints mapped to the iteration. */
   sprintCount: number;
   /**
      * The sizing method every sprint and Kanban team in the iteration is measured in, which
@@ -11702,19 +13200,32 @@ export interface PlanningIntervalIterationMetricsResponse {
      * completion rate from the sprint entries, not from this and `completedWorkItems`.
      */
   totalWorkItems: number;
-  /** @nullable */
+  /**
+     * Sum of the estimates of the items scoped to the iteration's sprints, in `sprintSizingMethod`; null when
+     * that is null.
+     * @nullable
+     */
   totalEstimate?: number | null;
   /** Items completed in the iteration's sprints, plus those the Kanban teams completed within its dates. */
   completedWorkItems: number;
-  /** @nullable */
+  /**
+     * Sum of the completed items' estimates, in `sizingMethod`; null when that is null.
+     * @nullable
+     */
   completedEstimate?: number | null;
   /** Items in progress in the iteration's sprints, plus those in progress for the Kanban teams. */
   inProgressWorkItems: number;
-  /** @nullable */
+  /**
+     * Sum of the in-progress items' estimates, in `sizingMethod`; null when that is null.
+     * @nullable
+     */
   inProgressEstimate?: number | null;
   /** Items not started in the iteration's sprints. Kanban teams have no scope, so they add nothing here. */
   notStartedWorkItems: number;
-  /** @nullable */
+  /**
+     * Sum of the not-started items' estimates, in `sprintSizingMethod`; null when that is null.
+     * @nullable
+     */
   notStartedEstimate?: number | null;
   /** Items with no value in their own sprint's or Kanban team's sizing method, across all of them. */
   unestimatedWorkItems: number;
@@ -11733,6 +13244,7 @@ export interface PlanningIntervalIterationMetricsResponse {
  * A sprint mapped to a planning interval, as listed in planning views.
  */
 export interface PlanningSprintListDto {
+  /** The sprint's id. */
   id: string;
   /** The sprint's numeric key, an alternate to its id. */
   key: number;
@@ -11759,6 +13271,7 @@ export interface PlanningSprintListDto {
      * @nullable
      */
   timeZone?: string | null;
+  /** The team the sprint belongs to. */
   team: PlanningTeamNavigationDto;
 }
 
@@ -11782,6 +13295,9 @@ export interface PlanningIntervalIterationSprintsDto {
   sprints: PlanningSprintListDto[];
 }
 
+/**
+ * A planning interval in a list of planning intervals.
+ */
 export interface PlanningIntervalListDto {
   /** The planning interval's unique identifier. */
   id: string;
@@ -11803,75 +13319,99 @@ export interface PlanningIntervalListDto {
  * matches the value returned by the predictability endpoint.
  */
 export interface PlanningIntervalTeamMetrics {
+  /** The team the metrics are for. */
   team: NavigationDto;
-  /** The team's short code (e.g. "CORE"). Used to route to the team-specific tab on the plan-review page. */
+  /** The team's short code, such as "CORE". */
   teamCode: string;
-  /** @nullable */
+  /**
+     * Percentage, 0 to 100, of the team's committed (non-stretch) objectives met: completed objectives, stretch
+     * ones included, over committed ones, capped at 100. Null before the interval starts or when the team has no
+     * objectives in it.
+     * @nullable
+     */
   predictability?: number | null;
   /** Count of non-stretch (committed) objectives for this team in the PI. */
   regularObjectivesCount: number;
+  /** Count of stretch objectives for this team in the PI. */
   stretchObjectivesCount: number;
+  /** Count of this team's objectives in the PI with status Completed, stretch ones included. */
   completedObjectivesCount: number;
+  /** Cycle-time rollup across the team's sprints mapped to the PI's iterations. */
   cycleTime: CycleTimeSummary;
+  /** The team's sprints mapped to the PI's iterations. */
   sprintCount: number;
 }
 
 /**
- * Response containing PI-level metrics aggregated across all mapped sprints in
- * every iteration of the Planning Interval. Intended as a thin, extensible
- * rollup; per-iteration breakdowns remain on the iteration-level endpoint.
+ * Planning interval metrics aggregated across the sprints mapped to every iteration. Per-iteration breakdowns
+ * come from the iteration metrics endpoint.
  */
 export interface PlanningIntervalMetricsResponse {
+  /** The planning interval's id. */
   planningIntervalId: string;
+  /** The planning interval's numeric key. */
   planningIntervalKey: number;
+  /** The planning interval's name. */
   planningIntervalName: string;
+  /** Teams with at least one sprint mapped to an iteration of the interval; Kanban teams are not counted. */
   teamCount: number;
+  /** Distinct sprints mapped to the interval's iterations; a sprint mapped to two iterations counts once. */
   sprintCount: number;
   /** Cycle-time rollup across every sprint in every iteration of this PI. */
   cycleTime: CycleTimeSummary;
+  /** One entry per team with a mapped sprint, ordered by team name; empty when no sprint is mapped. */
   teamMetrics: PlanningIntervalTeamMetrics[];
 }
 
+/**
+ * A planning interval objective with its current health check, one row of the objectives health report.
+ */
 export interface PlanningIntervalObjectiveHealthCheckDto {
-  /** Gets or sets the identifier. */
+  /** The objective's id. */
   id: string;
-  /** Gets the key. */
+  /** The objective's key. */
   key: number;
-  /** The name of the objective. */
+  /** The objective's name. */
   name: string;
-  /** Gets or sets the status. */
+  /** The objective's status. */
   status: SimpleNavigationDto;
-  /** Gets or sets the type. */
+  /** The objective's type. */
   type: SimpleNavigationDto;
+  /** The planning interval the objective belongs to. */
   planningInterval: NavigationDto;
+  /** The team that owns the objective. */
   team: PlanningTeamNavigationDto;
+  /** The objective's progress percentage. */
   progress: number;
-  /** Gets a value indicating whether this instance is stretch. */
+  /** Whether the objective is a stretch objective rather than a committed one. */
   isStretch: boolean;
   /**
-     * The id of the health check.
+     * The current health check's id; null when the objective has no current health check.
      * @nullable
      */
   healthCheckId?: string | null;
-  /** The status of the health check. */
+  /** The current health check's status; null when there is none. */
   healthStatus?: SimpleNavigationDto | null;
   /**
-     * The timestamp of when the health check was reported.
+     * When the current health check was reported; null when there is none.
      * @nullable
      */
   reportedOn?: string & { readonly __brand: 'Instant' } | null;
   /**
-     * The expiration of the health check.
+     * When the current health check expires; null when there is none.
      * @nullable
      */
   expiration?: string & { readonly __brand: 'Instant' } | null;
   /**
-     * The note for the health check.
+     * The current health check's note; null when there is none or it has no note.
      * @nullable
      */
   note?: string | null;
 }
 
+/**
+ * A planning interval objective in a list of objectives, with its current health check.
+ */
 export interface PlanningIntervalObjectiveListDto {
   /** The objective's unique identifier. */
   id: string;
@@ -11883,8 +13423,11 @@ export interface PlanningIntervalObjectiveListDto {
   status: SimpleNavigationDto;
   /** The objective's current health check; null when it has none that has not expired. */
   healthCheck?: PlanningHealthCheckDto | null;
+  /** The planning interval the objective belongs to. */
   planningInterval: NavigationDto;
+  /** The team or team of teams that owns the objective. */
   team: PlanningTeamNavigationDto;
+  /** How far along the objective is, as a percentage from 0 to 100, set by whoever updates it. */
   progress: number;
   /** The objective's type. */
   type: SimpleNavigationDto;
@@ -11907,43 +13450,76 @@ export interface PlanningIntervalObjectiveListDto {
   order?: number | null;
 }
 
+/**
+ * A status a planning interval objective can have. Returned by the objective statuses lookup.
+ */
 export interface PlanningIntervalObjectiveStatusDto {
+  /** The status's numeric value: 1 Not Started, 2 In Progress, 3 Completed, 4 Canceled, 5 Missed. */
   id: number;
+  /** The status's display name. */
   name: string;
-  /** @nullable */
+  /**
+     * What the status means.
+     * @nullable
+     */
   description?: string | null;
+  /** The position the status is listed in, lowest first. */
   order: number;
 }
 
+/**
+ * One team's predictability in a planning interval.
+ */
 export interface PlanningIntervalTeamPredictabilityDto {
+  /** The team the predictability is for. */
   team: PlanningTeamNavigationDto;
-  /** @nullable */
+  /**
+     * The share of the team's committed (non-stretch) objectives that are completed, as a percentage from 0 to 100
+     * with two decimals; completed stretch objectives also count, capped at 100. Null when the planning interval has
+     * not started or the team has no objectives; 0 when all of them are stretch objectives.
+     * @nullable
+     */
   predictability?: number | null;
   /** Count of non-stretch (committed) objectives for this team. */
   regularObjectivesCount: number;
+  /** Count of the team's stretch objectives. */
   stretchObjectivesCount: number;
+  /** Count of the team's objectives in the Completed status, stretch objectives included. */
   completedObjectivesCount: number;
 }
 
+/**
+ * How predictably a planning interval's teams are delivering their committed team objectives, overall and team by team, as of today.
+ */
 export interface PlanningIntervalPredictabilityDto {
-  /** @nullable */
+  /**
+     * The share of the planning interval's committed (non-stretch) team objectives that are completed, as a percentage
+     * from 0 to 100 with two decimals; completed stretch objectives also count, capped at 100. Null when the planning
+     * interval has not started, has no team objectives, or has no teams.
+     * @nullable
+     */
   predictability?: number | null;
+  /** Each team in the planning interval (teams of teams are left out), ordered by name. */
   teamPredictabilities: PlanningIntervalTeamPredictabilityDto[];
 }
 
+/**
+ * A team or team of teams taking part in a planning interval.
+ */
 export interface PlanningIntervalTeamResponse {
-  /** Gets or sets the identifier. */
+  /** The team's or team of teams' id. */
   id: string;
-  /** Gets the key. */
+  /** The team's numeric key. */
   key: number;
-  /** The name of the workspace. */
+  /** The team's name. */
   name: string;
-  /** Gets the code. */
+  /** The team's short code. */
   code: string;
-  /** Gets the team type. */
+  /** Whether this is a team or a team of teams. */
   type: string;
-  /** Indicates whether the organization is active or not. */
+  /** Whether the team is active. */
   isActive: boolean;
+  /** The team of teams this team currently belongs to; null when it belongs to none. */
   teamOfTeams?: TeamNavigationDto | null;
 }
 
@@ -11982,6 +13558,9 @@ export interface PlanReleaseRequest {
   sequence?: number | null;
 }
 
+/**
+ * Plans a version of a releasable product, with an optional target date; cutting and releasing it are separate actions.
+ */
 export interface PlanVersionRequest {
   /** The product this version is for. Its type must permit versions. */
   productId: string;
@@ -12053,7 +13632,7 @@ export interface PokerRoundPublicationDto {
   byEmployeeId: string;
   /**
      * The employee who published, or tried to. Null in a live update, which carries only
-     * Guid PokerRoundPublicationDto.ByEmployeeId.
+     * `byEmployeeId`.
      */
   by?: EmployeeNavigationDto | null;
   /**
@@ -12063,21 +13642,40 @@ export interface PokerRoundPublicationDto {
   refusalReason?: string | null;
 }
 
+/**
+ * A compact reference to a user account: id, user name and display name.
+ */
 export interface UserNavigationDto {
+  /** The user's id. */
   id: string;
+  /** The user's user name. */
   userName: string;
-  /** @nullable */
+  /**
+     * The user's display name; null when none is set.
+     * @nullable
+     */
   name?: string | null;
 }
 
+/**
+ * One participant's vote in a poker round.
+ */
 export interface PokerVoteDto {
+  /** The vote's id. */
   id: string;
+  /** The user who cast the vote. */
   participant?: UserNavigationDto | null;
+  /** The card voted, one of the values on the session's estimation scale version. An empty string when the round has not been revealed and the vote is not the caller's. */
   value: string;
+  /** When the vote was cast, or last changed. */
   submittedOn: string & { readonly __brand: 'Instant' };
 }
 
+/**
+ * One round of a poker session: one thing being estimated, with its votes and the estimate agreed on.
+ */
 export interface PokerRoundDto {
+  /** The round's id. */
   id: string;
   /**
      * What is being estimated, in a line. For a round about a record, the record's title as it read when the
@@ -12096,16 +13694,23 @@ export interface PokerRoundDto {
      * @nullable
      */
   description?: string | null;
+  /** Where the round stands, by display name: Voting, Revealed (votes shown, no estimate agreed yet) or Accepted (a consensus estimate is set). */
   status: string;
-  /** @nullable */
+  /**
+     * The estimate the facilitator accepted once the votes were revealed, or null until the round is Accepted. Cleared when the round is reset.
+     * @nullable
+     */
   consensusEstimate?: string | null;
   /**
      * What came of last publishing the consensus to the record the round estimates, or null when it has not been
      * published since the round was last accepted.
      */
   publication?: PokerRoundPublicationDto | null;
+  /** The round's position in the session, from 0 in the order rounds were added; rounds are listed by it. */
   order: number;
+  /** How many votes have been cast in the round, revealed or not. */
   voteCount: number;
+  /** The votes cast in the round. Until the round is revealed, every value but the caller's own is an empty string. */
   votes: PokerVoteDto[];
 }
 
@@ -12145,10 +13750,17 @@ export interface PokerSessionMemberDto {
   joinedOn: string & { readonly __brand: 'Instant' };
 }
 
+/**
+ * A planning poker session in full, with its people, scale and rounds. Returned when one session is fetched.
+ */
 export interface PokerSessionDetailsDto {
+  /** The session's id. */
   id: string;
+  /** The session's numeric key, an alternate to its `id`. */
   key: number;
+  /** The session's name. */
   name: string;
+  /** The session's status, by display name: Active (open for voting) or Completed. */
   status: string;
   /**
      * Public: anyone with the poker View permission can see and join the session. Private: only its
@@ -12170,12 +13782,19 @@ export interface PokerSessionDetailsDto {
      * Always false for a read-only token.
      */
   canManage: boolean;
+  /** The estimation scale the session votes on. */
   estimationScale?: EstimationScaleNavigationDto | null;
   /** The scale version the session votes on, which stays put when the scale publishes a newer one. */
   estimationScaleVersion?: EstimationScaleVersionDto | null;
-  /** @nullable */
+  /**
+     * When the session was opened, which is when it was created.
+     * @nullable
+     */
   activatedOn?: string & { readonly __brand: 'Instant' } | null;
-  /** @nullable */
+  /**
+     * When the session was completed, or null while it is active.
+     * @nullable
+     */
   completedOn?: string & { readonly __brand: 'Instant' } | null;
   /**
      * The round a facilitator last pointed the session at, which everyone following the facilitator is shown.
@@ -12183,13 +13802,21 @@ export interface PokerSessionDetailsDto {
      * @nullable
      */
   focusedRoundId?: string | null;
+  /** The session's rounds, by `order`. */
   rounds: PokerRoundDto[];
 }
 
+/**
+ * A planning poker session in a list of sessions.
+ */
 export interface PokerSessionListDto {
+  /** The session's id. */
   id: string;
+  /** The session's numeric key, an alternate to its `id`. */
   key: number;
+  /** The session's name. */
   name: string;
+  /** The session's status, by display name: Active (open for voting) or Completed. */
   status: string;
   /** Public: anyone with the poker View permission can see and join the session. Private: only the people on it. */
   visibility: Visibility;
@@ -12199,6 +13826,7 @@ export interface PokerSessionListDto {
   facilitators: EmployeeNavigationDto[];
   /** Everyone who has joined the session, voting or not, in the order they joined. */
   participants: EmployeeNavigationDto[];
+  /** How many rounds the session has. */
   roundCount: number;
   /**
      * Whether the caller runs the session, as a facilitator, a manager of its host or a poker administrator.
@@ -12215,23 +13843,45 @@ export const PokerSessionStatus = {
   Completed: 'Completed',
 } as const;
 
+/**
+ * One criterion rating within a recorded project score, frozen as it was at scoring time.
+ */
 export interface ProjectScoreRatingDto {
+  /** The id of the scoring model criterion that was rated. */
   criterionId: string;
+  /** The criterion's name. */
   criterionName: string;
+  /** The criterion's formula token: the identifier the model's formulas use for it. */
   criterionToken: string;
+  /** The number used in the calculation: the chosen rating level's value, or a free numeric entry. */
   ratingValue: number;
-  /** @nullable */
+  /**
+     * The id of the chosen rating level when the criterion is rated against a scale. Null for a free numeric entry.
+     * @nullable
+     */
   ratingLevelId?: string | null;
-  /** @nullable */
+  /**
+     * The chosen rating level's label. Null for a free numeric entry.
+     * @nullable
+     */
   ratingLevelLabel?: string | null;
+  /** The criterion's display order within the model. */
   order: number;
 }
 
+/**
+ * One computed output of a recorded project score, frozen as it was at scoring time.
+ */
 export interface ProjectScoreOutputDto {
+  /** The output's formula token: the identifier the model's formulas use for it. */
   token: string;
+  /** The output's display name. */
   name: string;
+  /** The computed value of the output. */
   value: number;
+  /** Whether this output was the model's primary score at scoring time. */
   isPrimary: boolean;
+  /** The output's evaluation order within the model. */
   order: number;
 }
 
@@ -12239,6 +13889,7 @@ export interface ProjectScoreOutputDto {
  * A single project's current-model score breakdown for the ranking board.
  */
 export interface ProjectRankingScoreDto {
+  /** The id of the project this breakdown belongs to. */
   projectId: string;
   /** Criterion ratings from the current-model score; empty when there is no matching score. */
   ratings: ProjectScoreRatingDto[];
@@ -12264,8 +13915,8 @@ export interface PortfolioRankingScoreboardDto {
  */
 export interface PostDiscussionMessageRequest {
   /**
-     * Who the message is for: `Public` for everyone who can read the conversation, `InternalNote` for its internal
-     * audience only, such as an intake desk's agents.
+     * Who the message is for: `Public` for everyone who can read the conversation, `InternalNote` for
+     * its internal audience only, such as an intake desk's agents.
      */
   kind: DiscussionMessageKind;
   /**
@@ -12281,11 +13932,13 @@ export interface PostDiscussionMessageRequest {
  * One product depending on another over a period.
  */
 export interface ProductDependencyDto {
+  /** The dependency link's id. */
   id: string;
   /** The product that has the dependency. */
   product: NavigationDto;
   /** The product depended on. */
   dependsOnProduct: NavigationDto;
+  /** Whether the product stops working without the one it depends on (Hard) or only degrades (Soft). */
   strength: DependencyStrength;
   /**
      * How the product reaches the one it depends on, both where it calls and subscribes, or `null`
@@ -12293,7 +13946,10 @@ export interface ProductDependencyDto {
      * @nullable
      */
   interactionStyles?: InteractionStyle[] | null;
-  /** @nullable */
+  /**
+     * What the dependency is for, such as "validates SSO tokens". Null when none is recorded.
+     * @nullable
+     */
   description?: string | null;
   /** The day the dependency began. */
   startsOn: string & { readonly __brand: 'CalendarDate' };
@@ -12318,8 +13974,13 @@ export interface ProductDependenciesDto {
   usedBy: ProductDependencyDto[];
 }
 
+/**
+ * One tag carried by a product.
+ */
 export interface ProductTagDto {
+  /** The tag's id. */
   tagId: string;
+  /** The tag's label. */
   tagName: string;
   /**
      * The tag's category, or null for a free tag.
@@ -12357,21 +14018,32 @@ export type ProductTeamNavigationDto = NavigationDto & {
  * A product node as a list or detail row.
  */
 export interface ProductDto {
+  /** The product's id. */
   id: string;
+  /** The product's auto-generated numeric key, an alternate to `id`. */
   key: number;
+  /** The product node's name. */
   name: string;
-  /** @nullable */
+  /**
+     * What the node is and why it exists. Null when none is recorded.
+     * @nullable
+     */
   description?: string | null;
-  /** @nullable */
+  /**
+     * The node's identifier in whatever system owns it, such as a repository, pipeline or registry package.
+     * Free text; null when none is recorded.
+     * @nullable
+     */
   externalId?: string | null;
-  /** The node's type, which decides whether releases can be cut against it. */
+  /** The node's type, which decides whether versions can be cut against it. */
   type: NavigationDto;
-  /** Whether releases can be cut against this node. */
+  /** Whether versions can be cut against this node. */
   isReleasable: boolean;
   /** The parent node, or `null` for a root. */
   parent?: NavigationDto | null;
   /** The node's current lifecycle status. */
   status: StatusNavigationDto;
+  /** The tags the product carries, from categories and free tags alike. */
   tags: ProductTagDto[];
   /** The teams and teams of teams linked to this product, by name. */
   teams: ProductTeamNavigationDto[];
@@ -12381,7 +14053,7 @@ export interface ProductDto {
      */
   activeIncidentSeverityName?: string | null;
   /**
-     * Color of string? ProductDto.ActiveIncidentSeverityName, from the severity level.
+     * Color of `activeIncidentSeverityName`, from the severity level.
      * @nullable
      */
   activeIncidentSeverityColor?: string | null;
@@ -12389,11 +14061,20 @@ export interface ProductDto {
   activeIncidents: ActiveIncidentLinkDto[];
 }
 
+/**
+ * One tag within a tag category, as listed under its category.
+ */
 export interface ProductTagOptionDto {
+  /** The tag's id. */
   id: string;
+  /** The tag's label, unique within its category ignoring case. */
   name: string;
-  /** @nullable */
+  /**
+     * What the label means, where it is not obvious. Null when none is recorded.
+     * @nullable
+     */
   description?: string | null;
+  /** Whether products can still be given this tag. A deactivated tag stays on products that already carry it. */
   isActive: boolean;
   /** How many products currently carry this tag, so a caller can see what deactivating would affect. */
   productCount: number;
@@ -12403,10 +14084,16 @@ export interface ProductTagOptionDto {
  * A tag category and the tags on it.
  */
 export interface ProductTagCategoryDto {
+  /** The tag category's id. */
   id: string;
+  /** The category's auto-generated numeric key, an alternate to `id`. */
   key: number;
+  /** What the organization calls this category. */
   name: string;
-  /** @nullable */
+  /**
+     * What the category is for, shown when choosing tags. Null when none is recorded.
+     * @nullable
+     */
   description?: string | null;
   /** Whether a product can carry several tags from this category. */
   allowsMany: boolean;
@@ -12416,6 +14103,7 @@ export interface ProductTagCategoryDto {
   isActive: boolean;
   /** Platform-seeded categories are read-only: they cannot be edited or deleted. */
   isSystem: boolean;
+  /** Every tag in the category, active or not, in no particular order. */
   tags: ProductTagOptionDto[];
 }
 
@@ -12423,9 +14111,14 @@ export interface ProductTagCategoryDto {
  * One product tag, in a category or free, with how many products carry it.
  */
 export interface ProductTagListItemDto {
+  /** The tag's id. */
   id: string;
+  /** The tag's label, unique within its category (or among free tags) ignoring case. */
   name: string;
-  /** @nullable */
+  /**
+     * What the label means, where it is not obvious. Null when none is recorded.
+     * @nullable
+     */
   description?: string | null;
   /**
      * The tag's category, or null for a free tag.
@@ -12445,6 +14138,9 @@ export interface ProductTagListItemDto {
   productCount: number;
 }
 
+/**
+ * Organization-wide settings for tagging products. Returned by the product tag settings endpoints.
+ */
 export interface ProductTagSettingsDto {
   /** Whether anyone who can tag a product may also give it free tags — tags in no category, typed in while tagging. */
   allowsFreeTags: boolean;
@@ -12466,12 +14162,18 @@ export interface ProductTeamLinkDto {
  * A product type as a catalog row.
  */
 export interface ProductTypeDto {
+  /** The product type's id. */
   id: string;
+  /** The type's auto-generated numeric key, an alternate to `id`. */
   key: number;
+  /** What the organization calls this type, such as "Service" or "Product Line". */
   name: string;
-  /** @nullable */
+  /**
+     * Optional explanation shown to administrators choosing a type. Null when none is recorded.
+     * @nullable
+     */
   description?: string | null;
-  /** Whether releases can be cut against nodes of this type. */
+  /** Whether versions can be cut against nodes of this type. */
   isReleasable: boolean;
   /** Display position when presenting the catalog. Presentation only. */
   order: number;
@@ -12483,7 +14185,11 @@ export interface ProductTypeDto {
   productCount: number;
 }
 
+/**
+ * A program in full, as returned when reading a single program.
+ */
 export interface ProgramDetailsDto {
+  /** The program's id. */
   id: string;
   /** The program's unique key, an alternate to its `id`. Endpoints differ in which of the two they accept; a uuid parameter takes the id. */
   key: number;
@@ -12522,7 +14228,11 @@ export interface ProgramDetailsDto {
   canManageProgram: boolean;
 }
 
+/**
+ * A program as a row in the program list.
+ */
 export interface ProgramListDto {
+  /** The program's id. */
   id: string;
   /** The program's unique key, an alternate to its `id`. Endpoints differ in which of the two they accept; a uuid parameter takes the id. */
   key: number;
@@ -12562,16 +14272,30 @@ export const ProgramStatus = {
   Canceled: 'Canceled',
 } as const;
 
+/**
+ * A program status, one of the fixed set the program statuses lookup returns.
+ */
 export interface ProgramStatusDto {
+  /** The status's numeric value. */
   id: number;
   /** The status's stable name, as status filters accept it. */
   code: ProgramStatus;
-  /** @minLength 1 */
+  /**
+     * The status's display name, such as "Active" or "Completed".
+     * @minLength 1
+     */
   name: string;
-  /** @nullable */
+  /**
+     * What the status means.
+     * @nullable
+     */
   description?: string | null;
+  /** Display position among the statuses, lowest first. */
   order: number;
-  /** @minLength 1 */
+  /**
+     * The lifecycle category the status falls in: NotStarted, Active, Completed or Canceled.
+     * @minLength 1
+     */
   lifecycleCategory: string;
 }
 
@@ -12579,8 +14303,11 @@ export interface ProgramStatusDto {
  * Something a project has committed to produce, with the criteria it is accepted against and where it stands.
  */
 export interface ProjectDeliverableDto {
+  /** The deliverable's id. */
   id: string;
+  /** The id of the project the deliverable belongs to. */
   projectId: string;
+  /** The deliverable's name. */
   name: string;
   /**
      * What the deliverable is, in Markdown.
@@ -12601,6 +14328,7 @@ export interface ProjectDeliverableDto {
      * @nullable
      */
   targetDate?: string & { readonly __brand: 'CalendarDate' } | null;
+  /** Where the deliverable stands in its workflow: the status name, category and well-known alias (such as Accepted). */
   status: StatusNavigationDto;
   /**
      * Why the deliverable is in its status, when the move needed or was given a reason.
@@ -12627,25 +14355,50 @@ export interface ProjectDeliverableDto {
   linkedTaskCount: number;
 }
 
+/**
+ * A project stage, a phase of the project created from its lifecycle, as a list row.
+ */
 export interface ProjectStageListDto {
+  /** The project stage's id. */
   id: string;
+  /** The stage's name, copied from the project's lifecycle and not editable. */
   name: string;
+  /** The stage's status: Not Started, In Progress, Completed or Canceled. */
   status: SimpleNavigationDto;
+  /** The stage's position within the project, from the lifecycle and not editable. */
   order: number;
-  /** @nullable */
+  /**
+     * The first planned day (YYYY-MM-DD) of the stage. Null when the stage is unscheduled.
+     * @nullable
+     */
   start?: string & { readonly __brand: 'CalendarDate' } | null;
-  /** @nullable */
+  /**
+     * The last planned day (YYYY-MM-DD) of the stage, inclusive. Null when unscheduled or open-ended.
+     * @nullable
+     */
   end?: string & { readonly __brand: 'CalendarDate' } | null;
+  /** The stage's progress as a percentage, 0 to 100. */
   progress: number;
 }
 
+/**
+ * A project's current health check, as a project's details carry it.
+ */
 export interface ProjectHealthCheckDto {
+  /** The health check's id. */
   id: string;
+  /** The reported health: Healthy, At Risk or Unhealthy. */
   status: SimpleNavigationDto;
+  /** The employee who reported the health check. */
   reportedBy: NavigationDto;
+  /** When the health check was reported. */
   reportedOn: string & { readonly __brand: 'Instant' };
+  /** When the health check stops being current; after it, the project has no current health until another is reported. */
   expiration: string & { readonly __brand: 'Instant' };
-  /** @nullable */
+  /**
+     * The reporter's explanation of the health. Null when none was given.
+     * @nullable
+     */
   note?: string | null;
 }
 
@@ -12654,15 +14407,23 @@ export interface ProjectHealthCheckDto {
  * scoring model used.
  */
 export interface ScoreSummaryDto {
+  /** The project's current score: the primary output value of its latest recorded score. */
   value: number;
+  /** When the score was recorded. */
   scoredOn: string & { readonly __brand: 'Instant' };
+  /** The id of the scoring model the score was recorded against. */
   scoringModelId: string;
   /** The employee who recorded the score. May be null if the scorer is not found. */
   scoredBy?: EmployeeNavigationDto | null;
+  /** The scoring model's name, as it was at scoring time. */
   scoringModelName: string;
 }
 
+/**
+ * A project in full, as returned when reading a single project.
+ */
 export interface ProjectDetailsDto {
+  /** The project's id. */
   id: string;
   /** The project's unique key, an alternate to its `id`. Endpoints differ in which of the two they accept; a uuid parameter takes the id. */
   key: string;
@@ -12749,14 +14510,26 @@ export interface ProjectDetailsDto {
   rank: number;
 }
 
+/**
+ * A project health check in full, including the project it belongs to.
+ */
 export interface ProjectHealthCheckDetailsDto {
+  /** The health check's id. */
   id: string;
+  /** The id of the project the health check is about. */
   projectId: string;
+  /** The reported health: Healthy, At Risk or Unhealthy. */
   status: SimpleNavigationDto;
+  /** The employee who reported the health check. */
   reportedBy: NavigationDto;
+  /** When the health check was reported. */
   reportedOn: string & { readonly __brand: 'Instant' };
+  /** When the health check stops being current; after it, the project has no current health until another is reported. */
   expiration: string & { readonly __brand: 'Instant' };
-  /** @nullable */
+  /**
+     * The reporter's explanation of the health. Null when none was given.
+     * @nullable
+     */
   note?: string | null;
 }
 
@@ -12778,8 +14551,11 @@ export interface ProjectPlanSummaryDto {
  * Navigation DTO for a project task.
  */
 export interface ProjectTaskNavigationDto {
+  /** The task's id. */
   id: string;
+  /** The task's key in the form {ProjectKey}-{Number}, such as "APOLLO-1". */
   key: string;
+  /** The task's name. */
   name: string;
 }
 
@@ -12787,28 +14563,52 @@ export interface ProjectTaskNavigationDto {
  * Lightweight DTO for a project task in list views.
  */
 export interface ProjectTaskListDto {
+  /** The task's id. */
   id: string;
+  /** The task's key in the form {ProjectKey}-{Number}, such as "APOLLO-1". */
   key: string;
+  /** The id of the project the task belongs to. */
   projectId: string;
+  /** The task's name. */
   name: string;
+  /** Whether this is a Task, with a planned date range, or a Milestone, with a single planned date. */
   type: SimpleNavigationDto;
+  /** The task's status: Not Started, In Progress, Completed or Canceled. */
   status: SimpleNavigationDto;
+  /** The task's priority: Low, Medium, High or Critical. */
   priority: SimpleNavigationDto;
   /** The assignees of the project task. */
   assignees: EmployeeNavigationDto[];
   /** The progress of the task as a percentage (0 to 100). */
   progress: number;
+  /** The task's position among its siblings under the same parent, from which its WBS number is derived. */
   order: number;
-  /** @nullable */
+  /**
+     * The id of the parent task, or null for a top-level task.
+     * @nullable
+     */
   parentId?: string | null;
+  /** The parent task, or null for a top-level task. */
   parent?: ProjectTaskNavigationDto | null;
-  /** @nullable */
+  /**
+     * The first planned day (YYYY-MM-DD) of a Task. Null for a milestone or an unscheduled task.
+     * @nullable
+     */
   plannedStart?: string & { readonly __brand: 'CalendarDate' } | null;
-  /** @nullable */
+  /**
+     * The last planned day (YYYY-MM-DD) of a Task, inclusive. Null for a milestone, an unscheduled task, or an open-ended range.
+     * @nullable
+     */
   plannedEnd?: string & { readonly __brand: 'CalendarDate' } | null;
-  /** @nullable */
+  /**
+     * The planned day (YYYY-MM-DD) of a Milestone. Always null for a Task.
+     * @nullable
+     */
   plannedDate?: string & { readonly __brand: 'CalendarDate' } | null;
-  /** @nullable */
+  /**
+     * The estimated effort in hours. Null when not estimated.
+     * @nullable
+     */
   estimatedEffortHours?: number | null;
   /** The project deliverables this task serves, by id. */
   deliverableIds: string[];
@@ -12861,12 +14661,12 @@ export interface ProjectHealthCheckEvidenceDto {
   /** The project's stages in order; empty when no lifecycle is assigned. */
   stages: ProjectHealthCheckEvidenceStageDto[];
   /**
-     * The delivery forecast against the project's end, or null when it could not be produced — see
-     * string? ProjectHealthCheckEvidenceDto.ForecastUnavailableReason.
+     * The delivery forecast against the project's end, or null when it could not be produced, with
+     * `forecastUnavailableReason` saying why.
      */
   forecast?: WorkItemForecastDto | null;
   /**
-     * Why WorkItemForecastDto? ProjectHealthCheckEvidenceDto.Forecast is null; null when there is a forecast.
+     * Why `forecast` is null; null when there is a forecast.
      * @nullable
      */
   forecastUnavailableReason?: string | null;
@@ -12878,7 +14678,7 @@ export interface ProjectHealthCheckEvidenceDto {
   /** The most recent health check, or null for a project never checked. */
   latestHealthCheck?: ProjectHealthCheckDetailsDto | null;
   /**
-     * The project's activity since ProjectHealthCheckDetailsDto? ProjectHealthCheckEvidenceDto.LatestHealthCheck was reported, newest first: schedule,
+     * The project's activity since `latestHealthCheck` was reported, newest first: schedule,
      * status, role and detail changes. Tasks and stages are not included. For a project never checked, the
      * most recent entries.
      */
@@ -12891,7 +14691,9 @@ export interface ProjectHealthCheckEvidenceDto {
  * A project's current health check, as a list shows it.
  */
 export interface ProjectHealthCheckSummaryDto {
+  /** The health check's id. */
   id: string;
+  /** The reported health: Healthy, At Risk or Unhealthy. */
   status: SimpleNavigationDto;
   /** When the health check stops being current, after which the project has none until another is reported. */
   expiration: string & { readonly __brand: 'Instant' };
@@ -12919,31 +14721,59 @@ export interface ProjectIntakeRequestDto {
   deliverableIds: string[];
 }
 
+/**
+ * One stage of a project lifecycle, the template a project's stages are created from.
+ */
 export interface ProjectLifecycleStageDto {
+  /** The lifecycle stage's id. */
   id: string;
+  /** The stage's name, such as "Planning" or "Execution". */
   name: string;
+  /** The stage's purpose and expected activities. */
   description: string;
+  /** The stage's position within the lifecycle, starting at 1. */
   order: number;
 }
 
+/**
+ * A project lifecycle with its stages, as returned when reading a single lifecycle.
+ */
 export interface ProjectLifecycleDetailsDto {
+  /** The lifecycle's id. */
   id: string;
+  /** The lifecycle's auto-generated numeric key, an alternate to `id`. */
   key: number;
+  /** The lifecycle's name, such as "Standard Waterfall". */
   name: string;
+  /** The lifecycle's purpose and recommended use. */
   description: string;
+  /** The lifecycle's state: Proposed, Active or Archived. Only an Active lifecycle can be assigned to a project. */
   state: SimpleNavigationDto;
+  /** The lifecycle's stages in `order`, first stage first. */
   stages: ProjectLifecycleStageDto[];
 }
 
+/**
+ * A project lifecycle as a row in the lifecycle list.
+ */
 export interface ProjectLifecycleListDto {
+  /** The lifecycle's id. */
   id: string;
+  /** The lifecycle's auto-generated numeric key, an alternate to `id`. */
   key: number;
+  /** The lifecycle's name, such as "Standard Waterfall". */
   name: string;
+  /** The lifecycle's purpose and recommended use. */
   description: string;
+  /** The lifecycle's state: Proposed, Active or Archived. Only an Active lifecycle can be assigned to a project. */
   state: SimpleNavigationDto;
+  /** How many stages the lifecycle defines. */
   stageCount: number;
 }
 
+/**
+ * Adds a stage to the end of a proposed project lifecycle, or replaces an existing stage's name and description.
+ */
 export interface ProjectLifecycleStageRequest {
   /**
      * The name of the stage.
@@ -12968,7 +14798,11 @@ export const ProjectLifecycleState = {
   Archived: 'Archived',
 } as const;
 
+/**
+ * A project as a row in the project list.
+ */
 export interface ProjectListDto {
+  /** The project's id. */
   id: string;
   /** The project's unique key, an alternate to its `id`. Endpoints differ in which of the two they accept; a uuid parameter takes the id. */
   key: string;
@@ -13044,19 +14878,31 @@ export const ProjectMemberRole = {
  * Unified DTO for the project plan tree that includes both stages and tasks as nodes.
  */
 export interface ProjectPlanNodeDto {
+  /** The id of the stage or task this node represents. */
   id: string;
   /** The type of node: "Stage" or "Task". */
   nodeType: string;
+  /** The stage or task name. */
   name: string;
+  /** The stage or task status: Not Started, In Progress, Completed or Canceled. */
   status: SimpleNavigationDto;
+  /** The node's position among its siblings: a stage's order within the project, or a task's within its parent. */
   order: number;
   /** The Work Breakdown Structure code (e.g., "1" for stages, "1.1.2" for tasks). */
   wbs: string;
-  /** @nullable */
+  /**
+     * The first planned day (YYYY-MM-DD) of the stage or task. Null when unscheduled, and always null for a milestone (see `plannedDate`).
+     * @nullable
+     */
   start?: string & { readonly __brand: 'CalendarDate' } | null;
-  /** @nullable */
+  /**
+     * The last planned day (YYYY-MM-DD), inclusive. Null when unscheduled or open-ended, and always null for a milestone.
+     * @nullable
+     */
   end?: string & { readonly __brand: 'CalendarDate' } | null;
+  /** Progress as a percentage, 0 to 100. */
   progress: number;
+  /** The employees assigned to the stage or task. */
   assignees: EmployeeNavigationDto[];
   /** The child nodes (tasks under a stage, or sub-tasks under a task). */
   children: ProjectPlanNodeDto[];
@@ -13093,7 +14939,11 @@ export interface ProjectPlanNodeDto {
   deliverableIds: string[];
 }
 
+/**
+ * A project portfolio in full, as returned when reading a single portfolio.
+ */
 export interface ProjectPortfolioDetailsDto {
+  /** The portfolio's id. */
   id: string;
   /** The portfolio's unique key, an alternate to its `id`. Endpoints differ in which of the two they accept; a uuid parameter takes the id. */
   key: number;
@@ -13120,7 +14970,11 @@ export interface ProjectPortfolioDetailsDto {
   canManagePortfolio: boolean;
 }
 
+/**
+ * A project portfolio as a row in the portfolio list.
+ */
 export interface ProjectPortfolioListDto {
+  /** The portfolio's id. */
   id: string;
   /** The portfolio's unique key, an alternate to its `id`. Endpoints differ in which of the two they accept; a uuid parameter takes the id. */
   key: number;
@@ -13138,7 +14992,11 @@ export interface ProjectPortfolioListDto {
   portfolioManagers: EmployeeNavigationDto[];
 }
 
+/**
+ * A project portfolio as a picker option: just its id and name.
+ */
 export interface ProjectPortfolioOptionDto {
+  /** The portfolio's id. */
   id: string;
   /** The name of the portfolio. */
   name: string;
@@ -13155,16 +15013,30 @@ export const ProjectPortfolioStatus = {
   Archived: 'Archived',
 } as const;
 
+/**
+ * A portfolio status, one of the fixed set the portfolio statuses lookup returns.
+ */
 export interface ProjectPortfolioStatusDto {
+  /** The status's numeric value. */
   id: number;
   /** The status's stable name, as status filters accept it. */
   code: ProjectPortfolioStatus;
-  /** @minLength 1 */
+  /**
+     * The status's display name, such as "On Hold".
+     * @minLength 1
+     */
   name: string;
-  /** @nullable */
+  /**
+     * What the status means.
+     * @nullable
+     */
   description?: string | null;
+  /** Display position among the statuses, lowest first. */
   order: number;
-  /** @minLength 1 */
+  /**
+     * The lifecycle category the status falls in: NotStarted, Active, Completed or Canceled.
+     * @minLength 1
+     */
   lifecycleCategory: string;
 }
 
@@ -13173,16 +15045,27 @@ export interface ProjectPortfolioStatusDto {
  * output value as they were at scoring time.
  */
 export interface ProjectScoreDetailsDto {
+  /** The recorded score's id. */
   id: string;
+  /** The id of the project the score belongs to. */
   projectId: string;
+  /** The score's position in the project's score history, increasing with each score; the highest is the project's current score. */
   sequence: number;
+  /** The id of the scoring model used. The model may since have been changed or archived; the score keeps what it was scored against. */
   scoringModelId: string;
+  /** The scoring model's numeric key, as it was at scoring time. */
   scoringModelKey: number;
+  /** The scoring model's name, as it was at scoring time. */
   scoringModelName: string;
+  /** The value of the model's primary output: the project's headline score. */
   primaryValue: number;
+  /** When the score was recorded. */
   scoredOn: string & { readonly __brand: 'Instant' };
+  /** The employee who recorded the score. Null when that employee cannot be found. */
   scoredBy?: EmployeeNavigationDto | null;
+  /** The criterion ratings that produced the score, in the model's display order. */
   ratings: ProjectScoreRatingDto[];
+  /** Every output the model computed, in evaluation order. */
   outputs: ProjectScoreOutputDto[];
 }
 
@@ -13191,14 +15074,23 @@ export interface ProjectScoreDetailsDto {
  * breakdown.
  */
 export interface ProjectScoreSummaryDto {
+  /** The recorded score's id. */
   id: string;
+  /** The score's position in the project's score history, increasing with each score; the highest is the project's current score. */
   sequence: number;
+  /** The id of the scoring model used. The model may since have been changed or archived; the score keeps what it was scored against. */
   scoringModelId: string;
+  /** The scoring model's numeric key, as it was at scoring time. */
   scoringModelKey: number;
+  /** The scoring model's name, as it was at scoring time. */
   scoringModelName: string;
+  /** The value of the model's primary output: the project's headline score. */
   primaryValue: number;
+  /** When the score was recorded. */
   scoredOn: string & { readonly __brand: 'Instant' };
+  /** The employee who recorded the score. Null when that employee cannot be found. */
   scoredBy?: EmployeeNavigationDto | null;
+  /** Every output the model computed, in evaluation order. */
   outputs: ProjectScoreOutputDto[];
 }
 
@@ -13221,17 +15113,33 @@ export interface ProjectScoringContextDto {
   currentScore?: ProjectScoreDetailsDto | null;
 }
 
+/**
+ * A project stage in full, as returned when reading a single stage.
+ */
 export interface ProjectStageDetailsDto {
+  /** The project stage's id. */
   id: string;
+  /** The stage's name, copied from the project's lifecycle and not editable. */
   name: string;
+  /** The stage's purpose. Defaults from the lifecycle but can be edited per project. */
   description: string;
+  /** The stage's status: Not Started, In Progress, Completed or Canceled. */
   status: SimpleNavigationDto;
+  /** The stage's position within the project, from the lifecycle and not editable. */
   order: number;
-  /** @nullable */
+  /**
+     * The first planned day (YYYY-MM-DD) of the stage. Null when the stage is unscheduled.
+     * @nullable
+     */
   start?: string & { readonly __brand: 'CalendarDate' } | null;
-  /** @nullable */
+  /**
+     * The last planned day (YYYY-MM-DD) of the stage, inclusive. Null when unscheduled or open-ended.
+     * @nullable
+     */
   end?: string & { readonly __brand: 'CalendarDate' } | null;
+  /** The stage's progress as a percentage, 0 to 100. */
   progress: number;
+  /** The employees assigned to the stage. */
   assignees: EmployeeNavigationDto[];
 }
 
@@ -13258,21 +15166,40 @@ export const ProjectStatus = {
   Approved: 'Approved',
 } as const;
 
+/**
+ * A project status, one of the fixed set the project statuses lookup returns.
+ */
 export interface ProjectStatusDto {
+  /** The status's numeric value. */
   id: number;
   /** The status's stable name, as status filters accept it. */
   code: ProjectStatus;
-  /** @minLength 1 */
+  /**
+     * The status's display name, such as "Active" or "Completed".
+     * @minLength 1
+     */
   name: string;
-  /** @nullable */
+  /**
+     * What the status means.
+     * @nullable
+     */
   description?: string | null;
+  /** Display position among the statuses, lowest first. */
   order: number;
-  /** @minLength 1 */
+  /**
+     * The lifecycle category the status falls in: NotStarted, Active, Completed or Canceled.
+     * @minLength 1
+     */
   lifecycleCategory: string;
 }
 
+/**
+ * One status transition in a project's status history.
+ */
 export interface ProjectStatusHistoryDto {
+  /** The status history entry's id. */
   id: string;
+  /** The id of the project whose status changed. */
   projectId: string;
   /** The status the project moved out of, or null when the project entered its initial state. */
   fromStatus?: LifecycleNavigationDto | null;
@@ -13289,10 +15216,14 @@ export interface ProjectStatusHistoryDto {
      * `changedBy`.
      */
   changedBySystem: boolean;
+  /** When the transition occurred. */
   changedOn: string & { readonly __brand: 'Instant' };
   /** Whether the row was recorded as the transition happened or reconstructed from the audit trail. */
   source: SimpleNavigationDto;
-  /** @nullable */
+  /**
+     * Why the transition was made. Required for a backward transition (reversing a decision already taken); null for forward transitions.
+     * @nullable
+     */
   reason?: string | null;
 }
 
@@ -13366,11 +15297,20 @@ export interface ProjectTaskIdAndKey {
   key: string;
 }
 
+/**
+ * A project task type (Task or Milestone), as the task types lookup returns it.
+ */
 export interface ProjectTaskTypeDto {
+  /** The value's numeric id. */
   id: number;
+  /** The display name, such as "Task" or "Milestone". */
   name: string;
-  /** @nullable */
+  /**
+     * What the value means.
+     * @nullable
+     */
   description?: string | null;
+  /** Display position among the values, lowest first. */
   order: number;
 }
 
@@ -13442,7 +15382,9 @@ export interface RecalculateKpiRequest {
  * One thing that happened to a version or a package, most recent first.
  */
 export interface RecentDeliveryEventDto {
+  /** The id of the version or release package, depending on `kind`. */
   recordId: string;
+  /** The key of the version or release package, depending on `kind`. */
   recordKey: number;
   /** Which record this happened to, so a caller knows where the link goes. */
   kind: DeliveryRecordKind;
@@ -13496,8 +15438,14 @@ export interface RecordMuteStatusDto {
   mutedOn?: string & { readonly __brand: 'Instant' } | null;
 }
 
+/**
+ * Records a new score for a project against its portfolio's scoring model. The score becomes the current one; earlier scores are kept in the project's history.
+ */
 export interface RecordProjectScoreRequest {
-  /** @minItems 1 */
+  /**
+     * One rating for every criterion of the portfolio's scoring model. Required; at least one entry.
+     * @minItems 1
+     */
   ratings: CriterionRatingRequest[];
 }
 
@@ -13505,7 +15453,9 @@ export interface RecordProjectScoreRequest {
  * An owner type, as referenced from a workflow or an assignment.
  */
 export interface WorkflowOwnerNavigationDto {
+  /** The owner type's registered key, such as product.product. */
   key: string;
+  /** The owner type's display name. */
   name: string;
 }
 
@@ -13521,8 +15471,11 @@ export const WorkflowOwnership = {
  * A record type: a variant of an owner type's records that can follow its own workflow.
  */
 export interface RecordTypeDto {
+  /** The record type's id. */
   id: string;
+  /** The record type's numeric key, unique across record types. */
   key: number;
+  /** What the organization or the source calls the type, such as Bug. */
   name: string;
   /** The kind of record this is a type of. */
   owner: WorkflowOwnerNavigationDto;
@@ -13541,8 +15494,11 @@ export interface RecordTypeDto {
  * A record type, named enough to show.
  */
 export interface RecordTypeNavigationDto {
+  /** The record type's id. */
   id: string;
+  /** The record type's numeric key. */
   key: number;
+  /** The record type's name. */
   name: string;
 }
 
@@ -13550,32 +15506,62 @@ export interface RecordTypeNavigationDto {
  * A registered recurring job.
  */
 export interface RecurringJobResponse {
+  /** The recurring job's id, chosen when it was registered; registering again with the same id replaces it. */
   id: string;
-  /** @nullable */
+  /**
+     * The cron expression the job runs on, evaluated in UTC.
+     * @nullable
+     */
   cron?: string | null;
-  /** @nullable */
+  /**
+     * The queue each run is placed on.
+     * @nullable
+     */
   queue?: string | null;
   /**
      * Null when the stored invocation data no longer resolves to a loadable method; `Error` carries the reason.
      * @nullable
      */
   type?: string | null;
-  /** @nullable */
+  /**
+     * Name of the method each run invokes; null when the stored invocation data no longer resolves.
+     * @nullable
+     */
   action?: string | null;
-  /** @nullable */
+  /**
+     * When the job was last triggered; null if it has never run.
+     * @nullable
+     */
   lastExecution?: string & { readonly __brand: 'Instant' } | null;
-  /** @nullable */
+  /**
+     * When the job is next due to be triggered; null when the schedule cannot be evaluated.
+     * @nullable
+     */
   nextExecution?: string & { readonly __brand: 'Instant' } | null;
-  /** @nullable */
+  /**
+     * Id of the job the last trigger created, for fetching that run's detail.
+     * @nullable
+     */
   lastJobId?: string | null;
-  /** @nullable */
+  /**
+     * Current state of the job the last trigger created, such as Succeeded or Failed.
+     * @nullable
+     */
   lastJobState?: string | null;
-  /** @nullable */
+  /**
+     * Why the stored cron expression or invocation data could not be read; null when the job is healthy.
+     * @nullable
+     */
   error?: string | null;
 }
 
+/**
+ * Exchanges a local account's refresh token for a new access token and a new refresh token.
+ */
 export interface RefreshTokenCommand {
+  /** The access token being renewed; it may already have expired. */
   token: string;
+  /** The refresh token issued with it. It is rotated: the response carries its replacement. */
   refreshToken: string;
 }
 
@@ -13611,13 +15597,18 @@ export interface ReleasePackageSummaryDto {
  * What was announced to customers, and the versions and packages that carried it.
  */
 export interface ReleaseDto {
+  /** The release's id. */
   id: string;
+  /** The release's auto-generated numeric key, an alternate to `id`. */
   key: number;
   /** The product this release is announced under, or `null` where it spans product lines. */
   product?: NavigationDto | null;
   /** The release's own version label. Free text, never parsed. */
   version: string;
-  /** @nullable */
+  /**
+     * An optional human name for the release, where a team gives one.
+     * @nullable
+     */
   name?: string | null;
   /**
      * Product notes, written for customers.
@@ -13629,9 +15620,15 @@ export interface ReleaseDto {
      * @nullable
      */
   sequence?: number | null;
-  /** @nullable */
+  /**
+     * The calendar date (YYYY-MM-DD) the release is expected to be announced. Null when not planned.
+     * @nullable
+     */
   targetDate?: string & { readonly __brand: 'CalendarDate' } | null;
-  /** @nullable */
+  /**
+     * The calendar date (YYYY-MM-DD) the release was actually announced. Null until it is marked released.
+     * @nullable
+     */
   releasedDate?: string & { readonly __brand: 'CalendarDate' } | null;
   /** The release's current status: the organization's name for it, its category and its well-known alias. */
   status: StatusNavigationDto;
@@ -13645,7 +15642,7 @@ export interface ReleaseDto {
      */
   activeIncidentSeverityName?: string | null;
   /**
-     * Color of string? ReleaseDto.ActiveIncidentSeverityName, from the severity level.
+     * Color of `activeIncidentSeverityName`, from the severity level.
      * @nullable
      */
   activeIncidentSeverityColor?: string | null;
@@ -13666,6 +15663,9 @@ export interface ReleaseEmployeeRequest {
   accessEndDate: string & { readonly __brand: 'CalendarDate' } | null;
 }
 
+/**
+ * One line of a release package's manifest: a component product and the version of it the package carries.
+ */
 export interface ReleasePackageComponentDto {
   /** The component this entry is for. */
   product: NavigationDto;
@@ -13681,21 +15681,33 @@ export interface ReleasePackageComponentDto {
 }
 
 /**
- * A coordinated shipment of several component releases.
+ * A coordinated shipment of several component versions.
  */
 export interface ReleasePackageDto {
+  /** The release package's id. */
   id: string;
+  /** The package's auto-generated numeric key, an alternate to `id`. */
   key: number;
   /** The package's own version, distinct from any component's. Free text, never parsed. */
   version: string;
-  /** @nullable */
+  /**
+     * An optional human name for the package. Null when none is given.
+     * @nullable
+     */
   name?: string | null;
-  /** @nullable */
+  /**
+     * The calendar date (YYYY-MM-DD) the package is expected to ship. Null when not planned.
+     * @nullable
+     */
   targetDate?: string & { readonly __brand: 'CalendarDate' } | null;
-  /** @nullable */
+  /**
+     * When the package shipped, as an instant. Null until it has shipped.
+     * @nullable
+     */
   releasedAt?: string & { readonly __brand: 'Instant' } | null;
   /** The package's current status: the organization's name for it, its category and its well-known alias. */
   status: StatusNavigationDto;
+  /** The package's manifest: every component version it contains, changed and carried forward alike. */
   components: ReleasePackageComponentDto[];
 }
 
@@ -13711,16 +15723,24 @@ export interface RemoveProductDependencyRequest {
   reason: string;
 }
 
+/**
+ * The new text for a checklist item on a story map task.
+ */
 export interface RenameChecklistItemRequest {
   /**
+     * The checklist item's text; required, at most 128 characters.
      * @minLength 1
      * @maxLength 128
      */
   name: string;
 }
 
+/**
+ * The new name for a story map goal.
+ */
 export interface RenameGoalRequest {
   /**
+     * The goal's name; required, at most 128 characters.
      * @minLength 1
      * @maxLength 128
      */
@@ -13757,30 +15777,45 @@ export interface RenameRecordTypeRequest {
   name: string;
 }
 
+/**
+ * The new name for a story map step.
+ */
 export interface RenameStepRequest {
   /**
+     * The step's name; required, at most 128 characters.
      * @minLength 1
      * @maxLength 128
      */
   name: string;
 }
 
+/**
+ * The new name for a story map swim lane. The default swim lane cannot be renamed.
+ */
 export interface RenameSwimLaneRequest {
   /**
+     * The swim lane's name; required, at most 128 characters.
      * @minLength 1
      * @maxLength 128
      */
   name: string;
 }
 
+/**
+ * The new title for a story map task, leaving its description unchanged.
+ */
 export interface RenameTaskRequest {
   /**
+     * The task's title; required, at most 128 characters.
      * @minLength 1
      * @maxLength 128
      */
   title: string;
 }
 
+/**
+ * Replaces the name and description of a status in a status workflow; system, synced and archived workflows cannot be changed.
+ */
 export interface RenameWorkflowStatusRequest {
   /**
      * The name of the status.
@@ -13796,7 +15831,11 @@ export interface RenameWorkflowStatusRequest {
   description?: string | null;
 }
 
+/**
+ * The new position of a goal among the story map's goals.
+ */
 export interface ReorderGoalRequest {
+  /** The goal's 0-based position among the map's goals; a value past the end places it last. */
   newOrder: number;
 }
 
@@ -13838,8 +15877,14 @@ export interface ReorderKpisRequest {
   kpiIds: string[];
 }
 
+/**
+ * The new position of a persona in the story map's persona list.
+ */
 export interface ReorderPersonaRequest {
-  /** @minimum 0 */
+  /**
+     * The persona's 0-based position in the map's persona list; a value past the end places it last.
+     * @minimum 0
+     */
   newOrder: number;
 }
 
@@ -13868,6 +15913,9 @@ export interface ReorderProjectDeliverablesRequest {
   expectedRevision?: number | null;
 }
 
+/**
+ * Sets the order of a proposed project lifecycle's stages; `orderedStageIds` must list every stage exactly once.
+ */
 export interface ReorderProjectLifecycleStagesRequest {
   /**
      * The ordered list of stage IDs representing the desired order.
@@ -13876,6 +15924,9 @@ export interface ReorderProjectLifecycleStagesRequest {
   orderedStageIds: string[];
 }
 
+/**
+ * Sets the display order of a proposed scoring model's criteria; `orderedCriterionIds` must list every criterion of the model exactly once.
+ */
 export interface ReorderScoringModelCriteriaRequest {
   /**
      * The ordered list of criterion IDs representing the desired order.
@@ -13884,6 +15935,9 @@ export interface ReorderScoringModelCriteriaRequest {
   orderedCriterionIds: string[];
 }
 
+/**
+ * Sets the evaluation order of a proposed scoring model's outputs; `orderedOutputIds` must list every output of the model exactly once, and each formula may reference only outputs before it.
+ */
 export interface ReorderScoringModelOutputsRequest {
   /**
      * The ordered list of output IDs representing the desired evaluation order.
@@ -13892,6 +15946,9 @@ export interface ReorderScoringModelOutputsRequest {
   orderedOutputIds: string[];
 }
 
+/**
+ * Sets the order of a rating scale's levels in a proposed scoring model; `orderedLevelIds` must list every level of the scale exactly once.
+ */
 export interface ReorderScoringScaleLevelsRequest {
   /**
      * The ordered list of rating level IDs representing the desired order.
@@ -13900,6 +15957,9 @@ export interface ReorderScoringScaleLevelsRequest {
   orderedLevelIds: string[];
 }
 
+/**
+ * Sets the display order of a proposed scoring model's rating scales; `orderedScaleIds` must list every scale of the model exactly once.
+ */
 export interface ReorderScoringScalesRequest {
   /**
      * The ordered list of scale IDs representing the desired order.
@@ -13908,14 +15968,28 @@ export interface ReorderScoringScalesRequest {
   orderedScaleIds: string[];
 }
 
+/**
+ * The new position of a step within its goal.
+ */
 export interface ReorderStepRequest {
+  /** The step's 0-based position among its goal's steps; a value past the end places it last. */
   newOrder: number;
 }
 
+/**
+ * The new position of a swim lane on its story map. The default swim lane cannot be reordered.
+ */
 export interface ReorderSwimLaneRequest {
+  /**
+     * The swim lane's position, counting the default swim lane, always first, as 0: values below 1 place it
+     * directly under the default swim lane, and a value past the end places it last.
+     */
   newOrder: number;
 }
 
+/**
+ * Sets the order of a status workflow's statuses; system, synced and archived workflows cannot be changed.
+ */
 export interface ReorderWorkflowStatusesRequest {
   /**
      * Every status of the workflow, in the order wanted. A partial list is refused.
@@ -13924,6 +15998,9 @@ export interface ReorderWorkflowStatusesRequest {
   orderedStatusIds: string[];
 }
 
+/**
+ * Moves a product under a different parent, or to the root. Refused when the new parent is the product itself or one of its descendants, or when the move would stack two products with an open dependency between them.
+ */
 export interface ReparentProductRequest {
   /** The unique identifier of the product being moved. */
   id: string;
@@ -13962,7 +16039,11 @@ export interface RerouteIntakeRequestRequest {
   statusId?: string | null;
 }
 
+/**
+ * Sets a new password for a local user, ending all of the user's sessions. Not available for users who sign in through an OIDC provider.
+ */
 export interface ResetPasswordRequest {
+  /** The new password: at least 8 characters with an uppercase letter, a lowercase letter and a digit. */
   newPassword: string;
 }
 
@@ -13976,6 +16057,9 @@ export interface ResumedImport {
   skippedRowCount: number;
 }
 
+/**
+ * Changes a product's type. The new type must be active, and must be releasable if the product has versions.
+ */
 export interface RetypeProductRequest {
   /** The unique identifier of the product. */
   id: string;
@@ -13983,6 +16067,9 @@ export interface RetypeProductRequest {
   productTypeId: string;
 }
 
+/**
+ * Moves a project back to an earlier status, such as reopening a completed or canceled project. The target must meet that status's entry requirements, and the reason is kept in the status history.
+ */
 export interface RevertProjectStatusRequest {
   /**
      * The earlier status to return the Project to. Must be one of the Project's current backward status
@@ -14024,50 +16111,107 @@ export interface RevertVersionReleaseRequest {
   reason: string;
 }
 
+/**
+ * A ROAM category a risk can be placed in: Resolved, Owned, Accepted or Mitigated. Returned by the risk categories lookup.
+ */
 export interface RiskCategoryDto {
+  /** The category's numeric value: 1 Resolved, 2 Owned, 3 Accepted, 4 Mitigated. */
   id: number;
+  /** The category's display name. */
   name: string;
-  /** @nullable */
+  /**
+     * What placing a risk in the category means.
+     * @nullable
+     */
   description?: string | null;
+  /** The position the category is listed in, lowest first. */
   order: number;
 }
 
+/**
+ * A risk in full, with its assessment and response. Returned when one risk is fetched.
+ */
 export interface RiskDetailsDto {
+  /** The risk's id. */
   id: string;
+  /** The risk's numeric key, an alternate to its `id`. */
   key: number;
+  /** The risk in a line. */
   summary: string;
-  /** @nullable */
+  /**
+     * The risk in detail, or null when none was given.
+     * @nullable
+     */
   description?: string | null;
+  /** The team or team of teams the risk belongs to, or null when it belongs to none. */
   team?: PlanningTeamNavigationDto | null;
+  /** When the risk was reported. */
   reportedOn: string & { readonly __brand: 'Instant' };
+  /** The employee who reported the risk. */
   reportedBy: NavigationDto;
+  /** The risk's status: Open or Closed. */
   status: SimpleNavigationDto;
+  /** The risk's ROAM category: Resolved, Owned, Accepted or Mitigated. */
   category: SimpleNavigationDto;
+  /** How much harm the risk would do if it happened: Low, Medium or High. */
   impact: SimpleNavigationDto;
+  /** How likely the risk is to happen: Low, Medium or High. */
   likelihood: SimpleNavigationDto;
+  /**
+     * The risk's overall grade, worked out from `impact` and `likelihood`: High when either is High and the
+     * other is at least Medium, Medium when both are Medium or one is Low and the other High, otherwise Low.
+     */
   exposure: SimpleNavigationDto;
+  /** The employee responsible for managing the risk, or null when no one is assigned. */
   assignee?: NavigationDto | null;
-  /** @nullable */
+  /**
+     * The calendar date the risk is next to be reviewed, or null when none is set.
+     * @nullable
+     */
   followUpDate?: string & { readonly __brand: 'CalendarDate' } | null;
-  /** @nullable */
+  /**
+     * What has been done to keep the risk from happening, or null when nothing is recorded.
+     * @nullable
+     */
   response?: string | null;
-  /** @nullable */
+  /**
+     * When the risk was closed, or null while it is open.
+     * @nullable
+     */
   closedDate?: string & { readonly __brand: 'Instant' } | null;
 }
 
+/**
+ * A grade a risk's impact, likelihood or exposure can have: Low, Medium or High. Returned by the risk grades lookup.
+ */
 export interface RiskGradeDto {
+  /** The grade's numeric value: 1 Low, 2 Medium, 3 High. */
   id: number;
+  /** The grade's display name. */
   name: string;
-  /** @nullable */
+  /**
+     * What the grade means; null, as the grades carry no description.
+     * @nullable
+     */
   description?: string | null;
+  /** The position the grade is listed in, lowest first. */
   order: number;
 }
 
+/**
+ * A status a risk can have: Open or Closed. Returned by the risk statuses lookup.
+ */
 export interface RiskStatusDto {
+  /** The status's numeric value: 1 Open, 2 Closed. */
   id: number;
+  /** The status's display name. */
   name: string;
-  /** @nullable */
+  /**
+     * What the status means.
+     * @nullable
+     */
   description?: string | null;
+  /** The position the status is listed in, lowest first. */
   order: number;
 }
 
@@ -14078,11 +16222,20 @@ export const RoadmapActivityDetailsDtoType = {
   activity: 'activity',
 } as const;
 
+/**
+ * A reference to a roadmap activity, such as the parent of a roadmap item.
+ */
 export interface RoadmapActivityNavigationDto {
+  /** The activity's id. */
   id: string;
+  /** The activity's name. */
   name: string;
 }
 
+/**
+ * An item on a roadmap in full. The `$type` discriminator says which kind it is: `activity`,
+ * `milestone` or `timebox`, each adding its own dates; `roadmap-item` for an item of no known kind.
+ */
 export interface RoadmapItemDetailsDto {
   /** The roadmap item Id. */
   id: string;
@@ -14107,6 +16260,9 @@ export interface RoadmapItemDetailsDto {
   $type: string;
 }
 
+/**
+ * A roadmap activity in full: a dated span of work that can hold activities, milestones and timeboxes beneath it. Its `$type` is `activity`.
+ */
 export type RoadmapActivityDetailsDto = Omit<RoadmapItemDetailsDto & {
   /** The Roadmap Activity start date. */
   start: string & { readonly __brand: 'CalendarDate' };
@@ -14114,6 +16270,7 @@ export type RoadmapActivityDetailsDto = Omit<RoadmapItemDetailsDto & {
   end: string & { readonly __brand: 'CalendarDate' };
   /** The order of the Roadmap Activity within its parent. */
   order: number;
+  /** The items directly beneath the activity: activities, milestones and timeboxes. Empty when it has none. */
   children: RoadmapItemDetailsDto[];
 }, '$type'> & {
   $type: RoadmapActivityDetailsDtoType;
@@ -14126,6 +16283,11 @@ export const RoadmapActivityListDtoType = {
   activity: 'activity',
 } as const;
 
+/**
+ * An item on a roadmap in a list or tree of items. The `$type` discriminator says which kind it is:
+ * `activity`, `milestone` or `timebox`, each adding its own dates; `roadmap-item` for an item of no
+ * known kind.
+ */
 export interface RoadmapItemListDto {
   /** The roadmap item Id. */
   id: string;
@@ -14145,6 +16307,9 @@ export interface RoadmapItemListDto {
   $type: string;
 }
 
+/**
+ * A roadmap activity in a roadmap's item tree: a dated span of work that can hold activities, milestones and timeboxes beneath it. Its `$type` is `activity`.
+ */
 export type RoadmapActivityListDto = Omit<RoadmapItemListDto & {
   /** The Roadmap Activity start date. */
   start: string & { readonly __brand: 'CalendarDate' };
@@ -14152,11 +16317,15 @@ export type RoadmapActivityListDto = Omit<RoadmapItemListDto & {
   end: string & { readonly __brand: 'CalendarDate' };
   /** The order of the Roadmap Activity within its parent. */
   order: number;
+  /** The items directly beneath the activity: activities by `order` and then the rest. Empty when it has none. */
   children: RoadmapItemListDto[];
 }, '$type'> & {
   $type: RoadmapActivityListDtoType;
 };
 
+/**
+ * A color configured on a roadmap, with the caption saying what it stands for, offered when coloring the roadmap's activities.
+ */
 export interface RoadmapColorDto {
   /** The color, as a hex code (e.g. "#4096FF"). */
   color: string;
@@ -14168,6 +16337,9 @@ export interface RoadmapColorDto {
   isDefault: boolean;
 }
 
+/**
+ * A roadmap in full, with its owners and configured colors. Returned when one roadmap is fetched.
+ */
 export interface RoadmapDetailsDto {
   /** The roadmap's unique identifier. */
   id: string;
@@ -14199,6 +16371,9 @@ export interface RoadmapDetailsDto {
   colors: RoadmapColorDto[];
 }
 
+/**
+ * A roadmap in a list of roadmaps.
+ */
 export interface RoadmapListDto {
   /** The roadmap's unique identifier. */
   id: string;
@@ -14235,6 +16410,9 @@ export const RoadmapMilestoneDetailsDtoType = {
   milestone: 'milestone',
 } as const;
 
+/**
+ * A roadmap milestone in full: a single day that marks a point on the roadmap. Its `$type` is `milestone`.
+ */
 export type RoadmapMilestoneDetailsDto = Omit<RoadmapItemDetailsDto & {
   /** The Roadmap Milestone date. */
   date: string & { readonly __brand: 'CalendarDate' };
@@ -14249,6 +16427,9 @@ export const RoadmapMilestoneListDtoType = {
   milestone: 'milestone',
 } as const;
 
+/**
+ * A roadmap milestone in a list or tree of items: a single day that marks a point on the roadmap. Its `$type` is `milestone`.
+ */
 export type RoadmapMilestoneListDto = Omit<RoadmapItemListDto & {
   /** The Roadmap Milestone date. */
   date: string & { readonly __brand: 'CalendarDate' };
@@ -14256,6 +16437,9 @@ export type RoadmapMilestoneListDto = Omit<RoadmapItemListDto & {
   $type: RoadmapMilestoneListDtoType;
 };
 
+/**
+ * A state a roadmap can be in: Active (in use) or Archived (kept for history). Returned by the roadmap states lookup.
+ */
 export type RoadmapStateDto = CommonEnumDtoOfRoadmapState;
 
 export type RoadmapTimeboxDetailsDtoType = typeof RoadmapTimeboxDetailsDtoType[keyof typeof RoadmapTimeboxDetailsDtoType];
@@ -14265,6 +16449,9 @@ export const RoadmapTimeboxDetailsDtoType = {
   timebox: 'timebox',
 } as const;
 
+/**
+ * A roadmap timebox in full: a fixed span of days marked on the roadmap, holding no items. Its `$type` is `timebox`.
+ */
 export type RoadmapTimeboxDetailsDto = Omit<RoadmapItemDetailsDto & {
   /** The Roadmap Timebox start date. */
   start: string & { readonly __brand: 'CalendarDate' };
@@ -14281,6 +16468,9 @@ export const RoadmapTimeboxListDtoType = {
   timebox: 'timebox',
 } as const;
 
+/**
+ * A roadmap timebox in a list or tree of items: a fixed span of days marked on the roadmap, holding no items. Its `$type` is `timebox`.
+ */
 export type RoadmapTimeboxListDto = Omit<RoadmapItemListDto & {
   /** The Roadmap Timebox start date. */
   start: string & { readonly __brand: 'CalendarDate' };
@@ -14290,19 +16480,39 @@ export type RoadmapTimeboxListDto = Omit<RoadmapItemListDto & {
   $type: RoadmapTimeboxListDtoType;
 };
 
+/**
+ * A role with the permissions it grants. Returned by the get-role endpoints.
+ */
 export interface RoleDto {
+  /** The role's id. */
   id: string;
+  /** The role's name, unique across roles. */
   name: string;
-  /** @nullable */
+  /**
+     * What the role is for; null when none is given.
+     * @nullable
+     */
   description?: string | null;
-  /** @nullable */
+  /**
+     * Names of the permissions the role grants, such as Permissions.Projects.View. Null when the role was read without
+     * its permissions.
+     * @nullable
+     */
   permissions?: string[] | null;
 }
 
+/**
+ * A role as listed in the roles list, without its permissions.
+ */
 export interface RoleListDto {
+  /** The role's id. */
   id: string;
+  /** The role's name, unique across roles. */
   name: string;
-  /** @nullable */
+  /**
+     * What the role is for; null when none is given.
+     * @nullable
+     */
   description?: string | null;
 }
 
@@ -14339,7 +16549,15 @@ export interface SaveDiscussionSettingsRequest {
   mentionsGrantAccess: boolean;
 }
 
+/**
+ * Organization-wide scheduling defaults: working week, working day length, holiday calendar and sprint commitment
+ * timing. Returned by the get scheduling settings endpoint.
+ */
 export interface SchedulingSettingsDto {
+  /**
+     * Default number of days after a sprint's planned start that its commitment is taken when the team does not start
+     * it, from 0 to 14; 1 is the end of the first planned day.
+     */
   defaultCommitmentGraceDays: number;
   /** The days of the week new team operating models work, Monday first. */
   defaultWorkingDays: IsoDayOfWeek[];
@@ -14352,16 +16570,43 @@ export interface SchedulingSettingsDto {
   workingDayHours: number;
 }
 
+/**
+ * A dependency seen from one work item: the work item at the other end and whether it is that item's
+ * predecessor or successor. Returned when listing a work item's dependencies.
+ */
 export interface ScopedDependencyDto {
+  /** The dependency's id. */
   id: string;
+  /** The work item at the other end of the dependency. */
   dependency: WorkItemDetailsNavigationDto;
+  /**
+     * What `dependency` is to the work item the list was asked for: Predecessor (it depends on that item) or
+     * Successor (that item depends on it).
+     */
   type: string;
+  /**
+     * How far the dependency has been delivered, following the predecessor's status category: To Do, In Progress,
+     * Done or Removed; Deleted once the link itself was removed.
+     */
   state: SimpleNavigationDto;
+  /**
+     * Whether the predecessor is planned to finish in time for the successor, comparing each end's planned dates
+     * and status: Healthy, At Risk, Unhealthy, Unknown or Closed.
+     */
   health: SimpleNavigationDto;
+  /**
+     * Intra-Team when both work items belong to the same team, Cross-Team when they belong to different teams,
+     * Unknown when either has no team.
+     */
   scope: SimpleNavigationDto;
+  /** When the dependency link was created. */
   createdOn: string & { readonly __brand: 'Instant' };
+  /** The employee who created the link; null when unknown or not linked to an employee. */
   createdBy?: EmployeeNavigationDto | null;
-  /** @nullable */
+  /**
+     * The comment left on the link; null when there is none.
+     * @nullable
+     */
   comment?: string | null;
 }
 
@@ -14369,9 +16614,14 @@ export interface ScopedDependencyDto {
  * One status within a workflow.
  */
 export interface WorkflowStatusDto {
+  /** The status's id. */
   id: string;
+  /** The status's name. */
   name: string;
-  /** @nullable */
+  /**
+     * What the status means; null when none is given.
+     * @nullable
+     */
   description?: string | null;
   /**
      * The rollup this status belongs to: the category's id, and its name as the workflow's owner type
@@ -14385,6 +16635,7 @@ export interface WorkflowStatusDto {
      * @nullable
      */
   aliasName?: string | null;
+  /** Position of the status within the workflow, for display. */
   order: number;
   /**
      * The source's identifier for this status when its workflow is managed; null when owned.
@@ -14446,6 +16697,9 @@ export interface ScoreIntakeRequestRequest {
   ratings: IntakeRequestCriterionRatingRequest[];
 }
 
+/**
+ * Adds a criterion (a rated input) to a proposed scoring model, or replaces an existing criterion's details.
+ */
 export interface ScoringModelCriterionRequest {
   /**
      * The name of the criterion.
@@ -14466,12 +16720,12 @@ export interface ScoringModelCriterionRequest {
      */
   description?: string | null;
   /**
-     * An optional, non-authoritative weight (used only by the weighted-formula scaffolder).
+     * An optional weight, used only to scaffold a weighted formula; it does not affect any score.
      * @nullable
      */
   weight?: number | null;
   /**
-     * The optional rating scale this criterion is rated against. Null = free numeric entry.
+     * The rating scale this criterion is rated against, or null for free numeric entry.
      * @nullable
      */
   scaleId?: string | null;
@@ -14481,10 +16735,15 @@ export interface ScoringModelCriterionRequest {
  * A single named output value produced by an evaluation.
  */
 export interface ScoringModelOutputValueDto {
+  /** The output's token. */
   token: string;
+  /** The output's name. */
   name: string;
+  /** The value the output's formula produced. */
   value: number;
+  /** Whether the output is the model's primary score. */
   isPrimary: boolean;
+  /** Position of the output in evaluation order, starting at 1. */
   order: number;
 }
 
@@ -14493,21 +16752,37 @@ export interface ScoringModelOutputValueDto {
  * output value (in evaluation order) plus the primary score, so callers can preview formula results.
  */
 export interface ScoringModelEvaluationDto {
+  /** Value of the model's primary output: the score. */
   primaryValue: number;
+  /** Value of every output, in evaluation order. */
   outputs: ScoringModelOutputValueDto[];
 }
 
+/**
+ * A scoring model as listed, with counts of its parts in place of the parts themselves.
+ */
 export interface ScoringModelListDto {
+  /** The scoring model's id. */
   id: string;
+  /** The scoring model's numeric key, unique across scoring models. */
   key: number;
+  /** The scoring model's name, such as WSJF. */
   name: string;
+  /** What the model is for and when to use it. */
   description: string;
+  /** The model's lifecycle state: 1 Proposed, 2 Active or 3 Archived. */
   state: SimpleNavigationDto;
+  /** Number of criteria in the model. */
   criterionCount: number;
+  /** Number of rating scales in the model. */
   scaleCount: number;
+  /** Number of outputs in the model. */
   outputCount: number;
 }
 
+/**
+ * Adds an output formula to a proposed scoring model, or replaces an existing output's details.
+ */
 export interface ScoringModelOutputRequest {
   /**
      * The name of the output (e.g., "Cost of Delay", "WSJF").
@@ -14540,6 +16815,9 @@ export const ScoringModelState = {
   Archived: 'Archived',
 } as const;
 
+/**
+ * Adds a rating level to a scale of a proposed scoring model, or replaces an existing level's label and value.
+ */
 export interface ScoringScaleLevelRequest {
   /**
      * The label for the rating level (e.g., "Very High").
@@ -14551,6 +16829,9 @@ export interface ScoringScaleLevelRequest {
   value: number;
 }
 
+/**
+ * Adds a rating scale to a proposed scoring model, or renames an existing scale.
+ */
 export interface ScoringScaleRequest {
   /**
      * The name of the scale (e.g., "Fibonacci", "Impact").
@@ -14560,7 +16841,11 @@ export interface ScoringScaleRequest {
   name: string;
 }
 
+/**
+ * Selects the severity set whose levels are offered when opening an incident. Incidents already open keep their level.
+ */
 export interface SelectIncidentSeveritySetRequest {
+  /** Id of the severity set to select. Required. */
   severitySetId: string;
 }
 
@@ -14573,12 +16858,21 @@ export interface SetAzureDevOpsWorkspaceSyncRequest {
   isEnabled: boolean;
 }
 
+/**
+ * Whether a checklist item on a story map task is checked off.
+ */
 export interface SetChecklistItemCheckedRequest {
+  /** True to check the item off, false to uncheck it. */
   isChecked: boolean;
 }
 
+/**
+ * The agreed estimate for a revealed poker round; setting it moves the round to Accepted.
+ */
 export interface SetConsensusRequest {
   /**
+     * The agreed estimate; required, and one of the values on the session's scale version, a card such as
+     * `?` included.
      * @minLength 1
      * @maxLength 32
      */
@@ -14605,13 +16899,21 @@ export interface SetEstimationScaleActiveStatusRequest {
   isActive: boolean;
 }
 
+/**
+ * The complete set of personas tagged on a story map goal; it replaces the current set.
+ */
 export interface SetGoalPersonasRequest {
-  /** Every persona tagged on the goal. A list rather than a read-only one so a JSON Patch can append to it. */
+  /** Every persona tagged on the goal, replacing the current set. */
   personaIds: string[];
 }
 
+/**
+ * Activates or deactivates a custom severity set. The selected set and system sets cannot be deactivated.
+ */
 export interface SetIncidentSeveritySetActiveStatusRequest {
+  /** The severity set's id; must match the id in the route. */
   id: string;
+  /** True to activate the set, false to deactivate it. */
   isActive: boolean;
 }
 
@@ -14654,6 +16956,9 @@ export interface SetIntakeRequestTagCategoryActiveRequest {
   isActive: boolean;
 }
 
+/**
+ * The complete list of a poker session's facilitators; it replaces the current list.
+ */
 export interface SetPokerSessionFacilitatorsRequest {
   /**
      * The employees who facilitate the session from now on, replacing the current list. At least one.
@@ -14662,6 +16967,9 @@ export interface SetPokerSessionFacilitatorsRequest {
   employeeIds: string[];
 }
 
+/**
+ * The complete lists of employees and teams invited to a poker session; both replace the current lists.
+ */
 export interface SetPokerSessionInviteesRequest {
   /** The employees invited to the session, replacing the current list. Empty removes every employee invite. */
   employeeIds: string[];
@@ -14669,6 +16977,9 @@ export interface SetPokerSessionInviteesRequest {
   teamIds: string[];
 }
 
+/**
+ * Who can see and join a poker session.
+ */
 export interface SetPokerSessionVisibilityRequest {
   /**
      * `Public`: anyone with the poker View permission can see and join the session. `Private`: only its
@@ -14791,8 +17102,11 @@ export interface SetSprintTypeRequest {
   sprintType?: SprintType | null;
 }
 
+/**
+ * The complete set of personas tagged on a story map step; it replaces the current set.
+ */
 export interface SetStepPersonasRequest {
-  /** Every persona tagged on the step. A list rather than a read-only one so a JSON Patch can append to it. */
+  /** Every persona tagged on the step, replacing the current set. */
   personaIds: string[];
 }
 
@@ -14839,26 +17153,46 @@ export interface SetStoryMapVisibilityRequest {
   visibility: Visibility;
 }
 
+/**
+ * A swim lane's descriptive start and end dates. They are labels only: nothing checks them against each other
+ * or against the map.
+ */
 export interface SetSwimLaneDatesRequest {
-  /** @nullable */
+  /**
+     * The swim lane's descriptive start day, or null to clear it.
+     * @nullable
+     */
   startDate?: string & { readonly __brand: 'CalendarDate' } | null;
-  /** @nullable */
+  /**
+     * The swim lane's descriptive end day, or null to clear it.
+     * @nullable
+     */
   endDate?: string & { readonly __brand: 'CalendarDate' } | null;
 }
 
+/**
+ * The new description for a story map task, leaving its title unchanged.
+ */
 export interface SetTaskDescriptionRequest {
   /**
+     * The task's description, at most 2048 characters; null or omitted clears it.
      * @maxLength 2048
      * @nullable
      */
   description?: string | null;
 }
 
+/**
+ * The complete set of personas tagged on a story map task; it replaces the current set.
+ */
 export interface SetTaskPersonasRequest {
-  /** Every persona tagged on the task. A list rather than a read-only one so a JSON Patch can append to it. */
+  /** Every persona tagged on the task, replacing the current set. */
   personaIds: string[];
 }
 
+/**
+ * Starts a new operating model for a team of teams from `startDate`, which must be after the current model's start; the current model is closed the day before.
+ */
 export interface SetTeamOfTeamsOperatingModelRequest {
   /** The start date for this operating model. */
   startDate: string & { readonly __brand: 'CalendarDate' };
@@ -14869,8 +17203,11 @@ export interface SetTeamOfTeamsOperatingModelRequest {
   timeZone: string;
 }
 
+/**
+ * Starts a new operating model for a team from `startDate`, closing the current one the day before; use it for a real change in how the team works.
+ */
 export interface SetTeamOperatingModelRequest {
-  /** The start date for this operating model. */
+  /** The day this operating model takes effect. */
   startDate: string & { readonly __brand: 'CalendarDate' };
   /** The methodology the team uses (e.g., Scrum, Kanban). */
   methodology: Methodology;
@@ -14882,7 +17219,7 @@ export interface SetTeamOperatingModelRequest {
      */
   timeZone: string;
   /**
-     * Days after a sprint's planned start that its commitment is taken when the team does not start it.
+     * Days after a sprint's planned start that its commitment is taken when the team does not start it; 0 to 14.
      * @minimum 0
      * @maximum 14
      */
@@ -14905,7 +17242,7 @@ export interface SetTeamOperatingModelRequest {
   cadenceWeeks?: number | null;
   /**
      * The first day of one of the cadence's periods, which aligns the others. Required with
-     * int? SetTeamOperatingModelRequest.CadenceWeeks, and omitted without it.
+     * `cadenceWeeks`, and omitted without it.
      * @nullable
      */
   cadenceAnchor?: string & { readonly __brand: 'CalendarDate' } | null;
@@ -14922,11 +17259,19 @@ export interface SetTeamProductsRequest {
   productIds: string[];
 }
 
+/**
+ * Creates the first administrator, a local account, during first-run setup and signs it in. Refused once setup has been completed.
+ */
 export interface SetupRequest {
+  /** The one-time bootstrap token issued for first-run setup. A refused request leaves the token valid. */
   token: string;
+  /** The administrator's first name. Required. */
   firstName: string;
+  /** The administrator's last name. Required. */
   lastName: string;
+  /** The administrator's email address, used to sign in. Required. */
   email: string;
+  /** The administrator's password: at least 8 characters with an uppercase letter, a lowercase letter and a digit. */
   password: string;
 }
 
@@ -15002,31 +17347,65 @@ export const SortDirection = {
   Descending: 'Descending',
 } as const;
 
+/**
+ * A work item in a sprint's backlog, ranked within its team's sprint backlog.
+ */
 export interface SprintBacklogItemDto {
+  /** The work item's id. */
   id: string;
+  /** The work item's key: its workspace key and number, such as `ABC-123`. */
   key: string;
+  /** The work item's title. */
   title: string;
+  /** The workspace the work item belongs to. */
   workspace: WorkspaceNavigationDto;
+  /** The name of the work item's type, such as User Story or Bug. */
   type: string;
+  /** The name of the work item's status in its workflow, such as New or In Progress. */
   status: string;
+  /** The category the status falls in: Proposed, Active, Done or Removed. */
   statusCategory: SimpleNavigationDto;
+  /** The work item's parent in the work item hierarchy; null when it has none. */
   parent?: WorkItemNavigationDto | null;
+  /** The team the work item is assigned to; null when it has none. */
   team?: WorkTeamNavigationDto | null;
+  /** The sprint the work item is in. */
   sprint: WorkIterationNavigationDto;
+  /** The employee the work item is assigned to; null when it is unassigned or the assignee is not a known employee. */
   assignedTo?: EmployeeNavigationDto | null;
+  /** When the work item was created in its source system. */
   created: string & { readonly __brand: 'Instant' };
-  /** @nullable */
+  /**
+     * When work on the item started, as it first entered an Active status; the done time when it skipped Active; null
+     * when it has not started.
+     * @nullable
+     */
   activated?: string & { readonly __brand: 'Instant' } | null;
-  /** @nullable */
+  /**
+     * When the work item was finished, as it entered a Done or Removed status; null while it is open.
+     * @nullable
+     */
   done?: string & { readonly __brand: 'Instant' } | null;
+  /** The work item's 1-based position in its team's sprint backlog, ordered by `stackRank`, then creation. */
   rank: number;
-  /** @nullable */
+  /**
+     * Not filled by any current operation; always null.
+     * @nullable
+     */
   parentRank?: number | null;
+  /**
+     * The project the work item counts toward: its own project, or else the one it inherits from its parent; null when
+     * neither is set.
+     */
   project?: WorkProjectNavigationDto | null;
   /** The link to the work item in the outside system it came from, when its workspace has one. */
   sourceLink?: SourceLinkDto | null;
+  /** The item's stack rank from its source system, which orders its backlog. */
   stackRank: number;
-  /** @nullable */
+  /**
+     * The story points estimate, the relative size a team sets in sprint planning; null when unestimated.
+     * @nullable
+     */
   storyPoints?: number | null;
   /**
      * The level-of-effort estimate, Scrum's backlog item estimate; null when unestimated.
@@ -15038,8 +17417,12 @@ export interface SprintBacklogItemDto {
      * @nullable
      */
   size?: number | null;
+  /** The work item's tags; empty when it has none. */
   tags: string[];
-  /** @nullable */
+  /**
+     * Days from `activated` to `done`, for a work item in the Done category; null otherwise.
+     * @nullable
+     */
   cycleTime?: number | null;
 }
 
@@ -15139,6 +17522,7 @@ export const SprintCapacityOutcome = {
  * expected to deliver. Worked out when read from the team's allocations and recent sprints; never stored.
  */
 export interface SprintCapacityDto {
+  /** The id of the sprint the capacity is for. */
   sprintId: string;
   /** The first planned day of the sprint, which the capacity is counted from. */
   start: string & { readonly __brand: 'CalendarDate' };
@@ -15185,7 +17569,12 @@ export const SprintTypeSource = {
   Default: 'Default',
 } as const;
 
+/**
+ * A team's sprint with its dates, lifecycle state, calendar and what the caller may do with it; returned by the
+ * get-sprint operation.
+ */
 export interface SprintDetailsDto {
+  /** The sprint's id. */
   id: string;
   /** The sprint's unique key, an alternate to its `id`. Endpoints differ in which of the two they accept; a uuid parameter takes the id. */
   key: number;
@@ -15197,6 +17586,7 @@ export interface SprintDetailsDto {
   start: string & { readonly __brand: 'CalendarDate' };
   /** The last planned day of the sprint, included in it. */
   end: string & { readonly __brand: 'CalendarDate' };
+  /** The team or team of teams the sprint belongs to. */
   team: WorkTeamNavigationDto;
   /**
      * Whether the sprint's team is active. An inactive team's allocations can no longer be added to, so its
@@ -15288,7 +17678,11 @@ export interface SprintDetailsDto {
   openSprint?: NavigationDto | null;
 }
 
+/**
+ * A team's sprint in a sprint list, with its dates and state.
+ */
 export interface SprintListDto {
+  /** The sprint's id. */
   id: string;
   /** The sprint's unique key, an alternate to its `id`. Endpoints differ in which of the two they accept; a uuid parameter takes the id. */
   key: number;
@@ -15300,6 +17694,7 @@ export interface SprintListDto {
   start: string & { readonly __brand: 'CalendarDate' };
   /** The last planned day of the sprint, included in it. */
   end: string & { readonly __brand: 'CalendarDate' };
+  /** The team or team of teams the sprint belongs to. */
   team: WorkTeamNavigationDto;
   /**
      * When the team started the sprint, if it did.
@@ -15350,6 +17745,10 @@ export const SprintMetricsExclusion = {
   NoCommitment: 'NoCommitment',
 } as const;
 
+/**
+ * Organization-wide settings for how sprint metrics are averaged. Returned by the get sprint metrics settings
+ * endpoint.
+ */
 export interface SprintMetricsSettingsDto {
   /**
      * How many of a team's most recent completed standard sprints its velocity, predictability and say/do
@@ -15557,20 +17956,28 @@ export type SprintTypeDto = CommonEnumDtoOfSprintType;
  * requirement level.
  */
 export interface SprintWorkItemMetricsDto {
+  /** The id of the sprint the metrics are for. */
   sprintId: string;
   /**
      * The estimate the sprint is measured in: its team's sizing method on the sprint's planned start, or
      * Count for a sprint with no team. Under Count every estimate equals its item count.
      */
   sizingMethod: SizingMethod;
+  /** How many work items count toward the sprint. */
   totalWorkItems: number;
   /** The sum of every item's estimate in `sizingMethod`; unestimated items add nothing. */
   totalEstimate: number;
+  /** How many of the work items are finished: in a Done or Removed status. */
   completedWorkItems: number;
+  /** The sum of the finished items' estimates in `sizingMethod`. */
   completedEstimate: number;
+  /** How many of the work items are in an Active status. */
   inProgressWorkItems: number;
+  /** The sum of the active items' estimates in `sizingMethod`. */
   inProgressEstimate: number;
+  /** How many of the work items are in a Proposed status. */
   notStartedWorkItems: number;
+  /** The sum of the proposed items' estimates in `sizingMethod`. */
   notStartedEstimate: number;
   /** Items with no value in `sizingMethod`. An estimate of 0 is an estimate. */
   unestimatedWorkItems: number;
@@ -15582,8 +17989,7 @@ export interface SprintWorkItemMetricsDto {
 }
 
 /**
- * Bulk tenant migration payload. The provider id comes from the route; this body
- * carries the source/target tenants and the selected users.
+ * The users of the provider named in the route to move from one tenant to another.
  */
 export interface StageBulkTenantMigrationRequest {
   /** @minLength 1 */
@@ -15594,14 +18000,21 @@ export interface StageBulkTenantMigrationRequest {
   userIds: string[];
 }
 
+/**
+ * Stages a move of a user's sign-in to another identity provider; the move completes on the user's next sign-in through that provider.
+ */
 export interface StageProviderMigrationRequest {
   /**
+     * The `name` of the enabled identity provider the user will sign in through, which must differ from the current one; at most 50 characters.
      * @minLength 1
      * @maxLength 50
      */
   targetProviderId: string;
 }
 
+/**
+ * Sets the Microsoft Entra tenant that a Microsoft Entra ID user with no active identity link signs in from next.
+ */
 export interface StageSignInTenantRequest {
   /**
      * The tenant the user signs in from. Optional when the Entra provider allows a single tenant.
@@ -15708,6 +18121,7 @@ export type StatusOptionDto = StatusNavigationDto & {
  * One status change from a record's history, as a reader needs it.
  */
 export interface StatusTransitionDto {
+  /** The status change's id. */
   id: string;
   /** Orders the history as it actually happened. */
   sequence: number;
@@ -15725,6 +18139,7 @@ export interface StatusTransitionDto {
   changedByUser?: UserNavigationDto | null;
   /** Whether the platform made the change on its own behalf. */
   changedBySystem: boolean;
+  /** When the change was made. Changes saved together share an instant; order on `sequence`. */
   changedOn: string & { readonly __brand: 'Instant' };
   /**
      * Why the change was made, where a reason was recorded.
@@ -15776,13 +18191,25 @@ export interface WorkflowMoveDto {
  * A workflow with its statuses and what may currently be done to it.
  */
 export interface StatusWorkflowDetailsDto {
+  /** The workflow's id. */
   id: string;
+  /** The workflow's numeric key, unique across workflows. */
   key: number;
+  /** The workflow's name. */
   name: string;
-  /** @nullable */
+  /**
+     * What the workflow is for; null when none is given.
+     * @nullable
+     */
   description?: string | null;
+  /** The kind of record this workflow governs. */
   owner: WorkflowOwnerNavigationDto;
+  /**
+     * The workflow's lifecycle state: Draft, still being built and not assignable; Published, available to assign; or
+     * Archived, withdrawn from use.
+     */
   state: string;
+  /** Whether the workflow is a platform-provided default. System workflows are read-only; clone one to change it. */
   isSystem: boolean;
   /**
      * Whether administrators author this workflow, or a sync keeps it from its source. A managed
@@ -15794,14 +18221,15 @@ export interface StatusWorkflowDetailsDto {
      * @nullable
      */
   externalKey?: string | null;
+  /** Whether any scope currently uses this workflow. Archiving is refused while it does. */
   isAssigned: boolean;
-  /** Every status in display order, retired ones last and flagged. */
+  /** Every status in display order, retired ones included and flagged. */
   statuses: WorkflowStatusDto[];
-  /** Whether records may move between any two statuses, or only along IReadOnlyCollection&lt;WorkflowTransitionDto&gt; StatusWorkflowDetailsDto.Transitions. */
+  /** Whether records may move between any two statuses, or only along `transitions`. */
   transitionMode: TransitionMode;
   /**
      * The moves this workflow allows, ordered by their from and then their to status's position.
-     * Enforced only when TransitionMode StatusWorkflowDetailsDto.TransitionMode is restricted.
+     * Enforced only when `transitionMode` is restricted.
      */
   transitions: WorkflowTransitionDto[];
   /**
@@ -15834,11 +18262,11 @@ export interface StatusWorkflowDetailsDto {
      * status. Publishing is refused until each is moved or loses its alias.
      */
   misfiledAliases: string[];
-  /** Whether the statuses may be restructured — Draft, and not platform-seeded. */
+  /** Whether the statuses may be restructured: on a draft owned workflow that is not a system one. */
   canEdit: boolean;
   /**
-     * Whether a status's category and alias may be changed: on a draft owned workflow only. A managed
-     * workflow's categories come from its source.
+     * Whether a status's category and alias may be changed: on a draft owned workflow that is not a system
+     * one. A managed workflow's categories come from its source.
      */
   canReclassify: boolean;
   /**
@@ -15856,7 +18284,12 @@ export interface StatusWorkflowDetailsDto {
      * managed workflow has any: it syncs regardless, and administration flags it until they are fixed.
      */
   warnings: string[];
+  /**
+     * Whether the workflow can be published now: an editable draft with every required alias and category present, no
+     * misfiled alias and no transition issue.
+     */
   canPublish: boolean;
+  /** Whether the workflow can be archived now: a published, owned, non-system workflow that no scope uses. */
   canArchive: boolean;
 }
 
@@ -15864,14 +18297,25 @@ export interface StatusWorkflowDetailsDto {
  * A workflow as it appears in the list.
  */
 export interface StatusWorkflowListDto {
+  /** The workflow's id. */
   id: string;
+  /** The workflow's numeric key, unique across workflows. */
   key: number;
+  /** The workflow's name. */
   name: string;
-  /** @nullable */
+  /**
+     * What the workflow is for; null when none is given.
+     * @nullable
+     */
   description?: string | null;
   /** The kind of record this workflow governs. */
   owner: WorkflowOwnerNavigationDto;
+  /**
+     * The workflow's lifecycle state: Draft, still being built and not assignable; Published, available to assign; or
+     * Archived, withdrawn from use.
+     */
   state: string;
+  /** Whether the workflow is a platform-provided default. System workflows are read-only; clone one to change it. */
   isSystem: boolean;
   /** Whether administrators author this workflow, or a sync keeps it from its source. */
   ownership: WorkflowOwnership;
@@ -15890,63 +18334,131 @@ export const StatusWorkflowState = {
   Archived: 'Archived',
 } as const;
 
+/**
+ * An item on a story map task's checklist: a short note to tick off, which never appears on the map as a card of its own.
+ */
 export interface StoryMapChecklistItemDto {
+  /** The checklist item's id. */
   id: string;
+  /** The checklist item's text. */
   name: string;
+  /** Whether the item has been checked off. */
   isChecked: boolean;
+  /** The item's position in the task's checklist, lowest first. */
   order: number;
 }
 
+/**
+ * A task on a story map: a card in the grid, in one step and one swim lane.
+ */
 export interface StoryMapTaskDto {
+  /** The task's id. */
   id: string;
+  /** The id of the step the task sits beneath. */
   stepId: string;
+  /** The id of the swim lane the task is in. */
   swimLaneId: string;
+  /** The task's title, shown on its card. */
   title: string;
-  /** @nullable */
+  /**
+     * A free-form description of the task, or null when none was given.
+     * @nullable
+     */
   description?: string | null;
+  /** The task's position within its step and swim lane, top to bottom. */
   order: number;
-  /** @nullable */
+  /**
+     * A number entered to reference a work item, or null when the task references none. It is not validated against any work item and is neither a work item's id nor its key; a number is linked to at most one task per map.
+     * @nullable
+     */
   linkedWorkItemId?: number | null;
+  /** The ids of the map's personas the task is tagged with; see the map's `personas`. */
   personaIds: string[];
+  /** The task's checklist items. Empty when it has none. */
   checklist: StoryMapChecklistItemDto[];
+  /** How many of the checklist items are checked off. */
   checklistCompletedCount: number;
+  /** How many items the checklist has. */
   checklistTotalCount: number;
 }
 
+/**
+ * A step on a story map: how the user accomplishes a goal. Steps sit beneath their goal and hold the tasks that make them possible.
+ */
 export interface StoryMapStepDto {
+  /** The step's id. */
   id: string;
+  /** The id of the goal the step sits beneath. */
   goalId: string;
+  /** The step's name. */
   name: string;
+  /** The step's position beneath its goal, left to right. */
   order: number;
+  /** The ids of the map's personas the step is tagged with; see the map's `personas`. */
   personaIds: string[];
+  /**
+     * The tasks beneath the step across every swim lane, grouped by swim lane and in `order` within each. The
+     * groups are not in the lanes' board order: sort by the lane's `order` to lay them out.
+     */
   tasks: StoryMapTaskDto[];
 }
 
+/**
+ * A goal on a story map: what the user is trying to accomplish. Goals form the map's top row, and each holds the steps that accomplish it.
+ */
 export interface StoryMapGoalDto {
+  /** The goal's id. */
   id: string;
+  /** The goal's name. */
   name: string;
+  /** The goal's position on the map, left to right. */
   order: number;
+  /** The ids of the map's personas the goal is tagged with; see the map's `personas`. */
   personaIds: string[];
+  /** The steps beneath the goal, in `order`. Empty when it has none. */
   steps: StoryMapStepDto[];
 }
 
+/**
+ * A swim lane on a story map: a horizontal slice holding tasks that belong together, such as a release or a priority tier.
+ */
 export interface StoryMapSwimLaneDto {
+  /** The swim lane's id. */
   id: string;
+  /** The swim lane's name. The default lane is named Tasks. */
   name: string;
+  /** The lane's position on the map, top to bottom; the default lane is always 0. */
   order: number;
+  /** Whether this is the lane every map starts with, where new tasks land. It cannot be renamed, moved or removed. */
   isDefault: boolean;
-  /** @nullable */
+  /**
+     * A descriptive start date for the lane, or null when none is set. It is not validated and changes nothing.
+     * @nullable
+     */
   startDate?: string & { readonly __brand: 'CalendarDate' } | null;
-  /** @nullable */
+  /**
+     * A descriptive end date for the lane, or null when none is set. It is not validated and changes nothing.
+     * @nullable
+     */
   endDate?: string & { readonly __brand: 'CalendarDate' } | null;
 }
 
+/**
+ * A persona defined on one story map, which the map's goals, steps and tasks can be tagged with and the map filtered by.
+ */
 export interface StoryMapPersonaDto {
+  /** The persona's id, as the `personaIds` of goals, steps and tasks name it. */
   id: string;
+  /** The persona's name. */
   name: string;
-  /** @nullable */
+  /**
+     * A one-line description of the persona, or null when none was given.
+     * @nullable
+     */
   description?: string | null;
+  /** The persona's color, as a hex code such as #4096FF, chosen from a fixed palette. */
   color: string;
+  /** The persona's position in the map's persona list, lowest first. */
   order: number;
 }
 
@@ -15954,11 +18466,18 @@ export interface StoryMapPersonaDto {
  * The full Story Map: its access, goals (each with steps and tasks), swim lanes, and personas.
  */
 export interface StoryMapDetailsDto {
+  /** The story map's id. */
   id: string;
+  /** The story map's numeric key, an alternate to its `id`. */
   key: number;
+  /** The story map's name. */
   name: string;
-  /** @nullable */
+  /**
+     * What the story map is about, or null when none was given.
+     * @nullable
+     */
   description?: string | null;
+  /** The map's status, by display name: Active, or Removed once it is archived. An archived map cannot be changed. */
   status: string;
   /** Public: anyone with the Story Maps View permission can see the map. Private: only its owners and editors. */
   visibility: Visibility;
@@ -15983,8 +18502,11 @@ export interface StoryMapDetailsDto {
      * for a read-only token or an account with no linked employee.
      */
   canEdit: boolean;
+  /** The map's goals, the top row read left to right, each with its steps and their tasks. */
   goals: StoryMapGoalDto[];
+  /** The map's swim lanes, the horizontal slices its tasks are placed in. */
   swimLanes: StoryMapSwimLaneDto[];
+  /** The personas defined on the map, which its goals, steps and tasks can be tagged with. */
   personas: StoryMapPersonaDto[];
 }
 
@@ -15992,11 +18514,18 @@ export interface StoryMapDetailsDto {
  * A Story Map summarised for lists: name, description, owners, access and status, without its content.
  */
 export interface StoryMapListDto {
+  /** The story map's id. */
   id: string;
+  /** The story map's numeric key, an alternate to its `id`. */
   key: number;
+  /** The story map's name. */
   name: string;
-  /** @nullable */
+  /**
+     * What the story map is about, or null when none was given.
+     * @nullable
+     */
   description?: string | null;
+  /** The map's status, by display name: Active, or Removed once it is archived. An archived map cannot be changed. */
   status: string;
   /** Public: anyone with the Story Maps View permission can see the map. Private: only its owners and editors. */
   visibility: Visibility;
@@ -16016,7 +18545,11 @@ export interface StoryMapListDto {
   canEdit: boolean;
 }
 
+/**
+ * A strategic initiative in full, as returned when reading a single initiative.
+ */
 export interface StrategicInitiativeDetailsDto {
+  /** The strategic initiative's id. */
   id: string;
   /** The strategic initiative's unique key, an alternate to its `id`. Endpoints differ in which of the two they accept; a uuid parameter takes the id. */
   key: number;
@@ -16044,7 +18577,11 @@ export interface StrategicInitiativeDetailsDto {
   strategicInitiativeOwners: EmployeeNavigationDto[];
 }
 
+/**
+ * A strategic initiative as a row in the initiative list.
+ */
 export interface StrategicInitiativeListDto {
+  /** The strategic initiative's id. */
   id: string;
   /** The strategic initiative's unique key, an alternate to its `id`. Endpoints differ in which of the two they accept; a uuid parameter takes the id. */
   key: number;
@@ -16082,19 +18619,36 @@ export const StrategicInitiativeStatus = {
   Canceled: 'Canceled',
 } as const;
 
+/**
+ * A strategic initiative status, one of the fixed set the strategic initiative statuses lookup returns.
+ */
 export interface StrategicInitiativeStatusDto {
+  /** The status's numeric value. */
   id: number;
   /** The status's stable name, as status filters accept it. */
   code: StrategicInitiativeStatus;
-  /** @minLength 1 */
+  /**
+     * The status's display name, such as "On Hold".
+     * @minLength 1
+     */
   name: string;
-  /** @nullable */
+  /**
+     * What the status means.
+     * @nullable
+     */
   description?: string | null;
+  /** Display position among the statuses, lowest first. */
   order: number;
-  /** @minLength 1 */
+  /**
+     * The lifecycle category the status falls in: NotStarted, Active, Completed or Canceled.
+     * @minLength 1
+     */
   lifecycleCategory: string;
 }
 
+/**
+ * A strategic theme in full: a high-level focus area or priority that guides related initiatives. Returned when one theme is fetched.
+ */
 export interface StrategicThemeDetailsDto {
   /** The unique identifier of the strategic theme. */
   id: string;
@@ -16108,6 +18662,9 @@ export interface StrategicThemeDetailsDto {
   state: SimpleNavigationDto;
 }
 
+/**
+ * A strategic theme in a list of themes, without its description.
+ */
 export interface StrategicThemeListDto {
   /** The unique identifier of the strategic theme. */
   id: string;
@@ -16119,6 +18676,9 @@ export interface StrategicThemeListDto {
   state: SimpleNavigationDto;
 }
 
+/**
+ * A strategic theme offered for selection. The options are the active themes, plus archived ones when asked for, ordered by name.
+ */
 export interface StrategicThemeOptionDto {
   /** The unique identifier of the strategic theme. */
   id: string;
@@ -16128,8 +18688,14 @@ export interface StrategicThemeOptionDto {
   state: string;
 }
 
+/**
+ * A lifecycle state a strategic theme can be in: Proposed, Active or Archived. Returned by the strategic theme states lookup.
+ */
 export type StrategicThemeStateDto = CommonEnumDtoOfStrategicThemeState;
 
+/**
+ * A strategy in full, with its description. Returned when one strategy is fetched.
+ */
 export interface StrategyDetailsDto {
   /** The unique identifier of the strategy. */
   id: string;
@@ -16153,6 +18719,9 @@ export interface StrategyDetailsDto {
   end?: string & { readonly __brand: 'CalendarDate' } | null;
 }
 
+/**
+ * A strategy in a list of strategies, without its description.
+ */
 export interface StrategyListDto {
   /** The unique identifier of the strategy. */
   id: string;
@@ -16174,12 +18743,20 @@ export interface StrategyListDto {
   end?: string & { readonly __brand: 'CalendarDate' } | null;
 }
 
+/**
+ * A status a strategy can have: Draft, Active, Completed or Archived. Returned by the strategy statuses lookup.
+ */
 export type StrategyStatusDto = CommonEnumDtoOfStrategyStatus;
 
 export type Stream = Blob;
 
+/**
+ * The caller's vote on a poker round that is in Voting; it replaces any vote the caller already cast.
+ */
 export interface SubmitVoteRequest {
   /**
+     * The vote; required, and one of the values on the session's scale version exactly as it lists them, a card
+     * such as `?` included.
      * @minLength 1
      * @maxLength 32
      */
@@ -16216,6 +18793,9 @@ export const SyncTriggerSource = {
   Api: 'Api',
 } as const;
 
+/**
+ * How much data a sync from an external system reads.
+ */
 export type SyncType = typeof SyncType[keyof typeof SyncType];
 
 
@@ -16224,22 +18804,43 @@ export const SyncType = {
   Differential: 'Differential',
 } as const;
 
+/**
+ * One sync run of a connection, with its connector-specific details; returned by the get-sync-run operation.
+ */
 export interface SyncRunDetailsDto {
+  /** The sync run's id. */
   id: string;
+  /** The id of the connection the run synced. The run is kept after that connection is deleted. */
   connectionId: string;
+  /** The connector of the connection the run synced. */
   connectorType: Connector;
+  /** When the run started. */
   startedAt: string & { readonly __brand: 'Instant' };
-  /** @nullable */
+  /**
+     * When the run succeeded, failed or was cancelled; null while it is running.
+     * @nullable
+     */
   finishedAt?: string & { readonly __brand: 'Instant' } | null;
+  /** Where the run stands: Running until it succeeds, fails or is cancelled. */
   status: SyncRunStatus;
+  /** What started the run: the schedule, a user, or an API call. */
   triggerSource: SyncTriggerSource;
+  /** Whether the run synced all data (Full) or only what changed since the last sync (Differential). */
   syncType: SyncType;
+  /** How many workspaces a work sync set out to sync; 0 for a people sync. */
   workspacesPlanned: number;
+  /** How many workspaces the run synced without error; 0 for a people sync. */
   workspacesSucceeded: number;
+  /** How many workspaces the run failed to sync; 0 for a people sync. */
   workspacesFailed: number;
+  /** How many work items the run synced across the workspaces that succeeded; 0 for a people sync. */
   workItemsProcessed: number;
+  /** How many errors the run recorded, including a failed workspace and the failure that ended the run. */
   errorsCount: number;
-  /** @nullable */
+  /**
+     * The error that failed the run; null unless `status` is Failed.
+     * @nullable
+     */
   errorMessage?: string | null;
   /**
      * Connector-specific per-run details as a JSON string. The shape varies by connector
@@ -16250,22 +18851,43 @@ export interface SyncRunDetailsDto {
   detailsJson?: string | null;
 }
 
+/**
+ * One sync run of a connection, in a connection's sync history.
+ */
 export interface SyncRunListDto {
+  /** The sync run's id. */
   id: string;
+  /** The id of the connection the run synced. The run is kept after that connection is deleted. */
   connectionId: string;
+  /** The connector of the connection the run synced. */
   connectorType: Connector;
+  /** When the run started. */
   startedAt: string & { readonly __brand: 'Instant' };
-  /** @nullable */
+  /**
+     * When the run succeeded, failed or was cancelled; null while it is running.
+     * @nullable
+     */
   finishedAt?: string & { readonly __brand: 'Instant' } | null;
+  /** Where the run stands: Running until it succeeds, fails or is cancelled. */
   status: SyncRunStatus;
+  /** What started the run: the schedule, a user, or an API call. */
   triggerSource: SyncTriggerSource;
+  /** Whether the run synced all data (Full) or only what changed since the last sync (Differential). */
   syncType: SyncType;
+  /** How many workspaces a work sync set out to sync; 0 for a people sync. */
   workspacesPlanned: number;
+  /** How many workspaces the run synced without error; 0 for a people sync. */
   workspacesSucceeded: number;
+  /** How many workspaces the run failed to sync; 0 for a people sync. */
   workspacesFailed: number;
+  /** How many work items the run synced across the workspaces that succeeded; 0 for a people sync. */
   workItemsProcessed: number;
+  /** How many errors the run recorded, including a failed workspace and the failure that ended the run. */
   errorsCount: number;
-  /** @nullable */
+  /**
+     * The error that failed the run; null unless `status` is Failed.
+     * @nullable
+     */
   errorMessage?: string | null;
 }
 
@@ -16295,11 +18917,20 @@ export interface TagProductByNameRequest {
   name: string;
 }
 
+/**
+ * A project task priority, as the task priorities lookup returns it.
+ */
 export interface TaskPriorityDto {
+  /** The value's numeric id. */
   id: number;
+  /** The display name, such as "High". */
   name: string;
-  /** @nullable */
+  /**
+     * What the value means.
+     * @nullable
+     */
   description?: string | null;
+  /** Display position among the values, lowest first. */
   order: number;
 }
 
@@ -16313,11 +18944,20 @@ export const TaskStatus = {
   Canceled: 'Canceled',
 } as const;
 
+/**
+ * A project task status, as the task statuses lookup returns it.
+ */
 export interface TaskStatusDto {
+  /** The value's numeric id. */
   id: number;
+  /** The display name, such as "In Progress". */
   name: string;
-  /** @nullable */
+  /**
+     * What the value means.
+     * @nullable
+     */
   description?: string | null;
+  /** Display position among the values, lowest first. */
   order: number;
 }
 
@@ -16367,6 +19007,7 @@ export interface TeamAllocationProposalDto {
  * A team's backlog graded against a set of thresholds.
  */
 export interface TeamBacklogHealthDto {
+  /** The team whose backlog was graded. */
   team: WorkTeamNavigationDto;
   /** The thresholds the backlog was graded against: the defaults, with any the caller overrode. */
   thresholds: BacklogHealthThresholds;
@@ -16389,10 +19030,13 @@ export interface TeamBacklogHealthDto {
      * no estimates, so its estimate checks are not applicable.
      */
   sizingMethod: SizingMethod;
+  /** How many open requirement-level work items are on the team's backlog. */
   totalWorkItems: number;
   /** The sum of the open work items' estimates in `sizingMethod`; under Count, the number of items. */
   totalEstimate: number;
+  /** How many of the open backlog work items are in a Proposed status. */
   proposedWorkItems: number;
+  /** How many of the open backlog work items are in an Active status. */
   activeWorkItems: number;
   /** Backlog work items the team completed in the lookback window. */
   itemsCompleted: number;
@@ -16418,6 +19062,7 @@ export interface TeamBacklogHealthDto {
      * @nullable
      */
   oversizedEstimate?: number | null;
+  /** One result per backlog health check, in a fixed order. */
   checks: BacklogHealthCheckDto[];
   /** Every open backlog work item, first-ranked first. */
   workItems: BacklogHealthWorkItemDto[];
@@ -16442,13 +19087,13 @@ export interface TeamCadencePeriodDto {
   isCurrent: boolean;
   /** Whether the period counts toward the averages: it has ended and is whole. */
   inAverages: boolean;
-  /** Whether double TeamCadencePeriodDto.CompletedEstimate counts toward the estimate averages. */
+  /** Whether `completedEstimate` counts toward the estimate averages. */
   inEstimateAverages: boolean;
   /** How many Requirement-tier items reached a Done-category status in the period. */
   completedCount: number;
-  /** The completed items' estimates in SizingMethod TeamCadencePeriodDto.SizingMethod; under Count, the count. */
+  /** The completed items' estimates in `sizingMethod`; under Count, the count. */
   completedEstimate: number;
-  /** Completed items with no value in SizingMethod TeamCadencePeriodDto.SizingMethod, which add nothing to double TeamCadencePeriodDto.CompletedEstimate. */
+  /** Completed items with no value in `sizingMethod`, which add nothing to `completedEstimate`. */
   unestimatedCount: number;
 }
 
@@ -16460,7 +19105,7 @@ export interface TeamCadencePeriodDto {
 export interface TeamCadenceMetricsDto {
   /** The team the metrics are of. */
   teamId: string;
-  /** How many ended periods the window holds when full: the number asked for, or else int TeamCadenceMetricsDto.DefaultPeriodWindow. */
+  /** How many ended periods the window holds when full: the number asked for, or else `defaultPeriodWindow`. */
   periodWindow: number;
   /** The organization's window, from the sprint metrics setting, which team pages are measured over. */
   defaultPeriodWindow: number;
@@ -16471,19 +19116,19 @@ export interface TeamCadenceMetricsDto {
      */
   cadenceWeeks?: number | null;
   /**
-     * The estimate CadenceVelocitySummaryDto? TeamCadenceMetricsDto.ByEstimate is measured in: the team's sizing method now. Under Count
-     * CadenceVelocitySummaryDto? TeamCadenceMetricsDto.ByEstimate equals CadenceVelocitySummaryDto? TeamCadenceMetricsDto.ByCount.
+     * The estimate `byEstimate` is measured in: the team's sizing method now. Under Count
+     * `byEstimate` equals `byCount`.
      */
   sizingMethod: SizingMethod;
   /** Velocity by item count across the ended, whole periods; null when there are none. */
   byCount?: CadenceVelocitySummaryDto | null;
   /**
-     * Velocity in SizingMethod TeamCadenceMetricsDto.SizingMethod across the ended, whole periods measured in it; null when there are
+     * Velocity in `sizingMethod` across the ended, whole periods measured in it; null when there are
      * none. Estimates in different units are never averaged.
      */
   byEstimate?: CadenceVelocitySummaryDto | null;
   /**
-     * The current period, if any, then up to int TeamCadenceMetricsDto.PeriodWindow ended periods, most recent first. Empty
+     * The current period, if any, then up to `periodWindow` ended periods, most recent first. Empty
      * for a team that has never had a cadence.
      */
   periods: TeamCadencePeriodDto[];
@@ -16493,6 +19138,7 @@ export interface TeamCadenceMetricsDto {
  * An allocation of a person's time to the team.
  */
 export interface TeamCapacityAllocationDto {
+  /** The allocation's id. */
   id: string;
   /** The team member role the time is spent in, or null when none was chosen. */
   role?: NavigationDto | null;
@@ -16543,6 +19189,7 @@ export interface TeamCapacityTimeAwayDto {
  * One person's time on a team over a date range.
  */
 export interface TeamCapacityPersonDto {
+  /** The employee whose time this is. */
   employee: NavigationDto;
   /**
      * How many hours their working day has: their own, or else the system's. A share of their day, such as an
@@ -16626,6 +19273,7 @@ export interface TeamCapacityPeriodDto {
  * A person's time in one role on one of the team's working days.
  */
 export interface TeamCapacityPlanDayDto {
+  /** The working day, as a calendar date. */
   date: string & { readonly __brand: 'CalendarDate' };
   /** The share of the person's time allocated, from 1 to 100. */
   percent: number;
@@ -16640,6 +19288,7 @@ export interface TeamCapacityPlanDayDto {
  * What else decides a person's time on one of the team's working days.
  */
 export interface TeamCapacityPlanPersonDayDto {
+  /** The working day, as a calendar date. */
   date: string & { readonly __brand: 'CalendarDate' };
   /** Whether the day is a holiday in the calendar the person takes. */
   isHoliday: boolean;
@@ -16941,12 +19590,15 @@ export interface TeamOperatingModelListDto {
   cadenceWeeks?: number | null;
   /**
      * The first day of one of the cadence's periods, which aligns the others; set exactly when
-     * int? TeamOperatingModelListDto.CadenceWeeks is.
+     * `cadenceWeeks` is.
      * @nullable
      */
   cadenceAnchor?: string & { readonly __brand: 'CalendarDate' } | null;
 }
 
+/**
+ * A team in full, with the team of teams it belongs to and its operating model today. Returned when one team is fetched.
+ */
 export interface TeamDetailsDto {
   /** The team's unique identifier. */
   id: string;
@@ -16987,6 +19639,9 @@ export interface TeamDetailsDto {
   operatingModel: TeamOperatingModelListDto;
 }
 
+/**
+ * A team in a list of teams.
+ */
 export interface TeamListDto {
   /** The team's unique identifier. */
   id: string;
@@ -17009,46 +19664,89 @@ export interface TeamListDto {
   type: string;
   /** Whether the team is active. */
   isActive: boolean;
+  /** The team of teams the team belongs to today, or null when it belongs to none. */
   teamOfTeams?: TeamNavigationDto | null;
 }
 
+/**
+ * The employee on a team membership, with the contact details shown in a team's member list.
+ */
 export interface TeamMemberEmployeeDto {
+  /** The employee's id. */
   id: string;
+  /** The employee's numeric key, an alternate identifier. */
   key: number;
+  /** The employee's full name, first name then last. */
   name: string;
-  /** @nullable */
+  /**
+     * The employee's email address.
+     * @nullable
+     */
   email?: string | null;
-  /** @nullable */
+  /**
+     * The employee's job title, or null when none is recorded.
+     * @nullable
+     */
   jobTitle?: string | null;
 }
 
+/**
+ * An employee's membership of a team, with every role they hold on it.
+ */
 export interface TeamMemberDto {
+  /** The employee who is the member. */
   employee: TeamMemberEmployeeDto;
+  /** The team or team of teams they are a member of. */
   team: TeamNavigationDto;
+  /** The team member roles they hold on the team, ordered by name. */
   roles: NavigationDto[];
 }
 
+/**
+ * A role a team member can hold on a team, such as Developer or Product Owner.
+ */
 export interface TeamMemberRoleDto {
+  /** The team member role's id. */
   id: string;
+  /** The team member role's numeric key, an alternate identifier. */
   key: number;
+  /** The role's display name. */
   name: string;
-  /** @nullable */
+  /**
+     * What the role does, or null when none was given.
+     * @nullable
+     */
   description?: string | null;
+  /** Whether the role can be given to team members and allocations. An inactive role stays on existing records. */
   isActive: boolean;
   /** Whether time allocated to a team in this role adds to the team's delivery capacity. */
   countsTowardDeliveryCapacity: boolean;
 }
 
+/**
+ * A dated membership of a team or team of teams in a parent team of teams.
+ */
 export interface TeamMembershipDto {
+  /** The membership's id. */
   id: string;
+  /** The team or team of teams that is the member. */
   child: TeamNavigationDto;
+  /** The team of teams it belongs to. */
   parent: TeamNavigationDto;
+  /** The first day of the membership. */
   start: string & { readonly __brand: 'CalendarDate' };
-  /** @nullable */
+  /**
+     * The last day of the membership, or null when it has no end.
+     * @nullable
+     */
   end?: string & { readonly __brand: 'CalendarDate' } | null;
+  /** Where the membership stands today: Past, Active or Future. */
   state: string;
 }
 
+/**
+ * A team of teams in full, with the team of teams it belongs to today. Returned when one team of teams is fetched.
+ */
 export interface TeamOfTeamsDetailsDto {
   /** The team of teams' unique identifier. */
   id: string;
@@ -17087,6 +19785,9 @@ export interface TeamOfTeamsDetailsDto {
   teamOfTeams?: TeamNavigationDto | null;
 }
 
+/**
+ * A team of teams in a list of teams of teams.
+ */
 export interface TeamOfTeamsListDto {
   /** The team of teams' unique identifier. */
   id: string;
@@ -17109,6 +19810,7 @@ export interface TeamOfTeamsListDto {
   type: string;
   /** Whether the team of teams is active. */
   isActive: boolean;
+  /** The team of teams this one belongs to today, or null when it belongs to none. */
   teamOfTeams?: TeamNavigationDto | null;
 }
 
@@ -17174,7 +19876,7 @@ export interface TeamOperatingModelDetailsDto {
   cadenceWeeks?: number | null;
   /**
      * The first day of one of the cadence's periods, which aligns the others; set exactly when
-     * int? TeamOperatingModelDetailsDto.CadenceWeeks is.
+     * `cadenceWeeks` is.
      * @nullable
      */
   cadenceAnchor?: string & { readonly __brand: 'CalendarDate' } | null;
@@ -17282,9 +19984,16 @@ export interface TeamProductReleasesDto {
   versions?: TeamProductVersionDto[] | null;
 }
 
+/**
+ * A Microsoft Teams connection's Microsoft Graph app-registration credentials; the `configuration` of a
+ * Teams connection's details.
+ */
 export interface TeamsConnectionConfigurationDto {
+  /** The Entra ID (Azure AD) tenant identifier. */
   tenantId: string;
+  /** The application (client) identifier for the app registration used to call Microsoft Graph. */
   clientId: string;
+  /** The client secret for the app registration. Returned masked as a fixed-width placeholder. */
   clientSecret: string;
 }
 
@@ -17295,7 +20004,12 @@ export const TeamsConnectionDetailsDtoType = {
   teams: 'teams',
 } as const;
 
+/**
+ * A Microsoft Teams communication connection with its configuration, returned by the get-connection operation
+ * with the `$type` discriminator `teams`.
+ */
 export type TeamsConnectionDetailsDto = Omit<ConnectionDetailsDto & {
+  /** The configuration for the Teams connection. */
   configuration: TeamsConnectionConfigurationDto;
 }, '$type'> & {
   $type: TeamsConnectionDetailsDtoType;
@@ -17308,6 +20022,9 @@ export const TeamsConnectionListDtoType = {
   teams: 'teams',
 } as const;
 
+/**
+ * A Microsoft Teams connection in a connection list, with the `$type` discriminator `teams`.
+ */
 export type TeamsConnectionListDto = Omit<ConnectionListDto, '$type'> & {
   $type: TeamsConnectionListDtoType;
 };
@@ -17316,9 +20033,11 @@ export type TeamsConnectionListDto = Omit<ConnectionListDto, '$type'> & {
  * A sprint counted in its team's sprint metrics, with its own values.
  */
 export interface TeamSprintMetricsSprintDto {
+  /** The sprint's id. */
   id: string;
   /** The sprint's key, an alternate to its id. */
   key: number;
+  /** The sprint's name. */
   name: string;
   /** The first planned day of the sprint. */
   start: string & { readonly __brand: 'CalendarDate' };
@@ -17341,9 +20060,11 @@ export interface TeamSprintMetricsSprintDto {
  * A completed sprint left out of its team's sprint metrics.
  */
 export interface TeamSprintMetricsExcludedSprintDto {
+  /** The sprint's id. */
   id: string;
   /** The sprint's key, an alternate to its id. */
   key: number;
+  /** The sprint's name. */
   name: string;
   /** The first planned day of the sprint. */
   start: string & { readonly __brand: 'CalendarDate' };
@@ -17388,9 +20109,13 @@ export interface TeamSprintMetricsDto {
   excluded: TeamSprintMetricsExcludedSprintDto[];
 }
 
+/**
+ * How many work items a team finishes by the target date at one confidence level.
+ */
 export interface ThroughputPercentileDto {
   /** The share of trials, as a whole percent, that finished at least `workItems` work items. */
   confidence: number;
+  /** The number of work items finished by the target date in at least `confidence` percent of trials. */
   workItems: number;
   /**
      * The backlog item that many items down, first-ranked first: work down to and including it
@@ -17399,8 +20124,13 @@ export interface ThroughputPercentileDto {
   throughWorkItem?: ForecastWorkItemDto | null;
 }
 
+/**
+ * One bar of a throughput forecast's histogram: how many trials finished a given number of work items.
+ */
 export interface ThroughputHistogramBucketDto {
+  /** The number of work items finished by the target date. */
   workItems: number;
+  /** How many trials finished exactly `workItems` work items. */
   trials: number;
 }
 
@@ -17414,9 +20144,11 @@ export interface TeamThroughputForecastDto {
      * finished enough work recently to forecast from.
      */
   outcome: SimpleNavigationDto;
+  /** The team, and the history its throughput was sampled from. */
   team: ForecastTeamDto;
   /** The first simulated day (UTC). */
   forecastStart: string & { readonly __brand: 'CalendarDate' };
+  /** The last simulated day, included: the date the caller asked about, at most 730 days ahead. */
   targetDate: string & { readonly __brand: 'CalendarDate' };
   /** Days of history the team's throughput was sampled from. */
   lookbackDays: number;
@@ -17426,26 +20158,51 @@ export interface TeamThroughputForecastDto {
   days: number;
   /** The team's open backlog work items today. */
   backlogWorkItems: number;
+  /** How many trials were simulated; 0 when no forecast was made. */
   trials: number;
+  /**
+     * How many work items the team finishes at the 50, 70, 85 and 95 percent confidence levels; empty when no
+     * forecast was made.
+     */
   percentiles: ThroughputPercentileDto[];
+  /** How many trials finished each number of work items; empty when no forecast was made. */
   histogram: ThroughputHistogramBucketDto[];
 }
 
+/**
+ * A kind of team: a team, or a team of teams. Returned by the team types lookup.
+ */
 export interface TeamTypeDto {
+  /** The team type's numeric value: 0 for Team, 1 for Team of Teams. */
   id: number;
+  /** The team type's display name. */
   name: string;
-  /** @nullable */
+  /**
+     * What the team type is.
+     * @nullable
+     */
   description?: string | null;
+  /** The position the type is listed in, lowest first. */
   order: number;
 }
 
+/**
+ * A team named in a work distribution report.
+ */
 export interface WorkDistributionTeamReferenceDto {
+  /** The team's id. */
   id: string;
+  /** The team's code. */
   code: string;
+  /** The team's name. */
   name: string;
 }
 
+/**
+ * Totals over all the completed work in a work distribution report.
+ */
 export interface WorkDistributionSummaryDto {
+  /** How many work items the teams in the report completed in the range. */
   itemsCompleted: number;
   /** Completed items from teams that sized in story points on the day each was done. */
   itemsInPointSizedTeams: number;
@@ -17467,6 +20224,9 @@ export interface WorkDistributionSummaryDto {
   noProjectShare: number;
 }
 
+/**
+ * What a work distribution group stands for.
+ */
 export type WorkDistributionGroupKind = typeof WorkDistributionGroupKind[keyof typeof WorkDistributionGroupKind];
 
 
@@ -17476,25 +20236,47 @@ export const WorkDistributionGroupKind = {
   MissingLevel: 'MissingLevel',
 } as const;
 
+/**
+ * A team's contribution to one work distribution group.
+ */
 export interface WorkDistributionContributorDto {
+  /** The team's id. */
   teamId: string;
+  /** The team's code. */
   code: string;
+  /** The team's name. */
   name: string;
+  /** The team's part of the group's total, in the requested measure. */
   value: number;
+  /** How many of the group's completed work items the team did; fractional when theme work is split. */
   items: number;
 }
 
+/**
+ * One group a work distribution report splits completed work into, such as a project or a work type.
+ */
 export interface WorkDistributionGroupDto {
   /** Stable within a response; cells and periods refer to groups by position, not by this. */
   id: string;
+  /**
+     * What the group stands for: Record (a portfolio, program, project, theme or work type), NoProject (work with
+     * no project), or MissingLevel (work on a project that has no program, or no theme).
+     */
   kind: WorkDistributionGroupKind;
   /**
      * The portfolio, program, project or theme's id; null for work types and gap groups.
      * @nullable
      */
   recordId?: string | null;
-  /** @nullable */
+  /**
+     * The portfolio, program, project or theme's key; null for work types and gap groups.
+     * @nullable
+     */
   recordKey?: string | null;
+  /**
+     * The group's display name: the record's or work type's name, or No project, No program or No theme for a gap
+     * group.
+     */
   name: string;
   /** For a program or project group: the portfolio it belongs to. */
   portfolio?: NavigationDto | null;
@@ -17502,9 +20284,16 @@ export interface WorkDistributionGroupDto {
   program?: NavigationDto | null;
   /** Keys of the projects whose work landed in this group, ordered. */
   projectKeys: string[];
+  /** How many distinct programs the projects in `projectKeys` belong to. */
   programCount: number;
+  /**
+     * How many completed work items the group holds. Fractional when theme work is split evenly across a
+     * project's themes.
+     */
   items: number;
+  /** The story points of the group's items from teams that sized in story points, not counting filled-in points. */
   storyPoints: number;
+  /** The story points filled in from team averages for the group's unestimated items. */
   filledStoryPoints: number;
   /** The group's total in the requested measure. */
   value: number;
@@ -17520,6 +20309,7 @@ export interface WorkDistributionGroupDto {
      * @nullable
      */
   noProjectShare?: number | null;
+  /** The team that completed the most of the group's work, by `value`; null when no team in the report did. */
   largestContributor?: WorkDistributionContributorDto | null;
 }
 
@@ -17530,21 +20320,40 @@ export interface WorkDistributionCellDto {
   items: number;
 }
 
+/**
+ * One team in a work distribution report's team hierarchy, with its work split across the groups. A team of
+ * teams' figures include the work of every team beneath it.
+ */
 export interface WorkDistributionTeamRowDto {
+  /** The team's id. */
   teamId: string;
+  /** The team's code. */
   code: string;
+  /** The team's name. */
   name: string;
+  /** Whether the row is a team of teams rather than a team. */
   isTeamOfTeams: boolean;
-  /** @nullable */
+  /**
+     * The `teamId` of the row it sits under; null for the requested team.
+     * @nullable
+     */
   parentId?: string | null;
+  /** The row's depth in the hierarchy: 0 for the requested team, 1 for the teams directly under it, and so on. */
   level: number;
   /** True when the row completed work but the measure counts none of it. */
   excluded: boolean;
-  /** @nullable */
+  /**
+     * Why the measure counts none of the row's work; null unless `excluded`.
+     * @nullable
+     */
   excludedReason?: string | null;
+  /** How many work items the row's team, and any team beneath it, completed in the range. */
   items: number;
+  /** The story points of those items from teams that sized in story points, not counting filled-in points. */
   storyPoints: number;
+  /** The row's total in the requested measure. */
   value: number;
+  /** The row's work in each group, in the order of the report's `groups`. */
   cells: WorkDistributionCellDto[];
   /**
      * Work type dimension only: percent of this row's value with no project.
@@ -17553,14 +20362,23 @@ export interface WorkDistributionTeamRowDto {
   noProjectShare?: number | null;
 }
 
+/**
+ * One period of a work distribution report, with its work split across the groups.
+ */
 export interface WorkDistributionPeriodDto {
+  /** The first day of the period. */
   start: string & { readonly __brand: 'CalendarDate' };
+  /** The last day of the period, included. */
   end: string & { readonly __brand: 'CalendarDate' };
+  /** How many work items were completed in the period. */
   items: number;
+  /** The period's total in the requested measure. */
   value: number;
+  /** The period's total in each group, in the requested measure, in the order of the report's `groups`. */
   values: number[];
   /** Percent of the period's measured total, per group. */
   shares: number[];
+  /** Percent (0 to 100) of the period's measured total with no project. */
   noProjectShare: number;
 }
 
@@ -17569,6 +20387,7 @@ export interface WorkDistributionPeriodDto {
  * For a team of teams it covers every team beneath it, each placed where it sat on the day the work was done.
  */
 export interface TeamWorkDistributionDto {
+  /** The team or team of teams the report is for. */
   team: WorkTeamNavigationDto;
   /** The first day of the range. */
   from: string & { readonly __brand: 'CalendarDate' };
@@ -17579,10 +20398,20 @@ export interface TeamWorkDistributionDto {
      * teams', operating model in effect on `to`, or the system time zone for one that has none.
      */
   timeZone: string;
+  /** Totals over all the completed work in the range. */
   summary: WorkDistributionSummaryDto;
+  /**
+     * The groups the work fell into under the chosen dimension: records first, then the No program or No theme
+     * group, then No project; within each, largest `value` first. A row's `cells` and a period's
+     * `values` and `shares` follow this order by position.
+     */
   groups: WorkDistributionGroupDto[];
   /** The team hierarchy, pre-ordered from the requested team, each placed under its latest parent in the window. */
   teams: WorkDistributionTeamRowDto[];
+  /**
+     * The range split into contiguous periods, in date order: weeks for a range up to 31 days, two weeks up to 184
+     * days, otherwise calendar months. The last period is cut short at `to`.
+     */
   periods: WorkDistributionPeriodDto[];
 }
 
@@ -17591,29 +20420,49 @@ export interface TeamWorkDistributionDto {
  * provider via an active identity on that tenant, with no migration already pending.
  */
 export interface TenantMigrationCandidateDto {
+  /** The user's id. */
   userId: string;
-  /** @nullable */
+  /**
+     * The user's user name; null when none is set.
+     * @nullable
+     */
   userName?: string | null;
-  /** @nullable */
+  /**
+     * The user's email address; null when none is set.
+     * @nullable
+     */
   email?: string | null;
-  /** @nullable */
+  /**
+     * The user's first name; null when none is set.
+     * @nullable
+     */
   firstName?: string | null;
-  /** @nullable */
+  /**
+     * The user's last name; null when none is set.
+     * @nullable
+     */
   lastName?: string | null;
+  /** Whether the user account is active. */
   isActive: boolean;
 }
 
+/**
+ * Azure DevOps credentials to check before saving a connection; both values are required. Nothing is stored.
+ */
 export interface TestAzureDevOpsConnectionRequest {
-  /** Gets the organization. */
+  /** The Azure DevOps organization name. */
   organization: string;
-  /** Gets the personal access token. */
+  /** The personal access token to test against the organization. */
   personalAccessToken: string;
 }
 
+/**
+ * Azure OpenAI settings to check before saving a connection. Nothing is stored.
+ */
 export interface TestAzureOpenAIConnectionRequest {
-  /** Azure OpenAI resource URL. */
+  /** The Azure OpenAI resource URL. */
   baseUrl: string;
-  /** The API key for Azure OpenAI resource. */
+  /** The API key for the Azure OpenAI resource. */
   apiKey: string;
   /** The OpenAI model deployment name to test. */
   deploymentName: string;
@@ -17648,6 +20497,9 @@ export const ThemeCounting = {
  */
 export type TimeAwayReasonDto = CommonEnumDtoOfTimeAwayReason;
 
+/**
+ * A time zone that can be chosen wherever Wayd asks for one. Returned by the time zones endpoint.
+ */
 export interface TimeZoneDto {
   /** The IANA time zone id, e.g. "America/Chicago". */
   id: string;
@@ -17655,15 +20507,27 @@ export interface TimeZoneDto {
   currentOffset: string;
 }
 
+/**
+ * Turns a feature flag on or off.
+ */
 export interface ToggleFeatureFlagRequest {
+  /** The feature flag's id; must match the id in the route. */
   id: number;
+  /** True to turn the flag on, false to turn it off. */
   isEnabled: boolean;
 }
 
+/**
+ * Tokens issued for a local Wayd account by signing in or refreshing.
+ */
 export interface TokenResponse {
+  /** The JWT access token, sent as a bearer token on API requests. */
   token: string;
+  /** Token to send with `token` to obtain new tokens once the access token expires. */
   refreshToken: string;
+  /** When the access token expires, in UTC. */
   tokenExpiresAt: string & { readonly __brand: 'Instant' };
+  /** Whether the user must change a temporary password before using the app. */
   mustChangePassword: boolean;
 }
 
@@ -17692,6 +20556,9 @@ export const UpdateAzureDevOpsConnectionRequestType = {
   'azure-devops': 'azure-devops',
 } as const;
 
+/**
+ * Updates a connection to an external system; `id` must match the id in the route. The JSON type discriminator `$type` names the connection's connector: `azure-devops`, `azure-openai`, `entra`, `workday` or `teams`.
+ */
 export interface UpdateConnectionRequest {
   /** The unique identifier for the connection. */
   id: string;
@@ -17710,6 +20577,9 @@ export interface UpdateConnectionRequest {
   $type: string;
 }
 
+/**
+ * Updates an Azure DevOps connection; send it with the type discriminator `azure-devops`.
+ */
 export type UpdateAzureDevOpsConnectionRequest = Omit<UpdateConnectionRequest & ({
   /**
      * The Azure DevOps Organization name.
@@ -17735,6 +20605,9 @@ export const UpdateAzureOpenAIConnectionRequestType = {
   'azure-openai': 'azure-openai',
 } as const;
 
+/**
+ * Updates an Azure OpenAI connection; send it with the type discriminator `azure-openai`.
+ */
 export type UpdateAzureOpenAIConnectionRequest = Omit<UpdateConnectionRequest & ({
   /**
      * The Azure OpenAI resource URL: absolute HTTPS, with no credentials in it.
@@ -17743,14 +20616,14 @@ export type UpdateAzureOpenAIConnectionRequest = Omit<UpdateConnectionRequest & 
      */
   baseUrl: string;
   /**
-     * The API key for Azure OpenAI resource. Leave blank to keep the stored value, unless the update changes
+     * The API key for the Azure OpenAI resource. Leave blank to keep the stored value, unless the update changes
      * the Base URL's host or port, which needs it entered again.
      * @maxLength 256
      * @nullable
      */
   apiKey?: string | null;
   /**
-     * The OpenAI model deployment name to use for this connection (e.g. "gpt-4o")
+     * The OpenAI model deployment name to use for this connection (e.g. "gpt-4o").
      * @minLength 1
      * @maxLength 128
      */
@@ -17797,76 +20670,79 @@ export interface UpdateDeploymentEnvironmentRequest {
   ringOrder: number;
 }
 
+/**
+ * Replaces an employee's details; every field is overwritten, so an omitted optional value is cleared.
+ */
 export interface UpdateEmployeeRequest {
-  /** Gets or sets the identifier. */
+  /** The id of the employee to update; must match the id in the route. */
   id: string;
   /**
-     * Gets the first name.
+     * The employee's first name. Required; at most 100 characters.
      * @minLength 1
      * @maxLength 100
      */
   firstName: string;
   /**
-     * Gets the middle name.
+     * The employee's middle name, if any; at most 100 characters.
      * @maxLength 100
      * @nullable
      */
   middleName?: string | null;
   /**
-     * Gets the last name.
+     * The employee's last name. Required; at most 100 characters.
      * @minLength 1
      * @maxLength 100
      */
   lastName: string;
   /**
-     * Gets the suffix.
+     * A name suffix such as Jr. or III; at most 50 characters.
      * @maxLength 50
      * @nullable
      */
   suffix?: string | null;
   /**
-     * Gets the employee's personal title.
+     * A personal title such as Dr. or Ms., not the job title; at most 50 characters.
      * @maxLength 50
      * @nullable
      */
   title?: string | null;
   /**
-     * Gets the employee number.
+     * The organization's identifier for the employee. Required; at most 64 characters.
      * @minLength 1
      * @maxLength 64
      */
   employeeNumber: string;
   /**
-     * Gets the hire date.
+     * When the employee was hired, if known.
      * @nullable
      */
   hireDate?: string & { readonly __brand: 'Instant' } | null;
   /**
-     * Gets the email.
+     * The employee's email address. Required; at most 256 characters.
      * @minLength 1
      * @maxLength 256
      */
   email: string;
   /**
-     * Gets the job title.
+     * The employee's job title; at most 256 characters.
      * @maxLength 256
      * @nullable
      */
   jobTitle?: string | null;
   /**
-     * Gets the department.
+     * The department the employee belongs to; at most 256 characters.
      * @maxLength 256
      * @nullable
      */
   department?: string | null;
   /**
-     * Gets the office location.
+     * Where the employee works; at most 256 characters.
      * @maxLength 256
      * @nullable
      */
   officeLocation?: string | null;
   /**
-     * Gets the manager identifier.
+     * The id of the employee's manager, or null for none.
      * @nullable
      */
   managerId?: string | null;
@@ -17891,6 +20767,9 @@ export const UpdateEntraConnectionRequestType = {
   entra: 'entra',
 } as const;
 
+/**
+ * Updates a Microsoft Entra ID connection; send it with the type discriminator `entra`.
+ */
 export type UpdateEntraConnectionRequest = Omit<UpdateConnectionRequest & ({
   /**
      * The Entra ID (Azure AD) tenant identifier.
@@ -17957,7 +20836,11 @@ export interface UpdateEstimationScaleRequest {
   values: EstimationScaleValueRequest[];
 }
 
+/**
+ * Replaces an expenditure category's details; every field is overwritten, so an omitted accounting code is cleared and an omitted flag becomes false. Once the category is Active, `isCapitalizable` and `requiresDepreciation` must be sent unchanged; an Archived category cannot be updated.
+ */
 export interface UpdateExpenditureCategoryRequest {
+  /** The expenditure category's id; must match the id in the route. */
   id: number;
   /**
      * The name of the expenditure category (e.g., "Opex", "Capex", "Hybrid", etc.).
@@ -18031,6 +20914,9 @@ export interface UpdateGeneralSettingsRequest {
   timeZone: string;
 }
 
+/**
+ * Replaces a holiday calendar's name and description; an omitted description is cleared.
+ */
 export interface UpdateHolidayCalendarRequest {
   /** The calendar's id, which must match the route. */
   id: string;
@@ -18064,9 +20950,14 @@ export interface UpdateHomeLayoutRequest {
   mutedTiles?: string[] | null;
 }
 
+/**
+ * Replaces an incident's details; every field is overwritten, so send back any value that should stay.
+ */
 export interface UpdateIncidentDetailsRequest {
+  /** The incident's id; must match the id in the route. */
   id: string;
   /**
+     * A short headline for the incident. Required; at most 256 characters.
      * @minLength 1
      * @maxLength 256
      */
@@ -18089,6 +20980,7 @@ export interface UpdateIncidentDetailsRequest {
      * @nullable
      */
   rootCause?: string | null;
+  /** Id of the incident's severity level, which must belong to the organization's selected severity set. Required. */
   severityLevelId: string;
   /** The employee who reported the incident. */
   reportedByEmployeeId: string;
@@ -18097,29 +20989,46 @@ export interface UpdateIncidentDetailsRequest {
      * @nullable
      */
   commanderEmployeeId?: string | null;
+  /** When the incident was first noticed. Required. */
   noticedAt: string & { readonly __brand: 'Instant' };
-  /** @nullable */
+  /**
+     * When active response began, if it has; not before `noticedAt`. Omitting it clears the value.
+     * @nullable
+     */
   startedAt?: string & { readonly __brand: 'Instant' } | null;
-  /** @nullable */
+  /**
+     * When service was restored, if it has been; not before `startedAt`, or `noticedAt` when response has no start. Omitting it clears the value.
+     * @nullable
+     */
   recoveredAt?: string & { readonly __brand: 'Instant' } | null;
+  /** Ids of the products implicated in the incident, replacing the current set; each must exist. An empty list removes every product. */
   productIds: string[];
   /** Releases this incident points at. One incident may point at several. */
   releaseIds: string[];
 }
 
+/**
+ * Replaces a custom severity set's name, description and full ordered level list. System sets cannot be changed.
+ */
 export interface UpdateIncidentSeveritySetRequest {
+  /** The severity set's id; must match the id in the route. */
   id: string;
   /**
+     * The severity set's name. Required; at most 64 characters.
      * @minLength 1
      * @maxLength 64
      */
   name: string;
   /**
+     * What the severity set is for; at most 512 characters. Omitting it clears the description.
      * @maxLength 512
      * @nullable
      */
   description?: string | null;
-  /** @minItems 1 */
+  /**
+     * The complete level list, most severe first; at least two. Send an existing level's `id` to keep it; an existing level left out is removed unless an incident still uses it.
+     * @minItems 1
+     */
   levels: IncidentSeveritySetLevelRequest[];
 }
 
@@ -18228,7 +21137,7 @@ export interface UpdateIntakeDeskRequest {
  * An intake request's editable fields, overwritten as a whole. Fields that did not change record nothing.
  */
 export interface UpdateIntakeRequestRequest {
-  /** The request's id. */
+  /** The request being changed; must match the route. */
   id: string;
   /**
      * What is being asked for, in a line.
@@ -18294,6 +21203,9 @@ export interface UpdateIntakeRequestTagRequest {
   description?: string | null;
 }
 
+/**
+ * The organization-wide KPI metrics settings to save, replacing the current values.
+ */
 export interface UpdateKpiMetricsSettingsRequest {
   /**
      * How many days after its snapshot day a computed KPI value is recalculated once and made final. From 2 to 90.
@@ -18303,44 +21215,68 @@ export interface UpdateKpiMetricsSettingsRequest {
   settleDays: number;
 }
 
+/**
+ * Replaces an OIDC identity provider's settings; `name` and `providerType` cannot be changed.
+ */
 export interface UpdateOidcProviderRequest {
+  /** The provider's id; must match the id in the route. */
   id: string;
   /**
+     * Label shown for the provider on the sign-in page, such as Acme Okta. Required; at most 100 characters.
      * @minLength 1
      * @maxLength 100
      */
   displayName: string;
   /**
+     * The provider's OIDC issuer URL; discovery reads `/.well-known/openid-configuration` under it. Required; an absolute HTTPS URL of at most 500 characters.
      * @minLength 1
      * @maxLength 500
      */
   authority: string;
   /**
+     * The public OAuth client id the provider issued for this Wayd deployment. Required; at most 200 characters.
      * @minLength 1
      * @maxLength 200
      */
   clientId: string;
   /**
+     * The `aud` claim value a token must carry, exactly as the provider issues it (for Entra v2 tokens usually the client id; for v1 tokens `api://` followed by the client id). Required; at most 500 characters.
      * @minLength 1
      * @maxLength 500
      */
   audience: string;
+  /** OAuth scopes the sign-in page requests from the provider. Not enforced when tokens are validated. */
   scopes: string[];
-  /** @nullable */
+  /**
+     * Entra tenant ids whose sign-ins are accepted. Required, with at least one id, for a Microsoft Entra ID provider; ignored for a generic OIDC provider.
+     * @nullable
+     */
   allowedTenantIds?: string[] | null;
   /**
+     * Tolerance, in seconds, allowed between the provider's clock and Wayd's when checking a token's lifetime; 0 to 600.
      * @minimum 0
      * @maximum 600
      */
   clockSkewSeconds: number;
+  /** Whether users can sign in through the provider. A disabled provider is hidden from the sign-in page and its tokens are refused, but its configuration and linked accounts are kept. */
   isEnabled: boolean;
+  /** Whether a first sign-in by someone with no Wayd account creates one. Required: when true, `requireEmployeeRecord` and `defaultRoleId` must be set; when false, both must be omitted. */
   allowAutoRegistration: boolean;
-  /** @nullable */
+  /**
+     * Whether auto-registration is limited to people who have a matching employee record. Required when `allowAutoRegistration` is true; must be omitted when it is false.
+     * @nullable
+     */
   requireEmployeeRecord?: boolean | null;
-  /** @nullable */
+  /**
+     * Id of the role given to accounts created by auto-registration; it cannot be a built-in role or one that grants a privileged permission. Required when `allowAutoRegistration` is true; must be omitted when it is false.
+     * @nullable
+     */
   defaultRoleId?: string | null;
 }
 
+/**
+ * Changes a personal access token's name and expiration; both are overwritten. Its scope cannot be changed.
+ */
 export interface UpdatePersonalAccessTokenRequest {
   /**
      * The user-friendly name for this token.
@@ -18352,85 +21288,137 @@ export interface UpdatePersonalAccessTokenRequest {
   expiresAt: string & { readonly __brand: 'Instant' };
 }
 
+/**
+ * The full replacement name, description and color for a story map persona.
+ */
 export interface UpdatePersonaRequest {
   /**
+     * The persona's name; required, at most 128 characters.
      * @minLength 1
      * @maxLength 128
      */
   name: string;
   /**
+     * Description of who the persona is, at most 256 characters; null or omitted clears it.
      * @maxLength 256
      * @nullable
      */
   description?: string | null;
   /**
+     * The color the persona's tags are drawn in, as a hex code such as #4096FF; required.
      * @minLength 1
      * @pattern ^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$
      */
   color: string;
 }
 
+/**
+ * The full replacement values for an objective health check that has not yet expired. Every field is set from
+ * the body, so an omitted `note` is cleared.
+ */
 export interface UpdatePlanningIntervalObjectiveHealthCheckRequest {
+  /** The objective's id; required and must match the objective id in the path. */
   planningIntervalObjectiveId: string;
+  /** The health check's id; required and must match the health check id in the path. */
   id: string;
+  /** The objective's health: 1 Healthy, 2 AtRisk, 3 Unhealthy. */
   statusId: number;
+  /** When the check expires; required and must be in the future. */
   expiration: string & { readonly __brand: 'Instant' };
   /**
+     * Note explaining the status, at most 1024 characters; null or omitted clears it.
      * @maxLength 1024
      * @nullable
      */
   note?: string | null;
 }
 
+/**
+ * The full replacement values for a planning interval objective: every field is set from the body, so an
+ * omitted optional field is cleared. While the interval's objectives are locked, `name` and
+ * `isStretch` keep their current values.
+ */
 export interface UpdatePlanningIntervalObjectiveRequest {
+  /** The planning interval's id; must match the interval id in the path. */
   planningIntervalId: string;
+  /** The objective's id; must match the objective id in the path. */
   objectiveId: string;
   /**
+     * The objective itself, the commitment the team makes; required, at most 256 characters.
      * @minLength 1
      * @maxLength 256
      */
   name: string;
   /**
+     * Detail about the objective, at most 1024 characters; null clears it.
      * @maxLength 1024
      * @nullable
      */
   description?: string | null;
+  /**
+     * The objective's status: 1 Not Started, 2 In Progress, 3 Completed, 4 Canceled, 5 Missed. Completed,
+     * Canceled and Missed close the objective.
+     */
   statusId: number;
   /**
+     * Percent complete, 0 to 100.
      * @minimum 0
      * @maximum 100
      */
   progress: number;
-  /** @nullable */
+  /**
+     * Day work on the objective starts, or null to clear it; when `targetDate` is also given, it must be earlier.
+     * @nullable
+     */
   startDate?: string & { readonly __brand: 'CalendarDate' } | null;
-  /** @nullable */
+  /**
+     * Day the objective is due to be met, or null to clear it.
+     * @nullable
+     */
   targetDate?: string & { readonly __brand: 'CalendarDate' } | null;
+  /** Whether the objective is a stretch goal rather than a commitment; omitted means false. */
   isStretch: boolean;
 }
 
+/**
+ * Maps each objective's id to its new sort position, or to null to clear it. Every objective named must
+ * belong to the interval, or nothing changes.
+ */
 export type UpdatePlanningIntervalObjectivesOrderRequestObjectives = {[key: string]: number | null};
 
+/**
+ * New sort positions for some of a planning interval's objectives; objectives not named keep their order.
+ */
 export interface UpdatePlanningIntervalObjectivesOrderRequest {
+  /** The planning interval's id; must match the interval id in the path. */
   planningIntervalId: string;
+  /**
+     * Maps each objective's id to its new sort position, or to null to clear it. Every objective named must
+     * belong to the interval, or nothing changes.
+     */
   objectives: UpdatePlanningIntervalObjectivesOrderRequestObjectives;
 }
 
+/**
+ * New name, description and objectives lock for a planning interval. Its dates and iterations are set
+ * separately.
+ */
 export interface UpdatePlanningIntervalRequest {
-  /** Gets or sets the identifier. */
+  /** The planning interval's id, matching the one in the path. */
   id: string;
   /**
-     * Gets the team name.
+     * The planning interval's name.
      * @minLength 1
      * @maxLength 128
      */
   name: string;
   /**
-     * Gets the team description.
+     * What the planning interval is for.
      * @maxLength 2048
      * @nullable
      */
   description?: string | null;
-  /** Gets or sets the objectives locked. */
+  /** Whether the interval's objectives are locked against changes. */
   objectivesLocked: boolean;
 }
 
@@ -18446,23 +21434,38 @@ export interface UpdatePokerRoundDescriptionRequest {
   description?: string | null;
 }
 
+/**
+ * The new label for a poker round. Refused for a round about a record, which takes its label from the record.
+ */
 export interface UpdatePokerRoundLabelRequest {
   /**
+     * Name for the item being estimated, at most 512 characters; null or omitted clears it.
      * @maxLength 512
      * @nullable
      */
   label?: string | null;
 }
 
+/**
+ * The full replacement name and estimation scale for a poker session that is not completed.
+ */
 export interface UpdatePokerSessionRequest {
   /**
+     * The session's name; required, at most 256 characters.
      * @minLength 1
      * @maxLength 256
      */
   name: string;
+  /**
+     * Id of the estimation scale the session votes on; required. Pass the current id to keep the scale and its
+     * version. It can change only while the session has no rounds, and only to an active scale.
+     */
   estimationScaleId: string;
 }
 
+/**
+ * Replaces a portfolio's name, description and role assignments. Every field is overwritten: each role list replaces that role's current holders, and an omitted or empty list removes them all.
+ */
 export interface UpdatePortfolioRequest {
   /** The unique identifier of the portfolio. */
   id: string;
@@ -18554,6 +21557,9 @@ export interface UpdateProductTagCategoryRequest {
   description?: string | null;
 }
 
+/**
+ * The organization-wide product tag settings to save, replacing the current values.
+ */
 export interface UpdateProductTagSettingsRequest {
   /**
      * Whether anyone who can tag a product may also give it free tags — tags in no category, typed in while
@@ -18580,7 +21586,7 @@ export interface UpdateProductTypeRequest {
      * @nullable
      */
   description?: string | null;
-  /** Whether releases can be cut against nodes of this type. */
+  /** Whether versions can be planned and cut against products of this type. */
   isReleasable: boolean;
   /**
      * Display position when presenting the catalog. Presentation only.
@@ -18618,6 +21624,9 @@ export interface UpdateProfileRequest {
   phoneNumber?: string | null;
 }
 
+/**
+ * Replaces a program's name, description, dates, role assignments and strategic themes. Every field is overwritten: each role list replaces that role's current holders, and an omitted or empty list removes them all. A program cannot be moved to another portfolio here.
+ */
 export interface UpdateProgramRequest {
   /** The unique identifier of the program. */
   id: string;
@@ -18706,16 +21715,25 @@ export interface UpdateProjectDeliverableRequest {
   expectedRevision?: number | null;
 }
 
+/**
+ * Corrects what an unexpired health check reported; every field is overwritten. To report a new assessment, log a new check instead.
+ */
 export interface UpdateProjectHealthCheckRequest {
+  /** The project's assessed health: Healthy, AtRisk or Unhealthy. */
   status: HealthStatus;
+  /** When the check expires and stops being the project's current health; an instant that must be in the future. */
   expiration: string & { readonly __brand: 'Instant' };
   /**
+     * What the assessment is based on; at most 1024 characters. Omitting it clears the note.
      * @maxLength 1024
      * @nullable
      */
   note?: string | null;
 }
 
+/**
+ * Replaces a proposed project lifecycle's name and description; Active and Archived lifecycles cannot be changed.
+ */
 export interface UpdateProjectLifecycleRequest {
   /**
      * The name of the project lifecycle.
@@ -18731,6 +21749,9 @@ export interface UpdateProjectLifecycleRequest {
   description: string;
 }
 
+/**
+ * Replaces a project's details, role assignments and strategic themes; the key, program and lifecycle are changed separately. Every field is overwritten: each role list replaces that role's current holders, and an omitted or empty list removes them all.
+ */
 export interface UpdateProjectRequest {
   /** The unique identifier of the project. */
   id: string;
@@ -18805,26 +21826,44 @@ export interface UpdateProjectRequest {
   strategicThemeIds?: string[] | null;
 }
 
+/**
+ * Replaces a project stage's description, status, planned dates, progress and assignees; every field is overwritten. The stage's name comes from its lifecycle and cannot be changed.
+ */
 export interface UpdateProjectStageRequest {
   /**
+     * What the stage covers in this project. Required; at most 1024 characters.
      * @minLength 1
      * @maxLength 1024
      */
   description: string;
+  /** The stage's status, as a task status id: 1 Not Started, 2 In Progress, 3 Completed, 4 Canceled. */
   status: number;
-  /** @nullable */
+  /**
+     * The stage's planned first day, as a calendar date (yyyy-MM-dd). Set together with `plannedEnd` or leave both null; the range must cover the stage's dated top-level tasks.
+     * @nullable
+     */
   plannedStart?: string & { readonly __brand: 'CalendarDate' } | null;
-  /** @nullable */
+  /**
+     * The stage's planned last day, as a calendar date (yyyy-MM-dd), on or after `plannedStart`. Set together with `plannedStart` or leave both null.
+     * @nullable
+     */
   plannedEnd?: string & { readonly __brand: 'CalendarDate' } | null;
   /**
+     * The stage's percent complete, from 0 to 100.
      * @minimum 0
      * @maximum 100
      */
   progress: number;
-  /** @nullable */
+  /**
+     * Employee ids of the stage's assignees, replacing the current ones; an omitted or empty list removes every assignee, and only an explicit null leaves them unchanged.
+     * @nullable
+     */
   assigneeIds?: string[] | null;
 }
 
+/**
+ * Moves a task, with its subtasks, to another parent stage or task, or reorders it among its siblings; nothing else about the task changes. `taskId` must match the task id in the route.
+ */
 export interface UpdateProjectTaskPlacementRequest {
   /** The ID of the task. */
   taskId: string;
@@ -18834,13 +21873,16 @@ export interface UpdateProjectTaskPlacementRequest {
      */
   parentId: string;
   /**
-     * The new order/position of the task within its parent.
+     * The task's 1-based position among its parent's children, or null to place it last.
      * @exclusiveMinimum 0
      * @nullable
      */
   order?: number | null;
 }
 
+/**
+ * Replaces a project task's details. Every field is overwritten except `assigneeIds` and `deliverableIds`, which are left as they are when null; for a partial change, use the JSON Patch endpoint.
+ */
 export interface UpdateProjectTaskRequest {
   /** The ID of the task. */
   id: string;
@@ -18856,9 +21898,9 @@ export interface UpdateProjectTaskRequest {
      * @nullable
      */
   description?: string | null;
-  /** The current status of the task. */
+  /** The task's status: 1 Not Started, 2 In Progress, 3 Completed, 4 Canceled. A milestone cannot be In Progress. */
   statusId: number;
-  /** The priority level of the task. */
+  /** The task's priority: 1 Low, 2 Medium, 3 High. */
   priorityId: number;
   /**
      * The assignees of the project task, by employee id, replacing its assignees. Null leaves them as they are; an
@@ -18867,7 +21909,7 @@ export interface UpdateProjectTaskRequest {
      */
   assigneeIds?: string[] | null;
   /**
-     * The progress of the task (optional). Ranges from 0.0 to 100.0. Milestones can not update progress directly.
+     * The task's percent complete, 0 to 100 (optional). A milestone takes its progress from its status instead.
      * @nullable
      */
   progress?: number | null;
@@ -18938,28 +21980,47 @@ export interface UpdateReleaseRequest {
   sequence?: number | null;
 }
 
+/**
+ * The full replacement values for a risk: every field is set from the body, so an omitted description,
+ * assignee, follow-up date or response is cleared.
+ */
 export interface UpdateRiskRequest {
+  /** The risk's id; must match the id in the path. */
   riskId: string;
+  /** Id of the risk's current owning team; a risk cannot be moved to another team. */
   teamId: string;
   /**
+     * A short statement of the risk; required, at most 256 characters.
      * @minLength 1
      * @maxLength 256
      */
   summary: string;
   /**
+     * Detail about the risk, at most 1024 characters; null clears it.
      * @maxLength 1024
      * @nullable
      */
   description?: string | null;
+  /** 1 Open or 2 Closed. Closing stamps the closed date and reopening clears it. */
   statusId: number;
+  /** The ROAM category: 1 Resolved, 2 Owned, 3 Accepted, 4 Mitigated. */
   categoryId: number;
+  /** How much harm the risk would do if it happened: 1 Low, 2 Medium, 3 High. */
   impactId: number;
+  /** How likely the risk is to happen: 1 Low, 2 Medium, 3 High. */
   likelihoodId: number;
-  /** @nullable */
+  /**
+     * Id of the employee the risk is assigned to; null clears it.
+     * @nullable
+     */
   assigneeId?: string | null;
-  /** @nullable */
+  /**
+     * Day the risk is next to be reviewed; null clears it.
+     * @nullable
+     */
   followUpDate?: string & { readonly __brand: 'CalendarDate' } | null;
   /**
+     * What is being done about the risk, at most 1024 characters; null clears it.
      * @maxLength 1024
      * @nullable
      */
@@ -18973,6 +22034,9 @@ export const UpdateRoadmapActivityDatesRequestType = {
   activity: 'activity',
 } as const;
 
+/**
+ * New dates for a roadmap item. The `$type` discriminator picks the kind: activity, milestone or timebox.
+ */
 export interface UpdateRoadmapItemDatesRequest {
   /** The Roadmap Id the Roadmap Item belongs to. */
   roadmapId: string;
@@ -18981,21 +22045,36 @@ export interface UpdateRoadmapItemDatesRequest {
   $type: string;
 }
 
+/**
+ * New start and end dates for a roadmap activity. Sent with `$type` activity.
+ */
 export type UpdateRoadmapActivityDatesRequest = Omit<UpdateRoadmapItemDatesRequest & {
-  /** The Roadmap Item start date. */
+  /** The Activity start date. */
   start: string & { readonly __brand: 'CalendarDate' };
-  /** The Roadmap Item end date. */
+  /** The Activity end date. */
   end: string & { readonly __brand: 'CalendarDate' };
 }, '$type'> & {
   $type: UpdateRoadmapActivityDatesRequestType;
 };
 
+/**
+ * Where a roadmap activity sits: its parent activity and its position among that parent's child activities.
+ * A different parent moves the activity there; the same parent reorders it.
+ */
 export interface UpdateRoadmapActivityPlacementRequest {
+  /** The roadmap's id; must match the roadmap id in the path. */
   roadmapId: string;
-  /** @nullable */
+  /**
+     * Id of the activity to place this one under, or null for the top level.
+     * @nullable
+     */
   parentId?: string | null;
+  /** The activity's id; must match the item id in the path. Activities only. */
   itemId: string;
-  /** @exclusiveMinimum 0 */
+  /**
+     * The activity's 1-based position among its siblings under `parentId`; greater than 0.
+     * @exclusiveMinimum 0
+     */
   order: number;
 }
 
@@ -19006,6 +22085,10 @@ export const UpdateRoadmapActivityRequestType = {
   activity: 'activity',
 } as const;
 
+/**
+ * The full replacement values for a roadmap item. The `$type` discriminator picks the kind: activity,
+ * milestone or timebox.
+ */
 export interface UpdateRoadmapItemRequest {
   /** The Roadmap Id the Roadmap Item belongs to. */
   roadmapId: string;
@@ -19024,27 +22107,33 @@ export interface UpdateRoadmapItemRequest {
      */
   description?: string | null;
   /**
-     * The parent Roadmap Item Id. This is used to connect Roadmap Items together.
+     * The id of the Roadmap Item this one sits under, or null for a root item.
      * @nullable
      */
   parentId?: string | null;
   /**
-     * The color of the Roadmap Item. This is used to display the Roadmap Item in the UI.
+     * The color the Roadmap Item is drawn in.
      * @nullable
      */
   color?: string | null;
   $type: string;
 }
 
+/**
+ * The full replacement values for a roadmap activity. Sent with `$type` activity.
+ */
 export type UpdateRoadmapActivityRequest = Omit<UpdateRoadmapItemRequest & {
-  /** The Roadmap Item start date. */
+  /** The Activity start date. */
   start: string & { readonly __brand: 'CalendarDate' };
-  /** The Roadmap Item end date. */
+  /** The Activity end date. */
   end: string & { readonly __brand: 'CalendarDate' };
 }, '$type'> & {
   $type: UpdateRoadmapActivityRequestType;
 };
 
+/**
+ * One color in a roadmap's legend, with the caption saying what it represents.
+ */
 export interface UpsertRoadmapColorRequest {
   /** The color, as a hex code (e.g. "#4096FF"). */
   color: string;
@@ -19056,6 +22145,9 @@ export interface UpsertRoadmapColorRequest {
   isDefault: boolean;
 }
 
+/**
+ * The complete color legend for a roadmap; it replaces the current colors.
+ */
 export interface UpdateRoadmapColorsRequest {
   /** The unique identifier of the Roadmap. */
   roadmapId: string;
@@ -19070,6 +22162,9 @@ export const UpdateRoadmapMilestoneDatesRequestType = {
   milestone: 'milestone',
 } as const;
 
+/**
+ * A new date for a roadmap milestone. Sent with `$type` milestone.
+ */
 export type UpdateRoadmapMilestoneDatesRequest = Omit<UpdateRoadmapItemDatesRequest & {
   /** The Milestone date. */
   date: string & { readonly __brand: 'CalendarDate' };
@@ -19084,6 +22179,9 @@ export const UpdateRoadmapMilestoneRequestType = {
   milestone: 'milestone',
 } as const;
 
+/**
+ * The full replacement values for a roadmap milestone. Sent with `$type` milestone.
+ */
 export type UpdateRoadmapMilestoneRequest = Omit<UpdateRoadmapItemRequest & {
   /** The Milestone date. */
   date: string & { readonly __brand: 'CalendarDate' };
@@ -19091,6 +22189,9 @@ export type UpdateRoadmapMilestoneRequest = Omit<UpdateRoadmapItemRequest & {
   $type: UpdateRoadmapMilestoneRequestType;
 };
 
+/**
+ * The full replacement details for a roadmap: name, description, dates, owners and visibility.
+ */
 export interface UpdateRoadmapRequest {
   /** The unique identifier of the Roadmap. */
   id: string;
@@ -19115,7 +22216,10 @@ export interface UpdateRoadmapRequest {
      * @minItems 1
      */
   ownerIds: string[];
-  /** The visibility id for the Roadmap. If the Roadmap is public, all users can see the Roadmap. Otherwise, only its owners and Roadmaps administrators can see it. */
+  /**
+     * The Roadmap's visibility: 1 Public, which all users can see, or 2 Private, which only its owners and Roadmaps
+     * administrators can see.
+     */
   visibilityId: number;
 }
 
@@ -19126,10 +22230,13 @@ export const UpdateRoadmapTimeboxDatesRequestType = {
   timebox: 'timebox',
 } as const;
 
+/**
+ * New start and end dates for a roadmap timebox. Sent with `$type` timebox.
+ */
 export type UpdateRoadmapTimeboxDatesRequest = Omit<UpdateRoadmapItemDatesRequest & {
-  /** The Roadmap Item start date. */
+  /** The Timebox start date. */
   start: string & { readonly __brand: 'CalendarDate' };
-  /** The Roadmap Item end date. */
+  /** The Timebox end date. */
   end: string & { readonly __brand: 'CalendarDate' };
 }, '$type'> & {
   $type: UpdateRoadmapTimeboxDatesRequestType;
@@ -19142,24 +22249,37 @@ export const UpdateRoadmapTimeboxRequestType = {
   timebox: 'timebox',
 } as const;
 
+/**
+ * The full replacement values for a roadmap timebox. Sent with `$type` timebox.
+ */
 export type UpdateRoadmapTimeboxRequest = Omit<UpdateRoadmapItemRequest & {
-  /** The Roadmap Item start date. */
+  /** The Timebox start date. */
   start: string & { readonly __brand: 'CalendarDate' };
-  /** The Roadmap Item end date. */
+  /** The Timebox end date. */
   end: string & { readonly __brand: 'CalendarDate' };
 }, '$type'> & {
   $type: UpdateRoadmapTimeboxRequestType;
 };
 
+/**
+ * Replaces the set of permissions a role grants. The Admin role's permissions cannot be changed, and the change is refused if no active user would then hold every permission.
+ */
 export interface UpdateRolePermissionsRequest {
-  /** @minLength 1 */
+  /**
+     * The role's id; must match the id in the route.
+     * @minLength 1
+     */
   roleId: string;
+  /** Every permission the role should grant, by name (such as `Permissions.Projects.Update`); permissions left out are removed, and an unknown name is refused. Required; may be empty. */
   permissions: string[];
 }
 
+/**
+ * The organization-wide scheduling settings to save; a value marked as optional keeps its saved value when omitted.
+ */
 export interface UpdateSchedulingSettingsRequest {
   /**
-     * Days after a sprint's planned start that its commitment is taken when the team does not start it.
+     * Days after a sprint's planned start that its commitment is taken when the team does not start it. From 0 to 14.
      * @minimum 0
      * @maximum 14
      */
@@ -19184,6 +22304,9 @@ export interface UpdateSchedulingSettingsRequest {
   workingDayHours?: number | null;
 }
 
+/**
+ * Replaces a proposed scoring model's name and description; active and archived models cannot be changed.
+ */
 export interface UpdateScoringModelRequest {
   /**
      * The name of the scoring model.
@@ -19199,6 +22322,9 @@ export interface UpdateScoringModelRequest {
   description: string;
 }
 
+/**
+ * The organization-wide sprint metrics settings to save, replacing the current values.
+ */
 export interface UpdateSprintMetricsSettingsRequest {
   /**
      * How many of a team's most recent completed standard sprints its velocity, predictability and say/do
@@ -19209,6 +22335,9 @@ export interface UpdateSprintMetricsSettingsRequest {
   sprintWindow: number;
 }
 
+/**
+ * Replaces a status workflow's name and description; system, synced and archived workflows cannot be changed.
+ */
 export interface UpdateStatusWorkflowRequest {
   /**
      * The name of the status workflow.
@@ -19224,20 +22353,29 @@ export interface UpdateStatusWorkflowRequest {
   description?: string | null;
 }
 
+/**
+ * A story map's new name and description. Refused for an archived map.
+ */
 export interface UpdateStoryMapRequest {
   /**
+     * The story map's name; required, at most 128 characters.
      * @minLength 1
      * @maxLength 128
      */
   name: string;
   /**
+     * Description of what the map covers, at most 2048 characters; null or omitted clears it.
      * @maxLength 2048
      * @nullable
      */
   description?: string | null;
 }
 
+/**
+ * Replaces a strategic initiative's name, description, dates, sponsors and owners; status, portfolio, KPIs and linked projects are changed separately. An omitted or empty role list removes everyone in that role; only an explicit null leaves it unchanged.
+ */
 export interface UpdateStrategicInitiativeRequest {
+  /** The strategic initiative's id; must match the id in the route. */
   id: string;
   /**
      * The name of the strategic initiative.
@@ -19267,6 +22405,9 @@ export interface UpdateStrategicInitiativeRequest {
   ownerIds?: string[] | null;
 }
 
+/**
+ * Replaces a strategic theme's name and description; `id` must match the id in the route.
+ */
 export interface UpdateStrategicThemeRequest {
   /** The unique identifier of the strategic theme. */
   id: string;
@@ -19284,11 +22425,14 @@ export interface UpdateStrategicThemeRequest {
   description: string;
 }
 
+/**
+ * Replaces a strategy's name, description, status and dates; `id` must match the id in the route.
+ */
 export interface UpdateStrategyRequest {
   /** The unique identifier of the strategy. */
   id: string;
   /**
-     * The concise statement describing the strategy and its purpose or focus area.
+     * The strategy's name, stating its purpose or focus area.
      * @minLength 1
      * @maxLength 1024
      */
@@ -19301,31 +22445,40 @@ export interface UpdateStrategyRequest {
   /** The current status id of the strategy. */
   statusId: number;
   /**
-     * The start date of when the strategy became active.
+     * The day the strategy became active. Without it, `end` is ignored.
      * @nullable
      */
   start?: string & { readonly __brand: 'CalendarDate' } | null;
   /**
-     * The end date of when the strategy became archived.
+     * The day the strategy was archived.
      * @nullable
      */
   end?: string & { readonly __brand: 'CalendarDate' } | null;
 }
 
+/**
+ * The full replacement title and description for a story map task.
+ */
 export interface UpdateTaskRequest {
   /**
+     * The task's title; required, at most 128 characters.
      * @minLength 1
      * @maxLength 128
      */
   title: string;
   /**
+     * The task's description, at most 2048 characters; null or omitted clears it.
      * @maxLength 2048
      * @nullable
      */
   description?: string | null;
 }
 
+/**
+ * Replaces a member's roles on a team or team of teams.
+ */
 export interface UpdateTeamMemberRequest {
+  /** Ids of every team member role the member should hold; roles left out are removed. At least one: to take the member off the team, remove them instead. */
   roleIds: string[];
 }
 
@@ -19346,14 +22499,26 @@ export interface UpdateTeamMemberRoleRequest {
   countsTowardDeliveryCapacity?: boolean | null;
 }
 
+/**
+ * Changes the dates of a team's, or a team of teams', membership in its parent. Both dates are overwritten; the parent cannot be changed.
+ */
 export interface UpdateTeamMembershipRequest {
+  /** Id of the child team or team of teams; must match the id in the route. */
   teamId: string;
+  /** Id of the membership to change; must match the membership id in the route. */
   teamMembershipId: string;
+  /** New first day of the membership, as a calendar date (yyyy-MM-dd). Required. */
   start: string & { readonly __brand: 'CalendarDate' };
-  /** @nullable */
+  /**
+     * New last day of the membership, as a calendar date (yyyy-MM-dd), on or after `start`. Omitting it makes the membership open-ended, so send the current end to keep it.
+     * @nullable
+     */
   end?: string & { readonly __brand: 'CalendarDate' } | null;
 }
 
+/**
+ * Corrects the time zone of one of a team of teams' operating models for every date it covers, without changing its dates.
+ */
 export interface UpdateTeamOfTeamsOperatingModelRequest {
   /**
      * The IANA id of the time zone the team of teams' own rollups count days in.
@@ -19362,28 +22527,35 @@ export interface UpdateTeamOfTeamsOperatingModelRequest {
   timeZone: string;
 }
 
+/**
+ * Replaces a team of teams' name, code and description; an omitted description is cleared.
+ */
 export interface UpdateTeamOfTeamsRequest {
+  /** The team of teams' id; must match the id in the route. */
   id: string;
   /**
-     * Gets the team name.
+     * The name of the team of teams. Required; at most 128 characters.
      * @minLength 1
      * @maxLength 128
      */
   name: string;
   /**
-     * Gets the code.
+     * The short code of the team of teams: 2-10 uppercase letters and digits.
      * @minLength 2
      * @maxLength 10
      */
   code: string;
   /**
-     * Gets the team description.
+     * What the team of teams does; at most 1024 characters.
      * @maxLength 1024
      * @nullable
      */
   description?: string | null;
 }
 
+/**
+ * Corrects one of a team's operating models for its whole period without changing its dates. A whole-record overwrite: an omitted `holidayCalendarId` reverts to the system default and omitted cadence fields remove the cadence; only an omitted `workingDays` keeps the model's own.
+ */
 export interface UpdateTeamOperatingModelRequest {
   /** The methodology the team uses (e.g., Scrum, Kanban). */
   methodology: Methodology;
@@ -19395,7 +22567,7 @@ export interface UpdateTeamOperatingModelRequest {
      */
   timeZone: string;
   /**
-     * Days after a sprint's planned start that its commitment is taken when the team does not start it.
+     * Days after a sprint's planned start that its commitment is taken when the team does not start it; 0 to 14.
      * @minimum 0
      * @maximum 14
      */
@@ -19418,28 +22590,32 @@ export interface UpdateTeamOperatingModelRequest {
   cadenceWeeks?: number | null;
   /**
      * The first day of one of the cadence's periods, which aligns the others. Required with
-     * int? UpdateTeamOperatingModelRequest.CadenceWeeks, and omitted without it.
+     * `cadenceWeeks`, and omitted without it.
      * @nullable
      */
   cadenceAnchor?: string & { readonly __brand: 'CalendarDate' } | null;
 }
 
+/**
+ * Replaces a team's name, code and description; an omitted description is cleared.
+ */
 export interface UpdateTeamRequest {
+  /** The team's id; must match the id in the route. */
   id: string;
   /**
-     * Gets the team name.
+     * The team's name. Required; at most 128 characters.
      * @minLength 1
      * @maxLength 128
      */
   name: string;
   /**
-     * Gets the code.
+     * The team's short code: 2-10 uppercase letters and digits.
      * @minLength 2
      * @maxLength 10
      */
   code: string;
   /**
-     * Gets the team description.
+     * What the team does; at most 1024 characters.
      * @maxLength 1024
      * @nullable
      */
@@ -19453,13 +22629,18 @@ export const UpdateTeamsConnectionRequestType = {
   teams: 'teams',
 } as const;
 
+/**
+ * Updates a Microsoft Teams connection; send it with the type discriminator `teams`.
+ */
 export type UpdateTeamsConnectionRequest = Omit<UpdateConnectionRequest & ({
   /**
+     * The Microsoft Entra tenant id of the organization's Microsoft Teams. Required; changing it requires `clientSecret` to be entered again.
      * @minLength 1
      * @maxLength 64
      */
   tenantId: string;
   /**
+     * The application (client) id of the Entra app registration used to call Microsoft Graph. Required; changing it requires `clientSecret` to be entered again.
      * @minLength 1
      * @maxLength 64
      */
@@ -19475,14 +22656,27 @@ export type UpdateTeamsConnectionRequest = Omit<UpdateConnectionRequest & ({
   $type: UpdateTeamsConnectionRequestType;
 };
 
+/**
+ * Replaces a user's name, contact details and employee link; every field is overwritten.
+ */
 export interface UpdateUserRequest {
+  /** The user's id; must match the id in the route. */
   id: string;
+  /** The user's first name. Required; at most 100 characters. */
   firstName: string;
+  /** The user's last name. Required; at most 100 characters. */
   lastName: string;
+  /** The user's email address, unique across users. Required. */
   email: string;
-  /** @nullable */
+  /**
+     * The user's phone number, unique across users when given. Omitting it clears the number.
+     * @nullable
+     */
   phoneNumber?: string | null;
-  /** @nullable */
+  /**
+     * Id of the employee record linked to the user; an employee can be linked to only one user. Null unlinks the user, who then loses what comes through the employee, such as project roles and team membership.
+     * @nullable
+     */
   employeeId?: string | null;
 }
 
@@ -19517,6 +22711,9 @@ export interface UpdateVersionRequest {
   sequence?: number | null;
 }
 
+/**
+ * Replaces a vision's statement; an archived vision cannot be updated, and `id` must match the id in the route.
+ */
 export interface UpdateVisionRequest {
   /** The unique identifier of the vision. */
   id: string;
@@ -19535,6 +22732,9 @@ export const UpdateWorkdayConnectionRequestType = {
   workday: 'workday',
 } as const;
 
+/**
+ * Updates a Workday connection; send it with the type discriminator `workday`.
+ */
 export type UpdateWorkdayConnectionRequest = Omit<UpdateConnectionRequest & ({
   /**
      * The WSDL URL from Workday's "View API Clients" screen.
@@ -19610,8 +22810,11 @@ export interface UpdateWorkflowSchemeRequest {
   description?: string | null;
 }
 
+/**
+ * Sets or clears the project of a Portfolio-tier work item; work items of other tiers are refused.
+ */
 export interface UpdateWorkItemProjectRequest {
-  /** The work item's UUID; must match `workItemId` in the route. */
+  /** The work item's UUID; must match the `workItemId` route value. */
   workItemId: string;
   /**
      * The project to assign, or null to clear the work item's own project so it inherits its parent's.
@@ -19620,7 +22823,11 @@ export interface UpdateWorkItemProjectRequest {
   projectId?: string | null;
 }
 
+/**
+ * Renames a work type level of any tier or changes its description; its tier and order do not change. An omitted description is cleared.
+ */
 export interface UpdateWorkTypeLevelRequest {
+  /** The work type level's id; must match the id in the route. */
   id: number;
   /**
      * The work type level's new name, unique among levels.
@@ -19636,13 +22843,24 @@ export interface UpdateWorkTypeLevelRequest {
   description?: string | null;
 }
 
+/**
+ * Maps each Portfolio-tier level's id to its new position, 1 being the top, such as `{ "12": 1, "14": 2 }`. Levels left out keep their position; the request is refused if two Portfolio levels would end up at the same position.
+ */
 export type UpdateWorkTypeLevelsOrderRequestLevels = {[key: string]: number};
 
+/**
+ * Sets new positions for Portfolio-tier work type levels.
+ */
 export interface UpdateWorkTypeLevelsOrderRequest {
+  /** Maps each Portfolio-tier level's id to its new position, 1 being the top, such as `{ "12": 1, "14": 2 }`. Levels left out keep their position; the request is refused if two Portfolio levels would end up at the same position. */
   levels: UpdateWorkTypeLevelsOrderRequestLevels;
 }
 
+/**
+ * Changes a work type's description and level; moving it to a level of another tier changes where its work items appear. Its name cannot change, and an omitted description is cleared.
+ */
 export interface UpdateWorkTypeRequest {
+  /** The work type's id; must match the id in the route. */
   id: number;
   /**
      * The description of the work type.
@@ -19657,21 +22875,49 @@ export interface UpdateWorkTypeRequest {
   levelId: number;
 }
 
+/**
+ * A user account's details: profile, sign-in provider, staged migrations, linked employee and roles. Returned by the
+ * user endpoints.
+ */
 export interface UserDetailsDto {
+  /** The user's id. */
   id: string;
-  /** @nullable */
+  /**
+     * The user's user name, used to sign in to a local account.
+     * @nullable
+     */
   userName?: string | null;
-  /** @nullable */
+  /**
+     * The user's first name.
+     * @nullable
+     */
   firstName?: string | null;
-  /** @nullable */
+  /**
+     * The user's last name.
+     * @nullable
+     */
   lastName?: string | null;
-  /** @nullable */
+  /**
+     * The user's email address.
+     * @nullable
+     */
   email?: string | null;
+  /** Whether the account is active; an inactive user cannot sign in. */
   isActive: boolean;
-  /** @nullable */
+  /**
+     * When the account's lockout ends; null or a past instant when the account is not locked out.
+     * @nullable
+     */
   lockoutEnd?: string & { readonly __brand: 'Instant' } | null;
-  /** @nullable */
+  /**
+     * The user's phone number; null when none is recorded.
+     * @nullable
+     */
   phoneNumber?: string | null;
+  /**
+     * How the user signs in: Wayd for a local account, otherwise the name of the identity provider they sign in
+     * through.
+     */
   loginProvider: string;
   /**
      * The Entra tenant the user's next sign-in is staged to move them to, or their first sign-in is staged from.
@@ -19710,52 +22956,116 @@ export interface UserDetailsDto {
      * Entra user who has not yet signed in.
      */
   hasActiveIdentity: boolean;
-  /** @nullable */
+  /**
+     * When the user was last seen making a request, recorded at most every 30 minutes; null if never seen.
+     * @nullable
+     */
   lastActivityAt?: string & { readonly __brand: 'Instant' } | null;
+  /** The employee record linked to the user; null when none is linked. */
   employee?: NavigationDto | null;
+  /** The roles assigned to the user. */
   roles: RoleListDto[];
 }
 
+/**
+ * A sign-in identity linked to a user: the external account, by provider, tenant and subject, that signs in as this
+ * user. A user has at most one active identity.
+ */
 export interface UserIdentityDto {
+  /** The identity's id. */
   id: string;
+  /** The login provider of the identity: Wayd for a local account, otherwise the identity provider's name. */
   provider: string;
-  /** @nullable */
+  /**
+     * The provider tenant the identity belongs to, such as an Entra tenant id; null when the provider has no tenants.
+     * @nullable
+     */
   providerTenantId?: string | null;
+  /** The subject (sub claim) that identifies the account at the provider. */
   providerSubject: string;
+  /** Whether this is the identity the user currently signs in with; unlinked identities stay as history. */
   isActive: boolean;
+  /** When the identity was linked to the user. */
   linkedAt: string & { readonly __brand: 'Instant' };
-  /** @nullable */
+  /**
+     * When the identity was unlinked; null while it is active.
+     * @nullable
+     */
   unlinkedAt?: string & { readonly __brand: 'Instant' } | null;
-  /** @nullable */
+  /**
+     * Why the identity was unlinked: TenantMigration, AdminRevoked, UserUnlinked or ProviderRelinked. Null while it is
+     * active.
+     * @nullable
+     */
   unlinkReason?: string | null;
 }
 
+/**
+ * What the signed-in user may do through this request, returned by the profile permissions endpoint.
+ */
 export interface UserPermissionsResponse {
+  /** The permission names the request can use, such as `Permissions.Projects.Update`: the user's permissions, narrowed by the scope of the token the request was made with. */
   permissions: string[];
-  /** @nullable */
+  /**
+     * Id of the employee linked to the user, or null when the user has no linked employee.
+     * @nullable
+     */
   employeeId?: string | null;
 }
 
+/**
+ * Guided tours keyed by tour key, true for a tour the user has completed. A tour not listed counts as not
+ * completed.
+ */
 export type UserPreferencesDtoTours = {[key: string]: boolean};
 
+/**
+ * A user's theme customization.
+ */
 export interface UserThemeConfigDto {
-  /** @nullable */
+  /**
+     * Primary brand color, as a CSS color such as #1677ff; null to use the default.
+     * @nullable
+     */
   colorPrimary?: string | null;
+  /** Whether to use the compact layout, with tighter spacing and smaller components. */
   useCompactAlgorithm: boolean;
 }
 
+/**
+ * The signed-in user's UI preferences. Returned by and sent to the preferences endpoints; an update replaces both
+ * values.
+ */
 export interface UserPreferencesDto {
+  /**
+     * Guided tours keyed by tour key, true for a tour the user has completed. A tour not listed counts as not
+     * completed.
+     */
   tours: UserPreferencesDtoTours;
+  /** The user's theme customization; null to use the default theme. */
   themeConfig?: UserThemeConfigDto | null;
 }
 
+/**
+ * A role and whether it is assigned to a given user. Returned when listing a user's roles.
+ */
 export interface UserRoleDto {
-  /** @nullable */
+  /**
+     * The role's id.
+     * @nullable
+     */
   roleId?: string | null;
-  /** @nullable */
+  /**
+     * The role's name.
+     * @nullable
+     */
   roleName?: string | null;
-  /** @nullable */
+  /**
+     * What the role is for; null when none is given.
+     * @nullable
+     */
   description?: string | null;
+  /** Whether the role is assigned to the user. */
   enabled: boolean;
 }
 
@@ -19819,33 +23129,56 @@ export interface VerifyTeamsConnectionRequest {
  * A version of one product.
  */
 export interface VersionDto {
+  /** The version's id. */
   id: string;
+  /** The version's auto-generated numeric key, an alternate to `id`. */
   key: number;
   /** The product this version is for. */
   product: NavigationDto;
   /** The version as the organization writes it. Free text, never parsed. */
   number: string;
-  /** @nullable */
+  /**
+     * An optional human name for the version, where a team gives one.
+     * @nullable
+     */
   name?: string | null;
-  /** @nullable */
+  /**
+     * Engineering notes on what changed in this version, written for an engineering reader rather than customers. Null when none.
+     * @nullable
+     */
   notes?: string | null;
   /**
      * A manual ordering override, used only where chronology misleads.
      * @nullable
      */
   sequence?: number | null;
-  /** @nullable */
+  /**
+     * The calendar date (YYYY-MM-DD) the version is expected to ship. Null when not planned.
+     * @nullable
+     */
   targetDate?: string & { readonly __brand: 'CalendarDate' } | null;
-  /** @nullable */
+  /**
+     * When scope was frozen: the build or tag that cut the version. Null until cut; a version can be released without being cut.
+     * @nullable
+     */
   cutAt?: string & { readonly __brand: 'Instant' } | null;
-  /** @nullable */
+  /**
+     * When the version actually shipped. Null until released.
+     * @nullable
+     */
   releasedAt?: string & { readonly __brand: 'Instant' } | null;
   /** The version's current status: the organization's name for it, its category and its well-known alias. */
   status: StatusNavigationDto;
 }
 
+/**
+ * A visibility option for a record: 1 Public, visible to all users, or 2 Private, visible only to specific users.
+ */
 export type VisibilityDto = CommonEnumDto;
 
+/**
+ * An organization's vision: the statement of where it is headed, with its lifecycle state and when it was in force. Returned by the vision list and single-vision reads.
+ */
 export interface VisionDto {
   /** The unique identifier of the vision. */
   id: string;
@@ -19867,6 +23200,9 @@ export interface VisionDto {
   end?: string & { readonly __brand: 'Instant' } | null;
 }
 
+/**
+ * A lifecycle state a vision can be in: Proposed, Active or Archived. Returned by the vision states lookup.
+ */
 export type VisionStateDto = CommonEnumDtoOfVisionState;
 
 /**
@@ -19937,6 +23273,10 @@ export interface WorkdayOrgExclusionDto {
   displayName?: string | null;
 }
 
+/**
+ * A Workday connection's settings for syncing workers as employees, with the result of its most recent init
+ * probe; the `configuration` of a Workday connection's details.
+ */
 export interface WorkdayConnectionConfigurationDto {
   /**
      * The Workday Web Services WSDL URL entered for the connection. The service host, tenant alias,
@@ -20019,6 +23359,10 @@ export const WorkdayConnectionDetailsDtoType = {
   workday: 'workday',
 } as const;
 
+/**
+ * A Workday connection with its configuration, returned by the get-connection operation with the `$type`
+ * discriminator `workday`.
+ */
 export type WorkdayConnectionDetailsDto = Omit<ConnectionDetailsDto & {
   /** The configuration for the Workday connection. */
   configuration: WorkdayConnectionConfigurationDto;
@@ -20033,6 +23377,9 @@ export const WorkdayConnectionListDtoType = {
   workday: 'workday',
 } as const;
 
+/**
+ * A Workday connection in a connection list, with the `$type` discriminator `workday`.
+ */
 export type WorkdayConnectionListDto = Omit<ConnectionListDto, '$type'> & {
   $type: WorkdayConnectionListDtoType;
 };
@@ -20061,8 +23408,11 @@ export const WorkDistributionMeasure = {
  * A well-known meaning a status of one owner type can carry.
  */
 export interface WorkflowAliasDto {
+  /** The alias's numeric value, as statuses carry it in `alias`. */
   value: number;
+  /** The alias's name, such as Released. */
   name: string;
+  /** Whether a workflow must have a status carrying this alias before it can be published. */
   isRequired: boolean;
   /** The only category a status carrying this alias may belong to. */
   category: StatusCategory;
@@ -20072,14 +23422,16 @@ export interface WorkflowAliasDto {
  * Which workflow a scope's records currently use.
  */
 export interface WorkflowAssignmentDto {
+  /** The assignment's id. */
   id: string;
+  /** The kind of record the assignment applies to. */
   owner: WorkflowOwnerNavigationDto;
   /**
-     * Null for the organization-wide default, which is the only scope in use today.
+     * The scope this assignment covers; null for the organization-wide default.
      * @nullable
      */
   scopeId?: string | null;
-  /** The workflow this scope's records use. */
+  /** The workflow this scope's records follow by default: its scheme's default workflow. */
   workflow: NavigationDto;
 }
 
@@ -20087,7 +23439,9 @@ export interface WorkflowAssignmentDto {
  * An owner type and the vocabulary its workflows are built from.
  */
 export interface WorkflowOwnerTypeDto {
+  /** The owner type's registered key, such as product.product. */
   key: string;
+  /** The owner type's display name. */
   displayName: string;
   /** Every alias this owner type recognises. */
   aliases: WorkflowAliasDto[];
@@ -20140,8 +23494,11 @@ export interface WorkflowSchemeChangePreviewDto {
  * A workflow a scheme names, named enough to show.
  */
 export interface WorkflowSchemeWorkflowDto {
+  /** The workflow's id. */
   id: string;
+  /** The workflow's numeric key. */
   key: number;
+  /** The workflow's name. */
   name: string;
 }
 
@@ -20149,7 +23506,9 @@ export interface WorkflowSchemeWorkflowDto {
  * One record type's workflow under a scheme.
  */
 export interface WorkflowSchemeEntryDto {
+  /** The record type the entry routes. */
   recordType: RecordTypeNavigationDto;
+  /** The workflow records of that type follow under the scheme. */
   workflow: WorkflowSchemeWorkflowDto;
 }
 
@@ -20157,11 +23516,18 @@ export interface WorkflowSchemeEntryDto {
  * A workflow scheme with its entries.
  */
 export interface WorkflowSchemeDetailsDto {
+  /** The scheme's id. */
   id: string;
+  /** The scheme's numeric key, unique across schemes. */
   key: number;
+  /** The scheme's name. */
   name: string;
-  /** @nullable */
+  /**
+     * What the scheme is for; null when none is given.
+     * @nullable
+     */
   description?: string | null;
+  /** The kind of record the scheme routes to workflows. */
   owner: WorkflowOwnerNavigationDto;
   /** Whether administrators keep it, or a sync keeps it from its source. */
   ownership: WorkflowOwnership;
@@ -20182,11 +23548,18 @@ export interface WorkflowSchemeDetailsDto {
  * A workflow scheme, as listed.
  */
 export interface WorkflowSchemeListDto {
+  /** The scheme's id. */
   id: string;
+  /** The scheme's numeric key, unique across schemes. */
   key: number;
+  /** The scheme's name. */
   name: string;
-  /** @nullable */
+  /**
+     * What the scheme is for; null when none is given.
+     * @nullable
+     */
   description?: string | null;
+  /** The kind of record the scheme routes to workflows. */
   owner: WorkflowOwnerNavigationDto;
   /** Whether administrators keep it, or a sync keeps it from its source. */
   ownership: WorkflowOwnership;
@@ -20198,27 +23571,54 @@ export interface WorkflowSchemeListDto {
   assignedScopeCount: number;
 }
 
+/**
+ * An open requirement-level work item in a team's backlog, ranked within it; returned by the team backlog operation.
+ */
 export interface WorkItemBacklogItemDto {
+  /** The work item's id. */
   id: string;
+  /** The work item's key: its workspace key and number, such as `ABC-123`. */
   key: string;
+  /** The work item's title. */
   title: string;
+  /** The workspace the work item belongs to. */
   workspace: WorkspaceNavigationDto;
+  /** The name of the work item's type, such as User Story or Bug. */
   type: string;
+  /** The name of the work item's status in its workflow, such as New or In Progress. */
   status: string;
+  /** The category the status falls in: Proposed, Active, Done or Removed. */
   statusCategory: SimpleNavigationDto;
+  /** The work item's parent in the work item hierarchy; null when it has none. */
   parent?: WorkItemNavigationDto | null;
+  /** The team the work item is assigned to; null when it has none. */
   team?: WorkTeamNavigationDto | null;
+  /** The sprint the work item is in; null when it is in no sprint. */
   sprint?: WorkIterationNavigationDto | null;
+  /** The employee the work item is assigned to; null when it is unassigned or the assignee is not a known employee. */
   assignedTo?: EmployeeNavigationDto | null;
+  /** When the work item was created in its source system. */
   created: string & { readonly __brand: 'Instant' };
+  /** The work item's 1-based position in the backlog, ordered by `stackRank`, then creation. */
   rank: number;
-  /** @nullable */
+  /**
+     * Not filled by any current operation; always null.
+     * @nullable
+     */
   parentRank?: number | null;
+  /**
+     * The project the work item counts toward: its own project, or else the one it inherits from its parent; null when
+     * neither is set.
+     */
   project?: WorkProjectNavigationDto | null;
   /** The link to the work item in the outside system it came from, when its workspace has one. */
   sourceLink?: SourceLinkDto | null;
+  /** The item's stack rank from its source system, which orders its backlog. */
   stackRank: number;
-  /** @nullable */
+  /**
+     * The story points estimate, the relative size a team sets in sprint planning; null when unestimated.
+     * @nullable
+     */
   storyPoints?: number | null;
   /**
      * The level-of-effort estimate, Scrum's backlog item estimate; null when unestimated.
@@ -20230,38 +23630,82 @@ export interface WorkItemBacklogItemDto {
      * @nullable
      */
   size?: number | null;
+  /** The work item's tags; empty when it has none. */
   tags: string[];
 }
 
+/**
+ * A work item with its full details; returned by the get-work-item operation.
+ */
 export interface WorkItemDetailsDto {
+  /** The work item's id. */
   id: string;
+  /** The work item's key: its workspace key and number, such as `ABC-123`. */
   key: string;
-  /** @nullable */
+  /**
+     * The work item's id in its source system, such as the Azure DevOps work item id; null for a work item that did
+     * not come from one.
+     * @nullable
+     */
   externalId?: number | null;
+  /** The work item's title. */
   title: string;
+  /** The workspace the work item belongs to. */
   workspace: WorkspaceNavigationDto;
+  /** The work item's type. */
   type: WorkTypeNavigationDto;
+  /** The name of the work item's status in its workflow, such as New or In Progress. */
   status: string;
+  /** The category the status falls in: Proposed, Active, Done or Removed. */
   statusCategory: SimpleNavigationDto;
-  /** @nullable */
+  /**
+     * The work item's priority from its source system, where a lower number is more urgent; null when not set.
+     * @nullable
+     */
   priority?: number | null;
+  /** The work item's parent in the work item hierarchy; null when it has none. */
   parent?: WorkItemNavigationDto | null;
+  /** The team the work item is assigned to; null when it has none. */
   team?: WorkTeamNavigationDto | null;
+  /** The sprint the work item is in; null when it is in no sprint. */
   sprint?: WorkIterationNavigationDto | null;
+  /** The employee the work item is assigned to; null when it is unassigned or the assignee is not a known employee. */
   assignedTo?: EmployeeNavigationDto | null;
+  /** When the work item was created in its source system. */
   created: string & { readonly __brand: 'Instant' };
+  /** The employee who created the work item; null when unknown or not a known employee. */
   createdBy?: EmployeeNavigationDto | null;
+  /** When the work item was last changed in its source system. */
   lastModified: string & { readonly __brand: 'Instant' };
+  /** The employee who last changed the work item; null when unknown or not a known employee. */
   lastModifiedBy?: EmployeeNavigationDto | null;
-  /** @nullable */
+  /**
+     * When work on the item started, as it first entered an Active status; the done time when it skipped Active; null
+     * when it has not started.
+     * @nullable
+     */
   activatedTimestamp?: string & { readonly __brand: 'Instant' } | null;
-  /** @nullable */
+  /**
+     * When the work item was finished, as it entered a Done or Removed status; null while it is open.
+     * @nullable
+     */
   doneTimestamp?: string & { readonly __brand: 'Instant' } | null;
+  /**
+     * The project the work item counts toward: its own project, or else the one it inherits from its parent; null when
+     * neither is set.
+     */
   project?: WorkProjectNavigationDto | null;
+  /**
+     * Where `project` comes from: WorkItem when set on the work item itself, Parent when inherited from its
+     * parent, None when it has no project.
+     */
   projectSource: string;
   /** The link to the work item in the outside system it came from, when its workspace has one. */
   sourceLink?: SourceLinkDto | null;
-  /** @nullable */
+  /**
+     * The story points estimate, the relative size a team sets in sprint planning; null when unestimated.
+     * @nullable
+     */
   storyPoints?: number | null;
   /**
      * The level-of-effort estimate, often set on features and epics for longer-term planning; null when unestimated.
@@ -20273,6 +23717,7 @@ export interface WorkItemDetailsDto {
      * @nullable
      */
   size?: number | null;
+  /** The work item's tags; empty when it has none. */
   tags: string[];
 }
 
@@ -20291,34 +23736,79 @@ export interface WorkItemIntakeRequestDto {
   note?: string | null;
 }
 
+/**
+ * Where a work item's project comes from: the project set on it and the one it inherits from its parent.
+ */
 export interface WorkItemProjectInfoDto {
+  /** The work item's id. */
   id: string;
+  /** The work item's key: its workspace key and number, such as `ABC-123`. */
   key: string;
+  /** Whether the work item has a parent in the work item hierarchy. */
   hasParent: boolean;
+  /**
+     * The project set on the work item itself; null when none is, and the work item inherits `parentProject` if
+     * it has one.
+     */
   project?: WorkProjectNavigationDto | null;
+  /** The project the work item inherits from its parent; null when the parent has none. */
   parentProject?: WorkProjectNavigationDto | null;
+  /**
+     * Where the work item's effective project comes from: WorkItem when set on the work item itself, Parent when
+     * inherited from its parent, None when it has no project.
+     */
   projectSource: string;
 }
 
+/**
+ * A work process: the set of work types, statuses and workflows a workspace uses; returned by the get-work-process
+ * operation.
+ */
 export interface WorkProcessDto {
+  /** The work process's id. */
   id: string;
+  /** The work process's numeric key, an alternate to its `id`. */
   key: number;
+  /** The work process's name. */
   name: string;
-  /** @nullable */
+  /**
+     * The work process's description; null when it has none.
+     * @nullable
+     */
   description?: string | null;
+  /**
+     * Who can change the work process: Owned (Wayd users), Managed (written by a sync from an external system; users
+     * cannot change it) or System (built into Wayd).
+     */
   ownership: SimpleNavigationDto;
+  /** Whether the work process is active. */
   isActive: boolean;
 }
 
+/**
+ * A work process in the work process list.
+ */
 export interface WorkProcessListDto {
+  /** The work process's id. */
   id: string;
+  /** The work process's numeric key, an alternate to its `id`. */
   key: number;
+  /** The work process's name. */
   name: string;
+  /**
+     * Who can change the work process: Owned (Wayd users), Managed (written by a sync from an external system; users
+     * cannot change it) or System (built into Wayd).
+     */
   ownership: SimpleNavigationDto;
+  /** Whether the work process is active. */
   isActive: boolean;
 }
 
+/**
+ * A work type, such as User Story or Bug, and the level of the work type hierarchy it sits at.
+ */
 export interface WorkTypeDto {
+  /** The work type's id. */
   id: number;
   /** The name of the work type. */
   name: string;
@@ -20384,40 +23874,86 @@ export interface WorkProcessSchemeDto {
   workflow?: WorkProcessSchemeWorkflowDto | null;
 }
 
+/**
+ * A workspace: a container of work items that follows one work process; returned by the get-workspace operation.
+ */
 export interface WorkspaceDto {
+  /** The workspace's id. */
   id: string;
+  /** The workspace's key, the short uppercase code that prefixes its work item keys. */
   key: string;
+  /** The workspace's name. */
   name: string;
-  /** @nullable */
+  /**
+     * The workspace's description; null when it has none.
+     * @nullable
+     */
   description?: string | null;
+  /**
+     * Who can change the workspace: Owned (Wayd users), Managed (written by a sync from an external system; users
+     * cannot change it) or System (built into Wayd).
+     */
   ownership: SimpleNavigationDto;
+  /** The work process the workspace follows; its `id` is the work process's numeric key. */
   workProcess: SimpleNavigationDto;
-  /** @nullable */
+  /**
+     * The workspace's id in the external system that syncs it, such as the Azure DevOps project id; null for a
+     * workspace that is not synced.
+     * @nullable
+     */
   externalId?: string | null;
   /** The link to the workspace in the outside system it came from, when it has one. */
   sourceLink?: SourceLinkDto | null;
+  /** Whether the workspace is active. */
   isActive: boolean;
 }
 
+/**
+ * A workspace in the workspace list.
+ */
 export interface WorkspaceListDto {
+  /** The workspace's id. */
   id: string;
+  /** The workspace's key, the short uppercase code that prefixes its work item keys. */
   key: string;
+  /** The workspace's name. */
   name: string;
-  /** @nullable */
+  /**
+     * The workspace's description; null when it has none.
+     * @nullable
+     */
   description?: string | null;
+  /**
+     * Who can change the workspace: Owned (Wayd users), Managed (written by a sync from an external system; users
+     * cannot change it) or System (built into Wayd).
+     */
   ownership: SimpleNavigationDto;
+  /** Whether the workspace is active. */
   isActive: boolean;
 }
 
+/**
+ * A status category every workflow status falls in: Proposed, Active, Done or Removed.
+ */
 export interface WorkStatusCategoryListDto {
+  /** The status category's numeric code. */
   id: number;
+  /** The status category's name. */
   name: string;
-  /** @nullable */
+  /**
+     * What a status in the category means; null when it has no description.
+     * @nullable
+     */
   description?: string | null;
+  /** The category's position in the work lifecycle; categories sort by it in ascending order. */
   order: number;
 }
 
+/**
+ * A level of the work type hierarchy, such as Epics or Stories, within a tier.
+ */
 export interface WorkTypeLevelDto {
+  /** The work type level's id. */
   id: number;
   /** The name of the work type level. */
   name: string;
@@ -20442,11 +23978,20 @@ export const WorkTypeTier = {
   Other: 'Other',
 } as const;
 
+/**
+ * A tier of the work type hierarchy that work type levels belong to: Portfolio, Requirement, Task or Other.
+ */
 export interface WorkTypeTierDto {
+  /** The tier's numeric code. */
   id: number;
+  /** The tier's name. */
   name: string;
-  /** @nullable */
+  /**
+     * What work in the tier is; null when it has no description.
+     * @nullable
+     */
   description?: string | null;
+  /** The tier's position in the hierarchy; tiers sort by it in ascending order. */
   order: number;
 }
 

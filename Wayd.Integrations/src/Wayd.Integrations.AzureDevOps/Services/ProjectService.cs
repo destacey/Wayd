@@ -22,14 +22,10 @@ internal sealed class ProjectService(HttpClient httpClient, string organizationU
     private readonly int _teamSettingsMaxConcurrency = 4;
 
     /// <summary>
-    /// Retrieves a list of projects from Azure DevOps in batches.
+    /// Every project in the organization, read in batches of 100.
     /// </summary>
-    /// <remarks>This method fetches projects in batches to handle large datasets efficiently. It continues
-    /// retrieving batches until all projects are fetched or an error occurs. If an error occurs during the retrieval
-    /// process, the method logs the error and returns a failure result.</remarks>
-    /// <param name="cancellationToken">A token to monitor for cancellation requests. The operation will terminate early if the token is canceled.</param>
-    /// <returns>A <see cref="Result{T}"/> containing a list of <see cref="ProjectDto"/> objects if the operation is successful;
-    /// otherwise, a failure result with an error message.</returns>
+    /// <param name="cancellationToken">Cancels the requests.</param>
+    /// <returns>The projects, or a failure carrying the error text of the first failed batch.</returns>
     public async Task<Result<List<ProjectDto>>> GetProjects(CancellationToken cancellationToken)
     {
         List<ProjectDto> projects = [];
@@ -59,15 +55,11 @@ internal sealed class ProjectService(HttpClient httpClient, string organizationU
     }
 
     /// <summary>
-    /// Retrieves the details of a project, including its properties, from Azure DevOps.
+    /// A project's details and properties from Azure DevOps.
     /// </summary>
-    /// <remarks>This method fetches the project details and its associated properties from Azure DevOps. If
-    /// the project or its properties cannot be retrieved due to an error or if they do not exist, the method logs the
-    /// error and returns a failure result.</remarks>
-    /// <param name="projectIdOrName">The unique identifier or name of the project to retrieve.</param>
-    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
-    /// <returns>A <see cref="Result{T}"/> containing the project details as a <see cref="ProjectDetailsDto"/> if successful;
-    /// otherwise, a failure result with an error message.</returns>
+    /// <param name="projectIdOrName">The project's id or name.</param>
+    /// <param name="cancellationToken">Cancels the requests.</param>
+    /// <returns>The project, or a failure when either request fails or returns nothing.</returns>
     public async Task<Result<ProjectDetailsDto>> GetProject(string projectIdOrName, CancellationToken cancellationToken)
     {
         var projectResponse = await _projectClient.GetProject(projectIdOrName, cancellationToken).ConfigureAwait(false);
@@ -104,11 +96,10 @@ internal sealed class ProjectService(HttpClient httpClient, string organizationU
     }
 
     /// <summary>
-    /// Retrieves the teams for the specified project IDs from Azure DevOps.
+    /// The teams of each of <paramref name="projectIds"/>, with each team's backlog iteration from its settings. Fails
+    /// when no ids are given, a team request fails, or a project has no teams; a team whose settings
+    /// cannot be read is left out.
     /// </summary>
-    /// <param name="projectIds"></param>
-    /// <param name="cancellationToken"></param>
-    /// <returns></returns>
     public async Task<Result<List<IExternalTeam>>> GetTeams(Guid[] projectIds, CancellationToken cancellationToken)
     {
         List<IExternalTeam> teams = [];
@@ -149,12 +140,9 @@ internal sealed class ProjectService(HttpClient httpClient, string organizationU
                 return Result.Failure<List<IExternalTeam>>($"Error getting teams for project {id} from Azure DevOps"); // each project should have at least one team
             }
 
-            // Fetch team settings (backlog iteration → boardId) with bounded concurrency. The calls
-            // are independent I/O-bound lookups, so the parallelism costs no thread-pool capacity
-            // while awaiting; the small degree keeps the burst polite to both Azure DevOps
-            // throttling and the API host serving interactive traffic. Results land in a slot per
-            // team to keep the output order deterministic; a failed settings lookup skips just
-            // that team, matching the previous sequential behavior.
+            // Team settings (backlog iteration → boardId) are fetched with bounded concurrency. Results
+            // land in a slot per team to keep the output order deterministic; a failed settings lookup
+            // skips just that team.
             var teamSlots = new IExternalTeam?[projectTeams.Count];
             var parallelOptions = new ParallelOptions
             {
@@ -194,16 +182,11 @@ internal sealed class ProjectService(HttpClient httpClient, string organizationU
     }
 
     /// <summary>
-    /// Retrieves the area paths for a specified project from Azure DevOps.
+    /// The project's area paths, flattened.
     /// </summary>
-    /// <remarks>This method retrieves the hierarchical area paths for the specified project by querying Azure
-    /// DevOps. If the operation is unsuccessful, the result will contain an error message. If no area paths are found,
-    /// the result will indicate failure with an appropriate message.</remarks>
-    /// <param name="projectName">The name of the project for which to retrieve area paths. Cannot be null or empty.</param>
-    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
-    /// <returns>A <see cref="Task{TResult}"/> representing the asynchronous operation. The result contains a <see
-    /// cref="Result{T}"/> object that holds a list of <see cref="ClassificationNodeResponse"/> representing the area
-    /// paths if successful, or an error message if the operation fails.</returns>
+    /// <param name="projectName">The Azure DevOps project name.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The area nodes, or a failure when the request fails or returns no tree.</returns>
     public async Task<Result<List<ClassificationNodeResponse>>> GetAreaPaths(string projectName, CancellationToken cancellationToken)
     {
         var response = await _projectClient.GetAreaPaths(projectName, cancellationToken).ConfigureAwait(false);
@@ -227,18 +210,13 @@ internal sealed class ProjectService(HttpClient httpClient, string organizationU
     }
 
     /// <summary>
-    /// Retrieves a list of iterations for the specified project, optionally mapping iterations to team settings.
+    /// The project's iterations, flattened. With <paramref name="teamSettings"/>, each iteration is assigned
+    /// the team whose backlog iteration it is or sits under.
     /// </summary>
-    /// <remarks>This method retrieves iteration paths from Azure DevOps for the specified project. If team
-    /// settings are provided, the method maps iterations to the corresponding teams. The method logs errors and
-    /// warnings for unsuccessful operations or when no iterations are found.</remarks>
-    /// <param name="projectName">The name of the project for which to retrieve iterations. Cannot be null or empty.</param>
-    /// <param name="teamSettings">An optional dictionary mapping team IDs to their corresponding iteration IDs. If provided, the method will
-    /// associate iterations with the specified teams.</param>
-    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
-    /// <returns>A <see cref="Task{TResult}"/> representing the asynchronous operation. The result contains a <see
-    /// cref="Result{T}"/> object that holds a list of <see cref="IterationDto"/> instances if successful, or an error
-    /// message if the operation fails.</returns>
+    /// <param name="projectName">The Azure DevOps project name.</param>
+    /// <param name="teamSettings">Backlog iteration id by team id; a team with no backlog iteration is skipped.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The iterations, or a failure when the request fails or returns no tree.</returns>
     public async Task<Result<List<IterationDto>>> GetIterations(string projectName, Dictionary<Guid, Guid?>? teamSettings, CancellationToken cancellationToken)
     {
         var response = await _projectClient.GetIterationPaths(projectName, cancellationToken).ConfigureAwait(false);
@@ -264,12 +242,11 @@ internal sealed class ProjectService(HttpClient httpClient, string organizationU
     }
 
     /// <summary>
-    /// Performs a single-pass traversal of the iteration hierarchy to flatten it and assign team IDs.
-    /// This optimized approach eliminates the need for intermediate DTO conversions and multiple tree traversals.
+    /// Flattens the iteration tree in one pass, giving each iteration its mapped team or, failing that, its
+    /// parent's.
     /// </summary>
-    /// <param name="root">The root iteration node from Azure DevOps</param>
-    /// <param name="iterationTeamMapping">Mapping of iteration IDs to team IDs</param>
-    /// <returns>Flattened list of iterations with team IDs assigned</returns>
+    /// <param name="root">The root iteration node from Azure DevOps.</param>
+    /// <param name="iterationTeamMapping">Team id by iteration id.</param>
     private static IEnumerable<IterationDto> FlattenAndSetTeamIds(
         IterationNodeResponse root,
         Dictionary<Guid, Guid> iterationTeamMapping)
@@ -281,15 +258,13 @@ internal sealed class ProjectService(HttpClient httpClient, string organizationU
         {
             var (current, parentTeamId) = stack.Pop();
 
-            // Determine team ID: use mapped value if exists, otherwise inherit from parent
+            // An iteration without its own team mapping inherits its parent's team.
             var teamId = iterationTeamMapping.TryGetValue(current.Identifier, out var mappedTeamId)
                 ? mappedTeamId
                 : parentTeamId;
 
-            // Yield flattened result immediately - no intermediate allocations
             yield return IterationDto.FromIterationNodeResponse(current, teamId);
 
-            // Push children onto stack with inherited team ID
             if (current.Children is not null)
             {
                 foreach (var child in current.Children)
@@ -324,7 +299,6 @@ internal sealed class ProjectService(HttpClient httpClient, string organizationU
         return iterationTeamMapping;
     }
 
-    // Cached logger delegate to avoid per-call allocations/boxing
     private static readonly Action<ILogger, Guid, Guid, Exception?> _iterationAlreadyMapped =
         LoggerMessage.Define<Guid, Guid>(LogLevel.Warning, AppEventId.Integrations_AzureDevOps_ProjectService_DuplicateIterationTeamMapping.ToEventId(),
             "Iteration {IterationId} is already mapped to team {TeamId}.");

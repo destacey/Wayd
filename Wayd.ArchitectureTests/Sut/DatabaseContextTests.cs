@@ -6,35 +6,13 @@ using NetArchTest.Rules;
 namespace Wayd.ArchitectureTests.Sut;
 
 /// <summary>
-/// Tests to enforce proper Database Context abstraction and usage patterns.
-/// These tests ensure that DbContext is only used where appropriate and that
-/// Domain and Application layers work with abstractions (interfaces) rather than
-/// concrete implementations.
+/// Keeps the concrete DbContext in Infrastructure and the layers inside it on abstractions.
 ///
-/// Database Context Rules Enforced:
-///
-/// Domain Layer:
-/// - Must NOT reference DbContext or any EF Core types
-/// - Must NOT reference IDbContext or any persistence interfaces
-/// - Should be completely persistence-ignorant
-///
-/// Application Layer:
-/// - Must NOT reference concrete DbContext implementations
-/// - Should ONLY use IDbContext or other persistence abstractions/interfaces
-/// - Can reference Entity Framework Core types only for LINQ queries (IQueryable)
-///
-/// Infrastructure Layer:
-/// - This is the ONLY layer that should have concrete DbContext implementations
-/// - DbContext classes should be in the Infrastructure layer
-/// - Entity configurations should be in the Infrastructure layer
-///
-/// Integration Layer:
-/// - Should NOT reference DbContext directly
-/// - Should use IDbContext abstractions if database access is needed
-///
-/// Common Layer:
-/// - Common.Domain must NOT reference DbContext or EF Core
-/// - Common.Application can define IDbContext interface but not implement it
+/// - Domain (Common.Domain included): persistence-ignorant; no EF Core, no DbContext, not even an interface
+/// - Application: the <c>IXxxDbContext</c> interfaces only, never <c>WaydDbContext</c> or a DbContext class
+/// - Integrations: never <c>WaydDbContext</c>
+/// - Infrastructure: the only home of concrete DbContexts and entity configurations
+/// - Common.Application: defines <c>IWaydDbContext</c> but implements no DbContext
 /// </summary>
 public class DatabaseContextTests
 {
@@ -82,7 +60,7 @@ public class DatabaseContextTests
         // Arrange
         var domainAssemblies = AssemblyHelper.GetDomainAssemblies();
 
-        // Act - Domain should not even know about persistence abstractions
+        // Act
         var types = Types.InAssemblies(domainAssemblies)
             .GetTypes()
             .Where(t => t.GetProperties().Any(p => p.PropertyType.Name.Contains("DbContext")) ||
@@ -106,7 +84,7 @@ public class DatabaseContextTests
         // Arrange
         var applicationAssemblies = AssemblyHelper.GetApplicationAssemblies();
 
-        // Act - Application should not reference WaydDbContext or other concrete implementations
+        // Act
         var result = Types.InAssemblies(applicationAssemblies)
             .ShouldNot()
             .HaveDependencyOn("Wayd.Infrastructure.Persistence.Context.WaydDbContext")
@@ -124,7 +102,7 @@ public class DatabaseContextTests
         // Arrange
         var applicationAssemblies = AssemblyHelper.GetApplicationAssemblies();
 
-        // Act - Look for types that might be DbContext implementations in Application layer
+        // Act
         var dbContextTypes = Types.InAssemblies(applicationAssemblies)
             .That()
             .HaveNameEndingWith("DbContext")
@@ -149,7 +127,7 @@ public class DatabaseContextTests
         // Arrange
         var applicationAssemblies = AssemblyHelper.GetApplicationAssemblies();
 
-        // Act - This test verifies that IWaydDbContext interface is available and used
+        // Act
         var typesUsingDbContext = Types.InAssemblies(applicationAssemblies)
             .GetTypes()
             .Where(t => t.GetConstructors().Any(c =>
@@ -157,8 +135,7 @@ public class DatabaseContextTests
                     p.ParameterType.Name == "IWaydDbContext")))
             .ToList();
 
-        // Assert - This is informational, just ensuring the pattern exists
-        // We're not asserting a specific count, just that the interface can be used
+        // Assert - Informational only: the list is never null, so this cannot fail
         typesUsingDbContext.Should().NotBeNull();
     }
 
@@ -169,10 +146,10 @@ public class DatabaseContextTests
     [Fact]
     public void InfrastructureLayer_ShouldContainDbContextImplementation()
     {
-        // Arrange - Force assembly load using typeof
+        // Arrange - typeof forces the assembly to load
         var assembly = typeof(WaydDbContext).Assembly;
 
-        // Act - Look for WaydDbContext in Infrastructure
+        // Act
         var dbContextTypes = Types.InAssembly(assembly)
             .That()
             .HaveNameEndingWith("DbContext")
@@ -192,17 +169,17 @@ public class DatabaseContextTests
     [Fact]
     public void DbContextImplementation_ShouldBeInInfrastructureLayer()
     {
-        // Arrange - Check all assemblies for DbContext implementations
+        // Arrange
         var allAssemblies = AppDomain.CurrentDomain.GetAssemblies()
             .Where(a => a.FullName != null &&
                         a.FullName.StartsWith("Wayd.") &&
                         !a.FullName.Contains("Test"))
             .ToArray();
 
-        // Act - Find DbContext classes not in Infrastructure
+        // Act
         var dbContextTypesOutsideInfra = Types.InAssemblies(allAssemblies)
             .That()
-            .Inherit(typeof(object)) // This is a workaround - we want all classes
+            .Inherit(typeof(object)) // Matches every class; starts the predicate chain
             .And()
             .HaveNameEndingWith("DbContext")
             .And()
@@ -223,14 +200,14 @@ public class DatabaseContextTests
     [Fact]
     public void EntityConfigurations_ShouldBeInInfrastructureLayer()
     {
-        // Arrange - Check all assemblies for IEntityTypeConfiguration implementations
+        // Arrange
         var allAssemblies = AppDomain.CurrentDomain.GetAssemblies()
             .Where(a => a.FullName != null &&
                         a.FullName.StartsWith("Wayd.") &&
                         !a.FullName.Contains("Test"))
             .ToArray();
 
-        // Act - Find entity configurations not in Infrastructure
+        // Act
         var entityConfigsOutsideInfra = Types.InAssemblies(allAssemblies)
             .That()
             .DoNotResideInNamespace("Wayd.Infrastructure")
@@ -262,11 +239,10 @@ public class DatabaseContextTests
 
         if (integrationAssemblies.Length == 0)
         {
-            // No integration assemblies to test
             return;
         }
 
-        // Act - Integration layer should not reference WaydDbContext
+        // Act
         var result = Types.InAssemblies(integrationAssemblies)
             .ShouldNot()
             .HaveDependencyOn("Wayd.Infrastructure.Persistence.Context.WaydDbContext")
@@ -285,7 +261,7 @@ public class DatabaseContextTests
     [Fact]
     public void CommonDomain_ShouldNotReferenceDbContext()
     {
-        // Arrange - Force assembly load using typeof
+        // Arrange - typeof forces the assembly to load
         var assembly = typeof(Wayd.Common.Domain.Events.DomainEvent).Assembly;
 
         // Act
@@ -303,10 +279,10 @@ public class DatabaseContextTests
     [Fact]
     public void CommonApplication_CanDefineIDbContextInterface()
     {
-        // Arrange - Force assembly load using typeof
+        // Arrange - typeof forces the assembly to load
         var assembly = typeof(Wayd.Common.Application.Persistence.IWaydDbContext).Assembly;
 
-        // Act - Look for IWaydDbContext interface definition
+        // Act
         var dbContextInterface = Types.InAssembly(assembly)
             .That()
             .HaveNameEndingWith("IWaydDbContext")
@@ -316,7 +292,7 @@ public class DatabaseContextTests
             .Where(t => t.IsInterface)
             .ToList();
 
-        // Assert - This is informational - Common.Application SHOULD define the interface
+        // Assert
         dbContextInterface.Should().NotBeEmpty(
             "Wayd.Common.Application should define the IWaydDbContext interface for use by Application layers");
     }
@@ -324,10 +300,10 @@ public class DatabaseContextTests
     [Fact]
     public void CommonApplication_ShouldNotImplementDbContext()
     {
-        // Arrange - Force assembly load using typeof
+        // Arrange - typeof forces the assembly to load
         var assembly = typeof(Wayd.Common.Application.Persistence.IWaydDbContext).Assembly;
 
-        // Act - Look for concrete DbContext implementations (should be in Infrastructure only)
+        // Act
         var dbContextImplementations = Types.InAssembly(assembly)
             .That()
             .HaveNameEndingWith("DbContext")

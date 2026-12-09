@@ -4,7 +4,7 @@
 /// Stages an Entra tenant migration for multiple users at once, initiated from the
 /// provider page. Each listed user is moved from <paramref name="SourceTenantId"/>
 /// to <paramref name="TargetTenantId"/>; the rebind for each completes on that user's
-/// next sign-in from the target tenant (same deferred mechanism as the per-user path).
+/// next sign-in from the target tenant.
 /// </summary>
 public sealed record StageBulkTenantMigrationCommand(
     Guid ProviderId,
@@ -22,15 +22,19 @@ public sealed record BulkTenantMigrationResult(
     IReadOnlyList<string> StagedUserIds,
     IReadOnlyList<SkippedUser> Skipped)
 {
+    /// <summary>How many users had their migration staged.</summary>
     public int StagedCount => StagedUserIds.Count;
 }
 
+/// <summary>A user left out of a bulk staging run, with the reason they no longer qualified.</summary>
 public sealed record SkippedUser(string UserId, string Reason);
 
 public sealed class StageBulkTenantMigrationCommandValidator : CustomValidator<StageBulkTenantMigrationCommand>
 {
-    // Bound the transaction. 500 is a generous cohort for a single migration batch;
-    // the frontend enforces the same cap before submit so this is a backstop.
+    /// <summary>
+    /// The most users one staging run may take, bounding its transaction. The client enforces the same cap
+    /// before submitting; keep the two in step.
+    /// </summary>
     public const int MaxUserIds = 500;
 
     public StageBulkTenantMigrationCommandValidator()

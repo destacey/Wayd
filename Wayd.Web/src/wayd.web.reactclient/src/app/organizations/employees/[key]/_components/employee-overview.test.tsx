@@ -102,7 +102,7 @@ describe('EmployeeOverview', () => {
     renderOverview()
 
     // Assert
-    // Two now: the metric tile and the block heading below it.
+    // Two: the metric tile and the block heading below it.
     expect(screen.getAllByText('Teams')).toHaveLength(2)
   })
 

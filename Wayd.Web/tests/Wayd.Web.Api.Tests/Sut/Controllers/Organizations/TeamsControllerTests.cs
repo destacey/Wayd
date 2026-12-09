@@ -59,7 +59,7 @@ public sealed class TeamsControllerTests
     [Fact]
     public async Task GetActiveSprint_WhenTheTeamHasNoSprintInProgress_ReturnsNotFound()
     {
-        // Arrange — a null answer once became an empty 204, which a hosted MCP tool reports as a failure.
+        // Arrange — a null answer must not become an empty 204, which a hosted MCP tool reports as a failure.
         _mocker
             .GetMock<IDispatcher>()
             .Setup(d => d.Send(It.IsAny<GetTeamActiveSprintQuery>(), It.IsAny<CancellationToken>()))

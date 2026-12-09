@@ -63,7 +63,7 @@ const TeamMembershipsGrid = ({
         unavailable: !showRowActions,
         ariaLabel: 'Team membership actions',
         getItems: (membership): ItemType[] => {
-          // only allow editing memberships for the current team
+          // Only memberships where this team is the child can be changed here.
           if (teamId != membership.child.id) return []
 
           return [

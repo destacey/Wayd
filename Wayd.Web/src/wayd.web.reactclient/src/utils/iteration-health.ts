@@ -90,14 +90,14 @@ export function sprintActiveDays(sprint: SprintDays): {
  * @example
  * // Sprint: 40 SP, 14 days, Day 10, 24 SP done
  * const result = calculateIterationHealth({
- *   startDate: '2024-01-01',
- *   endDate: '2024-01-14',
+ *   startDate: asCalendarDate('2024-01-01'),
+ *   endDate: asCalendarDate('2024-01-15'),
  *   total: 40,
  *   completed: 24,
- *   referenceDate: '2024-01-10',
+ *   referenceDate: asCalendarDate('2024-01-11'),
  * })
  * // result.status === IterationHealthStatus.AtRisk
- * // result.variancePercent === 11.5 (behind)
+ * // result.variancePercent ≈ 11.4 (behind)
  */
 export function calculateIterationHealth(
   params: IterationHealthParams,
@@ -107,17 +107,14 @@ export function calculateIterationHealth(
   const now = referenceDate ?? new Date()
   const daysElapsedRaw = calendarDaysBetween(startDate, now)
 
-  // Handle iteration not yet started
   if (daysElapsedRaw <= 0) {
     return { status: IterationHealthStatus.NotStarted, variancePercent: 0 }
   }
 
-  // Handle completed iteration (end date has passed)
   if (calendarDaysBetween(endDate, now) > 0) {
     return { status: IterationHealthStatus.Completed, variancePercent: 0 }
   }
 
-  // Handle no work planned
   if (total <= 0) {
     return { status: IterationHealthStatus.Unknown, variancePercent: 0 }
   }
@@ -126,19 +123,15 @@ export function calculateIterationHealth(
   const daysElapsed = Math.min(daysElapsedRaw, totalDays)
   const daysRemaining = Math.max(0, totalDays - daysElapsed)
 
-  // Where should we be? (ideal linear burndown)
-  // At day 0, idealRemaining = total
-  // At end, idealRemaining = 0
+  // Ideal linear burndown: all of it remains on day 0, none at the end.
   const idealRemaining = total * (daysRemaining / totalDays)
 
-  // Where are we actually?
   const actualRemaining = total - completed
 
-  // How far off are we? (positive = behind, negative = ahead)
+  // Positive is behind, negative ahead.
   const variance = actualRemaining - idealRemaining
   const variancePercent = (variance / total) * 100
 
-  // Determine health status based on thresholds
   if (variancePercent <= 10) {
     return { status: IterationHealthStatus.OnTrack, variancePercent }
   } else if (variancePercent <= 25) {
@@ -207,9 +200,8 @@ export function idealDoneAt(
  * expects done by now, on the same thresholds as
  * {@link calculateIterationHealth}. The line falls only on the team's working
  * days, and by less when part of the team is away, so health asks for exactly
- * the progress the line shows; without it,
- * the share of the time elapsed from the commitment point to the effective
- * end. Work added or re-estimated after the commitment point doesn't count
+ * the progress the line shows; without it, the expected share is the time
+ * elapsed from the commitment point to the effective end. Work added or re-estimated after the commitment point doesn't count
  * against the team; delivery past the commitment isn't capped, so it always
  * reads as on track.
  */

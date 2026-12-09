@@ -19,7 +19,6 @@ console.log(
   `Initializing OpenTelemetry with endpoint: ${otlpEndpoint} protocol: ${process.env.OTEL_EXPORTER_OTLP_PROTOCOL ?? 'http/protobuf'}`,
 )
 
-// Configure metric export intervals via environment variables.
 // The SDK rejects an interval that is not longer than the timeout.
 process.env.OTEL_METRIC_EXPORT_INTERVAL = '5000'
 process.env.OTEL_METRIC_EXPORT_TIMEOUT = '3000'

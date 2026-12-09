@@ -51,7 +51,6 @@ const keys = item('w-5', 'SEC-2')
 const wrapperFor = () => {
   const store = configureStore({
     reducer: { [apiSlice.reducerPath]: apiSlice.reducer },
-    // The generated DTOs carry Dates, which the serializability check reports on every action.
     middleware: (getDefault) =>
       getDefault({ serializableCheck: false }).concat(apiSlice.middleware),
   })

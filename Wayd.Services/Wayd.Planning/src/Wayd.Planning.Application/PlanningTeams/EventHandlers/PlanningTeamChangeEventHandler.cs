@@ -15,8 +15,8 @@ namespace Wayd.Planning.Application.PlanningTeams.EventHandlers;
 /// exists is left without a copy.
 /// <para>
 /// Because delivery is asynchronous, a <c>PlanningTeam</c> may not exist at the instant a follow-up command
-/// references it. <c>ManagePlanningIntervalTeamsCommand</c> validates team existence and fails cleanly rather
-/// than FK-faulting, which is what makes async replication safe for this copy.
+/// references it. <c>ManagePlanningIntervalTeamsCommand</c> and the planning interval import check that the team
+/// exists and fail cleanly rather than at the foreign key.
 /// </para>
 /// </remarks>
 public sealed class PlanningTeamChangeEventHandler(
@@ -44,8 +44,8 @@ public sealed class PlanningTeamChangeEventHandler(
         await Apply(@event.Id, @event.Timestamp, t => t.ApplyDetails(@event.Name, @event.Code, @event.Timestamp), "details", cancellationToken);
     }
 
-    // Nothing raises the superseded type, but an envelope written as it before the switch can still be
-    // waiting in the durable outbox; without this it would dead-letter rather than rename the copy.
+    // Nothing raises the superseded type, but one can still be waiting in the durable outbox. Keep this
+    // handler, or such an envelope dead-letters instead of renaming the copy.
 #pragma warning disable CS0618
     public async Task Handle(TeamUpdatedEvent @event, CancellationToken cancellationToken)
 #pragma warning restore CS0618

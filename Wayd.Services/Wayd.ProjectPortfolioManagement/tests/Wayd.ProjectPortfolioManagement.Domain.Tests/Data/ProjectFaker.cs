@@ -154,13 +154,8 @@ public static class ProjectFakerExtensions
     }
 
     /// <summary>
-    /// Generates a proposed project with a start date 10 days from now and an end date 5 months from now.
+    /// Generates a proposed project starting 10 days from now and ending 5 months after that.
     /// </summary>
-    /// <param name="faker"></param>
-    /// <param name="dateTimeProvider"></param>
-    /// <param name="portfolioId"></param>
-    /// <param name="programId"></param>
-    /// <returns></returns>
     public static Project AsProposed(this ProjectFaker faker, TestingDateTimeProvider dateTimeProvider, Guid? portfolioId = null, Guid? programId = null)
     {
         var now = dateTimeProvider.Now.InUtc().Date;
@@ -176,7 +171,7 @@ public static class ProjectFakerExtensions
     }
 
     /// <summary>
-    /// Generates an approved project with a start date 10 days from now and an end date 5 months from now.
+    /// Generates an approved project starting 10 days from now and ending 5 months after that.
     /// </summary>
     public static Project AsApproved(this ProjectFaker faker, TestingDateTimeProvider dateTimeProvider, Guid? portfolioId = null, Guid? programId = null)
     {
@@ -193,7 +188,7 @@ public static class ProjectFakerExtensions
     }
 
     /// <summary>
-    /// Generates an active project with a start date 10 days ago.
+    /// Generates an active project starting 10 days ago and ending 5 months after that.
     /// </summary>
     public static Project AsActive(this ProjectFaker faker, TestingDateTimeProvider dateTimeProvider, Guid? portfolioId = null, Guid? programId = null)
     {
@@ -227,7 +222,7 @@ public static class ProjectFakerExtensions
     }
 
     /// <summary>
-    /// Generates a canceled project with a start date 15 days ago and an end date 5 days ago.
+    /// Generates a canceled project with a start date 15 days ago and an end date 10 days ago.
     /// </summary>
     public static Project AsCanceled(this ProjectFaker faker, TestingDateTimeProvider dateTimeProvider, Guid? portfolioId = null, Guid? programId = null)
     {
@@ -244,8 +239,8 @@ public static class ProjectFakerExtensions
     }
 
     /// <summary>
-    /// Creates the specified number of tasks and adds them to the project's internal _tasks collection.
-    /// This properly simulates EF Core's Include behavior for unit tests.
+    /// Creates the specified number of tasks, numbered and ordered from 1, and adds them to the project's
+    /// tasks with their <c>Project</c> navigation set, as loading the project with its tasks would.
     /// </summary>
     /// <param name="project">The project to add tasks to.</param>
     /// <param name="taskCount">The number of tasks to create.</param>
@@ -280,8 +275,8 @@ public static class ProjectFakerExtensions
     }
 
     /// <summary>
-    /// Creates the specified number of tasks with custom configuration and adds them to the project's internal _tasks collection.
-    /// This properly simulates EF Core's Include behavior for unit tests.
+    /// Creates the specified number of tasks, each configured by <paramref name="configureTask"/>, and adds them
+    /// to the project's tasks with their <c>Project</c> navigation set, as loading the project with its tasks would.
     /// </summary>
     /// <param name="project">The project to add tasks to.</param>
     /// <param name="taskCount">The number of tasks to create.</param>

@@ -90,10 +90,8 @@ public class EncryptingJsonValueConverterTests
     [Fact]
     public void Write_path_does_not_mutate_the_input_object()
     {
-        // Regression: an earlier version walked the input object and
-        // overwrote [Encrypted] properties in place, leaving the tracked
-        // EF entity holding ciphertext after SaveChanges. The converter
-        // must encrypt a clone instead.
+        // Overwriting [Encrypted] properties in place would leave the tracked EF entity holding
+        // ciphertext after SaveChanges, so the converter must encrypt a clone.
         var converter = new EncryptingJsonValueConverter<TestConfig>();
         var original = new TestConfig
         {

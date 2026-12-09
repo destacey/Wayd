@@ -33,7 +33,7 @@ public sealed class CopyRoadmapCommandValidator : AbstractValidator<CopyRoadmapC
             .IsInEnum();
     }
 
-    // Resolved rather than read from the token claim (a sign-in snapshot); see CreateRoadmapCommand.
+    // Resolved rather than read from the token claim, a sign-in snapshot that misses a link made mid-session.
     public async Task<bool> IncludeCurrentUser(IEnumerable<Guid> ownerIds, CancellationToken cancellationToken)
     {
         var employeeId = await _currentPrincipal.GetEmployeeId(cancellationToken);
@@ -58,8 +58,8 @@ public sealed class CopyRoadmapCommandHandler(
     {
         var caller = await _currentPrincipal.ResolveRoadmapActor(cancellationToken);
 
-        // Likewise the creator-is-an-owner rule: Copy accepts whatever owner ids it is given, so a
-        // direct call could otherwise produce a roadmap the caller cannot manage.
+        // Also enforced here, not only in the validator: Copy accepts whatever owner ids it is given, and a direct
+        // call to this public handler skips validation, so it could produce a roadmap the caller cannot manage.
         if (!request.OwnerIds.Contains(caller.EmployeeId))
             return Result.Failure<ObjectIdAndKey>("You must be one of the roadmap's owners.");
 
@@ -74,7 +74,6 @@ public sealed class CopyRoadmapCommandHandler(
             return Result.Failure<ObjectIdAndKey>("Source roadmap not found or you do not have permission to view it.");
         }
 
-        // Copy the roadmap
         // Owners are foreign keys to employees, so an unknown one is refused here rather than at the database.
         var ownersExist = await _planningDbContext.EnsureEmployeesExist(request.OwnerIds, cancellationToken);
         if (ownersExist.IsFailure)

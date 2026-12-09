@@ -11,7 +11,7 @@ namespace Wayd.Web.Api.Models.ProductManagement.Incidents;
 /// <remarks>
 /// Severity is a level name in the selected severity set, not an id. Products, releases, and employees
 /// are ids. Status is an alias. Who submitted the incident is the importer's linked employee.
-/// Timestamps are instants, and each must carry its offset (see <c>OffsetTimestamp</c>).
+/// Timestamps are instants and must carry their offset (<c>OffsetTimestamp</c>).
 /// </remarks>
 [CsvRecord]
 public sealed partial class ImportIncidentRequest

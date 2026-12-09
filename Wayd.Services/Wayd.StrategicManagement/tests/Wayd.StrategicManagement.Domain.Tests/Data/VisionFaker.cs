@@ -57,9 +57,6 @@ public static class VisionFakerExtensions
     /// Generates an active Vision that started 10 days ago, from a fresh faker: the With* rules would otherwise stay on
     /// <paramref name="faker"/> and every vision it generates afterwards would be active too.
     /// </summary>
-    /// <param name="faker"></param>
-    /// <param name="dateTimeProvider"></param>
-    /// <returns></returns>
     public static Vision ActiveVision(this VisionFaker faker, TestingDateTimeProvider? dateTimeProvider = null)
     {
         var now = dateTimeProvider?.Now ?? DateTime.UtcNow.ToInstant();
@@ -75,9 +72,6 @@ public static class VisionFakerExtensions
     /// Generates an archived Vision that started 20 days ago and ended 10 days ago, from a fresh faker: the With* rules
     /// would otherwise stay on <paramref name="faker"/> and every vision it generates afterwards would be archived too.
     /// </summary>
-    /// <param name="faker"></param>
-    /// <param name="dateTimeProvider"></param>
-    /// <returns></returns>
     public static Vision ArchivedVision(this VisionFaker faker, TestingDateTimeProvider? dateTimeProvider = null)
     {
         var now = dateTimeProvider?.Now ?? DateTime.UtcNow.ToInstant();

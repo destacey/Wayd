@@ -2,6 +2,7 @@
 
 namespace Wayd.Web.Api.Models.Admin.ScoringModels;
 
+/// <summary>Replaces a proposed scoring model's name and description; active and archived models cannot be changed.</summary>
 public sealed record UpdateScoringModelRequest
 {
     /// <summary>

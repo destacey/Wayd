@@ -9,7 +9,7 @@ using Wayd.ProductManagement.Domain;
 namespace Wayd.ProductManagement.Application.Deployments.Dtos;
 
 /// <summary>
-/// One release or package reaching one environment.
+/// One version or package reaching one environment.
 /// </summary>
 /// <remarks>
 /// <see cref="EnvironmentCategory"/> is frozen as it stood when the deployment ran, not resolved
@@ -18,7 +18,10 @@ namespace Wayd.ProductManagement.Application.Deployments.Dtos;
 /// </remarks>
 public sealed record DeploymentDto
 {
+    /// <summary>The deployment's id.</summary>
     public Guid Id { get; init; }
+
+    /// <summary>The deployment's auto-generated numeric key, an alternate to <c>id</c>.</summary>
     public int Key { get; init; }
 
     /// <summary>
@@ -42,6 +45,7 @@ public sealed record DeploymentDto
     /// <summary>The build that actually shipped. Free text, never parsed.</summary>
     public string? ArtifactId { get; init; }
 
+    /// <summary>When the deployment began.</summary>
     public Instant StartedAt { get; init; }
 
     /// <summary>When it reached a terminal outcome, or null while still in flight.</summary>
@@ -77,7 +81,7 @@ public sealed record DeploymentDto
     /// provider can translate. Each is recomputed from the columns that do exist, and the
     /// change-failure predicate must keep agreeing with the domain's.
     /// <para>
-    /// A release and a package are identified by their version rather than their optional name. The
+    /// A version is labeled by its number and a package by its version, rather than by their optional names. The
     /// environment is not, so it maps by convention.
     /// </para>
     /// </remarks>

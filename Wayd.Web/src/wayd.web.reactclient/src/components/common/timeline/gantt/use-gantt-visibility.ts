@@ -1,15 +1,11 @@
 'use client'
 
-// use-gantt-visibility.ts — remembers whether a Gantt pane is shown.
+// Remembers whether a Gantt pane is shown.
 //
 // The toggle is a display preference, not a property of the record being
 // viewed: a user who hides the chart on one roadmap almost certainly wants it
-// hidden on every roadmap. So the preference is stored per AREA (one key for
-// all roadmaps, one for all project plans) rather than per record — the same
-// reasoning as the record facts rail's single key across record types.
-//
-// Kept beside the engine so both consumers share one default rather than each
-// hand-rolling localStorage wiring.
+// hidden on every roadmap. So the preference is stored per area (one key for
+// all roadmaps, one for all project plans) rather than per record.
 
 import { useCallback } from 'react'
 import { useLocalStorageState } from '@/src/hooks'
@@ -37,8 +33,7 @@ export interface GanttVisibilityState {
  * Show/hide state for an area's Gantt pane, remembered across records and
  * reloads.
  *
- * Defaults to shown, so a user who has never touched the toggle still gets the
- * chart — the behavior before this was persisted.
+ * Defaults to shown.
  */
 export const useGanttVisibility = (area: GanttArea): GanttVisibilityState => {
   const [visible, setVisible] = useLocalStorageState<boolean>(

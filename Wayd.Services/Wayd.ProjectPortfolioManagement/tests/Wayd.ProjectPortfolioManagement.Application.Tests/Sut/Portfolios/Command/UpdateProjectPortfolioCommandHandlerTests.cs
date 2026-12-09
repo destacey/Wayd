@@ -129,8 +129,8 @@ public class UpdateProjectPortfolioCommandHandlerTests : IDisposable
     [Fact]
     public async Task Handle_ShouldSeedFirstOwner_WhenActorIsPpmAdministrator()
     {
-        // Arrange — the bootstrap path. A newly created portfolio has no leadership and no ancestor to
-        // inherit from, so the administrator grant is the only way to seed its first Owner.
+        // Arrange — the bootstrap path. A portfolio without leadership has no ancestor to inherit from, so
+        // the administrator grant is the only way to give it its first Owner.
         _mockCurrentPrincipal
             .Setup(p => p.HasPermission(PpmAuthorizationExtensions.PpmAdministratorPermission, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);

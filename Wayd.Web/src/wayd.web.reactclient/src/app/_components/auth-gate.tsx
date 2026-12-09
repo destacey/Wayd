@@ -104,8 +104,8 @@ const AppProviders = ({ children }: PropsWithChildren) => (
   </ThemeProvider>
 )
 
-// Re-check auth state whenever another tab writes or clears the Wayd JWT.
-// Without this, a login in Tab A leaves Tab B stuck on /login until refresh.
+// Re-checks auth state whenever another tab writes or clears the Wayd JWT, so a
+// sign-in in one tab does not leave another stuck on /login until refresh.
 const subscribeAuthStorage = (callback: () => void) => {
   const handler = (event: StorageEvent) => {
     if (event.key === null || event.key.startsWith('wayd.local.')) {
@@ -119,15 +119,14 @@ const getAuthSnapshot = () => isAuthActive()
 const getAuthServerSnapshot = () => false
 
 /**
- * Auth gate — single-check on whether a Wayd JWT is in storage. If yes,
- * render the app. Otherwise render the auth page at this path, or send the
- * visitor to /login with a full load: only /login's Content-Security-Policy
- * lets the browser reach an identity provider, so the login page cannot sign
- * anyone in when rendered at another path.
+ * Renders the app when a Wayd JWT is in storage. Otherwise renders the auth
+ * page at this path, or sends the visitor to /login with a full load: only
+ * /login's Content-Security-Policy lets the browser reach an identity
+ * provider, so the login page cannot sign anyone in at another path.
  *
- * MSAL state is deliberately not part of the gate decision. The Wayd JWT is
- * the session; MSAL is only how the login page acquires the first token
- * through /api/auth/exchange. An Entra session cookie outlives a Wayd logout,
+ * Do not gate on MSAL state. The Wayd JWT is the session; MSAL is only how
+ * the login page acquires the first token through /api/auth/exchange. An
+ * Entra session cookie outlives a Wayd logout,
  * so gating on it would sign a user straight back in after signing out.
  */
 const AuthGate = ({ children }: PropsWithChildren) => {

@@ -74,14 +74,12 @@ public sealed class GetProjectTeamQueryHandler(IProjectPortfolioManagementDbCont
             .GroupBy(x => x.EmployeeId)
             .ToDictionary(g => g.Key, g => g.Count());
 
-        // Build stage assignments lookup
         var stagesByEmployee = project.StageAssignments
             .GroupBy(pa => pa.EmployeeId)
             .ToDictionary(
                 g => g.Key,
                 g => g.Select(pa => pa.StageName).Distinct().ToList());
 
-        // Collect all unique employees from project roles and task assignments
         var employeeMap = new Dictionary<Guid, (int Key, string Name, List<string> Roles)>();
 
         foreach (var role in project.ProjectRoles)
@@ -104,7 +102,6 @@ public sealed class GetProjectTeamQueryHandler(IProjectPortfolioManagementDbCont
             }
         }
 
-        // Build team members
         var teamMembers = employeeMap
             .Select(kvp => new ProjectTeamMemberDto
             {

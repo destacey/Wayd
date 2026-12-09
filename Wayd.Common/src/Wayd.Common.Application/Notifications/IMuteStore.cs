@@ -6,8 +6,8 @@ namespace Wayd.Common.Application.Notifications;
 /// Writes record and reason mutes, treating "already muted" and "not muted" as outcomes rather than errors.
 /// </summary>
 /// <remarks>
-/// A seam for the same reason as <c>IFollowStore</c>: two mutes of one thing by one person racing each other
-/// both pass an existence check, and only the primary key can say which lost.
+/// Two mutes of one thing by one person racing each other both pass an existence check, and only the primary key
+/// can say which lost; recognising that violation is provider-specific, so it lives in Infrastructure.
 /// </remarks>
 public interface IMuteStore
 {

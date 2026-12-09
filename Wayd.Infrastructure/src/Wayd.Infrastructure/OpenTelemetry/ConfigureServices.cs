@@ -42,15 +42,11 @@ internal static class ConfigureServices
                     .AddSource(AuthTelemetry.Name)
                     .AddAspNetCoreInstrumentation(options =>
                     {
-                        // Exclude health check requests from tracing
                         options.Filter = context =>
                             !context.Request.Path.StartsWithSegments(ServiceEndpoints.HealthEndpointPath)
                             && !context.Request.Path.StartsWithSegments(ServiceEndpoints.AlivenessEndpointPath);
-                        // Enable recording exception details
                         options.RecordException = true;
                     })
-                    // Uncomment the following line to enable gRPC instrumentation (requires the OpenTelemetry.Instrumentation.GrpcNetClient package)
-                    //.AddGrpcClientInstrumentation()
                     .AddHttpClientInstrumentation()
                     .AddSqlClientInstrumentation(options =>
                     {
@@ -58,11 +54,9 @@ internal static class ConfigureServices
                         {
                             if (commandObj is DbCommand command)
                             {
-                                // Capture command type and SQL / stored procedure
                                 activity.SetTag("db.statement", command.CommandText);
                                 activity.SetTag("db.command_type", command.CommandType.ToString());
 
-                                // Capture database name safely
                                 var dbName = command.Connection?.Database;
                                 if (!string.IsNullOrEmpty(dbName))
                                 {
@@ -91,7 +85,6 @@ internal static class ConfigureServices
                             }
                         };
 
-                        // Capture exception events
                         options.RecordException = true;
                     });
             });
@@ -110,7 +103,6 @@ internal static class ConfigureServices
             builder.Services.AddOpenTelemetry().UseOtlpExporter();
         }
 
-        // Enable Azure Monitor exporter for Application Insights when connection string is provided
         if (!string.IsNullOrEmpty(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]))
         {
             builder.Services.AddOpenTelemetry()

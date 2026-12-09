@@ -16,16 +16,13 @@ namespace Wayd.Common.Models;
 /// </summary>
 public static class NameCasing
 {
-    // A string counts as "mostly uppercase" when at least this fraction of its letters are upper.
-    // Tuned for short names (3–4 letters): 0.8 means "Stacey" passes through (only S is upper, 1/6
-    // = 0.17, well below threshold) but "STACEY" and "MCDONALD" trigger title-casing.
+    // A string counts as "mostly uppercase" when at least this fraction of its letters are upper:
+    // "Stacey" (1/6) passes through, "STACEY" and "MCDONALD" are title-cased.
     private const double UppercaseThreshold = 0.8;
 
-    // Surname prefixes that take a non-default inner-capital. The rule for Mc / Mac is "preserve
-    // the inner capital ONLY when followed by a capital letter" — so MacDonald gets "MacDonald"
-    // but Macbeth (which we never see in HRIS data because it's a play) stays "Macbeth". We don't
-    // include Van/Von/De/Du/La/Le here because they're lowercase-particle conventions: "van der
-    // Berg", "von Trapp". Those flow through the default word-boundary rule naturally.
+    // Word-start prefixes whose next letter is capitalized: MCDONALD → McDonald, MACINTYRE → MacIntyre.
+    // Every word starting with one is affected, so MACK becomes MacK. Do not add Van/Von/De/Du/La/Le:
+    // those are lowercase particles ("van der Berg") that the plain word-boundary rule already handles.
     private static readonly string[] InnerCapPrefixes = ["Mc", "Mac"];
 
     /// <summary>
@@ -54,9 +51,9 @@ public static class NameCasing
     }
 
     /// <summary>
-    /// Word-boundary-aware title-casing. Word boundaries are whitespace, hyphens, and apostrophes
-    /// — so "MARY-ANNE", "O'BRIEN", and "MARY ANNE" all give three words to capitalize. After the
-    /// initial pass we re-apply Mc/Mac rules so "MCDONALD" → "Mcdonald" → "McDonald".
+    /// Capitalizes the first letter of each word and lowercases the rest, then applies the Mc/Mac rule
+    /// ("MCDONALD" → "Mcdonald" → "McDonald"). Whitespace, hyphens and apostrophes start a word, so
+    /// "MARY-ANNE" and "O'BRIEN" become "Mary-Anne" and "O'Brien".
     /// </summary>
     private static string TitleCase(string s)
     {
@@ -94,9 +91,8 @@ public static class NameCasing
     }
 
     /// <summary>
-    /// Walks the post-title-cased string looking for word-start prefixes that need an inner capital
-    /// (Mc, Mac). When found, uppercase the character that follows the prefix. Word boundaries
-    /// here are the same as in <see cref="TitleCase"/>.
+    /// Uppercases the letter that follows a word-start <see cref="InnerCapPrefixes"/> match in an already
+    /// title-cased string. Word boundaries are the same as in <see cref="TitleCase"/>.
     /// </summary>
     private static string ApplyInnerCapPrefixes(string s)
     {
@@ -104,7 +100,6 @@ public static class NameCasing
         var i = 0;
         while (i < chars.Length)
         {
-            // Find the start of the next word.
             if (i == 0 || IsWordBoundary(chars[i - 1]))
             {
                 foreach (var prefix in InnerCapPrefixes)
@@ -114,10 +109,6 @@ public static class NameCasing
                     if (!MatchesPrefixCaseInsensitive(chars, i, prefix)) continue;
                     if (!char.IsLetter(chars[afterPrefix])) continue;
 
-                    // Mc/Mac uppercases the next letter to preserve "McDonald" — but only when
-                    // there's at least one more letter after, so we don't accidentally produce
-                    // "Mc" + uppercase-final-letter from a one-letter follow ("Mco" would become
-                    // "McO" which is wrong; in practice HRIS data won't have these but be safe).
                     chars[afterPrefix] = char.ToUpper(chars[afterPrefix], CultureInfo.InvariantCulture);
                     break;
                 }

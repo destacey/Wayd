@@ -21,7 +21,8 @@ public static class TimeAwayAuthorization
 
     /// <summary>
     /// Which of <paramref name="employeeIds"/> the caller may record time away for, as
-    /// <see cref="CanManageTimeAway"/> answers for each, asking who the caller is only once.
+    /// <see cref="CanManageTimeAway"/> answers for each, asking who the caller is only once. None for a read-only
+    /// token, which can record nothing.
     /// </summary>
     public static async Task<IReadOnlySet<Guid>> EmployeesWithManageableTimeAway(
         this ICurrentPrincipal currentPrincipal,

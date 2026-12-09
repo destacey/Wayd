@@ -11,9 +11,8 @@ export interface ScoringModelFactsProps {
 /**
  * A scoring model's stable facts, for the details panel.
  *
- * These were the "Details" tab, which held two lines of text and opened by
- * default — so the record's richest content sat one click behind its thinnest.
- * As facts they are visible alongside whichever section is open instead.
+ * Facts rather than a tab of their own, so they show alongside whichever
+ * section is open.
  */
 const ScoringModelFacts = ({ scoringModel }: ScoringModelFactsProps) => (
   <Flex vertical gap={10}>

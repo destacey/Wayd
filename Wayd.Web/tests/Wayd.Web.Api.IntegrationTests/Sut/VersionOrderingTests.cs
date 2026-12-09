@@ -139,10 +139,9 @@ public sealed class VersionOrderingTests(WaydSqlServerApiFactory factory)
     [Fact]
     public async Task GetVersions_TracksNothing_BecauseItProjects()
     {
-        // Arrange — the query drops AsNoTracking, which reads like an oversight. It is not: a query
-        // that projects to a DTO before materializing never produces an entity for the change tracker
-        // to hold, so AsNoTracking would be a no-op. Asserted against SQL Server because only a real
-        // provider builds a real change tracker.
+        // Arrange — the query has no AsNoTracking, and needs none: a query that projects to a DTO before
+        // materializing never produces an entity for the change tracker to hold. Asserted against SQL Server
+        // because only a real provider builds a real change tracker.
         using var scope = _factory.Services.CreateScope();
         var dispatcher = scope.ServiceProvider.GetRequiredService<IDispatcher>();
         var dbContext = scope.ServiceProvider.GetRequiredService<IProductManagementDbContext>();

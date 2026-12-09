@@ -227,7 +227,7 @@ public sealed class ProductTests
     [Fact]
     public void UpdateDetails_ShouldLeaveTheExternalLinkAlone()
     {
-        // The facets were split so a rename cannot silently clear the link.
+        // The external link is its own facet, so a rename cannot silently clear it.
         // Arrange
         var sut = _faker.WithName("Checkout").WithExternalId("checkout-web").Generate();
 
@@ -821,8 +821,8 @@ public sealed class ProductTests
     [Fact]
     public void Remove_ShouldFail_WhenTheNodeAppearsInAPackageManifest()
     {
-        // Checked separately from releases: a carried-forward component often has no release row at
-        // all, so the release guard misses it and the restricting foreign key rejects the delete with
+        // Checked separately from versions: a carried-forward component often has no version row at
+        // all, so the version guard misses it and the restricting foreign key rejects the delete with
         // an unreadable error.
         // Arrange
         var sut = _faker.Generate();

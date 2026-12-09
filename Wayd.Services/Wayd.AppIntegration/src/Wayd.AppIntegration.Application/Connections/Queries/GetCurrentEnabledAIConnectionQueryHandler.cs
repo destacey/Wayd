@@ -9,9 +9,6 @@ public sealed class GetAIConnectionQueryHandler(IAppIntegrationDbContext appInte
 
     public async Task<EnabledAIConnectionDto> Handle(GetAIConnectionQuery request, CancellationToken cancellationToken)
     {
-        // var query = _appIntegrationDbContext.Connections.AsQueryable();
-
-        // return await query.ProjectToType<EnabledAIConnectionDto>().FirstOrDefaultAsync(cancellationToken);
         throw new NotImplementedException();
     }
 }

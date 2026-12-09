@@ -119,7 +119,7 @@ public static class ProgramFakerExtensions
     }
 
     /// <summary>
-    /// Generates an active program with a start date 10 days ago.
+    /// Generates an active program with a start date 10 days ago and an end date of today.
     /// </summary>
     public static Program AsActive(this ProgramFaker faker, TestingDateTimeProvider dateTimeProvider, Guid? portfolioId = null)
     {
@@ -135,7 +135,7 @@ public static class ProgramFakerExtensions
     }
 
     /// <summary>
-    /// Generates a completed program with a start date 20 days ago and end date 10 days ago.
+    /// Generates a completed program with a start date 20 days ago and an end date 15 days ago.
     /// </summary>
     public static Program AsCompleted(this ProgramFaker faker, TestingDateTimeProvider dateTimeProvider, Guid? portfolioId = null)
     {
@@ -151,7 +151,7 @@ public static class ProgramFakerExtensions
     }
 
     /// <summary>
-    /// Generates a canceled program with a start date 15 days ago and an end date 5 days ago.
+    /// Generates a canceled program with a start date 15 days ago and an end date 10 days ago.
     /// </summary>
     public static Program AsCanceled(this ProgramFaker faker, TestingDateTimeProvider dateTimeProvider, Guid? portfolioId = null)
     {

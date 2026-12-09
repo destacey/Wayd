@@ -7,5 +7,6 @@ namespace Wayd.Web.Api.Models.UserManagement.Users;
 /// </summary>
 public sealed record LogoutRequest
 {
+    /// <summary>The refresh token of the session the request is made from. When omitted, logout revokes nothing and the session list marks no session as the current device.</summary>
     public string? RefreshToken { get; set; }
 }

@@ -269,8 +269,7 @@ describe('renderTimelineSvg', () => {
     // Act
     const svg = renderTimelineSvg(input)
 
-    // Assert — without the declaration a Latin-1 fallback turns the ellipsis in
-    // a truncated label into mojibake.
+    // Assert
     expect(svg.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true)
   })
 
@@ -408,9 +407,8 @@ describe('renderTimelineSvg', () => {
   })
 
   test('picks label contrast from the colour the bar is actually filled with', () => {
-    // Arrange — an item with NO colour falls back to the theme primary, so the
-    // label's contrast must be computed from that, not from `undefined`.
-    // A light primary needs dark text; deriving from undefined always gave white.
+    // Arrange — an item with no colour falls back to the theme primary, so the
+    // label's contrast must be computed from that; a light primary needs dark text.
     const lightPrimary = { ...THEME, primary: '#ffe58f' }
     const item: TimelineItem = {
       id: 'i1',
@@ -475,8 +473,7 @@ describe('renderTimelineSvg', () => {
   })
 
   test('renders every row, however many there are', () => {
-    // Arrange — the case that broke the raster export: far more rows than fit
-    // on screen. The vector path has no size ceiling at all.
+    // Arrange — far more rows than fit on screen; the SVG has no size ceiling.
     const rows: ResolvedRow[] = Array.from({ length: 400 }, (_, i) => ({
       rowKey: `g${i}`,
       groupId: `g${i}`,

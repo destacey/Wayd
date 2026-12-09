@@ -413,8 +413,8 @@ describe('RecordLayout record facts', () => {
   })
 
   it('puts the facts after the section content on mobile', () => {
-    // Arrange — a long facts block between the nav and the section pushed the
-    // content off screen, which is what the panel exists to avoid.
+    // Arrange — a long facts block between the nav and the section would push
+    // the content off screen.
     mockBreakpoint.mockReturnValue({})
 
     // Act

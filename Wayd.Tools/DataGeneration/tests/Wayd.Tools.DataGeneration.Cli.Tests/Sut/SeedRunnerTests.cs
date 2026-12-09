@@ -69,7 +69,7 @@ public class SeedRunnerTests
     [Fact]
     public void Areas_DeclareEveryIdTheyReferenceAsADependency()
     {
-        // Arrange & Act & Assert — these are the references that became ids, so each one is a stage that
+        // Arrange & Act & Assert — these references are ids, so each one is a stage that
         // cannot write its file until the run before it has reported what it created
         ShouldDependOn(PpmArea.Programs, PpmArea.Portfolios, PpmArea.Themes);
         ShouldDependOn(PpmArea.Projects, PpmArea.Portfolios, PpmArea.Programs, PpmArea.Themes, PpmArea.Settings);

@@ -20,9 +20,9 @@ namespace Wayd.Tools.DataGeneration.Cli.Seeding;
 /// created are what the next stage's file references. <see cref="ImportAwaiter"/> owns that wait.
 /// </para>
 /// <para>
-/// One client is one seed: every file it posts is submitted under the same group, so the fifteen or so
-/// runs a seed produces can be found together afterwards rather than picked out of everything else the
-/// environment has imported.
+/// One client is one seed: every file it posts is submitted under the same group, so the runs a seed
+/// produces can be found together afterwards rather than picked out of everything else the environment has
+/// imported.
 /// </para>
 /// </summary>
 public sealed class WaydSeedClient : IDisposable
@@ -685,7 +685,6 @@ public sealed class WaydSeedClient : IDisposable
         var existing = await lifecycles.GetAsync(cancellationToken: cancellationToken) ?? [];
         var match = existing.FirstOrDefault(l => l.Id is not null && string.Equals(l.Name, lifecycle.Name, StringComparison.OrdinalIgnoreCase));
 
-        // If it already exists and is active, there is nothing to do — projects can use it as-is.
         if (match is not null && string.Equals(match.State?.Name, "Active", StringComparison.OrdinalIgnoreCase))
             return match.Id!.Value;
 
@@ -704,9 +703,8 @@ public sealed class WaydSeedClient : IDisposable
             }, cancellationToken: cancellationToken), $"project lifecycle '{lifecycle.Name}'");
         }
 
-        // Activate the draft so projects can be assigned it. Any failure here is surfaced rather than
-        // swallowed — a lifecycle that cannot be activated (a real error, an archived one, an auth problem)
-        // would otherwise let the whole seed proceed and fail confusingly at project import.
+        // Let a failure here throw: a lifecycle that cannot be activated would otherwise let the seed proceed
+        // and fail confusingly at project import.
         await lifecycles[lifecycleId].Activate.PostAsync(cancellationToken: cancellationToken);
 
         return lifecycleId;
@@ -773,8 +771,8 @@ public sealed class WaydSeedClient : IDisposable
         // The field name must be "file" to bind to the endpoints' [FromForm] IFormFile file parameter.
         content.Add(fileContent, "file", fileName);
 
-        // Some endpoints (strategic initiatives) take an optional second file — e.g. the KPIs alongside the
-        // initiatives, in one call so the KPIs land before each initiative is driven to its final status.
+        // Some imports take a second file in the same call: release packages their manifest, releases their
+        // contents, KPIs their measurements.
         if (secondCsv is { Length: > 0 } && secondFieldName is not null)
         {
             var secondContent = new ByteArrayContent(secondCsv);
@@ -782,7 +780,7 @@ public sealed class WaydSeedClient : IDisposable
             content.Add(secondContent, secondFieldName, secondFileName ?? "second.csv");
         }
 
-        // The KPI import also takes an optional third file, the checkpoint plans.
+        // The KPI import also takes a third file, the checkpoint plans.
         if (thirdCsv is { Length: > 0 } && thirdFieldName is not null)
         {
             var thirdContent = new ByteArrayContent(thirdCsv);

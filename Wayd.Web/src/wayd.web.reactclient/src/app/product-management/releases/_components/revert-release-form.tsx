@@ -71,7 +71,7 @@ const RevertReleaseForm = ({
       okText="Revert"
       confirmLoading={isSaving}
       onCancel={handleCancel}
-      keyboard={false} // disable esc key to close modal
+      keyboard={false}
       destroyOnHidden
     >
       <Flex vertical gap={16}>

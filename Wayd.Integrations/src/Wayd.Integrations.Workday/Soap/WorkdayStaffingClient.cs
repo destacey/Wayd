@@ -9,10 +9,9 @@ using Wayd.Common.Application.Interfaces.ExternalPeople;
 namespace Wayd.Integrations.Workday.Soap;
 
 /// <summary>
-/// Hand-rolled SOAP client for Workday's Staffing Web Service. Exposes a single operation
-/// (<c>Get_Workers</c>) shared by both the bulk-sync source and the init probe. Uses
-/// <see cref="HttpClient"/> + <see cref="XDocument"/> rather than a generated proxy so we don't
-/// carry per-version artifacts and so we can absorb forward/backward Workday compat naturally.
+/// Hand-rolled SOAP client for Workday's Staffing Web Service: <c>Get_Workers</c>, shared by the bulk-sync
+/// source and the init probe, and <c>Get_Organizations</c> for the probe. Uses <see cref="HttpClient"/> and
+/// <see cref="XDocument"/> rather than a generated proxy, so no per-version artifacts are carried.
 /// </summary>
 /// <remarks>
 /// Versioning strategy: the SOAP endpoint URL (carried on the connection) encodes the WWS version
@@ -26,9 +25,8 @@ public sealed class WorkdayStaffingClient(HttpClient httpClient, TimeProvider ti
     private readonly TimeProvider _timeProvider = timeProvider;
     private readonly ILogger<WorkdayStaffingClient> _logger = logger;
 
-    // Workday's two primary namespaces. The envelope name is suffixed with the WWS version on the
-    // tenant endpoint — but since Workday accepts the bare 'urn:com.workday/bsvc' namespace for
-    // request envelopes, we don't bake a version into the namespace at all.
+    // Workday accepts the unversioned 'urn:com.workday/bsvc' namespace in request envelopes, so no WWS
+    // version is baked into it.
     public static readonly XNamespace Wd = "urn:com.workday/bsvc";
     private static readonly XNamespace _soap = "http://schemas.xmlsoap.org/soap/envelope/";
     private static readonly XNamespace _wsse = "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd";
@@ -164,18 +162,14 @@ public sealed class WorkdayStaffingClient(HttpClient httpClient, TimeProvider ti
         }
 
         // Response_Group controls how much Workday serializes per worker — the dominant driver of
-        // Get_Workers response time on large tenants. We request the four data areas the projector
-        // reads (reference, personal, employment, organizations) plus the management chain (the only
-        // place the direct-manager link lives).
+        // Get_Workers response time on large tenants. Request only the areas the projector reads, plus
+        // the management chain (the only place the direct-manager link lives).
         //
-        // NOTE: org-data is the expensive area (Include_Organizations returns every org a worker is in
-        // plus full parent hierarchies). Workday offers Exclude_* sub-flags to trim it, but we can't
-        // blanket-apply them: the connector's Department source and exclusion rules both match on an
-        // admin-chosen Organization_Type_ID, and that catalog includes BOTH base org types AND
-        // hierarchy types — so any sub-category (including a *_Hierarchy) may be the exact data a
-        // tenant's config depends on. Excluding it would silently null departments / disable
-        // exclusions. Safe trimming has to be computed from the connection's config (only exclude
-        // sub-categories provably unused by this connector), which is a follow-up.
+        // Org data is the expensive area: every org a worker is in, with full parent hierarchies. Do not
+        // blanket-apply Workday's Exclude_* sub-flags to trim it: Department and the exclusion rules match
+        // on an admin-chosen Organization_Type_ID, which may be any base or hierarchy type, so excluding
+        // one would silently null departments or disable exclusions. Only sub-categories the connection's
+        // config provably does not use could be excluded.
         var responseGroup = new XElement(Wd + "Response_Group",
             new XElement(Wd + "Include_Reference", "1"),
             new XElement(Wd + "Include_Personal_Information", "1"),
@@ -220,11 +214,10 @@ public sealed class WorkdayStaffingClient(HttpClient httpClient, TimeProvider ti
     }
 
     /// <summary>
-    /// Calls <c>Get_Organizations</c> to enumerate every organization in the tenant and group by
-    /// <c>Organization_Type_ID</c>. Used by the init probe to populate the catalog of org-types the
-    /// admin can pick from when mapping <c>Employee.Department</c>. Single page only — we cap by
-    /// asking for a generous Count (default 999, Workday's per-call max) since the org catalog is
-    /// usually small (tens to low thousands).
+    /// Calls <c>Get_Organizations</c> for one page of the tenant's organizations, optionally only those of
+    /// <paramref name="organizationTypeId"/>. The caller paginates; Workday allows at most 999 a page. The
+    /// init probe uses it to build the org-type catalog for <c>Employee.Department</c> and the exclusions
+    /// picker.
     /// </summary>
     public async Task<GetOrganizationsResponse> GetOrganizations(
         WorkdayRequestContext context,

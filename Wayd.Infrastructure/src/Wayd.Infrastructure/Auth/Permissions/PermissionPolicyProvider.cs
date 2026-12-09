@@ -22,7 +22,6 @@ internal class PermissionPolicyProvider : IAuthorizationPolicyProvider
     {
         var httpContext = _httpContextAccessor.HttpContext;
 
-        // Check if the x-api-key header is present
         var hasApiKeyHeader = httpContext?.Request.Headers.ContainsKey(AuthConstants.ApiKeyHeaderName) == true;
 
         AuthorizationPolicy policy;
@@ -39,8 +38,7 @@ internal class PermissionPolicyProvider : IAuthorizationPolicyProvider
         }
         else if (hasApiKeyHeader)
         {
-            // If PAT header is present, ONLY use PersonalAccessToken authentication
-            // This ensures we don't try JWT authentication when the user is explicitly using a PAT
+            // A PAT header authenticates with the PAT scheme alone, never also as a JWT.
             policy = new AuthorizationPolicyBuilder()
                 .AddAuthenticationSchemes(AuthConstants.PersonalAccessTokenScheme)
                 .RequireAuthenticatedUser()
@@ -49,9 +47,8 @@ internal class PermissionPolicyProvider : IAuthorizationPolicyProvider
         }
         else
         {
-            // If no PAT header, authenticate against the Local JWT scheme. All login
-            // paths (local credentials and OIDC token exchange) mint a Wayd-issued JWT,
-            // so this single scheme covers every interactive request.
+            // Every sign-in path (local credentials and OIDC token exchange) mints a Wayd-issued JWT, so this
+            // one scheme covers every interactive request.
             policy = new AuthorizationPolicyBuilder()
                 .AddAuthenticationSchemes(Local.ConfigureServices.LocalJwtScheme)
                 .RequireAuthenticatedUser()

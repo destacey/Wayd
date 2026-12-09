@@ -25,7 +25,7 @@ public sealed record KanbanTeamWindowMetricsDto
     /// </summary>
     public Instant Until { get; init; }
 
-    /// <summary>The IANA time zone <see cref="Until"/> is counted in: the team's on the window's last day.</summary>
+    /// <summary>The IANA time zone <c>until</c> is counted in: the team's on the window's last day.</summary>
     public required string TimeZone { get; init; }
 
     /// <summary>
@@ -37,31 +37,31 @@ public sealed record KanbanTeamWindowMetricsDto
     /// <summary>Requirement-tier items that reached a Done-category status in the window, by done date. Removed work is not completed.</summary>
     public int CompletedWorkItems { get; init; }
 
-    /// <summary>The completed items' estimates in <see cref="SizingMethod"/>.</summary>
+    /// <summary>The completed items' estimates in <c>sizingMethod</c>.</summary>
     public double CompletedEstimate { get; init; }
 
     /// <summary>
-    /// Requirement-tier items in an In Progress-category status at <see cref="InProgressAsOf"/>.
+    /// Requirement-tier items in an In Progress-category status at <c>inProgressAsOf</c>.
     /// </summary>
     public int InProgressWorkItems { get; init; }
 
-    /// <summary>The in-progress items' estimates in <see cref="SizingMethod"/>, as they stood at <see cref="InProgressAsOf"/>.</summary>
+    /// <summary>The in-progress items' estimates in <c>sizingMethod</c>, as they stood at <c>inProgressAsOf</c>.</summary>
     public double InProgressEstimate { get; init; }
 
     /// <summary>
-    /// When <see cref="InProgressWorkItems"/> was read: <see cref="Until"/> for a window that has ended, now for the
+    /// When <c>inProgressWorkItems</c> was read: <c>until</c> for a window that has ended, now for the
     /// current one, and null for one that has not begun, which has nothing in progress.
     /// </summary>
     public Instant? InProgressAsOf { get; init; }
 
-    /// <summary>Completed and in-progress items with no value in <see cref="SizingMethod"/>.</summary>
+    /// <summary>Completed and in-progress items with no value in <c>sizingMethod</c>.</summary>
     public int UnestimatedWorkItems { get; init; }
 
     /// <summary>Cycle-time rollup of the completed items.</summary>
     public required CycleTimeSummary CycleTime { get; init; }
 
     /// <summary>
-    /// The median cycle time in days of the completed items <see cref="CycleTime"/> counts, or null when it counts
+    /// The median cycle time in days of the completed items <c>cycleTime</c> counts, or null when it counts
     /// none. A median, unlike the mean, is not thrown by one item that sat for months; it cannot be combined across
     /// windows.
     /// </summary>

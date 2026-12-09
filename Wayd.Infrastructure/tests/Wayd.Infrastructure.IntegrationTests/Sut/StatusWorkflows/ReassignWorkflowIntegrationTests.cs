@@ -24,9 +24,9 @@ namespace Wayd.Infrastructure.IntegrationTests.Sut.StatusWorkflows;
 /// Reassigns an owner type onto another workflow and proves every record came with it.
 /// </summary>
 /// <remarks>
-/// The one path unit tests cannot cover. The handler loads workflows with <c>.Include(w =&gt; w.Statuses)</c>
-/// and the migrator queries records by <c>StatusWorkflowId</c> — both are no-ops against an in-memory
-/// fake, which happily returns fully-populated objects whatever the query asked for. Only a real
+/// The handler loads workflows with <c>.Include(w =&gt; w.Statuses)</c> and the migrator queries records by
+/// <c>StatusWorkflowId</c> — both are no-ops against an in-memory fake, which returns fully-populated objects
+/// whatever the query asked for. Only a real
 /// round-trip can tell a correct handler from one that forgot.
 /// <para>
 /// Every test reassigns the organization-wide product assignment, because that is the only scope the

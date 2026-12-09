@@ -148,8 +148,8 @@ const EmployeeDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     }
   }
 
-  // No Details section: every fact it held now lives in the record facts rail,
-  // so a section would repeat the rail beside it verbatim.
+  // No Details section: every fact lives in the record facts rail, so a section
+  // would repeat the rail beside it verbatim.
   const sections: RecordSection[] = [
     { id: EmployeeTabs.Overview, label: 'Overview' },
     { id: EmployeeTabs.Teams, label: 'Teams' },
@@ -284,7 +284,6 @@ const EmployeeDetailsPage = (props: { params: Promise<{ key: string }> }) => {
         />
       )}
 
-      {/* Delete Employee Form */}
       {openDeleteEmployeeForm && (
         <DeleteEmployeeForm
           employeeKey={employeeData.key}

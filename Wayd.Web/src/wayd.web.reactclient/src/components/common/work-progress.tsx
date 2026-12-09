@@ -85,7 +85,6 @@ const WorkProgress = memo(({ progress }: WorkProgressProps) => {
   )
 })
 
-// Set display name for the memoized component
 WorkProgress.displayName = 'WorkProgress'
 
 export default WorkProgress

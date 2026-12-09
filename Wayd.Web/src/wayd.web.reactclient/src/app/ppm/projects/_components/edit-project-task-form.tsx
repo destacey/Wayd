@@ -168,7 +168,6 @@ const EditProjectTaskForm = ({
         selectedRange?.[1],
       )
 
-  // Initialize form values when data is loaded
   useEffect(() => {
     if (!taskData) return
 
@@ -351,8 +350,8 @@ const EditProjectTaskForm = ({
               <InputNumber min={0} max={100} style={{ width: '33%' }} />
             </Item>
 
-            {/* TODO: the validation error is not displaying for this field
-              even though it's being set in the form correctly (same as create form) */}
+            {/* TODO: this field's validation error does not display, though the
+              form sets it (the create form has the same bug) */}
             <Item name="estimatedEffortHours" label="Estimated Effort (hours)">
               <InputNumber min={0} step={0.25} style={{ width: '33%' }} />
             </Item>

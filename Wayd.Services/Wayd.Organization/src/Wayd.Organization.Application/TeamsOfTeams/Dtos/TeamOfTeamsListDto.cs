@@ -5,6 +5,7 @@ using NodaTime;
 
 namespace Wayd.Organization.Application.TeamsOfTeams.Dtos;
 
+/// <summary>A team of teams in a list of teams of teams.</summary>
 public class TeamOfTeamsListDto : IMapFrom<BaseTeam>
 {
     /// <summary>The team of teams' unique identifier.</summary>
@@ -35,6 +36,7 @@ public class TeamOfTeamsListDto : IMapFrom<BaseTeam>
     [Required]
     public bool IsActive { get; set; }
 
+    /// <summary>The team of teams this one belongs to today, or null when it belongs to none.</summary>
     public TeamNavigationDto? TeamOfTeams { get; set; }
 
     /// <summary>

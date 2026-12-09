@@ -127,8 +127,8 @@ export interface SprintLinkTarget extends NavLinkTarget {
 
 /**
  * Renders a sprint as a link to its page. By default the team code is appended
- * as `Name (CODE)` when present (matching the ag-grid renderer); pass
- * `showTeamCode: false` to show just the name. Returns `null` when absent.
+ * as `Name (CODE)` when present; pass `showTeamCode: false` to show just the
+ * name. Returns `null` when absent.
  */
 export const renderSprintLink = (
   sprint: SprintLinkTarget | null | undefined,
@@ -164,9 +164,8 @@ export const renderUserLink = (
 
 /**
  * A work item reference: keyed within its workspace, optionally carrying a
- * link to the outside system it came from. Both the primary and parent work-item renderers share
- * this shape (the parent nav DTO uses `workspaceKey` directly rather than a
- * nested `workspace`).
+ * link to the outside system it came from. `workspaceKey` is flat, not a
+ * nested `workspace`, so a parent work-item nav DTO fits it too.
  */
 export interface WorkItemLinkTarget {
   key: string

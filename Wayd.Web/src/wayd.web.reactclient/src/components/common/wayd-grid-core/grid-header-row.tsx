@@ -70,9 +70,8 @@ export function useResizeClickGuard(): ResizeClickGuard {
 }
 
 /**
- * CSS-module class names the owning grid supplies for the header cell. Both
- * grids define the same class set in their own module; passing them in keeps
- * each grid's visual styling untouched by the shared markup.
+ * CSS-module class names the owning grid supplies for the header cell, so the
+ * shared markup takes its visual styling from the grid's own module.
  */
 export interface GridHeaderCellClasses {
   th: string
@@ -159,12 +158,11 @@ export function useHeaderCellSortable(
  * (ctrl-click multisort via the table config), the asc/desc sort icon, an
  * optional filter slot, and the column-resize handle (double-click resets).
  *
- * Opted out of compiler memoization. v9 re-creates `header` on each state
- * change but REUSES `header.column`, so a compiled cache keyed on
+ * Opted out of compiler memoization. TanStack re-creates `header` on each
+ * state change but REUSES `header.column`, so a compiled cache keyed on
  * `header.column` identity freezes `getIsSorted()` at its first-seen value
  * (unsorted on mount) and the sort arrow never appears — while the rows sort
- * correctly, because the row model reads the state directly. Verified in the
- * compiled Turbopack chunk: the emitted guard is `if ($[3] !== header.column)`.
+ * correctly, because the row model reads the state directly.
  */
 export function GridHeaderCell<T extends RowData>({
   header,

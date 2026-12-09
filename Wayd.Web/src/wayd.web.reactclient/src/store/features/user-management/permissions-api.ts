@@ -9,7 +9,7 @@ export const permissionsApi = apiSlice.injectEndpoints({
     getPermissions: builder.query<ApplicationPermission[], void>({
       queryFn: () => fromApi(() => permissionsGetList()),
       providesTags: () => [{ type: QueryTags.Permission, id: 'LIST' }],
-      // Cache permissions for 5 minutes since they don't change except on new deployments
+      // The permission catalog changes only with a deployment.
       keepUnusedDataFor: 300,
     }),
   }),

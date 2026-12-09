@@ -2,11 +2,22 @@
 
 namespace Wayd.Web.Api.Models.Planning.Roadmaps;
 
+/// <summary>
+/// Where a roadmap activity sits: its parent activity and its position among that parent's child activities.
+/// A different parent moves the activity there; the same parent reorders it.
+/// </summary>
 public sealed record UpdateRoadmapActivityPlacementRequest
 {
+    /// <summary>The roadmap's id; must match the roadmap id in the path.</summary>
     public Guid RoadmapId { get; set; }
+
+    /// <summary>Id of the activity to place this one under, or null for the top level.</summary>
     public Guid? ParentId { get; set; }
+
+    /// <summary>The activity's id; must match the item id in the path. Activities only.</summary>
     public Guid ItemId { get; set; }
+
+    /// <summary>The activity's 1-based position among its siblings under <c>parentId</c>; greater than 0.</summary>
     public int Order { get; set; }
 
     public UpdateRoadmapActivityPlacementCommand ToUpdateRoadmapActivityPlacementCommand()

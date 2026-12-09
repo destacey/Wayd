@@ -8,9 +8,16 @@ namespace Wayd.Work.Application.WorkItems.Dtos;
 /// </summary>
 public record WorkItemProgressRollupDto
 {
+    /// <summary>How many work items are in a Proposed status.</summary>
     public int Proposed { get; protected set; }
+
+    /// <summary>How many work items are in an Active status.</summary>
     public int Active { get; protected set; }
+
+    /// <summary>How many work items are in a Done status.</summary>
     public int Done { get; protected set; }
+
+    /// <summary>The sum of <c>proposed</c>, <c>active</c> and <c>done</c>.</summary>
     public int Total => Proposed + Active + Done;
 
     public static WorkItemProgressRollupDto Create(int proposed, int active, int done)

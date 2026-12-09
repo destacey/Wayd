@@ -10,17 +10,11 @@ public static class ProblemDetailsExtensions
     /// Builds the 422 body for a CSV import's per-row validation failures.
     /// </summary>
     /// <remarks>
-    /// The import endpoints validate row by row and collect the failures into <c>ModelState</c>
-    /// themselves, so they never reach the automatic model-state filter that would otherwise shape the
-    /// response. Returning the raw FluentValidation result instead serialises
-    /// <c>{ isValid, errors: [ { propertyName, errorMessage, ... } ] }</c> — an array of objects rather
-    /// than the <c>errors: { field: [message] }</c> dictionary a ProblemDetails client reads, so a
-    /// caller that flattens the dictionary gets <c>[object Object]</c> and the messages naming the
-    /// offending row are lost.
-    /// <para>
-    /// This routes the collected ModelState through the same enrichment the rest of the API uses, so an
-    /// import's 422 matches every other 422 and its declared response type.
-    /// </para>
+    /// The import endpoints collect row failures into <c>ModelState</c> themselves, so the automatic
+    /// model-state filter never shapes their response. This applies the same enrichment the rest of the API
+    /// uses, so an import's 422 carries the <c>errors: { field: [message] }</c> dictionary like every other.
+    /// Do not return the raw FluentValidation result: it serialises <c>errors</c> as an array of objects, which
+    /// a ProblemDetails client flattens to <c>[object Object]</c>.
     /// </remarks>
     public static ValidationProblemDetails ForValidationErrors(ModelStateDictionary modelState, HttpContext context) =>
         ExceptionMiddleware.EnrichValidationProblemDetails(new ValidationProblemDetails(modelState), context);
@@ -85,22 +79,17 @@ public static class ProblemDetailsExtensions
     }
 
     /// <summary>
-    /// Returns a ProblemDetails object for a route parameter mismatch. The route parameter name is assumed to be "Id".
+    /// A 400 body for a request whose <c>Id</c> does not match the route's <c>Id</c>.
     /// </summary>
-    /// <param name="context"></param>
-    /// <returns></returns>
     public static ProblemDetails ForRouteParamMismatch(HttpContext context)
     {
         return ForRouteParamMismatch("Id", "Id", context);
     }
 
     /// <summary>
-    /// Returns a ProblemDetails object for a route parameter mismatch.
+    /// A 400 body for a request whose <paramref name="requestPropertyName"/> does not match the route's
+    /// <paramref name="routeParamName"/>.
     /// </summary>
-    /// <param name="routeParamName"></param>
-    /// <param name="requestPropertyName"></param>
-    /// <param name="context"></param>
-    /// <returns></returns>
     public static ProblemDetails ForRouteParamMismatch(string routeParamName, string requestPropertyName, HttpContext context)
     {
         string capitalizedRouteParamName = char.ToUpper(routeParamName[0]) + routeParamName.Substring(1);

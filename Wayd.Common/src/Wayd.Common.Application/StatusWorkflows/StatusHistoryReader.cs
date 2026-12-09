@@ -52,8 +52,8 @@ public sealed class StatusHistoryReader(
     /// The employees behind these transitions, by id.
     /// </summary>
     /// <remarks>
-    /// Looked up rather than joined for the same reason as the users: the read must not drop a
-    /// transition whose employee row has since been deactivated or filtered out.
+    /// Looked up rather than joined, so a transition whose employee row has since been deactivated or
+    /// filtered out stays in the history.
     /// </remarks>
     private async Task<Dictionary<Guid, NavigationDto>> ResolveEmployees(
         List<StatusTransition> transitions, CancellationToken cancellationToken)

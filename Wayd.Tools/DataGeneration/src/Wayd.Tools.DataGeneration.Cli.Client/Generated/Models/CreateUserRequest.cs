@@ -7,12 +7,13 @@ using System.IO;
 using System;
 namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 {
+    /// <summary>
+    /// Creates a user account that signs in either with a local password or through Microsoft Entra ID.
+    /// </summary>
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
-    #pragma warning disable CS1591
     public partial class CreateUserRequest : IParsable
-    #pragma warning restore CS1591
     {
-        /// <summary>The email property</summary>
+        /// <summary>The user&apos;s email address, unique across users. Required.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? Email { get; set; }
@@ -20,9 +21,9 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 #else
         public string Email { get; set; }
 #endif
-        /// <summary>The employeeId property</summary>
+        /// <summary>Id of the employee record to link the user to; an employee can be linked to only one user. Omit to leave the user unlinked.</summary>
         public Guid? EmployeeId { get; set; }
-        /// <summary>The firstName property</summary>
+        /// <summary>The user&apos;s first name. Required; at most 100 characters.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? FirstName { get; set; }
@@ -30,7 +31,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 #else
         public string FirstName { get; set; }
 #endif
-        /// <summary>The lastName property</summary>
+        /// <summary>The user&apos;s last name. Required; at most 100 characters.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? LastName { get; set; }
@@ -38,7 +39,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 #else
         public string LastName { get; set; }
 #endif
-        /// <summary>The loginProvider property</summary>
+        /// <summary>How the user signs in: `Wayd` for a local account with a password, or `MicrosoftEntraId`. Required.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? LoginProvider { get; set; }
@@ -46,7 +47,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 #else
         public string LoginProvider { get; set; }
 #endif
-        /// <summary>The password property</summary>
+        /// <summary>The initial password for a `Wayd` account, which the user must change at first sign-in: at least 8 characters with an uppercase letter, a lowercase letter and a digit. Required for `Wayd` accounts and must be omitted for any other provider.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? Password { get; set; }
@@ -54,7 +55,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 #else
         public string Password { get; set; }
 #endif
-        /// <summary>The phoneNumber property</summary>
+        /// <summary>The user&apos;s phone number, unique across users when given.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? PhoneNumber { get; set; }
@@ -62,7 +63,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 #else
         public string PhoneNumber { get; set; }
 #endif
-        /// <summary>The roleNames property</summary>
+        /// <summary>Names of the roles to give the user; at least one, and each must exist.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public List<string>? RoleNames { get; set; }

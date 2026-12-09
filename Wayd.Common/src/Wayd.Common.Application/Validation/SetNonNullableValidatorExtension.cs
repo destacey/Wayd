@@ -2,9 +2,10 @@
 
 namespace Wayd.Common.Application.Validation;
 
-// SetValidator doesn't work when dealing with a nullable reference type
-// Use this SetNonNullableValidator extension method instead
-// For more info see https://github.com/FluentValidation/FluentValidation/issues/1648
+/// <summary>
+/// <c>SetValidator</c> for a property of a nullable reference type, which FluentValidation's own
+/// <c>SetValidator</c> does not accept (https://github.com/FluentValidation/FluentValidation/issues/1648).
+/// </summary>
 public static class SetNonNullableValidatorExtension
 {
     public static IRuleBuilderOptions<T, TProperty?> SetNonNullableValidator<T, TProperty>(this IRuleBuilder<T, TProperty?> ruleBuilder, IValidator<TProperty> validator, params string[] ruleSets)

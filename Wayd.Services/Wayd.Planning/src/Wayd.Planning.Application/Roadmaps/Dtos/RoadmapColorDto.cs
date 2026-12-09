@@ -2,6 +2,7 @@ using Wayd.Planning.Domain.Models.Roadmaps;
 
 namespace Wayd.Planning.Application.Roadmaps.Dtos;
 
+/// <summary>A color configured on a roadmap, with the caption saying what it stands for, offered when coloring the roadmap's activities.</summary>
 public sealed record RoadmapColorDto : IMapFrom<RoadmapColor>
 {
     /// <summary>

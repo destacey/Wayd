@@ -11,8 +11,7 @@ public enum Connector
     [Display(Name = "Azure OpenAI", Description = "The Azure OpenAI connector enables Wayd to connect and retrieve data from Azure-hosted OpenAI services for AI-powered features.")]
     AzureOpenAI = 1,
 
-    // Value 2 was OpenAI — removed before any integration shipped; do not reuse the value
-    // because the discriminator is stored as the enum name and old API clients may know the id.
+    // Do not reuse value 2 (formerly OpenAI): old API clients may still know the id.
 
     [Display(Name = "Entra", Description = "The Entra connector enables Wayd to synchronize people (employees and contingent workers) from Microsoft Entra ID via Microsoft Graph.")]
     Entra = 3,

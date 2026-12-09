@@ -10,6 +10,7 @@ namespace Wayd.Work.Application.WorkItems.Dtos;
 /// </summary>
 public sealed record SprintWorkItemMetricsDto
 {
+    /// <summary>The id of the sprint the metrics are for.</summary>
     public Guid SprintId { get; init; }
 
     /// <summary>
@@ -18,18 +19,28 @@ public sealed record SprintWorkItemMetricsDto
     /// </summary>
     public SizingMethod SizingMethod { get; init; }
 
+    /// <summary>How many work items count toward the sprint.</summary>
     public int TotalWorkItems { get; init; }
 
     /// <summary>The sum of every item's estimate in <c>sizingMethod</c>; unestimated items add nothing.</summary>
     public double TotalEstimate { get; init; }
 
+    /// <summary>How many of the work items are finished: in a Done or Removed status.</summary>
     public int CompletedWorkItems { get; init; }
+
+    /// <summary>The sum of the finished items' estimates in <c>sizingMethod</c>.</summary>
     public double CompletedEstimate { get; init; }
 
+    /// <summary>How many of the work items are in an Active status.</summary>
     public int InProgressWorkItems { get; init; }
+
+    /// <summary>The sum of the active items' estimates in <c>sizingMethod</c>.</summary>
     public double InProgressEstimate { get; init; }
 
+    /// <summary>How many of the work items are in a Proposed status.</summary>
     public int NotStartedWorkItems { get; init; }
+
+    /// <summary>The sum of the proposed items' estimates in <c>sizingMethod</c>.</summary>
     public double NotStartedEstimate { get; init; }
 
     /// <summary>Items with no value in <c>sizingMethod</c>. An estimate of 0 is an estimate.</summary>

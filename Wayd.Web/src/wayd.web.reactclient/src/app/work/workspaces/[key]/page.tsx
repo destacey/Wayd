@@ -83,9 +83,6 @@ const WorkspaceDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     return notFound()
   }
 
-  // The workspace's own attributes moved into the facts panel, leaving work
-  // items as the only section — so the rail is suppressed rather than holding
-  // a single entry.
   const actionsMenuItems: ItemType[] =
     canUpdateWorkspace && workspaceData.ownership.name === 'Managed'
       ? [
@@ -97,6 +94,8 @@ const WorkspaceDetailsPage = (props: { params: Promise<{ key: string }> }) => {
         ]
       : []
 
+  // Work items are the only section; the workspace's attributes are in the
+  // facts panel. RecordLayout shows no rail for a single section.
   const sections: RecordSection[] = [
     {
       id: WorkspaceSections.WorkItems,

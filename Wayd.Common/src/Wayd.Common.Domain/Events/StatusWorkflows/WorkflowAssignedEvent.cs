@@ -10,13 +10,12 @@ namespace Wayd.Common.Domain.Events.StatusWorkflows;
 /// <remarks>
 /// The engine's only event, because it is the only engine change no owning object can announce. Every
 /// status change is already raised by the aggregate it happened to, in business terms —
-/// <c>ReleaseWithdrawn</c>, <c>DeploymentRolledBack</c> — so an engine-level status event would
+/// <c>ReleaseWithdrawnEvent</c>, <c>DeploymentRolledBackEvent</c> — so an engine-level status event would
 /// double-fire on each one.
 /// <para>
 /// An assignment has no such owner: it is keyed by <see cref="OwnerType"/> and <see cref="ScopeId"/>
 /// rather than being a property of the container, so the portfolio whose projects just changed
-/// workflow never learns of it. The consequences are also cross-cutting — cached workflow lookups go
-/// stale, and once the remap engine exists this is what starts migrating every record in the scope.
+/// workflow never learns of it. The consequences are also cross-cutting: cached workflow lookups go stale.
 /// </para>
 /// </remarks>
 public sealed record WorkflowAssignedEvent : DomainEvent<WorkflowAssignedEvent>, IDomainEventDescriptor, IAggregateEvent

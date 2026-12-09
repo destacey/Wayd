@@ -8,6 +8,7 @@ using Wayd.Planning.Domain.Models.PlanningPoker;
 
 namespace Wayd.Planning.Application.PokerSessions.Dtos;
 
+/// <summary>A planning poker session in full, with its people, scale and rounds. Returned when one session is fetched.</summary>
 public sealed record PokerSessionDetailsDto : IMapFrom<PokerSession>
 {
     private static readonly HashSet<string> _revealedStatuses =
@@ -16,9 +17,13 @@ public sealed record PokerSessionDetailsDto : IMapFrom<PokerSession>
         PokerRoundStatus.Accepted.GetDisplayName()
     ];
 
+    /// <summary>The session's id.</summary>
     public Guid Id { get; set; }
+    /// <summary>The session's numeric key, an alternate to its <c>id</c>.</summary>
     public int Key { get; set; }
+    /// <summary>The session's name.</summary>
     public required string Name { get; set; }
+    /// <summary>The session's status, by display name: Active (open for voting) or Completed.</summary>
     public required string Status { get; set; }
 
     /// <summary>
@@ -57,13 +62,16 @@ public sealed record PokerSessionDetailsDto : IMapFrom<PokerSession>
     /// Always false for a read-only token.
     /// </summary>
     public bool CanManage { get; set; }
+    /// <summary>The estimation scale the session votes on.</summary>
     public EstimationScaleNavigationDto? EstimationScale { get; set; }
 
     /// <summary>
     /// The scale version the session votes on, which stays put when the scale publishes a newer one.
     /// </summary>
     public EstimationScaleVersionDto? EstimationScaleVersion { get; set; }
+    /// <summary>When the session was opened, which is when it was created.</summary>
     public Instant? ActivatedOn { get; set; }
+    /// <summary>When the session was completed, or null while it is active.</summary>
     public Instant? CompletedOn { get; set; }
 
     /// <summary>
@@ -71,6 +79,7 @@ public sealed record PokerSessionDetailsDto : IMapFrom<PokerSession>
     /// Null when no round is pointed at, where followers see the round in play.
     /// </summary>
     public Guid? FocusedRoundId { get; set; }
+    /// <summary>The session's rounds, by <c>order</c>.</summary>
     public List<PokerRoundDto> Rounds { get; set; } = [];
 
     public void ConfigureMapping(TypeAdapterConfig config)

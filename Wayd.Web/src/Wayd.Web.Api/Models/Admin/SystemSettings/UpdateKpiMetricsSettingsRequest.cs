@@ -3,6 +3,7 @@ using Wayd.Common.Domain.Settings;
 
 namespace Wayd.Web.Api.Models.Admin.SystemSettings;
 
+/// <summary>The organization-wide KPI metrics settings to save, replacing the current values.</summary>
 public sealed record UpdateKpiMetricsSettingsRequest
 {
     /// <summary>

@@ -1,7 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { GridSortableRow, useGridDragHandle } from './grid-dnd'
 
-// Mock @dnd-kit/sortable
 vi.mock('@dnd-kit/sortable', () => ({
   useSortable: vi.fn(() => ({
     attributes: { role: 'button', tabIndex: 0 },
@@ -13,7 +12,6 @@ vi.mock('@dnd-kit/sortable', () => ({
   })),
 }))
 
-// Mock @dnd-kit/utilities
 vi.mock('@dnd-kit/utilities', () => ({
   CSS: {
     Transform: {

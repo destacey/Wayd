@@ -73,9 +73,7 @@ public class CurrentUser(IHttpContextAccessor httpContextAccessor, AmbientUserId
         IsAuthenticated() ? User!.FindFirstValue(DelegatedAccessTokens.ActingClientIdClaim) : null;
 
     public void SetCurrentUserId(string userId) =>
-        // Stored on the scoped AmbientUserId (shared with the handler's DbContext in the same scope)
-        // rather than a private field, so Wolverine's identity middleware and the handler that runs in
-        // the same message scope both see it. Idempotent for the same id; throws only on a conflicting
-        // change (preserving the old "reserved for in-scope initialization" invariant).
+        // Stored on the scoped AmbientUserId rather than a private field, so Wolverine's identity middleware
+        // and the handler that runs in the same message scope both see it. Throws on a conflicting change.
         _ambientUserId.Set(userId);
 }

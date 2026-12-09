@@ -91,7 +91,6 @@ const EditStrategicInitiativeForm = ({
       permission: 'Permissions.StrategicInitiatives.Update',
     })
 
-  // Initialize form values when data is loaded
   useEffect(() => {
     if (!strategicInitiativeData) return
 
@@ -132,7 +131,7 @@ const EditStrategicInitiativeForm = ({
       okText="Save"
       confirmLoading={isSaving}
       onCancel={handleCancel}
-      keyboard={false} // disable esc key to close modal
+      keyboard={false}
       destroyOnHidden
     >
       <Form

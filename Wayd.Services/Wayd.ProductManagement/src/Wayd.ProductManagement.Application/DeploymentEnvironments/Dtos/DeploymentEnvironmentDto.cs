@@ -7,8 +7,13 @@ namespace Wayd.ProductManagement.Application.DeploymentEnvironments.Dtos;
 /// </summary>
 public sealed record DeploymentEnvironmentDto
 {
+    /// <summary>The environment's id.</summary>
     public Guid Id { get; init; }
+
+    /// <summary>The environment's auto-generated numeric key, an alternate to <c>id</c>.</summary>
     public int Key { get; init; }
+
+    /// <summary>What the organization calls the environment, such as "Production", "prod-eu" or "QA2".</summary>
     public string Name { get; init; } = default!;
 
     /// <summary>

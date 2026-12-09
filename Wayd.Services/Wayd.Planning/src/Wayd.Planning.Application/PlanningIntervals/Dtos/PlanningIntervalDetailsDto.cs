@@ -2,6 +2,7 @@
 
 namespace Wayd.Planning.Application.PlanningIntervals.Dtos;
 
+/// <summary>A planning interval in full, with its state and predictability today. Returned when one planning interval is fetched.</summary>
 public sealed record PlanningIntervalDetailsDto
 {
     /// <summary>The planning interval's unique identifier.</summary>
@@ -36,6 +37,11 @@ public sealed record PlanningIntervalDetailsDto
     /// </summary>
     public bool ObjectivesLocked { get; set; }
 
+    /// <summary>
+    /// The share of the committed (non-stretch) team objectives that are completed, as a percentage from 0 to 100 with
+    /// two decimals; completed stretch objectives also count, capped at 100. Null when the planning interval has not
+    /// started or has no team objectives; 0 when every team objective is a stretch objective.
+    /// </summary>
     public double? Predictability { get; set; }
 
     // TODO: do this with Mapster

@@ -58,9 +58,9 @@ public sealed class StoryMapTask : BaseAuditableEntity
     public int Order { get; private set; }
 
     /// <summary>
-    /// The id of a work item elsewhere in Wayd that this task references. The map never modifies
-    /// what it links to — this is a reference, not an integration. Type and state are read through
-    /// at display time.
+    /// A number entered to reference a work item. Nothing validates it, and it matches neither a work
+    /// item's id (a Guid) nor its key; the client hides linking until the two are reconciled. The map
+    /// never modifies what it references.
     /// </summary>
     public int? LinkedWorkItemId { get; private set; }
 

@@ -279,7 +279,6 @@ describe('ComparePayloadModal component', () => {
     // Description was changed
     expect(screen.getByText('Now has description')).toBeInTheDocument()
 
-    // Status badges
     const modifiedTags = screen.getAllByText('Modified')
     expect(modifiedTags.length).toBeGreaterThanOrEqual(1)
   })
@@ -294,7 +293,6 @@ describe('ComparePayloadModal component', () => {
       />,
     )
 
-    // Click Raw JSON Diff segment
     const rawJsonTab = screen.getByText('Raw JSON Diff')
     fireEvent.click(rawJsonTab)
 

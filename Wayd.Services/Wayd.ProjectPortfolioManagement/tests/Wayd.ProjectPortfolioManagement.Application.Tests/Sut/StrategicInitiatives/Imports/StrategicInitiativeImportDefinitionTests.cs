@@ -227,9 +227,9 @@ public sealed class StrategicInitiativeImportDefinitionTests : IDisposable
     [Fact]
     public async Task CreateInitiatives_RejectsARowWhoseNameIsAlreadyTaken()
     {
-        // Arrange — the name is unique, so this used to surface as a constraint violation when the batch
-        // saved. Seeded through the set the pass reads: the fake keeps StrategicInitiatives as its own
-        // list rather than projecting the portfolios, so creating one here would not be found.
+        // Arrange — the name is unique in the database, so a clash must be rejected by row before the save.
+        // Seeded through the set the pass reads: the fake keeps StrategicInitiatives as its own list rather
+        // than projecting the portfolios, so creating one through a portfolio would not be found.
         var existing = SeedExistingInitiative("Expand to EU");
         _dbContext.AddStrategicInitiatives([existing]);
 

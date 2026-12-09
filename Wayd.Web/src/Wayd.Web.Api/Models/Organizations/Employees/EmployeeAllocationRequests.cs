@@ -3,6 +3,7 @@ using Wayd.Organization.Domain.Models;
 
 namespace Wayd.Web.Api.Models.Organizations.Employees;
 
+/// <summary>Sets the share of an employee's time one or more teams have over date ranges. No day may end up above 100% across all teams.</summary>
 public sealed record ChangeEmployeeAllocationsRequest
 {
     /// <summary>
@@ -15,6 +16,7 @@ public sealed record ChangeEmployeeAllocationsRequest
         new(employeeId, [.. Changes.Select(c => new AllocationChange(c.TeamId, c.RoleId, c.Start, c.End, c.Percent))]);
 }
 
+/// <summary>One change in <c>changes</c>: what share of the employee's time a team and role have over a date range.</summary>
 public sealed record EmployeeAllocationChangeRequest
 {
     /// <summary>The team or team of teams. The employee need not be a member of it.</summary>
@@ -56,6 +58,7 @@ public sealed class ChangeEmployeeAllocationsRequestValidator : CustomValidator<
     }
 }
 
+/// <summary>Moves a share of an employee's time from one team and role to another over a date range, as one change. Fails if the source has less than <c>percent</c> on any day of the range.</summary>
 public sealed record MoveEmployeeAllocationRequest
 {
     /// <summary>The team or team of teams the time is taken from.</summary>

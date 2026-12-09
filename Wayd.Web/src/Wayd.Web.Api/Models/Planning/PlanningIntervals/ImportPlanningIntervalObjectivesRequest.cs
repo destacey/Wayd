@@ -5,6 +5,9 @@ using Wayd.Common.Domain.Enums.Planning;
 
 namespace Wayd.Web.Api.Models.Planning.PlanningIntervals;
 
+/// <summary>
+/// A single CSV row for the planning interval objective import: one row is one team objective.
+/// </summary>
 [CsvRecord]
 public partial class ImportPlanningIntervalObjectivesRequest
 {
@@ -21,7 +24,10 @@ public partial class ImportPlanningIntervalObjectivesRequest
     /// <summary>The team the objective belongs to, by id.</summary>
     public Guid TeamId { get; set; }
 
+    /// <summary>The objective itself, the commitment the team makes; required, at most 256 characters.</summary>
     public string Name { get; set; } = default!;
+
+    /// <summary>Optional detail about the objective, at most 1024 characters.</summary>
     public string? Description { get; set; }
 
     /// <summary>1 Not Started, 2 In Progress, 3 Completed, 4 Canceled, 5 Missed.</summary>
@@ -30,15 +36,16 @@ public partial class ImportPlanningIntervalObjectivesRequest
     /// <summary>Percent complete, 0–100.</summary>
     public double Progress { get; set; }
 
-    /// <summary>Before TargetDate where both are given.</summary>
+    /// <summary>When both dates are given, must be before <c>TargetDate</c>.</summary>
     public DateOnly? StartDate { get; set; }
 
+    /// <summary>Optional day the objective is due to be met.</summary>
     public DateOnly? TargetDate { get; set; }
 
     /// <summary>Whether the objective is a stretch goal.</summary>
     public bool IsStretch { get; set; }
 
-    /// <summary>When the objective closed, in UTC. Required when the status is Completed or Canceled, and empty otherwise.</summary>
+    /// <summary>When the objective closed, in UTC. Required when the status is Completed, Canceled or Missed, and empty otherwise.</summary>
     public DateTime? ClosedDateUtc { get; set; }
 
     /// <summary>Display position within the team's objectives.</summary>

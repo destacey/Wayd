@@ -103,17 +103,17 @@ export const ConnectorTypeSelector: React.FC<ConnectorTypeSelectorProps> = ({
 
   const options: ConnectorOption[] = connectors.map((c) => ({
       type: c.id as ConnectorType,
-      // Prefer the frontend's friendlier name + description when we have one, so we control wording.
+      // The client's own wording wins where it has one.
       name: CONNECTOR_NAMES[c.id as ConnectorType] ?? c.name,
       description:
         CONNECTOR_DESCRIPTIONS[c.id as ConnectorType] ?? c.description ?? '',
       categories: getCapabilityCategories(c),
-      isConnected: false, // resolved per-card below if there's an active connection for the type
+      isConnected: false,
     }))
 
   const grouped = groupByCategory(options)
 
-  // Sort categories using our preferred display order; any unrecognized goes at the end.
+  // Unrecognized categories go after the ordered ones.
   const orderedCategories = [
     ...CAPABILITY_CATEGORY_ORDER.filter((cat) => grouped.has(cat)),
     ...[...grouped.keys()].filter(

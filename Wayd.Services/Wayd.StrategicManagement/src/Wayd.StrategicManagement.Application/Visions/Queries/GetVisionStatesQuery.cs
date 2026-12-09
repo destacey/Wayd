@@ -13,4 +13,5 @@ public sealed class GetVisionStatesQueryHandler : IQueryHandler<GetVisionStatesQ
     }
 }
 
+/// <summary>A lifecycle state a vision can be in: Proposed, Active or Archived. Returned by the vision states lookup.</summary>
 public sealed record VisionStateDto : CommonEnumDto<VisionState> { }

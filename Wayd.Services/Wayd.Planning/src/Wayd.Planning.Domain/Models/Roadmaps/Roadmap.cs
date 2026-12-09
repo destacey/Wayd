@@ -238,7 +238,7 @@ public sealed class Roadmap : BaseAuditableEntity, ILocalSchedule, IHasIdAndKey
         [.. _colors.OrderBy(c => c.Order).Select(c => new RoadmapColorValues(c.Color, c.Name, c.Order, c.IsDefault))];
 
     /// <summary>
-    /// Sets the order of the root child Roadmap Items. This is used to set the order of all child roadmap items at once.
+    /// Sets the order of every root Roadmap Activity at once. Every root activity must be given, each with an order of 1 or more.
     /// </summary>
     public Result SetChildrenOrder(Dictionary<Guid, int> childActivities, RoadmapActor caller, EventActor actor, Instant timestamp)
     {
@@ -353,7 +353,7 @@ public sealed class Roadmap : BaseAuditableEntity, ILocalSchedule, IHasIdAndKey
     }
 
     /// <summary>
-    /// Resets the order of the root Roadmap Activities. This is used to remove any gaps in the order.
+    /// Renumbers the root Roadmap Activities from 1 in their current order, closing any gaps.
     /// </summary>
     private void ResetRootActivitiesOrder()
     {
@@ -611,7 +611,6 @@ public sealed class Roadmap : BaseAuditableEntity, ILocalSchedule, IHasIdAndKey
         var roadmapItem = _items.OfType<T>().FirstOrDefault(x => x.Id == itemId);
         if (roadmapItem is null)
         {
-            // switch against the type of the item to provide a readable type name
             var typeName = typeof(T).Name switch
             {
                 nameof(RoadmapActivity) => "Roadmap Activity",
@@ -796,7 +795,7 @@ public sealed class Roadmap : BaseAuditableEntity, ILocalSchedule, IHasIdAndKey
         var activity = activityResult.Value;
         if (activity.ParentId == newParentId)
         {
-            // TODO: this currently does not support changing the order of the same parent
+            // TODO: support reordering within the same parent.
             return Result.Success();
         }
 
@@ -827,7 +826,6 @@ public sealed class Roadmap : BaseAuditableEntity, ILocalSchedule, IHasIdAndKey
 
         var oldParentId = activity.ParentId;
 
-        // Handle moving to a new parent
         if (newParent is not null)
         {
             var changeParentResult = activity.ChangeParent(newParent);
@@ -844,7 +842,6 @@ public sealed class Roadmap : BaseAuditableEntity, ILocalSchedule, IHasIdAndKey
         }
         else
         {
-            // Handle moving to root
             var changeParentResult = activity.ChangeParent(null);
             if (changeParentResult.IsFailure)
             {
@@ -860,7 +857,6 @@ public sealed class Roadmap : BaseAuditableEntity, ILocalSchedule, IHasIdAndKey
             }
         }
 
-        // Handle removing from old parent
         if (oldParentId.HasValue)
         {
             var oldParentResult = GetActivity(oldParentId.Value);
@@ -1079,7 +1075,7 @@ public sealed class Roadmap : BaseAuditableEntity, ILocalSchedule, IHasIdAndKey
     }
 
     /// <summary>
-    /// Creates a copy of an existing Roadmap with a new name, owners, and visibility.
+    /// Creates a copy of this Roadmap, with its description, date range and items, under a new name, owners and visibility.
     /// </summary>
     /// <param name="name">The name for the new roadmap.</param>
     /// <param name="ownerIds">The owners for the new roadmap.</param>
@@ -1089,10 +1085,10 @@ public sealed class Roadmap : BaseAuditableEntity, ILocalSchedule, IHasIdAndKey
     {
         var newRoadmap = new Roadmap(name, Description, DateRange, visibility, RoadmapState.Active, ownerIds);
 
-        // Copy all items - we need to maintain a mapping of old items to new items for parent references
+        // Keyed by the original item's id. Holds the new instance, not its id: ids are not generated yet.
         var itemMapping = new Dictionary<Guid, BaseRoadmapItem>();
 
-        // First pass: copy all items without parent relationships
+        // Items are copied first and parented in a second pass, since a child can precede its parent.
         foreach (var item in _items)
         {
             BaseRoadmapItem newItem;
@@ -1105,7 +1101,7 @@ public sealed class Roadmap : BaseAuditableEntity, ILocalSchedule, IHasIdAndKey
                         activity.Name,
                         activity.Description,
                         activity.DateRange,
-                        null, // Will set parent in second pass
+                        null,
                         activity.Color,
                         activity.Order);
                     break;
@@ -1115,7 +1111,7 @@ public sealed class Roadmap : BaseAuditableEntity, ILocalSchedule, IHasIdAndKey
                         milestone.Name,
                         milestone.Description,
                         milestone.Date,
-                        null, // Will set parent in second pass
+                        null,
                         milestone.Color);
                     break;
                 case RoadmapTimebox timebox:
@@ -1124,27 +1120,23 @@ public sealed class Roadmap : BaseAuditableEntity, ILocalSchedule, IHasIdAndKey
                         timebox.Name,
                         timebox.Description,
                         timebox.DateRange,
-                        null, // Will set parent in second pass
+                        null,
                         timebox.Color);
                     break;
                 default:
                     continue;
             }
 
-            // Map old item ID to new item instance (not ID, since new IDs aren't generated yet)
             itemMapping[item.Id] = newItem;
             newRoadmap._items.Add(newItem);
         }
 
-        // Second pass: update parent references using the item mapping
         foreach (var oldItem in _items)
         {
             if (!oldItem.ParentId.HasValue) continue;
 
-            // Find the corresponding new item
             if (!itemMapping.TryGetValue(oldItem.Id, out var newItem)) continue;
 
-            // Find the new parent item
             if (!itemMapping.TryGetValue(oldItem.ParentId.Value, out var newParent)) continue;
 
             // Only activities can be parents

@@ -41,7 +41,7 @@ export default function MatrixTransition({ duration = 4000, onComplete }: Matrix
         const x = i * fontSize
         const y = drops[i] * fontSize
 
-        // Head of the column is brighter
+        // Mostly green, with the odd white flash.
         const brightness = Math.random() > 0.98 ? '#fff' : Math.random() > 0.5 ? '#4ade80' : '#166534'
         ctx.fillStyle = brightness
         ctx.fillText(char, x, y)

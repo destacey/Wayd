@@ -196,8 +196,8 @@ public class WorkflowAssignmentConfiguration : IEntityTypeConfiguration<Workflow
 
         builder.HasKey(a => a.Id);
 
-        // One assignment per scope per owner type. The filtered pair covers the org-level default,
-        // which SQL Server would otherwise allow to duplicate since NULLs do not compare equal.
+        // One assignment per scope per owner type. EF filters a unique index on a nullable column to non-null
+        // values, so the org-level default (null scope) needs its own index to stay unique.
         builder.HasIndex(a => new { a.OwnerType, a.ScopeId }).IsUnique().WhereNotNull("ScopeId");
         builder.HasIndex(a => a.OwnerType).IsUnique().WhereNull("ScopeId");
         builder.HasIndex(a => a.SchemeId);
@@ -336,10 +336,9 @@ public class StatusTransitionConfiguration : IEntityTypeConfiguration<StatusTran
         // Makes a duplicate sequence impossible: two concurrent transitions that read the same count
         // collide here, so one commits and the other's save is rejected whole.
         //
-        // There is no retry — nothing catches the unique violation — so the loser gets a generic error
-        // and its status change genuinely did not apply. That is the deliberate trade: two people
-        // restatusing one record in the same instant is rare, and a corrupted history is worse than a
-        // failed save. A retry would mean catching 2601/2627 here and re-reading the count.
+        // Nothing retries the unique violation, so the loser gets a generic error and its status change does
+        // not apply: two people restatusing one record in the same instant is rare, and a corrupted history is
+        // worse than a failed save.
         builder.HasIndex(t => new { t.OwnerType, t.RecordId, t.Sequence }).IsUnique();
 
         builder.HasIndex(t => new { t.OwnerType, t.RecordId, t.ChangedOn })
@@ -371,7 +370,7 @@ public class StatusTransitionConfiguration : IEntityTypeConfiguration<StatusTran
             .HasColumnType("varchar")
             .HasMaxLength(32);
 
-        // int rather than a converted enum — see WorkflowStatusConfiguration.Alias.
+        // int rather than a converted enum: the alias's meaning belongs to the owning module.
         builder.Property(t => t.ToAlias).IsRequired();
 
         builder.Property(t => t.ActorKind).IsRequired()

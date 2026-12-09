@@ -1,8 +1,8 @@
 namespace Wayd.Tools.DataGeneration.Cli.Generation;
 
 /// <summary>
-/// Curated, realistic vocabulary for naming PPM entities — portfolios, programs, projects, themes, KPIs,
-/// lifecycles and expenditure categories. Like <see cref="OrgVocabulary"/> for the org side, this replaces
+/// Curated, realistic vocabulary for naming PPM entities — portfolios, programs, projects, themes, deliverables,
+/// initiatives, lifecycles and expenditure categories. Like <see cref="OrgVocabulary"/> for the org side, this replaces
 /// Bogus word-salad with names that read like a real portfolio-management organization.
 /// </summary>
 public static class PpmVocabulary

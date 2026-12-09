@@ -83,8 +83,7 @@ public sealed class IdentityUserNameCharacterTests
     {
         // Arrange — the other direction. Without this, narrowing the constant goes unnoticed: the set
         // stays a subset of what the regex allows, so every "is it permitted" test still passes while an
-        // address the system calls valid can no longer become an account. That is the exact shape of the
-        // apostrophe bug this branch fixed.
+        // address the system calls valid can no longer become an account (as an apostrophe once could not).
         var printableAscii = Enumerable.Range(33, 94).Select(i => (char)i);
 
         // Act

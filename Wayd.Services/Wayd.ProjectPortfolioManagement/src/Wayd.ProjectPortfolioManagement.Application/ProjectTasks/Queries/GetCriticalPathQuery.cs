@@ -3,8 +3,8 @@
 namespace Wayd.ProjectPortfolioManagement.Application.ProjectTasks.Queries;
 
 /// <summary>
-/// Gets the critical path for a project (ordered list of task IDs on the critical path).
-/// Note: This is a stub implementation. Full CPM (Critical Path Method) algorithm to be implemented later.
+/// Gets the critical path for a project: the ordered ids of the tasks on it. Not yet implemented; it
+/// always returns an empty list.
 /// </summary>
 public sealed record GetCriticalPathQuery(string ProjectIdOrKey) : IQuery<IReadOnlyList<Guid>>;
 
@@ -18,7 +18,6 @@ public sealed class GetCriticalPathQueryHandler(
 
     public async Task<IReadOnlyList<Guid>> Handle(GetCriticalPathQuery request, CancellationToken cancellationToken)
     {
-        // Resolve project ID from IdOrKey
         var projectId = await ResolveProjectId(request.ProjectIdOrKey, cancellationToken);
         if (projectId is null)
         {
@@ -26,10 +25,7 @@ public sealed class GetCriticalPathQueryHandler(
             return Array.Empty<Guid>();
         }
 
-        // TODO: Implement full Critical Path Method (CPM) algorithm
-        // For now, return an empty list as a stub implementation
-        //
-        // Full implementation should:
+        // TODO: implement the Critical Path Method; until then this returns an empty list. It should:
         // 1. Load all tasks with their dependencies and date ranges
         // 2. Calculate Early Start (ES) and Early Finish (EF) for each task (forward pass)
         // 3. Calculate Late Start (LS) and Late Finish (LF) for each task (backward pass)

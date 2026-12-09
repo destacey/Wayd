@@ -47,9 +47,8 @@ public sealed class GetProjectQueryHandler(
         // Derived after the projection: the target list cannot be built in SQL.
         dto.ResolveBackwardStatusTargets();
 
-        // Project owner/manager check is handled in the projection.
-        // Only do the more expensive portfolio/program lookup if that came back false.
-        // Use dto.Id (already resolved) to avoid a second key-to-ID lookup.
+        // The projection checked project-level roles; look at the portfolio and program only when that
+        // came back false. dto.Id is already resolved, so no second key-to-id lookup.
         if (!dto.CanManageProject && employeeId.HasValue)
         {
             var projectId = dto.Id;

@@ -31,15 +31,14 @@ export default function ServiceUnavailablePage({
         const apiUrl = process.env.NEXT_PUBLIC_API_BASE_URL
         if (!apiUrl) return
 
-        // Use the unauthenticated /alive endpoint to check API availability.
-        // Any HTTP response (even 404) proves the server is reachable.
+        // /alive needs no sign-in. Any HTTP response, even a 404, proves the
+        // server is reachable.
         await fetch(`${apiUrl}/alive`, {
           method: 'GET',
           signal: controller.signal,
         })
         setApiReachable(true)
       } catch {
-        // Network error or timeout - API is truly unreachable
         setApiReachable(false)
       }
     }

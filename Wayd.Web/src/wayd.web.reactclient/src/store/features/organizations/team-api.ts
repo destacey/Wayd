@@ -174,7 +174,7 @@ export const teamApi = apiSlice.injectEndpoints({
       providesTags: (result, error, includeInactive) => {
         const tags = [
           { type: QueryTags.Team, id: `LIST-${includeInactive}` },
-          QueryTags.Team, // Keep general tag for invalidation
+          QueryTags.Team,
         ]
         if (result) {
           result.forEach((team) => {
@@ -191,13 +191,11 @@ export const teamApi = apiSlice.injectEndpoints({
           await teamsDeactivate(request.id, request)
         }),
       invalidatesTags: unlessRefused((result, request) => [
-        // Invalidate the team list queries (both includeInactive true and false)
+        // Each list and options query, with and without inactive teams.
         { type: QueryTags.Team, id: 'LIST-true' },
         { type: QueryTags.Team, id: 'LIST-false' },
-        // Invalidate team options queries (both includeInactive true and false)
         { type: QueryTags.TeamOptions, id: 'OPTIONS-true' },
         { type: QueryTags.TeamOptions, id: 'OPTIONS-false' },
-        // Invalidate team of teams options queries
         { type: QueryTags.TeamOptions, id: 'TEAM_OF_TEAMS-true' },
         { type: QueryTags.TeamOptions, id: 'TEAM_OF_TEAMS-false' },
         { type: QueryTags.ActivityLog, id: request.id },
@@ -211,13 +209,11 @@ export const teamApi = apiSlice.injectEndpoints({
             await teamsOfTeamsDeactivate(request.id, request)
           }),
         invalidatesTags: unlessRefused((result, request) => [
-          // Invalidate the team list queries (both includeInactive true and false)
+          // Each list and options query, with and without inactive teams.
           { type: QueryTags.Team, id: 'LIST-true' },
           { type: QueryTags.Team, id: 'LIST-false' },
-          // Invalidate team options queries (both includeInactive true and false)
           { type: QueryTags.TeamOptions, id: 'OPTIONS-true' },
           { type: QueryTags.TeamOptions, id: 'OPTIONS-false' },
-          // Invalidate team of teams options queries
           { type: QueryTags.TeamOptions, id: 'TEAM_OF_TEAMS-true' },
           { type: QueryTags.TeamOptions, id: 'TEAM_OF_TEAMS-false' },
           { type: QueryTags.ActivityLog, id: request.id },
@@ -247,7 +243,7 @@ export const teamApi = apiSlice.injectEndpoints({
       providesTags: (result, error, includeInactive) => {
         const tags = [
           { type: QueryTags.TeamOptions, id: `OPTIONS-${includeInactive}` },
-          QueryTags.TeamOptions, // Keep general tag for invalidation
+          QueryTags.TeamOptions,
         ]
         if (result) {
           result.forEach((option) => {
@@ -485,7 +481,7 @@ export const teamApi = apiSlice.injectEndpoints({
             type: QueryTags.TeamOptions,
             id: `TEAM_OF_TEAMS-${includeInactive}`,
           },
-          QueryTags.TeamOptions, // Keep general tag for invalidation
+          QueryTags.TeamOptions,
         ]
         if (result) {
           result.forEach((option) => {
@@ -947,7 +943,6 @@ export const teamApi = apiSlice.injectEndpoints({
             id: `BULK-${teamIds.join(',')}`,
           },
         ]
-        // Add individual team tags for cache invalidation
         teamIds.forEach((id) => {
           tags.push({ type: QueryTags.TeamOperatingModel, id })
         })

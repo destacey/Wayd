@@ -81,7 +81,6 @@ public class SprintsController(ILogger<SprintsController> logger, IDispatcher di
             : NotFound();
     }
 
-    // get backlog
     [HttpGet("{idOrKey}/backlog")]
     [MustHavePermission(ApplicationAction.View, ApplicationResource.Iterations)]
     [EndpointSummary("Get sprint backlog items.")]

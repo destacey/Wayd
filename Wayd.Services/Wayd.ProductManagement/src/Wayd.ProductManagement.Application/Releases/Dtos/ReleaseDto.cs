@@ -16,7 +16,10 @@ namespace Wayd.ProductManagement.Application.Releases.Dtos;
 /// </remarks>
 public sealed record ReleaseDto
 {
+    /// <summary>The release's id.</summary>
     public Guid Id { get; init; }
+
+    /// <summary>The release's auto-generated numeric key, an alternate to <c>id</c>.</summary>
     public int Key { get; init; }
 
     /// <summary>
@@ -27,6 +30,7 @@ public sealed record ReleaseDto
     /// <summary>The release's own version label. Free text, never parsed.</summary>
     public string Version { get; init; } = default!;
 
+    /// <summary>An optional human name for the release, where a team gives one.</summary>
     public string? Name { get; init; }
 
     /// <summary>Product notes, written for customers.</summary>
@@ -35,7 +39,10 @@ public sealed record ReleaseDto
     /// <summary>A manual ordering override, used only where chronology misleads.</summary>
     public long? Sequence { get; init; }
 
+    /// <summary>The calendar date (YYYY-MM-DD) the release is expected to be announced. Null when not planned.</summary>
     public LocalDate? TargetDate { get; init; }
+
+    /// <summary>The calendar date (YYYY-MM-DD) the release was actually announced. Null until it is marked released.</summary>
     public LocalDate? ReleasedDate { get; init; }
 
     /// <summary>The release's current status: the organization's name for it, its category and its well-known alias.</summary>
@@ -53,7 +60,7 @@ public sealed record ReleaseDto
     /// <remarks>Null when the release has no active incident.</remarks>
     public string? ActiveIncidentSeverityName { get; init; }
 
-    /// <summary>Color of <see cref="ActiveIncidentSeverityName"/>, from the severity level.</summary>
+    /// <summary>Color of <c>activeIncidentSeverityName</c>, from the severity level.</summary>
     public string? ActiveIncidentSeverityColor { get; init; }
 
     /// <summary>

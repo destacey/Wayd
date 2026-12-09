@@ -14,8 +14,7 @@ export enum PlanningIntervalSections {
 
 /**
  * The planning interval page's sections. Capacity is offered only with the
- * Team Capacity Management feature on; otherwise the page is as it was before
- * capacity existed.
+ * Team Capacity Management feature on.
  */
 export function planningIntervalSections(
   showsCapacity: boolean,

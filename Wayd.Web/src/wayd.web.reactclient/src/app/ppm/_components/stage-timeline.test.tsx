@@ -57,7 +57,6 @@ function createStage(
   }
 }
 
-// Reset between tests
 beforeEach(() => {
   nextId = 0
   resizeCallback = null

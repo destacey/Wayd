@@ -6,6 +6,9 @@ using Wayd.Common.Domain.Enums.Planning;
 
 namespace Wayd.Web.Api.Models.Planning.Risks;
 
+/// <summary>
+/// A single CSV row for the risk import: one row is one risk, open or closed.
+/// </summary>
 [CsvRecord]
 public partial class ImportRiskRequest
 {
@@ -19,7 +22,10 @@ public partial class ImportRiskRequest
     /// <summary>The team the risk belongs to, by id.</summary>
     public Guid TeamId { get; set; }
 
+    /// <summary>A short statement of the risk; required, at most 256 characters.</summary>
     public string Summary { get; set; } = default!;
+
+    /// <summary>Optional detail about the risk, at most 1024 characters.</summary>
     public string? Description { get; set; }
 
     /// <summary>When the risk was reported, in UTC. Must be in the past.</summary>
@@ -43,7 +49,10 @@ public partial class ImportRiskRequest
     /// <summary>The employee the risk is assigned to, by id.</summary>
     public Guid? AssigneeId { get; set; }
 
+    /// <summary>Optional day the risk is next to be reviewed.</summary>
     public DateOnly? FollowUpDate { get; set; }
+
+    /// <summary>Optional account of what is being done about the risk, at most 1024 characters.</summary>
     public string? Response { get; set; }
 
     /// <summary>When the risk closed, in UTC. Required when StatusId is 2 (Closed), and empty otherwise. After ReportedOnUtc and in the past.</summary>

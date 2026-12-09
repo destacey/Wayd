@@ -19,11 +19,8 @@ public sealed class ObjectiveHealthCheckSummaryContextPack : ContextPack
     /// </summary>
     public required List<WorkItemMetadata> WorkItemMetadata { get; set; }
 
-    // TODO: Depending on how we want to do this, it may make sense to have a contextpack base class/interface
-    // that has this ContentHash property so other context packs can implement it as well. Additionally, having
-    // object-specific serialization logic may be useful for the actual send over to the LLM. Finally, since we're
-    // likely to observe few-shot and in-context learning patterns, we'll have to figure how this objects info + the
-    // system prompt etc. all get composed together into the final payload.
+    // TODO: consider a context-pack base type that carries ContentHash, per-pack serialization for the LLM
+    // payload, and how a pack composes with the system prompt (and any few-shot examples) into that payload.
 
     /// <summary>
     /// Field that generates a SHA 256 hash of the pertinent fields on the context pack to be used for caching purposes.

@@ -175,8 +175,8 @@ describe('downloadSvgAsPng', () => {
   })
 
   test('refuses a timeline too large to rasterise at any scale', async () => {
-    // Arrange — taller than a canvas can be even at 1x, so no scale rescues it.
-    // The old path handed this to the browser and got a blank canvas back.
+    // Arrange — taller than a canvas can be even at 1x, so no scale rescues it;
+    // an over-cap canvas comes back blank.
 
     // Act / Assert — must fail loudly, and point at the format that has no limit.
     await expect(

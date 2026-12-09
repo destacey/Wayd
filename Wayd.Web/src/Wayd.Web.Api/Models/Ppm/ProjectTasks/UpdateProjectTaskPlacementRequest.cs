@@ -2,6 +2,7 @@
 
 namespace Wayd.Web.Api.Models.Ppm.ProjectTasks;
 
+/// <summary>Moves a task, with its subtasks, to another parent stage or task, or reorders it among its siblings; nothing else about the task changes. <c>taskId</c> must match the task id in the route.</summary>
 public sealed record UpdateProjectTaskPlacementRequest
 {
     /// <summary>
@@ -16,7 +17,7 @@ public sealed record UpdateProjectTaskPlacementRequest
     public Guid ParentId { get; set; }
 
     /// <summary>
-    /// The new order/position of the task within its parent.
+    /// The task's 1-based position among its parent's children, or null to place it last.
     /// </summary>
     public int? Order { get; set; }
 

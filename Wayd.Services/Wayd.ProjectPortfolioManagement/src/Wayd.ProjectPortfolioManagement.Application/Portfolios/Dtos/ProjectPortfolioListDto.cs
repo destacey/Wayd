@@ -5,8 +5,10 @@ using Wayd.ProjectPortfolioManagement.Domain.Models;
 
 namespace Wayd.ProjectPortfolioManagement.Application.Portfolios.Dtos;
 
+/// <summary>A project portfolio as a row in the portfolio list.</summary>
 public sealed record ProjectPortfolioListDto : IMapFrom<ProjectPortfolio>
 {
+    /// <summary>The portfolio's id.</summary>
     public Guid Id { get; set; }
 
     /// <summary>

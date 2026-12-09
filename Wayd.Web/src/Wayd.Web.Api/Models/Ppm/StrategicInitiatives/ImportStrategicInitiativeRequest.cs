@@ -22,7 +22,10 @@ public sealed partial class ImportStrategicInitiativeRequest
     /// </summary>
     public string? ImportId { get; set; }
 
+    /// <summary>The initiative's name. Required; at most 128 characters.</summary>
     public string Name { get; set; } = default!;
+
+    /// <summary>What the initiative aims to achieve. Required; at most 2048 characters.</summary>
     public string Description { get; set; } = default!;
 
     /// <summary>The owning portfolio, by id.</summary>

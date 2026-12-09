@@ -34,7 +34,7 @@ export interface AttentionTileProps {
   href: string
   alert: AttentionAlert
   loading: boolean
-  /** The real count is higher than `value`, which the server capped: shown as "99+". */
+  /** The real count is higher than `value`, which the server capped: shown with a "+". */
   capped?: boolean
   /**
    * Where the count comes from, under the number — "on your projects" — when

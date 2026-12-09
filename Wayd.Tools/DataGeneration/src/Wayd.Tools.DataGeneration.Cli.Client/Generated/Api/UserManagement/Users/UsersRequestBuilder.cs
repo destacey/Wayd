@@ -37,7 +37,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Api.UserManagement.Users
         /// Create a new user.
         /// </summary>
         /// <returns>A <see cref="string"/></returns>
-        /// <param name="body">The request body</param>
+        /// <param name="body">Creates a user account that signs in either with a local password or through Microsoft Entra ID.</param>
         /// <param name="cancellationToken">Cancellation token to use when cancelling requests</param>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
         /// <exception cref="global::Wayd.Tools.DataGeneration.Cli.Client.Models.ProblemDetails">When receiving a 400 status code</exception>
@@ -66,7 +66,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Api.UserManagement.Users
         /// Create a new user.
         /// </summary>
         /// <returns>A <see cref="RequestInformation"/></returns>
-        /// <param name="body">The request body</param>
+        /// <param name="body">Creates a user account that signs in either with a local password or through Microsoft Entra ID.</param>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable

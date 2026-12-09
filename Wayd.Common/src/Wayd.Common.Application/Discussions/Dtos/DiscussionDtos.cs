@@ -34,11 +34,11 @@ public sealed record DiscussionDto
 /// <summary>What one entry in a conversation is.</summary>
 public enum DiscussionEntryType
 {
-    /// <summary>A top-level message; see <see cref="DiscussionEntryDto.Message"/>.</summary>
+    /// <summary>A top-level message, in the entry's <c>message</c>.</summary>
     [Display(Name = "Message", Order = 1)]
     Message = 1,
 
-    /// <summary>A change to the record, from its activity log; see <see cref="DiscussionEntryDto.Activity"/>.</summary>
+    /// <summary>A change to the record, from its activity log, in the entry's <c>activity</c>.</summary>
     [Display(Name = "Activity", Order = 2)]
     Activity = 2,
 }
@@ -46,17 +46,17 @@ public enum DiscussionEntryType
 /// <summary>One entry in a conversation: a top-level message, or a change to the record between messages.</summary>
 public sealed record DiscussionEntryDto
 {
-    /// <summary>Which of <see cref="Message"/> and <see cref="Activity"/> is set.</summary>
+    /// <summary>Which of <c>message</c> and <c>activity</c> is set.</summary>
     public DiscussionEntryType Type { get; init; }
 
     /// <summary>When the message was posted or the change happened; the conversation's order.</summary>
     public Instant Timestamp { get; init; }
 
-    /// <summary>The message, when <see cref="Type"/> is <see cref="DiscussionEntryType.Message"/>.</summary>
+    /// <summary>The message, when <c>type</c> is <c>Message</c>.</summary>
     public DiscussionMessageDto? Message { get; init; }
 
     /// <summary>
-    /// The change, when <see cref="Type"/> is <see cref="DiscussionEntryType.Activity"/>, exactly as the record's own
+    /// The change, when <c>type</c> is <c>Activity</c>, exactly as the record's own
     /// Activity section shows it to the caller.
     /// </summary>
     public ActivityLogDto? Activity { get; init; }
@@ -79,7 +79,7 @@ public sealed record DiscussionMessageDto
 
     /// <summary>
     /// The message as markdown, mentions written <c>@[Name](employee:{id})</c>; show each mention by the current name
-    /// in <see cref="Mentions"/>. Null once deleted.
+    /// in <c>mentions</c>. Null once deleted.
     /// </summary>
     public string? Body { get; init; }
 

@@ -2,44 +2,86 @@
 
 namespace Wayd.Web.Api.Models.UserManagement.OidcProviders;
 
+/// <summary>Configures a new OIDC identity provider that users can sign in with.</summary>
 public sealed record CreateOidcProviderRequest : IOidcRegistrationPolicyRequest
 {
+    /// <summary>Stable key for the provider, stored on every account that signs in through it, so it cannot be changed later. Required; at most 50 characters and unique. A Microsoft Entra ID provider must be named <c>MicrosoftEntraId</c>, no other provider may use that name, and <c>Wayd</c> is reserved.</summary>
     public required string Name { get; set; }
+
+    /// <summary>Label shown for the provider on the sign-in page, such as Acme Okta. Required; at most 100 characters.</summary>
     public required string DisplayName { get; set; }
+
+    /// <summary>The kind of provider: MicrosoftEntraId, which checks each sign-in's tenant against <c>allowedTenantIds</c>, or GenericOidc for any other standards-compliant provider. Cannot be changed later.</summary>
     public OidcProviderType ProviderType { get; set; }
+
+    /// <summary>The provider's OIDC issuer URL; discovery reads <c>/.well-known/openid-configuration</c> under it. Required; an absolute HTTPS URL of at most 500 characters.</summary>
     public required string Authority { get; set; }
+
+    /// <summary>The public OAuth client id the provider issued for this Wayd deployment. Required; at most 200 characters.</summary>
     public required string ClientId { get; set; }
+
+    /// <summary>The <c>aud</c> claim value a token must carry, exactly as the provider issues it (for Entra v2 tokens usually the client id; for v1 tokens <c>api://</c> followed by the client id). Required; at most 500 characters.</summary>
     public required string Audience { get; set; }
+
+    /// <summary>OAuth scopes the sign-in page requests from the provider. Not enforced when tokens are validated.</summary>
     public IReadOnlyList<string> Scopes { get; set; } = [];
+
+    /// <summary>Entra tenant ids whose sign-ins are accepted. Required, with at least one id, for a Microsoft Entra ID provider; ignored for a generic OIDC provider.</summary>
     public IReadOnlyList<string>? AllowedTenantIds { get; set; }
+
+    /// <summary>Tolerance, in seconds, allowed between the provider's clock and Wayd's when checking a token's lifetime; 0 to 600.</summary>
     public int ClockSkewSeconds { get; set; }
+
+    /// <summary>Whether users can sign in through the provider. A disabled provider is hidden from the sign-in page and its tokens are refused, but its configuration and linked accounts are kept.</summary>
     public bool IsEnabled { get; set; }
 
-    // Registration policy is a required part of the contract — callers state it
-    // explicitly rather than inheriting a default. The dependent fields are only
-    // meaningful when AllowAutoRegistration is true: RequireEmployeeRecord is the
-    // gate (null when disabled) and DefaultRoleId is required when enabled.
+    /// <summary>Whether a first sign-in by someone with no Wayd account creates one. Required: when true, <c>requireEmployeeRecord</c> and <c>defaultRoleId</c> must be set; when false, both must be omitted.</summary>
     public bool AllowAutoRegistration { get; set; }
+
+    /// <summary>Whether auto-registration is limited to people who have a matching employee record. Required when <c>allowAutoRegistration</c> is true; must be omitted when it is false.</summary>
     public bool? RequireEmployeeRecord { get; set; }
+
+    /// <summary>Id of the role given to accounts created by auto-registration; it cannot be a built-in role or one that grants a privileged permission. Required when <c>allowAutoRegistration</c> is true; must be omitted when it is false.</summary>
     public string? DefaultRoleId { get; set; }
 }
 
+/// <summary>Replaces an OIDC identity provider's settings; <c>name</c> and <c>providerType</c> cannot be changed.</summary>
 public sealed record UpdateOidcProviderRequest : IOidcRegistrationPolicyRequest
 {
+    /// <summary>The provider's id; must match the id in the route.</summary>
     public Guid Id { get; set; }
+
+    /// <summary>Label shown for the provider on the sign-in page, such as Acme Okta. Required; at most 100 characters.</summary>
     public required string DisplayName { get; set; }
+
+    /// <summary>The provider's OIDC issuer URL; discovery reads <c>/.well-known/openid-configuration</c> under it. Required; an absolute HTTPS URL of at most 500 characters.</summary>
     public required string Authority { get; set; }
+
+    /// <summary>The public OAuth client id the provider issued for this Wayd deployment. Required; at most 200 characters.</summary>
     public required string ClientId { get; set; }
+
+    /// <summary>The <c>aud</c> claim value a token must carry, exactly as the provider issues it (for Entra v2 tokens usually the client id; for v1 tokens <c>api://</c> followed by the client id). Required; at most 500 characters.</summary>
     public required string Audience { get; set; }
+
+    /// <summary>OAuth scopes the sign-in page requests from the provider. Not enforced when tokens are validated.</summary>
     public IReadOnlyList<string> Scopes { get; set; } = [];
+
+    /// <summary>Entra tenant ids whose sign-ins are accepted. Required, with at least one id, for a Microsoft Entra ID provider; ignored for a generic OIDC provider.</summary>
     public IReadOnlyList<string>? AllowedTenantIds { get; set; }
+
+    /// <summary>Tolerance, in seconds, allowed between the provider's clock and Wayd's when checking a token's lifetime; 0 to 600.</summary>
     public int ClockSkewSeconds { get; set; }
+
+    /// <summary>Whether users can sign in through the provider. A disabled provider is hidden from the sign-in page and its tokens are refused, but its configuration and linked accounts are kept.</summary>
     public bool IsEnabled { get; set; }
 
-    // See CreateOidcProviderRequest — the registration policy is required and
-    // RequireEmployeeRecord is null exactly when auto-registration is disabled.
+    /// <summary>Whether a first sign-in by someone with no Wayd account creates one. Required: when true, <c>requireEmployeeRecord</c> and <c>defaultRoleId</c> must be set; when false, both must be omitted.</summary>
     public bool AllowAutoRegistration { get; set; }
+
+    /// <summary>Whether auto-registration is limited to people who have a matching employee record. Required when <c>allowAutoRegistration</c> is true; must be omitted when it is false.</summary>
     public bool? RequireEmployeeRecord { get; set; }
+
+    /// <summary>Id of the role given to accounts created by auto-registration; it cannot be a built-in role or one that grants a privileged permission. Required when <c>allowAutoRegistration</c> is true; must be omitted when it is false.</summary>
     public string? DefaultRoleId { get; set; }
 }
 
@@ -62,19 +104,9 @@ public static class OidcProviderRequestMessages
 }
 
 /// <summary>
-/// Structural validation for the create request — guarantees a well-formed shape
-/// at the API boundary. The command validator in the Wolverine handler pipeline still
-/// owns the checks that need services (default-role existence, name uniqueness).
+/// Structural validation for the create request. The command validator owns the checks that need services
+/// (default-role existence, name uniqueness).
 /// </summary>
-/// <remarks>
-/// The registration-policy invariant is expressed with model-level <c>Must</c>
-/// predicates rather than property-level <c>NotNull</c>/<c>NotEmpty</c> rules.
-/// The FluentValidation → OpenAPI schema bridge translates the latter into schema
-/// <c>required</c> + non-nullable, which would force the generated TS client to
-/// type the nullable <c>RequireEmployeeRecord</c>/<c>DefaultRoleId</c> as required
-/// (the conditional <c>When</c> is invisible to the schema). Model-level predicates
-/// validate identically at runtime without leaking into the schema.
-/// </remarks>
 public sealed class CreateOidcProviderRequestValidator : CustomValidator<CreateOidcProviderRequest>
 {
     public CreateOidcProviderRequestValidator()
@@ -100,10 +132,8 @@ public sealed class CreateOidcProviderRequestValidator : CustomValidator<CreateO
 }
 
 /// <summary>
-/// Structural validation for the update request. Mirrors the create rules minus
-/// the immutable Name/ProviderType fields; the command validator owns the
-/// service-backed checks. See <c>CreateOidcProviderRequestValidator</c>
-/// for why the registration-policy rules are model-level predicates.
+/// Structural validation for the update request: the create rules minus the immutable Name and ProviderType.
+/// The command validator owns the service-backed checks.
 /// </summary>
 public sealed class UpdateOidcProviderRequestValidator : CustomValidator<UpdateOidcProviderRequest>
 {
@@ -123,20 +153,19 @@ public sealed class UpdateOidcProviderRequestValidator : CustomValidator<UpdateO
 }
 
 /// <summary>
-/// Shared registration-policy rules for the create/update request validators.
-/// Both requests expose the same flat policy fields, so the discriminated-shape
-/// invariant is identical. The rules target the model (not the nullable
-/// properties directly) so the FluentValidation → OpenAPI schema bridge leaves
-/// <c>RequireEmployeeRecord</c>/<c>DefaultRoleId</c> nullable and optional.
+/// Registration-policy rules shared by the create and update request validators.
 /// </summary>
+/// <remarks>
+/// Keep these as model-level <c>Must</c> rules. A property-level <c>NotNull</c>/<c>NotEmpty</c>, even behind a
+/// <c>When</c>, makes the OpenAPI schema mark <c>RequireEmployeeRecord</c>/<c>DefaultRoleId</c> required and
+/// non-nullable, so the generated client demands them when auto-registration is off.
+/// </remarks>
 internal static class OidcProviderRequestRules
 {
     public static void AddRegistrationPolicyRules<T>(AbstractValidator<T> validator)
         where T : IOidcRegistrationPolicyRequest
     {
-        // Enabled: the employee-record gate must be supplied and a default role is
-        // required. Disabled: both dependent fields must be omitted — sending them
-        // is a contradiction the domain would reject, so fail fast with a 400.
+        // Disabled: reject the dependent fields here rather than let the domain refuse them later.
         validator.RuleFor(x => x)
             .Must(x => x.RequireEmployeeRecord is not null)
             .When(x => x.AllowAutoRegistration)

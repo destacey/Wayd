@@ -22,16 +22,11 @@ const DraggableTree = <T extends TreeDataNode>(
 ) => {
   const [treeData, setTreeData] = useState<T[]>(props.data ?? [])
 
-  //   const onDragEnter: TreeProps['onDragEnter'] = (info) => {
-  //     console.log('onDragEnter', info)
-  //   }
-
   const onDrop: TreeProps['onDrop'] = (info) => {
-    //console.log('onDrop', info)
     const dropKey = info.node.key
     const dragKey = info.dragNode.key
     const dropPos = info.node.pos.split('-')
-    // the drop position relative to the drop node, inside 0, top -1, bottom 1
+    // Relative to the drop node: -1 above it, 0 inside it, 1 below it.
     const dropPosition = info.dropPosition - Number(dropPos[dropPos.length - 1])
 
     const loop = (
@@ -51,7 +46,6 @@ const DraggableTree = <T extends TreeDataNode>(
 
     const dataCopy = [...treeData]
 
-    // Find dragObject
     let dragObj: T | undefined
     loop(dataCopy, dragKey, (item, index, arr) => {
       arr.splice(index, 1)
@@ -71,7 +65,7 @@ const DraggableTree = <T extends TreeDataNode>(
         item.children = item.children || []
         item.children.unshift(dragObj!)
         newParentId = item.key
-        newPosition = 0 // Since we unshift, position is 0
+        newPosition = 0
       })
     } else {
       // Drop on the gap
@@ -96,7 +90,6 @@ const DraggableTree = <T extends TreeDataNode>(
 
     setTreeData(dataCopy)
 
-    // Invoke the onNodeChanged callback with the dragged key, new parent ID, and position
     props.onNodeChanged(dragKey, newParentId, newPosition)
   }
 
@@ -123,7 +116,6 @@ const DraggableTree = <T extends TreeDataNode>(
     <Tree
       draggable
       blockNode
-      //onDragEnter={onDragEnter}
       onDrop={onDrop}
       treeData={treeData}
       style={{ padding: '8px' }}

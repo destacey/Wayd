@@ -70,7 +70,7 @@ internal sealed class WorkItemProgressStateBuilder(IWorkDbContext workDbContext,
                     if (item.Tier == portfolioTier)
                     {
                         if (item.LevelOrder <= i)
-                            continue;  // skip items that are not in the next level.  This should not happen, but just in case. Work Items shouldn't have parents in a higher level.
+                            continue;  // not in the next level; should not happen, since a parent is always at a higher level
 
                         UpdatePortfolioItems(portfolioItems, item);
                     }

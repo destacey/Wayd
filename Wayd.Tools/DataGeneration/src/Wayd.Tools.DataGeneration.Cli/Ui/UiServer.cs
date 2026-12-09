@@ -79,11 +79,9 @@ public static class UiServer
         builder.Services.AddSingleton(settings);
         builder.Services.AddSingleton(sp => new SeedRuns(sp.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping));
 
-        // The endpoints bind the same recipe types the CLI parses, so they have to read them the same
-        // way. Minimal APIs default to their own JSON options, which carry no enum converter — and the
-        // page always sends companyType, because a select always has a value. Left unconfigured, every
-        // preview and every write fails with an empty-bodied 400 that no error handler here ever sees,
-        // since a binding failure never reaches the endpoint.
+        // Read recipes with the CLI's JSON options. The Minimal API defaults carry no enum converter, and the
+        // page always sends companyType, so every preview and write would fail with an empty 400 that never
+        // reaches an endpoint or an error handler.
         builder.Services.ConfigureHttpJsonOptions(options =>
         {
             options.SerializerOptions.PropertyNamingPolicy = RecipeLibrary.SerializerOptions.PropertyNamingPolicy;

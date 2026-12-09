@@ -129,7 +129,6 @@ public sealed class ProjectPortfolio : BaseAuditableEntity, IHasIdAndKey
     /// <summary>
     /// Indicates whether the portfolio can be deleted.
     /// </summary>
-    /// <returns></returns>
     public bool CanBeDeleted() => Status is ProjectPortfolioStatus.Proposed;
 
     /// <summary>
@@ -161,8 +160,8 @@ public sealed class ProjectPortfolio : BaseAuditableEntity, IHasIdAndKey
     /// domain-wide PPM administrator grant. Sponsors are intentionally excluded — they fund and
     /// oversee but don't run delivery, matching <see cref="Project.CanManageProject(PpmActor, ProjectAncestryRoles)"/>.
     ///
-    /// Because a newly created portfolio has no ancestor to inherit leadership from, the administrator
-    /// grant is the only way to seed its first Owner.
+    /// Owners can be set at creation; a portfolio with no Owner or Manager has no ancestor to inherit
+    /// leadership from, so the administrator grant is the only way to give it one afterwards.
     /// </summary>
     /// <param name="actor">The acting employee and their administrator standing.</param>
     /// <returns>True if the actor may manage the portfolio; otherwise, false.</returns>
@@ -521,7 +520,7 @@ public sealed class ProjectPortfolio : BaseAuditableEntity, IHasIdAndKey
     //  - Top drop (only an upper bound): subdivide toward zero so ranks stay positive:
     //      rank_i = upper * (i + 1) / (n + 1)   (e.g. top 1000 -> 500 -> 250)
     //  - Bottom drop (only a lower bound): step outward by RankStep below the anchor.
-    // TODO future: repeated dense inserts into one gap shrink the spacing; a rebalance is the cure.
+    // Repeated inserts into one gap shrink its spacing until a rebalance restores it.
     private void AssignSpan(IReadOnlyList<Guid> sequence, double? lower, double? upper)
     {
         var count = sequence.Count;
@@ -750,7 +749,7 @@ public sealed class ProjectPortfolio : BaseAuditableEntity, IHasIdAndKey
     /// </summary>
     /// <param name="name">The name of the project.</param>
     /// <param name="description">The description of the project.</param>
-    /// <param name="key">The unique code for the project (2-20 uppercase alphanumeric characters or hyphens).</param>
+    /// <param name="key">The unique code for the project (2-20 uppercase letters or digits).</param>
     /// <param name="expenditureCategory">The Id of the expenditure category associated with the project.</param>
     /// <param name="dateRange">The date range of the project.</param>
     /// <param name="programId">The Id of the program the project should be associated with (optional).</param>
@@ -774,7 +773,6 @@ public sealed class ProjectPortfolio : BaseAuditableEntity, IHasIdAndKey
             return Result.Failure<Project>("Projects can only be created in active or on-hold portfolios.");
         }
 
-        // Validate the program Id if provided
         Program? program = null;
         if (programId.HasValue)
         {
@@ -794,13 +792,10 @@ public sealed class ProjectPortfolio : BaseAuditableEntity, IHasIdAndKey
         // from creation. The handler supplies the current max rank to avoid loading all projects.
         var rank = currentMaxRank is null ? RankStart : currentMaxRank.Value + RankStep;
 
-        // Create the project (ranked from construction)
         var project = Project.Create(name, description, key, expenditureCategory, dateRange, Id, rank, programId, businessCase, expectedBenefits, roles, strategicThemes, timestamp, actor);
 
-        // Add the project to the portfolio's project list
         _projects.Add(project);
 
-        // Associate the project with the program if provided
         if (program is not null)
         {
             var addToProgramResult = program.AddProject(project, actor.ToEventActor(), timestamp);
@@ -1028,7 +1023,6 @@ public sealed class ProjectPortfolio : BaseAuditableEntity, IHasIdAndKey
     /// <param name="strategicInitiativeId"></param>
     /// <param name="actor">Who is making the change, for the domain event this raises.</param>
     /// <param name="timestamp">The timestamp indicating when the initiative was deleted.</param>
-    /// <returns></returns>
     public Result DeleteStrategicInitiative(Guid strategicInitiativeId, EventActor actor, Instant timestamp)
     {
         var strategicInitiative = _strategicInitiatives.SingleOrDefault(p => p.Id == strategicInitiativeId);

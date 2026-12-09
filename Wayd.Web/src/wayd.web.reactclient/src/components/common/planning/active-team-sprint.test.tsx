@@ -3,7 +3,6 @@ import { render, screen } from '@testing-library/react'
 import ActiveTeamSprint from './active-team-sprint'
 import { SizingMethod } from '@/src/services/api/wayd.schemas'
 
-// Mock the API hooks
 vi.mock('../../../store/features/organizations/team-api', () => ({
   useGetActiveSprintQuery: vi.fn(),
 }))
@@ -17,7 +16,6 @@ vi.mock('./sprint-say-do-metric', () => ({
   default: () => <div data-testid="say-do-metric" />,
 }))
 
-// Mock useTheme
 vi.mock('../../contexts/theme', () => ({
   default: () => ({
     token: {
@@ -27,12 +25,11 @@ vi.mock('../../contexts/theme', () => ({
   }),
 }))
 
-// Mock TimelineProgress
 vi.mock('./timeline-progress', () => ({
   default: () => <div data-testid="timeline-progress">Timeline Progress</div>,
 }))
 
-// Mock Metrics; the figures stay real so what is shown can be asserted.
+// The figures stay real so what is shown can be asserted.
 vi.mock(import('../metrics'), async () => ({
   sprintOverviewFigures: (
     await vi.importActual<typeof import('../metrics/sprint-overview-figures')>(
@@ -64,7 +61,6 @@ vi.mock(import('../metrics'), async () => ({
   CycleTimeMetric: () => <div data-testid="cycle-time-metric" />,
 }))
 
-// Mock IterationHealthIndicator
 vi.mock('./iteration-health-indicator', () => ({
   default: ({ total, completed }: { total: number; completed: number }) => (
     <div data-testid="iteration-health-indicator">
@@ -78,7 +74,6 @@ vi.mock('./sprint-burn-up', () => ({
   default: () => <div data-testid="sprint-burn-up" />,
 }))
 
-// Mock SprintPiPredictability
 vi.mock('./sprint-pi-predictability', () => ({
   default: () => null,
 }))

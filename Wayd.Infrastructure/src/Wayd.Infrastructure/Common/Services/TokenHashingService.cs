@@ -4,13 +4,15 @@ using System.Text;
 namespace Wayd.Infrastructure.Common.Services;
 
 /// <summary>
-/// Implementation of token hashing service using SHA256 with salt.
+/// Generates personal access tokens and hashes them for storage: a salted SHA-256 hash, plus the token's first
+/// 8 characters as an identifier that locates its row. A single hash with no work factor suffices only because
+/// the token is 256 random bits.
 /// </summary>
 public class TokenHashingService : ITokenHashingService
 {
     private const int TokenBytesLength = 32; // 32 bytes = 256 bits of randomness
     private const int SaltBytesLength = 16; // 16 bytes = 128 bits salt
-    private const int TokenIdentifierLength = 8; // First 8 characters used as identifier
+    private const int TokenIdentifierLength = 8;
 
     /// <summary>
     /// Generates a cryptographically secure random token.
@@ -39,18 +41,14 @@ public class TokenHashingService : ITokenHashingService
             throw new ArgumentException("Token cannot be null or empty.", nameof(token));
         }
 
-        // Extract identifier (first 8 characters)
         string tokenIdentifier = token.Length >= TokenIdentifierLength
             ? token.Substring(0, TokenIdentifierLength)
             : token;
 
-        // Generate random salt
         byte[] salt = RandomNumberGenerator.GetBytes(SaltBytesLength);
 
-        // Hash the token with the salt
         byte[] hash = HashWithSalt(token, salt);
 
-        // Return tuple with identifier and hash
         string tokenHash = $"{Convert.ToBase64String(salt)}:{Convert.ToBase64String(hash)}";
         return (tokenIdentifier, tokenHash);
     }
@@ -69,7 +67,6 @@ public class TokenHashingService : ITokenHashingService
             return false;
         }
 
-        // Quick check: does the token start with the expected identifier?
         if (!token.StartsWith(tokenIdentifier, StringComparison.Ordinal))
         {
             return false;
@@ -77,7 +74,6 @@ public class TokenHashingService : ITokenHashingService
 
         try
         {
-            // Split the stored hash into salt and hash parts
             string[] parts = hash.Split(':');
             if (parts.Length != 2)
             {
@@ -87,10 +83,8 @@ public class TokenHashingService : ITokenHashingService
             byte[] salt = Convert.FromBase64String(parts[0]);
             byte[] storedHash = Convert.FromBase64String(parts[1]);
 
-            // Hash the provided token with the stored salt
             byte[] computedHash = HashWithSalt(token, salt);
 
-            // Compare the hashes using a constant-time comparison
             return CryptographicOperations.FixedTimeEquals(storedHash, computedHash);
         }
         catch
@@ -106,12 +100,10 @@ public class TokenHashingService : ITokenHashingService
     {
         byte[] tokenBytes = Encoding.UTF8.GetBytes(token);
 
-        // Combine salt and token bytes
         byte[] saltedToken = new byte[salt.Length + tokenBytes.Length];
         Buffer.BlockCopy(salt, 0, saltedToken, 0, salt.Length);
         Buffer.BlockCopy(tokenBytes, 0, saltedToken, salt.Length, tokenBytes.Length);
 
-        // Hash with SHA256
         return SHA256.HashData(saltedToken);
     }
 }

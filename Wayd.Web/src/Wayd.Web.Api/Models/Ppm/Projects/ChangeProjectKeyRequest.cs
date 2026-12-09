@@ -3,6 +3,7 @@ using Wayd.ProjectPortfolioManagement.Application.Projects.Commands;
 
 namespace Wayd.Web.Api.Models.Ppm.Projects;
 
+/// <summary>Changes a project's key, its human-facing identifier. Task keys and saved links that use the old key stop resolving to it.</summary>
 public sealed record ChangeProjectKeyRequest
 {
     /// <summary>

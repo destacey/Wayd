@@ -1,10 +1,20 @@
 ﻿namespace Wayd.Common.Application.Models;
 
+/// <summary>
+/// One value of a fixed set of options, with its display metadata. Returned by lookup endpoints that list such a set.
+/// </summary>
 public record CommonEnumDto
 {
+    /// <summary>Numeric code of the value.</summary>
     public int Id { get; set; }
+
+    /// <summary>Display name of the value.</summary>
     public string Name { get; set; } = "Unknown Name";
+
+    /// <summary>What the value means; null when none is defined.</summary>
     public string? Description { get; set; }
+
+    /// <summary>Position of the value in the set, for sorting.</summary>
     public int Order { get; set; }
 
     public static List<TType> GetValues<TEnum, TType>() where TEnum : struct, Enum where TType : CommonEnumDto, new()

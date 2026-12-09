@@ -254,7 +254,7 @@ const ManageTagsForm = ({
       okText="Save"
       confirmLoading={isSaving}
       onCancel={handleCancel}
-      keyboard={false} // disable esc key to close modal
+      keyboard={false}
       destroyOnHidden
     >
       <Spin spinning={categoriesLoading || !!freeTags?.loading}>

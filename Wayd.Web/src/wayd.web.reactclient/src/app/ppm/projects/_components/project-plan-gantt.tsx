@@ -1,9 +1,9 @@
 'use client'
 
-// project-plan-gantt.tsx — the project plan's adapter over the shared Gantt pane
-// engine (components/common/timeline/gantt). All the chart mechanics — axis,
-// scale, rollup, bars, diamonds, drag rendering — live in the engine; this file
-// only describes how to read a ProjectPlanNodeDto.
+// The project plan's adapter over the shared Gantt pane engine
+// (components/common/timeline/gantt). All the chart mechanics — axis, scale,
+// rollup, bars, diamonds, drag rendering — live in the engine; this file only
+// describes how to read a ProjectPlanNodeDto.
 //
 // The plan tree is Stage → Task → (nested Task), where a task whose type is
 // "Milestone" is a single-date marker on `plannedDate` rather than a span.
@@ -37,7 +37,7 @@ export const isStageNode = (node: ProjectPlanNodeDto): boolean =>
   node.nodeType === 'Stage'
 
 /**
- * The [start, end] a row occupies: the planned instant for a milestone, the
+ * The [start, end] a row occupies: the planned date for a milestone, the
  * planned range for a task or stage, or undefined when it has no dates (a
  * container row, which gets a rolled-up summary bar instead).
  */

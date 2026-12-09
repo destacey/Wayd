@@ -41,8 +41,7 @@ describe('ProjectLifecycleFacts', () => {
   })
 
   it('tolerates a lifecycle with no state', () => {
-    // Arrange / Act — the old details tab guarded state, so the data has
-    // evidently allowed it.
+    // Arrange / Act — the facts must render without a state.
     render(
       <ProjectLifecycleFacts
         lifecycle={lifecycle({ state: undefined as any })}

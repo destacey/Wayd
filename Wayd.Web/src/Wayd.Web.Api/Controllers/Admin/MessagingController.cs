@@ -9,10 +9,9 @@ namespace Wayd.Web.Api.Controllers.Admin;
 
 /// <summary>
 /// Operational visibility into the Wolverine durable message store (outbox/inbox counts and the
-/// dead letter queue). Injects <see cref="IMessageStore"/> directly rather than going through the
-/// Wolverine handler pipeline: this is host-plumbing introspection (the same category as
-/// <see cref="BackgroundJobsController"/> over Hangfire), and keeping it out of the pipeline keeps
-/// the committed handler codegen tree untouched.
+/// dead letter queue). Injects <see cref="IMessageStore"/> directly rather than dispatching through the
+/// Wolverine handler pipeline: it is host-plumbing introspection, like <see cref="BackgroundJobsController"/>
+/// over Hangfire.
 /// </summary>
 [Route("api/admin/messaging")]
 [ApiController]

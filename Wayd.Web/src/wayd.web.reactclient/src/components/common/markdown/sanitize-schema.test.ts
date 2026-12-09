@@ -5,8 +5,8 @@ import { sanitizeSchema } from './sanitize-schema'
 // show nodes React never renders, such as comments.
 //
 // `hast-util-from-html` and `hast-util-to-html` are declared devDependencies, and `hast-util-sanitize`
-// is rehype-sanitize's own engine — the surrounding remark/unified packages are not in package.json
-// and importing them here would break on any hoisting change.
+// is rehype-sanitize's own engine. Do not import `unified` or `remark-parse` here: they are not in
+// package.json, so a hoisting change would break the import.
 const parseAndSanitize = async (html: string): Promise<string> => {
   const { fromHtml } = await import('hast-util-from-html')
   const { sanitize } = await import('hast-util-sanitize')

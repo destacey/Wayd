@@ -1,5 +1,8 @@
 namespace Wayd.Common.Application.SystemSettings.KpiMetrics.Dtos;
 
+/// <summary>
+/// Organization-wide settings for how KPI values are computed. Returned by the get KPI metrics settings endpoint.
+/// </summary>
 public sealed record KpiMetricsSettingsDto
 {
     /// <summary>

@@ -8,7 +8,8 @@ namespace Wayd.Web.Api.Models.DemandManagement.IntakeRequests;
 public sealed record CreateIntakeRequestRequest
 {
     /// <summary>
-    /// What is being asked for, in a line. On most desks everyone who can view requests reads the title, even when the detail stays with the desk.
+    /// What is being asked for, in a line. On most desks everyone who can view requests reads the title, even when
+    /// the detail stays with the desk.
     /// </summary>
     public string Title { get; set; } = default!;
 
@@ -28,7 +29,7 @@ public sealed record CreateIntakeRequestRequest
     public Guid DeskId { get; set; }
 
     /// <summary>
-    /// Where the request came from: a channel the desk offers (see the channels lookup with `deskId`). Required
+    /// Where the request came from: a channel the desk offers (see the channels lookup with <c>deskId</c>). Required
     /// when the desk offers any channel; leave it out for a desk that offers none.
     /// </summary>
     public Guid? ChannelId { get; set; }

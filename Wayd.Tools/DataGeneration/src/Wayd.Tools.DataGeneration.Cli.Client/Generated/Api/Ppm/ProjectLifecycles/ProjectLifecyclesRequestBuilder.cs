@@ -74,7 +74,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Api.Ppm.ProjectLifecycles
         /// It starts in Proposed state, where its name, description and stages can still change; stages may be supplied here in order or added later with ProjectLifecycles_AddStage. It can be assigned to projects only after ProjectLifecycles_Activate, which needs at least one stage and freezes the template. Returns the new lifecycle&apos;s id. Confirm with the user before calling.
         /// </summary>
         /// <returns>A <see cref="Guid"/></returns>
-        /// <param name="body">The request body</param>
+        /// <param name="body">Creates a project lifecycle, a reusable template of ordered stages, in the Proposed state; it must be activated before projects can use it.</param>
         /// <param name="cancellationToken">Cancellation token to use when cancelling requests</param>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
         /// <exception cref="global::Wayd.Tools.DataGeneration.Cli.Client.Models.HttpValidationProblemDetails">When receiving a 422 status code</exception>
@@ -118,7 +118,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Api.Ppm.ProjectLifecycles
         /// It starts in Proposed state, where its name, description and stages can still change; stages may be supplied here in order or added later with ProjectLifecycles_AddStage. It can be assigned to projects only after ProjectLifecycles_Activate, which needs at least one stage and freezes the template. Returns the new lifecycle&apos;s id. Confirm with the user before calling.
         /// </summary>
         /// <returns>A <see cref="RequestInformation"/></returns>
-        /// <param name="body">The request body</param>
+        /// <param name="body">Creates a project lifecycle, a reusable template of ordered stages, in the Proposed state; it must be activated before projects can use it.</param>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable

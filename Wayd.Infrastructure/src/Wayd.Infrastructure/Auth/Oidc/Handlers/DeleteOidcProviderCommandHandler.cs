@@ -7,10 +7,8 @@ using Wayd.Common.Application.Identity.OidcProviders.Commands;
 namespace Wayd.Infrastructure.Auth.Oidc.Handlers;
 
 /// <summary>
-/// Lives in Infrastructure because it needs <see cref="IUserIdentityStore"/> for
-/// the active-identity reference check. The store is internal to Infrastructure,
-/// and the application layer shouldn't need to know about <c>UserIdentity</c>
-/// internals just to support OIDC provider deletion.
+/// Deletes an OIDC provider, refusing while any user still has an active identity bound to it. Lives in
+/// Infrastructure because that check needs <see cref="IUserIdentityStore"/>, which is internal here.
 /// </summary>
 public sealed class DeleteOidcProviderCommandHandler(
     IWaydDbContext dbContext,

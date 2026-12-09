@@ -5,7 +5,7 @@ using Wayd.ProductManagement.Domain.Models;
 namespace Wayd.ProductManagement.Application.ReleasePackages.Commands;
 
 /// <summary>
-/// Assembles several component releases into one shipment.
+/// Assembles several component versions into one shipment.
 /// </summary>
 /// <remarks>
 /// The manifest records every component version, changed and carried forward alike, so a reader can

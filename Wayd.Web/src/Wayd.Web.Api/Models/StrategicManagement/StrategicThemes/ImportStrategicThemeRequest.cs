@@ -5,9 +5,7 @@ using Wayd.StrategicManagement.Application.StrategicThemes.Dtos;
 namespace Wayd.Web.Api.Models.StrategicManagement.StrategicThemes;
 
 /// <summary>
-/// A single CSV row for the strategic theme import. <c>State</c> is the theme's state on creation
-/// (case-insensitive: "Proposed" / "Active" / "Archived"), applied directly rather than through the
-/// activate/archive transitions.
+/// A single CSV row for the strategic theme import.
 /// </summary>
 [CsvRecord]
 public sealed partial class ImportStrategicThemeRequest
@@ -19,10 +17,16 @@ public sealed partial class ImportStrategicThemeRequest
     /// </summary>
     public string? ImportId { get; set; }
 
+    /// <summary>The theme's name, highlighting its focus or priority. Required; at most 64 characters.</summary>
     public string Name { get; set; } = default!;
+
+    /// <summary>What the theme is and why it matters. Required; at most 1024 characters.</summary>
     public string Description { get; set; } = default!;
 
-    /// <summary>The theme's state.</summary>
+    /// <summary>
+    /// The theme's state on creation: <c>Proposed</c>, <c>Active</c> or <c>Archived</c>, case-insensitively.
+    /// Set directly rather than through the activate and archive transitions.
+    /// </summary>
     [CsvValues(typeof(StrategicThemeState))]
     public string State { get; set; } = nameof(StrategicThemeState.Active);
 

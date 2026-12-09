@@ -20,9 +20,9 @@ namespace Wayd.Common.Application.Links;
 /// read-only — and never a looser one.
 /// </para>
 /// <para>
-/// <strong>Deliberately unmarked</strong>, like <c>IKpiSubjectType</c>: the marker scan binds one implementation per
-/// interface, so several owner types would collapse to one. Registration is explicit, and the implementation must be
-/// <c>public</c>, because Wolverine's generated handlers construct it directly.
+/// <strong>Do not mark it <c>IScopedService</c> or <c>ITransientService</c>.</strong> The marker scan registers a
+/// class only under its first interface; register each owner type explicitly. Make the
+/// implementation <c>public</c>: Wolverine's generated handlers construct it directly.
 /// </para>
 /// </remarks>
 public interface ILinkOwnerType

@@ -37,8 +37,8 @@ public abstract class StatusRecordMigratorBase<TRecord>
     /// How many records are loaded at once.
     /// </summary>
     /// <remarks>
-    /// Bounded so a large catalogue does not materialize in one go. The caller saves once at the end,
-    /// so this bounds memory rather than transaction size.
+    /// Every moved record stays tracked until the caller's single save, so this bounds the size of each
+    /// query, not memory or the transaction.
     /// </remarks>
     private const int BatchSize = 500;
 

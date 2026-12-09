@@ -8,8 +8,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Seeding;
 /// </summary>
 /// <remarks>
 /// This is the seam that lets an area be a unit. An area reads what it needs, generates its rows, posts
-/// them, and publishes the ids it created — so the same area code serves a seed into an empty environment
-/// and, later, an add into a populated one. Nothing here assumes the environment started empty.
+/// them, and publishes the ids it created. Nothing here assumes the environment started empty.
 /// </remarks>
 public sealed class SeedContext(WaydSeedClient client, Action<string> log)
 {
@@ -19,7 +18,7 @@ public sealed class SeedContext(WaydSeedClient client, Action<string> log)
 
     public Action<string> Log { get; } = log;
 
-    /// <summary>The generated organization. Set by the org generation step before any area runs.</summary>
+    /// <summary>The generated organization. Always set before any area runs.</summary>
     public GeneratedOrg Org { get; set; } = default!;
 
     /// <summary>

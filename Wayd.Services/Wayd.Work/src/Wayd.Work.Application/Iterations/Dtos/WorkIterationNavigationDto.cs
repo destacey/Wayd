@@ -3,8 +3,10 @@ using Wayd.Work.Application.WorkTeams.Dtos;
 
 namespace Wayd.Work.Application.Iterations.Dtos;
 
+/// <summary>A compact reference to a sprint, with the team it belongs to.</summary>
 public sealed record WorkIterationNavigationDto : NavigationDto, IMapFrom<Iteration>
 {
+    /// <summary>The team or team of teams the sprint belongs to; null when it belongs to none.</summary>
     public WorkTeamNavigationDto? Team { get; set; }
 
     public void ConfigureMapping(TypeAdapterConfig config)

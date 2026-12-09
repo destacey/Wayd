@@ -20,24 +20,21 @@ public static class SqlServerTestContainer
     /// How long to wait for the engine to accept a login.
     /// </summary>
     /// <remarks>
-    /// Waiting on a real <c>SELECT 1</c> as <c>sa</c> rather than on the port is the right signal, and is what
-    /// the module itself does — this replaces that default rather than extending it, only so the timeout can
-    /// be set. The engine logs "ready for client connections" while it is still upgrading its system
+    /// Waits on a real <c>SELECT 1</c> as <c>sa</c>, not on the port, as the module's own default does; it is
+    /// replaced only so the timeout can be set. The engine logs "ready for client connections" while it is still upgrading its system
     /// databases, and a login in that window fails with "An error occurred while evaluating the password";
     /// the image ships system databases older than its own binaries, so every first boot converts master and
     /// model, which has taken a minute here and can take longer on a loaded runner.
     /// <para>
-    /// A CI run pays this once: the script starts one engine and every suite shares it (issue #881). Baking the
-    /// upgrade into a derived image would remove the wait rather than share it.
+    /// A CI run pays this once: the script starts one engine and every suite shares it (issue #881).
     /// </para>
     /// </remarks>
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromMinutes(5);
 
     /// <summary>Builds and starts a container from <see cref="SqlServerTestImage"/>. The caller disposes it.</summary>
     /// <remarks>
-    /// In CI the engine has crashed during start-up, dumping core before accepting a connection, and taken a
-    /// whole suite down with it. Nothing has been written to it at that point, so a fresh container is started
-    /// in its place. The connection retries in the fixtures cannot help: they only run once the engine is up.
+    /// The engine can crash during start-up, dumping core before it accepts a connection, which would take the
+    /// whole suite down. Nothing has been written to it yet, so a fresh container is started in its place. The connection retries in the fixtures cannot help: they only run once the engine is up.
     /// </remarks>
     public static async Task<MsSqlContainer> Start(CancellationToken cancellationToken = default)
     {

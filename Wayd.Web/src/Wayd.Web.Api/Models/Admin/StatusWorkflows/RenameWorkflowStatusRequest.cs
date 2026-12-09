@@ -2,6 +2,7 @@
 
 namespace Wayd.Web.Api.Models.Admin.StatusWorkflows;
 
+/// <summary>Replaces the name and description of a status in a status workflow; system, synced and archived workflows cannot be changed.</summary>
 public sealed record RenameWorkflowStatusRequest
 {
     /// <summary>

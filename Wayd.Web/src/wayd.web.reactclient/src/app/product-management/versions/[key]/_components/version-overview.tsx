@@ -12,8 +12,7 @@ export interface VersionOverviewProps {
  * A version's notes.
  *
  * The facts panel beside this already carries the dates, status and product, so repeating them here
- * would say everything twice. Deployments will land in this section once they have screens; until
- * then a version with no notes has nothing more to show than the panel does.
+ * would say everything twice.
  */
 const VersionOverview = ({ version }: VersionOverviewProps) =>
   version.notes ? (

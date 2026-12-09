@@ -21,7 +21,7 @@ public enum CompanyType
 /// </summary>
 public enum StructureMode
 {
-    /// <summary>Left to the generator, which decides from size — what a run did before the switch existed.</summary>
+    /// <summary>Left to the generator, which decides from size.</summary>
     Auto,
 
     /// <summary>Always generated.</summary>

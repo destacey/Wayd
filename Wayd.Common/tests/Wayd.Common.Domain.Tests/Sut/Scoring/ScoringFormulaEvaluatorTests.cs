@@ -28,7 +28,6 @@ public class ScoringFormulaEvaluatorTests
     public void Validate_ShouldFail_WhenFormulaIsEmpty(string formula)
     {
         // Arrange
-        // (formula supplied via InlineData)
 
         // Act
         var result = ScoringFormulaEvaluator.Validate(formula, DefaultTokens);

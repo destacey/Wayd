@@ -282,7 +282,6 @@ describe('ActivityLogTimeline', () => {
     // Initially act-1 is selected
     expect(screen.getByText('Phoenix Team')).toBeInTheDocument()
 
-    // Click act-2 in the master list
     await user.click(screen.getByText('Team Updated'))
 
     // Now act-2 details are displayed

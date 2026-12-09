@@ -3,7 +3,6 @@ import { render, screen } from '@testing-library/react'
 import TimelineProgress from './timeline-progress'
 import { asCalendarDate } from '@/src/utils/calendar-date'
 
-// Mock Ant Design Grid useBreakpoint hook
 vi.mock(import('antd'), async (importOriginal) => {
   const actualAntd = await importOriginal()
   return {
@@ -22,7 +21,6 @@ vi.mock(import('antd'), async (importOriginal) => {
   }
 })
 
-// Get reference to the mocked function after module is loaded
 const { Grid } = await vi.importMock<typeof import('antd')>('antd')
 const mockUseBreakpoint = Grid.useBreakpoint as MockedFunction<
   typeof Grid.useBreakpoint

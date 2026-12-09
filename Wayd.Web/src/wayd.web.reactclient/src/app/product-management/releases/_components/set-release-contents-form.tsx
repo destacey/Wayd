@@ -92,7 +92,7 @@ const SetReleaseContentsForm = ({
       okText="Save"
       confirmLoading={isSaving}
       onCancel={handleCancel}
-      keyboard={false} // disable esc key to close modal
+      keyboard={false}
       width={720}
       destroyOnHidden
     >

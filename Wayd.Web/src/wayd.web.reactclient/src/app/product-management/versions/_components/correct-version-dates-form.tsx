@@ -30,9 +30,8 @@ interface CorrectVersionDatesFormValues {
  * Fixes a version's recorded target date and cut and released moments.
  *
  * Separate from Cut and Mark Released, which assert the version moved and refuse to run twice. This
- * says only that a value was written down wrongly, so the status stays where it is — the alternative
- * was to withdraw the version and version it again, which writes two status changes that never
- * happened.
+ * says only that a value was written down wrongly, so the status stays where it is and no status
+ * change that never happened is recorded.
  *
  * Every value is offered whether or not the version has one, because a missing value is as likely to
  * be the error as a wrong one — a version can be marked released without ever being cut, so the cut
@@ -91,7 +90,7 @@ const CorrectVersionDatesForm = ({
       okText="Save"
       confirmLoading={isSaving}
       onCancel={handleCancel}
-      keyboard={false} // disable esc key to close modal
+      keyboard={false}
       destroyOnHidden
     >
       <Flex vertical gap={16}>

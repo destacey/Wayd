@@ -45,13 +45,13 @@ describe('formatInstantInZone', () => {
 describe('daysRemaining', () => {
   it('should return the number of days remaining for a future date', () => {
     const futureDate = new Date()
-    futureDate.setDate(futureDate.getDate() + 5) // 5 days from now
+    futureDate.setDate(futureDate.getDate() + 5)
     expect(daysRemaining(futureDate)).toEqual(5)
   })
 
   it('should return a negative number for a past date', () => {
     const pastDate = new Date()
-    pastDate.setDate(pastDate.getDate() - 3) // 3 days ago
+    pastDate.setDate(pastDate.getDate() - 3)
     expect(daysRemaining(pastDate)).toEqual(-3)
   })
 
@@ -62,8 +62,8 @@ describe('daysRemaining', () => {
 
   it('should return 1 for tomorrow', () => {
     const tomorrow = new Date()
-    tomorrow.setDate(tomorrow.getDate() + 1) // tomorrow
-    // the +0 is to make sure the result is not -0
+    tomorrow.setDate(tomorrow.getDate() + 1)
+    // + 0 turns a -0 into 0, which toEqual tells apart.
     expect(daysRemaining(tomorrow) + 0).toEqual(1)
   })
 
@@ -72,8 +72,7 @@ describe('daysRemaining', () => {
     const today = new Date('2024-01-15T10:30:00Z')
     const endOfMonth = new Date('2024-01-31T15:45:00Z')
 
-    // Both dates should be normalized to midnight UTC by daysRemaining
-    // From Jan 15 to Jan 31 = 16 days
+    // Counted in calendar days, so the times of day do not matter: Jan 15 to Jan 31 = 16 days
     expect(daysRemaining(endOfMonth, today)).toEqual(16)
   })
 

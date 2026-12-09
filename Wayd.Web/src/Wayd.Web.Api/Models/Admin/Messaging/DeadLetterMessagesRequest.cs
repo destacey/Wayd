@@ -5,5 +5,6 @@ namespace Wayd.Web.Api.Models.Admin.Messaging;
 /// </summary>
 public class DeadLetterMessagesRequest
 {
+    /// <summary>Ids of the dead-lettered messages to act on; at least one is required.</summary>
     public List<Guid> Ids { get; set; } = [];
 }

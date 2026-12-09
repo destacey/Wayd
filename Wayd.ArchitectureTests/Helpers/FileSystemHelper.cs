@@ -1,29 +1,27 @@
 ﻿namespace Wayd.ArchitectureTests.Helpers;
 
 /// <summary>
-/// Provides helper methods for file system operations in architecture tests.
-/// This centralizes file/directory discovery logic for test projects and source projects.
+/// Finds the solution's service folders and test projects on disk for the architecture rules.
 /// </summary>
 public static class FileSystemHelper
 {
     #region Test Project Discovery
 
     /// <summary>
-    /// Gets all test project paths across the solution.
+    /// The <c>.csproj</c> paths under Wayd.Common/tests, each Wayd.Services/*/tests and Wayd.Integrations/tests.
+    /// Infrastructure, Web and Tools test projects are not included.
     /// </summary>
     public static List<string> GetAllTestProjectPaths()
     {
         var solutionRoot = AssemblyHelper.GetSolutionRoot();
         var testProjects = new List<string>();
 
-        // Search in Common/tests
         var commonTests = Path.Combine(solutionRoot, "Wayd.Common", "tests");
         if (Directory.Exists(commonTests))
         {
             testProjects.AddRange(Directory.GetFiles(commonTests, "*.csproj", SearchOption.AllDirectories));
         }
 
-        // Search in Services/*/tests
         var servicesRoot = Path.Combine(solutionRoot, "Wayd.Services");
         if (Directory.Exists(servicesRoot))
         {
@@ -38,7 +36,6 @@ public static class FileSystemHelper
             }
         }
 
-        // Search in Integrations/tests
         var integrationsTests = Path.Combine(solutionRoot, "Wayd.Integrations", "tests");
         if (Directory.Exists(integrationsTests))
         {
@@ -116,9 +113,7 @@ public static class FileSystemHelper
     }
 
     /// <summary>
-    /// Gets service directories that are actually referenced in the solution file (Wayd.slnx).
-    /// This filters out directories that may exist on disk from other branches but aren't part
-    /// of the current solution definition.
+    /// The service directories that Wayd.slnx references, leaving out folders left on disk by another branch.
     /// </summary>
     public static List<string> GetSolutionServiceDirectories()
     {
@@ -130,7 +125,6 @@ public static class FileSystemHelper
             .Where(d =>
             {
                 var serviceName = Path.GetFileName(d);
-                // Check if the solution file references this service (e.g., "Wayd.Services/Wayd.Planning/")
                 return slnxContent.Contains($"Wayd.Services/{serviceName}/");
             })
             .ToList();

@@ -3,10 +3,11 @@ using Wayd.Common.Application.SystemSettings.Scheduling.Commands;
 
 namespace Wayd.Web.Api.Models.Admin.SystemSettings;
 
+/// <summary>The organization-wide scheduling settings to save; a value marked as optional keeps its saved value when omitted.</summary>
 public sealed record UpdateSchedulingSettingsRequest
 {
     /// <summary>
-    /// Days after a sprint's planned start that its commitment is taken when the team does not start it.
+    /// Days after a sprint's planned start that its commitment is taken when the team does not start it. From 0 to 14.
     /// </summary>
     public int DefaultCommitmentGraceDays { get; set; }
 

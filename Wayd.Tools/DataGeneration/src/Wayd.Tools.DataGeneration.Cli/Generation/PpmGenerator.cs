@@ -9,10 +9,10 @@ namespace Wayd.Tools.DataGeneration.Cli.Generation;
 /// value streams. Strategic themes sit above and are tagged onto programs and projects; strategic
 /// initiatives give each portfolio a longer-horizon outcome, measured by KPIs the KPI generator adds.
 /// <para>
-/// Work is spread across a four-year window — two years of history and a two-year runway — and each item's
+/// Work is spread across the run's delivery window (history behind today, runway ahead), and each item's
 /// status follows its position on that window: finished in the past, in flight around today, proposed in the
 /// future. Because the domain only lets a program or portfolio close once its contents are closed, the
-/// historical ones are emitted active and closed by a separate set of finalize rows (see the finalize import).
+/// historical ones are emitted active and closed by separate finalize rows, imported last.
 /// </para>
 /// </summary>
 public sealed class PpmGenerator
@@ -22,8 +22,8 @@ public sealed class PpmGenerator
     private readonly Faker _faker;
 
     /// <summary>
-    /// Draws for deliverables only. Their own stream, so adding deliverables did not shift a single draw of the
-    /// rest of the PPM dataset, and a seed still produces the projects, tasks and initiatives it always did.
+    /// Draws for deliverables only, on their own stream so deliverables shift no draw of the rest of the PPM
+    /// dataset: a pinned seed keeps producing the same projects, tasks and initiatives.
     /// </summary>
     private readonly Faker _deliverableFaker;
 
@@ -50,14 +50,13 @@ public sealed class PpmGenerator
     /// <summary>A generated program with the theme and window a project is matched against.</summary>
     private sealed record GeneratedProgram(string Name, PpmVocabulary.ProgramTheme Theme, DateOnly Start, DateOnly End, string Status);
 
-    // Today anchors the window that work is placed on: history behind it, runway ahead. Instance state
-    // read from the run's context — as statics off DateTime.UtcNow they could not be pinned, so a fixed
-    // seed still produced different data tomorrow.
+    // Today anchors the window that work is placed on: history behind it, runway ahead. Read from the run's
+    // context, never the clock, so a pinned seed and as-of date reproduce the same data.
     private DateOnly Today => _context.AsOf;
     private DateOnly WindowStart => _context.WindowStart;
     private DateOnly WindowEnd => _context.WindowEnd;
 
-    /// <summary>How long the window is, which the concurrency-to-total derivations divide by duration.</summary>
+    /// <summary>The window's length in months, which the concurrency-to-total derivations divide by average duration.</summary>
     private double WindowMonths => (_context.HistoryYears + _context.RunwayYears) * 12.0;
 
     // A project runs 2-9 months typically. The average feeds the concurrency-to-total derivation.
@@ -71,7 +70,7 @@ public sealed class PpmGenerator
     // Roughly one project in ten reaches across ARTs within its value stream.
     private const double CrossArtFraction = 0.10;
 
-    // About one project in six is standalone (portfolio-direct) rather than grouped under a program.
+    // About one project in seven is standalone (portfolio-direct) rather than grouped under a program.
     private const double PortfolioDirectFraction = 0.15;
 
     // Of a project's top-level tasks, about one in five serves no deliverable and about one in seven serves two;
@@ -266,7 +265,7 @@ public sealed class PpmGenerator
 
     /// <summary>
     /// The number of projects to generate for one ART: enough that about <see cref="PpmOptions.ConcurrentProjectsPerArt"/>
-    /// overlap at any point across the four-year window. Derived from the window length over the average
+    /// overlap at any point across the delivery window. Derived from the window length over the average
     /// project duration, so the concurrency knob reads as "in flight at once" rather than "total".
     /// </summary>
     /// <remarks>
@@ -522,8 +521,9 @@ public sealed class PpmGenerator
     /// <summary>
     /// Chooses which of a portfolio's programs a project belongs to. The project's leading verb points at a
     /// theme; among the programs of that theme, only those whose own window contains the project's window are
-    /// eligible (a project cannot sit in a program that had ended or not yet started). If none fits, a small
-    /// share of projects stay portfolio-direct anyway, so the answer may be null.
+    /// eligible (a project cannot sit in a program that had ended or not yet started); failing a theme match,
+    /// any program whose window covers the project's. Null — portfolio-direct — when none fits, and for a
+    /// small share of projects regardless unless programs are forced on.
     /// </summary>
     private string? PickProgramForProject(IReadOnlyList<GeneratedProgram> programs, string verb, DateOnly projectStart, DateOnly projectEnd)
     {
@@ -604,9 +604,8 @@ public sealed class PpmGenerator
                 Deliverables = DeliverablesServedBy(projectKey, stageEnd),
             });
 
-            // The import applies stage status as data (it does not derive it from tasks), so the generator
-            // rolls each stage's status up from the tasks it just emitted and records a stage row. Reading the
-            // emitted task statuses back keeps the stage consistent with them by construction.
+            // The import takes stage status as data rather than deriving it from tasks, so roll it up from the
+            // tasks just emitted to keep the two consistent.
             EmitStageStatus(projectKey, stage.Name);
         }
     }
@@ -788,7 +787,7 @@ public sealed class PpmGenerator
 
     // ---- Timeline + status --------------------------------------------------------------------
 
-    /// <summary>A project's date range: somewhere in the four-year window, 2-9 months long.</summary>
+    /// <summary>A project's date range: somewhere in the delivery window, 2-9 months long.</summary>
     private (DateOnly Start, DateOnly End) ProjectWindow()
     {
         var start = Between(WindowStart, WindowEnd.AddMonths(-MinProjectMonths));
@@ -852,7 +851,7 @@ public sealed class PpmGenerator
     /// creation date is for, and the import only requires it to be on or before the activation.
     /// </summary>
     /// <remarks>
-    /// Never later than today. The window runs two years ahead, so subtracting from a future start would
+    /// Never later than today. The window runs ahead of today, so subtracting from a future start would
     /// date the proposal in the future too — and nothing was proposed on a day that has not happened.
     /// Work that starts later was still proposed by now, so it falls in the recent past instead.
     /// </remarks>
@@ -878,8 +877,8 @@ public sealed class PpmGenerator
     private static DateOnly LaterOf(DateOnly a, DateOnly b) => a > b ? a : b;
 
     /// <summary>
-    /// A date between two others. Goes through Bogus's DateTime overload rather than its DateOnly one so
-    /// the draws match what a pinned seed has always produced.
+    /// A date between two others. Keep Bogus's DateTime overload, not its DateOnly one: switching changes
+    /// the draws, so a pinned seed would stop reproducing its data.
     /// </summary>
     private DateOnly Between(DateOnly start, DateOnly end) =>
         DateOnly.FromDateTime(_faker.Date.Between(start.ToDateTime(TimeOnly.MinValue), end.ToDateTime(TimeOnly.MinValue)));

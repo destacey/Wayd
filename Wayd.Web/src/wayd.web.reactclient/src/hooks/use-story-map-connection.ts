@@ -29,9 +29,8 @@ export interface PresenceParticipant {
  * Mirrors the Planning Poker connection hook. Falls back gracefully if the hub
  * is unavailable (e.g. local dev without SignalR configured).
  *
- * The change events are granular and typed (GoalAdded, TaskMoved, …); for this
- * release the client responds by refetching the map graph on any of them. The
- * event payloads are carried so a future revision can patch the cache in place.
+ * The change events are granular and typed (GoalAdded, TaskMoved, …), but the
+ * client ignores their payloads and refetches the map graph on any of them.
  */
 export function useStoryMapConnection(
   storyMapId: string | undefined,

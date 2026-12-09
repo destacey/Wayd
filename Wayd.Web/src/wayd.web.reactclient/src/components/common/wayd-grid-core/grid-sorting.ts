@@ -140,7 +140,6 @@ export const sortDatesEmptyLast: SortingFn<any> = (
  * Sorts work-item keys of the form `PREFIX-NUMBER` (e.g. `WEB-42`) by prefix
  * first (alphabetically) then by the numeric suffix — so `WEB-9` sorts before
  * `WEB-10`, unlike a plain string sort. Empty keys sort to the end (ascending).
- * A TanStack `sortFn` mirroring the old AG Grid `workItemKeyComparator`.
  */
 export const workItemKeySort: SortingFn<any> = (
   rowA: Row<any>,
@@ -175,8 +174,7 @@ const WORK_STATUS_CATEGORY_ORDER = ['Proposed', 'Active', 'Done', 'Removed']
 
 /**
  * Sorts a work status category column by its position in the workflow
- * (Proposed → Active → Done → Removed) rather than alphabetically. A TanStack
- * `sortFn` mirroring the old AG Grid `workStatusCategoryComparator`.
+ * (Proposed → Active → Done → Removed) rather than alphabetically.
  */
 export const workStatusCategorySort: SortingFn<any> = (
   rowA: Row<any>,

@@ -28,9 +28,8 @@ public static class PerformanceBehavior
     {
         var elapsedMilliseconds = Stopwatch.GetElapsedTime(startTimestamp).TotalMilliseconds;
 
-        // Read the message off the envelope rather than taking an `object message` middleware parameter:
-        // Wolverine cannot bind a raw `object` parameter to the message and would try to service-locate
-        // System.Object instead, which fails at dispatch.
+        // Do not take an `object message` parameter instead: Wolverine cannot bind a raw `object` to the
+        // message and would service-locate System.Object, which fails at dispatch.
         var message = envelope.Message;
 
         if (elapsedMilliseconds > ThresholdMilliseconds && message is not null && message is not ILongRunningRequest)

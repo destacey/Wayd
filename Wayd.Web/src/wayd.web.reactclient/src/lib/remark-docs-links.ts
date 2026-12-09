@@ -1,11 +1,9 @@
 /**
- * Remark plugin that transforms relative links in MDX docs to absolute /docs/ paths.
+ * Remark plugin that rewrites relative links in MDX docs to absolute /docs/ paths.
  *
- * MDX files use relative paths (e.g., `../planning/risks`) based on
- * their file system location. These work in Docusaurus but not in the Next.js app
- * because the browser resolves them against the URL, not the file path.
- *
- * This plugin runs at serialize time and rewrites links to absolute paths based on
+ * MDX files link by file system location (e.g., `../planning/risks`). Docusaurus
+ * resolves those, but in the Next.js app the browser resolves them against the URL,
+ * not the file path. This plugin runs at serialize time and resolves each against
  * the source file's slug, so `../planning/risks` in a file at
  * `user-guide/work-management/work-items` becomes `/docs/user-guide/planning/risks`.
  *
@@ -26,12 +24,8 @@ interface RemarkDocsLinksOptions {
 export default function remarkDocsLinks(options: RemarkDocsLinksOptions = {}) {
   const { slug = [], basePath = '/docs' } = options
 
-  // Determine the source file's directory in the docs tree.
-  // For index pages (slug ends with 'index'), the directory is the slug without 'index'.
-  //   e.g., ['user-guide', 'planning', 'index'] -> 'user-guide/planning'
-  // For leaf pages, the directory is the slug without the last segment (the filename).
-  //   e.g., ['user-guide', 'planning', 'sprints'] -> 'user-guide/planning'
-  // Both cases: strip the last segment to get the directory.
+  // The source file's directory: the slug without its last segment, which is the
+  // file name or 'index' (['user-guide', 'planning', 'index'] -> 'user-guide/planning').
   const sourceDir = slug.length > 1 ? slug.slice(0, -1).join('/') : ''
 
   return (tree: any) => {
@@ -49,7 +43,6 @@ export default function remarkDocsLinks(options: RemarkDocsLinksOptions = {}) {
         return
       }
 
-      // Split href into path and hash
       const hashIndex = href.indexOf('#')
       const hrefPath = hashIndex >= 0 ? href.substring(0, hashIndex) : href
       const hash = hashIndex >= 0 ? href.substring(hashIndex) : ''
@@ -58,7 +51,6 @@ export default function remarkDocsLinks(options: RemarkDocsLinksOptions = {}) {
         return
       }
 
-      // Resolve the relative path against the source directory
       const resolved = path.posix.normalize(
         path.posix.join(sourceDir, hrefPath),
       )
@@ -66,7 +58,6 @@ export default function remarkDocsLinks(options: RemarkDocsLinksOptions = {}) {
       // Strip file extensions (.mdx, .md) and trailing /index
       const cleaned = resolved.replace(/\.mdx?$/, '').replace(/\/index$/, '')
 
-      // Build the absolute URL
       node.url = `${basePath}/${cleaned}${hash}`
     })
   }

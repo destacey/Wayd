@@ -61,7 +61,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Api.Ppm.ExpenditureCategories
         /// It starts in Proposed state; a project can be given only an Active category, so activate it with ExpenditureCategories_Activate before use. Returns the new category&apos;s numeric id. Confirm with the user before calling.
         /// </summary>
         /// <returns>A <see cref="int"/></returns>
-        /// <param name="body">The request body</param>
+        /// <param name="body">Creates an expenditure category in the Proposed state; it must be activated before a project can use it.</param>
         /// <param name="cancellationToken">Cancellation token to use when cancelling requests</param>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
         /// <exception cref="global::Wayd.Tools.DataGeneration.Cli.Client.Models.HttpValidationProblemDetails">When receiving a 422 status code</exception>
@@ -105,7 +105,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Api.Ppm.ExpenditureCategories
         /// It starts in Proposed state; a project can be given only an Active category, so activate it with ExpenditureCategories_Activate before use. Returns the new category&apos;s numeric id. Confirm with the user before calling.
         /// </summary>
         /// <returns>A <see cref="RequestInformation"/></returns>
-        /// <param name="body">The request body</param>
+        /// <param name="body">Creates an expenditure category in the Proposed state; it must be activated before a project can use it.</param>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable

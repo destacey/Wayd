@@ -74,8 +74,8 @@ describe('VersionActivity', () => {
   })
 
   it('lists a node that is both releasable and a parent exactly once', () => {
-    // Arrange — the defect this replaced: grouping rows under a parent's name drew such a node
-    // twice, once as a row and again as a heading over its own children.
+    // Arrange — grouping rows under a parent's name would draw such a node twice, once as a row
+    // and again as a heading over its own children.
     const activity = [
       row('Onboarding Cloud', [], { depth: 0, isReleasable: false }),
       row(

@@ -41,8 +41,8 @@ describe('ScoringModelFacts', () => {
   })
 
   it('tolerates a model with no state', () => {
-    // Arrange / Act — state is non-optional on the DTO but the old details tab
-    // guarded it, so the data has evidently allowed it.
+    // Arrange / Act — state is required on the DTO, but the facts must render
+    // without it.
     render(
       <ScoringModelFacts
         scoringModel={scoringModel({ state: undefined as any })}

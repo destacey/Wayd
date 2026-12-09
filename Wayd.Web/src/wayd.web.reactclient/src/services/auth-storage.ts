@@ -38,13 +38,12 @@ export function getAuthRefreshToken(): string | null {
 
 /**
  * Returns true when the stored token is expired or within the skew window of
- * expiring. Used by the request interceptor to refresh proactively rather than
- * letting every concurrent call 401 first. The skew also covers small clock
- * drift between client and server.
+ * expiring, so `getFreshAuthToken` refreshes it proactively rather than letting
+ * every concurrent call 401 first. The skew also covers small clock drift
+ * between client and server.
  *
- * Returns false (treat as fresh) when there's no expiry recorded — older
- * sessions that predate the expiry-stamp landing should fall through to the
- * reactive 401 path instead of being force-refreshed on every request.
+ * Returns false (treat as fresh) when no expiry is recorded, leaving the token
+ * to the reactive 401 path rather than refreshing it on every request.
  */
 const TOKEN_REFRESH_SKEW_MS = 30_000
 export function isAuthTokenExpiringSoon(): boolean {
@@ -66,7 +65,7 @@ export function isAuthActive(): boolean {
 }
 
 export function clearAuth(): void {
-  // Clear from both storages to ensure clean state.
+  // Both storages, since either may hold the session.
   for (const storage of [localStorage, sessionStorage]) {
     storage.removeItem(AUTH_TOKEN_KEY)
     storage.removeItem(AUTH_REFRESH_TOKEN_KEY)

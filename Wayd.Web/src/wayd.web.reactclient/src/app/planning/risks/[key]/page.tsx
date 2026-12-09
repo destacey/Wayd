@@ -88,7 +88,7 @@ const RiskDetailsPage = (props: { params: Promise<{ key: string }> }) => {
 
   // A risk has no list of its own — it is reached from a team, a planning
   // interval, or the viewer's assigned risks. Its team is the nearest thing to
-  // a parent, which is what the breadcrumb pointed at before.
+  // a parent.
   const teamHref =
     risk.team?.type === 'Team'
       ? `/organizations/teams/${risk.team.key}`

@@ -44,8 +44,7 @@ public sealed record PpmActor(Guid EmployeeId, bool IsPpmAdministrator, string U
     /// <remarks>
     /// Derived rather than passed separately so the two can never disagree: the actor that authorized a
     /// change is by definition the actor that caused its events. <see cref="System"/> maps to
-    /// <see cref="EventActor.System"/>, so the importers and replication paths that already pass it (grep
-    /// <c>PpmActor.System</c>) attribute their events to the platform without any further change.
+    /// <see cref="EventActor.System"/>, so events raised under it are attributed to the platform.
     /// </remarks>
     public EventActor ToEventActor() =>
         string.Equals(UserId, SystemUser.Id, StringComparison.OrdinalIgnoreCase)

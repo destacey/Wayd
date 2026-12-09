@@ -15,8 +15,8 @@ export interface PlanningIntervalFactsProps {
 /**
  * A planning interval's stable facts, for the details panel.
  *
- * Predictability sits here rather than only on Plan Review, where it was a tag
- * on one section of the record it describes.
+ * Predictability belongs here: it describes the whole PI, not only its Plan
+ * Review section.
  */
 const PlanningIntervalFacts = ({
   planningInterval,

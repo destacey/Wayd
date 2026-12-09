@@ -33,7 +33,7 @@ public sealed record OAuthAuthorizationRequestResponse
     /// <summary>The redirect URI's path, without its query.</summary>
     public required string RedirectPath { get; init; }
 
-    /// <summary>Whether the redirect URI's host is not the client's host; the consent page warns when it is not.</summary>
+    /// <summary>Whether the redirect URI's host differs from the client's host; the consent page warns when it does.</summary>
     public required bool RedirectHostDiffers { get; init; }
 
     /// <summary>Whether the redirect URI is on this computer's loopback interface, as a desktop app's is.</summary>

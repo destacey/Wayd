@@ -48,8 +48,8 @@ const BackgroundJobsListPage = () => {
 
   const messageApi = useMessage()
   const { hasPermissionClaim } = useAuth()
-  // The run and create-recurring endpoints both require Run; gating on Create
-  // showed the menu to users the API would reject.
+  // Gate on Run, not Create: the run and create-recurring endpoints both
+  // require Run.
   const canRunBackgroundJobs = hasPermissionClaim(
     'Permissions.BackgroundJobs.Run',
   )

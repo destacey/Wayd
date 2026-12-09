@@ -19,7 +19,7 @@ public sealed record IntakeRequestFreeTagCreatedEvent : DomainEvent<IntakeReques
         Timestamp = timestamp;
     }
 
-    /// <summary>The free tag.</summary>
+    /// <summary>The free tag's id.</summary>
     public Guid Id { get; }
 
     /// <summary>The tag's name, as first typed.</summary>

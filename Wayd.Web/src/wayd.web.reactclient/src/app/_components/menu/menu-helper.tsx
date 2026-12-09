@@ -185,7 +185,6 @@ export const filterAndTransformMenuItem = (
     acc.push(item)
   } else {
     const menuItemItem = item as Item
-    // Safely access children now.
     const children = menuItemItem.children
       ? menuItemItem.children.reduce(
           (childAcc, child) =>

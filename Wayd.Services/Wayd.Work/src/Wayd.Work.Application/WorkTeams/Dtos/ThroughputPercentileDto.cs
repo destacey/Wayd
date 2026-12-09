@@ -2,6 +2,7 @@
 
 namespace Wayd.Work.Application.WorkTeams.Dtos;
 
+/// <summary>How many work items a team finishes by the target date at one confidence level.</summary>
 public sealed record ThroughputPercentileDto
 {
     /// <summary>
@@ -9,6 +10,7 @@ public sealed record ThroughputPercentileDto
     /// </summary>
     public required int Confidence { get; init; }
 
+    /// <summary>The number of work items finished by the target date in at least <c>confidence</c> percent of trials.</summary>
     public required int WorkItems { get; init; }
 
     /// <summary>

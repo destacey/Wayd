@@ -14,7 +14,7 @@ public sealed record TeamCadenceMetricsDto
     /// <summary>The team the metrics are of.</summary>
     public Guid TeamId { get; init; }
 
-    /// <summary>How many ended periods the window holds when full: the number asked for, or else <see cref="DefaultPeriodWindow"/>.</summary>
+    /// <summary>How many ended periods the window holds when full: the number asked for, or else <c>defaultPeriodWindow</c>.</summary>
     public int PeriodWindow { get; init; }
 
     /// <summary>The organization's window, from the sprint metrics setting, which team pages are measured over.</summary>
@@ -27,8 +27,8 @@ public sealed record TeamCadenceMetricsDto
     public int? CadenceWeeks { get; init; }
 
     /// <summary>
-    /// The estimate <see cref="ByEstimate"/> is measured in: the team's sizing method now. Under Count
-    /// <see cref="ByEstimate"/> equals <see cref="ByCount"/>.
+    /// The estimate <c>byEstimate</c> is measured in: the team's sizing method now. Under Count
+    /// <c>byEstimate</c> equals <c>byCount</c>.
     /// </summary>
     public SizingMethod SizingMethod { get; init; }
 
@@ -36,13 +36,13 @@ public sealed record TeamCadenceMetricsDto
     public CadenceVelocitySummaryDto? ByCount { get; init; }
 
     /// <summary>
-    /// Velocity in <see cref="SizingMethod"/> across the ended, whole periods measured in it; null when there are
+    /// Velocity in <c>sizingMethod</c> across the ended, whole periods measured in it; null when there are
     /// none. Estimates in different units are never averaged.
     /// </summary>
     public CadenceVelocitySummaryDto? ByEstimate { get; init; }
 
     /// <summary>
-    /// The current period, if any, then up to <see cref="PeriodWindow"/> ended periods, most recent first. Empty
+    /// The current period, if any, then up to <c>periodWindow</c> ended periods, most recent first. Empty
     /// for a team that has never had a cadence.
     /// </summary>
     public required List<TeamCadencePeriodDto> Periods { get; init; }
@@ -85,16 +85,16 @@ public sealed record TeamCadencePeriodDto
     /// <summary>Whether the period counts toward the averages: it has ended and is whole.</summary>
     public bool InAverages { get; init; }
 
-    /// <summary>Whether <see cref="CompletedEstimate"/> counts toward the estimate averages.</summary>
+    /// <summary>Whether <c>completedEstimate</c> counts toward the estimate averages.</summary>
     public bool InEstimateAverages { get; init; }
 
     /// <summary>How many Requirement-tier items reached a Done-category status in the period.</summary>
     public int CompletedCount { get; init; }
 
-    /// <summary>The completed items' estimates in <see cref="SizingMethod"/>; under Count, the count.</summary>
+    /// <summary>The completed items' estimates in <c>sizingMethod</c>; under Count, the count.</summary>
     public double CompletedEstimate { get; init; }
 
-    /// <summary>Completed items with no value in <see cref="SizingMethod"/>, which add nothing to <see cref="CompletedEstimate"/>.</summary>
+    /// <summary>Completed items with no value in <c>sizingMethod</c>, which add nothing to <c>completedEstimate</c>.</summary>
     public int UnestimatedCount { get; init; }
 
     /// <summary>The DTO of one measured period.</summary>

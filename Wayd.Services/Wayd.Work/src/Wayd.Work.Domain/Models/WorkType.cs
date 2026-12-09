@@ -22,7 +22,6 @@ public sealed class WorkType : BaseSoftDeletableEntity<int>, IActivatable
     }
 
     /// <summary>The name of the work type.  The name cannot be changed.</summary>
-    /// <value>The name.</value>
     public string Name
     {
         get;
@@ -30,7 +29,6 @@ public sealed class WorkType : BaseSoftDeletableEntity<int>, IActivatable
     } = null!;
 
     /// <summary>The description of the work type.</summary>
-    /// <value>The description.</value>
     public string? Description
     {
         get;
@@ -48,7 +46,6 @@ public sealed class WorkType : BaseSoftDeletableEntity<int>, IActivatable
     public Guid? RecordTypeId { get; private set; }
 
     /// <summary>Indicates whether the work type is active or not.</summary>
-    /// <value><c>true</c> if this instance is active; otherwise, <c>false</c>.</value>
     public bool IsActive { get; private set; } = true;
 
     /// <summary>Updates the specified work type.</summary>

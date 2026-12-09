@@ -71,7 +71,6 @@ const PlanningIntervalObjectiveWorkItemsCard = (
         size="small"
         title="Work Items"
         style={{ width: props.width ? props.width : '100%' }}
-        // add search from api input
         extra={
           <>
             {enableWorkItemsDashboard && (

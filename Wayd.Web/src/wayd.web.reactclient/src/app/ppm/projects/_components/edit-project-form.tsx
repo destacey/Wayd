@@ -109,7 +109,6 @@ const EditProjectForm = ({
       permission: 'Permissions.Projects.Update',
     })
 
-  // Initialize form values when data is loaded
   useEffect(() => {
     if (!projectData) return
 
@@ -166,7 +165,7 @@ const EditProjectForm = ({
       okText="Save"
       confirmLoading={isSaving}
       onCancel={handleCancel}
-      keyboard={false} // disable esc key to close modal
+      keyboard={false}
       destroyOnHidden
     >
       <Form

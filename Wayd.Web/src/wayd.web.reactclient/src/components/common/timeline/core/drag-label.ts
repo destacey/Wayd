@@ -1,8 +1,7 @@
-// timeline/core/drag-label.ts
 // Shared live-drag date label logic (pure). Both the timeline chart and the
 // grid-hosted Gantt show a floating date indicator while a bar is dragged, so
-// the user sees where the endpoint(s) will land. This keeps the TEXT + which
-// edge to anchor to single-sourced across both hosts.
+// the user sees where the endpoint(s) will land. This keeps the text and the
+// anchor edge the same in both hosts.
 
 import dayjs from 'dayjs'
 import type { DragMode } from './interaction'

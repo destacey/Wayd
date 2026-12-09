@@ -491,7 +491,6 @@ public class RoadmapTests
         var ownerId = Guid.NewGuid();
         var roadmap = Roadmap.Create(fakeRoadmap.Name, fakeRoadmap.Description, fakeRoadmap.DateRange, fakeRoadmap.Visibility, [ownerId], Actor, Now).Value;
 
-        // Create some items
         var activityResult = roadmap.CreateActivity(new TestUpsertRoadmapActivity(_activityFaker.Generate()), As(ownerId), Actor, Now);
         activityResult.IsSuccess.Should().BeTrue();
 
@@ -539,12 +538,10 @@ public class RoadmapTests
         var roadmap = Roadmap.Create(fakeRoadmap.Name, fakeRoadmap.Description, fakeRoadmap.DateRange, fakeRoadmap.Visibility, [ownerId], Actor, Now).Value;
         roadmap.SetPrivate(x => x.Id, Guid.NewGuid());
 
-        // Create parent activity
         var parentActivityResult = roadmap.CreateActivity(new TestUpsertRoadmapActivity(_activityFaker.Generate()), As(ownerId), Actor, Now);
         parentActivityResult.IsSuccess.Should().BeTrue();
         parentActivityResult.Value.SetPrivate(x => x.Id, Guid.NewGuid());
 
-        // Create child activity
         var childActivity = _activityFaker.WithParentId(parentActivityResult.Value.Id).Generate();
         var childActivityResult = roadmap.CreateActivity(new TestUpsertRoadmapActivity(childActivity), As(ownerId), Actor, Now);
         childActivityResult.IsSuccess.Should().BeTrue();
@@ -563,12 +560,10 @@ public class RoadmapTests
         var copiedActivities = result.Value.Items.OfType<RoadmapActivity>().ToList();
         copiedActivities.Should().HaveCount(2);
 
-        // Verify parent activity was copied
         var copiedParent = copiedActivities.FirstOrDefault(a => a.ParentId == null);
         copiedParent.Should().NotBeNull();
         copiedParent!.Name.Should().Be(parentActivityResult.Value.Name);
 
-        // Verify child activity was copied and has correct parent reference
         var copiedChild = copiedActivities.FirstOrDefault(a => a.Name == childActivityResult.Value.Name && a != copiedParent);
         copiedChild.Should().NotBeNull();
         copiedChild!.Name.Should().Be(childActivityResult.Value.Name);
@@ -646,13 +641,11 @@ public class RoadmapTests
         var ownerId = Guid.NewGuid();
         var roadmap = Roadmap.Create(fakeRoadmap.Name, fakeRoadmap.Description, fakeRoadmap.DateRange, fakeRoadmap.Visibility, [ownerId], Actor, Now).Value;
 
-        // Create parent activity
         var parentActivity = _activityFaker.Generate();
         var upsertParentActivity = new TestUpsertRoadmapActivity(parentActivity);
         var parentResult = roadmap.CreateActivity(upsertParentActivity, As(ownerId), Actor, Now);
         parentResult.IsSuccess.Should().BeTrue();
 
-        // Create child activity
         var childActivity = _activityFaker
             .WithParentId(parentResult.Value.Id)
             .Generate();
@@ -829,16 +822,13 @@ public class RoadmapTests
         var roadmap = Roadmap.Create(fakeRoadmap.Name, fakeRoadmap.Description, fakeRoadmap.DateRange, fakeRoadmap.Visibility, [ownerId], Actor, Now).Value;
         roadmap.SetPrivate(x => x.Id, Guid.NewGuid());
 
-        // Create parent activity
         var createParentResult = roadmap.CreateActivity(new TestUpsertRoadmapActivity(_activityFaker.Generate()), As(ownerId), Actor, Now);
         createParentResult.IsSuccess.Should().BeTrue();
         createParentResult.Value.SetPrivate(x => x.Id, Guid.NewGuid());
 
-        // Create child activity
         var createChildResult = roadmap.CreateActivity(new TestUpsertRoadmapActivity(_activityFaker.Generate()), As(ownerId), Actor, Now);
         createChildResult.IsSuccess.Should().BeTrue();
 
-        // Create update request with new parent
         var updateActivity = new TestUpsertRoadmapActivity(createChildResult.Value)
         {
             ParentId = createParentResult.Value.Id
@@ -867,13 +857,11 @@ public class RoadmapTests
         var roadmap = Roadmap.Create(fakeRoadmap.Name, fakeRoadmap.Description, fakeRoadmap.DateRange, fakeRoadmap.Visibility, [ownerId], Actor, Now).Value;
         roadmap.SetPrivate(x => x.Id, Guid.NewGuid());
 
-        // Create parent activity
         var parentActivity = _activityFaker.Generate();
         var createParentResult = roadmap.CreateActivity(new TestUpsertRoadmapActivity(parentActivity), As(ownerId), Actor, Now);
         createParentResult.IsSuccess.Should().BeTrue();
         createParentResult.Value.SetPrivate(x => x.Id, Guid.NewGuid());
 
-        // Create child activity
         var childActivity = _activityFaker
             .WithParentId(createParentResult.Value.Id)
             .Generate();
@@ -882,7 +870,6 @@ public class RoadmapTests
         createChildResult.Value.SetPrivate(x => x.Id, Guid.NewGuid());
         createChildResult.Value.SetPrivate(x => x.Parent, createParentResult.Value);
 
-        // Create update request to make it a root activity
         var updateActivity = new TestUpsertRoadmapActivity(createChildResult.Value)
         {
             ParentId = null
@@ -984,16 +971,13 @@ public class RoadmapTests
         var roadmap = Roadmap.Create(fakeRoadmap.Name, fakeRoadmap.Description, fakeRoadmap.DateRange, fakeRoadmap.Visibility, [ownerId], Actor, Now).Value;
         roadmap.SetPrivate(x => x.Id, Guid.NewGuid());
 
-        // Create parent activity
         var createParentResult = roadmap.CreateActivity(new TestUpsertRoadmapActivity(_activityFaker.Generate()), As(ownerId), Actor, Now);
         createParentResult.IsSuccess.Should().BeTrue();
         createParentResult.Value.SetPrivate(x => x.Id, Guid.NewGuid());
 
-        // Create milestone
         var createMilestoneResult = roadmap.CreateMilestone(new TestUpsertRoadmapMilestone(_milestoneFaker.Generate()), As(ownerId), Actor, Now);
         createMilestoneResult.IsSuccess.Should().BeTrue();
 
-        // Create update request with new parent
         var updateMilestone = new TestUpsertRoadmapMilestone(createMilestoneResult.Value)
         {
             ParentId = createParentResult.Value.Id
@@ -1092,16 +1076,13 @@ public class RoadmapTests
         var roadmap = Roadmap.Create(fakeRoadmap.Name, fakeRoadmap.Description, fakeRoadmap.DateRange, fakeRoadmap.Visibility, [ownerId], Actor, Now).Value;
         roadmap.SetPrivate(x => x.Id, Guid.NewGuid());
 
-        // Create parent activity
         var createParentResult = roadmap.CreateActivity(new TestUpsertRoadmapActivity(_activityFaker.Generate()), As(ownerId), Actor, Now);
         createParentResult.IsSuccess.Should().BeTrue();
         createParentResult.Value.SetPrivate(x => x.Id, Guid.NewGuid());
 
-        // Create milestone
         var createTimeboxResult = roadmap.CreateTimebox(new TestUpsertRoadmapTimebox(_timeboxFaker.Generate()), As(ownerId), Actor, Now);
         createTimeboxResult.IsSuccess.Should().BeTrue();
 
-        // Create update request with new parent
         var updateTimebox = new TestUpsertRoadmapTimebox(createTimeboxResult.Value)
         {
             ParentId = createParentResult.Value.Id
@@ -2545,167 +2526,4 @@ public class RoadmapTests
     }
 
     #endregion Parent cycles
-
-    //[Fact]
-    //public void SetChildrenOrder_ForAll_WhenValidChildrenProvided_ShouldReturnSuccess()
-    //{
-    //    // Arrange
-    //    var roadmap = _faker.WithChildren(3);
-    //    var ownerId = roadmap.Owners.First().OwnerId;
-
-    //    var children = roadmap.Children.OrderBy(c => c.Order).ToList();
-
-    //    var child1 = children[0];
-    //    var child2 = children[1];
-    //    var child3 = children[2];
-
-    //    var childLinks = new Dictionary<Guid, int>
-    //    {
-    //        { child1.Id, 2 },
-    //        { child2.Id, 17 }, // setting the higher order than the count of child links should still set it to the last
-    //        { child3.Id, 1 }
-    //    };
-
-    //    // Act
-    //    var result = roadmap.SetChildrenOrder(childLinks, ownerId);
-
-    //    // Assert
-    //    result.IsSuccess.Should().BeTrue();
-    //    roadmap.Children.First(x => x.Id == child1.Id).Order.Should().Be(2);
-    //    roadmap.Children.First(x => x.Id == child2.Id).Order.Should().Be(3);
-    //    roadmap.Children.First(x => x.Id == child3.Id).Order.Should().Be(1);
-    //}
-
-    //[Fact]
-    //public void SetChildLinksOrder_ForAll_WhenUserIsNotOwner_ShouldReturnFailure()
-    //{
-    //    // Arrange
-    //    var roadmap = _faker.WithChildren(3);
-    //    var childLinks = new Dictionary<Guid, int>();
-    //    var nonOwnerId = Guid.NewGuid();
-
-    //    // Act
-    //    var result = roadmap.SetChildrenOrder(childLinks, nonOwnerId);
-
-    //    // Assert
-    //    result.IsFailure.Should().BeTrue();
-    //    result.Error.Should().Be("You are not an owner of this roadmap.");
-    //}
-
-    //[Fact]
-    //public void SetChildLinksOrder_ForAll_WhenChildLinksCountMismatch_ShouldReturnFailure()
-    //{
-    //    // Arrange
-    //    var roadmap = _faker.WithChildren(2);
-    //    var ownerId = roadmap.Owners.First().OwnerId;
-    //    var childLinks = new Dictionary<Guid, int> { { Guid.NewGuid(), 1 } };
-
-    //    // Act
-    //    var result = roadmap.SetChildrenOrder(childLinks, ownerId);
-
-    //    // Assert
-    //    result.IsFailure.Should().BeTrue();
-    //    result.Error.Should().Be("Not all child roadmaps provided were found.");
-    //}
-
-    //[Fact]
-    //public void SetChildLinksOrder_ForAll_WhenChildLinkNotFound_ShouldReturnFailure()
-    //{
-    //    // Arrange
-    //    var roadmap = _faker.WithChildren(1);
-    //    var ownerId = roadmap.Owners.First().OwnerId;
-    //    var childLinks = new Dictionary<Guid, int> { { Guid.NewGuid(), 1 } };
-
-    //    // Act
-    //    var result = roadmap.SetChildrenOrder(childLinks, ownerId);
-
-    //    // Assert
-    //    result.IsFailure.Should().BeTrue();
-    //    result.Error.Should().Be("Not all child roadmaps provided were found.");
-    //}
-
-    //[Fact]
-    //public void SetChildLinksOrder_ForOne_WhenMovingDown_ShouldReturnSuccess()
-    //{
-    //    // Arrange
-    //    var roadmap = _faker.WithChildren(5);
-    //    var ownerId = roadmap.Owners.First().OwnerId;
-
-    //    var children = roadmap.Children.OrderBy(c => c.Order).ToList();
-
-    //    var child1 = children[0];
-    //    var child2 = children[1];
-    //    var child3 = children[2];
-    //    var child4 = children[3];
-    //    var child5 = children[4];
-
-    //    // Act
-    //    var result = roadmap.SetChildrenOrder(child2.Id, 4, ownerId);
-
-    //    // Assert
-    //    result.IsSuccess.Should().BeTrue();
-    //    roadmap.Children.First(x => x.Id == child1.Id).Order.Should().Be(1);
-    //    roadmap.Children.First(x => x.Id == child2.Id).Order.Should().Be(4);
-    //    roadmap.Children.First(x => x.Id == child3.Id).Order.Should().Be(2);
-    //    roadmap.Children.First(x => x.Id == child4.Id).Order.Should().Be(3);
-    //    roadmap.Children.First(x => x.Id == child5.Id).Order.Should().Be(5);
-    //}
-
-    //[Fact]
-    //public void SetChildLinksOrder_ForOne_WhenMovingUp_ShouldReturnSuccess()
-    //{
-    //    // Arrange
-    //    var roadmap = _faker.WithChildren(5);
-    //    var ownerId = roadmap.Owners.First().OwnerId;
-
-    //    var children = roadmap.Children.OrderBy(c => c.Order).ToList();
-
-    //    var child1 = children[0];
-    //    var child2 = children[1];
-    //    var child3 = children[2];
-    //    var child4 = children[3];
-    //    var child5 = children[4];
-
-    //    // Act
-    //    var result = roadmap.SetChildrenOrder(child4.Id, 2, ownerId);
-
-    //    // Assert
-    //    result.IsSuccess.Should().BeTrue();
-    //    roadmap.Children.First(x => x.Id == child1.Id).Order.Should().Be(1);
-    //    roadmap.Children.First(x => x.Id == child2.Id).Order.Should().Be(3);
-    //    roadmap.Children.First(x => x.Id == child3.Id).Order.Should().Be(4);
-    //    roadmap.Children.First(x => x.Id == child4.Id).Order.Should().Be(2);
-    //    roadmap.Children.First(x => x.Id == child5.Id).Order.Should().Be(5);
-    //}
-
-    //[Fact]
-    //public void SetChildLinksOrder_ForOne_WhenUserIsNotOwner_ShouldReturnFailure()
-    //{
-    //    // Arrange
-    //    var roadmap = _faker.WithChildren(3);
-    //    var children = new Dictionary<Guid, int>();
-    //    var nonOwnerId = Guid.NewGuid();
-
-    //    // Act
-    //    var result = roadmap.SetChildrenOrder(children, nonOwnerId);
-
-    //    // Assert
-    //    result.IsFailure.Should().BeTrue();
-    //    result.Error.Should().Be("You are not an owner of this roadmap.");
-    //}
-
-    //[Fact]
-    //public void SetChildLinksOrder_ForOne_WhenChildLinkNotFound_ShouldReturnFailure()
-    //{
-    //    // Arrange
-    //    var roadmap = _faker.WithChildren(3);
-    //    var ownerId = roadmap.Owners.First().OwnerId;
-
-    //    // Act
-    //    var result = roadmap.SetChildrenOrder(Guid.NewGuid(), 1, ownerId);
-
-    //    // Assert
-    //    result.IsFailure.Should().BeTrue();
-    //    result.Error.Should().Be("Child roadmap does not exist on this roadmap.");
-    //}
 }

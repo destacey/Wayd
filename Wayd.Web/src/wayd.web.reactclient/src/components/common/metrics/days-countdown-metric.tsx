@@ -7,17 +7,17 @@ import { MetricCard } from '.'
 
 export interface DaysCountdownMetricProps {
   /**
-   * Current state of the item being tracked
+   * The iteration's state. Only Future and Active render a card.
    */
   state: IterationState
 
   /**
-   * Start date (used when state is 'Future')
+   * Counted down to while Future; the start of the elapsed share while Active.
    */
   startDate: CalendarDate
 
   /**
-   * End date (used when state is 'Active ')
+   * Counted down to while Active.
    */
   endDate: CalendarDate
 
@@ -30,9 +30,8 @@ export interface DaysCountdownMetricProps {
   }
 
   /**
-   * Optional style to apply to the card. Named to match the other metrics —
-   * as `style` it was passed to a `MetricCard` prop that does not exist and
-   * silently dropped, leaving this card sized differently from its row.
+   * Style for the card, passed to MetricCard's `cardStyle` as the other
+   * metrics do, such as `METRIC_CARD_FLEX`.
    */
   cardStyle?: React.CSSProperties
 }
@@ -51,7 +50,7 @@ const DaysCountdownMetric: FC<DaysCountdownMetricProps> = ({
         return {
           title: labels.future ?? 'Days Until Start',
           value: daysUntilStart,
-          secondaryValue: null, // No percentage for future iterations
+          secondaryValue: null,
         }
       }
       case IterationState.Active: {

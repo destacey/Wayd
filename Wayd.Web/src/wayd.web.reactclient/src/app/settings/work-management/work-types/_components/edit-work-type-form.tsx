@@ -45,7 +45,6 @@ const EditWorkTypeForm = ({
   const messageApi = useMessage()
 
   const { data: workTypeData } = useGetWorkTypeQuery(workTypeId)
-  // TODO: why do I have to pass null here?
   const { data: workTypeLevelOptions } = useGetWorkTypeLevelOptionsQuery(null)
   const [updateWorkTypeMutation] = useUpdateWorkTypeMutation()
 

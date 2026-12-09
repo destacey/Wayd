@@ -54,10 +54,9 @@ public sealed class UpdateUserCommandValidator : CustomValidator<UpdateUserComma
                 .WithMessage((_, phone) => string.Format("Phone number {0} is already registered.", phone))
                 .Unless(u => string.IsNullOrWhiteSpace(u.PhoneNumber));
 
-        // One user per employee. Previously enforced only by filtering the employee picker in the
-        // admin edit-user form, so any caller bypassing that UI could link two users to one employee —
-        // which silently doubles that employee's PPM role assignments and roadmap visibility. Skipped
-        // when the update does not administer the link, and when clearing it (null is always allowed).
+        // One user per employee, enforced here and not only by the admin form's employee picker: two users
+        // on one employee silently double its PPM role assignments and roadmap visibility. Skipped when the
+        // update does not administer the link, and when clearing it (null is always allowed).
         RuleFor(u => u.EmployeeId)
             .MustAsync(async (user, employeeId, _) => !await userService.ExistsWithEmployeeIdAsync(employeeId!.Value, user.Id))
                 .WithMessage("That employee is already linked to another user.")

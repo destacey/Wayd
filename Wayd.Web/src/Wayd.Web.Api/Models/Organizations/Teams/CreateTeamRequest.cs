@@ -4,20 +4,19 @@ using Wayd.Organization.Application.Teams.Commands;
 
 namespace Wayd.Web.Api.Models.Organizations.Teams;
 
+/// <summary>Creates a team; <c>name</c> and <c>code</c> must each be unique across teams and teams of teams. The team starts with a Kanban, Count-sized operating model in the system time zone.</summary>
 public sealed record CreateTeamRequest
 {
-    /// <summary>Gets the team name.</summary>
+    /// <summary>The team's name. Required; at most 128 characters.</summary>
     public string Name { get; set; } = default!;
 
-    /// <summary>Gets the code.</summary>
+    /// <summary>The team's short code: 2-10 uppercase letters and digits.</summary>
     public string Code { get; set; } = default!;
 
-    /// <summary>Gets the team description.</summary>
+    /// <summary>What the team does; at most 1024 characters.</summary>
     public string? Description { get; set; }
 
-    /// <summary>
-    /// The active date for the team.
-    /// </summary>
+    /// <summary>The day the team becomes active, in <c>YYYY-MM-DD</c> form. Required.</summary>
     public LocalDate ActiveDate { get; set; }
 
     public CreateTeamCommand ToCreateTeamCommand()

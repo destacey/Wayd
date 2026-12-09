@@ -22,7 +22,6 @@ public static class ConfigureServices
     }
     private static void ConfigureMapster(Assembly assembly)
     {
-        // Global Mapster settings
         MappingRegistration.Once(assembly, mapping =>
         {
             mapping.Scan(assembly);

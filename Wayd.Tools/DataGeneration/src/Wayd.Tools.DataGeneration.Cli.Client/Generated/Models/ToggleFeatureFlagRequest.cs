@@ -7,14 +7,15 @@ using System.IO;
 using System;
 namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 {
+    /// <summary>
+    /// Turns a feature flag on or off.
+    /// </summary>
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
-    #pragma warning disable CS1591
     public partial class ToggleFeatureFlagRequest : IParsable
-    #pragma warning restore CS1591
     {
-        /// <summary>The id property</summary>
+        /// <summary>The feature flag&apos;s id; must match the id in the route.</summary>
         public int? Id { get; set; }
-        /// <summary>The isEnabled property</summary>
+        /// <summary>True to turn the flag on, false to turn it off.</summary>
         public bool? IsEnabled { get; set; }
         /// <summary>
         /// Creates a new instance of the appropriate class based on discriminator value

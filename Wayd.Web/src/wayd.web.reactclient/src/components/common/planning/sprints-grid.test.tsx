@@ -24,7 +24,7 @@ vi.mock('../wayd-grid', () => ({
   renderTeamLink: vi.fn(() => null),
 }))
 
-// Note: useTheme is mocked globally in vitest.setup.ts
+// useTheme is mocked globally in src/vitest.setup.ts.
 
 import SprintsGrid from './sprints-grid'
 import * as WaydGridModule from '../wayd-grid'

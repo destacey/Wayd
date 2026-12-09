@@ -1,6 +1,6 @@
 'use client'
 
-// roadmap-gantt.tsx — the roadmap's adapter over the shared Gantt pane engine
+// The roadmap's adapter over the shared Gantt pane engine
 // (components/common/timeline/gantt). All the chart mechanics — axis, scale,
 // rollup, bars, diamonds, drag rendering — live in the engine; this file only
 // describes how to read a RoadmapItemTreeNode.

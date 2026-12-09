@@ -34,11 +34,9 @@ internal static class ImportAuthorization
     /// each run it finds, so a page of any size costs one permission lookup per import type.
     /// </summary>
     /// <remarks>
-    /// A run whose type no longer has a definition matches nothing here and so never appears — there is no
-    /// permission left to check it against, and guessing one would be the wrong way to be helpful.
-    /// </remarks>
-    /// <remarks>
-    /// Read whatever the request's token scope: a read-only token still sees the runs its user could submit.
+    /// A run whose type no longer has a definition matches nothing here and so never appears: there is no
+    /// permission left to check it against. Ignores the request's token scope: a read-only token still sees
+    /// the runs its user could submit.
     /// </remarks>
     public static async Task<List<IImportDefinition>> Viewable(
         IImportDefinitionRegistry registry,

@@ -69,8 +69,8 @@ const WorkItemOverview = ({
     { skip: !isPortfolioTier },
   )
 
-  // Same skip mechanic as the rollup: the Dependencies section fetches this
-  // itself when opened, and RTK Query serves both from one cache entry.
+  // The Dependencies section requests the same arguments when opened, so RTK
+  // Query serves both from one cache entry.
   const { data: dependencyData, isLoading: dependenciesLoading } =
     useGetWorkItemDependenciesQuery(
       {

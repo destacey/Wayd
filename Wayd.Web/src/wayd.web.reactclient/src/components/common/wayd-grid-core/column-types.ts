@@ -6,8 +6,6 @@ import { sortDatesEmptyLast } from './grid-sorting'
 import type { WaydColumnType, WaydGridColumnMeta } from './types'
 import type { RowData } from '@tanstack/react-table'
 
-// WaydColumnType keys the registry below.
-
 /**
  * WaydGrid column types — a declarative registry mirroring AG Grid's
  * `columnTypes` + `type: 'dateOnly'` ergonomics. A column opts into a type via
@@ -79,7 +77,7 @@ const registry: {
       { label: NO, value: NO },
     ],
     // Booleans use the same Excel-style set panel as any other set column
-    // (False/True as a 2-item checkbox list) — consistent with AG Grid.
+    // (Yes/No as a two-item checkbox list).
     size: YES_NO_COLUMN_SIZE,
   }),
   dateOnly: <T extends RowData>(): ColumnTypeDef<T> => ({

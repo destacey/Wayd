@@ -127,24 +127,4 @@ public class BaseRoadmapItemTests
         activity.Parent.Should().Be(parent);
         parent.Children.Should().NotContain(activity);
     }
-
-    //[Fact]
-    //public void ChangeParent_ShouldReturnFailure_WhenCurrentParentDataNotLoaded()
-    //{
-    //    // Arrange
-    //    var roadmapId = Guid.NewGuid();
-    //    var parentId = Guid.NewGuid();
-    //    var roadmapItem = new TestRoadmapItem(roadmapId, "Test Item", RoadmapItemType.Activity)
-    //    {
-    //        ParentId = parentId
-    //    };
-    //    var newParent = new Mock<RoadmapActivity>();
-
-    //    // Act
-    //    var result = roadmapItem.ChangeParent(newParent.Object);
-
-    //    // Assert
-    //    Assert.True(result.IsFailure);
-    //    Assert.Equal("Unable to change the parent because the current parent data has not been loaded.", result.Error);
-    //}
 }

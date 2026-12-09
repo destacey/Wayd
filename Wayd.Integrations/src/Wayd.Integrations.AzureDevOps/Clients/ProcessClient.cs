@@ -34,7 +34,7 @@ internal sealed class ProcessClient : BaseClient
         SetupRequest(request);
         request.AddParameter("$expand", "states,behaviors");
 
-        // there seems to be a bug in the API when including states that duplicates hidden states
+        // A hidden inherited state is listed twice under one id; ToAzdoWorkType resolves the copies.
 
         return await ExecuteAsync<AzdoListResponse<ProcessWorkItemTypeDto>>(request, cancellationToken).ConfigureAwait(false);
     }

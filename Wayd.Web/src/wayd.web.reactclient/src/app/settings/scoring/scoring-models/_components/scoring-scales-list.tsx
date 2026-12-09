@@ -204,10 +204,8 @@ const ScoringScalesList = ({
   /**
    * One card per scale, holding that scale's levels.
    *
-   * A card rather than a collapsible panel: every panel opened by default, so
-   * the fold affordance never folded anything — it was a card header wearing a
-   * caret. The section heading above already names what these are, so a panel
-   * that could hide them only added a way to lose them.
+   * A card rather than a collapsible panel: the levels are what the section
+   * is for, so a fold would only add a way to hide them.
    */
   const scaleCards = sortedScales.map((scale) => {
     const sortedLevels = [...scale.levels].sort((a, b) => a.order - b.order)

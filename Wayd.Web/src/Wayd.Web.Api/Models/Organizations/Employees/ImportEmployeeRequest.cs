@@ -22,16 +22,28 @@ public sealed partial class ImportEmployeeRequest
     /// <summary>The employee's natural key, unique across the company.</summary>
     public string EmployeeNumber { get; set; } = default!;
 
+    /// <summary>The employee's first name. Required; at most 100 characters.</summary>
     public string FirstName { get; set; } = default!;
+
+    /// <summary>The employee's middle name, if any; at most 100 characters.</summary>
     public string? MiddleName { get; set; }
+
+    /// <summary>The employee's last name. Required; at most 100 characters.</summary>
     public string LastName { get; set; } = default!;
+
+    /// <summary>The employee's primary email address. Required; a valid address of at most 256 characters.</summary>
     public string Email { get; set; } = default!;
 
     /// <summary>The date the employee was hired.</summary>
     public DateTime? HireDate { get; set; }
 
+    /// <summary>The employee's job title; at most 256 characters.</summary>
     public string? JobTitle { get; set; }
+
+    /// <summary>The department the employee belongs to; at most 256 characters.</summary>
     public string? Department { get; set; }
+
+    /// <summary>Where the employee works; at most 256 characters.</summary>
     public string? OfficeLocation { get; set; }
 
     /// <summary>The manager's employee number. May name someone elsewhere in the file.</summary>

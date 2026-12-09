@@ -1486,8 +1486,8 @@ public class ProjectTests
 
     // Delivery leadership is required to manage a project: Owner/Manager on the project itself, on the
     // parent portfolio, or on the parent program. Sponsors are excluded. The domain-wide PPM administrator
-    // grant substitutes for all of it. These tests pin that rule on every gated operation, because the
-    // Update permission alone used to be enough — including to write yourself in as Owner.
+    // grant substitutes for all of it. These tests pin that rule on every gated operation: the Update
+    // permission alone is never enough, not even to write yourself in as Owner.
 
     [Fact]
     public void Cancel_ShouldSucceed_WhenActorIsProjectOwner()
@@ -1746,9 +1746,8 @@ public class ProjectTests
         canManage.Should().BeFalse();
     }
 
-    // The remaining mutating operations carry the same rule. These were gated later than the lifecycle
-    // transitions, so they get their own coverage rather than relying on the shared predicate being tested
-    // once — a future edit could drop the guard from any one of them without failing another test.
+    // The remaining mutating operations carry the same rule. Each gets its own test, since dropping the
+    // guard from any one of them would fail no other test.
 
     [Fact]
     public void UpdateStrategicThemes_ShouldFail_WhenActorHoldsNoRole()
@@ -2001,7 +2000,7 @@ public class ProjectTests
     {
         // Arrange
         var project = _projectFaker.Generate();
-        var themes = _themeFaker.Generate(3); // Generate 3 unique themes
+        var themes = _themeFaker.Generate(3);
 
         // Act
         var result = project.UpdateStrategicThemes(AnAuthorizedActor(), NoProjectAncestry(), themes.Select(t => t.Id).ToHashSet(), _dateTimeProvider.Now);
@@ -2020,7 +2019,7 @@ public class ProjectTests
         var initialThemes = _themeFaker.Generate(2);
         project.UpdateStrategicThemes(AnAuthorizedActor(), NoProjectAncestry(), initialThemes.Select(t => t.Id).ToHashSet(), _dateTimeProvider.Now);
 
-        var newThemes = _themeFaker.Generate(3); // Replace with different themes
+        var newThemes = _themeFaker.Generate(3);
 
         // Act
         var result = project.UpdateStrategicThemes(AnAuthorizedActor(), NoProjectAncestry(), newThemes.Select(t => t.Id).ToHashSet(), _dateTimeProvider.Now);

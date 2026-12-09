@@ -26,10 +26,9 @@ public interface IDispatcher
     /// <param name="onBehalfOfUserId">
     /// Attributes the queued work to this user instead of whoever is queueing it.
     /// <para>
-    /// Queued work is normally attributed to the caller, which is right when they are the one asking for it.
-    /// It is wrong whenever the trigger and the author differ: an admin retrying someone else's import, or a
-    /// maintenance job reclaiming a stalled one, would otherwise have every record the run then creates
-    /// audited against them rather than the person whose file it is.
+    /// Queued work is otherwise attributed to the caller. Pass the author whenever the trigger and the author
+    /// differ: an admin retrying someone else's import, or a maintenance job reclaiming a stalled one, would
+    /// otherwise have every record the run creates audited against them rather than the person whose file it is.
     /// </para>
     /// </param>
     /// <param name="cancellationToken">A token to cancel accepting the message.</param>

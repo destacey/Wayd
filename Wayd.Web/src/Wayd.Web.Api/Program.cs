@@ -34,9 +34,8 @@ try
     // client passes the Wayd JWT as the `access_token` query-string parameter on the
     // /hubs negotiate request. That JWT carries one claim per permission, which pushes
     // the request line past Kestrel's 8 KB default and yields HTTP 414 (URI Too Long)
-    // before auth even runs. Raise the limit to give the permission set headroom.
-    // NOTE: a reverse proxy in front of the API (e.g. Container Apps ingress) enforces
-    // its own URL-length cap — this only fixes the app-level limit.
+    // before auth even runs. Raise the limit to give the permission set headroom. A reverse proxy in front
+    // of the API (e.g. Container Apps ingress) enforces its own URL-length cap.
     builder.WebHost.ConfigureKestrel(options =>
     {
         options.Limits.MaxRequestLineSize = 16 * 1024;
@@ -107,20 +106,15 @@ try
     if (WaydOpenApiDocument.IsEnabled(builder.Configuration))
         builder.Services.AddOpenApi(WaydOpenApiDocument.Name, options => WaydOpenApiDocument.Configure(options, builder.Configuration));
 
-    // Wolverine is the command/query/event mediator (replacing MediatR), configured in Infrastructure
-    // alongside the other host plumbing. IDispatcher — the only dispatch seam call sites use — is
-    // registered by AddCommonApplication. typeof(Program).Assembly is Wayd.Web.Api — the assembly that
-    // owns the committed, pre-generated Wolverine handler tree that TypeLoadMode.Static loads; it must be
-    // passed explicitly because Wolverine cannot infer it correctly under an integration-test host (see
-    // AddWaydWolverine).
+    // Wolverine is the command/query/event mediator; call sites dispatch through IDispatcher, registered by
+    // AddCommonApplication. Pass this assembly explicitly: it holds the generated handler tree that
+    // TypeLoadMode.Static loads, and Wolverine cannot infer it under an integration-test host.
     builder.AddWaydWolverine(typeof(Program).Assembly);
 
     var app = builder.Build();
 
-    // Skip startup-only database work when something is merely building the host to introspect it
-    // (EF tooling, or the Debug build reading the OpenAPI document) rather than actually
-    // serving requests. Shared with the Hangfire registration so the two cannot drift apart - see
-    // HostIntrospection for what each condition covers.
+    // Skip startup database work when the host is only built to be introspected (EF tooling, the Debug
+    // build writing the OpenAPI document). The Hangfire registration reads the same check.
     var skipDbInit = Wayd.Infrastructure.HostIntrospection.SkipsDatabaseInitialization(builder.Configuration);
 
     if (!skipDbInit)
@@ -134,18 +128,11 @@ try
     app.MapDefaultEndpoints();
     app.MapWaydMcp();
 
-    // Expose the JasperFx/Wolverine CLI verbs (`resources setup`, `codegen write`, `check-env`, …) when
-    // the process is launched WITH a verb in args — this is what the Aspire AppHost's .WithJasperFxStartup
-    // gate invokes (`wayd-api resources setup`) to provision the durable-outbox tables before the API
-    // takes its first message. RunJasperFxCommands runs that verb and exits with its status code; propagate
-    // it so a failed provisioning gate fails fast (non-zero) rather than being swallowed.
-    //
-    // With NO verb (a normal boot), fall through to the plain app.Run() path exactly as before. This split
-    // is deliberate: routing a verbless boot through RunJasperFxCommands breaks WebApplicationFactory when
-    // more than one factory boots the host in a single test process (the second host reports "entry point
-    // exited without ever building an IHost"), and a verbless boot has no reason to enter the CLI machinery.
-    // A leading '-' is never a verb — it is a host flag (Kestrel's --urls, the ASP.NET Core switches, etc.),
-    // which JasperFx itself would just pass through to "run the host"; treat only a non-flag first arg as a verb.
+    // A JasperFx/Wolverine CLI verb (`resources setup`, `codegen write`, `check-env`, …) runs and exits with
+    // its status code, so a failed Aspire provisioning gate (`wayd-api resources setup`, which creates the
+    // durable-outbox tables) fails the process. Do not route a verbless boot through RunJasperFxCommands: it
+    // breaks WebApplicationFactory when a test process boots more than one host ("entry point exited without
+    // ever building an IHost"). A first argument starting with '-' is a host flag (--urls), not a verb.
     var hasJasperFxVerb = args.Length > 0 && !args[0].StartsWith('-');
 
     if (hasJasperFxVerb)

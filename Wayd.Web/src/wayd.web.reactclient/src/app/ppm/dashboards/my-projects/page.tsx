@@ -4,9 +4,8 @@ import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 
 /**
- * The My Projects dashboard became the Me scope of the Projects Dashboard.
- * Old links and installed PWAs still land here, so the route stays and
- * forwards.
+ * Forwards to the Projects Dashboard, whose Me scope replaces this page. Keep
+ * the route: old links and installed PWAs still land here.
  */
 const MyProjectsRedirectPage = () => {
   const router = useRouter()

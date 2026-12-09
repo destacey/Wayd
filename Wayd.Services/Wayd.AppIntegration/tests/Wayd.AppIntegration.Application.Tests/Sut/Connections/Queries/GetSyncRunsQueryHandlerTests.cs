@@ -75,7 +75,7 @@ public class GetSyncRunsQueryHandlerTests
     {
         var connectionId = Guid.NewGuid();
 
-        // _now = 2026-01-01 11:30 UTC. Cutoff = 2026-12-31 11:30 UTC (24h prior).
+        // _now = 2026-01-01 11:30 UTC. Cutoff = 2025-12-31 11:30 UTC (24h prior).
         // Older run sits before the window; newer sits inside.
         var olderRun = SyncRun.Start(connectionId, Connector.AzureDevOps, SyncType.Full, SyncTriggerSource.Scheduled, _now.Minus(Duration.FromHours(30)));
         var newerRun = SyncRun.Start(connectionId, Connector.AzureDevOps, SyncType.Full, SyncTriggerSource.Scheduled, _now.Minus(Duration.FromHours(1)));

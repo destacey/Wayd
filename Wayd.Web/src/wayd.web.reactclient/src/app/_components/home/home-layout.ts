@@ -286,7 +286,7 @@ export interface TileChoice {
 /**
  * The tiles of the widgets in a layout, in the order they take slots: highest
  * priority first, ties in page order. The layout holds only widgets the user
- * can use, so neither does this.
+ * can use, so only their tiles are offered.
  */
 export const tileChoices = (
   layout: HomeLayout,

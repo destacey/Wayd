@@ -5,7 +5,7 @@ using Wayd.StrategicManagement.Domain.Enums;
 namespace Wayd.StrategicManagement.Domain.Models;
 
 /// <summary>
-/// Represents a strategic plan or initiative to achieve organizational goals.
+/// A strategic plan or initiative to achieve organizational goals.
 /// </summary>
 public sealed class Strategy : BaseAuditableEntity, IHasIdAndKey
 {
@@ -20,7 +20,7 @@ public sealed class Strategy : BaseAuditableEntity, IHasIdAndKey
     }
 
     /// <summary>
-    /// The unique key of the strategy.  This is an alternate key to the Id.
+    /// The unique auto-generated key of the strategy, an alternate key to the Id.
     /// </summary>
     public int Key { get; private init; }
 
@@ -47,7 +47,7 @@ public sealed class Strategy : BaseAuditableEntity, IHasIdAndKey
     /// </summary>
     public StrategyStatus Status { get; private set; }
 
-    // TODO: lock these dates down based on the status.  Active should have a start date, Completed should have an end date, etc.
+    // TODO: enforce dates by status: Active needs a start date, Completed an end date.
 
     /// <summary>
     /// The start and end dates of when the strategy was active.
@@ -55,13 +55,8 @@ public sealed class Strategy : BaseAuditableEntity, IHasIdAndKey
     public FlexibleDateRange? Dates { get; private set; }
 
     /// <summary>
-    /// Updates the Strategy.
+    /// Replaces the strategy's name, description, status and dates. Applies no status rules and raises no event.
     /// </summary>
-    /// <param name="name"></param>
-    /// <param name="description"></param>
-    /// <param name="status"></param>
-    /// <param name="dates"></param>
-    /// <returns></returns>
     public Result Update(string name, string description, StrategyStatus status, FlexibleDateRange? dates)
     {
         Name = name;
@@ -73,13 +68,8 @@ public sealed class Strategy : BaseAuditableEntity, IHasIdAndKey
     }
 
     /// <summary>
-    /// Creates a new Strategy.
+    /// Creates a strategy with the given values.
     /// </summary>
-    /// <param name="name"></param>
-    /// <param name="description"></param>
-    /// <param name="status"></param>
-    /// <param name="dates"></param>
-    /// <returns></returns>
     public static Strategy Create(string name, string? description, StrategyStatus status, FlexibleDateRange? dates)
     {
         return new Strategy(name, description, status, dates);

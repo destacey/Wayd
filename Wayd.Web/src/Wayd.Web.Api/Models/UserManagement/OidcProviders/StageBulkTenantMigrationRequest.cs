@@ -3,8 +3,7 @@
 namespace Wayd.Web.Api.Models.UserManagement.OidcProviders;
 
 /// <summary>
-/// Bulk tenant migration payload. The provider id comes from the route; this body
-/// carries the source/target tenants and the selected users.
+/// The users of the provider named in the route to move from one tenant to another.
 /// </summary>
 public sealed record StageBulkTenantMigrationRequest(
     string SourceTenantId,
@@ -15,11 +14,9 @@ public sealed class StageBulkTenantMigrationRequestValidator : CustomValidator<S
 {
     public StageBulkTenantMigrationRequestValidator()
     {
-        // Mirrors StageBulkTenantMigrationCommandValidator. The controller calls
-        // IUserService directly (not through the dispatcher), so duplicating the rules
-        // here produces 422s with field-level errors before reaching the service.
-        // Stop after the first failing rule per property so a NotEmpty failure (e.g. a
-        // null UserIds list) short-circuits before later predicates dereference it.
+        // Mirrors StageBulkTenantMigrationCommandValidator: the controller calls IUserService directly, not
+        // through the dispatcher, so these rules are what return field-level errors.
+        // Stop: a null UserIds must fail NotEmpty before the count predicate dereferences it.
         RuleLevelCascadeMode = CascadeMode.Stop;
 
         RuleFor(r => r.SourceTenantId)

@@ -41,8 +41,7 @@ public class UpdatePlanningIntervalObjectiveHealthCheckCommandHandlerTests : IDi
         var objective = _objectiveFaker.Generate();
         var hc = objective.AddHealthCheck(HealthStatus.Healthy, employee.Id, _now.Plus(Duration.FromDays(7)), "old", EventActor.System, _now).Value;
 
-        // Hydrate the ReportedBy navigation that EF would normally populate via Include — needed for
-        // the handler's Mapster .Adapt<>() call after the update.
+        // EF loads ReportedBy through Include; the handler maps it after the update, so set it here.
         typeof(Wayd.Common.Domain.Models.HealthChecks.HealthCheckBase)
             .GetProperty(nameof(PlanningIntervalObjectiveHealthCheck.ReportedBy))!
             .GetSetMethod(nonPublic: true)!
@@ -63,9 +62,8 @@ public class UpdatePlanningIntervalObjectiveHealthCheckCommandHandlerTests : IDi
         var result = await _handler.Handle(command, TestContext.Current.CancellationToken);
 
         result.IsSuccess.Should().BeTrue();
-        // The Mapster-mapped DTO shape is exercised by the global IMapFrom registration in production
-        // (AddPlanningApplication) and verified by integration tests. Here we assert that the aggregate
-        // mutated and SaveChanges was called — the meaningful unit-level behavior.
+        // The mapped DTO depends on the Mapster registration AddPlanningApplication makes, so the integration
+        // tests cover it; this checks the aggregate changed and was saved.
         hc.Status.Should().Be(HealthStatus.AtRisk);
         hc.Expiration.Should().Be(newExpiration);
         hc.Note.Should().Be("new note");

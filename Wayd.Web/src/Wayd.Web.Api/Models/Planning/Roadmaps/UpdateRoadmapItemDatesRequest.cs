@@ -2,6 +2,9 @@
 
 namespace Wayd.Web.Api.Models.Planning.Roadmaps;
 
+/// <summary>
+/// New dates for a roadmap item. The <c>$type</c> discriminator picks the kind: activity, milestone or timebox.
+/// </summary>
 [JsonDerivedType(typeof(UpdateRoadmapActivityDatesRequest), typeDiscriminator: "activity")]
 [JsonDerivedType(typeof(UpdateRoadmapMilestoneDatesRequest), typeDiscriminator: "milestone")]
 [JsonDerivedType(typeof(UpdateRoadmapTimeboxDatesRequest), typeDiscriminator: "timebox")]

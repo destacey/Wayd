@@ -33,10 +33,8 @@ public sealed class ManagePlanningIntervalTeamsCommandHandler : ICommandHandler<
 
         var requestedTeamIds = request.TeamIds?.Distinct().ToList() ?? [];
 
-        // Validate every requested team has a replicated PlanningTeam projection. PlanningIntervalTeam.TeamId
-        // is a required cascade FK to PlanningTeam, and Team replication is delivered asynchronously, so a
-        // team just created in Organization may not have landed here yet. Guard with a clean failure rather
-        // than letting the SaveChanges below FK-fault.
+        // PlanningIntervalTeam.TeamId is a required FK to PlanningTeam, which Organization replicates
+        // asynchronously, so a team created moments ago may not be here yet: fail cleanly rather than at the save.
         if (requestedTeamIds.Count != 0)
         {
             var existingTeamIds = await _planningDbContext.PlanningTeams

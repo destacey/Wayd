@@ -11,10 +11,15 @@ namespace Wayd.Planning.Application.StoryMaps.Dtos;
 /// </summary>
 public sealed record StoryMapListDto : IMapFrom<StoryMap>
 {
+    /// <summary>The story map's id.</summary>
     public Guid Id { get; set; }
+    /// <summary>The story map's numeric key, an alternate to its <c>id</c>.</summary>
     public int Key { get; set; }
+    /// <summary>The story map's name.</summary>
     public required string Name { get; set; }
+    /// <summary>What the story map is about, or null when none was given.</summary>
     public string? Description { get; set; }
+    /// <summary>The map's status, by display name: Active, or Removed once it is archived. An archived map cannot be changed.</summary>
     public required string Status { get; set; }
 
     /// <summary>

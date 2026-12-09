@@ -39,7 +39,6 @@ internal static class ProcessWorkItemTypeDtoExtensions
             WorkTypeLevelId = backlogLevelId,
             IsActive = !workItemType.IsDisabled,
             WorkflowStates = []
-            //WorkflowStates = workItemType.States.Select(workItemState => workItemState.ToAzdoWorkflowState()).ToList<IExternalWorkflowState>()
         };
 
         // An inherited state the process hides is listed twice under one id: the system copy, then the
@@ -64,7 +63,6 @@ internal static class ProcessWorkItemTypeDtoExtensions
 
     public static IList<IExternalWorkTypeWorkflow> ToIExternalWorkTypes(this List<ProcessWorkItemTypeDto> workItemTypes)
     {
-        // test work types typically have no behaviors
         return workItemTypes
             .Where(w => !_ignoredWorkItemTypes.Contains(w.ReferenceName)
                 && (w.Inherits is null || !_ignoredWorkItemTypes.Contains(w.Inherits)))

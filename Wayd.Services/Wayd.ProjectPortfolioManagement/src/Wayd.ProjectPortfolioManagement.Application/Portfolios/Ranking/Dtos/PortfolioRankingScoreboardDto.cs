@@ -25,6 +25,7 @@ public sealed record PortfolioRankingScoreboardDto
 /// <summary>A single project's current-model score breakdown for the ranking board.</summary>
 public sealed record ProjectRankingScoreDto
 {
+    /// <summary>The id of the project this breakdown belongs to.</summary>
     public Guid ProjectId { get; set; }
 
     /// <summary>Criterion ratings from the current-model score; empty when there is no matching score.</summary>

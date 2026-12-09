@@ -73,7 +73,7 @@ public sealed class BackgroundJobsControllerTests
         // Act
         var result = controller.Create(request, _mocker.Get<IJobManager>(), TestContext.Current.CancellationToken);
 
-        // Assert — a 400, not the ArgumentOutOfRangeException (500) this used to throw.
+        // Assert — a 400, not an ArgumentOutOfRangeException (500).
         result.Should().BeOfType<BadRequestObjectResult>();
         _mocker.GetMock<IJobService>().Verify(
             s => s.AddOrUpdate(It.IsAny<string>(), It.IsAny<Expression<Func<Task>>>(), It.IsAny<Func<string>>()),

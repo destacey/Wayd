@@ -18,7 +18,8 @@ export const BREAKDOWN_CHART_HEIGHT = 280
  * than adding to it, which otherwise leaves the donut smaller and sitting
  * higher than its neighbours in the same row.
  *
- * Any chart sharing a row with these must add it too — see the progress pie.
+ * Any chart sharing a row with these must add it too, as the work item
+ * progress pie does.
  */
 export const BREAKDOWN_LEGEND_HEIGHT = 32
 

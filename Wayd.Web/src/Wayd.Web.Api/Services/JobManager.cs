@@ -4,7 +4,6 @@ using Wayd.AppIntegration.Application.Interfaces;
 using Wayd.AppIntegration.Domain.Models;
 using Wayd.Common.Application.Attachments.Commands;
 using Wayd.Common.Application.Employees.Commands;
-using Wayd.Common.Application.Enums;
 using Wayd.Common.Application.Exceptions;
 using Wayd.Common.Application.Identity.Users;
 using Wayd.Common.Application.Imports.Commands;
@@ -67,16 +66,10 @@ public class JobManager(
     private readonly IDateTimeProvider _dateTimeProvider = dateTimeProvider;
     private readonly IUserService _userService = userService;
 
-    // No automatic retry. People-sync failures are overwhelmingly deterministic — a duplicate key
-    // on a uniquely-indexed employee field, a source returning zero workers. Re-running re-fetches
-    // every worker over SOAP, rebuilds the identical change set, and fails on the identical constraint,
-    // so the retries burn Workday API quota and emit a ~260 KB exception log apiece without ever
-    // changing the outcome. The failure is already durably
-    // recorded on the SyncRun row before the throw, so each retry also writes another failed row
-    // for one underlying problem.
-    //
-    // The job still throws and still lands in Hangfire's Failed state — that's the signal the team
-    // watches. This only removes the three pointless re-attempts in front of it.
+    // No automatic retry. People-sync failures are almost always deterministic (a duplicate key on a
+    // uniquely-indexed employee field, a source returning zero workers), so a retry re-fetches every worker,
+    // fails on the same constraint, spends Workday API quota and writes another failed SyncRun row for the
+    // same problem. The job still throws, so it lands in Hangfire's Failed state.
     [SkipConcurrentExecution(typeof(SyncRunCoverage), 60 * 3)]
     [AutomaticRetry(Attempts = 0)]
     public async Task RunPeopleSync(SyncType syncType, SyncTriggerSource trigger, Guid? connectionId, CancellationToken cancellationToken)

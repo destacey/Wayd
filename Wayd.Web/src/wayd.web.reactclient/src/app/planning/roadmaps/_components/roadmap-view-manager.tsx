@@ -50,7 +50,7 @@ const RoadmapViewManager = (props: RoadmapViewManagerProps) => {
     />
   )
 
-  // The new timeline's Refresh button has no other visible signal when data
+  // The timeline's Refresh button has no other visible signal when data
   // already exists (the chart looks identical after refetching unchanged data),
   // so confirm the action here. We await the refetch so the toast lands after it
   // settles. Failures surface through the query's own error state, not a throw.

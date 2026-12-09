@@ -301,7 +301,6 @@ public sealed class StrategicInitiativeTests
 
         var existingProjectIds = initiative.StrategicInitiativeProjects.Select(p => p.ProjectId).ToArray();
 
-        // remove one project
         var projectToRemove = existingProjectIds.First();
         var remainingProjectIds = existingProjectIds.Where(id => id != projectToRemove).ToList();
 

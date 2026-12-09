@@ -4,15 +4,18 @@ using OneOf;
 
 namespace Wayd.Web.Api.Models.Planning.Roadmaps;
 
+/// <summary>
+/// New start and end dates for a roadmap timebox. Sent with <c>$type</c> timebox.
+/// </summary>
 public sealed record UpdateRoadmapTimeboxDatesRequest : UpdateRoadmapItemDatesRequest
 {
     /// <summary>
-    /// The Roadmap Item start date.
+    /// The Timebox start date.
     /// </summary>
     public LocalDate Start { get; set; }
 
     /// <summary>
-    /// The Roadmap Item end date.
+    /// The Timebox end date.
     /// </summary>
     public LocalDate End { get; set; }
 

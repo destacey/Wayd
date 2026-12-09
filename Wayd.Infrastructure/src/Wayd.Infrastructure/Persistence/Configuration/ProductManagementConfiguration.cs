@@ -608,8 +608,7 @@ public class DeploymentConfiguration : IEntityTypeConfiguration<Deployment>
         // production deployments by outcome over a window.
         //
         // Keyed on "StatusAliasValue" by name, not on the Outcome property: Outcome is computed and
-        // Ignore()d below, and EF silently drops a HasIndex over an ignored property — the index simply
-        // never reached the schema. Named this way it indexes the real column the alias lives in.
+        // Ignore()d below, and EF silently drops a HasIndex over an ignored property.
         builder.HasIndex(
                 nameof(Deployment.EnvironmentCategory),
                 nameof(Deployment.StatusAliasValue),

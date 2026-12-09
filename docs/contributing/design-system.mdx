@@ -29,7 +29,7 @@ Reach for the house component before the library it wraps. A row marked **lint**
 
 | Need | Use | Not |
 | --- | --- | --- |
-| Any table of rows — a list page, a record section, a drawer, a form | `WaydGrid` — `variant="advanced"` on a list page, `variant="simple"` everywhere else | antd `Table`, raw TanStack Table (**lint**) |
+| Any table of rows — a list page, a record section, a drawer, a form | `WaydGrid` — `variant="advanced"` on a list page, `variant="simple"` everywhere else | antd `Table` (**lint**), raw TanStack Table |
 | Picking a set of rows from a larger one (assign teams, add work items) | `WaydGridTransfer` | |
 | A list of items that is not tabular | `WaydList` | antd `List` (**lint**; `Form.List` is fine) |
 | A list page's heading | `PageTitle` | |
@@ -63,7 +63,7 @@ The grid has its own guide: [WaydGrid](./wayd-grid.mdx). If a table needs someth
 
 `eslint.config.mjs` in the client restricts the imports marked **lint** above, and the error message names the replacement.
 
-Files written before the rule existed are listed in `legacyAntdTableFiles` in the same config. That list only shrinks: migrate a file to `WaydGrid` and remove it from the list. Never add a file to it.
+Files still allowed antd's `Table` are listed in `legacyAntdTableFiles` in the same config. That list only shrinks: migrate a file to `WaydGrid` and remove it from the list. Never add a file to it.
 
 Lint also rejects a component imported from inside antd (`antd/es/input/TextArea`, `antd/lib/statistic/Number`). Import it from `antd` — `const { TextArea } = Input` — because antd passes form-wide settings to its components through React contexts, and a deep path can load a second copy of them: the component then ignores `<Form disabled>`, `size` and `ConfigProvider`. Under Vitest it always does, because the suites load `antd` as one pre-bundled module and a deep path is a separate one; in the Next.js bundle an `antd/lib` path is the CommonJS build and can be a separate copy too. A type has no runtime module, so `import type` from a deep path is allowed; where `antd` exports the type, import it from there.
 

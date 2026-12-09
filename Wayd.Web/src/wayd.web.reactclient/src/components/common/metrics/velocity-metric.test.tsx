@@ -2,7 +2,6 @@ import { render, screen } from '@testing-library/react'
 import VelocityMetric from './velocity-metric'
 import { SizingMethod } from '@/src/services/api/wayd.schemas'
 
-// Mock useTheme
 vi.mock('../../contexts/theme', () => ({
   default: () => ({
     token: {
@@ -30,11 +29,7 @@ describe('VelocityMetric', () => {
 
   it('renders custom tooltip', () => {
     const customTooltip = 'Custom Tooltip'
-    // MetricCard uses Tooltip which wraps the content.
-    // Testing tooltip visibility usually requires user event (hover),
-    // but we can check if the Tooltip component received the prop if we mocked it,
-    // or we can rely on integration test.
-    // Here we trust MetricCard handles it, so we just check if it renders.
+    // The tooltip shows only on hover; MetricCard's own tests cover it, so this checks only that the card renders.
     render(<VelocityMetric completed={5} total={10} tooltip={customTooltip} />)
     expect(screen.getByText('Velocity')).toBeInTheDocument()
   })

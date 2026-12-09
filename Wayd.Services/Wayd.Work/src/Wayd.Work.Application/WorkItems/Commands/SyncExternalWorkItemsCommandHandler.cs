@@ -31,8 +31,8 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
         }
 
         // Read-only: work items are attached by foreign key, not through workspace.WorkItems (see
-        // WorkItem.CreateExternal). Tracking it made EF flag the OwnershipInfo complex property as
-        // modified, writing the workspace on every per-chunk SaveChanges below.
+        // WorkItem.CreateExternal). Tracked, EF flags the OwnershipInfo complex property as modified and
+        // writes the workspace on every per-chunk SaveChanges below.
         var workspace = await _workDbContext.Workspaces
             .AsNoTracking()
             .FirstOrDefaultAsync(w => w.Id == request.WorkspaceId && w.OwnershipInfo.Ownership == Ownership.Managed, cancellationToken);
@@ -84,7 +84,6 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
             // that cannot be resolved so an admin can map it. See ResolveExternalIdentities.
             identityMap = await ResolveExternalIdentities(request, identityScope, cancellationToken);
 
-            // Handle workspace changes separately before main batch processing
             await ProcessWorkspaceChanges(workspace, request.WorkItems, workTypeByName, statuses, cancellationToken);
 
             // Load parents after workspace changes to ensure we have the current state
@@ -266,13 +265,11 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
 
                 // Release the chunk now it is saved, or a large workspace holds every item it synced.
                 //
-                // Clear() empties the tracker for the whole message scope, not just this context — every
-                // module interface resolves to the one WaydDbContext in the scope. It is safe here only
-                // because this handler is the sole consumer of its scope: it is dispatched with Send, so
-                // Wolverine gives it a fresh one, and nothing else stages writes in it. Anything that
-                // changes — a caller sharing the scope, or work staged before this runs — makes this a
-                // silent discard of someone else's changes, and it should then filter by entity type the
-                // way the import runner's DetachAppliedEntities does.
+                // Clear() empties the tracker for the whole message scope — every module interface resolves to
+                // the one WaydDbContext. It is safe only while this handler is its scope's sole consumer
+                // (dispatched with Send, so Wolverine gives it a fresh scope). If a caller ever shares the scope
+                // or stages work before this runs, this silently discards its changes: filter by entity type
+                // instead, as the import runner's DetachAppliedEntities does.
                 //
                 // The null check is for tests, whose fake supplies no tracker.
                 _workDbContext.ChangeTracker?.Clear();
@@ -373,7 +370,6 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
         _logger.LogInformation("Found {Count} work items that need workspace change to {WorkspaceId}.",
             workItemsInDifferentWorkspace.Count, targetWorkspace.Id);
 
-        // Build lookup for external work items by their Id (which is the external id)
         var externalWorkItemsById = externalWorkItems.ToDictionary(w => w.Id, w => w);
 
         foreach (var workItem in workItemsInDifferentWorkspace)
@@ -436,9 +432,8 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
     /// addresses; otherwise the identity is recorded as unmapped for an admin to resolve.
     /// </summary>
     /// <remarks>
-    /// Recording the unresolved ones is the point. Attribution used to fail silently - the work
-    /// item saved with no assignee and nothing said so - which left admins with no way to discover
-    /// the problem, let alone fix it.
+    /// Recording the unresolved ones is the point: otherwise the work item saves with no assignee and
+    /// nothing tells an admin there is a person to map.
     /// <para>
     /// The mappings are the outside system's, shared by every connection to it. A mapping this connection recorded
     /// before it knew its system is keyed by the system here, and merged with any other connection's mapping of the
@@ -470,9 +465,9 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
                     request.ConnectionId, attempt + 1, maxAttempts);
 
                 // The failed save leaves the stale mappings tracked, with the events and audit rows it staged, and
-                // the next read would return them unchanged. Clearing the whole tracker is safe here for the reason
-                // the per-chunk clear below is: this handler is the only one staging work in its scope, and nothing
-                // it loaded before this point is tracked for writing.
+                // the next read would return them unchanged. Clearing the whole tracker is safe because this handler
+                // is the only one staging work in its scope, and nothing it loaded before this point is tracked for
+                // writing.
                 _workDbContext.ChangeTracker?.Clear();
             }
         }
@@ -820,7 +815,6 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
                 {
                     if (workItemDict.TryGetValue(item.Id, out var workItem))
                     {
-                        // Use domain method to update parent which respects business rules
                         var result = workItem.UpdateParent(item.ParentInfo, workType);
                         if (result.IsSuccess)
                         {

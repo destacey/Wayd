@@ -4,11 +4,9 @@ import { apiSlice } from '../apiSlice'
 import { fromApi } from '../from-api'
 
 /**
- * Advertises which authentication providers are enabled on this deployment.
- * Used by the login page to render the right set of login options.
- *
- * Cheap + anonymous on the backend. Not cached aggressively — admins can
- * add/remove/disable providers at runtime via the Settings UI.
+ * Which authentication providers are enabled on this deployment, for the login
+ * page's sign-in options. Anonymous. Admins can add, remove or disable
+ * providers at runtime in Settings, so keep the default cache lifetime.
  */
 export const authProvidersApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({

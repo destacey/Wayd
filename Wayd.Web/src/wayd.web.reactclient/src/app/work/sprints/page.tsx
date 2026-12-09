@@ -19,7 +19,7 @@ const SprintsPage: FC = () => {
         sprints={sprintsData ?? []}
         isLoading={isLoading}
         refetch={refetch}
-        // Named for the page's old route; renaming it would discard every user's saved column layout.
+        // Do not rename: every user's saved column layout is stored under this key.
         persistStateKey="planning-sprints"
       />
     </div>

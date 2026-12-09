@@ -3,6 +3,10 @@ using Wayd.Common.Domain.Enums.AppIntegrations;
 
 namespace Wayd.AppIntegration.Application.Connections.Dtos.Entra;
 
+/// <summary>
+/// A Microsoft Entra ID connection's settings for syncing users as employees; the <c>configuration</c> of an
+/// Entra connection's details.
+/// </summary>
 public sealed record EntraConnectionConfigurationDto : IMapFrom<EntraConnectionConfiguration>
 {
     /// <summary>

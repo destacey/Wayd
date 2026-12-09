@@ -13,9 +13,8 @@ public sealed class SprintWorkItemMetricsDtoTests
     private static readonly Instant BaseInstant = Instant.FromUtc(2024, 1, 1, 0, 0, 0);
 
     /// <summary>
-    /// Builds a Done work item with a known cycle time. We don't go through
-    /// <see cref="WorkItem.CreateExternal"/> because all this DTO needs is a few
-    /// fields — the existing faker writes them directly via reflection.
+    /// Builds a Done work item with a known cycle time. The faker sets the few fields the DTO reads directly,
+    /// rather than going through <see cref="WorkItem.CreateExternal"/>.
     /// </summary>
     private static WorkItem DoneItem(double cycleTimeDays, double? storyPoints = null)
     {
@@ -45,8 +44,7 @@ public sealed class SprintWorkItemMetricsDtoTests
     private static WorkItem DoneItemMissingTimestamps()
     {
         var item = new WorkItemFaker().WithDoneState().Generate();
-        // Faker assigns these; strip them via reflection-equivalent (init-only setters
-        // are honored by Bogus). Easiest way: rebuild with the rule overridden.
+        // The faker sets both timestamps on a done item, so its rules are overridden to clear them.
         return new WorkItemFaker()
             .WithDoneState()
             .RuleFor(w => w.ActivatedTimestamp, (Instant?)null)

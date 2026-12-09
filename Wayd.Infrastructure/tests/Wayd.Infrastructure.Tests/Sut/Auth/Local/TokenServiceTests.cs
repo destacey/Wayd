@@ -160,7 +160,6 @@ public class TokenServiceTests
         result.RefreshToken.Should().NotBeNullOrWhiteSpace();
         result.TokenExpiresAt.Should().BeAfter(DateTime.UtcNow);
 
-        // Verify the JWT contains expected claims
         var handler = new JwtSecurityTokenHandler();
         var jwt = handler.ReadJwtToken(result.Token);
         jwt.Issuer.Should().Be(TestIssuer);
@@ -727,6 +726,51 @@ public class TokenServiceTests
         hasher.Verify(h => h.VerifyHashedPassword(It.IsAny<ApplicationUser>(), It.IsAny<string>(), "Password123!"), Times.Once);
     }
 
+    [Fact]
+    public async Task GetTokenAsync_ChecksTheUnknownUserHash_WithTheHasherThatMadeIt()
+    {
+        // Arrange — the hash is cached for the process, so one hasher's hash must never reach another
+        var recordingHasher = new RecordingPasswordHasher();
+        _mockUserManager.Setup(x => x.FindByNameAsync("nobody")).ReturnsAsync((ApplicationUser?)null);
+        var login = () => _sut.GetTokenAsync(new LoginCommand("nobody", "Password123!"), TestContext.Current.CancellationToken);
+
+        // Act
+        _mockUserManager.Object.PasswordHasher = recordingHasher;
+        var withTheRecordingHasher = await Record.ExceptionAsync(login);
+        _mockUserManager.Object.PasswordHasher = new PasswordHasher<ApplicationUser>();
+        var withTheRealHasher = await Record.ExceptionAsync(login);
+        _mockUserManager.Object.PasswordHasher = recordingHasher;
+        var withTheRecordingHasherAgain = await Record.ExceptionAsync(login);
+
+        // Assert
+        new[] { withTheRecordingHasher, withTheRealHasher, withTheRecordingHasherAgain }.Should().AllSatisfy(e =>
+            e.Should().BeOfType<UnauthorizedException>().Which.Message.Should().Be(TokenService.SignInRefused));
+        recordingHasher.VerifiedHashes.Should().Equal(RecordingPasswordHasher.Hash, RecordingPasswordHasher.Hash);
+    }
+
+    /// <summary>
+    /// A hasher of its own type, so the hash <see cref="TokenService"/> caches for it is never shared with a Moq hasher,
+    /// whose proxy type every mock in the process has in common.
+    /// </summary>
+    private sealed class RecordingPasswordHasher : IPasswordHasher<ApplicationUser>
+    {
+        /// <summary>The hash this hasher makes for every password.</summary>
+        public const string Hash = "recording-hasher-hash";
+
+        /// <summary>The hashes this hasher was asked to verify, in order.</summary>
+        public List<string> VerifiedHashes { get; } = [];
+
+        /// <inheritdoc />
+        public string HashPassword(ApplicationUser user, string password) => Hash;
+
+        /// <inheritdoc />
+        public PasswordVerificationResult VerifyHashedPassword(ApplicationUser user, string hashedPassword, string providedPassword)
+        {
+            VerifiedHashes.Add(hashedPassword);
+            return PasswordVerificationResult.Failed;
+        }
+    }
+
     #endregion
 
     #region RefreshTokenAsync
@@ -832,7 +876,7 @@ public class TokenServiceTests
 
         _mockUserManager.Setup(x => x.FindByIdAsync("user-1")).ReturnsAsync(user);
 
-        // The store owns lifetime now; expire the session's token there.
+        // The store owns token lifetime, so expire the session's token there.
         _refreshTokenStore.ExpireToken(currentRefreshToken);
 
         var refreshCommand = new RefreshTokenCommand(tokenResponse.Token, currentRefreshToken!);
@@ -1111,11 +1155,9 @@ public class TokenServiceTests
     [Fact]
     public async Task ExchangeTokenAsync_ShouldThrowUnauthorized_WhenProviderRejectedByValidator()
     {
-        // Unknown provider: the validator (backed by the registry) throws
-        // UnauthorizedException for any name that doesn't map to an enabled row.
-        // TokenService surfaces that as-is — the previous behavior of
-        // short-circuiting before calling the validator is gone now that the
-        // registry is the single source of truth for which providers exist.
+        // Unknown provider: the validator (backed by the registry, the single source of truth for
+        // which providers exist) throws UnauthorizedException for any name that doesn't map to an
+        // enabled row, and TokenService surfaces that as-is.
         _mockOidcTokenValidator
             .Setup(v => v.Validate("Auth0", It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new UnauthorizedException("Invalid token."));
@@ -1131,16 +1173,16 @@ public class TokenServiceTests
     [Fact]
     public async Task ExchangeTokenAsync_ShouldThrowUnauthorized_WhenGenericOidcValidatesButNoMatchingUser()
     {
-        // GenericOidc tokens are now fully validated and routed to
-        // ResolveFromGenericOidcPrincipalAsync. When that method returns null
-        // (no existing identity, no pending migration), TokenService rejects
+        // GenericOidc tokens are validated and routed to
+        // GetOrCreateFromGenericOidcPrincipalAsync. When that method returns null
+        // (unknown user, provider does not register new users), TokenService rejects
         // with a user-facing message rather than a generic "Invalid token."
         var principal = CreateEntraPrincipal(); // claim shape doesn't matter for this path
         _mockOidcTokenValidator
             .Setup(v => v.Validate("Acme-Google", It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(GenericToken(principal, "Acme-Google"));
         _mockUserService
-            .Setup(s => s.ResolveFromGenericOidcPrincipalAsync("Acme-Google", principal, It.IsAny<CancellationToken>()))
+            .Setup(s => s.GetOrCreateFromGenericOidcPrincipalAsync("Acme-Google", principal, It.IsAny<CancellationToken>()))
             .ReturnsAsync(((string Id, string? EmployeeId)?)null);
 
         var act = () => _sut.ExchangeTokenAsync(
@@ -1150,6 +1192,27 @@ public class TokenServiceTests
         await act.Should().ThrowAsync<UnauthorizedException>()
             .WithMessage("No account found for this identity. Contact an administrator.");
         _mockUserService.Verify(s => s.GetOrCreateFromPrincipalAsync(It.IsAny<ClaimsPrincipal>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ExchangeTokenAsync_ShouldPassThroughForbidden_WhenGenericOidcRegistrationIsRefused()
+    {
+        // Arrange — a registration refusal is a 403 with its own reason, not the 401 for an unknown user.
+        var principal = CreateEntraPrincipal(); // claim shape doesn't matter for this path
+        _mockOidcTokenValidator
+            .Setup(v => v.Validate("Acme-Google", It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(GenericToken(principal, "Acme-Google"));
+        _mockUserService
+            .Setup(s => s.GetOrCreateFromGenericOidcPrincipalAsync("Acme-Google", principal, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new ForbiddenException("Registration is restricted to users with an employee record in Wayd."));
+
+        // Act
+        var act = () => _sut.ExchangeTokenAsync(
+            new ExchangeTokenCommand("Acme-Google", "valid-google-token"),
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        await act.Should().ThrowAsync<ForbiddenException>().WithMessage("*restricted to users with an employee record*");
     }
 
     [Fact]
@@ -1202,7 +1265,7 @@ public class TokenServiceTests
             .Setup(s => s.GetOrCreateFromPrincipalAsync(principal))
             .ReturnsAsync((user.Id, (string?)null));
         _mockUserManager.Setup(x => x.FindByIdAsync(user.Id)).ReturnsAsync(user);
-        // Note: SeedActiveEntraIdentity NOT called → ExistsActive returns default (false).
+        // No SeedActiveEntraIdentity, so ExistsActive returns false.
 
         var act = () => _sut.ExchangeTokenAsync(
             new ExchangeTokenCommand(LoginProviders.MicrosoftEntraId, "token"),
@@ -1234,7 +1297,7 @@ public class TokenServiceTests
 
         // Assert
         result.Token.Should().NotBeNullOrWhiteSpace();
-        _mockUserService.Verify(s => s.ResolveFromGenericOidcPrincipalAsync(
+        _mockUserService.Verify(s => s.GetOrCreateFromGenericOidcPrincipalAsync(
             It.IsAny<string>(), It.IsAny<ClaimsPrincipal>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -1247,7 +1310,7 @@ public class TokenServiceTests
             .Setup(v => v.Validate("acme-google", It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(GenericToken(principal, "Acme-Google"));
         _mockUserService
-            .Setup(s => s.ResolveFromGenericOidcPrincipalAsync(It.IsAny<string>(), principal, It.IsAny<CancellationToken>()))
+            .Setup(s => s.GetOrCreateFromGenericOidcPrincipalAsync(It.IsAny<string>(), principal, It.IsAny<CancellationToken>()))
             .ReturnsAsync(((string Id, string? EmployeeId)?)null);
 
         // Act
@@ -1257,7 +1320,7 @@ public class TokenServiceTests
 
         // Assert
         await act.Should().ThrowAsync<UnauthorizedException>();
-        _mockUserService.Verify(s => s.ResolveFromGenericOidcPrincipalAsync("Acme-Google", principal, It.IsAny<CancellationToken>()), Times.Once);
+        _mockUserService.Verify(s => s.GetOrCreateFromGenericOidcPrincipalAsync("Acme-Google", principal, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Theory]
@@ -1279,7 +1342,7 @@ public class TokenServiceTests
 
         // Assert
         await act.Should().ThrowAsync<UnauthorizedException>().WithMessage("Invalid token.");
-        _mockUserService.Verify(s => s.ResolveFromGenericOidcPrincipalAsync(
+        _mockUserService.Verify(s => s.GetOrCreateFromGenericOidcPrincipalAsync(
             It.IsAny<string>(), It.IsAny<ClaimsPrincipal>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -1301,7 +1364,7 @@ public class TokenServiceTests
         // Assert
         await act.Should().ThrowAsync<UnauthorizedException>().WithMessage("Invalid token.");
         _mockUserService.Verify(s => s.GetOrCreateFromPrincipalAsync(It.IsAny<ClaimsPrincipal>()), Times.Never);
-        _mockUserService.Verify(s => s.ResolveFromGenericOidcPrincipalAsync(
+        _mockUserService.Verify(s => s.GetOrCreateFromGenericOidcPrincipalAsync(
             It.IsAny<string>(), It.IsAny<ClaimsPrincipal>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -1322,14 +1385,9 @@ public class TokenServiceTests
     [Fact]
     public async Task GetAuthProviders_ShouldExposePublicProviderFields()
     {
-        // Pin the shape contract: response includes Name/DisplayName/ProviderType/
-        // Authority/ClientId/Scopes per enabled provider. AllowedTenantIds is NOT
-        // exposed — it's a security gate and the frontend never needs it. If a
-        // future regression adds it to the response, this assertion catches it
-        // via the explicit field list (BeEquivalentTo treats extras as a failure
-        // when the expected shape doesn't include them — but here we just check
-        // each known field is right).
-        // Pin the fields the assertions below check; the faker fills the rest.
+        // Pin the shape contract: Name/DisplayName/ProviderType/Authority/ClientId/Scopes per
+        // enabled provider. AllowedTenantIds is a security gate the frontend never needs, so the
+        // response must not carry it. The faker fills every field the assertions below do not check.
         var entra = new OidcProviderFaker()
             .WithName(LoginProviders.MicrosoftEntraId)
             .WithDisplayName("Microsoft Entra ID")
@@ -1424,8 +1482,7 @@ public class TokenServiceTests
     [Fact]
     public async Task GetTokenAsync_ShouldOpenASecondSession_WhenUserSignsInAgain()
     {
-        // The reason sessions are rows: signing in on a second device must not displace the
-        // first. With the old single column, the second login silently invalidated the first.
+        // Signing in on a second device must not displace the first.
 
         // Arrange
         var user = CreateLocalUser();
@@ -1476,7 +1533,7 @@ public class TokenServiceTests
     [Fact]
     public async Task RefreshTokenAsync_ShouldThrowUnauthorized_WhenRefreshTokenWasIssuedBeforeLogout()
     {
-        // F8's core claim: signing out must revoke server-side, so a token captured
+        // Signing out must revoke server-side, so a token captured
         // beforehand can no longer mint a session.
 
         // Arrange
@@ -1535,8 +1592,7 @@ public class TokenServiceTests
     [Fact]
     public async Task RefreshTokenAsync_ShouldRevokeOnlyTheAffectedSession_WhenSupersededTokenIsReplayed()
     {
-        // Reuse kills the chain it was presented against — and only that chain. Under the old
-        // single-column model this revoked every device the user had.
+        // Reuse kills the chain it was presented against — and only that chain, not every device.
 
         // Arrange
         var user = CreateLocalUser();
@@ -1585,25 +1641,110 @@ public class TokenServiceTests
         // Arrange — the authorization server's tokens share this key, so their type is what keeps them out
         var user = CreateLocalUser();
         var refreshToken = await SignIn(user);
-        var accessToken = new Microsoft.IdentityModel.JsonWebTokens.JsonWebTokenHandler().CreateToken(
-            new Microsoft.IdentityModel.Tokens.SecurityTokenDescriptor
-            {
-                TokenType = "at+jwt",
-                Issuer = TestIssuer,
-                Audience = TestAudience,
-                Subject = new ClaimsIdentity([new Claim("sub", user.Id), new Claim(ClaimTypes.NameIdentifier, user.Id)]),
-                SigningCredentials = new Microsoft.IdentityModel.Tokens.SigningCredentials(
-                    Wayd.Infrastructure.Auth.Local.ConfigureServices.CreateSigningKey(TestSecret),
-                    Microsoft.IdentityModel.Tokens.SecurityAlgorithms.HmacSha256),
-            });
+        var accessToken = CreateAccessToken(user.Id, tokenType: "at+jwt");
 
         // Act
         var act = () => Refresh(user, accessToken, refreshToken);
 
         // Assert
-        await act.Should().ThrowAsync<Microsoft.IdentityModel.Tokens.SecurityTokenInvalidTypeException>();
+        await act.Should().ThrowAsync<UnauthorizedException>().WithMessage("Invalid token.");
         _refreshTokenStore.ActiveSessionCount(user.Id).Should().Be(1, "the refresh token is left unspent");
     }
+
+    [Fact]
+    public async Task RefreshTokenAsync_AcceptsTheTestAccessToken_WhenNothingIsChanged()
+    {
+        // Arrange — the control for the tests below: their tokens differ from this one in one property only
+        var user = CreateLocalUser();
+        var refreshToken = await SignIn(user);
+
+        // Act
+        var result = await Refresh(user, CreateAccessToken(user.Id), refreshToken);
+
+        // Assert
+        result.Token.Should().NotBeNullOrWhiteSpace();
+    }
+
+    [Fact]
+    public async Task RefreshTokenAsync_ShouldThrowUnauthorized_WhenTheAccessTokenIsSignedWithAnotherKey()
+    {
+        // Arrange — what every client holds after LocalJwtSettings:Secret is rotated
+        var user = CreateLocalUser();
+        var refreshToken = await SignIn(user);
+        var accessToken = CreateAccessToken(user.Id, secret: "AnotherSecretKeyThatIsAlsoLongEnoughForHmacSha256!");
+
+        // Act
+        var act = () => Refresh(user, accessToken, refreshToken);
+
+        // Assert
+        await act.Should().ThrowAsync<UnauthorizedException>().WithMessage("Invalid token.");
+        _refreshTokenStore.ActiveSessionCount(user.Id).Should().Be(1, "the refresh token is left unspent");
+    }
+
+    [Fact]
+    public async Task RefreshTokenAsync_ShouldThrowUnauthorized_WhenTheAccessTokenHasTheWrongIssuer()
+    {
+        // Arrange
+        var user = CreateLocalUser();
+        var refreshToken = await SignIn(user);
+        var accessToken = CreateAccessToken(user.Id, issuer: "https://elsewhere.example.com");
+
+        // Act
+        var act = () => Refresh(user, accessToken, refreshToken);
+
+        // Assert
+        await act.Should().ThrowAsync<UnauthorizedException>().WithMessage("Invalid token.");
+        _refreshTokenStore.ActiveSessionCount(user.Id).Should().Be(1, "the refresh token is left unspent");
+    }
+
+    [Fact]
+    public async Task RefreshTokenAsync_ShouldThrowUnauthorized_WhenTheAccessTokenIsMalformed()
+    {
+        // Arrange
+        var user = CreateLocalUser();
+        var refreshToken = await SignIn(user);
+
+        // Act
+        var act = () => Refresh(user, "not-a-jwt", refreshToken);
+
+        // Assert
+        await act.Should().ThrowAsync<UnauthorizedException>().WithMessage("Invalid token.");
+        _refreshTokenStore.ActiveSessionCount(user.Id).Should().Be(1, "the refresh token is left unspent");
+    }
+
+    [Fact]
+    public async Task RefreshTokenAsync_ShouldThrowUnauthorized_WhenAnEncryptedLookingTokenHasUndecodableSegments()
+    {
+        // Arrange — a segment whose length is 1 mod 4 cannot be base64url-decoded, which the handler reports
+        // as a FormatException rather than a security-token exception
+        var user = CreateLocalUser();
+        var refreshToken = await SignIn(user);
+        var header = Microsoft.IdentityModel.Tokens.Base64UrlEncoder.Encode("""{"alg":"dir","enc":"A256GCM"}""");
+
+        // Act
+        var act = () => Refresh(user, $"{header}.a.b.c.d", refreshToken);
+
+        // Assert
+        await act.Should().ThrowAsync<UnauthorizedException>().WithMessage("Invalid token.");
+        _refreshTokenStore.ActiveSessionCount(user.Id).Should().Be(1, "the refresh token is left unspent");
+    }
+
+    /// <summary>
+    /// Builds an access token for <paramref name="userId"/> that matches the web app's own tokens unless an
+    /// argument says otherwise, so each test changes only the one property it is about.
+    /// </summary>
+    private static string CreateAccessToken(string userId, string secret = TestSecret, string issuer = TestIssuer, string tokenType = "JWT") =>
+        new Microsoft.IdentityModel.JsonWebTokens.JsonWebTokenHandler().CreateToken(
+            new Microsoft.IdentityModel.Tokens.SecurityTokenDescriptor
+            {
+                TokenType = tokenType,
+                Issuer = issuer,
+                Audience = TestAudience,
+                Subject = new ClaimsIdentity([new Claim("sub", userId), new Claim(ClaimTypes.NameIdentifier, userId)]),
+                SigningCredentials = new Microsoft.IdentityModel.Tokens.SigningCredentials(
+                    Wayd.Infrastructure.Auth.Local.ConfigureServices.CreateSigningKey(secret),
+                    Microsoft.IdentityModel.Tokens.SecurityAlgorithms.HmacSha256),
+            });
 
     #endregion
 
@@ -1651,7 +1792,7 @@ public class TokenServiceTests
     [Fact]
     public async Task LogoutAsync_ShouldRevokeNothing_WhenNoRefreshTokenIsSupplied()
     {
-        // Regression: this once revoked every session. "I cannot tell which session this is"
+        // "I cannot tell which session this is"
         // is not a reason to end them all — the caller is signed out locally regardless.
 
         // Arrange

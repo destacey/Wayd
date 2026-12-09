@@ -134,7 +134,7 @@ const ProductDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     exportFilename: `product-${product?.key ?? key}-activity`,
   })
 
-  // The children of this node, for the Components section. Filtered server-side
+  // The children of this node, for the Products section. Filtered server-side
   // so the page does not pull the whole catalogue to find them. Its own refetch
   // is kept: the section's Refresh must reload the children, not this record.
   const {

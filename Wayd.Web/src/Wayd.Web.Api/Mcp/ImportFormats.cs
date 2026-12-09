@@ -106,7 +106,10 @@ public sealed partial class ImportFormats
         var single => (string?)single,
     };
 
-    /// <summary>XML doc comments keep their source line breaks.</summary>
+    /// <summary>
+    /// <paramref name="text"/> collapsed onto one line, or null when blank: XML doc comments keep their source
+    /// line breaks.
+    /// </summary>
     private static string? Flatten(string? text) =>
         string.IsNullOrWhiteSpace(text) ? null : Whitespace().Replace(text, " ").Trim();
 

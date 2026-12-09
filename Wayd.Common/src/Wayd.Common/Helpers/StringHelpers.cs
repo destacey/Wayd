@@ -5,10 +5,9 @@ namespace Wayd.Common.Helpers;
 public static class StringHelpers
 {
     /// <summary>
-    /// Concatenate a list of strings by adding a space in between each word.
+    /// Joins the words with single spaces, skipping null and whitespace-only ones. Returns an empty string
+    /// when nothing is left.
     /// </summary>
-    /// <param name="words"></param>
-    /// <returns>The concatenated string.  Returns an empty string when the array is null or empty.</returns>
     public static string Concat(params string?[] words)
     {
         if (words is null || words.Length == 0)

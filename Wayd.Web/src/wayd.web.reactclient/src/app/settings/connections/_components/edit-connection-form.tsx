@@ -26,11 +26,7 @@ import { ConnectionFormBase } from './connection-form-base'
 
 export interface EditConnectionFormProps {
   id: string
-  /**
-   * Pre-loaded connection passed by the page shell. The edit form re-uses
-   * this rather than refetching, so the registry doesn't need to wire a
-   * separate query.
-   */
+  /** The connection as the page shell loaded it; the form starts from it rather than refetching. */
   connection: ConnectionDetailsDto
   onFormUpdate: () => void
   onFormCancel: () => void
@@ -87,9 +83,8 @@ const connectorTypeFromName = (
   }
 }
 
-// A blank secret input means "keep the stored credential" — the API reads an omitted secret
-// that way. Sending '' instead would be a value the server has to interpret, so normalise to
-// undefined here and keep the contract in one place.
+// A blank secret means "keep the stored credential", which the API reads from an omitted secret.
+// Send undefined, never ''.
 const keepIfBlank = (value: string | null | undefined): string | undefined =>
   value?.trim() ? value : undefined
 
@@ -161,8 +156,8 @@ export const buildRequest = (
         normalizeNameCasing: values.normalizeNameCasing ?? true,
         departmentOrganizationTypeId:
           values.departmentOrganizationTypeId?.trim() || undefined,
-        // Form.List can return undefined when nothing has been added — collapse to []. We also
-        // drop rows where the admin opened a slot but didn't pick anything (empty reference).
+        // Form.List gives undefined when no row was added; a row left without a type or org is
+        // dropped.
         orgExclusions: (values.orgExclusions ?? []).filter(
           (e) =>
             !!e?.organizationTypeId?.trim() && !!e?.organizationReference?.trim(),
@@ -173,8 +168,8 @@ export const buildRequest = (
   }
 }
 
-// Secrets are deliberately absent from the seed: the API returns a mask, and seeding it would
-// submit that placeholder back as the new credential. Blank means keep — see keepIfBlank.
+// Do not seed secrets: the API returns a mask, which would submit back as the new credential.
+// A blank secret keeps the stored one.
 export const seedFormValues = (
   connection: ConnectionDetailsDto,
 ): EditConnectionFormValues => {
@@ -282,7 +277,7 @@ const EditConnectionForm = ({
   // and seeding again would overwrite what the user typed.
   const [initialValues] = useState(() => seedFormValues(connection))
 
-  // Surface a clear message if a connector lands without a registered edit shape.
+  // A connector with no edit request shape says so rather than showing an empty form.
   if (connectorType === null) {
     return (
       <Modal
@@ -309,8 +304,7 @@ const EditConnectionForm = ({
       onCancel={handleCancel}
       keyboard={false}
       destroyOnHidden
-      // Viewport-bounded width: fill the screen on mobile (95vw), cap at 800px on desktop. A
-      // hard-pixel width would overflow on phones (~360-430px wide) and cause horizontal scroll.
+      // A fixed pixel width would overflow a phone's viewport.
       width="95vw"
       style={{ maxWidth: 800 }}
     >

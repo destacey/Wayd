@@ -1,5 +1,6 @@
 namespace Wayd.Common.Application.TimeZones.Dtos;
 
+/// <summary>A time zone that can be chosen wherever Wayd asks for one. Returned by the time zones endpoint.</summary>
 public sealed record TimeZoneDto
 {
     /// <summary>The IANA time zone id, e.g. "America/Chicago".</summary>

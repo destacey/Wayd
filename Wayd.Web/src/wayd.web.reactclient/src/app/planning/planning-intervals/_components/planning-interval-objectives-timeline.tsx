@@ -1,7 +1,6 @@
 'use client'
 
-// planning-interval-objectives-timeline.tsx — adapter feeding PI objectives
-// data into WaydTimeline.
+// Adapter feeding PI objectives data into WaydTimeline.
 //
 // iteration schedule -> kind 'background'  (scoped to a synthetic root band when
 //                                           groups are shown, so the label has headroom)
@@ -58,8 +57,8 @@ function mapObjectives(
         id: `iter-${iter.key}`,
         kind: 'background',
         label: iter.name ?? '',
-        // Iteration end is inclusive in the DTO; add 1 day minus 1 second to
-        // match the legacy component's rendering (fills to end of that day).
+        // Iteration end is inclusive in the DTO; add 1 day minus 1 second so
+        // the band fills to the end of that day.
         start: ms(iter.start),
         end: ms(dayjs(iter.end).add(1, 'day').subtract(1, 'second')),
         groupId: enableGroups ? ROOT_GROUP_ID : undefined,

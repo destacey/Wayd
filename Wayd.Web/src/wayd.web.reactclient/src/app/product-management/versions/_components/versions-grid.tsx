@@ -19,13 +19,13 @@ export interface VersionsGridProps {
   rightSlot?: ReactElement
   /** Column layout persistence key for the hosting page (see WaydGridProps). */
   persistStateKey?: string
-  /** Hidden where every row already shares one product — a version detail page's siblings. */
+  /** Hidden where every row already shares one product — a product detail page's versions. */
   showProduct?: boolean
 }
 
 /**
- * The package a version shipped in is deliberately absent. `Version.PackageId` is never written, so
- * the column would be empty on every row; a package's membership lives in its manifest.
+ * The versions grid's columns. There is no package column: a version records no package of its own,
+ * and which packages shipped it lives in their manifests.
  */
 export const buildVersionColumns = (
   showProduct: boolean,

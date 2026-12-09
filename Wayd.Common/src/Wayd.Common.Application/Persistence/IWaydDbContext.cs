@@ -9,16 +9,19 @@ using Wayd.Common.Domain.StatusWorkflows;
 
 namespace Wayd.Common.Application.Persistence;
 
+/// <summary>
+/// The shared tables every module may read: employees, users, identity and scoring models, plus the context's
+/// database, change tracker and entries.
+/// </summary>
 public interface IWaydDbContext
 {
-    // this dependency is bigger than needed, but most of the extensions methods are leveraging it.
+    // Wider than most handlers need; the extension methods built on this interface rely on it.
     DatabaseFacade Database { get; }
     ChangeTracker ChangeTracker { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
     EntityEntry<TEntity> Entry<TEntity>(TEntity entity) where TEntity : class;
     EntityEntry Entry(object entity);
 
-    // Common DbSets
     DbSet<Employee> Employees { get; }
     DbSet<ExternalEmployeeBlacklistItem> ExternalEmployeeBlacklistItems { get; }
     DbSet<ExternalIdentityMapping> ExternalIdentityMappings { get; }
@@ -47,8 +50,7 @@ public interface IActivityLogDbContext
 /// implementation of the whole thing: <c>Database</c>, <c>ChangeTracker</c>, <c>Entry</c>, employees,
 /// users, providers, scoring models, none of which the module touches.
 /// <para>
-/// <c>FakeProductManagementDbContext</c> implements this alongside its own context for exactly that
-/// reason, and every module adopting the engine will do the same.
+/// A module's fake implements this alongside its own context, as <c>FakeProductManagementDbContext</c> does.
 /// </para>
 /// </remarks>
 public interface IStatusWorkflowDbContext

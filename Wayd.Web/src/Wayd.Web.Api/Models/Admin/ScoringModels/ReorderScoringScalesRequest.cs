@@ -2,6 +2,7 @@
 
 namespace Wayd.Web.Api.Models.Admin.ScoringModels;
 
+/// <summary>Sets the display order of a proposed scoring model's rating scales; <c>orderedScaleIds</c> must list every scale of the model exactly once.</summary>
 public sealed record ReorderScoringScalesRequest
 {
     /// <summary>

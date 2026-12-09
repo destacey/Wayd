@@ -19,7 +19,7 @@ public sealed record AddProductDependencyRequest
     public DependencyStrength Strength { get; set; }
 
     /// <summary>
-    /// How the product reaches the one it depends on — both where it calls it and subscribes to it. Omit or
+    /// How the product reaches the one it depends on: <c>Synchronous</c>, <c>Asynchronous</c>, or both. Omit or
     /// send an empty list to record none, which is not the same as recording that there are none.
     /// </summary>
     public IReadOnlyCollection<InteractionStyle>? InteractionStyles { get; set; }

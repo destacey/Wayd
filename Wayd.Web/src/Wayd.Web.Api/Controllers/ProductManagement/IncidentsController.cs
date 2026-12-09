@@ -305,8 +305,7 @@ public class IncidentsController(IDispatcher dispatcher, IWorkDbContext workDbCo
             new GetExternalObjectWorkItemsQuery(incident.Id),
             cancellationToken);
 
-        // The link rows and the timeline entry commit together. A timeline failure used to return 400
-        // after the links were already saved.
+        // The link rows and the timeline entry commit together, so a timeline failure leaves no links saved.
         await using var unitOfWork = await _workDbContext.BeginUnitOfWork(cancellationToken);
 
         var result = await _dispatcher.Send(

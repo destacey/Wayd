@@ -46,8 +46,8 @@ public sealed class PlanningSprintSyncHandler(
         await Apply(@event.Id, @event.Timestamp, s => s.ApplyTeam(@event.TeamId, @event.Timestamp), "team", cancellationToken);
     }
 
-    // Nothing raises the superseded types below, but an envelope written as one before the switch can still be
-    // waiting in the durable outbox; without these it would dead-letter rather than update the copy.
+    // Nothing raises the superseded types below, but one can still be waiting in the durable outbox. Keep these
+    // handlers, or such an envelope dead-letters instead of updating the copy.
 #pragma warning disable CS0618
     public async Task Handle(IterationCreatedEventV2 @event, CancellationToken cancellationToken)
     {
@@ -59,7 +59,7 @@ public sealed class PlanningSprintSyncHandler(
         await Create(@event.Id, @event.Timestamp, cancellationToken);
     }
 
-    // The copy no longer holds a state: Planning reads it from Work when needed.
+    // The copy holds no state: Planning reads it from Work when needed.
     public Task Handle(IterationStateChangedEvent @event, CancellationToken cancellationToken) => Task.CompletedTask;
 
     public async Task Handle(IterationDateRangeChangedEvent @event, CancellationToken cancellationToken)

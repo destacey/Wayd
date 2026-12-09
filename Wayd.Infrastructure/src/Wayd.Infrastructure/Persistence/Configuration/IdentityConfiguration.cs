@@ -29,7 +29,7 @@ public class ApplicationUserConfig : IEntityTypeConfiguration<ApplicationUser>
         // inherit that employee's access — the link is an authorization edge, not a display field.
         // Filtered because the link is optional and NULL is the norm (service accounts, admins, and
         // external users legitimately have none); SQL Server would otherwise treat multiple NULLs as
-        // duplicates. Enforced only client-side (the edit-user picker) until now.
+        // duplicates.
         builder.HasIndex(u => u.EmployeeId)
             .IsUnique()
             .WhereNotNull("EmployeeId")
@@ -102,9 +102,8 @@ public class UserIdentityConfig : IEntityTypeConfiguration<UserIdentity>
         builder.Property(ui => ui.UnlinkedAt);
         builder.Property(ui => ui.UnlinkReason).HasMaxLength(50);
 
-        // One active identity per (provider, tenant, subject). Filtered so inactive
-        // rows don't collide and so NULL tenants (Wayd provider) are handled per
-        // SQL Server filtered-unique-index semantics.
+        // One active identity per (provider, tenant, subject). Filtered to active rows so inactive ones don't
+        // collide; a NULL tenant (Wayd, GenericOidc) compares equal to another, so it is unique too.
         builder.HasIndex(ui => new { ui.Provider, ui.ProviderTenantId, ui.ProviderSubject })
             .IsUnique()
             .WhereActive()

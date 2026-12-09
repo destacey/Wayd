@@ -59,7 +59,6 @@ public static class WorkspaceIdOrKeyExtensions
     public static Expression<Func<T, bool>> CreateWorkspaceFilter<T>(this WorkspaceIdOrKey idOrKey)
         where T : IHasWorkspace
     {
-        // Match returns the predicate directly - no additional expression building needed
         return idOrKey.Match<Expression<Func<T, bool>>>(
             id => x => x.WorkspaceId == id,
             key => x => x.Workspace.Key == key
@@ -85,7 +84,7 @@ public static class WorkspaceIdOrKeyExtensions
         );
     }
 
-    // Helper extension to create equality predicates
+    // Builds selector(x) == value over the selector's own parameter.
     private static Expression<Func<T, bool>> CreateEqualsPredicate<T, TProperty>(
         this Expression<Func<T, TProperty>> selector,
         TProperty value)

@@ -44,14 +44,10 @@ internal abstract class BaseClient
         request.AddAuthorizationHeaderForPersonalAccessToken(_token);
     }
 
-    // RestSharp's ExecuteAsync never throws for a failed request — including a genuine
-    // cancellation of the caller's token mid-request, which it catches internally and reports as
-    // an unsuccessful response with ErrorException set to the OperationCanceledException, rather
-    // than letting it propagate. Left unchecked, that makes a cancelled sync run indistinguishable
-    // from an ordinary HTTP failure to every caller up the stack (the AzDO services' own
-    // `catch (OperationCanceledException) { throw; }` guards only catch cancellation thrown
-    // directly in their own frame — not one already absorbed a layer down, inside RestSharp).
-    // Re-throwing it here, once, restores real propagation for every client call site.
+    // RestSharp's ExecuteAsync never throws: a cancellation of the caller's token comes back as an
+    // unsuccessful response with ErrorException set to the OperationCanceledException. Re-throw it so a
+    // cancelled sync is not reported as an ordinary HTTP failure; the services' own
+    // `catch (OperationCanceledException) { throw; }` guards never see one absorbed inside RestSharp.
     protected async Task<RestResponse<T>> ExecuteAsync<T>(RestRequest request, CancellationToken cancellationToken)
     {
         var response = await _client.ExecuteAsync<T>(request, cancellationToken).ConfigureAwait(false);

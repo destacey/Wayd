@@ -17,12 +17,12 @@ import type { ListItemProps, ListItemMetaProps } from 'antd/es/list'
  *   1. Suppresses that one specific dev-only deprecation warning so it stops
  *      drowning out genuine console output.
  *   2. Gives us a single seam to swap to `Listy` when it ships — change the
- *      implementation here, not 11 call sites.
+ *      implementation here, not at every call site.
  *
  * Use exactly like antd's List: `<WaydList>`, `<WaydList.Item>`,
  * `<WaydList.Item.Meta>`. Do NOT import antd's `List` directly in feature code.
  *
- * NOTE: `Form.List` is a different, non-deprecated component — keep using that
+ * `Form.List` is a different, non-deprecated component — keep using that
  * directly from `Form`.
  */
 

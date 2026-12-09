@@ -96,10 +96,9 @@ export function compareCalendarDates(
 
 /**
  * Whole days from `from` to `to`, counted on the calendar: a calendar date is
- * its own day, and an instant (a `Date`, or the ISO string a `Date`-typed
- * field really holds) is the day it falls on for the viewer. Counted
- * from the day's numbers rather than milliseconds, so a DST change between
- * them cannot shift the result.
+ * its own day, and an instant (a `Date`, or an {@link Instant} string) is the
+ * day it falls on for the viewer. Counted from the day's numbers rather than
+ * milliseconds, so a DST change between them cannot shift the result.
  */
 export function calendarDaysBetween(
   from: CalendarDate | Instant | Date,

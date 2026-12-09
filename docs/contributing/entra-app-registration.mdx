@@ -138,7 +138,7 @@ This is the frontend. It's what the browser OIDC client (`oidc-client-ts`) ident
 3. **Supported account types**: pick the same option as the API registration — **Single tenant only** or **Multiple Entra ID tenants**. Never the personal-accounts variants (see Step 1).
 4. **Redirect URI**:
    - Platform: **Single-page application (SPA)**
-   - URL: your frontend's origin + `/login` — e.g., `https://wayd.ahstech.com/login` for prod, `http://localhost:3000/login` for dev
+   - URL: your frontend's origin + `/login` — e.g., `https://wayd.example.com/login` for prod, `http://localhost:3000/login` for dev
 5. **Register**.
 
 Copy the **Application (client) ID** from the Overview page — we'll call it `{client-id}`.
@@ -171,19 +171,20 @@ You now have two GUIDs. Identity providers are managed entirely in the database 
 
 | UI field | Value | Purpose |
 |---|---|---|
-| `Authority` | `https://login.microsoftonline.com/{your-tenant-id}/v2.0` | OIDC discovery / signature validation endpoint |
-| `ClientId` | `{client-id}` (SPA registration) | Browser OIDC client uses this as `client_id` when redirecting to Entra |
-| `Scopes` | `openid profile email api://{api-client-id}/access_as_user` | The API scope makes Entra issue an access token with `aud = {api-client-id}` |
-| `Audience` | `{api-client-id}` (API registration) | Backend pins the token's `aud` claim to this value |
-| `AllowedTenantIds` | `{your tenant ID}` | Tenants permitted to sign in |
+| **Display Name** | e.g. `Microsoft` | Label on the login page button. **Name** is fixed for Entra ID, so only one Entra provider can exist |
+| **Authority** | `https://login.microsoftonline.com/{your-tenant-id}/v2.0` | OIDC discovery / signature validation endpoint |
+| **Client ID** | `{client-id}` (SPA registration) | Browser OIDC client uses this as `client_id` when redirecting to Entra |
+| **Audience** | `{api-client-id}` (API registration) | Backend pins the token's `aud` claim to this value |
+| **Scopes** | `openid profile email api://{api-client-id}/access_as_user` | The API scope makes Entra issue an access token with `aud = {api-client-id}` |
+| **Allowed Tenant IDs** | `{your tenant ID}` | Tenants permitted to sign in |
 
 Five things to note:
 
-- **`ClientId`**: the **client (SPA)** app registration's client ID — the value the browser presents to Entra at sign-in.
-- **`Scopes`**: include the API scope string from Step 1's "Expose an API" section alongside the standard `openid profile email`. Requesting the API scope causes Entra to issue an access token with `aud = {api-client-id}`, which is what Wayd's token validator expects. Without it, Entra issues a token with `aud = {client-id}` and every exchange fails with 401.
-- **`Audience`**: bare GUID of the **API** registration (not the client, not `api://...`). This is why Step 1's v2 switch matters — with v1 tokens this value would need to be `api://{api-client-id}` instead.
-- **`Authority`**: use the tenant-specific URL (`https://login.microsoftonline.com/{your-tenant-id}/v2.0`) for single-tenant deployments. Use `/common/v2.0` only for true multi-tenant deployments; the `AllowedTenantIds` allowlist still controls which tenants are accepted at runtime.
-- **`AllowedTenantIds`**: must be non-empty. The provider can't be saved with an empty list — that's a deliberate fail-safe default.
+- **Client ID**: the **client (SPA)** app registration's client ID — the value the browser presents to Entra at sign-in.
+- **Scopes**: include the API scope string from Step 1's "Expose an API" section alongside the standard `openid profile email`. Requesting the API scope causes Entra to issue an access token with `aud = {api-client-id}`, which is what Wayd's token validator expects. Without it, Entra issues a token with `aud = {client-id}` and every exchange fails with 401.
+- **Audience**: bare GUID of the **API** registration (not the client, not `api://...`). This is why Step 1's v2 switch matters — with v1 tokens this value would need to be `api://{api-client-id}` instead.
+- **Authority**: use the tenant-specific URL (`https://login.microsoftonline.com/{your-tenant-id}/v2.0`) for single-tenant deployments. Use `/common/v2.0` only for true multi-tenant deployments; the `AllowedTenantIds` allowlist still controls which tenants are accepted at runtime.
+- **Allowed Tenant IDs**: must be non-empty. The provider can't be saved with an empty list — that's a deliberate fail-safe default.
 
 Once saved, use **Test** in the provider list (or **Test discovery** on the provider's page) to verify the `Authority` resolves a valid `.well-known/openid-configuration` document before anyone signs in. The database is the source of truth from creation onward; to onboard additional tenants or change scopes later, edit the row in the same UI.
 

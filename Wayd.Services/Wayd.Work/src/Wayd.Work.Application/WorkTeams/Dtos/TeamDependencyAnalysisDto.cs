@@ -73,7 +73,7 @@ public sealed record DependencyAnalysisSummaryDto
     /// <summary>Teams owning either end of a counted dependency, in scope or not. Items with no team add none.</summary>
     public int TeamsInvolved { get; init; }
 
-    /// <summary>Of <see cref="TeamsInvolved"/>, the teams outside the scope: for a team, every other team.</summary>
+    /// <summary>Of <c>teamsInvolved</c>, the teams outside the scope: for a team, every other team.</summary>
     public int TeamsOutside { get; init; }
 }
 

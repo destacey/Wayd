@@ -1,5 +1,6 @@
 ﻿namespace Wayd.Web.Api.Models.AppIntegrations.Connections;
 
+/// <summary>Creates an Azure DevOps connection; send it with the type discriminator <c>azure-devops</c>.</summary>
 public sealed record CreateAzureDevOpsConnectionRequest : CreateConnectionRequest
 {
     /// <summary>

@@ -6,7 +6,6 @@ import { rangeErrorsOn } from '../utils/problem-details'
 import { SubmitStepError } from './submit-step-error'
 import useModalForm from './use-modal-form'
 
-// Mock dependencies
 const mockMessageSuccess = vi.fn()
 const mockMessageError = vi.fn()
 vi.mock('../components/contexts/messaging', () => ({

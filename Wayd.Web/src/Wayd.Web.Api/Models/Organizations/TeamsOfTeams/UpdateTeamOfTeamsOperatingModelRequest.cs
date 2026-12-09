@@ -2,6 +2,7 @@ using Wayd.Organization.Application.TeamsOfTeams.Commands;
 
 namespace Wayd.Web.Api.Models.Organizations.TeamsOfTeams;
 
+/// <summary>Corrects the time zone of one of a team of teams' operating models for every date it covers, without changing its dates.</summary>
 public sealed record UpdateTeamOfTeamsOperatingModelRequest
 {
     /// <summary>

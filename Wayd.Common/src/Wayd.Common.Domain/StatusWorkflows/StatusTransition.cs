@@ -14,8 +14,8 @@ namespace Wayd.Common.Domain.StatusWorkflows;
 /// <see cref="WorkflowTransition"/>, a move the workflow allows.
 /// <para>
 /// The history of a record lives here rather than being reconstructed from the workflow, because a
-/// workflow only ever describes its <em>current</em> shape: a status can be renamed while active, and
-/// once the remap engine exists it can be deleted outright. Both names and ids are frozen at write
+/// workflow only ever describes its <em>current</em> shape: a status can be renamed while active, or
+/// removed. Both names and ids are frozen at write
 /// time, so a later rename cannot rewrite what a past row reads as — the same reason
 /// <c>Deployment.EnvironmentCategory</c> is frozen.
 /// </para>
@@ -87,9 +87,8 @@ public sealed class StatusTransition : BaseEntity
     /// The workflow that governed this change.
     /// </summary>
     /// <remarks>
-    /// Recorded rather than inferred through <see cref="ToStatusId"/>: a status can be deleted once the
-    /// remap engine exists, and a record can be moved to a different workflow, either of which would
-    /// break the inference.
+    /// Recorded rather than inferred through <see cref="ToStatusId"/>: a status can be removed, and a record
+    /// can be moved to a different workflow, either of which would break the inference.
     /// </remarks>
     public Guid WorkflowId { get; private init; }
 

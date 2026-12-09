@@ -104,9 +104,8 @@ const InitResultCallout = ({
 }
 
 /**
- * Renders the admin-configured exclusion rules. Each rule shows the org type, the cached display
- * name (or the WID if no label is on file), and a hint about what it filters out at sync time.
- * Null when no rules are configured — keeps the detail page quiet for the default case.
+ * The admin-configured worker exclusions: each rule's org type, its cached display name when one is
+ * on file, and its org reference. Renders nothing when no rules are configured.
  */
 const ExclusionsPanel = ({
   connection,
@@ -152,9 +151,8 @@ const ExclusionsPanel = ({
 }
 
 /**
- * Renders the catalog of Organization_Type_IDs discovered by the most recent init probe. Helps
- * admins pick a non-default value for "Department Source" — they can see which types actually
- * have data (the Count) and what each is labeled in their tenant (DisplayName).
+ * The Organization_Type_IDs the most recent init probe discovered, with how many orgs each has and
+ * its label in the tenant, so an admin can pick a Department Source that actually has data.
  */
 const DiscoveredOrgTypesPanel = ({
   connection,
@@ -197,10 +195,8 @@ const Details = ({ connection }: { connection: ConnectionDetailsDto }) => {
           first thing the admin sees. */}
       <InitResultCallout connection={connection} />
 
-      {/* Top metadata (Connector / Category / IsActive / IsValid / Description). We omit
-          configFields here so GenericConnectionDetails doesn't emit its own Configuration
-          section — we own that block below so the exclusion + discovered-types panels can sit
-          inside the same heading as the field list. */}
+      {/* No configFields, so GenericConnectionDetails renders no Configuration section: the one
+          below holds the exclusion and discovered-types panels under the same heading. */}
       <GenericConnectionDetails connection={connection} />
 
       <Row>
@@ -241,9 +237,8 @@ const Details = ({ connection }: { connection: ConnectionDetailsDto }) => {
             </Item>
           </Descriptions>
 
-          {/* Configuration-section panels: same visual block as the field list above, separated
-              from each other by their own headings. Exclusions first because they're the
-              actionable filter the admin set up; discovered types is a reference list. */}
+          {/* Exclusions first: they are the filter the admin set up; discovered types is a
+              reference list. */}
           <ExclusionsPanel connection={connection} />
           <DiscoveredOrgTypesPanel connection={connection} />
         </Col>
@@ -252,9 +247,8 @@ const Details = ({ connection }: { connection: ConnectionDetailsDto }) => {
   )
 }
 
-// Adds a "Test Connection" entry to the page shell's Actions dropdown. We model it as a plain
-// menu item (text label + onClick) rather than embedding a <Button> in the label — the shell
-// renders the menu with antd's Menu, which would otherwise show a button-inside-a-menu-row.
+// Adds a "Test Connection" entry to the page shell's Actions dropdown. Keep it a plain menu item
+// (label + onClick): a <Button> in the label renders as a button inside antd's menu row.
 const ExtraActions = ({
   ctx,
   setItems,
@@ -299,8 +293,7 @@ const ExtraActions = ({
     ]
   }, [ctx, initConnection, messageApi])
 
-  // setItems updates state on the parent page; React forbids calling it during render of a
-  // child, so we defer to an effect.
+  // setItems updates the parent page's state, which React forbids during a child's render.
   useEffect(() => {
     setItems(items)
   }, [items, setItems])

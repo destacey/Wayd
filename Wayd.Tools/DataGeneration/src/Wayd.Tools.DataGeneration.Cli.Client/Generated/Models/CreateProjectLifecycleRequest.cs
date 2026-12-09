@@ -7,10 +7,11 @@ using System.IO;
 using System;
 namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 {
+    /// <summary>
+    /// Creates a project lifecycle, a reusable template of ordered stages, in the Proposed state; it must be activated before projects can use it.
+    /// </summary>
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
-    #pragma warning disable CS1591
     public partial class CreateProjectLifecycleRequest : IParsable
-    #pragma warning restore CS1591
     {
         /// <summary>The description of the project lifecycle.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER

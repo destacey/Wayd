@@ -3,6 +3,10 @@ using Wayd.AppIntegration.Domain.Models.Workday;
 
 namespace Wayd.AppIntegration.Application.Connections.Dtos.Workday;
 
+/// <summary>
+/// A Workday connection with its configuration, returned by the get-connection operation with the <c>$type</c>
+/// discriminator <c>workday</c>.
+/// </summary>
 public sealed record WorkdayConnectionDetailsDto : ConnectionDetailsDto, IMapFrom<WorkdayConnection>
 {
     /// <summary>

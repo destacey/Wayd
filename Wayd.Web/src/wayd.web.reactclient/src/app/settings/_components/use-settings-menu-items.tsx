@@ -26,13 +26,11 @@ interface SettingsMenuOptions {
 }
 
 /**
- * Groups ordered most- to least-visited.
- *
- * The previous nine spent four headings on a single link each, so more than
- * half the rail's height was headings rather than destinations. Scoring Models
- * joins PPM (a scoring model exists to rank projects and is set per portfolio)
- * and Connections joins System (platform infrastructure, like feature flags
- * and the job queue).
+ * Groups ordered most- to least-visited. Do not give a single link its own
+ * group: headings would then take more of the rail than destinations. Scoring
+ * Models sits in PPM (a scoring model ranks projects and is set per portfolio)
+ * and Connections in System (platform infrastructure, like feature flags and
+ * the job queue).
  *
  * A group is a `restrictedMenuSection`, so it disappears entirely when the
  * viewer can see none of its children — a heading over nothing is worse than
@@ -273,11 +271,9 @@ const buildSettingsMenuItems = (
 /**
  * Turns each top-level entry into a non-collapsible group heading.
  *
- * The shared transform builds submenus, which is right for the app sider —
- * that nav is deep and collapsing keeps it short. Settings is fifteen items,
- * so always-open costs about twenty rows (a laptop viewport holds it) and
- * saves a click on every move between groups, which is the common case here.
- * The filter box covers the rare long-list moment that collapsing was for.
+ * The shared transform builds submenus, which suit the deep app sider. Settings
+ * is shallow enough that always-open saves a click on every move between
+ * groups, the common case here; the filter box covers a long list.
  */
 const asGroups = (items: ItemType<MenuItemType>[]): ItemType<MenuItemType>[] =>
   items.map((item) =>
@@ -316,8 +312,8 @@ export const firstSettingsRoute = (
  * An item's display text.
  *
  * A group's label is the plain string; a leaf's is a `<Link>` wrapping it, so
- * the text has to be read through the element. Reading only strings silently
- * matched nothing but group names.
+ * the text has to be read through the element; reading only strings would
+ * match nothing but group names.
  */
 export const labelText = (item: ItemType<MenuItemType>): string => {
   const label = (item as { label?: unknown }).label

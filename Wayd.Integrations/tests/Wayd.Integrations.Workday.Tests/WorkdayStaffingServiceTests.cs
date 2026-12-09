@@ -494,9 +494,7 @@ public class WorkdayStaffingServiceTests
     [Fact]
     public async Task GetEmployees_orgExclusions_rulesThatDontFireAreOmittedFromCounts()
     {
-        // A rule that doesn't match any worker should NOT show up in ExclusionCounts — the sync log
-        // only narrates what actually happened. Admin can still verify their rules are present by
-        // looking at the connection config; we don't need to clutter run history with dead rules.
+        // A rule that matches no worker is left out of ExclusionCounts, so the sync log shows only rules that fired.
         var (service, handler) = BuildService();
         handler.EnqueueXml(File.ReadAllText("Fixtures/get-workers-healthy-page1.xml"));
 

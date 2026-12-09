@@ -49,6 +49,7 @@ internal static class ConfigureServices
 
         services.AddHangfire((provider, hangfireConfig) => hangfireConfig
             .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+            .UseTypeResolver(JobTypeResolver.Resolve)
             .UseActivator(provider.GetRequiredService<JobActivator>())
             .UseStorage(provider.GetRequiredService<JobStorage>())
             .UseConsole());
@@ -61,8 +62,6 @@ internal static class ConfigureServices
         {
             DbProviderKeys.SqlServer =>
                 new SqlServerStorage(connectionString, config.GetSection("HangfireSettings:Storage:Options").Get<SqlServerStorageOptions>() ?? new SqlServerStorageOptions()),
-            //DbProviderKeys.Npgsql =>
-            //    new PostgreSqlStorage(connectionString, config.GetSection("HangfireSettings:Storage:Options").Get<PostgreSqlStorageOptions>()),
             _ => throw new Exception($"Hangfire Storage Provider {dbProvider} is not supported.")
         };
 }

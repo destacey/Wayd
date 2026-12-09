@@ -18,8 +18,8 @@ public sealed record ManifestEntryRequest
     /// component version that was never cut as a version of its own.
     /// </summary>
     /// <remarks>
-    /// Named as the manifest entry's own <c>VersionId</c> and the column behind it are: JSON binds by name,
-    /// so a property named anything else is left null and the manifest records no version.
+    /// Keep the name <c>VersionId</c>, matching <c>ManifestEntry</c>: a renamed property binds null and the
+    /// manifest records no version.
     /// </remarks>
     public Guid? VersionId { get; set; }
 

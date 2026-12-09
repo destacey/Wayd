@@ -51,12 +51,10 @@ public static class ConfigureServices
 
         builder.Services.ConfigureHttpClientDefaults(http =>
         {
-            // Turn on resilience by default. The standard handler's default per-attempt timeout
-            // is 30s, which is too tight for our integration calls — many pull large datasets
-            // (Workday Get_Workers, ADO work-item batches) and routinely run past 30s, surfacing
-            // as "The operation didn't complete within the allowed timeout of '00:00:30'". Bump
-            // the per-attempt budget to 90s. Validation requires TotalRequestTimeout >= attempt
-            // timeout and CircuitBreaker.SamplingDuration >= 2x attempt timeout, so raise those too.
+            // The standard handler's 30s per-attempt timeout is too tight for integration calls that pull
+            // large datasets (Workday Get_Workers, ADO work-item batches). Validation requires
+            // TotalRequestTimeout >= the attempt timeout and CircuitBreaker.SamplingDuration >= twice it,
+            // so those rise with it.
             http.AddStandardResilienceHandler(options =>
             {
                 options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(90);
@@ -64,15 +62,8 @@ public static class ConfigureServices
                 options.CircuitBreaker.SamplingDuration = TimeSpan.FromMinutes(3);
             });
 
-            // Turn on service discovery by default
             http.AddServiceDiscovery();
         });
-
-        // Uncomment the following to restrict the allowed schemes for service discovery.
-        // builder.Services.Configure<ServiceDiscoveryOptions>(options =>
-        // {
-        //     options.AllowedSchemes = ["https"];
-        // });
 
         return builder;
     }
@@ -98,9 +89,9 @@ public static class ConfigureServices
         PpmWorkflowOwners.Register();
         WorkWorkflowOwners.Register();
 
-        // Registered by hand rather than by the marker scan: that scan binds one implementation per
-        // interface, so migrators sharing IStatusRecordMigrator would collapse to whichever was
-        // scanned last, and a reassignment would silently skip every other owner type. Resolved as a
+        // Registered by hand rather than by the marker scan: that scan binds each class to its first
+        // interface only, so a migrator would be registered as IStatusRecordMigrator or IStatusRecordCounter,
+        // never both, and a reassignment or count would silently skip an owner type. Resolved as a
         // collection and selected by OwnerType. StatusRecordMigratorRegistrationTests pins this.
         services.AddScoped<IStatusRecordMigrator, ProductStatusRecordMigrator>();
         services.AddScoped<IStatusRecordMigrator, VersionStatusRecordMigrator>();
@@ -193,7 +184,7 @@ public static class ConfigureServices
     private static TBuilder AddDefaultHealthChecks<TBuilder>(this TBuilder builder) where TBuilder : IHostApplicationBuilder
     {
         builder.Services.AddHealthChecks()
-            // Add a default liveness check to ensure app is responsive
+            // Liveness: answers whenever the process is responsive.
             .AddCheck("self", () => HealthCheckResult.Healthy(), ["live"])
             // Readiness only, so deliberately not tagged "live": a database outage should take the API out
             // of rotation, not have it restarted into the same outage.
@@ -204,7 +195,6 @@ public static class ConfigureServices
 
     public static async Task InitializeDatabases(this IServiceProvider services, CancellationToken cancellationToken = default)
     {
-        // Create a new scope to retrieve scoped services
         using var scope = services.CreateScope();
 
         await scope.ServiceProvider.GetRequiredService<IDatabaseInitializer>()
@@ -226,16 +216,15 @@ public static class ConfigureServices
         builder
             .UseStaticFiles()
             .UseSecurityHeaders(config)
-            //.UseStatusCodePages()
             .UseExceptionMiddleware()
-            //.UseHttpsRedirection() // TODO: we don't currently need this because we are using docker.  Add a config setting to enable this when needed.
+            // TODO: add a config setting that enables UseHttpsRedirection for hosts not behind a TLS-terminating proxy.
             .UseRouting()
             .UseCorsPolicy()
             .UseAuthentication()
             .UseAuthorization()
             .UseRateLimiting()
             .UseUserActivityTracking()
-            .UseRequestLogging(config); // TODO: we currently don't log 403 logs because it is lower in the middleware pipeline. It should be above UseRouting, but then we don't get user information.
+            .UseRequestLogging(config); // TODO: log 403s, which authorization ends before this runs; above UseRouting it would lose the user.
 
 
 

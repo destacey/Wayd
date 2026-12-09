@@ -5,7 +5,7 @@ using Wayd.Common.Domain.Identity;
 namespace Wayd.Common.Application.Identity.PersonalAccessTokens.Commands;
 
 /// <summary>
-/// Command to create a new personal access token.
+/// Creates a personal access token for the current user. A user may hold at most ten active tokens.
 /// </summary>
 /// <param name="Name">The user-friendly name for the token, unique among the user's active tokens.</param>
 /// <param name="ExpiresAt">When the token stops working.</param>
@@ -87,7 +87,6 @@ public sealed class CreatePersonalAccessTokenCommandHandler(
         var userId = _currentUser.GetUserId();
         var now = _dateTimeProvider.Now;
 
-        // verify user hasn't exceeded token limit
         var activeTokenCount = await _dbContext.PersonalAccessTokens
             .CountAsync(t => t.UserId == userId && t.RevokedAt == null && t.ExpiresAt > now, cancellationToken);
         if (activeTokenCount >= 10)
@@ -95,7 +94,6 @@ public sealed class CreatePersonalAccessTokenCommandHandler(
             return Result.Failure<CreatePersonalAccessTokenResult>($"You have reached the maximum of 10 active tokens. Please revoke an existing token before creating a new one.");
         }
 
-        // Generate the token
         var plaintextToken = _tokenHashingService.GenerateToken();
         var (tokenIdentifier, tokenHash) = _tokenHashingService.HashToken(plaintextToken);
 
@@ -124,7 +122,7 @@ public sealed class CreatePersonalAccessTokenCommandHandler(
             "Personal access token created. UserId: {UserId}, TokenId: {TokenId}, TokenName: {TokenName}, ExpiresAt: {ExpiresAt}, Scope: {Scope}",
             userId, token.Id, token.Name, token.ExpiresAt, token.Scope);
 
-        // Return the result with the plaintext token (ONLY time it's visible!)
+        // The only time the plaintext token leaves the server; only its hash is stored.
         return Result.Success(new CreatePersonalAccessTokenResult(token.Id, token.Name, plaintextToken, token.ExpiresAt, token.Scope));
     }
 }

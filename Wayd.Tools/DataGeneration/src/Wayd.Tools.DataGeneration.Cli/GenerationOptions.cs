@@ -311,8 +311,8 @@ public static class GenerationOptions
             },
             Ppm = new PpmRecipe
             {
-                // --skip-ppm predates recipes and stays as a shorthand. It can only ever turn the area off, so
-                // not passing it says nothing rather than switching the area back on over a recipe.
+                // A --skip-x flag can only turn its area off, so not passing it says nothing rather than
+                // switching the area back on over a recipe.
                 Enabled = parse.GetValue(SkipPpm) ? false : null,
                 FunctionPortfolios = FlagOr(parse, FunctionPortfolios),
                 ConcurrentProjectsPerArt = FlagOr(parse, ConcurrentProjectsPerArt),
@@ -322,8 +322,6 @@ public static class GenerationOptions
             },
             Users = new UsersRecipe
             {
-                // Reads like --skip-ppm and for the same reason: it can only turn the area off, so not
-                // passing it says nothing rather than switching it back on over a recipe.
                 Enabled = parse.GetValue(SkipUsers) ? false : null,
                 Password = parse.GetValue(UserPassword),
             },

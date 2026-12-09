@@ -38,13 +38,12 @@ public sealed class ProjectTask : BaseAuditableEntity, IHasIdAndKey<ProjectTaskK
         decimal? estimatedEffortHours,
         Dictionary<TaskRole, HashSet<Guid>>? roles)
     {
-        // Validation
         if (type == ProjectTaskType.Milestone && plannedDate is null)
         {
             throw new InvalidOperationException("Milestones must have a planned date.");
         }
 
-        // No need to validate date range - FlexibleDateRange constructor handles it
+        // The date range needs no check here: FlexibleDateRange validates itself.
 
         ProjectId = projectId;
         Key = key;
@@ -161,19 +160,16 @@ public sealed class ProjectTask : BaseAuditableEntity, IHasIdAndKey<ProjectTaskK
     /// </summary>
     public IReadOnlyCollection<RoleAssignment<TaskRole>> Roles => _roles;
 
-    // Date properties for regular tasks
     /// <summary>
     /// The planned date range for the task. Only applicable for tasks (not milestones).
     /// </summary>
     public FlexibleDateRange? PlannedDateRange { get; private set; }
 
-    // Date properties for milestones
     /// <summary>
     /// The planned date for a milestone. Only applicable for milestones (not tasks).
     /// </summary>
     public LocalDate? PlannedDate { get; private set; }
 
-    // Effort tracking
     /// <summary>
     /// The estimated effort in hours.
     /// </summary>
@@ -331,7 +327,6 @@ public sealed class ProjectTask : BaseAuditableEntity, IHasIdAndKey<ProjectTaskK
     /// </summary>
     internal Result ChangeParent(Guid? newParentId, int order)
     {
-        // Validation: prevent circular references
         if (newParentId.HasValue && newParentId == Id)
         {
             return Result.Failure("A task cannot be its own parent.");
@@ -363,13 +358,12 @@ public sealed class ProjectTask : BaseAuditableEntity, IHasIdAndKey<ProjectTaskK
             return Result.Failure("Dependencies can only be created between tasks in the same project.");
         }
 
-        // Check for existing active dependency
         if (_successors.Any(d => d.SuccessorId == successor.Id && d.IsActive))
         {
             return Result.Failure("An active dependency already exists with this task.");
         }
 
-        // TODO: Check for circular dependencies in dependency graph
+        // TODO: reject a dependency that closes a cycle in the dependency graph.
 
         var dependency = ProjectTaskDependency.Create(Id, successor.Id, DependencyType.FinishToStart);
         _successors.Add(dependency);
@@ -687,7 +681,7 @@ public sealed class ProjectTask : BaseAuditableEntity, IHasIdAndKey<ProjectTaskK
     }
 
     /// <summary>
-    /// Gets this task and all its descendants.
+    /// Returns the ids of this task and all its descendants.
     /// </summary>
     internal List<Guid> GetSelfAndDescendants()
     {
@@ -712,6 +706,15 @@ public sealed class ProjectTask : BaseAuditableEntity, IHasIdAndKey<ProjectTaskK
     #endregion
 
     /// <summary>
+    /// Changes the project stage assignment for this task.
+    /// </summary>
+    internal Result ChangeStage(Guid projectStageId)
+    {
+        ProjectStageId = projectStageId;
+        return Result.Success();
+    }
+
+    /// <summary>
     /// Creates a new instance of a project task with the specified properties.
     /// </summary>
     /// <remarks>If progress is null, the task is initialized as not started. The method does not validate the
@@ -726,20 +729,12 @@ public sealed class ProjectTask : BaseAuditableEntity, IHasIdAndKey<ProjectTaskK
     /// <param name="progress">The progress of the task, or null to indicate not started.</param>
     /// <param name="order">The order or position of the task within its parent or list. Must be zero or greater.</param>
     /// <param name="parentId">The unique identifier of the parent task if this is a subtask; otherwise, null.</param>
+    /// <param name="projectStageId">The project stage the task belongs to.</param>
     /// <param name="plannedDateRange">The planned date range for the task, or null if not specified.</param>
     /// <param name="plannedDate">The planned date for the task, or null if not specified.</param>
     /// <param name="estimatedEffortHours">The estimated effort required to complete the task, in hours, or null if not specified.</param>
     /// <param name="roles">A mapping of task roles to sets of user identifiers assigned to each role, or null if no roles are assigned.</param>
     /// <returns>A new ProjectTask instance initialized with the specified values.</returns>
-    /// <summary>
-    /// Changes the project stage assignment for this task.
-    /// </summary>
-    internal Result ChangeStage(Guid projectStageId)
-    {
-        ProjectStageId = projectStageId;
-        return Result.Success();
-    }
-
     internal static ProjectTask Create(
         Guid projectId,
         ProjectTaskKey key,

@@ -24,7 +24,10 @@ public sealed partial class ImportProjectRequest
     /// </summary>
     public string? ImportId { get; set; }
 
+    /// <summary>The project's name. Required; at most 128 characters.</summary>
     public string Name { get; set; } = default!;
+
+    /// <summary>A concise summary of what the project delivers. Required; at most 4096 characters.</summary>
     public string Description { get; set; } = default!;
 
     /// <summary>2–20 uppercase letters and numbers, unique across projects. Tasks, stages and strategic initiatives name the project by it.</summary>
@@ -46,10 +49,13 @@ public sealed partial class ImportProjectRequest
     /// <summary>The lifecycle to assign. Required for approved projects, and by any project with tasks.</summary>
     public Guid? ProjectLifecycleId { get; set; }
 
+    /// <summary>Why the project should be funded: the problem or opportunity and the strategic rationale; at most 4096 characters.</summary>
     public string? BusinessCase { get; set; }
+
+    /// <summary>The measurable outcomes expected when the project is delivered; at most 4096 characters.</summary>
     public string? ExpectedBenefits { get; set; }
 
-    /// <summary>The timeline the project plans to run over.</summary>
+    /// <summary>The first day the project plans to run.</summary>
     public DateOnly? Start { get; set; }
 
     /// <summary>On or after Start. Start and End are both empty or both set.</summary>
@@ -114,8 +120,7 @@ public sealed partial class ImportProjectRequest
             ExpectedBenefits,
             Start?.ToLocalDate(),
             End?.ToLocalDate(),
-            // Required by the validator that runs before this mapping, so the row cannot reach here
-            // without one.
+            // Required by the validator that runs before this mapping.
             CreatedOn!.Value.ToLocalDate(),
             ActivatedOn?.ToLocalDate(),
             ClosedOn?.ToLocalDate(),

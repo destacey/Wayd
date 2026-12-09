@@ -33,7 +33,6 @@ public sealed class ManageStrategicInitiativeProjectsCommandHandler(IProjectPort
             return Result.Failure("Strategic Initiative not found.");
         }
 
-        // validate projects exist
         var projectIds = request.ProjectIds.ToList();
 
         var existingProjectCount = await _ppmDbContext.Projects

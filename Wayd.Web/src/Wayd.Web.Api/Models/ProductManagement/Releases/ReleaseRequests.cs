@@ -169,6 +169,7 @@ public sealed class SetReleaseContentsRequestValidator : CustomValidator<SetRele
 /// </summary>
 public sealed record MoveReleaseTargetDateRequest
 {
+    /// <summary>The new date the release is expected to be announced, as a calendar date (yyyy-MM-dd). Omitting it records that the release is no longer targeted. Refused on a released or withdrawn release.</summary>
     public LocalDate? TargetDate { get; set; }
 }
 
@@ -181,7 +182,10 @@ public sealed record MoveReleaseTargetDateRequest
 /// </remarks>
 public sealed record CorrectReleaseDatesRequest
 {
+    /// <summary>The corrected target date, as a calendar date (yyyy-MM-dd). Omitting it clears the target date.</summary>
     public LocalDate? TargetDate { get; set; }
+
+    /// <summary>The corrected day the release was announced, as a calendar date (yyyy-MM-dd). Can be added or changed but not cleared once set; revert the release instead.</summary>
     public LocalDate? ReleasedDate { get; set; }
 }
 
@@ -190,6 +194,7 @@ public sealed record CorrectReleaseDatesRequest
 /// </summary>
 public sealed record MarkReleaseReleasedRequest
 {
+    /// <summary>The day the release was announced to customers, as a calendar date (yyyy-MM-dd). Often later than the day its contents shipped.</summary>
     public LocalDate ReleasedDate { get; set; }
 }
 

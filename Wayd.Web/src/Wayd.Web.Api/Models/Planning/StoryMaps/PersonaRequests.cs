@@ -3,10 +3,18 @@ using Wayd.Planning.Application.StoryMaps.Dtos;
 
 namespace Wayd.Web.Api.Models.Planning.StoryMaps;
 
+/// <summary>
+/// A new persona on a story map: a kind of user that goals, steps and tasks can be tagged with.
+/// </summary>
 public class AddPersonaRequest
 {
+    /// <summary>The persona's name; required, at most 128 characters.</summary>
     public string Name { get; set; } = default!;
+
+    /// <summary>Optional description of who the persona is, at most 256 characters.</summary>
     public string? Description { get; set; }
+
+    /// <summary>The color the persona's tags are drawn in, as a hex code such as #4096FF; required.</summary>
     public string Color { get; set; } = default!;
 
     public AddPersonaCommand ToCommand(Guid storyMapId) => new(storyMapId, Name, Description, Color);
@@ -24,10 +32,18 @@ public sealed class AddPersonaRequestValidator : CustomValidator<AddPersonaReque
     }
 }
 
+/// <summary>
+/// The full replacement name, description and color for a story map persona.
+/// </summary>
 public class UpdatePersonaRequest
 {
+    /// <summary>The persona's name; required, at most 128 characters.</summary>
     public string Name { get; set; } = default!;
+
+    /// <summary>Description of who the persona is, at most 256 characters; null or omitted clears it.</summary>
     public string? Description { get; set; }
+
+    /// <summary>The color the persona's tags are drawn in, as a hex code such as #4096FF; required.</summary>
     public string Color { get; set; } = default!;
 
     public UpdatePersonaCommand ToCommand(Guid storyMapId, Guid personaId) => new(storyMapId, personaId, Name, Description, Color);
@@ -45,8 +61,12 @@ public sealed class UpdatePersonaRequestValidator : CustomValidator<UpdatePerson
     }
 }
 
+/// <summary>
+/// The new position of a persona in the story map's persona list.
+/// </summary>
 public class ReorderPersonaRequest
 {
+    /// <summary>The persona's 0-based position in the map's persona list; a value past the end places it last.</summary>
     public int NewOrder { get; set; }
 
     public ReorderPersonaCommand ToCommand(Guid storyMapId, Guid personaId) => new(storyMapId, personaId, NewOrder);
@@ -61,11 +81,15 @@ public sealed class ReorderPersonaRequestValidator : CustomValidator<ReorderPers
     }
 }
 
+/// <summary>
+/// The complete set of personas tagged on a story map goal; it replaces the current set.
+/// </summary>
 public class SetGoalPersonasRequest
 {
     /// <summary>
-    /// Every persona tagged on the goal. A list rather than a read-only one so a JSON Patch can append to it.
+    /// Every persona tagged on the goal, replacing the current set.
     /// </summary>
+    /// <remarks>A mutable list so a JSON Patch can append to it.</remarks>
     public List<Guid> PersonaIds { get; set; } = [];
 
     public SetGoalPersonasCommand ToCommand(Guid storyMapId, Guid goalId) => new(storyMapId, goalId, PersonaIds);
@@ -90,11 +114,15 @@ public sealed class SetGoalPersonasRequestValidator : CustomValidator<SetGoalPer
     }
 }
 
+/// <summary>
+/// The complete set of personas tagged on a story map step; it replaces the current set.
+/// </summary>
 public class SetStepPersonasRequest
 {
     /// <summary>
-    /// Every persona tagged on the step. A list rather than a read-only one so a JSON Patch can append to it.
+    /// Every persona tagged on the step, replacing the current set.
     /// </summary>
+    /// <remarks>A mutable list so a JSON Patch can append to it.</remarks>
     public List<Guid> PersonaIds { get; set; } = [];
 
     public SetStepPersonasCommand ToCommand(Guid storyMapId, Guid stepId) => new(storyMapId, stepId, PersonaIds);

@@ -130,8 +130,8 @@ describe('PpmFilterBar status buttons', () => {
     renderBar([])
 
     // Assert — every button keeps the outlined variant, lit or not, so they all
-    // draw the same border box. A variant that drops the border left that button
-    // reading a ring smaller than the rest.
+    // draw the same border box. A variant that drops the border would leave that
+    // button a ring smaller than the rest.
     for (const label of ['Proposed', 'Active', 'Completed']) {
       expect(getButton(label).className).toContain('variant-outlined')
     }
@@ -151,8 +151,8 @@ describe('PpmFilterBar status buttons', () => {
 
   it('colors only the lit buttons, leaving every unlit one a plain outline', () => {
     // Arrange / Act — Proposed is lit. Carrying the status color through both
-    // states told them apart only by how vivid each was, which a grey status has
-    // no way to show, so the row reads as "the colored ones are on" instead.
+    // states would tell them apart only by how vivid each is, which a grey status
+    // cannot show, so the row would read as "the colored ones are on".
     renderBar([Proposed])
 
     // Assert
@@ -174,7 +174,7 @@ describe('PpmFilterBar status buttons', () => {
 
   it('does not dash a lit state, which has no color to be found either way', () => {
     // Arrange / Act — roadmaps and strategic themes filter on states. Keying the
-    // dash on "no color was found" rather than on selection marked their lit
+    // dash on "no color was found" rather than on selection would mark their lit
     // buttons as off.
     renderBar([StrategicThemeState.Active], STATE_OPTIONS)
 

@@ -4,7 +4,7 @@ using Wayd.Common.Domain.Kpis;
 namespace Wayd.Common.Application.Kpis.Commands;
 
 /// <summary>
-/// Computes a metric-sourced KPI's history: one value per snapshot day from <paramref name="From"/> to the latest due,
+/// Computes a metric-sourced KPI's history: one value per snapshot day from <c>from</c> to the latest due,
 /// skipping days already measured and days the metric has no value for.
 /// </summary>
 /// <param name="SubjectType">The record's registered subject type.</param>

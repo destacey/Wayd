@@ -2,6 +2,7 @@
 
 namespace Wayd.AppIntegration.Application.Connections.Dtos.AzureDevOps;
 
+/// <summary>An Azure DevOps team in one of a connection's projects, and the Wayd team it is mapped to.</summary>
 public sealed record AzureDevOpsWorkspaceTeamDto : IMapFrom<AzureDevOpsBoardsWorkspaceTeam>
 {
     /// <summary>

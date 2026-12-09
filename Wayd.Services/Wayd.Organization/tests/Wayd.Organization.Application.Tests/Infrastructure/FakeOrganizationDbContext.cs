@@ -12,12 +12,11 @@ using Wayd.Tests.Shared.Infrastructure;
 namespace Wayd.Organization.Application.Tests.Infrastructure;
 
 /// <summary>
-/// A test double for IOrganizationDbContext that provides in-memory collections for all DbSets.
-/// This eliminates the need for complex Moq setups in tests and is reusable across all Organization domain tests.
+/// An in-memory <see cref="IOrganizationDbContext"/> for handler unit tests: each DbSet reads a list the test
+/// fills through the Add methods. <c>Include</c> is a no-op here, so a missing one goes unnoticed.
 /// </summary>
 public class FakeOrganizationDbContext : IOrganizationDbContext, IDisposable
 {
-    // Organization domain entities
     private readonly List<BaseTeam> _baseTeams = [];
     private readonly List<Team> _teams = [];
     private readonly List<TeamOfTeams> _teamOfTeams = [];
@@ -27,7 +26,6 @@ public class FakeOrganizationDbContext : IOrganizationDbContext, IDisposable
     private readonly List<HolidayCalendar> _holidayCalendars = [];
     private readonly List<EmployeeCapacity> _employeeCapacities = [];
 
-    // Common domain entities
     private readonly List<Employee> _employees = [];
     private readonly List<ExternalEmployeeBlacklistItem> _externalEmployeeBlacklistItems = [];
     private readonly List<ExternalIdentityMapping> _externalIdentityMappings = [];
@@ -36,7 +34,6 @@ public class FakeOrganizationDbContext : IOrganizationDbContext, IDisposable
     private readonly List<User> _waydUsers = [];
     private readonly List<ScoringModel> _scoringModels = [];
 
-    // DbSet properties
     public DbSet<BaseTeam> BaseTeams => _baseTeams.AsDbSet();
     public DbSet<Team> Teams => _teams.AsDbSet();
     public DbSet<TeamOfTeams> TeamOfTeams => _teamOfTeams.AsDbSet();
@@ -55,14 +52,13 @@ public class FakeOrganizationDbContext : IOrganizationDbContext, IDisposable
     public DbSet<User> WaydUsers => _waydUsers.AsDbSet();
     public DbSet<ScoringModel> ScoringModels => _scoringModels.AsDbSet();
 
-    // ChangeTracker - we can't create a real one, so we return null and the handler uses defensive coding
+    // A ChangeTracker cannot be built without a real context; a handler that touches it needs an integration test.
     public ChangeTracker ChangeTracker => null!;
 
     public DatabaseFacade Database => throw new NotImplementedException("Database operations are not supported in FakeOrganizationDbContext. Use integration tests with a real DbContext for database-specific functionality.");
 
     /// <summary>
-    /// Gets the number of times SaveChangesAsync has been called.
-    /// Useful for asserting that the handler saved changes at the expected times.
+    /// How many times SaveChangesAsync has been called, for asserting when a handler saves.
     /// </summary>
     public int SaveChangesCallCount { get; private set; }
 
@@ -70,7 +66,7 @@ public class FakeOrganizationDbContext : IOrganizationDbContext, IDisposable
     {
         SaveChangesCallCount++;
 
-        // Return the total number of entities as a simple success indicator
+        // A stand-in count: no Organization handler reads the number saved.
         var count = _baseTeams.Count + _teams.Count + _teamOfTeams.Count + _teamOperatingModels.Count +
                     _teamMemberRoles.Count + _teamMembers.Count +
                     _employees.Count + _externalEmployeeBlacklistItems.Count + _externalIdentityMappings.Count + _personalAccessTokens.Count;
@@ -89,11 +85,9 @@ public class FakeOrganizationDbContext : IOrganizationDbContext, IDisposable
 
     #region Helper Methods for Test Setup
 
-    // BaseTeam
     public void AddBaseTeam(BaseTeam baseTeam) => _baseTeams.Add(baseTeam);
     public void AddBaseTeams(IEnumerable<BaseTeam> baseTeams) => _baseTeams.AddRange(baseTeams);
 
-    // Team
     public void AddTeam(Team team)
     {
         _teams.Add(team);
@@ -106,7 +100,6 @@ public class FakeOrganizationDbContext : IOrganizationDbContext, IDisposable
         _baseTeams.AddRange(teams);
     }
 
-    // TeamOfTeams
     public void AddTeamOfTeams(TeamOfTeams teamOfTeams)
     {
         _teamOfTeams.Add(teamOfTeams);
@@ -119,25 +112,19 @@ public class FakeOrganizationDbContext : IOrganizationDbContext, IDisposable
         _baseTeams.AddRange(teamOfTeams);
     }
 
-    // TeamOperatingModel
     public void AddTeamOperatingModel(TeamOperatingModel operatingModel) => _teamOperatingModels.Add(operatingModel);
 
-    // HolidayCalendar
     public void AddHolidayCalendar(HolidayCalendar calendar) => _holidayCalendars.Add(calendar);
 
-    // EmployeeCapacity
     public void AddEmployeeCapacity(EmployeeCapacity capacity) => _employeeCapacities.Add(capacity);
     public void AddTeamOperatingModels(IEnumerable<TeamOperatingModel> operatingModels) => _teamOperatingModels.AddRange(operatingModels);
 
-    // TeamMemberRole
     public void AddTeamMemberRole(TeamMemberRole role) => _teamMemberRoles.Add(role);
     public void AddTeamMemberRoles(IEnumerable<TeamMemberRole> roles) => _teamMemberRoles.AddRange(roles);
 
-    // TeamMember
     public void AddTeamMember(TeamMember member) => _teamMembers.Add(member);
     public void AddTeamMembers(IEnumerable<TeamMember> members) => _teamMembers.AddRange(members);
 
-    // Employee
     public void AddEmployee(Employee employee) => _employees.Add(employee);
     public void AddEmployees(IEnumerable<Employee> employees) => _employees.AddRange(employees);
 

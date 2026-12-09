@@ -199,7 +199,7 @@ public partial class EventCoverageTests
         ["AzureDevOpsBoardsConnection.SetSystemId(String)"] = "#956.",
         ["AzureDevOpsBoardsConnection.SyncWorkspaces(IEnumerable<AzureDevOpsBoardsWorkspace>, Instant)"] = "#956.",
         ["AzureDevOpsBoardsConnection.SyncProcesses(IEnumerable<AzureDevOpsBoardsWorkProcess>, Instant)"] = "#956.",
-        ["AzureDevOpsBoardsConnection.SyncTeams(List<IExternalTeam>, Instant)"] = "#956.",
+        ["AzureDevOpsBoardsConnection.SyncTeams(IReadOnlyCollection<AzureDevOpsBoardsWorkspaceTeam>, Instant)"] = "#956.",
         ["AzureDevOpsBoardsConnection.UpdateWorkProcessIntegrationState(IntegrationRegistration<Guid, Guid>, Instant)"] = "#956.",
         ["AzureDevOpsBoardsConnection.ClearWorkProcessIntegrationState(Guid, Instant)"] = "#956.",
         ["AzureDevOpsBoardsConnection.UpdateWorkspaceIntegrationState(IntegrationRegistration<Guid, Guid>, Instant)"] = "#956.",

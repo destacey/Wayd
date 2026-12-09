@@ -204,9 +204,8 @@ public class UsersController(IUserService userService, IDispatcher dispatcher) :
             : BadRequest(result.ToBadRequestObject(HttpContext));
     }
 
-    // Staging a tenant migration moved to the provider page as a bulk action; see
-    // OidcProvidersController. Cancelling a single user's pending migration stays here —
-    // there is no bulk-cancel equivalent.
+    // Tenant migrations are staged in bulk on OidcProvidersController; cancelling one user's pending
+    // migration lives here because there is no bulk cancel.
 
     [HttpDelete("{id}/stage-migration")]
     [MustHavePermission(ApplicationAction.Update, ApplicationResource.Users)]

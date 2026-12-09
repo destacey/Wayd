@@ -466,8 +466,8 @@ const TeamDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     }
   }
 
-  // Sprints is only meaningful for teams that have run Scrum; a deep link to it
-  // otherwise lands on Details rather than an empty section.
+  // Sprints and Sprint Metrics mean something only for a team that has run Scrum;
+  // a deep link to either otherwise lands on the default section, not an empty one.
   useEffect(() => {
     if (
       (activeTab === TeamTabs.Sprints ||
@@ -509,8 +509,8 @@ const TeamDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     return items
   })()
 
-  // Reports were closable tabs appended to the strip; in the rail they are a
-  // named group, addressable by URL like any other section.
+  // Reports are a named group in the rail, addressable by URL like any other
+  // section.
   const reports: RecordSection[] = [
     ...(hasEverBeenScrum === true
       ? [

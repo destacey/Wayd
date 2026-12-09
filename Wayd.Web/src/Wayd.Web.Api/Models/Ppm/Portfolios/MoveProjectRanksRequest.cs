@@ -2,6 +2,7 @@
 
 namespace Wayd.Web.Api.Models.Ppm.Portfolios;
 
+/// <summary>Moves an ordered batch of a portfolio's projects to a new place in its ranking, between the <c>afterProjectId</c> and <c>beforeProjectId</c> anchors.</summary>
 public sealed record MoveProjectRanksRequest
 {
     /// <summary>

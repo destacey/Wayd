@@ -1,9 +1,6 @@
-// timeline/core/depth.ts
-// Drill-through level helpers (pure). A "drill level" is a global expand depth:
-// groups at depth < level stay expanded; groups at depth >= level are collapsed
-// (their descendants fold onto their lane). Level 1 = only top-level groups
-// expanded; higher = drill deeper. This drives the toolbar -/+ controls while
-// the layout still consumes plain per-group `collapsed` flags.
+// Drill-through level helpers (pure). A "drill level" is a global depth that
+// decides which groups remain rows and which tree level draws as bars; it
+// drives the toolbar -/+ controls. Level 1 = no groups, a flat chart.
 
 import type { TimelineGroup, TimelineItem } from './types'
 
@@ -33,11 +30,10 @@ export function maxGroupDepth(groups: TimelineGroup[]): number {
 }
 
 /**
- * Resolve a drill `level` into exactly what renders, mirroring the legacy
- * roadmap timeline's filter. Item/group `treeLevel` is 1-based here (top tier
- * = 1), matching the legacy `treeLevel`. Rules at level L:
+ * Resolve a drill `level` into exactly what renders. Item/group `treeLevel` is
+ * 1-based (top tier = 1). Rules at level L:
  *
- *  - GROUPS: nodes (kind 'range') with `treeLevel < L` become group rows.
+ *  - GROUPS: groups with `treeLevel < L` become group rows.
  *  - BARS: range items with `treeLevel === L` render in the chart. A node that
  *    is a group (treeLevel < L) does NOT also render its own bar.
  *  - DECORATIONS (milestone/background): render whenever `treeLevel <= L`

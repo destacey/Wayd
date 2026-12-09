@@ -35,8 +35,7 @@ const StageProviderMigrationForm = ({
   const { data: authProviders, isLoading: providersLoading } =
     useGetAuthProvidersQuery()
 
-  // Public endpoint returns only enabled providers; filter to those that differ
-  // from the user's current provider. 'Wayd' is never in the OIDC list.
+  // auth/providers returns only enabled providers. 'Wayd' is never in the OIDC list.
   const eligibleProviders = (authProviders?.oidc ?? []).filter(
     (p) => p.name !== currentLoginProvider,
   )

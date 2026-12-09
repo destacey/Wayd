@@ -425,7 +425,7 @@ public sealed record ToolOutput(JsonObject Schema, bool IsWrapped)
 }
 
 /// <summary>A tool argument and where it is sent.</summary>
-/// <param name="Name">The argument name, as the operation names the parameter.</param>
+/// <param name="Name">The argument name: the operation's parameter name, camelCased for a query parameter.</param>
 /// <param name="Location">Where the argument goes in the request.</param>
 /// <param name="MediaType">The content type a <see cref="ArgumentLocation.Body"/> argument is sent as; null for any other.</param>
 public sealed record ToolArgument(string Name, ArgumentLocation Location, string? MediaType = null);

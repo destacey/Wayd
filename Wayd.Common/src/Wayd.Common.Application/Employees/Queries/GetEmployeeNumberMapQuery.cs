@@ -36,16 +36,12 @@ public sealed class GetEmployeeNumberMapQueryHandler : IQueryHandler<GetEmployee
 
 public sealed record EmployeeNumberMapDto : IMapFrom<Employee>
 {
-    /// <summary>Gets the identifier.</summary>
-    /// <value>The identifier.</value>
+    /// <summary>The employee's unique identifier.</summary>
     public Guid Id { get; set; }
 
-    /// <summary>Gets the employee number.</summary>
-    /// <value>The employee number.</value>
+    /// <summary>The employee's number, unique across employees.</summary>
     public required string EmployeeNumber { get; set; }
 
-    /// <summary>
-    /// Indicates whether the employee is active or not.  
-    /// </summary>
+    /// <summary>Whether the employee is active.</summary>
     public bool IsActive { get; set; }
 }

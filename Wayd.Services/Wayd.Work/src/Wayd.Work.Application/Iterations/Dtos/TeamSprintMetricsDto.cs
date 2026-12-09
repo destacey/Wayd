@@ -62,11 +62,13 @@ public sealed record TeamSprintMetricsDto
 /// <summary>A sprint counted in its team's sprint metrics, with its own values.</summary>
 public sealed record TeamSprintMetricsSprintDto
 {
+    /// <summary>The sprint's id.</summary>
     public Guid Id { get; init; }
 
     /// <summary>The sprint's key, an alternate to its id.</summary>
     public int Key { get; init; }
 
+    /// <summary>The sprint's name.</summary>
     public required string Name { get; init; }
 
     /// <summary>The first planned day of the sprint.</summary>
@@ -107,11 +109,13 @@ public sealed record TeamSprintMetricsSprintDto
 /// <summary>A completed sprint left out of its team's sprint metrics.</summary>
 public sealed record TeamSprintMetricsExcludedSprintDto
 {
+    /// <summary>The sprint's id.</summary>
     public Guid Id { get; init; }
 
     /// <summary>The sprint's key, an alternate to its id.</summary>
     public int Key { get; init; }
 
+    /// <summary>The sprint's name.</summary>
     public required string Name { get; init; }
 
     /// <summary>The first planned day of the sprint.</summary>

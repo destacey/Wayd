@@ -47,8 +47,8 @@ describe('RecordFactsRail resizing', () => {
     fireEvent.mouseMove(document, { clientX: window.innerWidth - 350 })
     fireEvent.mouseMove(document, { clientX: window.innerWidth - 400 })
 
-    // Assert — persisting per move re-rendered the whole record, which made
-    // the panel and the charts beside it flicker for seconds after a drag.
+    // Assert — persisting per move re-renders the whole record and makes the
+    // panel and the charts beside it flicker.
     expect(onWidthChange).not.toHaveBeenCalled()
 
     // Act

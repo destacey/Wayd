@@ -3,6 +3,7 @@ using Wayd.Common.Domain.StatusWorkflows.Enums;
 
 namespace Wayd.Web.Api.Models.Admin.StatusWorkflows;
 
+/// <summary>Adds a status to the end of a draft status workflow; system and synced workflows cannot be changed.</summary>
 public sealed record AddWorkflowStatusRequest
 {
     /// <summary>

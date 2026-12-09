@@ -226,7 +226,7 @@ export interface ColumnMenuTriggerProps<T extends RowData> {
  * ctrl/meta-click on the header.
  *
  * Opted out of compiler memoization for the same reason as `GridHeaderCell`:
- * v9 reuses the `header.column` object across state changes, so a compiled
+ * TanStack reuses the `header.column` object across state changes, so a compiled
  * cache keyed on its identity would freeze `getIsSorted()`/`getIsPinned()` at
  * their first-seen values and the menu's sort and pin checkmarks would never
  * track the real state.
@@ -397,7 +397,7 @@ function ChooserRow({
  * immediately — the modal stays open so multiple columns can be shown/hidden
  * in one visit; Done just closes it.
  *
- * Reads live column visibility off the table, which v9 re-creates on every
+ * Reads live column visibility off the table, which TanStack re-creates on every
  * state change — so compiler memoization stays correct.
  */
 export function ColumnChooserModal<T extends RowData>({

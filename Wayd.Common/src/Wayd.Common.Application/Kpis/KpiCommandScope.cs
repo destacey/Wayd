@@ -34,7 +34,7 @@ public sealed class KpiCommandScope(
     /// <summary>The caller's linked employee, when there is one.</summary>
     public Guid? EmployeeId => _currentUser.GetEmployeeId();
 
-    /// <summary>Now.</summary>
+    /// <summary>The current moment, which the command stamps its changes with.</summary>
     public Instant Now => _dateTimeProvider.Now;
 
     /// <summary>

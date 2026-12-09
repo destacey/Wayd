@@ -234,6 +234,5 @@ Provisioned SQL SKUs, longer Log Analytics retention, or `min_replicas >= 1` wil
 ## Related
 
 - [GitHub Actions workflow](../../.github/workflows/docker.yml) — build + deploy pipeline
-- [Migration guide](../../docs/contributing/migrating-from-moda.mdx) — dev onboarding after the Moda → Wayd rename
 - [Terraform CLI](https://developer.hashicorp.com/terraform/install)
 - [`azurerm` provider docs](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs)

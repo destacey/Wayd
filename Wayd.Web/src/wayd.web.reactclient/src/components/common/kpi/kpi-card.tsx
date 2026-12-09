@@ -22,8 +22,6 @@ import styles from './kpi-card.module.css'
 const { Text } = Typography
 const { Input: SkeletonInput } = Skeleton
 
-// ─── Interfaces ───────────────────────────────────────────────────────────────
-
 export interface KpiCardData {
   id: string
   key: number
@@ -55,9 +53,8 @@ export interface KpiCardProps {
   onPress?: (id: string) => void
 }
 
-// ─── CSS custom properties ────────────────────────────────────────────────────
-// Dynamic token-derived colors are set as CSS vars on the Card root.
-// Sub-components reference them via var(--kpi-*) in kpi-card.module.css.
+// Token-derived colors are set as CSS vars on the Card root; sub-components
+// read them as var(--kpi-*) in kpi-card.module.css.
 
 interface KpiCssVars extends CSSProperties {
   '--kpi-accent': string
@@ -74,8 +71,6 @@ interface KpiCssVars extends CSSProperties {
   '--kpi-fill-quaternary': string
   '--kpi-checkpoint-border': string
 }
-
-// ─── Color helpers ────────────────────────────────────────────────────────────
 
 function getHealthTokens(
   health: KpiHealth | undefined | null,
@@ -140,8 +135,6 @@ function formatValue(
   return `${prefix ?? ''}${value.toLocaleString()}${suffix ?? ''}`
 }
 
-// ─── Progress state ───────────────────────────────────────────────────────────
-
 type ProgressState =
   | { type: 'normal'; pct: number }
   | { type: 'slight'; pct: number }
@@ -156,8 +149,6 @@ function getProgressState(data: KpiCardData): ProgressState {
   if (data.progress >= -0.15) return { type: 'slight', pct: data.progress }
   return { type: 'severe', pct: data.progress }
 }
-
-// ─── Sub-components ───────────────────────────────────────────────────────────
 
 const DirectionBadge: FC<{ direction: KpiTargetDirection }> = ({
   direction,
@@ -344,8 +335,6 @@ const CheckpointStrip: FC<{
   )
 }
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
-
 function getTrendLabel(trend: KpiTrend): string {
   if (trend === KpiTrend.Improving) return 'Improving'
   if (trend === KpiTrend.Worsening) return 'Worsening'
@@ -358,8 +347,6 @@ const cardBodyStyles: CSSProperties = {
   flexDirection: 'column',
   height: '100%',
 }
-
-// ─── Main Component ───────────────────────────────────────────────────────────
 
 const KpiCard: FC<KpiCardProps> = ({
   data,
@@ -461,7 +448,6 @@ const KpiCard: FC<KpiCardProps> = ({
       <div className={styles.accentBar} />
 
       <Flex vertical gap={10} className={styles.body}>
-        {/* Header */}
         <Flex vertical gap={4}>
           <Flex justify="space-between" align="center" gap={6} wrap="nowrap">
             <Flex align="center" gap={6} wrap="nowrap">
@@ -475,7 +461,6 @@ const KpiCard: FC<KpiCardProps> = ({
           </span>
         </Flex>
 
-        {/* Values row */}
         <Flex align="flex-end" gap={0}>
           <Flex vertical gap={2} className={styles.actualSegment}>
             <Text className={styles.valueLabel}>ACTUAL</Text>
@@ -499,7 +484,6 @@ const KpiCard: FC<KpiCardProps> = ({
           </Flex>
         </Flex>
 
-        {/* Trend label */}
         {effectiveTrend && effectiveTrend !== KpiTrend.NoData && (
           <Text className={styles.trendLabel}>
             <span aria-hidden="true" className={styles.trendArrowChar}>
@@ -509,17 +493,14 @@ const KpiCard: FC<KpiCardProps> = ({
           </Text>
         )}
 
-        {/* Progress section */}
         <ProgressSection data={data} healthColor={health.text} />
 
-        {/* Checkpoint strip */}
         {checkpointLoading ? (
           <SkeletonInput active className={styles.checkpointSkeleton} />
         ) : checkpoint ? (
           <CheckpointStrip checkpoint={checkpoint} prefix={data.prefix} suffix={data.suffix} token={token} />
         ) : null}
 
-        {/* Footer */}
         <Flex justify="space-between" align="center" className={styles.footer}>
           <Text className={styles.footerMeta}>
             {hasActual ? 'Measured' : 'Never measured'}
@@ -537,8 +518,6 @@ const KpiCard: FC<KpiCardProps> = ({
     </Card>
   )
 }
-
-// ─── Add KPI Card ─────────────────────────────────────────────────────────────
 
 interface AddKpiCardProps {
   onClick: () => void

@@ -7,12 +7,13 @@ using System.IO;
 using System;
 namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 {
+    /// <summary>
+    /// A role as listed in the roles list, without its permissions.
+    /// </summary>
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
-    #pragma warning disable CS1591
     public partial class RoleListDto : IParsable
-    #pragma warning restore CS1591
     {
-        /// <summary>The description property</summary>
+        /// <summary>What the role is for; null when none is given.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? Description { get; set; }
@@ -20,7 +21,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 #else
         public string Description { get; set; }
 #endif
-        /// <summary>The id property</summary>
+        /// <summary>The role&apos;s id.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? Id { get; set; }
@@ -28,7 +29,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 #else
         public string Id { get; set; }
 #endif
-        /// <summary>The name property</summary>
+        /// <summary>The role&apos;s name, unique across roles.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? Name { get; set; }

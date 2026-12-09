@@ -2,8 +2,10 @@
 
 namespace Wayd.StrategicManagement.Domain.Enums;
 
-// max length of 32 characters
-
+/// <summary>
+/// The lifecycle status of a strategy. Stored by member name in a 32-character column, so keep every name within 32
+/// characters.
+/// </summary>
 public enum StrategyStatus
 {
     [Display(Name = "Draft", Description = "The strategy is in the planning phase.", Order = 1)]

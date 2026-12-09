@@ -21,36 +21,28 @@ public sealed record CreateEmployeeCommand : ICommand<ObjectIdAndKey>
         AccessEndDate = accessEndDate;
     }
 
-    /// <summary>Gets the employee name.</summary>
-    /// <value>The employee name.</value>
+    /// <summary>The employee's name.</summary>
     public PersonName Name { get; }
 
-    /// <summary>Gets the employee identifier.</summary>
-    /// <value>The employee identifier.</value>
+    /// <summary>The employee number, unique across employees; at most 64 characters.</summary>
     public string EmployeeNumber { get; }
 
-    /// <summary>Gets the hire date.</summary>
-    /// <value>The hire date.</value>
+    /// <summary>When the employee was hired, or null when unknown.</summary>
     public Instant? HireDate { get; }
 
-    /// <summary>Gets the email.</summary>
-    /// <value>The email.</value>
+    /// <summary>The employee's primary work email address.</summary>
     public EmailAddress Email { get; }
 
-    /// <summary>Gets the job title.</summary>
-    /// <value>The job title.</value>
+    /// <summary>The employee's job title, or null for none.</summary>
     public string? JobTitle { get; }
 
-    /// <summary>Gets the department.</summary>
-    /// <value>The department.</value>
+    /// <summary>The employee's department, or null for none.</summary>
     public string? Department { get; }
 
-    /// <summary>Gets the office location.</summary>
-    /// <value>The office location.</value>
+    /// <summary>The employee's office location, or null for none.</summary>
     public string? OfficeLocation { get; }
 
-    /// <summary>Gets the manager identifier.</summary>
-    /// <value>The manager identifier.</value>
+    /// <summary>The id of the employee's manager, who must exist; null for none.</summary>
     public Guid? ManagerId { get; }
 
     /// <summary>The working relationship, as the admin describes it: free text, such as Advisor or Contractor.</summary>

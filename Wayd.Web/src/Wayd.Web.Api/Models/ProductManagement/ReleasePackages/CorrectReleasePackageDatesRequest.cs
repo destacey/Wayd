@@ -9,7 +9,10 @@
 /// </remarks>
 public sealed record CorrectReleasePackageDatesRequest
 {
+    /// <summary>When the package is expected to ship, as a calendar date (yyyy-MM-dd). Omitting it clears the target date.</summary>
     public LocalDate? TargetDate { get; set; }
+
+    /// <summary>When the package shipped, as an instant with its offset (copy the pipeline's timestamp as-is). Can be changed on a released package but not cleared, and cannot be set on one that has not been released.</summary>
     public Instant? ReleasedAt { get; set; }
 
     /// <summary>The released day, read as 12:00 in the system time zone.</summary>

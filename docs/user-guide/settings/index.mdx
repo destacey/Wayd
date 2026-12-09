@@ -14,13 +14,13 @@ The Administration area provides tools for configuring Wayd, managing users, con
 | Group | Pages |
 |---|---|
 | **Access** | Users, Roles, Identity Providers |
-| **Organization** | Holiday Calendars, Team Member Roles |
+| **Organization** | Holiday Calendars, Team Member Roles, KPI Categories (with the `kpis` flag) |
 | **Planning** | Estimation Scales (with the `planning-poker` flag) |
 | **Product Management** | Product Tags (with the `product-management` flag); Incident Severity Sets (with `product-management` and `incident-management`) |
 | **Demand Management** | Channels, Request Tags (with the `demand-management` flag) |
 | **PPM** | Expenditure Categories, Project Lifecycles, Scoring Models |
 | **Work Management** | Work Types, Work Processes |
-| **System** | General, Scheduling, Sprint Metrics, KPI Metrics (with the `kpis` flag), Feature Flags, Status Workflows, Connections, Imports, Background Jobs, Messaging |
+| **System** | General, Scheduling, Sprint Metrics, KPI Metrics (with the `kpis` flag), Feature Flags, Status Workflows, Workflow Schemes, Connections, Imports (when you can submit at least one kind of import), Background Jobs, Messaging |
 
 The menu shows only the pages your permissions open, and hides a group with none; the filter box above it narrows the list. On a phone or tablet the side menu is replaced by a bar at the top of the page naming where you are, such as **Access › Users**; select it to open the menu. Opening **Settings** takes you to the first page you can use.
 
@@ -75,13 +75,14 @@ A user's detail page carries an **Activity** section: the changes made to the ac
 
 Administrators create accounts from **Settings → Access → Users → Create User**. This is the path for provisioning a user before their first sign-in — for example when a provider's auto-registration is off, or for local (Wayd) accounts.
 
-The form captures the user's details, their **Login Provider** (set here and immutable afterward), a password for local accounts, and their **Roles**.
+The form captures the user's details, their **Login Provider** (Microsoft Entra ID or Wayd), a password for local accounts, and their **Roles**.
 
 **Things to know:**
 
 - **Privileged roles need `Permissions.PrivilegedUsers.Manage`.** You can assign any other role, but one that grants a [privileged permission](./permissions.mdx#user-administration-and-privileged-permissions), Admin among them, is refused without it.
 - **An employee can be linked to one user only.** Choosing an employee already linked to another account is refused.
-- **At least one role is required.** You must assign one or more roles when creating a user — there is no default role applied automatically. A user with no roles has no permissions, so the form won't submit until at least one is selected.
+- **At least one role is required.** No default role is applied to a user you create.
+- **A local account's password** needs at least 8 characters, with an uppercase letter, a lowercase letter and a digit.
 - **Login provider is permanent.** The provider chosen at creation can't be changed later through editing; use **Change Identity Provider** to move a user between providers.
 - **Microsoft Entra ID users sign in from one tenant.** Their first sign-in from that tenant, with a sign-in name (UPN) matching the account's user name or email, links the account. If your Entra provider allows only one tenant it's used automatically; if it allows several, pick it in **Sign-in Tenant**. A sign-in from any other tenant is refused. The link stays open for 14 days; if they haven't signed in by then, or to change the tenant, use **Set Sign-in Tenant** on the user's page.
 - Roles can be adjusted any time afterward from the user's detail page.
@@ -126,7 +127,7 @@ This action is available for any user (including local accounts) when at least o
 
 **Things to know:**
 
-- **Stage before the user signs in via the new provider (Entra targets only).** If the target provider is Microsoft Entra ID and the user signs in there before staging, Wayd creates a new account — there's no in-app merge path. For GenericOidc targets (Google, Okta, Auth0, Keycloak, etc.) this is not a risk: unknown users are rejected at the token-exchange boundary until a migration is staged for them.
+- **Stage before the user signs in via the new provider (Entra targets only).** If the target provider is Microsoft Entra ID and the user signs in there before staging, Wayd creates a new account — there's no in-app merge path. For GenericOidc targets (Google, Okta, Auth0, Keycloak, etc.) this is not a risk: a sign-in before the move is staged is refused, because an account with that email address already exists.
 - For users migrating **from a local account**: their password hash is cleared when the rebind completes, since the Wayd identity is deactivated. If the migration needs to be reversed, use **Convert to Local Account**.
 - The action is hidden when only one OIDC provider is configured, or when the user is already on the only available provider.
 - **A staged change expires after 14 days.** The user's page shows **Provider migration expired** once it has. If the user hasn't signed in through the new provider by then, stage it again — with the same provider — to give them another 14 days.
@@ -147,7 +148,7 @@ Converts an OIDC user to a local (password-based) account **immediately** — no
 
 - This action is immediate and cannot be undone via the UI. To move the user back to OIDC, use **Change Identity Provider** to stage a new deferred migration.
 - The user's `UserId`, permissions, and all other records are preserved — only the authentication method changes.
-- The temporary password must meet the deployment's password policy (minimum 8 characters).
+- The temporary password must meet the password policy: at least 8 characters, with an uppercase letter, a lowercase letter and a digit.
 
 ### Identity Providers
 
@@ -156,7 +157,7 @@ Single sign-on providers are configured in **Settings → Access → Identity Pr
 **Registration policy fields:**
 
 - **Allow automatic user registration** — The master switch. **Off by default.** When off, a person who authenticates successfully but has no Wayd account yet is turned away, and an administrator must create their account first. When on, a matching account is created automatically on first sign-in (subject to the options below).
-- **Require matching employee record** — Shown only when auto-registration is on; defaults to on. While on, only people whose sign-in name (for Microsoft Entra ID, their user principal name) matches an existing employee's email can self-register; the email address a token carries is not used, because a user can often set it to anyone's. Turning it off is a deliberate loosening — **anyone** who can authenticate through this provider will be granted an account — so the form shows a warning when you do.
+- **Require matching employee record** — Shown only when auto-registration is on; defaults to on. While on, only people who match an existing employee's email can self-register. For Microsoft Entra ID that is their sign-in name (user principal name); the email address the token carries is not used, because a user can often set it to anyone's. For a Generic OIDC provider it is the email address the provider marks as verified. Turning it off is a deliberate loosening — **anyone** who can authenticate through this provider will be granted an account — so the form shows a warning when you do. With a public provider such as Google, that means anyone with a Google account.
 - **Default role for new users** — Shown only when auto-registration is on, where it is **required**. The role assigned to accounts created through this provider, once, when the account is created. It can't be the built-in Admin role or a role that grants a privileged permission (managing roles, privileged users or identity providers, for example), since everyone who can sign in would get it. There is no implicit fallback; you must choose one explicitly.
 
 **What happens on first sign-in:**
@@ -170,11 +171,11 @@ Single sign-on providers are configured in **Settings → Access → Identity Pr
 
 **Things to know:**
 
-- **The registration policy applies to Microsoft Entra ID providers.** A Generic OIDC provider never creates an account at sign-in: someone signing in through it must already have an account whose move to that provider was staged with **Change Identity Provider**, and is otherwise refused.
+- **A Generic OIDC provider needs a verified email to create an account.** The account's email and user name are the address the provider marks verified (`email_verified`); a sign-in whose token doesn't carry one is refused, even with auto-registration on. Check that the provider sends the `email` and `email_verified` claims, and the `given_name` and `family_name` claims (or a `name`, or a matching employee record) for the user's name.
+- **With a Generic OIDC provider, the employee check is only as strong as that provider's email verification.** A provider that brokers other sign-ins — Auth0 with social connections, or a Keycloak realm federating other identity providers — may pass on whatever those upstream sources say about an address. Anyone who controls an upstream account for an employee's address can then register as that employee, if the employee has no Wayd account yet. Turn on auto-registration only for a provider whose verified addresses you trust for your own domain.
 - **The first user is special.** The very first person to sign in to a brand-new deployment always becomes an administrator, regardless of policy — this can't lock you out of an empty system.
 - **An existing account is never adopted automatically.** Someone whose email matches an account already in Wayd is refused rather than linked to it, whatever the policy says, because an email alone doesn't prove who they are. Link them deliberately with **Set Sign-in Tenant**, **Change Identity Provider**, or tenant migration, depending on the account.
-- **Upgrades are secure by default.** Existing providers have auto-registration turned **off** after upgrading to this version; re-enable it deliberately per provider.
-- **Staged sign-ins and migrations now expire after 14 days, counted from when they were staged.** After upgrading, any staged more than 14 days earlier has already expired: users you created who haven't signed in yet, tenant migrations and identity provider changes. Each is marked **expired** on the user's page. Stage it again with **Set Sign-in Tenant**, **Migrate Users to New Tenant** or **Change Identity Provider** to give the user another 14 days.
+- **Staged sign-ins and migrations expire after 14 days, counted from when they were staged**: users you created who haven't signed in yet, tenant migrations and identity provider changes. Each is marked **expired** on the user's page. Stage it again with **Set Sign-in Tenant**, **Migrate Users to New Tenant** or **Change Identity Provider** to give the user another 14 days.
 - **A role in use can't be deleted or made privileged.** If a role is set as a provider's default, deleting it, or giving it a privileged permission, is blocked with a clear message until you repoint the provider to a different role.
 - **The default role is given only to new accounts.** Someone who already has an account keeps the roles an administrator gave them; removing all of a user's roles isn't undone the next time they sign in.
 
@@ -188,7 +189,7 @@ A provider's detail page carries an **Activity** section: the provider added, it
 
 Roles define permission groups. Users are assigned to roles to control access to features, pages, and actions throughout the application.
 
-Permissions are named `Permissions.\{Resource\}.\{Action\}` — for example `Permissions.Projects.Update`. See [Permissions](./permissions.mdx#permission-catalogue) for every permission and what it gates.
+Permissions are named `Permissions.{Resource}.{Action}` — for example `Permissions.Projects.Update`. See [Permissions](./permissions.mdx#permission-catalogue) for every permission and what it gates.
 
 Managing roles, from **Settings → Access → Roles**:
 1. **Create Role** gives a role a **Name** and **Description**; **Copy Permissions From** starts it with another role's permissions
@@ -208,7 +209,7 @@ Managing roles, from **Settings → Access → Roles**:
 A new deployment has one role, **Admin**. Every permission is granted through roles you create, so until you do, every feature that needs one is admin-only. Most organizations want a baseline role that everyone holds — the features anyone may use, such as viewing work and joining a [planning poker](../planning/planning-poker.mdx) session or a [story map](../planning/story-maps.mdx) — and add narrower roles on top for the people who administer or change more.
 
 1. **Create the role** in **Settings → Access → Roles**, for example *Member*, and give it the permissions everyone should have. A user can hold several roles; what they may do is everything their roles grant together.
-2. **Make it the default for new accounts.** On each Microsoft Entra ID provider with automatic registration, set **Default role for new users** to it. Accounts created at first sign-in then start with it.
+2. **Make it the default for new accounts.** On each identity provider with automatic registration, set **Default role for new users** to it. Accounts created at first sign-in then start with it.
 3. **Give it to existing users.** The default role is given at sign-in only to someone who holds no role — in practice, a new account. People who already hold a role don't get it: add them from the role's **Users** section with **Manage Users**, and include the role when you create a user by hand.
 
 :::note[PPM requires more than a permission]
@@ -252,12 +253,10 @@ The flags Wayd defines:
 | MCP Server | `mcp-server` | The MCP server (`/mcp`) that exposes the API as agent tools |
 | Team Capacity Management | `team-capacity-management` | Employee allocation to teams and team capacity planning |
 | Demand Management | `demand-management` | The Demand Management module: intake requests and the desks that review them, including **Settings → Demand Management** |
+| KPIs and Scorecards | `kpis` | [KPIs and scorecards](../organizations/scorecards.mdx), including **Settings → Organization → KPI Categories** and **Settings → System → KPI Metrics** |
 | Following | `following` | [Following](../following.mdx) projects, programs, PI objectives and intake requests, the Following list, and in-app notifications about changes to them |
 
-Feature flags gate both backend API endpoints and frontend UI elements. When a flag is disabled:
-- API endpoints return 404 or are unavailable
-- UI pages and menu items are hidden
-- Related functionality is completely inaccessible
+While a flag is off, its pages and menu items are hidden and its API endpoints return 404.
 
 ## System Settings
 
@@ -288,7 +287,7 @@ One feature still reads days in UTC, so a completion near midnight can fall on t
 
 A team's own time zone, on its [operating model](../organizations/index.mdx#operating-model), always wins for that team. Changing the system time zone does not change any existing team, and dates already saved keep the day they were saved as, but it moves **today** for every rule above at once, so saving a different zone asks you to confirm. Other Wayd servers in the same deployment pick up the change within five minutes.
 
-Every change is recorded in the page's **Activity** section, with who made it and the values before and after. The system time zone used to be set on the Scheduling page. A zone other than UTC saved there was carried over to this page, as the first entry in its Activity.
+Every change is recorded in the page's **Activity** section, with who made it and the values before and after.
 
 ### Scheduling
 
@@ -504,9 +503,9 @@ The ownership model applies to [workspaces](../work-management/work-items.mdx#wo
 
 A **Connection** represents a configured integration with an external application via a Wayd **Connector**. Each connection includes authentication and endpoint configuration needed to establish the link. Connections are managed in **Settings → System → Connections**; **Create Connection** starts one, and **Include Disabled** lists inactive ones too.
 
-A **Connector** is a configurable integration type that lets a specific external service plug into Wayd. What a connector can do is its **capability**, grouped under **Work Management** (work items), **People** (employees) or **AI Provider**, and it decides how Wayd uses the connection. Multiple connections for the same connector type can be configured — for example, when an organization has multiple Azure DevOps instances, or multiple Entra tenants after an acquisition.
+A **Connector** is a configurable integration type that lets a specific external service plug into Wayd. What a connector can do is its **capability**, grouped under **Work Management** (work items), **People** (employees), **AI Provider** or **Communication** (chats and calendar events), and it decides how Wayd uses the connection. Multiple connections for the same connector type can be configured — for example, when an organization has multiple Azure DevOps instances, or multiple Entra tenants after an acquisition.
 
-**A connection that syncs reaches one outside system**: an Azure DevOps organization, an Entra tenant or a Workday tenant. The connections list and each connection's **Overview** show it as **System**, named for the organization, tenant ID or tenant alias and linked to its address where it has one (for Workday, the services host Wayd calls, not the address people sign in at). Connections to the same system share it, so a replacement connection keeps reaching the same one. Wayd ties a connection to its system when it first learns the system's identifier — at once for Entra and Workday, at the first successful configuration check for Azure DevOps — and from then on **an edit that points it at a different system is refused**: create a new connection instead. Renaming an Azure DevOps organization is accepted, because the organization keeps its identifier; if Wayd cannot reach the new organization name to confirm that, the edit is refused. AI provider connections reach no system.
+**A connection that syncs reaches one outside system**: an Azure DevOps organization, an Entra tenant or a Workday tenant. The connections list and each connection's **Overview** show it as **System**, named for the organization, tenant ID or tenant alias and linked to its address where it has one (for Workday, the services host Wayd calls, not the address people sign in at). Connections to the same system share it, so a replacement connection keeps reaching the same one. Wayd ties a connection to its system when it first learns the system's identifier — at once for Entra and Workday, at the first successful configuration check for Azure DevOps — and from then on **an edit that points it at a different system is refused**: create a new connection instead. Renaming an Azure DevOps organization is accepted, because the organization keeps its identifier; if Wayd cannot reach the new organization name to confirm that, the edit is refused. AI provider and Microsoft Teams connections reach no system.
 
 **Common actions on a connection:**
 
@@ -619,11 +618,15 @@ Saving or editing the connection, and **Test Connection** on its page, probe the
 
 A sync stops with an error, rather than syncing part of the tenant, when Workday reports more than 10,000 pages of workers or more than 200 workers on a page (so at most 2,000,000, counting inactive and excluded workers), a single worker is larger than 16 MB, the response is malformed in a way that would exhaust memory (nested more than 64 deep, or using more than 10,000 distinct names), or a response is larger than 1,024 MB.
 
-A connection saved with an `http://` WSDL URL, before HTTPS was required, sends nothing until it is edited to use the `https://` URL; on the same host, the stored password is kept.
+A connection whose WSDL URL is `http://` sends nothing until it is edited to use the `https://` URL; on the same host, the stored password is kept.
 
 ### AI Providers
 
 The **Azure OpenAI** connector stores the details of an Azure OpenAI deployment: its **Base URL**, which must be an absolute `https` URL, deployment name and API key. It doesn't sync data into Wayd, and no Wayd feature uses it yet. **Capability:** AI Provider. See [Azure OpenAI](../../reference/integrations/azure-openai.mdx).
+
+### Microsoft Teams
+
+The **Microsoft Teams** connector stores an Entra app registration — **Tenant ID**, **Client ID** and **Client Secret** — that Wayd uses to create Teams chats, such as an [incident's](../../reference/integrations/teams.mdx#incident-chat) chat, and calendar events through Microsoft Graph. It doesn't sync data into Wayd. **Capability:** Communication. See [Microsoft Teams](../../reference/integrations/teams.mdx).
 
 ## Background Jobs
 
@@ -665,18 +668,20 @@ Tick the jobs — or the header checkbox for every job shown — and use **Reque
 
 **Run a Job** offers every job type for an immediate run, grouped as Integration Jobs, Data Replication Jobs and Maintenance Jobs; hover a job type for what it does. The job types are:
 
-- **Work Full Sync** and **Work Differential Sync** — Synchronize work data from every active work-management connection (Azure DevOps). Differential fetches only items changed since the last sync. A failed run is retried up to three times. After the upgrade that moved work item statuses onto [status workflows](./status-workflows.mdx#work-item-workflows), each workspace's next run of either kind syncs it in full and rebuilds its history, so that run takes longer than usual.
+- **Work Full Sync** and **Work Differential Sync** — Synchronize work data from every active work-management connection (Azure DevOps). Differential fetches only items changed since the last sync. A failed run is retried up to three times.
 - **People Full Sync** and **People Differential Sync** — Synchronize people from the active people connection (Entra or Workday). A connector that cannot fetch only changes, such as Entra, runs a differential sync as a full one. A failed run is not retried: fix the cause and run it again. The run fails when more than one people connection is active.
 - **Projects Sync, Teams Sync, Iterations Sync, Strategic Themes Sync, Estimation Scales Sync, and External Systems Sync** — Replicate their respective records across domains. External Systems Sync copies each outside system's name and the addresses that links back to it are built from. When something goes wrong the run fails and is not retried: open the failed job for the error, fix the cause and run it again. Projects Sync and Teams Sync update every other area's copy before they fail.
 - **Portfolio Rank Rebalance** — Maintenance job that re-spaces dense project ranks within portfolios after repeated drag-to-rank operations. A portfolio that fails does not stop the others; the run then fails and is retried up to three times.
 - **Import Stall Recovery** — Ends an import whose worker stopped responding and republishes one whose run never started. Scheduled every five minutes by default as `import-stall-recovery`; the schedule can be changed, and a deleted one is restored the next time the server starts. See [Imports](./imports.mdx#when-a-run-fails-unexpectedly).
 - **Import Retention Sweep** — Discards the stored copy of each row once an import is past its 30-day retention window. Scheduled nightly by default as `import-retention-sweep`; like the stall sweep, the schedule can be changed and a deleted one is restored the next time the server starts. See [Imports](./imports.mdx#limits-and-rules).
 - **Notification Retention Sweep** — Deletes notifications about changes more than 90 days old, read or not; the activity log keeps what happened. Scheduled nightly by default as `notification-retention-sweep`; the schedule can be changed, and a deleted one is restored the next time the server starts. See [Following](../following.mdx#notifications).
+- **Attachment Sweep** — Deletes images uploaded into a text field more than 24 hours ago that no saved record refers to, such as those pasted into a form that was then cancelled. Scheduled hourly by default as `attachment-sweep`; the schedule can be changed, and a deleted one is restored the next time the server starts.
 - **Employee Access End** — Deactivates every employee owned by Wayd whose access end date has passed in the system time zone, then brings every linked user in step with its employee: users of the employees it deactivated lose access, and the user of an employee reactivated by extending its access gets it back. Employees a people sync manages are left to it. Scheduled hourly by default as `employee-access-end`, so access ends within the hour of midnight in any time zone; the schedule can be changed, and a deleted one is restored the next time the server starts. See [Synced and Wayd-owned employees](../organizations/index.mdx#synced-and-wayd-owned-employees).
+- **KPI Snapshots** — Takes each metric-sourced KPI's latest due value, and recalculates and makes final every computed value whose [settle period](#kpi-metrics) has passed. Scheduled hourly by default as `kpi-snapshots`; the schedule can be changed, and a deleted one is restored the next time the server starts. See [Scorecards](../organizations/scorecards.mdx#values-wayd-computes).
 
 **If something can't be loaded**, the page says so. When the summary strip has nothing to show it offers **Retry**; once it has loaded, a failed refresh keeps the last figures. A tab whose list can't be loaded shows one message, not one per refresh, and its refresh tries again; a job's detail panel offers **Retry**. A refused run, requeue, delete or schedule shows the reason.
 
-**Create Recurring Job**, in the **Actions** menu, schedules a job with a cron expression. It offers only the job types that can run on a schedule — the cross-domain replication syncs (Projects, Teams, Iterations, Strategic Themes) are driven by the changes that trigger them, so they are available to run on demand but not to schedule. No sync is scheduled out of the box: to sync connections on a timetable, create a recurring **Work** or **People** sync job here.
+**Create Recurring Job**, in the **Actions** menu, schedules a job with a cron expression. It offers only the job types that can run on a schedule — the data replication syncs are driven by the changes that trigger them, so they are available to run on demand but not to schedule. No sync is scheduled out of the box: to sync connections on a timetable, create a recurring **Work** or **People** sync job here.
 
 ### Permissions
 

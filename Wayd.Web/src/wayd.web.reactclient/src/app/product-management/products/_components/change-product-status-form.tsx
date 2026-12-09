@@ -98,7 +98,7 @@ const ChangeProductStatusForm = ({
       okText="Change"
       confirmLoading={isSaving}
       onCancel={handleCancel}
-      keyboard={false} // disable esc key to close modal
+      keyboard={false}
       destroyOnHidden
     >
       {isError && (

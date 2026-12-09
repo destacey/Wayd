@@ -68,7 +68,7 @@ public sealed class CreateTeamCommandHandler : ICommandHandler<CreateTeamCommand
         var scheduling = await _schedulingSettings.Get(cancellationToken);
         var general = await _generalSettings.Get(cancellationToken);
 
-        // Create team with default operating model (Kanban + Count)
+        // A new team starts on the default operating model: Kanban, sized by count.
         var team = Team.Create(
             request.Name,
             request.Code,

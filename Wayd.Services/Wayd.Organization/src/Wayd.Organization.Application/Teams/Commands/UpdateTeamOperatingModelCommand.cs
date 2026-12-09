@@ -67,7 +67,6 @@ public sealed class UpdateTeamOperatingModelCommandHandler(
 
     public async Task<Result> Handle(UpdateTeamOperatingModelCommand request, CancellationToken cancellationToken)
     {
-        // Load through Team aggregate
         var team = await _organizationDbContext.Teams
             .Include(t => t.OperatingModels)
             .FirstOrDefaultAsync(t => t.Id == request.TeamId, cancellationToken);

@@ -6,10 +6,9 @@ namespace Wayd.Web.Api.IntegrationTests.Sut;
 
 /// <summary>
 /// Asserts the security headers on a REAL response from the booted host, against literal header-name
-/// strings. Both details are the point of this suite: the middleware shipped for a long time reading a
-/// settings shape the config file did not have, so every value bound null and no header was ever sent
-/// while the config file still looked complete. A test that asserted on the bound settings object, or
-/// that reused the production header-name constants, would have passed the whole time.
+/// strings. Both details are the point of this suite: middleware reading a settings shape the config file
+/// does not have binds every value null and sends no header while the config still looks complete. A test
+/// that asserted on the bound settings object, or reused the production header-name constants, would pass.
 /// </summary>
 [Collection(InMemoryApiTestCollection.Name)]
 public sealed class SecurityHeadersTests(WaydApiFactory factory)
@@ -87,8 +86,7 @@ public sealed class SecurityHeadersTests(WaydApiFactory factory)
     public async Task EmptyConfigurationStillSendsSecureDefault(string headerName, string expectedValue)
     {
         // Arrange — every configurable key blanked, the shape a mis-nested or renamed config section
-        // produces. The headers must fall back to their defaults rather than disappear, which is the
-        // failure this middleware originally shipped with.
+        // produces. The headers must fall back to their defaults rather than disappear.
         var factory = WithSettings(
             ("ReferrerPolicy", string.Empty),
             ("PermissionsPolicy", string.Empty));

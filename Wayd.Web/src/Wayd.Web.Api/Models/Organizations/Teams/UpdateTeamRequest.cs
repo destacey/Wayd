@@ -4,17 +4,19 @@ using Wayd.Organization.Application.Teams.Commands;
 
 namespace Wayd.Web.Api.Models.Organizations.Teams;
 
+/// <summary>Replaces a team's name, code and description; an omitted description is cleared.</summary>
 public sealed record UpdateTeamRequest
 {
+    /// <summary>The team's id; must match the id in the route.</summary>
     public Guid Id { get; set; }
 
-    /// <summary>Gets the team name.</summary>
+    /// <summary>The team's name. Required; at most 128 characters.</summary>
     public string Name { get; set; } = default!;
 
-    /// <summary>Gets the code.</summary>
+    /// <summary>The team's short code: 2-10 uppercase letters and digits.</summary>
     public string Code { get; set; } = default!;
 
-    /// <summary>Gets the team description.</summary>
+    /// <summary>What the team does; at most 1024 characters.</summary>
     public string? Description { get; set; }
 
     public UpdateTeamCommand ToUpdateTeamCommand()

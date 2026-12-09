@@ -6,7 +6,7 @@ using Wayd.StrategicManagement.Domain.Models;
 namespace Wayd.StrategicManagement.Application.Strategies.Queries;
 
 /// <summary>
-/// Get a Strategy by Id or Key
+/// One strategy by id or key, or null when none matches.
 /// </summary>
 public sealed record GetStrategyQuery : IQuery<StrategyDetailsDto?>
 {

@@ -101,7 +101,7 @@ describe('WaydGrid', () => {
 
     it('treats undefined data (query still loading) as an empty grid', () => {
       // Arrange / Act — consumers pass query-hook data straight through, which
-      // is undefined until the fetch resolves (old ag-grid rowData tolerance)
+      // is undefined until the fetch resolves
       renderGrid({ data: undefined, isLoading: true })
 
       // Assert — loading spinner, no crash, zero row count
@@ -593,8 +593,8 @@ describe('WaydGrid', () => {
     })
 
     // The rows sort even when the header is stale, because the row model reads
-    // the sort state directly — so asserting order alone let a frozen
-    // getIsSorted() ship. These assert the indicator the user actually sees.
+    // the sort state directly, so order alone cannot catch a frozen
+    // getIsSorted(). These assert the indicator the user actually sees.
     it('shows an ascending indicator on the sorted header', () => {
       // Arrange
       const { container } = renderGrid()

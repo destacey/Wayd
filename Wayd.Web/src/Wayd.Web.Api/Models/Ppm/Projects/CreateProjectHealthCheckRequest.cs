@@ -2,10 +2,16 @@
 
 namespace Wayd.Web.Api.Models.Ppm.Projects;
 
+/// <summary>Logs a new health check on a project; it becomes the current check and expires the previous one.</summary>
 public sealed record CreateProjectHealthCheckRequest
 {
+    /// <summary>The project's assessed health: Healthy, AtRisk or Unhealthy.</summary>
     public HealthStatus Status { get; set; }
+
+    /// <summary>When the check expires and stops being the project's current health; an instant that must be in the future.</summary>
     public Instant Expiration { get; set; }
+
+    /// <summary>What the assessment is based on; at most 1024 characters.</summary>
     public string? Note { get; set; }
 }
 

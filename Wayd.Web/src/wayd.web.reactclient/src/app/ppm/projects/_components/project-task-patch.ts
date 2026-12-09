@@ -16,7 +16,6 @@ export type ProjectTaskUpdate = {
   estimatedEffortHours?: number | null
 }
 
-// Note: ASP.NET Core JsonPatch expects PascalCase paths matching the C# property names
 export type ProjectStageUpdate = {
   description?: string
   statusId?: number
@@ -26,7 +25,7 @@ export type ProjectStageUpdate = {
   assigneeIds?: string[]
 }
 
-// Note: ASP.NET Core JsonPatch expects PascalCase paths matching the C# property names
+// Paths are PascalCase: ASP.NET Core JsonPatch matches them to the C# property names.
 export const buildProjectStagePatchOperations = (
   updates: ProjectStageUpdate,
 ): JsonPatchOperation[] => {

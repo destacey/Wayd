@@ -117,7 +117,6 @@ public sealed class Program : BaseAuditableEntity, IHasIdAndKey, ISimpleProgram
     /// <summary>
     /// Indicates whether the program can be deleted.
     /// </summary>
-    /// <returns></returns>
     public bool CanBeDeleted() => Status is ProgramStatus.Proposed;
 
     /// <summary>
@@ -252,7 +251,6 @@ public sealed class Program : BaseAuditableEntity, IHasIdAndKey, ISimpleProgram
     /// <param name="strategicThemeIds"></param>
     /// <param name="actor">The acting employee and their administrator standing.</param>
     /// <param name="timestamp">The timestamp indicating when the change occurred.</param>
-    /// <returns></returns>
     public Result UpdateStrategicThemes(PpmActor actor, ProgramAncestryRoles ancestry, HashSet<Guid> strategicThemeIds, Instant timestamp)
     {
         if (!CanManageProgram(actor, ancestry))
@@ -383,7 +381,7 @@ public sealed class Program : BaseAuditableEntity, IHasIdAndKey, ISimpleProgram
             }
         }
 
-        // Directly allow Proposed → Canceled without setting DateRange
+        // Unlike activation, cancelling needs no date range, so a proposed program without one can be canceled.
         ChangeStatus(ProgramStatus.Canceled, actor, timestamp);
 
         return Result.Success();
@@ -522,7 +520,6 @@ public sealed class Program : BaseAuditableEntity, IHasIdAndKey, ISimpleProgram
     /// <param name="strategicThemes"></param>
     /// <param name="actor">Who is making the change, for the domain event this raises.</param>
     /// <param name="timestamp"></param>
-    /// <returns></returns>
     internal static Program Create(string name, string description, LocalDateRange? dateRange, Guid portfolioId, Dictionary<ProgramRole, HashSet<Guid>>? roles, HashSet<Guid>? strategicThemes, EventActor actor, Instant timestamp)
     {
         var program = new Program(name, description, ProgramStatus.Proposed, dateRange, portfolioId, roles, strategicThemes);

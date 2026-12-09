@@ -67,7 +67,6 @@ public sealed class GetProjectsPlanSummariesQueryHandler(
                 .Select(r => (ProjectRole)(int)r)]
             : allLeadershipRoles;
 
-        // All tasks across requested projects
         var allTasks = _ppmDbContext.ProjectTasks
             .Where(t => request.ProjectIds.Contains(t.ProjectId));
 

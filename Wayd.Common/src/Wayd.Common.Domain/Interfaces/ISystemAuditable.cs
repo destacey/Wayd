@@ -1,11 +1,10 @@
 ﻿namespace Wayd.Common.Domain.Interfaces;
 
 /// <summary>
-/// Represents an entity that supports system-level auditing.
+/// Marks an entity for system auditing: the database context gives it shadow <c>SystemCreated</c>,
+/// <c>SystemCreatedBy</c>, <c>SystemLastModified</c> and <c>SystemLastModifiedBy</c> columns, stamps them on
+/// save, and writes an audit-trail row for every insert, update and delete.
 /// </summary>
-/// <remarks>Implement this interface to indicate that a class or entity is auditable within the system. This
-/// typically involves tracking changes, such as creation, modification, or deletion, for auditing or logging
-/// purposes.</remarks>
 public interface ISystemAuditable
 {
 }

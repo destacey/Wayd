@@ -5,7 +5,7 @@ namespace Wayd.Common.Application.Kpis.Commands;
 
 /// <summary>
 /// Changes where an open KPI's values come from: a metric Wayd computes on a schedule, or hand entry when
-/// <paramref name="Metric"/> is null. The measurements already recorded are kept.
+/// <c>metric</c> is null. The measurements already recorded are kept.
 /// </summary>
 /// <param name="SubjectType">The record's registered subject type.</param>
 /// <param name="SubjectId">The record's id.</param>

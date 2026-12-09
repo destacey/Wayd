@@ -11,13 +11,17 @@ namespace Wayd.ProjectPortfolioManagement.Application.Projects.Scoring.Dtos;
 /// </remarks>
 public sealed record ScoreSummaryDto
 {
+    /// <summary>The project's current score: the primary output value of its latest recorded score.</summary>
     public decimal Value { get; set; }
+    /// <summary>When the score was recorded.</summary>
     public Instant ScoredOn { get; set; }
+    /// <summary>The id of the scoring model the score was recorded against.</summary>
     public Guid ScoringModelId { get; set; }
 
     /// <summary>
     /// The employee who recorded the score. May be null if the scorer is not found.
     /// </summary>
     public EmployeeNavigationDto? ScoredBy { get; set; }
+    /// <summary>The scoring model's name, as it was at scoring time.</summary>
     public required string ScoringModelName { get; set; }
 }

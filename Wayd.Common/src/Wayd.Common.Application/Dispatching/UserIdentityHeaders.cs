@@ -2,10 +2,9 @@ namespace Wayd.Common.Application.Dispatching;
 
 /// <summary>
 /// Well-known Wolverine envelope header keys used to carry the acting user's identity across a
-/// message send. Wolverine runs every message in a fresh DI scope, so — unlike MediatR, which reused
-/// the caller's scope — the current user does not automatically flow to handlers dispatched outside
-/// an HTTP request (e.g. Hangfire jobs). The dispatcher stamps this header on send and identity
-/// middleware restores it into the handler's scope.
+/// message send. Wolverine runs every message in a fresh DI scope, so the current user does not flow to
+/// handlers dispatched outside an HTTP request (e.g. Hangfire jobs). The dispatcher stamps this header on
+/// send and <c>UserIdentityMiddleware</c> restores it into the handler's scope.
 /// </summary>
 public static class UserIdentityHeaders
 {

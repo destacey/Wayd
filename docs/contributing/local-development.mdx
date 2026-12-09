@@ -21,10 +21,8 @@ dotnet run
 - Automatic OpenTelemetry instrumentation
 - Dynamic port assignment with service discovery
 
-The dashboard opens in your browser once the host is up, already signed in. Aspire itself only prints
-the link — Visual Studio is what opens it on Windows, so `dotnet run` and `aspire run` on Linux and
-macOS would otherwise leave you to click it. The AppHost opens it on every platform, and stands
-down when Visual Studio is launching one so Windows doesn't get two tabs. It is at
+The AppHost opens the dashboard in your browser once the host is up, already signed in, on every
+platform; under Visual Studio it leaves that to Visual Studio's launch profile. It is at
 `https://localhost:17153` (`http://localhost:15206` with the `http` launch profile).
 
 Set `WAYD_NO_LAUNCH_BROWSER=true` to keep it from opening. On Linux it honours `$BROWSER` when your
@@ -46,9 +44,9 @@ origin the API's CORS allowlist does not contain, so **every request fails**, in
 page's own call to `/api/auth/providers`. The symptom is a page that renders with nothing on it and a
 console full of CORS errors, which reads like a code fault and is not one.
 
-A stale `NEXT_PUBLIC_API_BASE_URL` in `.env.local` produces the same symptom for a different reason,
-and is worth ruling out second rather than first: `NEXT_PUBLIC_*` values are **inlined at build
-time**, so removing one does nothing until `.next` is cleared and the client rebuilt.
+A stale `NEXT_PUBLIC_API_BASE_URL` in `.env.local` produces the same symptom. `NEXT_PUBLIC_*` values
+are **inlined at build time**, so removing one does nothing until `.next` is cleared and the client
+rebuilt.
 
 ### Startup gate and dashboard commands
 

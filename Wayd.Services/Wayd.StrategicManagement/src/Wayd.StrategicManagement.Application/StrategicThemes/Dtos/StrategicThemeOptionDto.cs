@@ -3,6 +3,7 @@ using Wayd.StrategicManagement.Domain.Models;
 
 namespace Wayd.StrategicManagement.Application.StrategicThemes.Dtos;
 
+/// <summary>A strategic theme offered for selection. The options are the active themes, plus archived ones when asked for, ordered by name.</summary>
 public sealed record StrategicThemeOptionDto : IMapFrom<StrategicTheme>
 {
     /// <summary>

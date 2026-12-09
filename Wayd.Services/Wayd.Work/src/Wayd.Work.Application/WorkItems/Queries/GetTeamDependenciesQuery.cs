@@ -27,7 +27,6 @@ public sealed class GetTeamDependenciesQueryHandler(IWorkDbContext workDbContext
             return null;
         }
 
-        // convert the dependency statuses to StatusCategory
         var statusCategories = request.DependencyStatuses.Select(d => d.ToStatusCategory()).ToArray();
 
         var dependencies = await _workDbContext.WorkItemDependencies

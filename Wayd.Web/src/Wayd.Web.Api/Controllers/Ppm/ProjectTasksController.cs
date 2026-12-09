@@ -68,7 +68,6 @@ public class ProjectTasksController(ILogger<ProjectTasksController> logger, IDis
         [FromBody] CreateProjectTaskRequest request,
         CancellationToken cancellationToken)
     {
-        // Resolve project ID from IdOrKey
         var projectId = await ResolveProjectId(projectIdOrKey, cancellationToken);
         if (projectId is null)
             return NotFound($"Project with identifier '{projectIdOrKey}' not found.");

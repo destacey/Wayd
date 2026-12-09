@@ -7,14 +7,15 @@ using System.IO;
 using System;
 namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 {
+    /// <summary>
+    /// A compact reference to a sprint, with the team it belongs to.
+    /// </summary>
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
-    #pragma warning disable CS1591
     public partial class WorkIterationNavigationDto : global::Wayd.Tools.DataGeneration.Cli.Client.Models.NavigationDto, IAdditionalDataHolder, IParsable
-    #pragma warning restore CS1591
     {
         /// <summary>Stores additional data not described in the OpenAPI description found when deserializing. Can be used for serialization as well.</summary>
         public IDictionary<string, object> AdditionalData { get; set; }
-        /// <summary>The team property</summary>
+        /// <summary>The team or team of teams the sprint belongs to; null when it belongs to none.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public global::Wayd.Tools.DataGeneration.Cli.Client.Models.WorkTeamNavigationDto? Team { get; set; }

@@ -11,6 +11,4 @@ public interface ISimpleIteration
     IterationType Type { get; }
     IterationDateRange DateRange { get; }
     Guid? TeamId { get; }
-
-    // excludes OwnershipInfo and ExternalMetadata
 }

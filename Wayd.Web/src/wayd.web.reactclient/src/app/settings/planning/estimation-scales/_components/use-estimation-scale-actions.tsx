@@ -34,9 +34,8 @@ export interface UseEstimationScaleActionsOptions {
 /**
  * The actions available on an estimation scale, and the dialogs they open.
  *
- * One definition for both menus: the list's row `⋯` and the detail panel's
- * used to build their own items, which is how the record page came to offer
- * Deactivate while the row offered Delete first.
+ * One definition for both menus, the list's row `⋯` and the detail panel's,
+ * so the two cannot offer different actions.
  *
  * Activation is a direct mutation rather than a dialog — it is reversible from
  * the same menu item, so a confirmation would only add a click.

@@ -25,7 +25,6 @@ public sealed class GetTeamOperatingModelAsOfQueryHandler(IOrganizationDbContext
 
         if (request.AsOfDate is null)
         {
-            // Current model: has started and hasn't ended
             var today = await _systemCalendar.Today(cancellationToken);
             query = query.Where(x =>
                 x.Model.DateRange.Start <= today &&

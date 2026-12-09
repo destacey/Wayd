@@ -18,13 +18,12 @@ import { stringContainsFilter } from './grid-filters'
 
 /**
  * Shared grid state: sorting, column filters, column sizing, user column
- * visibility, column pinning, and the global quick-search value, plus the
- * toolbar wiring derived from them. Created by {@link useGridState} and
- * consumed by {@link useGridTable}.
+ * visibility, column pinning, column order, and the global quick-search value,
+ * plus the toolbar wiring derived from them. Created by {@link useGridState}
+ * and consumed by {@link useGridTable}.
  *
  * Split from useGridTable so a grid can build state-dependent column
- * definitions (e.g. TreeGrid's column context reads the active filters)
- * between creating the state and creating the table.
+ * definitions between creating the state and creating the table.
  *
  * Every user-adjustable column state slice (columnSizing,
  * userColumnVisibility, columnPinning, columnOrder, sorting) lives here as
@@ -78,8 +77,7 @@ export interface GridState {
 }
 
 export interface UseGridStateOptions {
-  /** Called by onClearFilters in addition to the shared clears (e.g. TreeGrid
-   *  flushes its debounced filter drafts). */
+  /** Called by onClearFilters in addition to the shared clears. */
   onClear?: () => void
   /** Sort applied on mount (ag-grid `sort: 'asc'` equivalent). Read once —
    *  later changes don't reset the user's sorting. */
@@ -91,8 +89,8 @@ const EMPTY_COLUMN_PINNING: ColumnPinningState = { start: [], end: [] }
 
 /**
  * Owns the shared state slices (sorting, column filters, column sizing, user
- * column visibility, column pinning, global search) and the toolbar handlers
- * derived from them.
+ * column visibility, column pinning, column order, global search) and the
+ * toolbar handlers derived from them.
  */
 export function useGridState(options?: UseGridStateOptions): GridState {
   const [sorting, setSorting] = useState<SortingState>(
@@ -201,8 +199,8 @@ export interface UseGridTableOptions<T extends RowData> {
   /**
    * Grid-specific TanStack options merged over the shared defaults
    * (defaultColumn, getSubRows, initialState, …). Cannot override the
-   * state/handler wiring, which the hook owns. Row models are not per-table
-   * options in v9 — they are registered in grid-features.ts.
+   * state/handler wiring, which the hook owns. Row models are registered in
+   * grid-features.ts, not here.
    */
   tableOptions?: Omit<
     Partial<TableOptions<T>>,
@@ -258,9 +256,9 @@ export function useGridTable<T extends RowData>({
     },
     enableColumnResizing: true,
     columnResizeMode: 'onChange',
-    // Pinning is state-only in TanStack (getVisibleLeafColumns / getVisibleCells /
-    // getHeaderGroups reorder pinned columns to the edges); the sticky rendering
-    // is the grid's (see column-pinning.ts).
+    // Pinning is state-only in TanStack (getVisibleCells / getHeaderGroups
+    // reorder pinned columns to the edges); the sticky rendering is the grid's
+    // (column-pinning.ts).
     enableColumnPinning: true,
     ...tableOptions,
     state: {

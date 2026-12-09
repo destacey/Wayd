@@ -12,10 +12,15 @@ namespace Wayd.Planning.Application.StoryMaps.Dtos;
 /// </summary>
 public sealed record StoryMapDetailsDto : IMapFrom<StoryMap>
 {
+    /// <summary>The story map's id.</summary>
     public Guid Id { get; set; }
+    /// <summary>The story map's numeric key, an alternate to its <c>id</c>.</summary>
     public int Key { get; set; }
+    /// <summary>The story map's name.</summary>
     public required string Name { get; set; }
+    /// <summary>What the story map is about, or null when none was given.</summary>
     public string? Description { get; set; }
+    /// <summary>The map's status, by display name: Active, or Removed once it is archived. An archived map cannot be changed.</summary>
     public required string Status { get; set; }
 
     /// <summary>
@@ -56,8 +61,11 @@ public sealed record StoryMapDetailsDto : IMapFrom<StoryMap>
     /// </summary>
     public bool CanEdit { get; set; }
 
+    /// <summary>The map's goals, the top row read left to right, each with its steps and their tasks.</summary>
     public required IReadOnlyList<StoryMapGoalDto> Goals { get; set; }
+    /// <summary>The map's swim lanes, the horizontal slices its tasks are placed in.</summary>
     public required IReadOnlyList<StoryMapSwimLaneDto> SwimLanes { get; set; }
+    /// <summary>The personas defined on the map, which its goals, steps and tasks can be tagged with.</summary>
     public required IReadOnlyList<StoryMapPersonaDto> Personas { get; set; }
 
     public void ConfigureMapping(TypeAdapterConfig config)

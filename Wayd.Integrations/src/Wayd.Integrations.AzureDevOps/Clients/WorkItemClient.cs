@@ -180,14 +180,12 @@ internal sealed class WorkItemClient : BaseClient
         {
             if (!string.IsNullOrEmpty(continuationToken))
             {
-                // Remove the existing continuationToken parameter if it exists
                 var existingParameter = request.Parameters.FirstOrDefault(p => p.Name == "continuationToken");
                 if (existingParameter != null)
                 {
                     request.RemoveParameter(existingParameter);
                 }
 
-                // Add the new continuationToken parameter
                 request.AddQueryParameter("continuationToken", continuationToken);
             }
 

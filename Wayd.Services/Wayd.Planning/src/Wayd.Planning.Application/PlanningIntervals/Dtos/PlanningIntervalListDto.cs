@@ -2,6 +2,7 @@
 
 namespace Wayd.Planning.Application.PlanningIntervals.Dtos;
 
+/// <summary>A planning interval in a list of planning intervals.</summary>
 public sealed record PlanningIntervalListDto
 {
     /// <summary>The planning interval's unique identifier.</summary>

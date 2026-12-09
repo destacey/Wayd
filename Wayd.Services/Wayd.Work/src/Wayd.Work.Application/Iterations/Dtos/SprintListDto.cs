@@ -5,8 +5,10 @@ using Wayd.Work.Domain.Models;
 
 namespace Wayd.Work.Application.Iterations.Dtos;
 
+/// <summary>A team's sprint in a sprint list, with its dates and state.</summary>
 public sealed record SprintListDto : IMapFrom<Iteration>
 {
+    /// <summary>The sprint's id.</summary>
     public Guid Id { get; set; }
 
     /// <summary>
@@ -34,6 +36,7 @@ public sealed record SprintListDto : IMapFrom<Iteration>
     /// </summary>
     public LocalDate End { get; set; }
 
+    /// <summary>The team or team of teams the sprint belongs to.</summary>
     public required WorkTeamNavigationDto Team { get; set; }
 
     /// <summary>

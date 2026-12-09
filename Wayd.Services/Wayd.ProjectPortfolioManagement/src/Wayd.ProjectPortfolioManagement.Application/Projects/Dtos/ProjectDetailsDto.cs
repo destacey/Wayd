@@ -6,8 +6,10 @@ using Wayd.ProjectPortfolioManagement.Domain.Models;
 
 namespace Wayd.ProjectPortfolioManagement.Application.Projects.Dtos;
 
+/// <summary>A project in full, as returned when reading a single project.</summary>
 public sealed record ProjectDetailsDto
 {
+    /// <summary>The project's id.</summary>
     public Guid Id { get; set; }
 
     /// <summary>
@@ -189,14 +191,10 @@ public sealed record ProjectDetailsDto
 
     /// <summary>
     /// Creates a TypeAdapterConfig that maps <see cref="Project"/> to <see cref="ProjectDetailsDto"/>,
-    /// including the current health check and project-level authorization.
-    /// <para>
-    /// This is the <b>only</b> supported mapping path for this DTO. There is no global Mapster
-    /// registration — calling <c>project.Adapt&lt;ProjectDetailsDto&gt;()</c> or
-    /// <c>ProjectToType&lt;ProjectDetailsDto&gt;()</c> without this config will produce incorrect
-    /// results (null health check, false CanManageHealthChecks).
-    /// </para>
-    /// Pass <paramref name="employeeId"/> as null when no user is authenticated.
+    /// including the current health check and the project-level <see cref="CanManageProject"/> hint. The only
+    /// supported mapping path for this DTO: there is no global Mapster registration, so
+    /// <c>project.Adapt&lt;ProjectDetailsDto&gt;()</c> or <c>ProjectToType&lt;ProjectDetailsDto&gt;()</c> without
+    /// this config yields a null health check and a false <see cref="CanManageProject"/>.
     /// </summary>
     /// <param name="now">The current time, used to filter expired health checks.</param>
     /// <param name="employeeId">The current user's linked employee, or null when unauthenticated.</param>

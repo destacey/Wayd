@@ -300,8 +300,8 @@ public class VersionsController(IDispatcher dispatcher, ICsvService csvService, 
             : BadRequest(result.ToBadRequestObject(HttpContext));
     }
 
-    // Named for the act, matching the same action on a release and a package. It was {id}/version
-    // after Release was renamed to Version, which read as though it created one.
+    // Named for the act, matching the same action on a release and a package; {id}/version would read as
+    // though it created a version.
     [HttpPost("{id}/release")]
     [MustHavePermission(ApplicationAction.Update, ApplicationResource.Delivery)]
     [EndpointSummary("Record that a version shipped.")]

@@ -61,7 +61,7 @@ public sealed class Product : StatusTrackedEntity, IHasIdAndKey, ISimpleProduct
     }
 
     /// <summary>
-    /// The node's type, which decides whether it can carry releases.
+    /// The node's type, which decides whether it can carry versions.
     /// </summary>
     public Guid ProductTypeId { get; private set; }
 

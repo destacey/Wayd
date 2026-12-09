@@ -4,7 +4,7 @@ using Wayd.Common.Application.Persistence;
 namespace Wayd.Common.Application.Identity.PersonalAccessTokens.Queries;
 
 /// <summary>
-/// Query to get a single personal access token by ID.
+/// One of the current user's personal access tokens, by id; fails for a token they do not own.
 /// </summary>
 public sealed record GetPersonalAccessTokenQuery(Guid TokenId) : IQuery<Result<PersonalAccessTokenDto>>;
 

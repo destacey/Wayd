@@ -21,7 +21,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
         public bool? CanDelete { get; set; }
         /// <summary>Whether the reader may change the desk&apos;s details, settings and agents: a Desk Admin on it.</summary>
         public bool? CanManage { get; set; }
-        /// <summary>The company channels the desk chose, in the company&apos;s order, while it does not offer them all; anarchived one stays chosen but is not offered. Empty with bool IntakeDeskDto.OffersAllChannels false means thedesk offers none.</summary>
+        /// <summary>The company channels the desk chose, in the company&apos;s order, while it does not offer them all; anarchived one stays chosen but is not offered. Empty with `offersAllChannels` false means thedesk offers none.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public List<Guid?>? ChannelIds { get; set; }
@@ -85,7 +85,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 #else
         public global::Wayd.Tools.DataGeneration.Cli.Client.Models.NavigationDto ScoringModel { get; set; }
 #endif
-        /// <summary>The tag categories the desk chose, in the company&apos;s order, while it does not offer them all; an inactive onestays chosen but is not offered. Empty with bool IntakeDeskDto.OffersAllTagCategories false means its agents tagin none.</summary>
+        /// <summary>The tag categories the desk chose, in the company&apos;s order, while it does not offer them all; an inactive onestays chosen but is not offered. Empty with `offersAllTagCategories` false means its agents tagin none.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public List<Guid?>? TagCategoryIds { get; set; }

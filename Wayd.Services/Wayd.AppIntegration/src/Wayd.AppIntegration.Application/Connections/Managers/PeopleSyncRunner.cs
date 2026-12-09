@@ -3,7 +3,6 @@ using System.Text.Json;
 using Wayd.AppIntegration.Application.Interfaces;
 using Wayd.AppIntegration.Domain.Interfaces;
 using Wayd.Common.Application.Employees.Commands;
-using Wayd.Common.Application.Enums;
 using Wayd.Common.Application.Identity.Users;
 using Wayd.Common.Domain;
 using Wayd.Common.Domain.Enums.AppIntegrations;
@@ -45,10 +44,8 @@ public sealed class PeopleSyncRunner(
         {
             _logger.LogInformation("PeopleSyncRunner starting (trigger={Trigger}, requestedSyncType={SyncType})", trigger, requestedSyncType);
 
-            // Load all non-deleted connections and filter by capability + CanSync. CanSync lives
-            // on ISyncableConnection and encodes IsActive && IsValidConfiguration &&
-            // HasActiveIntegrationObjects — the same predicate WorkSyncRunner uses, so both
-            // runners agree on what "ready to sync" means.
+            // ISyncableConnection.CanSync is the readiness test WorkSyncRunner uses too, so both runners
+            // agree on what "ready to sync" means.
             var connections = await _db.Connections
                 .Where(c => !c.IsDeleted)
                 .ToListAsync(cancellationToken);
@@ -304,28 +301,17 @@ public sealed class PeopleSyncRunner(
         return _sourceFactory.Create(descriptorResult.Value);
     }
 
-    // Match the API-wide convention so frontend consumers read camelCase keys
-    // (the rest of the API uses MVC's camelCase JsonNamingPolicy; this direct
-    // Serialize call needs to be told explicitly).
+    // The client reads DetailsJson with camelCase keys, as it does every other API payload; this
+    // direct Serialize call does not get MVC's naming policy.
     private static readonly JsonSerializerOptions _detailsJsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
     };
 
-    // SaveRun is bookkeeping for the sync-history audit trail. Failures here are deliberately
-    // logged and swallowed rather than propagated:
-    //
-    //   * The sync itself has already succeeded or failed on its own merits — the runner records
-    //     that outcome via the SyncRun.MarkSucceeded/Failed call before SaveRun runs. Throwing
-    //     from SaveRun would surface a misleading error (the sync didn't fail; the history row did)
-    //     and trip Hangfire's AutomaticRetry, which would re-run the whole sync and risk
-    //     double-upserts.
-    //   * A persistent DB failure here is observable: the Error-level log fires every run and
-    //     the missing SyncRun row will be visible (or rather, conspicuously missing) in the
-    //     sync history UI.
-    //
-    // Mirrors WorkSyncRunner.SaveRun. If we ever want sync-history persistence to be load-bearing
-    // (e.g. a downstream alerting flow depends on a row existing), revisit then.
+    // Sync history is bookkeeping, so a failure to save it is logged and swallowed: the sync's outcome is
+    // already decided, and a throw would report a sync failure that did not happen and make Hangfire's
+    // AutomaticRetry run the whole sync again. A persistent failure still shows, in the Error log on every
+    // run and as a run missing from sync history.
     private async Task SaveRun(SyncRun run, PeopleSyncDetail details, CancellationToken cancellationToken)
     {
         try
@@ -349,8 +335,7 @@ public sealed class PeopleSyncRunner(
 
     /// <summary>
     /// Per-connection people-sync detail serialized to <see cref="SyncRun.DetailsJson"/>.
-    /// Lives here (not on the SyncRun entity) because the entity's shape is work-item-flavored
-    /// and we don't want to extend it for a single PeopleSync consumer yet.
+    /// Lives here rather than on the SyncRun entity, whose shape is work-item flavored.
     /// </summary>
     private sealed class PeopleSyncDetail
     {

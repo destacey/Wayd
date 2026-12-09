@@ -27,11 +27,9 @@ public sealed class IExternalEmployeeValidator : CustomValidator<IExternalEmploy
         RuleFor(e => e.OfficeLocation)
             .MaximumLength(256);
 
-        // Matches the Employee.EmployeeType column (128). This value is free-form text taken
-        // verbatim from the source (Workday's Worker_Type_Reference descriptor, Entra's
-        // User.employeeType), so customers configure their own values and an over-long one is
-        // plausible. Without this rule it reaches SaveChanges and throws a truncation error that
-        // fails the whole batch — every other employee in the payload included.
+        // Matches the Employee.EmployeeType column (128). The value is customer-configured free text from the
+        // source (Workday's Worker_Type_Reference, Entra's employeeType); an over-long one would otherwise
+        // fail SaveChanges with a truncation error and take the whole batch down with it.
         RuleFor(e => e.EmployeeType)
             .MaximumLength(128);
     }

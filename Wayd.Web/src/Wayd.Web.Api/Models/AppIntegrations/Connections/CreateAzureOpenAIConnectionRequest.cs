@@ -2,6 +2,7 @@
 
 namespace Wayd.Web.Api.Models.AppIntegrations.Connections;
 
+/// <summary>Creates an Azure OpenAI connection; send it with the type discriminator <c>azure-openai</c>.</summary>
 public sealed record CreateAzureOpenAIConnectionRequest : CreateConnectionRequest
 {
     /// <summary>
@@ -10,12 +11,12 @@ public sealed record CreateAzureOpenAIConnectionRequest : CreateConnectionReques
     public required string BaseUrl { get; set; }
 
     /// <summary>
-    /// The API key for Azure OpenAI resource.
+    /// The API key for the Azure OpenAI resource.
     /// </summary>
     public required string ApiKey { get; set; }
 
     /// <summary>
-    /// The OpenAI model deployment name to use for this connection (e.g. "gpt-4o")
+    /// The OpenAI model deployment name to use for this connection (e.g. "gpt-4o").
     /// </summary>
     public required string DeploymentName { get; set; }
 

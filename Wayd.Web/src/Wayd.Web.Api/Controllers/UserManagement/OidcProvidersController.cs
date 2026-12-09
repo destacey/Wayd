@@ -134,10 +134,8 @@ public class OidcProvidersController(IDispatcher dispatcher, IUserService userSe
             return BadRequest(result.ToBadRequestObject(HttpContext));
         }
 
-        // 409 distinguishes "you can't delete this yet because users still
-        // depend on it" from "you sent bad data". The body carries the
-        // active-identity count so the UI can show the admin how many users
-        // need to be rebound first.
+        // 409 means users still depend on the provider, as distinct from bad data (400). The body carries
+        // the active-identity count so the UI can show how many users need rebinding first.
         return result.Value.Deleted
             ? NoContent()
             : Conflict(result.Value);
@@ -152,10 +150,8 @@ public class OidcProvidersController(IDispatcher dispatcher, IUserService userSe
     {
         var result = await _dispatcher.Send(new TestOidcProviderDiscoveryCommand(id), cancellationToken);
 
-        // Note: a discovery failure (timeout, 404, bad JSON) returns 200 OK
-        // with Success=false. The 400 path is reserved for the request being
-        // structurally bad (e.g. unknown id) — see DeleteOidcProviderResult
-        // for the same distinction.
+        // A discovery failure (timeout, 404, bad JSON) is a 200 with Success=false; 400 is only for a
+        // request that is itself bad, such as an unknown id.
         return result.IsSuccess
             ? Ok(result.Value)
             : BadRequest(result.ToBadRequestObject(HttpContext));

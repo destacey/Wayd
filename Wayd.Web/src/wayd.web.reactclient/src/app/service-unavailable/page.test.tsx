@@ -1,7 +1,7 @@
 import { render, screen, fireEvent, act } from '@testing-library/react'
 import ServiceUnavailablePage from './page'
 
-// Mock fetch response (Response class is not available in jsdom)
+// The page reads nothing from the response, so a bare object stands in.
 const mockOkResponse = { ok: true, status: 200 }
 const mock404Response = { ok: false, status: 404 }
 

@@ -34,7 +34,7 @@ public sealed class SyncAzureDevOpsConnectionConfigurationCommandHandler(IAppInt
         }
 
 
-        // this is a temporary process to set the SystemId if it is missing
+        // Temporary: backfills the SystemId of a connection that has none.
         if (string.IsNullOrWhiteSpace(connection.SystemId))
         {
             var setSystemIdResult = await SetConnectionSystemId(connection, cancellationToken);
@@ -114,7 +114,10 @@ public sealed class SyncAzureDevOpsConnectionConfigurationCommandHandler(IAppInt
             return LogAndReturnFailure(importWorkspacesResult);
         }
 
-        var syncTeamsResult = connection.SyncTeams(request.Teams, _timestamp);
+        var teams = request.Teams
+            .Select(t => new AzureDevOpsBoardsWorkspaceTeam(t.WorkspaceId, t.Id, t.Name, t.BoardId))
+            .ToList();
+        var syncTeamsResult = connection.SyncTeams(teams, _timestamp);
         if (syncTeamsResult.IsFailure)
         {
             return LogAndReturnFailure(syncTeamsResult);
@@ -132,7 +135,6 @@ public sealed class SyncAzureDevOpsConnectionConfigurationCommandHandler(IAppInt
             return Result.Failure("The connection changed while its projects were being refreshed. Refresh them again.");
         }
 
-        // Detect and handle workspace process changes
         await UpdateWorkspaceProcessAssignments(connection, workspaceProcessesBefore, cancellationToken);
 
         return Result.Success();

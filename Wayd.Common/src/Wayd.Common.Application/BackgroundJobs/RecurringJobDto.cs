@@ -1,8 +1,7 @@
 namespace Wayd.Common.Application.BackgroundJobs;
 
 /// <summary>
-/// A registered recurring job. Until this was surfaced, recurring jobs could be created through the
-/// Wayd UI but only listed or removed from the scheduler's own dashboard.
+/// A registered recurring job: its schedule, what it invokes, and how its last run went.
 /// </summary>
 public sealed record RecurringJobDto
 {

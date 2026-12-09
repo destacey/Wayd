@@ -3,6 +3,7 @@ using Wayd.Common.Domain.Enums.AppIntegrations;
 
 namespace Wayd.Web.Api.Models.AppIntegrations.Connections;
 
+/// <summary>Updates a Microsoft Entra ID connection; send it with the type discriminator <c>entra</c>.</summary>
 public sealed record UpdateEntraConnectionRequest : UpdateConnectionRequest
 {
     /// <summary>

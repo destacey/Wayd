@@ -39,7 +39,7 @@ public sealed class DeletePlanningIntervalObjectiveCommandHandler(IPlanningDbCon
             return Result.Failure($"Unable to remove Planning Interval Objective {request.PlanningIntervalObjectiveId} from Planning Interval {request.PlanningIntervalId}. Error: {deleteResult.Error}");
         }
 
-        // TODO: this is a hack to ensure the PI objective is soft deleted.  We should be able to just remove it from the collection and save changes.
+        // TODO: removing the objective from the collection should be enough to soft delete it; until it is, mark it deleted here.
         _planningDbContext.Entry(piObjective).State = EntityState.Deleted;
 
         // A link has no foreign key to its record, and a deleted objective is reachable from nowhere to remove them later.

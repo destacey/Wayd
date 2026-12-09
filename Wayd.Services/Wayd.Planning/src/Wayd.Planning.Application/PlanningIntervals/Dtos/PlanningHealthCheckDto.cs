@@ -2,6 +2,7 @@
 
 namespace Wayd.Planning.Application.PlanningIntervals.Dtos;
 
+/// <summary>A planning interval objective's current health check: how the objective is doing, by whom, and until when the reading stands.</summary>
 public sealed record PlanningHealthCheckDto
 {
     /// <summary>

@@ -74,7 +74,7 @@ public class MembershipDateRangeTests
         LocalDate? end = new(2020, 1, 1);
 
         // ACT & ASSERT
-        // The Guard.Against clause should return an ArgumentNullException, but it isn't
+        // The cast to LocalDate throws before the constructor runs, so its guard is never reached.
         var excpetion = Assert.Throws<InvalidOperationException>(() => new MembershipDateRange((LocalDate)start!, end));
 
         // ASSERT

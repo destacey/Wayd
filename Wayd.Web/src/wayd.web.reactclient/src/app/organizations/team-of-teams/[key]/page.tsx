@@ -449,7 +449,8 @@ const TeamOfTeamsDetailsPage = (props: {
           // and the grid has a Type column. There is no
           // /organizations/team-of-teams route to link back to.
           parent: { label: 'Teams', href: '/organizations/teams' },
-          // The code, not the numeric key — see the teams page.
+          // The code, not the numeric key: it is what people say out loud, and the
+          // numeric key is carried in the record facts rail.
           recordKey: team.code,
           tags: <InactiveTag isActive={team.isActive ?? false} />,
           actions: <PageActions actionItems={actionsMenuItems} />,

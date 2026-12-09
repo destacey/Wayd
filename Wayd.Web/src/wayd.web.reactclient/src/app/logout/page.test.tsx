@@ -1,9 +1,8 @@
 import { render, screen } from '@testing-library/react'
 
-// window.location.replace is non-configurable in jsdom; mock the module-level
-// side-effect rather than the browser API.
+// Replaces the page under test with a stand-in that has no redirect, so these
+// tests render the stand-in, not the real page.
 vi.mock('./page', () => {
-  // Re-implement without the useEffect redirect so rendering tests work cleanly.
   return {
     default: function LogoutPage() {
       return (

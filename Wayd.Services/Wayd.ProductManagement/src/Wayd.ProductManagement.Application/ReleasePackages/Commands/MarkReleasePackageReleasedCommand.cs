@@ -8,7 +8,7 @@ namespace Wayd.ProductManagement.Application.ReleasePackages.Commands;
 /// </summary>
 /// <remarks>
 /// The package is the unit that shipped, so one pipeline run counts once even where it carried several
-/// component releases.
+/// component versions.
 /// </remarks>
 public sealed record MarkReleasePackageReleasedCommand(Guid Id, Instant ReleasedAt) : ICommand, IRequireLinkedEmployee;
 

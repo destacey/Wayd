@@ -7,10 +7,10 @@ using Wayd.ProjectPortfolioManagement.Domain.Models.Authorization;
 namespace Wayd.ProjectPortfolioManagement.Application.Projects.Commands;
 
 /// <summary>
-/// Command to change the Key of a Project.
+/// Changes a project's key.
 /// </summary>
-/// <param name="Id"></param>
-/// <param name="Key">The new Key to assign to the Project.</param>
+/// <param name="Id">The project to change.</param>
+/// <param name="Key">The new key.</param>
 public sealed record ChangeProjectKeyCommand(Guid Id, ProjectKey Key) : ICommand, IRequireLinkedEmployee;
 
 public sealed class ChangeProjectKeyCommandValidator : AbstractValidator<ChangeProjectKeyCommand>

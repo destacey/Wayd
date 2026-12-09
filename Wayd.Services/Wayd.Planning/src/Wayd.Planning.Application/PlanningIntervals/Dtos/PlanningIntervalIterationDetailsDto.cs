@@ -2,6 +2,7 @@
 
 namespace Wayd.Planning.Application.PlanningIntervals.Dtos;
 
+/// <summary>An iteration of a planning interval in full, with its state today and the planning interval it belongs to.</summary>
 public sealed record PlanningIntervalIterationDetailsDto : IMapFrom<PlanningIntervalIteration>
 {
     /// <summary>
@@ -39,6 +40,7 @@ public sealed record PlanningIntervalIterationDetailsDto : IMapFrom<PlanningInte
     /// </summary>
     public required SimpleNavigationDto Category { get; set; }
 
+    /// <summary>The planning interval the iteration belongs to.</summary>
     public required NavigationDto PlanningInterval { get; set; }
 
     public static TypeAdapterConfig CreateTypeAdapterConfig(LocalDate asOf)

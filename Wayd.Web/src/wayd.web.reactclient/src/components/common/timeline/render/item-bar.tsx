@@ -1,8 +1,8 @@
 'use client'
 
-// timeline/render/item-bar.tsx — a single range bar or milestone diamond.
-// Variant-agnostic: it just draws a box. Move/resize/progress handles are
-// layered on later (FR-5); this is the static visual + click handling.
+// A single range bar or milestone diamond.
+// Variant-agnostic: draws the box, its label, click handling and the
+// move/resize/progress handles; the drag logic lives with the caller.
 
 import { FC } from 'react'
 import type { ItemBox } from '../core/geometry'
@@ -130,7 +130,7 @@ export const ItemBar: FC<ItemBarProps> = ({
           <div className={styles.progressFill} style={{ width: progressX }} />
         )}
 
-        {/* One-day bars render their label outside (below); inside otherwise. */}
+        {/* One-day bars render their label outside (to the right); inside otherwise. */}
         {!isOneDay && (
           <span
             className={styles.barLabel}

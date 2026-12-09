@@ -28,9 +28,6 @@ public sealed class GetRiskQueryHandler : IQueryHandler<GetRiskQuery, RiskDetail
     public async Task<RiskDetailsDto?> Handle(GetRiskQuery request, CancellationToken cancellationToken)
     {
         return await _planningDbContext.Risks
-            //.Include(r => r.Team)
-            //.Include(r => r.ReportedBy)
-            //.Include(r => r.Assignee)
             .Where(request.IdOrKeyFilter)
             .ProjectToType<RiskDetailsDto>()
             .FirstOrDefaultAsync(cancellationToken);

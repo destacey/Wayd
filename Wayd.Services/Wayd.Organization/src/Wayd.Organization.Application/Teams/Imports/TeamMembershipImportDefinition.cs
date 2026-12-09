@@ -15,8 +15,8 @@ namespace Wayd.Organization.Application.Teams.Imports;
 /// Teams, so a value stream / ART / team hierarchy can be built in one file.
 /// </summary>
 /// <remarks>
-/// The only <see cref="ImportAtomicity.Atomic"/> import, and the only <see cref="ImportPassScope.WholeSet"/>
-/// pass. Half an imported hierarchy is worse than none, and the correctness argument is concrete: the pass
+/// <see cref="ImportAtomicity.Atomic"/>, with a <see cref="ImportPassScope.WholeSet"/> pass. Half an imported
+/// hierarchy is worse than none, and the correctness argument is concrete: the pass
 /// loads every team tracked with its memberships so EF's relationship fixup keeps both ends of each new edge
 /// consistent, which is what the domain's cycle and overlap checks read. Chunk it and those checks go blind
 /// to the half of the file they cannot see.

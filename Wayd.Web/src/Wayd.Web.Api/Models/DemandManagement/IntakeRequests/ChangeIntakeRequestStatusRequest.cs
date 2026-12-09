@@ -32,7 +32,9 @@ public sealed record IntakeRequestReplyRequest
     /// <summary>An optional subject, up to 200 characters.</summary>
     public string? Subject { get; set; }
 
-    /// <summary>The reply as markdown, mentions written <c>@[Name](employee:{id})</c>.</summary>
+    /// <summary>
+    /// The reply as markdown, up to 10,000 characters. Mention someone as <c>@[Name](employee:{employeeId})</c>.
+    /// </summary>
     public required string Body { get; set; }
 }
 

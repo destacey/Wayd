@@ -1,7 +1,7 @@
 using FluentAssertions;
 using Hangfire.Common;
 using Wayd.AppIntegration.Domain.Models;
-using Wayd.Common.Application.Enums;
+using Wayd.Common.Domain.Enums.AppIntegrations;
 using Wayd.Web.Api.Services;
 
 namespace Wayd.Web.Api.Tests.Sut.Services;

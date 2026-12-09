@@ -162,7 +162,6 @@ const TeamObjectivesListCard = ({
 
     setObjectives(updatedObjectives)
 
-    // after optimistic update
     const changedObjectivesDictionary: { [key: string]: number } = {}
     updatedObjectives.forEach((o, i) => {
       const position = i + 1

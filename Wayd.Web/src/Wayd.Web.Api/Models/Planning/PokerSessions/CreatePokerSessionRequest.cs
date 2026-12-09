@@ -3,9 +3,18 @@ using Wayd.Planning.Application.PokerSessions.Commands;
 
 namespace Wayd.Web.Api.Models.Planning.PokerSessions;
 
+/// <summary>
+/// A new poker session. It starts Active, with the caller as its first facilitator and no rounds.
+/// </summary>
 public class CreatePokerSessionRequest
 {
+    /// <summary>The session's name; required, at most 256 characters.</summary>
     public string Name { get; set; } = default!;
+
+    /// <summary>
+    /// Id of the active estimation scale the session votes on; required. The session is pinned to the scale's
+    /// current version.
+    /// </summary>
     public Guid EstimationScaleId { get; set; }
 
     /// <summary>

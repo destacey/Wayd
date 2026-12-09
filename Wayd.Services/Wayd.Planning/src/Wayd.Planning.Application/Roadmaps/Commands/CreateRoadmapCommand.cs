@@ -34,20 +34,11 @@ public sealed class CreateRoadmapCommandValidator : AbstractValidator<CreateRoad
 
         RuleFor(x => x.Visibility)
             .IsInEnum();
-
-        //When(x => x.color != null, () => RuleFor(x => x.color).IsHexColor());
-
-        //When(x => x.ParentId.HasValue, () =>
-        //{
-        //    RuleFor(x => x.ParentId)
-        //        .NotEmpty();
-        //});
     }
 
-    // Resolved rather than read from the token claim, which is a snapshot taken at sign-in: an admin
-    // who links a user mid-session would otherwise see this throw. LinkedEmployeeMiddleware has already
-    // rejected callers with no link, so a null here means the resolve raced a concurrent unlink — treat
-    // it as "not an owner" and let validation report it, rather than throwing.
+    // Resolved rather than read from the token claim, a sign-in snapshot that misses a link made mid-session.
+    // LinkedEmployeeMiddleware has already rejected callers with no link, so null means a concurrent unlink:
+    // report it as "not an owner" rather than throwing.
     public async Task<bool> IncludeCurrentUser(IEnumerable<Guid> ownerIds, CancellationToken cancellationToken)
     {
         var employeeId = await _currentPrincipal.GetEmployeeId(cancellationToken);
@@ -72,8 +63,7 @@ public sealed class CreateRoadmapCommandHandler(IPlanningDbContext planningDbCon
         if (currentUserEmployeeId is null)
             LinkedEmployeeRequired.Throw();
 
-        // Likewise the creator-is-an-owner rule: the domain accepts whatever owner ids it is
-        // given, so a direct call could otherwise create a roadmap the caller cannot administer.
+        // Likewise the creator-is-an-owner rule: the domain accepts whatever owner ids it is given.
         if (!request.OwnerIds.Contains(currentUserEmployeeId.Value))
             return Result.Failure<ObjectIdAndKey>("You must be one of the roadmap's owners.");
 

@@ -74,7 +74,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Api.UserManagement.Roles
         /// Create or update a role.
         /// </summary>
         /// <returns>A <see cref="string"/></returns>
-        /// <param name="body">The request body</param>
+        /// <param name="body">Creates a role, or renames and redescribes an existing one when `id` is set. Built-in roles cannot be changed.</param>
         /// <param name="cancellationToken">Cancellation token to use when cancelling requests</param>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
         /// <exception cref="global::Wayd.Tools.DataGeneration.Cli.Client.Models.HttpValidationProblemDetails">When receiving a 422 status code</exception>
@@ -118,7 +118,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Api.UserManagement.Roles
         /// Create or update a role.
         /// </summary>
         /// <returns>A <see cref="RequestInformation"/></returns>
-        /// <param name="body">The request body</param>
+        /// <param name="body">Creates a role, or renames and redescribes an existing one when `id` is set. Built-in roles cannot be changed.</param>
         /// <param name="requestConfiguration">Configuration for the request such as headers, query parameters, and middleware options.</param>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable

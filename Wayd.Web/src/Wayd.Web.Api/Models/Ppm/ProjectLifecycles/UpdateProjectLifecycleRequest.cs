@@ -2,6 +2,7 @@
 
 namespace Wayd.Web.Api.Models.Ppm.ProjectLifecycles;
 
+/// <summary>Replaces a proposed project lifecycle's name and description; Active and Archived lifecycles cannot be changed.</summary>
 public sealed record UpdateProjectLifecycleRequest
 {
     /// <summary>

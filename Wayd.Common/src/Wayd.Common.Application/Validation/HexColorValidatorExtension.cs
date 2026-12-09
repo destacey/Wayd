@@ -1,11 +1,10 @@
 namespace Wayd.Common.Application.Validation;
 
-// The colour format Wayd accepts wherever a user picks a colour — roadmap items and palettes, story
-// map personas, and anything added later. Three- or six-digit hex, which is what the Ant Design
-// colour pickers emit.
-//
-// Shared so the rule cannot drift between features: a length limit alone would accept "red" or
-// "purple7", which store happily and then render as no colour at all.
+/// <summary>
+/// The colour format Wayd accepts wherever a user picks a colour: three- or six-digit hex, which is what the
+/// Ant Design colour pickers emit. Use it for every colour field — a length limit alone accepts "red" or
+/// "purple7", which store and then render as no colour at all.
+/// </summary>
 public static class HexColorValidatorExtension
 {
     private const string Pattern = "^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$";

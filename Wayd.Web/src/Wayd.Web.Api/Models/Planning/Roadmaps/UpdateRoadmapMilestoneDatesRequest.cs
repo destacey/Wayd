@@ -4,6 +4,9 @@ using OneOf;
 
 namespace Wayd.Web.Api.Models.Planning.Roadmaps;
 
+/// <summary>
+/// A new date for a roadmap milestone. Sent with <c>$type</c> milestone.
+/// </summary>
 public sealed record UpdateRoadmapMilestoneDatesRequest : UpdateRoadmapItemDatesRequest
 {
     /// <summary>

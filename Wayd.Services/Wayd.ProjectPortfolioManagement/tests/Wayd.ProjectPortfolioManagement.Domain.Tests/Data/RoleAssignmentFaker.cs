@@ -5,7 +5,7 @@ using Wayd.TestData.Core;
 namespace Wayd.ProjectPortfolioManagement.Domain.Tests.Data;
 
 /// <summary>
-/// Faker for RoleAssignment. Since it's generic, you'll need to specify the role enum type when using it.
+/// Generates role assignments for a PPM record's role enum.
 /// </summary>
 /// <typeparam name="T">The role enum type (e.g., ProjectRole, ProgramRole, ProjectPortfolioRole)</typeparam>
 public sealed class RoleAssignmentFaker<T> : PrivateConstructorFaker<RoleAssignment<T>> where T : Enum

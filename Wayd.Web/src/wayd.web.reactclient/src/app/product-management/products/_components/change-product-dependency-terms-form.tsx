@@ -33,9 +33,8 @@ interface ChangeProductDependencyTermsFormValues {
 /**
  * Changes the terms a dependency holds on — its strength, how the products talk, or both.
  *
- * Opens on the current terms rather than pre-flipping the strength, which is what the strength-only form
- * used to do: with two fields there is no single "other" value to offer, and pre-selecting one would put a
- * change in front of somebody who came to edit the other.
+ * Opens on the current terms: with two fields there is no single "other" value to offer, and
+ * pre-selecting one would put a change in front of somebody who came to edit the other.
  *
  * A change ends the dependency and records a new one from the chosen day, so time before it is still judged
  * by the terms that held then. Writing down styles that were never recorded is not a change — see
@@ -133,7 +132,7 @@ const ChangeProductDependencyTermsForm = ({
       okText={isOnlyRecordingStyles ? 'Record' : 'Change'}
       confirmLoading={isSaving}
       onCancel={handleCancel}
-      keyboard={false} // disable esc key to close modal
+      keyboard={false}
       destroyOnHidden
     >
       {nothingChanged ? (

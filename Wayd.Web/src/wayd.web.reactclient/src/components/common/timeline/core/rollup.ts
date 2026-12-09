@@ -1,13 +1,11 @@
-// timeline/core/rollup.ts
 // Summary rollup (pure, generic). For a tree of records where some nodes are
 // parents (containers) and some carry a date range, compute each parent's
 // rolled-up span (min descendant start → max descendant end) and an aggregated
 // progress. Used by a Gantt to draw a summary bar on a parent/stage row.
 //
-// This is deliberately decoupled from any specific record type: the caller
-// supplies accessors, so it works equally for a WaydGrid tree node or a
-// timeline item tree. Progress is optional end-to-end — a parent's progress is
-// undefined unless at least one descendant carries one.
+// The caller supplies accessors, so it works for any tree shape. Progress is
+// optional end-to-end — a parent's progress is undefined unless at least one
+// descendant carries one.
 
 /** A summarized span for one parent node, derived from its descendants. */
 export interface SummarySpan {
@@ -46,9 +44,8 @@ interface Agg {
 
 /**
  * Walk the tree and compute a SummarySpan for every node that has at least one
- * DESCENDANT range (i.e. a parent whose span should bracket its children). A
- * leaf, or a node whose own range already covers it, is not summarized — the
- * caller draws that node's own bar directly. Returns a map keyed by node id.
+ * descendant range; the span covers the node's own range too. A leaf is not
+ * summarized — the caller draws its own bar. Returns a map keyed by node id.
  */
 export function rollupSummaries<T>(
   roots: T[],
@@ -57,8 +54,8 @@ export function rollupSummaries<T>(
   const { id, children, start, end, progress } = accessors
   const out = new Map<string, SummarySpan>()
 
-  // Post-order walk: returns the aggregate of a node's OWN range plus all its
-  // descendants, so a parent can bracket the whole subtree beneath it.
+  // Post-order walk: returns the aggregate of a node's own range plus all its
+  // descendants.
   const visit = (node: T): Agg | null => {
     const kids = children(node) ?? []
     let agg: Agg | null = null
@@ -89,14 +86,12 @@ export function rollupSummaries<T>(
       }
     }
 
-    // This node's own range (a parent may or may not have one).
     const os = start(node)
     const oe = end(node)
     if (os != null && oe != null) {
       fold(os, oe, progress?.(node))
     }
 
-    // Descendants.
     let childRanges = 0
     for (const child of kids) {
       const childAgg = visit(child)
@@ -110,8 +105,6 @@ export function rollupSummaries<T>(
       }
     }
 
-    // Only nodes with at least one DESCENDANT range get a summary entry — a leaf
-    // (own range, no children) draws its own bar and needs no rollup.
     if (agg && childRanges > 0) {
       const a = agg as Agg
       out.set(id(node), {

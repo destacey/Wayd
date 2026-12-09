@@ -15,8 +15,12 @@ using Wayd.Common.Domain.Enums.AppIntegrations;
 
 namespace Wayd.AppIntegration.Application.Connections.Dtos;
 
+/// <summary>
+/// A connection to an outside system, returned by the get-connection operation. The <c>$type</c> discriminator
+/// names the connector (<c>azure-devops</c>, <c>azure-openai</c>, <c>entra</c>, <c>workday</c>, <c>teams</c>), and
+/// each adds its own <c>configuration</c>.
+/// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "$type")]
-//[JsonDerivedType(typeof(ConnectionDetailsDto), typeDiscriminator: "connection")]
 [JsonDerivedType(typeof(AzureDevOpsConnectionDetailsDto), typeDiscriminator: "azure-devops")]
 [JsonDerivedType(typeof(AzureOpenAIConnectionDetailsDto), typeDiscriminator: "azure-openai")]
 [JsonDerivedType(typeof(EntraConnectionDetailsDto), typeDiscriminator: "entra")]

@@ -1,9 +1,8 @@
 namespace Wayd.Tools.DataGeneration.Cli.Generation;
 
 /// <summary>
-/// Curated, realistic vocabulary for naming teams and roles. Purpose-built to replace the nonsense
-/// Bogus word-salad ("Soft Corporate Rustic Soft Car") with names that read like a real engineering
-/// organization: a product/business domain paired with a functional area.
+/// Curated vocabulary for naming teams and roles, so names read like a real engineering organization — a
+/// product/business domain paired with a functional area — rather than Bogus word-salad.
 /// </summary>
 internal static class OrgVocabulary
 {
@@ -35,8 +34,8 @@ internal static class OrgVocabulary
         "Value Stream", "Portfolio", "Division",
     ];
 
-    // Roles used at each tier of the hierarchy. Kept distinct from the discipline pool so tier leadership
-    // reads clearly. All of these are ensured as TeamMemberRoles before staffing.
+    // Roles used at each tier of the hierarchy. Every role a member is given is ensured as a team member role
+    // before staffing is imported.
 
     /// <summary>Role for an engineering manager who leads a single team and is also an IC on it.</summary>
     internal const string EngineeringManagerRole = "Engineering Manager";
@@ -55,8 +54,8 @@ internal static class OrgVocabulary
     internal const string ValueStreamProductLeadRole = "VP of Product";
 
     /// <summary>
-    /// Team-member roles (disciplines). The first entry is treated as a team's primary discipline pool
-    /// anchor; staffing mixes these to create cross-functional teams.
+    /// Team-member roles (disciplines), drawn at random so teams are cross-functional. Includes
+    /// <see cref="EngineeringManagerRole"/>, so exclude it when drawing a discipline for an engineering manager.
     /// </summary>
     internal static readonly string[] Roles =
     [

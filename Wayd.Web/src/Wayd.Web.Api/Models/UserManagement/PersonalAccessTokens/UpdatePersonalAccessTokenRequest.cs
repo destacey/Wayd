@@ -3,6 +3,7 @@ using Wayd.Common.Application.Interfaces;
 
 namespace Wayd.Web.Api.Models.UserManagement.PersonalAccessTokens;
 
+/// <summary>Changes a personal access token's name and expiration; both are overwritten. Its scope cannot be changed.</summary>
 public sealed record UpdatePersonalAccessTokenRequest
 {
     /// <summary>

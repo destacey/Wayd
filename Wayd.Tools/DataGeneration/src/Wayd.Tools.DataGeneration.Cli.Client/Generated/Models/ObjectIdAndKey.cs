@@ -7,14 +7,15 @@ using System.IO;
 using System;
 namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 {
+    /// <summary>
+    /// The id and key of a record just created. Returned by create endpoints.
+    /// </summary>
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
-    #pragma warning disable CS1591
     public partial class ObjectIdAndKey : IParsable
-    #pragma warning restore CS1591
     {
-        /// <summary>The id property</summary>
+        /// <summary>The new record&apos;s id.</summary>
         public Guid? Id { get; set; }
-        /// <summary>The key property</summary>
+        /// <summary>The new record&apos;s numeric key, unique among records of its type.</summary>
         public int? Key { get; set; }
         /// <summary>
         /// Creates a new instance of the appropriate class based on discriminator value

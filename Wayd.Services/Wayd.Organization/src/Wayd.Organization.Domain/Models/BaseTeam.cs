@@ -18,8 +18,7 @@ public abstract class BaseTeam : BaseSoftDeletableEntity, ISimpleTeam, IHasIdAnd
     protected readonly List<TeamMembership> _parentMemberships = [];
     protected readonly List<TeamMember> _members = [];
 
-    /// <summary>Gets the key.</summary>
-    /// <value>The key.</value>
+    /// <summary>The team's database-generated number, shown to users and used in its URL.</summary>
     public int Key { get; protected init; }
 
     /// <summary>
@@ -31,8 +30,7 @@ public abstract class BaseTeam : BaseSoftDeletableEntity, ISimpleTeam, IHasIdAnd
         protected set => field = Guard.Against.NullOrWhiteSpace(value, nameof(Name)).Trim();
     } = null!;
 
-    /// <summary>Gets the code.</summary>
-    /// <value>The code.</value>
+    /// <summary>The team's short code, by which imports and other modules find it.</summary>
     public TeamCode Code
     {
         get;
@@ -48,8 +46,7 @@ public abstract class BaseTeam : BaseSoftDeletableEntity, ISimpleTeam, IHasIdAnd
         protected set => field = value.NullIfWhiteSpacePlusTrim();
     }
 
-    /// <summary>Gets the type.  This value should not change.</summary>
-    /// <value>The type.</value>
+    /// <summary>Whether this is a team or a team of teams. Never changes once set.</summary>
     public TeamType Type { get; protected set; }
 
     /// <summary>
@@ -67,11 +64,10 @@ public abstract class BaseTeam : BaseSoftDeletableEntity, ISimpleTeam, IHasIdAnd
     /// </summary>
     public bool IsActive { get; protected set; } = true;
 
-    /// <summary>Gets the parent memberships.</summary>
-    /// <value>The parent memberships.</value>
+    /// <summary>The team's placements beneath a team of teams over time; at most one in effect on any day.</summary>
     public IReadOnlyCollection<TeamMembership> ParentMemberships => _parentMemberships.AsReadOnly();
 
-    /// <summary>Gets the members of this team.</summary>
+    /// <summary>The employees on the team, one row per role held.</summary>
     public IReadOnlyCollection<TeamMember> Members => _members.AsReadOnly();
 
     /// <summary>Adds a member to this team with one or more roles.</summary>
@@ -205,12 +201,12 @@ public abstract class BaseTeam : BaseSoftDeletableEntity, ISimpleTeam, IHasIdAnd
         return Result.Success(member);
     }
 
-    /// <summary>Adds the team membership.</summary>
-    /// <param name="parentTeam">The parent team.</param>
-    /// <param name="dateRange">The date range.</param>
+    /// <summary>
+    /// Places the team beneath <paramref name="parentTeam"/> for <paramref name="dateRange"/>. Fails when either
+    /// team is inactive, the range overlaps another of its parent memberships, or the parent is a descendant of
+    /// this team during the range.
+    /// </summary>
     /// <param name="actor">Who is making the change, for the domain event this raises.</param>
-    /// <param name="timestamp">The timestamp.</param>
-    /// <returns></returns>
     public Result<TeamMembership> AddTeamMembership(TeamOfTeams parentTeam, MembershipDateRange dateRange, EventActor actor, Instant timestamp)
     {
         Guard.Against.Null(parentTeam);
@@ -244,13 +240,10 @@ public abstract class BaseTeam : BaseSoftDeletableEntity, ISimpleTeam, IHasIdAnd
     }
 
     /// <summary>
-    /// Updates the team membership.
+    /// Changes the dates of one of the team's parent memberships, under the same rules as adding one. Raises
+    /// nothing when the dates are unchanged.
     /// </summary>
-    /// <param name="membershipId"></param>
-    /// <param name="dateRange"></param>
     /// <param name="actor">Who is making the change, for the domain event this raises.</param>
-    /// <param name="timestamp"></param>
-    /// <returns></returns>
     public Result<TeamMembership> UpdateTeamMembership(Guid membershipId, MembershipDateRange dateRange, EventActor actor, Instant timestamp)
     {
         Guard.Against.Null(dateRange);
@@ -263,7 +256,7 @@ public abstract class BaseTeam : BaseSoftDeletableEntity, ISimpleTeam, IHasIdAnd
             return Result.Failure<TeamMembership>($"Memberships can not be updated on inactive teams. {Name} is inactive.");
 
         if (!membership.Target.IsActive)
-            return Result.Failure<TeamMembership>($"Memberships can not be updated on inactive teams. {membership.Target.IsActive} is inactive.");
+            return Result.Failure<TeamMembership>($"Memberships can not be updated on inactive teams. {membership.Target.Name} is inactive.");
 
         if (_parentMemberships.Any(m => m.Id != membershipId && m.DateRange.Overlaps(dateRange)))
             return Result.Failure<TeamMembership>("Teams can only have one active parent Team Membership.  This membership would create an overlapping membership.");
@@ -284,11 +277,9 @@ public abstract class BaseTeam : BaseSoftDeletableEntity, ISimpleTeam, IHasIdAnd
         return membership;
     }
 
-    /// <summary>Removes a team membership.</summary>
-    /// <param name="membershipId">The membership identifier.</param>
+    /// <summary>Removes one of the team's parent memberships. Fails when either team is inactive.</summary>
     /// <param name="actor">Who is making the change, for the domain event this raises.</param>
-    /// <param name="timestamp">The timestamp.</param>
-    /// <returns>On success, returns the TeamMembership that was deleted.  This is needed until the EF core bug is fixed.</returns>
+    /// <returns>The removed membership, which the caller marks deleted: the handlers load the team untracked.</returns>
     public Result<TeamMembership> RemoveTeamMembership(Guid membershipId, EventActor actor, Instant timestamp)
     {
         var membership = _parentMemberships.SingleOrDefault(m => m.Id == membershipId);
@@ -299,7 +290,7 @@ public abstract class BaseTeam : BaseSoftDeletableEntity, ISimpleTeam, IHasIdAnd
             return Result.Failure<TeamMembership>($"Memberships can not be removed from inactive teams. {Name} is inactive.");
 
         if (!membership.Target.IsActive)
-            return Result.Failure<TeamMembership>($"Memberships can not be removed from inactive teams. {membership.Target.IsActive} is inactive.");
+            return Result.Failure<TeamMembership>($"Memberships can not be removed from inactive teams. {membership.Target.Name} is inactive.");
 
         _parentMemberships.Remove(membership);
 

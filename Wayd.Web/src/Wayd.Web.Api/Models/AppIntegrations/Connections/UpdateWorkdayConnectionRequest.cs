@@ -3,6 +3,7 @@ using Wayd.Common.Domain.Enums.AppIntegrations;
 
 namespace Wayd.Web.Api.Models.AppIntegrations.Connections;
 
+/// <summary>Updates a Workday connection; send it with the type discriminator <c>workday</c>.</summary>
 public sealed record UpdateWorkdayConnectionRequest : UpdateConnectionRequest
 {
     /// <summary>The WSDL URL from Workday's "View API Clients" screen.</summary>

@@ -12,7 +12,7 @@ Every entity in Wayd — a project, a team, an employee, a program — gets a **
 Start with [Does it get a record page at all?](#does-it-get-a-record-page-at-all) — a record with nothing but its own fields is better served by a panel beside its list than by a page of its own.
 
 :::info[Status]
-This is the target pattern. Existing pages are migrating to it area by area (see [Adoption](#adoption)). When adding a **new** record page, follow this document rather than copying an older page.
+Every record route renders `RecordLayout` or `RecordShell`, but some pages still hold parts of the older pattern — facts in antd `Descriptions`, for one (see [Adoption](#adoption)). When adding a **new** record page, follow this document rather than copying an older page.
 :::
 
 ## The five slots
@@ -64,6 +64,7 @@ Pages do not render it directly — `RecordLayout` takes a `record` prop and ren
 | `tags` | Status and other qualifiers beside the name |
 | `caption` | A secondary line on its own beneath the whole bar — who raised the record and when. Kept off the bar so the key, tags and actions stay level with the name |
 | `actions` | Record-level actions, aligned right — usually `PageActions` |
+| `follow` | The record to offer following for; the follow button sits after the actions, beside the facts toggle |
 
 `subtitle` names the page, `descriptor` describes the record and `caption` places it in time; do not put a job title in `subtitle`. The facts toggle in the bar is supplied by `RecordLayout` when the page passes `facts`.
 
@@ -350,7 +351,6 @@ const [openDeleteForm, setOpenDeleteForm] = useState(false)
 ## Data fetching
 
 - **Section counts come from one query on the record**, not one query per section. The rail renders complete on first paint; sections still load their own data lazily when opened.
-- **Prefetch on rail hover** with RTK Query's `usePrefetch` — people hover before they click.
 - **Do not keep sections mounted** to make switching fast. It defeats the section-keyed error boundary and holds grid virtualizers alive off-screen; the query cache already makes remounting cheap.
 
 :::danger[Counts must share invalidation tags with the data they count]
@@ -431,7 +431,7 @@ Charts come from `@ant-design/charts` (G2 v5), loaded through `src/components/co
 :::danger[`autoFit` is not enough on its own]
 `autoFit: true` sizes a chart when it mounts and afterwards re-fits **only on the window's `resize` event**. Anything else that changes its width — opening or dragging the record facts rail, collapsing the app sider, a `Col` settling after first paint — never reaches it, so the canvas keeps its old size and overflows its card, or renders at zero width and appears blank.
 
-Every chart needs `autoFit: true` **and** `useChartRemountOnResize()`: attach its `ref` to a wrapper div, pass `renderKey` as the chart's `key`. This has been missed three times; if a chart is blank or overflowing, check this first.
+Every chart needs `autoFit: true` **and** `useChartRemountOnResize()`: attach its `ref` to a wrapper div, pass `renderKey` as the chart's `key`. If a chart is blank or overflowing, check this first.
 :::
 
 **A closed vocabulary gets a fixed colour scale.** Where the categories are a known set — work status, dependency health — pass a `scale.color` with the full domain, resolved from the same mapping the matching tags use. Two things follow: a category is the same colour on every chart, and dropping an empty category cannot re-index the palette and hand one category another's colour. `BreakdownPie` takes this as `colorScale`, and supplying it also switches the chart to a legend naming every value, so a chart showing a single slice still says what the alternatives were.
@@ -539,16 +539,13 @@ Emulated widths catch layout; they do not catch touch ergonomics or real-device 
 
 ## Adoption
 
-Nothing forces a big-bang migration. `RecordLayout` and `RecordHeader` are components pages opt into, and `PageTitle` is untouched — an unmigrated page renders exactly as it does today.
+When bringing an older part of an area up to this pattern:
 
-Recommended order for an area:
+1. **Record facts** — move flat `Descriptions` grids into `LabeledContent`.
+2. **Responsive** — section `Select` and inline facts, checked at real widths.
+3. **List page** — identity column and filter chips.
 
-1. **Record facts rail** — move flat `Descriptions` grids into `LabeledContent`. Ships alone, independently valuable.
-2. **`RecordLayout` + section rail** — prove it on the area's largest record first; the header comes with it.
-3. **Responsive** — drawer and section `Select`, checked at real widths.
-4. **List page** — identity column and filter chips.
-
-`PageTitle` and `RecordHeader` are **peers, not predecessor and successor**. `PageTitle` heads a list page, where the title is the largest thing on screen; `RecordHeader` is a record's identity bar. Every list page in the app renders `PageTitle` and will continue to — retiring it would leave list pages with no heading component, and `RecordHeader` cannot stand in for one without growing the branching the two were split apart to avoid.
+`PageTitle` and `RecordHeader` are **peers, not predecessor and successor**. `PageTitle` heads a list page, where the title is the largest thing on screen; `RecordHeader` is a record's identity bar. Every list page renders `PageTitle`, and `RecordHeader` cannot stand in for one without growing the branching the two were split apart to avoid.
 
 ### Page padding
 
@@ -564,7 +561,7 @@ Recommended order for an area:
 `.page-gutters` (in `styles/globals.css`) holds the measurement once: `16px 24px 24px`, tightening below `768px`.
 
 :::danger[Never pad a parent and negate it in the child]
-A child cannot reliably un-pad its parent — negative margins work until something clips, which is what `.app-main-content`'s `overflow-x: hidden` was there to hide. This rule is why `SettingsRecordShell` no longer exists: settings used to pad its content column, so its record pages each had to cancel it again. The padding moved onto the settings *list* pages instead, and the negation went away.
+A child cannot reliably un-pad its parent — negative margins work until something clips. An area's layout therefore never pads its content column; the list pages that want gutters carry them.
 
 An area holding both list and record pages — settings does, and so does the top level — cannot pick one frame for all of them. Keep the gutters on the pages that want them.
 :::

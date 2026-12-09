@@ -29,8 +29,8 @@ internal static class UiPage
     --bg: #14161b; --panel: #1c1f26; --ink: #e8eaef; --muted: #969ca8;
     --line: #2a2e37; --accent: #7e97ff; --accent-ink: #10131a; --code-bg: #101218;
     --error: #ff8b7d;
-    /* A control needs its own edge. The divider line is deliberately faint, and reusing it here left
-       fields as unmarked rectangles on a panel of nearly the same colour. */
+    /* A control needs its own edge: the divider line is too faint to mark a field on a panel of nearly
+       the same colour. */
     --field-bg: #0f1117; --field-line: #667084;
   }
   * { box-sizing: border-box; }
@@ -319,9 +319,8 @@ function render() {
   if (chosen) parts.push(`--recipe ${arg(chosen, '--recipe')}`);
   if (seed !== null) parts.push(`--random-seed ${seed}`);
 
-  // Each flag comes from the schema's own x-cli-flag pairing rather than a list kept here. Written out
-  // by hand this fell seven flags behind the CLI, so a recipe composed on the page printed a command
-  // that generated something else; pairing them at the source is what stops that recurring.
+  // Each flag comes from the schema's own x-cli-flag pairing rather than a list kept here, so the printed
+  // command cannot fall behind the CLI and generate something other than what the page composed.
   for (const [area, spec] of Object.entries(schema.properties)) {
     if (spec.type !== 'object') continue;
     for (const [field, fieldSpec] of Object.entries(spec.properties)) {

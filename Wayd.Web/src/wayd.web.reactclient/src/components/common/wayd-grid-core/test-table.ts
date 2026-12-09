@@ -8,10 +8,9 @@ import type { ColumnDef, Table, TableState } from './index'
 /**
  * Builds a headless TanStack table for assertions in tests.
  *
- * v9 removed the standalone `createTable` these tests used and exposes only
- * the `useTable` hook, so the table is built inside a throwaway render. State
- * is fully controlled by the caller — these are pure structural assertions,
- * nothing dispatches state updates.
+ * TanStack exposes only the `useTable` hook, so the table is built inside a
+ * throwaway render. State is fully controlled by the caller — these are pure
+ * structural assertions, nothing dispatches state updates.
  */
 export function buildHeadlessTable<T extends RowData>(
   data: T[],

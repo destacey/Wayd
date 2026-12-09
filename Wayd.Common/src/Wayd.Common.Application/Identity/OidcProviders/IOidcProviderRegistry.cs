@@ -21,9 +21,8 @@ public interface IOidcProviderRegistry
 
     /// <summary>
     /// Returns all enabled providers. Used by the public /api/auth/providers
-    /// endpoint to render login options. Disabled and pending providers are
-    /// hidden from this list — they don't appear on the login page and exchanges
-    /// against them are rejected.
+    /// endpoint to render login options. Disabled providers are left out: they
+    /// don't appear on the login page and exchanges against them are rejected.
     /// </summary>
     Task<IReadOnlyList<OidcProvider>> GetEnabled(CancellationToken cancellationToken);
 

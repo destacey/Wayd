@@ -6,6 +6,10 @@ using Wayd.Common.Helpers;
 
 namespace Wayd.Common.Application.Employees.Dtos;
 
+/// <summary>
+/// An employee's full profile: name, contact and organizational details, manager and sync source. Returned by the get-
+/// employee endpoint.
+/// </summary>
 public sealed record EmployeeDetailsDto : IMapFrom<Employee>
 {
     /// <summary>The employee's unique identifier.</summary>
@@ -35,7 +39,7 @@ public sealed record EmployeeDetailsDto : IMapFrom<Employee>
     /// <summary>Personal title such as "Dr." or "Ms.", or null when none is recorded. Not the job title.</summary>
     public string? Title { get; set; }
 
-    /// <summary>The employee number assigned by the source system.</summary>
+    /// <summary>The employee's number, unique across employees: from its people system when one manages it, otherwise set by an admin.</summary>
     public required string EmployeeNumber { get; set; }
 
     /// <summary>When the employee was hired, or null when unknown.</summary>
@@ -62,6 +66,7 @@ public sealed record EmployeeDetailsDto : IMapFrom<Employee>
     /// <summary>The employee's office location, or null when none is recorded.</summary>
     public string? OfficeLocation { get; set; }
 
+    /// <summary>The employee's manager, or null when none is recorded.</summary>
     public EmployeeNavigationDto? Manager { get; set; }
 
     /// <summary>
@@ -69,7 +74,7 @@ public sealed record EmployeeDetailsDto : IMapFrom<Employee>
     /// </summary>
     public bool IsActive { get; set; }
 
-    /// <summary>Source-system classification of the working relationship (e.g. "Regular Employee", "Contingent Worker"). Free-form, preserved verbatim from the source system; null when not provided.</summary>
+    /// <summary>The working relationship, such as "Regular Employee" or "Contractor": free text from the people system or an admin; null when not given.</summary>
     public string? EmployeeType { get; set; }
 
     /// <summary>

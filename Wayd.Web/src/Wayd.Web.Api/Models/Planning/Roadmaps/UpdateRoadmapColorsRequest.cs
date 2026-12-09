@@ -3,6 +3,9 @@ using Wayd.Planning.Domain.Models.Roadmaps;
 
 namespace Wayd.Web.Api.Models.Planning.Roadmaps;
 
+/// <summary>
+/// The complete color legend for a roadmap; it replaces the current colors.
+/// </summary>
 public sealed record UpdateRoadmapColorsRequest
 {
     /// <summary>
@@ -23,6 +26,9 @@ public sealed record UpdateRoadmapColorsRequest
     }
 }
 
+/// <summary>
+/// One color in a roadmap's legend, with the caption saying what it represents.
+/// </summary>
 public sealed record UpsertRoadmapColorRequest
 {
     /// <summary>

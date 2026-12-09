@@ -6,38 +6,18 @@ using NetArchTest.Rules;
 namespace Wayd.ArchitectureTests.Sut;
 
 /// <summary>
-/// Tests to enforce CQRS (Command Query Responsibility Segregation) pattern conventions.
-/// These tests ensure that commands, queries, and handlers follow consistent naming and structural patterns.
+/// Enforces the CQRS conventions on commands, queries and their handlers.
 ///
-/// CQRS Conventions Enforced:
+/// Commands and queries: named <c>...Command</c> / <c>...Query</c>, public sealed records.
 ///
-/// Commands:
-/// - Must end with "Command"
-/// - Should be in {Feature}/Commands/ folders
-/// - Should be public classes
-/// - Should not contain business logic (that's in handlers)
+/// Handlers:
+/// - Named <c>...Handler</c>, and public (Wolverine's generated code cannot invoke internal handlers)
+/// - Exactly one per command or query (Wolverine silently combines duplicates)
+/// - Never inject another handler; dispatch through <c>IDispatcher</c>
+/// - A command handler's <c>Handle</c> returns <c>Task&lt;Result&gt;</c> or <c>Task&lt;Result&lt;T&gt;&gt;</c>
 ///
-/// Queries:
-/// - Must end with "Query"
-/// - Should be in {Feature}/Queries/ folders
-/// - Should be public classes
-/// - Should not contain business logic (that's in handlers)
-///
-/// Command Handlers:
-/// - Must end with "CommandHandler" or "Handler" (for commands)
-/// - Should be in the same folder as their command
-/// - Should implement ICommandHandler interface
-/// - Must be public (Wolverine's generated code cannot invoke internal handlers)
-///
-/// Query Handlers:
-/// - Must end with "QueryHandler" or "Handler" (for queries)
-/// - Should be in the same folder as their query
-/// - Should implement IQueryHandler interface
-/// - Must be public (Wolverine's generated code cannot invoke internal handlers)
-///
-/// General Handler Rules:
-/// - Handlers should not reference other handlers directly
-/// - Each command/query must have exactly one corresponding handler (Wolverine silently combines duplicates)
+/// Only the dispatch seams depend on Wolverine's <c>IMessageBus</c>, and only the SaveChanges drain on
+/// <c>IEventPublisher</c>.
 /// </summary>
 public class CqrsPatternTests
 {
@@ -297,9 +277,7 @@ public class CqrsPatternTests
         // Arrange
         var applicationAssemblies = AssemblyHelper.GetApplicationAssemblies();
 
-        // Act - Find all command and query handlers that are NOT public. Wolverine's code generation
-        // news up handlers from a separate (generated) assembly, so it cannot reference internal types
-        // — every command/query handler must be public.
+        // Act - Wolverine's generated code news up handlers from another assembly, so it cannot reach internal types.
         var allTypes = Types.InAssemblies(applicationAssemblies)
             .That()
             .AreClasses()
@@ -323,9 +301,7 @@ public class CqrsPatternTests
     [Fact]
     public void EachCommandOrQuery_ShouldHaveExactlyOneHandler()
     {
-        // Arrange - Wolverine silently COMBINES multiple handlers for the same message (MediatR instead
-        // rejected them at registration). This test restores that safety: exactly one handler per
-        // command/query message type.
+        // Arrange - Wolverine silently combines multiple handlers for the same message instead of rejecting them.
         var applicationAssemblies = AssemblyHelper.GetApplicationAssemblies();
         var infrastructureAssemblies = AssemblyHelper.GetInfrastructureAssemblies();
         var assemblies = applicationAssemblies.Concat(infrastructureAssemblies).Distinct().ToArray();
@@ -378,7 +354,6 @@ public class CqrsPatternTests
         // Act - Check each handler to see if it depends on OTHER handlers (not itself)
         foreach (var handler in allHandlers)
         {
-            // Get the types this handler references
             var referencedTypes = handler.GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)
                 .Select(f => f.FieldType)
                 .Concat(handler.GetProperties().Select(p => p.PropertyType))
@@ -386,7 +361,6 @@ public class CqrsPatternTests
                     .SelectMany(c => c.GetParameters().Select(p => p.ParameterType)))
                 .ToList();
 
-            // Check if any referenced types are OTHER handlers
             foreach (var referencedType in referencedTypes)
             {
                 var otherHandler = allHandlers.FirstOrDefault(h =>
@@ -416,12 +390,20 @@ public class CqrsPatternTests
         // Arrange
         var applicationAssemblies = AssemblyHelper.GetApplicationAssemblies();
 
-        // Act - Classes in EventHandlers namespace should end with Handler
-        var result = Types.InAssemblies(applicationAssemblies)
+        // Act - ResideInNamespace is a prefix match, so "EventHandlers" would select nothing; nested types are a
+        // handler's own records, not handlers
+        var eventHandlerClasses = Types.InAssemblies(applicationAssemblies)
             .That()
-            .ResideInNamespace("EventHandlers")
+            .ResideInNamespaceEndingWith(".EventHandlers")
             .And()
             .AreClasses()
+            .And()
+            .AreNotNested();
+
+        eventHandlerClasses.GetTypes().Should().NotBeEmpty(
+            "the Application layers keep their event handlers in EventHandlers namespaces; finding none means the filter no longer matches them");
+
+        var result = eventHandlerClasses
             .Should()
             .HaveNameEndingWith("Handler")
             .Or()
@@ -496,9 +478,8 @@ public class CqrsPatternTests
             "WolverineDispatcher",     // IDispatcher implementation
             "EventPublisher",          // IEventPublisher implementation
             "WolverineConfiguration",  // host bootstrap
-            // Reaches it only through IDbContextOutbox, to enroll the save in the outbox and publish
-            // domain events post-commit. That seam is the point of the durable outbox, and this rule
-            // only began seeing infrastructure once its assembly loader was fixed.
+            // Reaches it only through IDbContextOutbox, to enroll the save in the durable outbox and publish
+            // domain events after commit.
             "BaseDbContext",
         };
 
@@ -633,14 +614,11 @@ public class CqrsPatternTests
     }
 
     /// <summary>
-    /// Checks if a type is a record by looking for compiler-generated members.
-    /// Records in C# have an EqualityContract property that is generated by the compiler.
-    /// This is the most reliable way to detect records.
+    /// Whether a type is a record, detected by the <c>EqualityContract</c> property the compiler generates for
+    /// every record.
     /// </summary>
     private static bool IsRecord(Type type)
     {
-        // Records have a protected/public EqualityContract property
-        // This is the definitive marker of a record type
         var hasEqualityContract = type.GetProperty("EqualityContract",
             System.Reflection.BindingFlags.Instance |
             System.Reflection.BindingFlags.NonPublic |

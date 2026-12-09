@@ -3,24 +3,29 @@ using Wayd.Common.Domain.Enums.Planning;
 
 namespace Wayd.Web.Api.Models.Planning.PlanningIntervals;
 
+/// <summary>
+/// One iteration in the list sent to set a planning interval's dates: updates the iteration named by
+/// <c>iterationId</c>, or adds a new one when it is null.
+/// </summary>
 public sealed record PlanningIntervalIterationUpsertRequest
 {
+    /// <summary>The existing iteration's id, or null to add a new iteration.</summary>
     public Guid? IterationId { get; set; }
 
     /// <summary>
-    /// The name of the iteration.
+    /// The iteration's name.
     /// </summary>
     public string Name { get; set; } = default!;
 
     /// <summary>
-    /// The category of iteration.
+    /// The iteration's category: 1 Development, 2 Innovation and Planning.
     /// </summary>
     public int CategoryId { get; set; }
 
-    /// <summary>Gets or sets the start.</summary>
+    /// <summary>The iteration's first day.</summary>
     public LocalDate Start { get; set; }
 
-    /// <summary>Gets or sets the end.</summary>
+    /// <summary>The iteration's last day.</summary>
     public LocalDate End { get; set; }
 
     public PlanningIntervalIterationUpsertDto ToPlanningIntervalIterationUpsertDto()

@@ -4,8 +4,8 @@ using Wayd.Tools.DataGeneration.Cli.Csv;
 namespace Wayd.Tools.DataGeneration.Cli.Generation;
 
 // The generated Planning model, keyed by the generator's own handles — interval names, team codes, employee
-// numbers — for the same reason as the other models: ids exist only once the API has created something, so
-// each seed area substitutes them as it writes its file.
+// numbers — because ids exist only once the API has created something, so each seed area substitutes them
+// as it writes its file.
 
 /// <summary>
 /// A generated planning interval, run by the ART named by <see cref="ArtCode"/> — null when the ART tier is

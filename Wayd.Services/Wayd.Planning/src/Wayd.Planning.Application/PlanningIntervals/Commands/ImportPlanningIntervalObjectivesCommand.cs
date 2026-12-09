@@ -11,8 +11,8 @@ namespace Wayd.Planning.Application.PlanningIntervals.Commands;
 /// Submits a file of planning interval objectives to import, and answers with the id of the run.
 /// </summary>
 /// <remarks>
-/// Each row names its own planning interval, so one file can cover many — an onboarding customer arrives
-/// with dozens of intervals, and one file per interval would make them split their history to fit.
+/// Each row names its own planning interval, so one file can cover many, as an onboarding customer's history
+/// does.
 /// </remarks>
 public sealed record ImportPlanningIntervalObjectivesCommand(
     IReadOnlyList<SubmittedImportRow<ImportPlanningIntervalObjectiveDto>> Rows,
@@ -22,9 +22,8 @@ public sealed record ImportPlanningIntervalObjectivesCommand(
 /// Validates the rows themselves, not the file they arrived in.
 /// </summary>
 /// <remarks>
-/// On the handler pipeline, so the check holds for any caller rather than only the one endpoint that
-/// happens to validate its request model first. A controller's validator covers the CSV shape it parsed;
-/// this covers what the import is actually being asked to apply.
+/// On the handler pipeline, so the check holds for any caller, not only an endpoint that validates its
+/// request model. A controller's validator covers the CSV shape it parsed; this covers what the import applies.
 /// </remarks>
 public sealed class ImportPlanningIntervalObjectivesCommandValidator
     : CustomValidator<ImportPlanningIntervalObjectivesCommand>

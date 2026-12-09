@@ -68,7 +68,7 @@ describe('RoadmapsPage', () => {
   })
 
   it('hides Create Roadmap when the user has no linked employee', () => {
-    // Creating a roadmap records the creator as its manager, so the API rejects an unlinked
+    // Creating a roadmap records the creator as an owner, so the API rejects an unlinked
     // account with 403.
     mockAuth.employeeId = null
 

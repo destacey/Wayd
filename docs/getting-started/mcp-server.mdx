@@ -96,7 +96,7 @@ With **Full access**, an approved application can do anything your account can, 
 
 A change an application makes through Wayd's tools is recorded as yours, and the [Activity](../user-guide/activity-log.mdx) of the record it changed names the application it was made through.
 
-The assistant keeps you signed in and renews its access by itself, for up to 30 days from when you connected it; then it asks you to sign in again. Changing your password disconnects it at once. If it stops working, sign in again from the assistant (in Claude Code, `/mcp` again).
+The assistant keeps you signed in and renews its access by itself, for up to 30 days from when you connected it as long as it is used at least once every seven days; then it asks you to sign in again. Changing your password disconnects it at once. If it stops working, sign in again from the assistant (in Claude Code, `/mcp` again).
 
 An assistant can sign in only if it identifies itself the way current MCP clients do, with a Client ID Metadata Document: a public web address describing the assistant. Wayd does not support the older dynamic client registration. If an assistant cannot complete sign-in, connect it with a personal access token instead.
 
@@ -181,6 +181,7 @@ Every tool's description is loaded into the conversation before any work starts,
 | `intake`       | Intake requests and their review, desks, channels, tag categories, free tags; add `discussions` for their conversation |
 | `discussions`  | The conversation on an intake request, a project or an incident: threads, messages, replies, internal notes; a desk's conversation settings |
 | `kpis`         | A record's scorecard and KPI history; adding, changing and closing KPIs; recording measurements |
+| `incidents`    | Incident severity scales                                                                                  |
 
 Choose them on the URL, or in headers if your client sends them:
 
@@ -550,11 +551,11 @@ Besides the tools in the tables above, these are offered:
 | `Me_GetHomeContext` | (every connection) | What you are involved in, as counts: your teams and teams of teams, approved and active projects by role, intake desks by role and the open requests you raised, open risks assigned to you, the products your teams work on, and the active roadmaps you own — zeros, not an error, for an account with no linked employee |
 | `Me_GetUpcomingReleases` | (every connection) | The releases and versions due to ship on the products your teams work on within a window you choose (14 days unless you say), and those already past their target date, each marked; releases need the Releases view permission and versions the Delivery view permission (`product-management` feature flag) |
 | `Me_GetTeamMemberships` / `Me_GetAllocations` / `Me_GetWorkItems` | (every connection) | Your own teams, how your time is allocated to them, and the work items assigned to you, with no id to look up and no View Employees permission |
-| `Me_Follow` / `Me_Unfollow` / `Me_GetFollowStatus` | (every connection) | Follow or stop following a project, program, PI objective or intake request you can read, and check whether you follow one (`following` feature flag) |
+| `Me_Follow` / `Me_Unfollow` / `Me_GetFollowStatus` | (every connection) | Follow or stop following a project, program, PI objective, intake request or incident you can read, and check whether you follow one (`following` feature flag) |
 | `Me_GetFollows` / `Me_GetFollowCounts` / `Me_GetFollowedRecord` | (every connection) | List what you follow — filtered by one or more kinds, by what needs a look (unhealthy, changed this week, closed) or by name — count it, and read one followed record with what has happened since you followed it (`following` feature flag) |
 | `Me_GetNotifications` / `Me_GetUnreadNotificationCount` | (every connection) | Your notifications — one entry per record that changed, with what happened, who did it and why you were told — and how many records have something unread; both take a `reason` filter, so `Mentioned` and `Thread` give the conversations that asked for you, and an entry read with `reason` `Mentioned` or `Thread` carries the message's id as `eventId`, for `Discussions_GetMessage` (`following` feature flag) |
 | `Me_MarkNotificationRead` / `Me_MarkRecordNotificationsRead` / `Me_MarkAllNotificationsRead` | (every connection) | Mark one notification, everything about one record, or all of your notifications read (`following` feature flag) |
-| `Me_MuteRecord` / `Me_UnmuteRecord` / `Me_GetRecordMuteStatus` / `Me_GetMutedRecords` | (every connection) | Mute or unmute a project, program or PI objective you can read, check whether you muted one, and list what you muted; muting changes no access, role or follow (`following` feature flag) |
+| `Me_MuteRecord` / `Me_UnmuteRecord` / `Me_GetRecordMuteStatus` / `Me_GetMutedRecords` | (every connection) | Mute or unmute a project, program, PI objective, intake request or incident you can read, check whether you muted one, and list what you muted; muting changes no access, role or follow (`following` feature flag) |
 | `Me_MuteReason` / `Me_UnmuteReason` / `Me_GetReasonMutes` | (every connection) | Stop or start being told for a whole reason — records you follow, or records you work on — and see which you muted (`following` feature flag) |
 | `Projects_GetHealthCheckEvidence` | `ppm` | Everything needed to recommend a project health check, in one read: the plan summary, overdue tasks, stages past their end, the forecast, the latest check, and activity since it |
 | `PlanningIntervals_GetObjectiveHealthCheckEvidence` | `planning` | Everything needed to recommend a PI objective health check, in one read: schedule, work items and metrics, the forecast, past checks, activity since the last one, and the team's risks |

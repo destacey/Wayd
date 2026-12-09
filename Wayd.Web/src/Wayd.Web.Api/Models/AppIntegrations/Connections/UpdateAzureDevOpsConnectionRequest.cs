@@ -2,6 +2,7 @@
 
 namespace Wayd.Web.Api.Models.AppIntegrations.Connections;
 
+/// <summary>Updates an Azure DevOps connection; send it with the type discriminator <c>azure-devops</c>.</summary>
 public sealed record UpdateAzureDevOpsConnectionRequest : UpdateConnectionRequest
 {
     /// <summary>

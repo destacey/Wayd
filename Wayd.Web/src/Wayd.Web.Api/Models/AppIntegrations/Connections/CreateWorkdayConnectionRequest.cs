@@ -3,6 +3,7 @@ using Wayd.Common.Domain.Enums.AppIntegrations;
 
 namespace Wayd.Web.Api.Models.AppIntegrations.Connections;
 
+/// <summary>Creates a Workday connection that syncs employees; send it with the type discriminator <c>workday</c>.</summary>
 public sealed record CreateWorkdayConnectionRequest : CreateConnectionRequest
 {
     /// <summary>The WSDL URL from Workday's "View API Clients" screen (with or without <c>?wsdl</c>).</summary>
@@ -25,8 +26,8 @@ public sealed record CreateWorkdayConnectionRequest : CreateConnectionRequest
 
     /// <summary>
     /// When true, use Workday's <c>User_ID</c> as the email source when <c>Contact_Data</c> is
-    /// missing — provided the User_ID parses as a valid email. Workaround for tenants whose ISU
-    /// ISSG doesn't grant Worker Data: Personal Contact Information.
+    /// missing — provided the User_ID parses as a valid email. For tenants whose ISU security group is not
+    /// granted Worker Data: Personal Contact Information.
     /// </summary>
     public bool UseUserIdAsEmailFallback { get; set; }
 
@@ -38,9 +39,8 @@ public sealed record CreateWorkdayConnectionRequest : CreateConnectionRequest
     public bool UsePreferredName { get; set; }
 
     /// <summary>
-    /// When true, names that come back from Workday in all-caps are title-cased before storage
-    /// (mixed-case input is preserved). Default true — most HRIS sources emit upper-cased legal
-    /// names that look inconsistent next to manually-entered records.
+    /// When true, names that come back from Workday in all-caps are title-cased before storage.
+    /// Mixed-case input is preserved. Default true.
     /// </summary>
     public bool NormalizeNameCasing { get; set; } = true;
 
@@ -66,7 +66,10 @@ public sealed record CreateWorkdayConnectionRequest : CreateConnectionRequest
             OrgExclusions?.Select(e => new WorkdayOrgExclusionInput(e.OrganizationTypeId, e.OrganizationReference, e.DisplayName)).ToList());
 }
 
-/// <summary>API-shaped exclusion rule. Maps 1:1 to <c>WorkdayOrgExclusionInput</c> on the command layer.</summary>
+/// <summary>
+/// A rule that drops the workers of one Workday organization from the sync: its <c>Organization_Type_ID</c>,
+/// the organization's WID, and an optional name to show for it.
+/// </summary>
 public sealed record WorkdayOrgExclusionRequest(
     string OrganizationTypeId,
     string OrganizationReference,

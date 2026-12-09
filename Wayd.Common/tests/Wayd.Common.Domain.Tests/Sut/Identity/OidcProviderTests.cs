@@ -7,12 +7,10 @@ using Wayd.Tests.Shared.Data;
 namespace Wayd.Common.Domain.Tests.Sut.Identity;
 
 /// <summary>
-/// Pins the security-relevant invariants on <see cref="OidcProvider"/>: HTTPS
-/// authority, Entra-requires-tenants, reserved provider names, immutability of
-/// <c>Name</c> and <c>ProviderType</c> through the Update path, and tenant-id
-/// normalization. These rules are the last line of defense against
-/// misconfiguration before the row hits the database, where the registry/
-/// validator will trust whatever it sees.
+/// Pins the security-relevant invariants on <see cref="OidcProvider"/>: HTTPS authority, Entra requiring a
+/// tenant allowlist, reserved provider names, <c>Name</c> and <c>ProviderType</c> fixed after creation, and
+/// tenant-id normalization. They are the last check before the row is stored, after which the registry and
+/// token validation trust whatever it holds.
 /// </summary>
 public sealed class OidcProviderTests
 {
@@ -107,11 +105,9 @@ public sealed class OidcProviderTests
     [Fact]
     public void Create_EntraWithNullAllowedTenantIds_ReturnsFailure()
     {
-        // The security gate: Entra issues tokens at /common/ for every tenant.
-        // Without a tenant allowlist the validator has no way to reject
-        // tokens from tenants we haven't onboarded. Bypass the helper because
-        // it falls back to a valid default when null is passed — we need null
-        // to reach the entity.
+        // Entra issues tokens at /common/ for every tenant, so without an allowlist the validator cannot
+        // reject a tenant that was never onboarded. Calls Create directly: CreateEntra replaces null with a
+        // valid list.
         var result = OidcProvider.Create(
             name: ValidName,
             displayName: ValidDisplayName,
@@ -141,9 +137,7 @@ public sealed class OidcProviderTests
     [Fact]
     public void Create_EntraWithOnlyWhitespaceTenants_ReturnsFailure()
     {
-        // Trim-then-check: a tenant list of all-whitespace strings counts as
-        // empty. NormalizeAllowedTenantIds drops blanks, so leaving these in
-        // would otherwise produce a "tenant-less" provider.
+        // Blanks are dropped before the check, so an all-whitespace list counts as empty.
         var result = CreateEntra(allowedTenantIds: new[] { "", "   " });
 
         result.IsFailure.Should().BeTrue();
@@ -243,8 +237,7 @@ public sealed class OidcProviderTests
         provider.ClockSkewSeconds.Should().Be(120);
         provider.IsEnabled.Should().BeFalse();
 
-        // Name and ProviderType are immutable post-Create. Asserting them here
-        // pins that Update doesn't accept them.
+        // Update takes neither Name nor ProviderType; both keep their created values.
         provider.Name.Should().Be(ValidName);
         provider.ProviderType.Should().Be(OidcProviderType.MicrosoftEntraId);
     }
@@ -614,9 +607,8 @@ public sealed class OidcProviderTests
 
     // --- Helpers ---
 
-    // CreateEntra exercises the Create factory directly — it is the system under
-    // test for the validation cases above, so it must NOT go through the faker
-    // (which bypasses Create via field binding and would test nothing).
+    // Calls the Create factory, the system under test for the validation cases above. Do not build these
+    // through the faker: it sets fields directly, bypassing Create.
     private static Result<OidcProvider> CreateEntra(
         string name = ValidName,
         string authority = ValidEntraAuthority,
@@ -661,10 +653,8 @@ public sealed class OidcProviderTests
             registrationPolicy: registrationPolicy).IsSuccess.Should().BeTrue();
     }
 
-    // A valid Entra provider built via the faker, for tests that need a starting
-    // fixture to act on (Update/SetEnabled) rather than testing Create itself.
-    // Name/authority/etc. are pinned to the same constants the Create-based tests
-    // use so assertions that check those values stay stable.
+    // A valid Entra provider for tests that act on an existing one (Update, SetEnabled) rather than test
+    // Create. It uses the same constants as the Create-based tests, so their assertions hold here too.
     private static OidcProviderFaker EntraFixture() =>
         new OidcProviderFaker()
             .WithName(ValidName)

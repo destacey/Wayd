@@ -61,12 +61,10 @@ export function defaultMoveValidator<T extends TreeNode>(
   targetParentNode: T | FlattenedTreeNode<T> | null,
   targetParentId: string | null,
 ): { canMove: boolean; reason?: string } {
-  // No parent (root level) is always valid
   if (!targetParentId) {
     return { canMove: true }
   }
 
-  // Cannot be its own parent
   if (activeNode.node.id === targetParentId) {
     return {
       canMove: false,
@@ -74,8 +72,7 @@ export function defaultMoveValidator<T extends TreeNode>(
     }
   }
 
-  // Check if target parent is a descendant of the active node
-  // This prevents circular references
+  // A target parent that descends from the active node would make a cycle.
   if (targetParentNode && 'ancestorIds' in targetParentNode) {
     const ancestorIds = (targetParentNode as FlattenedTreeNode<T>).ancestorIds
     if (ancestorIds && ancestorIds.includes(activeNode.node.id)) {
@@ -138,7 +135,6 @@ export function getProjection<T extends TreeNode>(
 
   const overIndex = items.findIndex((item) => item.node.id === overId)
 
-  // Calculate depth change from horizontal drag offset
   const dragDepth = Math.round(dragOffset / indentationWidth)
 
   // When no horizontal drag (dragDepth === 0):
@@ -151,10 +147,10 @@ export function getProjection<T extends TreeNode>(
   const projectedDepth =
     dragDepth === 0 ? defaultDepth : activeNode.depth + dragDepth
 
-  // Use the "over" item's context to determine depth constraints
   const previousItem = overIndex > 0 ? items[overIndex - 1] : null
 
-  // Special case: when dragging over self with positive offset, use previous item's depth
+  // Dragging right over itself nests under the row above, so the row above
+  // sets the depth limit.
   const referenceNode =
     activeId === overId && dragDepth > 0 && previousItem
       ? previousItem
@@ -162,7 +158,6 @@ export function getProjection<T extends TreeNode>(
   const maxDepth = referenceNode.depth + 1
   const minDepth = 0
 
-  // Constrain projected depth to valid range
   let depth = projectedDepth
   if (projectedDepth > maxDepth) {
     depth = maxDepth
@@ -170,10 +165,9 @@ export function getProjection<T extends TreeNode>(
     depth = minDepth
   }
 
-  // Calculate new parent ID based on depth
   const getParentId = (): string | null => {
     if (depth === 0) {
-      return null // Root level
+      return null
     }
 
     // If same depth as over node, they share the same parent
@@ -213,7 +207,6 @@ export function getProjection<T extends TreeNode>(
 
   const parentId = getParentId()
 
-  // Find the parent node for validation
   let parentNode: T | null = null
   let parentFlat: FlattenedTreeNode<T> | null = null
   if (parentId) {
@@ -267,10 +260,8 @@ export function calculateOrderInParent<T extends TreeNode>(
   const activeIndex = flatItems.findIndex((item) => item.node.id === activeId)
   const isDraggingDown = activeIndex < overIndex
 
-  // Find the node we're hovering over
   const overNode = flatItems[overIndex]
 
-  // If we're hovering over a node with the same parent
   if (overNode.parentId === parentId) {
     const overSiblingIndex = siblings.findIndex(
       (s) => s.node.id === overNode.node.id,
@@ -286,7 +277,7 @@ export function calculateOrderInParent<T extends TreeNode>(
       (t) => t.node.id === siblings[i].node.id,
     )
     if (siblingFlatIndex > overIndex) {
-      return i + 1 // 1-based index
+      return i + 1
     }
   }
 
@@ -295,8 +286,8 @@ export function calculateOrderInParent<T extends TreeNode>(
 }
 
 /**
- * Updates a node's parent and order in the flattened array.
- * Creates a new array with the updated node metadata.
+ * Returns a copy of the flattened array with one node's parent, depth and
+ * ancestors replaced.
  */
 export function updateNodePlacement<T extends TreeNode>(
   flatItems: FlattenedTreeNode<T>[],

@@ -16,8 +16,7 @@ public sealed record ProgramCreatedEvent : DomainEvent<ProgramCreatedEvent>, IDo
 
     // Deserialization constructor for the Wolverine durable outbox (STJ binds parameters to properties by
     // name; the primary constructor's `project` parameter cannot be bound). Both constructors funnel
-    // through here, so the defensive copy of the mutable collections lives here and applies regardless of
-    // which constructor a caller uses.
+    // through here, so the defensive copy of the mutable collections applies whichever a caller uses.
     [JsonConstructor]
     public ProgramCreatedEvent(Guid id, int key, string name, string description, int statusId, LocalDateRange? dateRange, Guid portfolioId, Dictionary<int, Guid[]>? roles, Guid[] strategicThemes, EventActor actor, Instant timestamp)
         : base(actor, "1.0")

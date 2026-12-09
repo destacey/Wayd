@@ -3,16 +3,15 @@
 namespace Wayd.Common.Application.Interfaces.ExternalPeople;
 
 /// <summary>
-/// ISU auth credentials for the Workday Staffing service. WS-Security UsernameToken is the only
-/// auth mode we use today; the SOAP client builds the header from this directly.
+/// ISU auth credentials for the Workday Staffing service, sent as a WS-Security UsernameToken
+/// header the SOAP client builds from them.
 /// </summary>
 public sealed record WorkdayCredentials(string IsuUsername, string IsuPassword);
 
 /// <summary>
 /// Per-call context for the Workday Staffing service: endpoint + auth + behavior flags +
 /// admin-configured filters. Built fresh from the persisted <c>WorkdayConnection</c> on every
-/// request — there's no shared per-process tenant state. Naming intentionally avoids
-/// "Credentials" because most of the fields aren't credentials.
+/// request — there's no shared per-process tenant state.
 /// </summary>
 public sealed record WorkdayRequestContext(
     string SoapEndpoint,

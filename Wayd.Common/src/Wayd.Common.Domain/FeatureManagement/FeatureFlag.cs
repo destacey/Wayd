@@ -66,7 +66,7 @@ public sealed class FeatureFlag : BaseAuditableEntity<int>
     public bool IsArchived { get; private set; }
 
     /// <summary>
-    /// JSON-serialized filter configuration for future targeting support.
+    /// JSON-serialized targeting filter configuration. Stored but never evaluated: a flag is on or off for everyone.
     /// </summary>
     public string? FiltersJson { get; private set; }
 

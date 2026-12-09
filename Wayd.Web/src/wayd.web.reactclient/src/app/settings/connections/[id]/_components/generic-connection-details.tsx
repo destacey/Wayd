@@ -25,10 +25,8 @@ const formatValue = (value: ConfigField['value'], sensitive: boolean) => {
   if (value === null || value === undefined || value === '') return '—'
   if (typeof value === 'boolean') return value ? 'Yes' : 'No'
   if (sensitive) {
-    // The API masks secret fields before sending them, but mark them visually
-    // here too so a future code change that forgets to mask doesn't quietly
-    // leak the value into the page. Bullets are an unambiguous "this is a
-    // credential" signal regardless of what the server returned.
+    // The API masks secrets already; never render the value anyway, so a server
+    // that stops masking cannot leak it into the page.
     return '••••••••'
   }
   return String(value)

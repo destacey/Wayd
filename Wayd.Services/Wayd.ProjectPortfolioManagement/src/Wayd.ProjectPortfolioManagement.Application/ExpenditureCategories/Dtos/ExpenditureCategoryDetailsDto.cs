@@ -3,8 +3,10 @@ using Wayd.ProjectPortfolioManagement.Domain.Models;
 
 namespace Wayd.ProjectPortfolioManagement.Application.ExpenditureCategories.Dtos;
 
+/// <summary>An expenditure category in full, as returned when reading a single category.</summary>
 public sealed record ExpenditureCategoryDetailsDto : IMapFrom<ExpenditureCategory>
 {
+    /// <summary>The expenditure category's numeric id.</summary>
     public int Id { get; set; }
 
     /// <summary>

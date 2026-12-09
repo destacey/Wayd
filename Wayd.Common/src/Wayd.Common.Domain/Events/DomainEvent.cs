@@ -55,8 +55,8 @@ namespace Wayd.Common.Domain.Events;
 public abstract record DomainEvent : IEvent
 {
     /// <param name="actor">
-    /// Who caused the event. Required — see the remarks on this type for why this is a constructor
-    /// parameter rather than something stamped later.
+    /// Who caused the event, as the application layer decided it. Required here so a missing actor is a compile
+    /// error rather than a null found later.
     /// </param>
     /// <param name="eventVersion">
     /// The schema version of this event's published shape, e.g. "1.0". Required rather than defaulted: a

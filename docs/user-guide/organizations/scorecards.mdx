@@ -63,7 +63,7 @@ The average is worked out when read, never stored, so changing how many it cover
 
 A KPI can take its values from a **metric** instead of having someone type them in. Wayd then records a measurement on a schedule, settles it once late data has arrived, and keeps what it computed even when a person corrects it.
 
-The first metric is a team's **Cycle Time**: the median days from activated to done of the team's stories and other requirement-level items finished in the window, counted in the team's time zone. It is measured for teams only; a team of teams has no cycle time of its own yet. It can be measured over a **cumulative** window ("cycle time since February 16") or a **rolling** one ("cycle time over the last 90 days").
+The first metric is a team's **Cycle Time**: the median days from activated to done of the team's stories and other requirement-level items finished in the window, counted in the team's time zone. It is measured for teams only; a team of teams has no cycle time of its own. It can be measured over a **cumulative** window ("cycle time since February 16") or a **rolling** one ("cycle time over the last 90 days").
 
 ### Setting it up
 
@@ -71,7 +71,7 @@ When adding a KPI, choose **Computed by Wayd from a metric** under **Source**, t
 
 - **Metric** — the metrics offered are those that measure this kind of record. Choosing one fills in its unit as the suffix and its better direction ("lower is better" for cycle time); change either if you like. The measurement window is limited to the windows the metric supports.
 - **Take a value** — **Weekly**, as of a weekday you choose (Sunday by default), or **Monthly**, as of the last day of each month. A value is taken once its day is over, so it never describes a day still in progress.
-- **Compute history from** — optional. Wayd computes one value per snapshot day from this day up to yesterday, at most three years of weekly values. Without it, the first value arrives after the next snapshot day.
+- **Compute history from** — optional. Wayd computes one value per snapshot day from this day up to yesterday, at most 156 values (three years of weekly ones). Without it, the first value arrives after the next snapshot day.
 
 An existing KPI changes its source from its view, with **Change Source** in the actions menu. Its measurements are kept either way, and its window stays as it is, so only metrics measured over that window are offered. Returning a computed KPI to hand entry stops Wayd computing it; what it computed stays as history. **Edit** shows the source but does not change it.
 
@@ -145,7 +145,7 @@ From the scorecard, **Add KPI** adds one at the end. From a KPI's view:
 - **Close** takes it off the scorecard and keeps its measurements; a closed KPI takes no new measurements until it is **reopened**.
 - **Remove** deletes it and its measurements for good. Close it instead to keep its history.
 
-Every change is recorded in the KPI's history and in the team's, project's, program's or portfolio's **Activity**.
+Every change is recorded in the KPI's history and in its record's **Activity**.
 
 ### Who can change a team's KPIs
 
@@ -171,7 +171,7 @@ Whoever may edit the initiative: the **Update Strategic Initiatives** permission
 
 ## Bringing in history
 
-A year or more of history per team, project, program or portfolio, from a spreadsheet, is loaded with the [KPI import](./bulk-import.mdx#kpi-import): one file of KPIs, one of their measurements, and optionally one of their checkpoint plans.
+A year or more of history per team, project, program, portfolio or strategic initiative, from a spreadsheet, is loaded with the [KPI import](./bulk-import.mdx#kpi-import): one file of KPIs, one of their measurements, and optionally one of their checkpoint plans.
 
 ## From an AI assistant
 

@@ -79,7 +79,7 @@ public sealed class RetypeProductCommandHandlerTests : ProductCommandTestBase
         var result = await sut.Handle(new RetypeProductCommand(product.Id, to.Id), TestContext.Current.CancellationToken);
 
         // Assert
-        // The releases already cut would be orphaned by a type that cannot carry them.
+        // The versions already cut would be orphaned by a type that cannot carry them.
         result.IsFailure.Should().BeTrue();
         result.Error.Should().Be("This product has versions and cannot be changed to a type that is not releasable.");
         product.ProductTypeId.Should().Be(from.Id);
@@ -118,8 +118,8 @@ public sealed class RetypeProductCommandHandlerTests : ProductCommandTestBase
         var result = await sut.Handle(new RetypeProductCommand(product.Id, to.Id), TestContext.Current.CancellationToken);
 
         // Assert
-        // The query must be scoped to this product; a repo-wide "any releases?" would block every retype
-        // as soon as one release existed anywhere.
+        // The query must be scoped to this product; a catalog-wide "any versions?" would block every retype
+        // as soon as one version existed anywhere.
         result.IsSuccess.Should().BeTrue();
     }
 

@@ -5,8 +5,13 @@ namespace Wayd.Common.Application.StatusWorkflows.Dtos;
 /// <summary>A record type: a variant of an owner type's records that can follow its own workflow.</summary>
 public sealed record RecordTypeDto
 {
+    /// <summary>The record type's id.</summary>
     public required Guid Id { get; init; }
+
+    /// <summary>The record type's numeric key, unique across record types.</summary>
     public required int Key { get; init; }
+
+    /// <summary>What the organization or the source calls the type, such as Bug.</summary>
     public required string Name { get; init; }
 
     /// <summary>The kind of record this is a type of.</summary>
@@ -25,10 +30,19 @@ public sealed record RecordTypeDto
 /// <summary>A workflow scheme, as listed.</summary>
 public sealed record WorkflowSchemeListDto
 {
+    /// <summary>The scheme's id.</summary>
     public required Guid Id { get; init; }
+
+    /// <summary>The scheme's numeric key, unique across schemes.</summary>
     public required int Key { get; init; }
+
+    /// <summary>The scheme's name.</summary>
     public required string Name { get; init; }
+
+    /// <summary>What the scheme is for; null when none is given.</summary>
     public string? Description { get; init; }
+
+    /// <summary>The kind of record the scheme routes to workflows.</summary>
     public required WorkflowOwnerNavigationDto Owner { get; init; }
 
     /// <summary>Whether administrators keep it, or a sync keeps it from its source.</summary>
@@ -47,10 +61,19 @@ public sealed record WorkflowSchemeListDto
 /// <summary>A workflow scheme with its entries.</summary>
 public sealed record WorkflowSchemeDetailsDto
 {
+    /// <summary>The scheme's id.</summary>
     public required Guid Id { get; init; }
+
+    /// <summary>The scheme's numeric key, unique across schemes.</summary>
     public required int Key { get; init; }
+
+    /// <summary>The scheme's name.</summary>
     public required string Name { get; init; }
+
+    /// <summary>What the scheme is for; null when none is given.</summary>
     public string? Description { get; init; }
+
+    /// <summary>The kind of record the scheme routes to workflows.</summary>
     public required WorkflowOwnerNavigationDto Owner { get; init; }
 
     /// <summary>Whether administrators keep it, or a sync keeps it from its source.</summary>
@@ -72,23 +95,36 @@ public sealed record WorkflowSchemeDetailsDto
 /// <summary>One record type's workflow under a scheme.</summary>
 public sealed record WorkflowSchemeEntryDto
 {
+    /// <summary>The record type the entry routes.</summary>
     public required RecordTypeNavigationDto RecordType { get; init; }
+
+    /// <summary>The workflow records of that type follow under the scheme.</summary>
     public required WorkflowSchemeWorkflowDto Workflow { get; init; }
 }
 
 /// <summary>A record type, named enough to show.</summary>
 public sealed record RecordTypeNavigationDto
 {
+    /// <summary>The record type's id.</summary>
     public required Guid Id { get; init; }
+
+    /// <summary>The record type's numeric key.</summary>
     public required int Key { get; init; }
+
+    /// <summary>The record type's name.</summary>
     public required string Name { get; init; }
 }
 
 /// <summary>A workflow a scheme names, named enough to show.</summary>
 public sealed record WorkflowSchemeWorkflowDto
 {
+    /// <summary>The workflow's id.</summary>
     public required Guid Id { get; init; }
+
+    /// <summary>The workflow's numeric key.</summary>
     public required int Key { get; init; }
+
+    /// <summary>The workflow's name.</summary>
     public required string Name { get; init; }
 }
 

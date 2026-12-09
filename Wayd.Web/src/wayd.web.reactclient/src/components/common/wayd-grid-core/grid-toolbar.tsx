@@ -51,9 +51,8 @@ export interface GridToolbarProps {
 /**
  * The one grid toolbar: search, row count, refresh, clear filters, export CSV,
  * and help popover. Domain-specific actions go in `leftSlot` / `rightSlot`;
- * `rightSlot` renders at the far right (after export/help), matching the
- * legacy ag-grid `toolbarActions` and TreeGridToolbar placement — view
- * selectors and control menus belong there.
+ * `rightSlot` renders at the far right (after export/help) — view selectors
+ * and control menus belong there.
  */
 const GridToolbar = ({
   displayedRowCount,

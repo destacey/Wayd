@@ -28,10 +28,9 @@ const { Item } = Form
 const { Text } = Typography
 
 /**
- * Builds the primary (headline) + secondary (muted) text for an org row in the exclusion picker.
- * Prefers Name → Reference_ID → WID for the headline; the secondary line lists whichever of
- * (Reference_ID, WID) are present AND distinct from the headline. Some Workday tenants populate
- * Reference_ID with the same string as Name — in that case we drop it to avoid "All Companies / All Companies • 71aa…".
+ * The headline and muted secondary text for an org row in the exclusion picker. The headline is
+ * the first of Name, Reference_ID and WID; the secondary line lists the others that are present
+ * and distinct, since some tenants set Reference_ID to the same string as Name.
  */
 const buildOrgLabelParts = (o: {
   reference: string
@@ -54,15 +53,13 @@ export const WorkdayConfigurationSection: React.FC<ConfigSectionProps> = ({
   connection,
   mode,
 }) => {
-  // Pull the discovered catalog from the connection (only present on edit, only populated by a
-  // successful init probe). When empty, the AutoComplete renders with no suggestions and the
-  // admin can still type any value they know about — e.g. on Create before any probe has run.
+  // Present only on edit, after a successful init probe. Without it the AutoComplete offers no
+  // suggestions and the admin can still type any value.
   const workday = connection as WorkdayConnectionDetailsDto | undefined
   const discoveredOrgTypes = workday?.configuration?.discoveredOrgTypes ?? []
 
-  // Each option's value is the stable Workday Organization_Type_ID (what the API expects). The
-  // label shows the friendly Descriptor and the worker-count so admins can pick a type that
-  // actually has data in their tenant.
+  // The value is the Organization_Type_ID the API expects; the label adds the type's display name
+  // and org count so an admin can pick a type that actually has data in their tenant.
   const orgTypeOptions = discoveredOrgTypes.map((t) => ({
     value: t.typeId,
     label: `${t.typeId}${t.displayName ? ` — ${t.displayName}` : ''} (${t.count} org${t.count === 1 ? '' : 's'})`,
@@ -185,8 +182,7 @@ export const WorkdayConfigurationSection: React.FC<ConfigSectionProps> = ({
           options={orgTypeOptions}
           placeholder="SUPERVISORY"
           allowClear
-          // Filter the dropdown as the admin types — match on the type ID (the value).
-          // Display label includes the count for context, but search by ID keeps it predictable.
+          // Match on the type ID (the value), not the label with its count.
           showSearch={{
             filterOption: (input, option) =>
               (option?.value as string)
@@ -206,13 +202,12 @@ export const WorkdayConfigurationSection: React.FC<ConfigSectionProps> = ({
 }
 
 /**
- * Repeatable list of "exclude workers in org X" rules. Each row is a (type, org) pair:
- *   - Type picker reads from the same discovered-catalog the Department Source uses.
- *   - Org picker lazy-loads from /workday/orgs?typeId=… once the admin picks a type; that
- *     keeps the create form light when the tenant has thousands of supervisory orgs.
+ * Repeatable list of "exclude workers in org X" rules, each a (type, org) pair. The type picker
+ * offers the same discovered catalog as the Department Source; the org picker loads a type's orgs
+ * only when opened, since a tenant can have thousands of supervisory orgs.
  *
- * Create mode has no connectionId, so the org picker stays disabled until the admin saves and
- * comes back to edit. We surface that explicitly so it's not just a silently-empty dropdown.
+ * On create there is no connection id to load orgs through, so the org picker stays disabled and
+ * says to save the connection first.
  */
 const ExclusionsSection = ({
   connectionId,
@@ -290,9 +285,7 @@ const ExclusionRow = ({
   onRemove: () => void
 }) => {
   const form = Form.useFormInstance()
-  // Watch the type field via dependency lookup so the org picker re-fetches when the admin
-  // switches types in this specific row. useWatch on a deeply-nested Form.List path uses an
-  // array tuple for the path.
+  // This row's type, so the org picker reloads when it changes.
   const selectedType = Form.useWatch(
     ['orgExclusions', fieldName, 'organizationTypeId'],
     form,
@@ -303,9 +296,8 @@ const ExclusionRow = ({
   const [orgsError, setOrgsError] = useState<string | null>(null)
   const [loadedForType, setLoadedForType] = useState<string | null>(null)
 
-  // Lazy-fetch the orgs for the picker the first time the dropdown opens (or when the type
-  // changes). We don't kick this off on render so a form with several empty rows doesn't fire
-  // N parallel SOAP-backed requests on mount.
+  // Loaded when the dropdown opens, not on render, so a form with several rows does not fire one
+  // SOAP-backed request per row on mount.
   const ensureOrgsLoaded = useCallback(async () => {
     if (!connectionId || !selectedType) return
     if (loadedForType === selectedType) return
@@ -329,9 +321,7 @@ const ExclusionRow = ({
     }
   }, [connectionId, selectedType, loadedForType])
 
-  // Each inner field has a sensible minimum width — when the row can't fit both side-by-side
-  // (mobile, narrow viewports) flex-wrap drops the org picker onto its own line. The remove
-  // button sticks to whichever line the org picker ends up on.
+  // On a narrow viewport the org picker wraps onto its own line, and the remove button follows it.
   return (
     <div
       style={{
@@ -351,25 +341,22 @@ const ExclusionRow = ({
           placeholder="Type"
           options={orgTypeOptions}
           allowClear
-          // AntD 6 moved filterOption inside the showSearch object; the standalone prop is
-          // deprecated. Same matcher as before — match user input against the type ID (value).
+          // Match on the type ID (the value).
           showSearch={{
             filterOption: (input, option) =>
               (option?.value as string)
                 ?.toLowerCase()
                 .includes(input.toLowerCase()) ?? false,
           }}
-          // Let the dropdown grow past the trigger width so long type IDs (with descriptor +
-          // worker count appended) don't get truncated at the trigger's narrow column width.
-          // The popup is capped at 90vw so it never overflows the viewport on mobile.
+          // Wider than the trigger so a type ID with its display name and org count is not
+          // truncated; capped at 90vw so it never overflows a phone's viewport.
           popupMatchSelectWidth={false}
           popupRender={(menu) => (
             <div style={{ minWidth: 'min(320px, 90vw)', maxWidth: '90vw' }}>
               {menu}
             </div>
           )}
-          // When the admin changes the type, clear any previously-selected org for this row
-          // so we don't keep a stale (typeA, orgB) pairing.
+          // A new type clears the row's org, which belongs to the old type.
           onChange={() => {
             form.setFields([
               {
@@ -404,8 +391,7 @@ const ExclusionRow = ({
                     : 'Pick an org'
           }
           disabled={!connectionId || !selectedType}
-          // Long org names (e.g. "Cost Center: Engineering R&D — Platform Services") shouldn't
-          // truncate at the trigger width either. Same 90vw cap as the type picker.
+          // Wider than the trigger so long org names are not truncated; capped at 90vw.
           popupMatchSelectWidth={false}
           popupRender={(menu) => (
             <div style={{ minWidth: 'min(360px, 90vw)', maxWidth: '90vw' }}>
@@ -416,9 +402,8 @@ const ExclusionRow = ({
             if (open) void ensureOrgsLoaded()
           }}
           onChange={(value, option) => {
-            // Cache the display name alongside the reference so the sync log + detail page can
-            // read it without a round-trip to Workday. We use the plain Name string here (not the
-            // rich JSX label rendered below) so the cache is a clean string round-trip.
+            // Cached with the reference so the sync log and detail page can name the org without
+            // asking Workday. Taken from the plain name, not the rendered label.
             const picked = Array.isArray(option) ? undefined : option
             const cached =
               (picked?.['data-name'] as string | undefined) ??
@@ -433,11 +418,10 @@ const ExclusionRow = ({
             const { primary, secondary } = buildOrgLabelParts(o)
             return {
               value: o.reference,
-              // Searchable string — used by showSearch.filterOption and by AntD when rendering
-              // the selected value in the trigger (rich JSX won't render once selected on a
-              // non-mode select).
+              // A string: the search matches it, and the trigger shows it once selected (an
+              // optionRender element is not shown there).
               label: secondary ? `${primary} ${secondary}` : primary,
-              // Custom data props the onChange handler reads to cache a clean name.
+              // Read by onChange to cache the plain name.
               'data-name': o.displayName ?? undefined,
               'data-reference-id': o.referenceId ?? undefined,
             }
@@ -463,9 +447,7 @@ const ExclusionRow = ({
             )
           }}
           notFoundContent={orgsLoading ? <Spin size="small" /> : undefined}
-          // AntD 6 moved filterOption inside the showSearch object; the standalone prop is
-          // deprecated. Match the searchable label string (Name + ReferenceId + WID) so admins
-          // can find an org by any of those identifiers.
+          // Match the label, so an org can be found by its name, Reference_ID or WID.
           showSearch={{
             filterOption: (input, option) =>
               String(option?.label ?? option?.value)

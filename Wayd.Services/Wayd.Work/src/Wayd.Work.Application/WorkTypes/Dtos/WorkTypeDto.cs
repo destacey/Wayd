@@ -3,8 +3,10 @@ using Wayd.Common.Application.Requests.WorkManagement.Interfaces;
 
 namespace Wayd.Work.Application.WorkTypes.Dtos;
 
+/// <summary>A work type, such as User Story or Bug, and the level of the work type hierarchy it sits at.</summary>
 public sealed record WorkTypeDto : IMapFrom<WorkType>, IWorkTypeDto
 {
+    /// <summary>The work type's id.</summary>
     public int Id { get; set; }
 
     /// <summary>

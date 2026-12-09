@@ -12,7 +12,7 @@ namespace Wayd.Web.Api.Models.ProductManagement.Deployments;
 /// outcome is walked through the same transitions a person would record, with the real timestamps
 /// supplied here. A rollback is recorded as a success first, so it needs both the time it completed
 /// and the time it was reverted.
-/// Timestamps are instants, and each must carry its offset (see <c>OffsetTimestamp</c>).
+/// Timestamps are ISO-8601 and must carry their offset, such as <c>2026-03-01T14:30:00Z</c>.
 /// </summary>
 [CsvRecord]
 public sealed partial class ImportDeploymentRequest

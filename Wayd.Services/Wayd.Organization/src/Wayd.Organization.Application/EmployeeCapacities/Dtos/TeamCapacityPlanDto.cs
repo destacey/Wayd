@@ -58,6 +58,7 @@ public sealed record TeamCapacityPlanPersonDto
 /// <summary>What else decides a person's time on one of the team's working days.</summary>
 public sealed record TeamCapacityPlanPersonDayDto
 {
+    /// <summary>The working day, as a calendar date.</summary>
     public required LocalDate Date { get; set; }
 
     /// <summary>Whether the day is a holiday in the calendar the person takes.</summary>
@@ -86,6 +87,7 @@ public sealed record TeamCapacityPlanRowDto
 /// <summary>A person's time in one role on one of the team's working days.</summary>
 public sealed record TeamCapacityPlanDayDto
 {
+    /// <summary>The working day, as a calendar date.</summary>
     public required LocalDate Date { get; set; }
 
     /// <summary>The share of the person's time allocated, from 1 to 100.</summary>

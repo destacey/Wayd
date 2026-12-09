@@ -5,8 +5,8 @@ namespace Wayd.Common.Application.Discussions;
 
 /// <inheritdoc cref="IDiscussionWriter"/>
 /// <remarks>
-/// Public so Wolverine's generated handlers can construct it directly; nothing outside the discussion commands and
-/// module commands composing a post should depend on the class rather than the interface.
+/// Public so Wolverine's generated handlers can construct it directly. Depend on <see cref="IDiscussionWriter"/>, not
+/// on this class.
 /// </remarks>
 public sealed class DiscussionWriter(
     IDiscussionsDbContext dbContext,
@@ -145,7 +145,7 @@ public sealed class DiscussionWriter(
             return Result.Failure(DiscussionAccessErrors.CannotWrite);
         }
 
-        // Asked here as well as in the domain so it reads as a refusal, like every other "you may not".
+        // Checked here as well as in the domain so it fails as forbidden rather than as a broken rule.
         if (message.AuthorEmployeeId != employeeId)
         {
             return Result.Failure(DiscussionAccessErrors.NotTheAuthor);

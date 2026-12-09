@@ -11,8 +11,8 @@ export function useGlobalSearch() {
   const openSearch = () => setOpen(true)
   const closeSearch = () => setOpen(false)
 
-  // Ctrl+K opens modal (if closed) and sets scope to 'app'
-  // If already open, the modal's own keydown handler catches Ctrl+K to switch scope
+  // Ctrl+K opens the modal on the app scope. While it is open, the modal's own
+  // keydown handler takes Ctrl+K to switch scope.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
@@ -21,7 +21,6 @@ export function useGlobalSearch() {
           requestedScopeRef.current = 'app'
           setOpen(true)
         }
-        // When open, let the modal handle Ctrl+K for scope switching
       }
     }
 
@@ -30,8 +29,8 @@ export function useGlobalSearch() {
   }, [open])
 
   /**
-   * Returns the scope requested by the keyboard shortcut (if any),
-   * then clears it so it's only consumed once.
+   * The scope the keyboard shortcut requested, if any; cleared on read so it
+   * applies to one opening only.
    */
   const consumeRequestedScope = useCallback((): SearchScope | null => {
     const scope = requestedScopeRef.current

@@ -7,10 +7,9 @@ namespace Wayd.Common.Application.Notifications;
 /// than an error.
 /// </summary>
 /// <remarks>
-/// A seam for the same reason as <c>IFollowStore</c>: two deliveries of one event racing each other both pass
-/// an existence check, and only the unique key on (event, recipient) can say which lost. Recognising that
-/// violation is provider-specific, so it lives in Infrastructure. Marking read is set-based for the same
-/// reason "mark all read" must not load every unread row.
+/// Two deliveries of one event racing each other both pass an existence check, and only the unique key on
+/// (event, recipient) can say which lost. Recognising that violation is provider-specific, so it lives in
+/// Infrastructure. Marking read is set-based, so "mark all read" never loads every unread row.
 /// </remarks>
 public interface INotificationStore
 {

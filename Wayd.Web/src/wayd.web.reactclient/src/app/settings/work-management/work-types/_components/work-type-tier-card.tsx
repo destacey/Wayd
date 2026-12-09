@@ -103,7 +103,6 @@ const WorkTypeTierCard = (props: WorkTypeTierCardProps) => {
 
     setOrderedLevels(updatedLevels)
 
-    // after optimistic update
     const changedLevelsDictionary: { [key: string]: number } = {}
     updatedLevels.forEach((o, i) => {
       const position = i + 1

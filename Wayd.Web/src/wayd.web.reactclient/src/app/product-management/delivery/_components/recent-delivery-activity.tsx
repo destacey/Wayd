@@ -50,7 +50,7 @@ const when = (changedOn: string | Date): string => {
   if (at.isSame(today, 'day')) return at.format('HH:mm')
   if (at.isSame(today.subtract(1, 'day'), 'day'))
     return `Yest. ${at.format('HH:mm')}`
-  // Without the year a December event read as this December once January arrived.
+  // Keep the year: without it a December event reads as this December once January arrives.
   if (!at.isSame(today, 'year')) return at.format('D MMM YYYY HH:mm')
   return at.format('D MMM HH:mm')
 }

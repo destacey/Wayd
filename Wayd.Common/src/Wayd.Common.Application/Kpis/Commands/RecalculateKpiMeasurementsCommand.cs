@@ -5,7 +5,7 @@ namespace Wayd.Common.Application.Kpis.Commands;
 
 /// <summary>
 /// Computes a metric-sourced KPI's values again: one measurement, or every value Wayd computed when
-/// <paramref name="MeasurementId"/> is null. Values entered by hand and corrected values are left alone. A value the
+/// <c>measurementId</c> is null. Values entered by hand and corrected values are left alone. A value the
 /// metric no longer has is removed.
 /// </summary>
 /// <remarks>

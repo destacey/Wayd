@@ -1,6 +1,6 @@
 'use client'
 
-// use-chart-pane-width.ts — live width of the WaydGrid chart pane.
+// Live width of the WaydGrid chart pane.
 //
 // The zoom floor has to know how wide the chart viewport actually is, and that
 // is not derivable from state: WaydGrid seeds the pane from `defaultWidth` and
@@ -28,9 +28,8 @@ export function useChartPaneWidth(enabled = true): number {
     if (!el) return
 
     // Without ResizeObserver (jsdom, older browsers), take a single
-    // measurement rather than throwing — the zoom floor is then fixed at the
-    // pane's initial width instead of being lost entirely. Matches the guard
-    // WaydGrid uses for its own observers.
+    // measurement rather than throwing, fixing the zoom floor at the pane's
+    // initial width.
     //
     // Deferred to a microtask so the write lands outside the effect body, the
     // same reason the observed path reports through its callback.

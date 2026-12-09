@@ -26,8 +26,6 @@ internal sealed class WorkItemService(HttpClient httpClient, string organization
                 return Result.Success<List<WorkItemResponse>>([]);
             }
 
-            // TODO: add cancellation process
-
             // TODO: make this configurable
             string[] fields =
             [

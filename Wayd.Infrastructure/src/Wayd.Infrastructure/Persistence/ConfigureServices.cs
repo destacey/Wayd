@@ -47,19 +47,11 @@ internal static class ConfigureServices
 
         services.Configure<DatabaseSettings>(config.GetSection(nameof(DatabaseSettings)));
 
-        // Register WaydDbContext WITH Wolverine's EF Core integration instead of a plain AddDbContext.
-        // This is the persistence half of the durable transactional outbox (the messaging half —
-        // PersistMessagesWithSqlServer + UseEntityFrameworkCoreTransactions — is wired in
-        // WolverineConfiguration). It swaps in Wolverine's IModelCustomizer so the outbox/inbox envelope
-        // tables are known to the EF model, and registers IDbContextOutbox so a future async event can
-        // enlist in the SaveChanges transaction and commit atomically with its entity changes.
-        //
-        // Behaviour today is unchanged: no domain event is routed durably yet — every event is an inline
-        // cross-domain replication projection that must preserve read-your-writes — so EventPublisher
-        // still dispatches inline via InvokeAsync. The envelope tables live in a dedicated "wolverine"
-        // schema (never dbo) and are provisioned by Weasel at startup, parallel to our EF migrations, not
-        // inside them. The DbContext stays Scoped exactly as before; only DbContextOptions becomes
-        // Singleton (a Wolverine optimisation) — safe because UseDatabase closes over config strings only.
+        // Registered WITH Wolverine's EF Core integration rather than a plain AddDbContext: the persistence half
+        // of the durable transactional outbox (the messaging half is in WolverineConfiguration). It makes the
+        // envelope tables known to the EF model and registers IDbContextOutbox, through which BaseDbContext
+        // enlists durable events in the save's transaction. The context stays Scoped; only DbContextOptions
+        // becomes Singleton, which is safe because UseDatabase closes over config strings only.
         services.AddDbContextWithWolverineIntegration<WaydDbContext>(
             m => m.UseDatabase(dbProvider, rootConnectionString),
             wolverineDatabaseSchema: WolverineSchemaName);
@@ -95,14 +87,6 @@ internal static class ConfigureServices
                         options.CommandTimeout(seconds);
                 });
 
-            //case DbProviderKeys.Npgsql:
-            //    AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
-            //    return builder.UseNpgsql(connectionString, options =>
-            //    {
-            //        options.MigrationsAssembly("Wayd.Infrastructure.Migrators.PostgreSQL");
-            //        options.UseNodaTime();
-            //    });
-
             default:
                 throw new InvalidOperationException($"DB Provider {dbProvider} is not supported.");
         }
@@ -113,18 +97,14 @@ internal static class ConfigureServices
     /// </summary>
     /// <remarks>
     /// A factory rather than <c>AddScoped&lt;IModuleDbContext, WaydDbContext&gt;()</c>, which reads as an
-    /// alias but is not one: each of those is its own service descriptor, so every interface handed out a
-    /// separate context with a separate change tracker. Anything spanning two of them silently half-worked.
+    /// alias but is not one: each of those is its own service descriptor, so every interface would hand out a
+    /// separate context with a separate change tracker, and a save through one would drop what was added
+    /// through another (an import runner saving through <c>IImportDbContext</c> would persist none of the
+    /// records its definition added).
     /// <para>
-    /// The import runner is where it surfaced. A definition adds records through its module's interface
-    /// while the runner saves through <c>IImportDbContext</c>, so the save persisted the row outcomes and
-    /// discarded everything the import had created — a run reporting every row applied and creating none.
-    /// </para>
-    /// <para>
-    /// A factory is opaque to Wolverine's codegen, so each of these is also allow-listed for service
-    /// location in <c>WolverineConfiguration</c>. Both halves are required: without the allow-list codegen
-    /// cannot see through the registration, and without the factory it inline-constructs a private context
-    /// per interface and never consults the container at all.
+    /// Each of these is also allow-listed for service location in <c>WolverineConfiguration</c>. Both halves
+    /// are required: without the allow-list, codegen inline-constructs a private context per interface and
+    /// never consults the container.
     /// </para>
     /// </remarks>
     private static IServiceCollection AddDomainDbContexts(this IServiceCollection services)

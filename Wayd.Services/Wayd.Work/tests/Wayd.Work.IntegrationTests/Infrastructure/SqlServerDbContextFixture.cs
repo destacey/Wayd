@@ -54,11 +54,10 @@ public sealed class SqlServerDbContextFixture : IAsyncLifetime
                 sql.MigrationsAssembly("Wayd.Infrastructure.Migrators.MSSQL");
                 sql.UseNodaTime();
 
-                // No EnableRetryOnFailure. BaseDbContext.SaveChangesAsync opens the transaction that commits
-                // the entities with their audit trail, activity log and outbox envelopes, and a retrying
-                // strategy refuses a transaction it did not start — so switching it on fails every save here
-                // while production, which has no retries either, works. The engine has already answered an
-                // sa login before a suite connects, which is what the retries were covering for.
+                // Do not enable EnableRetryOnFailure: BaseDbContext.SaveChangesAsync opens the transaction that
+                // commits the entities with their audit trail, activity log and outbox envelopes, and a retrying
+                // strategy refuses a transaction it did not start, so every save would fail. Production has no
+                // retries either, and the engine already accepts logins before a suite connects.
             })
             .Options;
 

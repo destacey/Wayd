@@ -5,10 +5,7 @@ using static Wayd.ArchitectureTests.Helpers.FileSystemHelper;
 namespace Wayd.ArchitectureTests.Sut;
 
 /// <summary>
-/// Tests to enforce consistent file and folder structure conventions across the solution.
-/// These tests ensure that projects are organized according to the modular monolith structure.
-///
-/// Expected Structure:
+/// Enforces the solution's src/tests folder layout. Expected structure:
 ///
 /// Wayd.Common/
 ///   src/
@@ -19,12 +16,13 @@ namespace Wayd.ArchitectureTests.Sut;
 ///     Wayd.Common.Tests/
 ///     Wayd.Common.Domain.Tests/
 ///     Wayd.Common.Application.Tests/
-///     Wayd.Tests.Shared/
+///     Wayd.Tests.Shared/, Wayd.Tests.Containers/, Wayd.TestData.Core/ (support, not test projects)
 ///
 /// Wayd.Infrastructure/
 ///   src/
 ///     Wayd.Infrastructure/
 ///     Wayd.Infrastructure.Migrators.MSSQL/
+///   tests/
 ///
 /// Wayd.Integrations/
 ///   src/
@@ -46,16 +44,11 @@ namespace Wayd.ArchitectureTests.Sut;
 ///   src/
 ///     Wayd.Web.Api/
 ///     wayd.web.reactclient/
+///   tests/
 ///
-/// Wayd.ArchitectureTests/ (exception - no src/tests folders)
+/// Wayd.ArchitectureTests/ (at the root, with no src/tests folders)
 ///
-/// Key Rules:
-/// - Source projects MUST be in a 'src' folder
-/// - Test projects MUST be in a 'tests' folder
-/// - Test projects MUST end with '.Tests' or '.IntegrationTests'
-/// - Service projects follow the pattern: Wayd.Services/{ServiceName}/src/ and /tests/
-/// - Integration projects follow the pattern: Wayd.Integrations/src/ and /tests/
-/// - Wayd.ArchitectureTests is the only exception to the src/tests folder rule
+/// Test projects end with '.Tests' or '.IntegrationTests'.
 /// </summary>
 public class FileStructureTests
 {
@@ -187,7 +180,6 @@ public class FileStructureTests
 
         if (!Directory.Exists(testsFolder))
         {
-            // It's okay if there are no tests yet
             return;
         }
 
@@ -220,7 +212,6 @@ public class FileStructureTests
 
         if (!Directory.Exists(testsFolder))
         {
-            // It's okay if there are no tests yet
             return;
         }
 
@@ -316,7 +307,6 @@ public class FileStructureTests
 
             if (!Directory.Exists(testsFolder))
             {
-                // It's okay if a service doesn't have tests yet (though not recommended)
                 continue;
             }
 

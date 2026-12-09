@@ -13,8 +13,7 @@ const formatter = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
  * How long ago an instant was, in the largest whole unit: "yesterday",
  * "2 hours ago", "3 weeks ago". Anything under a minute is "just now".
  *
- * Takes a string too: the generated client types an Instant as `Date`, but the
- * response is parsed as plain JSON, so at runtime it is the ISO string.
+ * Takes the ISO string the API sends for an instant as well as a `Date`.
  */
 export const formatTimeAgo = (
   instant: Date | string,

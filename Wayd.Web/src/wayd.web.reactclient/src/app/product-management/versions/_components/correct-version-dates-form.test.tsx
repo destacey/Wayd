@@ -99,7 +99,7 @@ describe('CorrectVersionDatesForm', () => {
   it('offers every value, including ones the version does not have', async () => {
     // Arrange — a missing value is as likely to be the error as a wrong one. A version can be marked
     // released without ever being cut, so the cut moment is commonly filled in afterwards; hiding the
-    // field left no route to it at all.
+    // field would leave no route to it at all.
     // Act
     await renderForm(version({ cutAt: asInstant(CUT_AT) }))
 

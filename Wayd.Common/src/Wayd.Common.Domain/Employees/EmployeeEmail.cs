@@ -28,18 +28,18 @@ public sealed class EmployeeEmail : BaseAuditableEntity
         IsPrimary = isPrimary;
     }
 
-    /// <summary>Gets the identifier of the employee this address belongs to.</summary>
+    /// <summary>The id of the employee this address belongs to.</summary>
     public Guid EmployeeId
     {
         get;
         private init => field = Guard.Against.Default(value, nameof(EmployeeId));
     }
 
-    /// <summary>Gets the employee this address belongs to.</summary>
+    /// <summary>The employee this address belongs to.</summary>
     public Employee Employee { get; private init; } = null!;
 
     /// <summary>
-    /// Gets the work email address. Immutable: the sync adds and removes rows rather than rewriting
+    /// The work email address. Immutable: the sync adds and removes rows rather than rewriting
     /// an address, so a row's identity is the address it carries.
     /// </summary>
     public EmailAddress Email

@@ -2,11 +2,19 @@
 
 namespace Wayd.Web.Api.Models.Organizations;
 
+/// <summary>Places a team, or a team of teams, under a parent team of teams for a date range. The range must not overlap the child's other memberships, and both must be active.</summary>
 public sealed record AddTeamMembershipRequest
 {
+    /// <summary>Id of the child team or team of teams; must match the id in the route.</summary>
     public Guid TeamId { get; set; }
+
+    /// <summary>Id of the parent team of teams.</summary>
     public Guid ParentTeamId { get; set; }
+
+    /// <summary>First day of the membership, as a calendar date (yyyy-MM-dd). Required.</summary>
     public LocalDate Start { get; set; }
+
+    /// <summary>Last day of the membership, as a calendar date (yyyy-MM-dd), on or after <c>start</c>; null for open-ended.</summary>
     public LocalDate? End { get; set; }
 
     public Organization.Application.Teams.Commands.AddTeamMembershipCommand ToTeamAddParentTeamMembershipCommand()

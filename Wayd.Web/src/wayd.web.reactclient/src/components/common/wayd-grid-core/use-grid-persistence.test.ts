@@ -88,7 +88,7 @@ describe('use-grid-persistence', () => {
     })
 
     it("migrates a v1 entry's left/right pinning to v2 start/end", () => {
-      // Arrange - a layout saved by TanStack v8, under the v1 key
+      // Arrange - a v1 layout, with left/right pinning sides
       window.localStorage.setItem(
         'wayd-grid:test-grid:v1',
         JSON.stringify({
@@ -113,7 +113,7 @@ describe('use-grid-persistence', () => {
     })
 
     it('rewrites a migrated v1 entry under the current key so it survives a reload', () => {
-      // Arrange - a v8-era layout; removeStaleVersions drops the v1 key on
+      // Arrange - a v1 layout; removeStaleVersions drops the v1 key on
       // load, so the migrated payload has to be written back under v2 or the
       // layout is lost on the next mount.
       window.localStorage.setItem(

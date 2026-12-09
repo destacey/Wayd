@@ -2,6 +2,7 @@ using Wayd.Organization.Application.TeamsOfTeams.Commands;
 
 namespace Wayd.Web.Api.Models.Organizations.TeamsOfTeams;
 
+/// <summary>Starts a new operating model for a team of teams from <c>startDate</c>, which must be after the current model's start; the current model is closed the day before.</summary>
 public sealed record SetTeamOfTeamsOperatingModelRequest
 {
     /// <summary>

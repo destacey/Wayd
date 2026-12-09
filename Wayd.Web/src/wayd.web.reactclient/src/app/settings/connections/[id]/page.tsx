@@ -186,9 +186,8 @@ const ConnectionDetailsPage = (props: { params: Promise<{ id: string }> }) => {
   }
 
   if (!entry) {
-    // The backend returned a connector the frontend registry does not know —
-    // usually a new connector type shipped on the API before its UI
-    // registration landed. Surface that rather than rendering a blank page.
+    // A connector the client registry does not know, usually one the API
+    // ships before its UI is registered: say so rather than render a blank page.
     return (
       <>
         <RecordLayout

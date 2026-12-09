@@ -7,6 +7,7 @@ namespace Wayd.Organization.Application.EmployeeCapacities.Dtos;
 /// <summary>A share of an employee's time given to a team, in one role, for a stretch of days.</summary>
 public sealed record EmployeeAllocationDto
 {
+    /// <summary>The allocation's id.</summary>
     public required Guid Id { get; set; }
 
     /// <summary>The team or team of teams the time is given to.</summary>

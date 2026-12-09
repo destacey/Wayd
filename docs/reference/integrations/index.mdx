@@ -24,7 +24,7 @@ Connectors are managed from **Settings → System → Connections**. The set of 
 | [Azure OpenAI](./azure-openai.mdx) | AI provider | Preview | Stores an Azure OpenAI endpoint, deployment, and API key. No data is synced, and no Wayd feature calls it yet. |
 | [Microsoft Teams](./teams.mdx) | Communication | Preview | Stores a Microsoft Teams app registration (tenant, client ID, and secret) for Graph communication. No data is synced. |
 
-The `Connector` enum's value `2` belonged to an OpenAI connector that was removed before it shipped; the value is retired and must not be reused.
+The `Connector` enum's value `2` is retired and must not be reused: older API clients may still know it.
 
 ## Cross-cutting concerns
 
@@ -41,7 +41,7 @@ Each connector declares the `ConnectorCapability` values it supports (a multi-su
 
 The global jobs run every active connection with the capability. No sync job is scheduled by default: an admin creates the recurring schedule under [Settings → System → Background Jobs](../../user-guide/settings/index.mdx#background-jobs), or runs a job on demand from there.
 
-The detail page's **Sync History** section dispatches by capability too: its **Diff Sync** and **Full Sync** buttons enqueue a sync of that one connection (`POST /api/app-integrations/connections/{id}/run?syncType=…`), routed by the connector's capabilities. The connection must be active. A future BambooHR / Okta / Jira connector just declares the right `ConnectorCapability` values and gets the same plumbing. Each capability also carries a display category (the enum's `Display(GroupName)`: "Work Management", "People", "AI Provider") that groups the connector picker.
+The detail page's **Sync History** section dispatches by capability too: its **Diff Sync** and **Full Sync** buttons enqueue a sync of that one connection (`POST /api/app-integrations/connections/{id}/run?syncType=…`), routed by the connector's capabilities. The connection must be active. Each capability also carries a display category (the enum's `Display(GroupName)`: "Work Management", "People", "AI Provider", "Communication") that groups the connector picker.
 
 ### Only one People Sync connection may be active at a time
 
@@ -55,7 +55,7 @@ Work Sync has no equivalent limit; multiple Azure DevOps / future Jira connectio
 
 Every credential field on a connector (PAT, API key, client secret, ISU password, future OAuth refresh tokens) is marked `[Encrypted]` and round-tripped through AES-256-GCM via the `EncryptingJsonValueConverter` before being written to the `Connections` table. The master key is configured via `SecuritySettings:DataProtection:MasterKey` — see the [Configuration guide](../../contributing/configuration.mdx#data-protection-at-rest-secret-encryption) for setup and the [key rotation caveat](../../contributing/configuration.mdx#data-protection-at-rest-secret-encryption).
 
-API responses never return a stored secret: `ConnectionSecret.Masked` replaces it with the fixed placeholder `********` (or an empty string when none is stored), so the response discloses neither the value nor its length. On edit, secret inputs start blank, and a blank or masked value submitted back means "keep the stored secret" (`ConnectionSecret.Resolve`) — a credential cannot be cleared, only replaced.
+API responses never return a stored secret: `ConnectionSecret.Masked` replaces it with the fixed placeholder `********` (or an empty string when none is stored), so the response discloses neither the value nor its length. On edit, secret inputs start blank, and a blank or masked value submitted back means "keep the stored secret" (`ConnectionSecret.Replacement`) — a credential cannot be cleared, only replaced. An edit that changes where the stored credential would be sent or whose account it is (`Connection.RequireCredentialsForNewScope`: the Azure DevOps organization, the Entra or Teams tenant or client ID, the Azure OpenAI base URL's host, the Workday WSDL host, tenant or ISU username) is refused unless the credential is entered again. A connection already tied to its outside system cannot be pointed at a different one; create a new connection instead.
 
 ### Activation
 
@@ -131,7 +131,7 @@ For sync-shaped or AI-provider connectors that customers configure in Settings �
 1. Add the connector type to `Connector` enum in `Wayd.Common.Domain.Enums.AppIntegrations`
 2. Declare its `ConnectorCapability` values in `ConnectorExtensions.GetCapabilities()` — the capabilities determine which runners pick it up (work-sync, people-sync, AI-provider); a multi-surface connector declares several
 3. Create a domain configuration class (e.g. `JiraConnectionConfiguration`) and connection aggregate (`JiraConnection : Connection<JiraConnectionConfiguration>`). Every sync connector also implements `ISyncableConnection` — both runners pick up only connections that implement it and report `CanSync` — and its `HasActiveIntegrationObjects` decides whether per-target integration state (workspaces, projects) must be active before it syncs. Implement `DescribeSettings()` and `Credentials()` (see [Connection events](#connection-events)). Mark credential fields with `[Encrypted]` for at-rest encryption — see [Architecture → Connector framework](../../contributing/architecture.mdx#connector-framework)
-4. Create command/query handlers under `Wayd.AppIntegration.Application/Connections/Commands/{Connector}/` following the AzDO, Entra, Workday, and AOAI templates
+4. Create command/query handlers under `Wayd.AppIntegration.Application/Connections/Commands/{Connector}/` following the existing connectors' (Azure DevOps, Entra, Workday, Azure OpenAI, Teams)
 5. Register the EF entity configuration in `Wayd.Infrastructure/src/Wayd.Infrastructure/Persistence/Configuration/AppIntegrationConfiguration.cs` (add a `HasValue<…>(Connector.X)` to the `Connections` discriminator) and add a migration (the migration is typically a no-op when the connector reuses the shared `Connections` TPH table — it just adds a discriminator value)
 6. Add a `Wayd.Integrations.{SystemName}` project for the low-level client (only if the connector actually talks to a remote system — pure AI providers can use an existing SDK directly)
 7. **For work-sync connectors:** implement `IWorkItemSource` (the port is in `Wayd.Integrations.Abstractions`; the implementation goes in `Wayd.AppIntegration.Application/Connections/Managers/{Connector}WorkItemSource.cs`) and an `ISyncableConnectionDescriptorBuilder`. The generic `WorkSyncRunner` picks up every registered source automatically. `GetWorkItemHistory` maps the system's revision history onto the connector-neutral contract; a connector without one returns `WorkItemHistoryBatch.Empty(watermark)` — see [Work item history](../../contributing/architecture.mdx#work-item-history).

@@ -22,7 +22,7 @@ public static class StrategicInitiativeDataExtensions
             projectsList.Add(CreateStrategicInitiativeProject(strategicInitiative.Id, project));
         }
 
-        // Add a proposed strategic initiative as the last one
+        // The last project is proposed.
         var lastProject = projectFaker.AsProposed(dateTimeProvider, strategicInitiative.PortfolioId);
         projectsList.Add(CreateStrategicInitiativeProject(strategicInitiative.Id, lastProject));
 

@@ -2,6 +2,9 @@ using Wayd.Planning.Application.PokerSessions.Commands;
 
 namespace Wayd.Web.Api.Models.Planning.PokerSessions;
 
+/// <summary>
+/// The round a facilitator points a poker session at, shown to everyone following the facilitator.
+/// </summary>
 public class FocusPokerRoundRequest
 {
     /// <summary>

@@ -15,11 +15,9 @@ namespace Wayd.Infrastructure.IntegrationTests.Sut.Persistence;
 /// key columns.
 /// </summary>
 /// <remarks>
-/// The trail type used to be assigned inside the loop over an entry's properties, and that loop skips
-/// primary keys, complex types and the system audit columns before it reaches the assignment. A join entity
-/// whose every property is part of its composite key therefore never reached it and was written as
-/// <c>Type="None"</c> — an insert that claimed nothing happened. <c>RoleAssignment</c> is the case that
-/// surfaced it, and at 88,455 rows in one seed it was the largest single contributor to the table.
+/// The loop over an entry's properties skips primary keys, complex types and the system audit columns, so a
+/// trail type assigned inside it never reaches a join entity whose every property is part of its composite key
+/// (<c>RoleAssignment</c>): that entity is written as <c>Type="None"</c>, an insert that claims nothing happened.
 /// <para>
 /// A real provider is what shows it: the type is decided while EF walks the entry's properties, and which
 /// properties an entry reports depends on the model's key and column mapping. The in-memory provider maps
@@ -65,8 +63,7 @@ public sealed class AuditTrailTypeTests(SqlServerDbContextFixture fixture)
     [Fact]
     public async Task SaveChanges_EntityWithOrdinaryColumns_StillRecordsItAsACreate()
     {
-        // Arrange — the aggregate itself has non-key columns, so it reached the assignment either way.
-        // Kept so a change that settles the type from state cannot regress the case that already worked.
+        // Arrange — an entity with non-key columns, so settling the type from state must not break the ordinary case.
         await using var context = _fixture.CreateContext();
 
         var portfolio = ProjectPortfolio.Create(

@@ -59,11 +59,8 @@ public sealed class WorkdayStaffingService(WorkdayStaffingClient client, ILogger
             var page = 1;
             int totalPages;
 
-            // Phase timing: separate the Workday round-trip (network, Workday-side response assembly, parsing)
-            // from local projection (XPath reads + value-object construction). The bulk-sync wall clock
-            // is one or the other; logging the split tells us which to invest in rather than guessing.
-            // Stopwatch.GetTimestamp/GetElapsedTime times without allocating a Stopwatch instance and
-            // keeps sub-millisecond precision — matches the PerformanceBehavior convention.
+            // Time the Workday round-trip (network, Workday-side assembly, parsing) apart from local
+            // projection (XPath reads, value-object construction), so the log shows which dominates a sync.
             double fetchMs = 0;
             double projectMs = 0;
 
@@ -137,9 +134,7 @@ public sealed class WorkdayStaffingService(WorkdayStaffingClient client, ILogger
 
             EmitNullRateWarnings(employees);
 
-            // Final counts: drop rules that didn't match anything so the sync log only shows rules
-            // that actually fired. An admin can still verify their rules are doing what they expect
-            // by editing the connection and seeing them in the config UI.
+            // Report only rules that matched, so the sync log shows the rules that fired.
             var counts = exclusionCounts.Values
                 .Where(v => v.Count > 0)
                 .Select(v => new WorkdayExclusionCount(v.Rule.OrganizationTypeId, v.Rule.OrganizationReference, v.Rule.DisplayName, v.Count))
@@ -165,13 +160,10 @@ public sealed class WorkdayStaffingService(WorkdayStaffingClient client, ILogger
         "wd:Worker_Data/wd:Organization_Data/wd:Worker_Organization_Data/wd:Organization_Reference/wd:ID[@wd:type='WID']";
 
     /// <summary>
-    /// Returns the WID of the first excluded org the worker belongs to, or null when none of the
-    /// configured exclusions match. Both sides are case-insensitive: the worker's WIDs come from a
-    /// cached compiled XPath, and the exclusion check is an O(1) probe against the
-    /// OrdinalIgnoreCase-keyed accumulator dictionary — so the cost is O(orgs-per-worker), not
-    /// O(rules × orgs-per-worker). The returned WID is a valid lookup key for the caller's indexer
-    /// precisely because that dictionary ignores case. Workday emits WIDs in a single canonical case
-    /// but matching case-insensitively is defensive against tenant exports / copy-paste.
+    /// Returns the WID of the first excluded org the worker belongs to, or null when no exclusion
+    /// matches. Matching is case-insensitive because <paramref name="exclusions"/> must be keyed
+    /// OrdinalIgnoreCase (WIDs pasted into rules may differ in case); the returned WID is a valid key
+    /// into it only for that reason.
     /// </summary>
     private static string? FindMatchingExclusion(XElement worker, Dictionary<string, ExclusionAccumulator> exclusions)
     {
@@ -276,9 +268,7 @@ public sealed class WorkdayStaffingService(WorkdayStaffingClient client, ILogger
               ?? WorkerFieldReader.GetValue(worker, WorkerFieldPaths.MiddleName)
             : WorkerFieldReader.GetValue(worker, WorkerFieldPaths.MiddleName);
 
-        // Apply title-casing only to all-caps inputs — mixed-case names from the source are
-        // preserved unchanged. The helper is a pass-through for null and for already-cased strings,
-        // so it's cheap to call unconditionally; we still gate on the flag so the admin can opt out.
+        // Title-cases all-caps names only; mixed-case names and null pass through unchanged.
         if (normalizeNameCasing)
         {
             firstName = NameCasing.TitleCaseIfMostlyUpper(firstName)!;
@@ -386,10 +376,8 @@ public sealed class WorkdayStaffingService(WorkdayStaffingClient client, ILogger
     {
         if (string.IsNullOrWhiteSpace(departmentOrganizationTypeId)) return null;
 
-        // Type ID safety: Workday IDs are alphanumeric + underscore + hyphen + digits per the
-        // platform's identifier rules. Reject anything else before interpolating to defuse the
-        // XPath-injection risk. If a tenant uses a value outside this character set, the admin
-        // has bigger problems than our sync — we surface null and they can pick a different type.
+        // Workday IDs are letters, digits, underscore and hyphen. Reject anything else before
+        // interpolating into XPath, to defuse injection; the department is then null.
         if (!IsSafeOrgTypeId(departmentOrganizationTypeId)) return null;
 
         // Match the Microsoft Entra connector's published XPath shape — filter Worker_Organization_Data

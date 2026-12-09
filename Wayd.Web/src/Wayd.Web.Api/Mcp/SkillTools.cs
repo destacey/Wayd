@@ -110,7 +110,7 @@ public static class SkillTools
             return ValueTask.FromResult(ApiToolResult.Error($"Invalid arguments for tool '{Name}': file names no reference file of the skill. {known}"));
         }
 
-        /// <summary><paramref name="text"/> up to the end of its first sentence, or all of it when it has one.</summary>
+        /// <summary><paramref name="text"/> up to the end of its first sentence, or all of it when it is one sentence.</summary>
         private static string FirstSentence(string text)
         {
             var end = text.IndexOf(". ", StringComparison.Ordinal);

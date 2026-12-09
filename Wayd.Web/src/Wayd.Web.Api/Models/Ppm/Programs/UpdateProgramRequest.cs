@@ -3,6 +3,7 @@ using Wayd.ProjectPortfolioManagement.Application.Programs.Dtos;
 
 namespace Wayd.Web.Api.Models.Ppm.Programs;
 
+/// <summary>Replaces a program's name, description, dates, role assignments and strategic themes. Every field is overwritten: each role list replaces that role's current holders, and an omitted or empty list removes them all. A program cannot be moved to another portfolio here.</summary>
 public sealed record UpdateProgramRequest
 {
     /// <summary>

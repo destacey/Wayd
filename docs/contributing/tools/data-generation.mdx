@@ -42,10 +42,10 @@ recipe for you, seeds it, and shows the command it corresponds to.
 
 :::note[`generate` writes files to read, not files to post]
 The organization files are postable as they stand — every reference in them is a natural key the generator
-owns. The PPM, Product Management and Planning files are the generated model: they name portfolios,
+owns. Every other area's files are the generated model: they name portfolios,
 products, versions and planning intervals rather than pointing at ids, because those ids only exist once a
 run has created the records.
-`seed` resolves them stage by stage as it goes; there is no way to write a postable file for either ahead of
+`seed` resolves them stage by stage as it goes; there is no way to write a postable file for them ahead of
 a run.
 :::
 
@@ -65,21 +65,22 @@ The API base URL is shown in the Aspire dashboard when you run the stack
 
 `generate` writes one file per import, named for it: `employees.csv`, `teams.csv`, `team-memberships.csv`
 and `members.csv` for the organization; `strategic-themes.csv`, `portfolios.csv`, `programs.csv`,
-`projects.csv`, `project-tasks.csv`, `project-stages.csv`, `project-deliverables.csv`, `strategic-initiatives.csv`
+`projects.csv`, `project-tasks.csv`, `project-stages.csv`, `strategic-initiatives.csv`
 and `ppm-finalizations.csv` for PPM; `deployment-environments.csv`,
 `products.csv`, `product-dependencies.csv`, `versions.csv`, `release-packages.csv`,
 `release-package-components.csv`, `releases.csv`, `release-contents.csv`, `deployments.csv` and
 `incidents.csv` for Product Management; `planning-intervals.csv`,
 `planning-interval-objectives.csv` and `risks.csv` for Planning; and
 `intake-desks.csv`, `intake-requests.csv` and `intake-request-outcomes.csv` for the Request Desk; and `kpis.csv`,
-`kpi-measurements.csv` and `kpi-checkpoints.csv` for KPIs. The desks
-file is for reading only: desks and tag categories are created through the API at seed time. An area that is switched off writes none of its files. Roles and accounts are created through the API at
-seed time and have no file.
+`kpi-measurements.csv` and `kpi-checkpoints.csv` for KPIs. Project deliverables are seeded but
+not written. The desks file is for reading only: desks and tag categories are created through the API at
+seed time. An area that is switched off writes none of its files. Roles and accounts are created through
+the API at seed time and have no file.
 
 ## Authentication
 
 The tool authenticates with a **Personal Access Token** in the `x-api-key` header. Create one in the app
-under **Settings → Personal Access Tokens**, then pass it with `--api-key` or the `WAYD_API_KEY`
+on the **PATs** tab of your **Account** page, then pass it with `--api-key` or the `WAYD_API_KEY`
 environment variable:
 
 ```bash
@@ -122,7 +123,7 @@ an account. So the loop back to a working token is:
    seed checks the link before posting anything. Skip this step if the seed generates no incidents.
 4. **Sign in as that account and change its password**, which a new account must do first
    (`PUT /api/user-management/profiles/change-password`). The change ends every session, so sign in again.
-5. **Create a Personal Access Token** under Settings → Personal Access Tokens, or
+5. **Create a Personal Access Token** on the PATs tab of the Account page, or
    `POST /api/user-management/personal-access-tokens`. That endpoint takes a signed-in session — the token
    from `POST /api/auth/login` — and refuses another Personal Access Token.
 6. **Seed** with that token. The seed then creates its own accounts on top of yours — see
@@ -582,7 +583,7 @@ before the window itself — work proposed before the window is exactly what a c
 
 For projects this is what dates the [status history](../../user-guide/ppm/projects.mdx): every replayed transition is
 stamped from these columns, so a seeded project's history reads as its own timeline rather than as the moment
-the seed ran. Portfolios and programs record no transition dates yet, so theirs are validated and then go no
+the seed ran. Portfolios and programs record no transition dates, so theirs are validated and then go no
 further than picking which transitions to replay.
 
 **Settings prerequisites.** Expenditure categories and the project lifecycle are **settings**, not imports.
@@ -664,8 +665,7 @@ description says so, and the teams that work on each product are linked to it.
     before the second starts, mostly soft becoming hard.
 
   `--components-per-team` is what makes the map worth designing against: at its `1.3` default a catalog has
-  a product per team or so, and `large-tech` sets it to `4` for about 270 products and 900 links. It draws
-  nothing at the default, so a seed pinned before the knob existed generates the same catalog; picking the
+  a product per team or so, and `large-tech` sets it to `4` for about 270 products and 900 links. Picking the
   hubs renames a few services, so a pinned run that generates dependencies names those differently from one
   that does not.
 - **Incidents** — twenty of them, one for every status (`Open`, `Responding`, `Resolved`, `Closed`,
@@ -683,8 +683,6 @@ description says so, and the teams that work on each product are linked to it.
 
 What that is for is the [delivery metrics](../../user-guide/product-management/delivery.mdx#delivery-metrics)
 page: deployment frequency climbs toward today and change failure rate falls, rather than both sitting flat.
-Wayd does not compute lead time yet, but the data already carries what it would read — every production
-deployment follows its version's cut.
 
 :::note[The feature flag]
 Product Management is seeded **disabled**, and every one of its endpoints — the imports included — answers
@@ -735,36 +733,9 @@ get none, a third one link and a third two, named for the kind of record (a team
 project's charter and status report, an incident's runbook and postmortem) on `example.com` addresses.
 
 `SeedLinks` picks them from a hash of the record's natural key — a team's code, a project's key, a planning
-interval's name — rather than from the random source, so adding links changed no other generated value and a
+interval's name — rather than from the random source, so links change no other generated value and a
 record gets the same links on every run. Imported links are attributed to the import, so an incident's links
 do not appear on its timeline.
-
-## Reproducibility
-
-Every run resolves a concrete seed (random when `--random-seed` is omitted) and prints it:
-
-```
-Using seed 193051458 as of 2026-06-15 (pass --random-seed 193051458 --as-of 2026-06-15 to reproduce this data).
-```
-
-When a recipe was named, the line includes its `--recipe` too, since the data depends on it as well.
-
-Re-run with **both** the seed and the date to reproduce byte-identical data, for a given build of the tool. The seed pins
-the randomness, not the algorithm: if the generator changes, the same seed produces different data.
-
-Both are needed because they pin different things, and either alone reproduces nothing. `--random-seed` fixes
-the draws; `--as-of` fixes the date the whole timeline hangs off. Leave `--as-of` out and it defaults to
-today, which is usually what you want — generated data straddles now, so there is history behind and runway
-ahead — but it also means tomorrow's run places every record a day further along, and flips anything that
-crossed today from active to complete.
-
-:::note[What "reproducible" means here]
-The seed reproduces the **generated data** — the same names, emails, employee numbers, team codes, and
-hierarchy. It does **not** reproduce the database primary keys. Wayd assigns IDs (and other server-side
-keys) when the rows are created through the API, so seeding the same data twice yields different database
-IDs each time. Use the generated business keys (employee number, team code) to correlate across runs, not
-the database IDs.
-:::
 
 ### The Request Desk dataset
 
@@ -860,6 +831,33 @@ A team whose baseline leaves no room to improve within a KPI's range — a defec
 that KPI rather than carrying a goal it has already met. KPIs draw from a random stream of their own (`kpis`),
 so changing them never shifts any other area's data.
 
+## Reproducibility
+
+Every run resolves a concrete seed (random when `--random-seed` is omitted) and prints it:
+
+```
+Using seed 193051458 as of 2026-06-15 (pass --random-seed 193051458 --as-of 2026-06-15 to reproduce this data).
+```
+
+When a recipe was named, the line includes its `--recipe` too, since the data depends on it as well.
+
+Re-run with **both** the seed and the date to reproduce byte-identical data, for a given build of the tool. The seed pins
+the randomness, not the algorithm: if the generator changes, the same seed produces different data.
+
+Both are needed because they pin different things, and either alone reproduces nothing. `--random-seed` fixes
+the draws; `--as-of` fixes the date the whole timeline hangs off. Leave `--as-of` out and it defaults to
+today, which is usually what you want — generated data straddles now, so there is history behind and runway
+ahead — but it also means tomorrow's run places every record a day further along, and flips anything that
+crossed today from active to complete.
+
+:::note[What "reproducible" means here]
+The seed reproduces the **generated data** — the same names, emails, employee numbers, team codes, and
+hierarchy. It does **not** reproduce the database primary keys. Wayd assigns IDs (and other server-side
+keys) when the rows are created through the API, so seeding the same data twice yields different database
+IDs each time. Use the generated business keys (employee number, team code) to correlate across runs, not
+the database IDs.
+:::
+
 ## How it works (and why)
 
 The tool **never touches the database directly** — it POSTs CSV to the API's import endpoints (the same
@@ -904,6 +902,7 @@ product-management feature flag → deployment environments
                     teams + flag → products → product dependencies
                                            → versions → release packages (+ manifests) → releases (+ contents)
                                                       → deployments (after environments and packages)
+                    incident-management flag + products + releases + employees → incidents
 
 team staffing → planning intervals (+ rosters) → planning interval objectives
               → risks
@@ -925,8 +924,8 @@ themes, for instance, post before team staffing does. An area that has nothing t
 switched off, or that generated no rows — is skipped.
 
 Product Management depends on nothing in the PPM areas and on only one in the organization: products wait for
-the teams import, because each product row names the teams that work on it by code. It references no
-employees, and otherwise only needs its own order. Versions come before packages because a manifest line links
+the teams import, because each product row names the teams that work on it by code, and incidents wait for
+the employee import, for their commanders. Otherwise it only needs its own order. Versions come before packages because a manifest line links
 to a version only if the version already exists, and releases come last because a release is accepted as
 released only once everything it carries has been saved as shipped.
 
@@ -941,18 +940,17 @@ requests and their outcomes go through an import. Desks name their members by em
 employee import.
 
 Outcomes are checked against Demand Management's own copy of each project and its deliverables, which PPM's
-events fill in the background. The outcomes area waits, for up to two minutes, until every project and
-deliverable its rows name has a copy, asking through a request that points at the project, before it posts the
-file. PPM's finalize waits on more areas than the outcomes do, so it still runs last.
+events fill in the background. Before it posts the file, the outcomes area waits until every project and
+deliverable its rows name has a copy, asking through a request that points at the project, and gives up once
+two minutes pass with no new copy landing. PPM's finalize waits on more areas than the outcomes do, so it still runs last.
 
 ### One area can be more than one file
 
 An import rejects a file past its row cap outright, and the atomic ones — the team, team-hierarchy,
 staffing, strategic-theme and Planning imports — cap at 10,000 rows. An atomic import cannot be split server-side, so that cap is the only thing bounding a run that
 is applied as one transaction; it is the server's guard against an arbitrary client, and the seed is a
-client like any other. The PPM and Product Management imports apply group by group (deployments row by row)
-and save chunk by chunk, so the cap does not bound a run there, but it stays at 10,000 until a larger file
-has been proven end to end.
+client like any other. The other imports apply group by group or row by row and save chunk by chunk, so the
+cap does not bound a run there; most of them cap at 10,000 too.
 
 The seed does not keep its own copy of those caps. Before posting anything it reads each import's `maxRows`
 from `GET /api/imports/definitions` and fills every file up to it, so an import that changes its cap
@@ -1009,8 +1007,9 @@ run and prints at the start (`Submitting every file under import group …`). Ea
 carries it as `submissionGroupId`, so the twenty or more runs one seed produces can be found together
 afterwards rather than picked out of everything else the environment has imported.
 
-Each import applies as its definition says — the employee and deployment files row by row, the PPM and
-the other Product Management files group by group, the rest all-or-nothing — and the seed aborts on anything
+Each import applies as its definition says — the team, team-hierarchy, staffing, strategic-theme and
+Planning files all-or-nothing; the PPM files and the other Product Management files group by group; the
+employee, deployment, incident, intake request, outcome and KPI files row by row — and the seed aborts on anything
 short of a clean run in every case, naming the rows that were rejected by their import id. A partly applied
 PPM or Product Management file is a
 generator bug rather than something to carry on from: the next stage resolves ids from this run's

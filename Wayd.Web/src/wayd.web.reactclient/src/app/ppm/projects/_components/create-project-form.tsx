@@ -207,7 +207,7 @@ const CreateProjectForm = ({
       okText="Create"
       confirmLoading={isSaving}
       onCancel={handleCancel}
-      keyboard={false} // disable esc key to close modal
+      keyboard={false}
       destroyOnHidden
     >
       <Form

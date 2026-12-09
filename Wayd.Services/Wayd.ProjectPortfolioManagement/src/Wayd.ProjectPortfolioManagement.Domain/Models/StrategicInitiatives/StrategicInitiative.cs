@@ -93,7 +93,6 @@ public sealed class StrategicInitiative : BaseAuditableEntity, IHasIdAndKey
 
     /// Indicates whether the strategic initiative can be deleted.
     /// </summary>
-    /// <returns></returns>
     public bool CanBeDeleted() => Status is StrategicInitiativeStatus.Proposed or StrategicInitiativeStatus.Approved;
 
     /// <summary>
@@ -259,7 +258,6 @@ public sealed class StrategicInitiative : BaseAuditableEntity, IHasIdAndKey
     /// <param name="projectIds"></param>
     /// <param name="actor">Who is making the change, for the domain event this raises.</param>
     /// <param name="timestamp">The timestamp indicating when the change occurred.</param>
-    /// <returns></returns>
     public Result ManageProjects(IEnumerable<Guid> projectIds, EventActor actor, Instant timestamp)
     {
         Guard.Against.Null(projectIds, nameof(projectIds));
@@ -272,10 +270,8 @@ public sealed class StrategicInitiative : BaseAuditableEntity, IHasIdAndKey
         var projectIdSet = projectIds.ToHashSet();
         var existingProjectIds = _strategicInitiativeProjects.Select(p => p.ProjectId).ToHashSet();
 
-        // Remove projects that are no longer in the provided list
         _strategicInitiativeProjects.RemoveWhere(p => !projectIdSet.Contains(p.ProjectId));
 
-        // Add new projects that are not already associated
         var newProjects = projectIdSet.Except(existingProjectIds)
                                       .Select(id => StrategicInitiativeProject.Create(Id, id));
         _strategicInitiativeProjects.UnionWith(newProjects);
@@ -331,7 +327,6 @@ public sealed class StrategicInitiative : BaseAuditableEntity, IHasIdAndKey
     /// <param name="roles"></param>
     /// <param name="actor">Who is making the change, for the domain event this raises.</param>
     /// <param name="timestamp">The timestamp indicating when the initiative was created.</param>
-    /// <returns></returns>
     internal static StrategicInitiative Create(string name, string description, LocalDateRange dateRange, Guid portfolioId, Dictionary<StrategicInitiativeRole, HashSet<Guid>>? roles, EventActor actor, Instant timestamp)
     {
         var initiative = new StrategicInitiative(name, description, StrategicInitiativeStatus.Proposed, dateRange, portfolioId, roles);

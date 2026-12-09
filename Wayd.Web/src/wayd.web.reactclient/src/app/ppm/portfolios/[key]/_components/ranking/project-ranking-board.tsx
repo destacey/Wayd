@@ -41,7 +41,7 @@ export interface ProjectRankingBoardProps {
   projects: ProjectListDto[]
   /** Current-model score breakdown per project + the model definition for criterion/output columns. */
   scoreboard?: PortfolioRankingScoreboardDto
-  /** Whether the current user may rank (portfolio Update permission AND is a portfolio Owner or Manager). */
+  /** Whether the current user may rank: the portfolio Update permission and delivery leadership on it. */
   canManage: boolean
   isLoading?: boolean
   refetch: () => void

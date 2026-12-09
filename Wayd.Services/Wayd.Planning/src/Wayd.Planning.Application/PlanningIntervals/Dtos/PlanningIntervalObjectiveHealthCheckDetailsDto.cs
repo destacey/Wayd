@@ -4,6 +4,7 @@ using Wayd.Planning.Domain.Models;
 
 namespace Wayd.Planning.Application.PlanningIntervals.Dtos;
 
+/// <summary>A health check on a planning interval objective, with the objective it is on. Returned when a health check is fetched or updated.</summary>
 public sealed record PlanningIntervalObjectiveHealthCheckDetailsDto : IMapFrom<PlanningIntervalObjectiveHealthCheck>
 {
     /// <summary>

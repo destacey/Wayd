@@ -3,6 +3,7 @@ using Wayd.StrategicManagement.Domain.Models;
 
 namespace Wayd.StrategicManagement.Application.Visions.Dtos;
 
+/// <summary>An organization's vision: the statement of where it is headed, with its lifecycle state and when it was in force. Returned by the vision list and single-vision reads.</summary>
 public sealed record VisionDto : IMapFrom<Vision>
 {
     /// <summary>

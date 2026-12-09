@@ -745,7 +745,7 @@ public class ProjectPortfolioTests
     #region Authorization Tests
 
     // A portfolio has no ancestor, so only Owner/Manager on the portfolio itself qualifies — or the PPM
-    // administrator grant, which is the only way to seed the first Owner on a newly created portfolio.
+    // administrator grant, which is the only way to give a portfolio without leadership its first Owner.
 
     [Fact]
     public void Archive_ShouldSucceed_WhenActorIsPortfolioOwner()
@@ -844,8 +844,8 @@ public class ProjectPortfolioTests
     [Fact]
     public void UpdateRoles_ShouldFail_WhenActorHoldsNoRole()
     {
-        // Arrange — the privilege-escalation case. A newly created portfolio has no ancestor to inherit
-        // from, so without the administrator grant nobody outside its roles may seed ownership.
+        // Arrange — the privilege-escalation case. A portfolio has no ancestor to inherit from, so without
+        // the administrator grant nobody outside its roles may seed ownership.
         var attackerId = Guid.NewGuid();
         var portfolio = _portfolioFaker.Generate();
         var grabOwnership = new Dictionary<ProjectPortfolioRole, HashSet<Guid>> { [ProjectPortfolioRole.Owner] = [attackerId] };
@@ -862,7 +862,7 @@ public class ProjectPortfolioTests
     [Fact]
     public void UpdateRoles_ShouldSucceed_ForPpmAdministratorSeedingFirstOwner()
     {
-        // Arrange — the bootstrap path: a fresh portfolio has no leadership until an administrator sets it.
+        // Arrange — the bootstrap path: a portfolio created without leadership gets it only from an administrator.
         var newOwnerId = Guid.NewGuid();
         var portfolio = _portfolioFaker.Generate();
         var seedOwnership = new Dictionary<ProjectPortfolioRole, HashSet<Guid>> { [ProjectPortfolioRole.Owner] = [newOwnerId] };
@@ -904,8 +904,8 @@ public class ProjectPortfolioTests
     }
 
     // ChangeProjectProgram lives on the portfolio but reassigns a project, so it is gated by the PROJECT's
-    // rule — a program Owner/Manager qualifies just as they would for any other project edit. These tests
-    // pin that distinction, which is easy to lose if someone later "simplifies" it to the portfolio's rule.
+    // rule — a program Owner/Manager qualifies just as they would for any other project edit. Do not
+    // replace it with the portfolio's rule.
 
     [Fact]
     public void ChangeProjectProgram_ShouldFail_WhenActorHoldsNoRole()
@@ -1683,8 +1683,7 @@ public class ProjectPortfolioTests
 
     #region Ranking
 
-    // An active portfolio owned by _ownerId (so ranking authorization passes) with the given projects
-    // attached. Uses the ProjectPortfolioFaker.WithProjects extension to populate the aggregate.
+    // An active portfolio owned by _ownerId (so ranking authorization passes) holding the given projects.
     private ProjectPortfolio RankingPortfolio(params Project[] projects) =>
         _portfolioFaker.WithStatus(ProjectPortfolioStatus.Active).WithRoles(new Dictionary<ProjectPortfolioRole, HashSet<Guid>>
         {

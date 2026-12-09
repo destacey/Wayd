@@ -76,7 +76,7 @@ internal sealed class ProductDependencyGenerator
     private const string Hard = "Hard";
     private const string Soft = "Soft";
 
-    /// <summary>What an out-degree of one means for each kind of node, before the recipe's average scales it.</summary>
+    /// <summary>The recipe's dependencies-per-component average at which each kind's <see cref="OutDegree"/> applies unscaled.</summary>
     private const double BaselineDependenciesPerComponent = 3.5;
 
     private const string Synchronous = "Synchronous";

@@ -3,7 +3,6 @@ import { getDrawerWidthPixels, isFramed } from './window-utils'
 
 describe('getDrawerWidthPixels', () => {
   beforeEach(() => {
-    // Reset the window.innerWidth before each test
     Object.defineProperty(window, 'innerWidth', {
       writable: true,
       configurable: true,

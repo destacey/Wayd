@@ -159,14 +159,13 @@ const CreateProjectTaskForm = ({
     projectIdOrKey,
   })
 
-  // Set parentTaskId if provided
   useEffect(() => {
     if (parentTaskId) {
       form.setFieldValue('parentId', parentTaskId)
     }
   }, [parentTaskId, form])
 
-  // Reset status to "Not Started" (1) if user changes type to Milestone while status is "In Progress" (2)
+  // A milestone is never In Progress (2), so switching to Milestone falls back to Not Started (1).
   useEffect(() => {
     const currentStatus = form.getFieldValue('status')
     if (isMilestone && currentStatus === 2) {

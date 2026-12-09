@@ -1,8 +1,7 @@
 'use client'
 
-// use-gantt-zoom.ts — the toolbar/wheel zoom state shared by every Gantt pane.
-// Kept beside the engine so consumers don't each re-derive the clamp arithmetic
-// (and drift on the bounds).
+// The toolbar/wheel zoom state shared by every Gantt pane, so consumers share
+// one set of clamp bounds.
 
 import { useCallback, useMemo, useState } from 'react'
 import {
@@ -23,11 +22,9 @@ export interface GanttZoomFit {
 /**
  * Smallest px/day at which the domain still fills `viewportWidth`.
  *
- * Without this the floor is the fixed MIN_PX_PER_DAY, which knows nothing about
- * the container: a three-year domain at 1px/day is ~1,100px, so on a wide
- * monitor the user can zoom out until the chart no longer reaches the right
- * edge and the axis trails off into dead space. The roadmap timeline derives
- * the same bound as its `zoomMin`; this is the Gantt's equivalent.
+ * MIN_PX_PER_DAY alone knows nothing about the container: a three-year domain
+ * at 1px/day is ~1,100px, so on a wide monitor the chart would stop short of
+ * the right edge. WaydTimeline's `zoomMin` is the equivalent bound.
  *
  * Falls back to MIN_PX_PER_DAY until the viewport has been measured.
  */
@@ -36,7 +33,7 @@ export function fitPxPerDay(fit?: GanttZoomFit): number {
   const [start, end] = fit.domain
   const days = (end - start) / DAY_MS
   if (!(days > 0) || !(fit.viewportWidth > 0)) return MIN_PX_PER_DAY
-  // Never exceed the zoom-IN cap, or a very short domain in a wide pane would
+  // Never exceed the zoom-in cap, or a very short domain in a wide pane would
   // produce a floor above the ceiling and strand the clamp.
   return Math.min(MAX_PX_PER_DAY, fit.viewportWidth / days)
 }

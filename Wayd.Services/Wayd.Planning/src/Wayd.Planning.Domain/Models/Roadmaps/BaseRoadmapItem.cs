@@ -7,12 +7,12 @@ namespace Wayd.Planning.Domain.Models.Roadmaps;
 public abstract class BaseRoadmapItem : BaseAuditableEntity
 {
     /// <summary>
-    /// The Roadmap Id.
+    /// The id of the Roadmap the item belongs to.
     /// </summary>
     public Guid RoadmapId { get; protected init; }
 
     /// <summary>
-    /// The name of the Roadmap.
+    /// The item's name, trimmed. Required.
     /// </summary>
     public string Name
     {
@@ -21,7 +21,7 @@ public abstract class BaseRoadmapItem : BaseAuditableEntity
     } = default!;
 
     /// <summary>
-    /// The description of the Roadmap.
+    /// The item's description, trimmed, or null when blank.
     /// </summary>
     public string? Description
     {
@@ -35,17 +35,17 @@ public abstract class BaseRoadmapItem : BaseAuditableEntity
     public RoadmapItemType Type { get; protected init; }
 
     /// <summary>
-    /// The parent Roadmap Activity Id. This is used to connect Roadmap Items together.
+    /// The id of the Roadmap Activity this item sits under, or null for an item at the root of the Roadmap.
     /// </summary>
     public Guid? ParentId { get; protected set; }
 
     /// <summary>
-    /// The parent Roadmap Activity. This is used to connect Roadmap Items together.
+    /// The Roadmap Activity this item sits under, or null for an item at the root of the Roadmap.
     /// </summary>
     public RoadmapActivity? Parent { get; protected set; }
 
     /// <summary>
-    /// The color of the Roadmap. This is used to display the Roadmap in the UI.
+    /// The color the item is displayed in, or null for none.
     /// </summary>
     public string? Color { get; protected set => field = value.NullIfWhiteSpacePlusTrim(); }
 

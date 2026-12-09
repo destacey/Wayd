@@ -29,7 +29,7 @@ public sealed partial class EmployeeCsvRow
     /// </summary>
     public string? AdditionalEmails { get; init; }
 
-    /// <summary>A DateTime rather than a DateOnly because the employee import still takes one; only the date is written.</summary>
+    /// <summary>A DateTime rather than a DateOnly because the employee import takes one; only the date is written.</summary>
     [CsvFormat(CsvFormats.Date)]
     public DateTime? HireDate { get; init; }
     public string? JobTitle { get; init; }

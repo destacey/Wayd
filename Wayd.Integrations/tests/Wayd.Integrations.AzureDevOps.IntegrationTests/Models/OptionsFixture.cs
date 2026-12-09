@@ -8,12 +8,9 @@ public class OptionsFixture : IDisposable
     {
         var configuration = ConfigurationHelper.GetConfiguration();
 
-        // These are LIVE integration tests: they hit a real Azure DevOps organization using an OrganizationUrl
-        // and PersonalAccessToken supplied via an appsettings.json / user-secrets that only exists on a developer
-        // machine. In CI (and any environment without that config) the settings are absent, so the tests skip
-        // rather than run — see the Assert.Skip guard in the test classes. Build the options only when the
-        // required settings are present, so an unconfigured environment does not throw here (which would fail the
-        // whole collection before any test can decide to skip).
+        // Live tests: the OrganizationUrl and PersonalAccessToken come from a developer's appsettings.json or
+        // user secrets, absent in CI, where the test classes skip. Build the options only when both are present:
+        // a throw here would fail the whole collection before any test could skip.
         var section = configuration.GetSection(AzdoOrganizationOptions.SectionName);
         IsConfigured =
             !string.IsNullOrWhiteSpace(section[nameof(AzdoOrganizationOptions.OrganizationUrl)]) &&

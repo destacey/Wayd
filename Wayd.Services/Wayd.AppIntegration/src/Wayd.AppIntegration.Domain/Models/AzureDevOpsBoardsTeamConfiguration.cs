@@ -15,7 +15,7 @@ public sealed class AzureDevOpsBoardsTeamConfiguration
     }
 
     /// <summary>
-    /// Gets or sets the workspace teams.
+    /// The Azure DevOps teams of every workspace on the connection, each with its mapping to a Wayd team.
     /// </summary>
     [JsonInclude]
     public List<AzureDevOpsBoardsWorkspaceTeam> WorkspaceTeams { get; private set; } = [];
@@ -56,7 +56,8 @@ public sealed class AzureDevOpsBoardsTeamConfiguration
     }
 
     /// <summary>
-    /// Resets the team configuration for a specific team.  This is a hack because EF/SQL is throwing an exception when we set the InternalTeamId to null.  This seems to happen because the stored procedure paramater value is NULL.  It works when the paramater is bypassed. 
+    /// Clears a team's mapping to a Wayd team by replacing its entry with an unmapped copy. Setting
+    /// InternalTeamId to null instead makes EF/SQL throw, because the stored procedure parameter is NULL.
     /// </summary>
     /// <param name="teamId"></param>
     /// <returns></returns>

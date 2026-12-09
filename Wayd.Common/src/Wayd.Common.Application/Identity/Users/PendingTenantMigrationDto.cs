@@ -10,18 +10,23 @@
 /// </remarks>
 public sealed record PendingTenantMigrationDto
 {
+    /// <summary>The user's id.</summary>
     public required string UserId { get; init; }
 
+    /// <summary>The user's user name; null when none is set.</summary>
     public string? UserName { get; init; }
 
+    /// <summary>The user's email address; null when none is set.</summary>
     public string? Email { get; init; }
 
     /// <summary>The tenant of the user's active sign-in identity, or null when the user has no active identity.</summary>
     /// <remarks>Read from the user's active <c>UserIdentity</c> row.</remarks>
     public string? SourceTenantId { get; init; }
 
+    /// <summary>The Entra tenant the user is staged to move to on their next sign-in.</summary>
     public required string TargetTenantId { get; init; }
 
+    /// <summary>When the migration was staged; null when it was staged before this time was recorded.</summary>
     public Instant? StagedAt { get; init; }
 
     /// <summary>

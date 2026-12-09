@@ -178,7 +178,7 @@ public class MapPlanningIntervalSprintsCommandHandlerTests : IDisposable
         planningInterval.MapSprintToIteration(iterationId, sprint, EventActor.System, Now);
         planningInterval.IterationSprints.Should().HaveCount(1);
 
-        // Set up Sprint navigation property for domain logic
+        // The domain reads the Sprint navigation, which EF loads and the fake does not.
         foreach (var mapping in planningInterval.IterationSprints)
         {
             if (mapping.SprintId == sprint.Id)
@@ -232,7 +232,7 @@ public class MapPlanningIntervalSprintsCommandHandlerTests : IDisposable
         planningInterval.MapSprintToIteration(iteration2Id, sprint2, EventActor.System, Now);
         planningInterval.IterationSprints.Should().HaveCount(2);
 
-        // Set up Sprint navigation properties for domain logic
+        // The domain reads the Sprint navigations, which EF loads and the fake does not.
         foreach (var mapping in planningInterval.IterationSprints)
         {
             if (mapping.SprintId == sprint1.Id)
@@ -434,7 +434,7 @@ public class MapPlanningIntervalSprintsCommandHandlerTests : IDisposable
         planningInterval.MapSprintToIteration(iterationId, team2Sprint, EventActor.System, Now);
         planningInterval.IterationSprints.Should().HaveCount(2);
 
-        // Set up Sprint navigation properties
+        // The domain reads the Sprint navigations, which EF loads and the fake does not.
         foreach (var mapping in planningInterval.IterationSprints)
         {
             if (mapping.SprintId == team1Sprint.Id)

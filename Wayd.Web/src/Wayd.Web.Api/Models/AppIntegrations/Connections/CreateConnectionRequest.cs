@@ -2,13 +2,12 @@
 
 namespace Wayd.Web.Api.Models.AppIntegrations.Connections;
 
+/// <summary>Creates a connection to an external system. The JSON type discriminator <c>$type</c> names the connector: <c>azure-devops</c>, <c>azure-openai</c>, <c>entra</c>, <c>workday</c> or <c>teams</c>, and the connector's own fields follow.</summary>
 [JsonDerivedType(typeof(CreateAzureDevOpsConnectionRequest), typeDiscriminator: "azure-devops")]
 [JsonDerivedType(typeof(CreateAzureOpenAIConnectionRequest), typeDiscriminator: "azure-openai")]
 [JsonDerivedType(typeof(CreateEntraConnectionRequest), typeDiscriminator: "entra")]
 [JsonDerivedType(typeof(CreateWorkdayConnectionRequest), typeDiscriminator: "workday")]
 [JsonDerivedType(typeof(CreateTeamsConnectionRequest), typeDiscriminator: "teams")]
-// Note: OpenAI discriminator reserved for future implementation
-// [JsonDerivedType(typeof(CreateOpenAIConnectionRequest), typeDiscriminator: "openai")]
 public abstract record CreateConnectionRequest
 {
     /// <summary>

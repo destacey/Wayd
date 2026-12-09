@@ -28,8 +28,7 @@ public sealed class ImportRowItem<TRow>
 
     /// <summary>
     /// The record this row created, once some pass has created it. Carried between passes, so a later pass
-    /// can act on what an earlier one made without holding state of its own — the graph-edge sync reads the
-    /// memberships the previous pass added this way.
+    /// can act on what an earlier one made without holding state of its own.
     /// </summary>
     public Guid? CreatedEntityId { get; private set; }
 

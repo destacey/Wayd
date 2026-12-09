@@ -1,4 +1,5 @@
-﻿using System.IdentityModel.Tokens.Jwt;
+﻿using System.Collections.Concurrent;
+using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Identity;
@@ -142,21 +143,28 @@ internal class TokenService(
         && setAt.Plus(Duration.FromDays(GetSettings().TemporaryPasswordLifetimeInDays)) <= _dateTimeProvider.Now;
 
     /// <summary>
-    /// Verifies <paramref name="password"/> against a hash of a random password no account holds, made once with the
-    /// configured hasher so the check costs what a real one does.
+    /// Verifies <paramref name="password"/> against a hash of a random password no account holds, made once per hasher
+    /// type with the configured hasher so the check costs what a real one does.
     /// </summary>
     private void BurnAPasswordCheck(string password)
     {
         var hasher = _userManager.PasswordHasher;
-        _unknownUserHash ??= hasher.HashPassword(_unknownUser, Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
-        hasher.VerifyHashedPassword(_unknownUser, _unknownUserHash, password);
+        var hash = _unknownUserHashes.GetOrAdd(
+            hasher.GetType(),
+            static (_, h) => h.HashPassword(_unknownUser, Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))),
+            hasher);
+        hasher.VerifyHashedPassword(_unknownUser, hash, password);
     }
 
     /// <summary>The account <see cref="BurnAPasswordCheck"/> hashes for, which exists nowhere.</summary>
     private static readonly ApplicationUser _unknownUser = new();
 
-    /// <summary>The hash <see cref="BurnAPasswordCheck"/> verifies against.</summary>
-    private static string? _unknownUserHash;
+    /// <summary>
+    /// The hashes <see cref="BurnAPasswordCheck"/> verifies against, by hasher type, since a hash is readable only by
+    /// the kind of hasher that made it. Do not key by instance: the hasher is scoped, so each request would rehash and
+    /// an unknown user would take longer to refuse than a wrong password.
+    /// </summary>
+    private static readonly ConcurrentDictionary<Type, string> _unknownUserHashes = new();
 
     /// <summary>
     /// Records the lockout this attempt triggered. The sign-in manager has already saved it, so this save carries
@@ -231,8 +239,7 @@ internal class TokenService(
         }
 
         // The validator owns provider lookup, enabled-checks, and signature
-        // validation. Unknown or disabled providers throw UnauthorizedException
-        // there — no special-case for Entra config here anymore.
+        // validation. Unknown or disabled providers throw UnauthorizedException there.
         var (principal, provider) = await _oidcTokenValidator.Validate(command.Provider, command.SubjectToken, cancellationToken);
 
         string userId;
@@ -264,18 +271,15 @@ internal class TokenService(
                 throw new UnauthorizedException("Invalid token.");
             }
 
-            // GenericOidc path: resolves existing identities and applies pending
-            // cross-provider migrations. Full new-user provisioning is a follow-up
-            // (tracked separately) — unknown users are rejected explicitly here
-            // rather than silently mis-provisioned.
-            var resolved = await _userService.ResolveFromGenericOidcPrincipalAsync(
+            // GenericOidc path: resolves existing identities, applies pending cross-provider migrations, and registers
+            // a new user when the provider's policy allows it. Null means an unknown user the provider does not register.
+            var resolved = await _userService.GetOrCreateFromGenericOidcPrincipalAsync(
                 provider.Name, principal, cancellationToken);
 
             if (resolved is null)
             {
                 _logger.LogWarning(
-                    "Token exchange rejected: provider {Provider} token validated but no matching user found. " +
-                    "New-user provisioning for non-Entra providers is not yet implemented.",
+                    "Token exchange rejected: provider {Provider} token validated but no matching user found, and the provider does not register new users.",
                     provider.Name);
                 throw new UnauthorizedException("No account found for this identity. Contact an administrator.");
             }
@@ -302,10 +306,9 @@ internal class TokenService(
     {
         // Signs out the calling device only, leaving the user's other sessions alone.
         //
-        // An unusable token revokes NOTHING rather than falling back to revoking everything.
-        // "I cannot tell which session this is" is not the same as "end them all": treating it
-        // that way once made a single sign-out destroy every session the user had. The caller
-        // is signed out locally either way, and the orphaned session still expires on its own.
+        // An unusable token revokes NOTHING; never fall back to revoking everything, which would
+        // make one sign-out end every session the user has. The caller is signed out locally
+        // either way, and the orphaned session still expires on its own.
         if (string.IsNullOrWhiteSpace(refreshToken))
         {
             _logger.LogWarning(
@@ -486,7 +489,19 @@ internal class TokenService(
         };
 
         var tokenHandler = new JwtSecurityTokenHandler();
-        var principal = tokenHandler.ValidateToken(token, tokenValidationParameters, out var securityToken);
+        ClaimsPrincipal principal;
+        SecurityToken securityToken;
+        try
+        {
+            principal = tokenHandler.ValidateToken(token, tokenValidationParameters, out securityToken);
+        }
+        // A token signed with a rotated secret, issued for another issuer or audience, or not a JWT at all
+        // is the caller's problem, not the server's: it must send the client back to sign in, not fail with a 500.
+        // FormatException: a five-segment (encrypted-looking) token whose segments are not valid base64url.
+        catch (Exception ex) when (ex is SecurityTokenException or ArgumentException or FormatException)
+        {
+            throw new UnauthorizedException("Invalid token.");
+        }
 
         if (securityToken is not JwtSecurityToken jwtToken ||
             !jwtToken.Header.Alg.Equals(SecurityAlgorithms.HmacSha256, StringComparison.InvariantCultureIgnoreCase))
@@ -510,10 +525,8 @@ internal class TokenService(
 
     public async Task<AuthProvidersResponse> GetAuthProviders(CancellationToken cancellationToken)
     {
-        // Local username/password is always available. Wayd doesn't currently
-        // support disabling it — every deployment can mint Wayd-local accounts
-        // even when SSO is the primary path. If that changes, this is the spot
-        // to gate it on a configuration flag.
+        // Local username/password is always available: no deployment can disable it,
+        // even when SSO is the primary path.
         var oidcProviders = await _oidcProviderRegistry.GetEnabled(cancellationToken);
 
         var infos = oidcProviders

@@ -17,7 +17,6 @@ public sealed class SyncExternalWorkItemParentChangesCommandHandler(IWorkDbConte
 
     public async Task<Result> Handle(SyncExternalWorkItemParentChangesCommand request, CancellationToken cancellationToken)
     {
-        // get parent work items
         var parentIds = request.WorkItemLinks
             .Where(wil => wil.ChangedOperation == "create")
             .Select(wil => wil.SourceId)
@@ -28,7 +27,6 @@ public sealed class SyncExternalWorkItemParentChangesCommandHandler(IWorkDbConte
             .ProjectToType<WorkItemParentInfo>()
             .ToListAsync(cancellationToken);
 
-        // get distinct child: full work item
         var childrenIds = request.WorkItemLinks.Select(wil => wil.TargetId).Distinct().ToArray();
         var childrenWorkItems = await _workDbContext.WorkItems
             .Include(wi => wi.Type)
@@ -36,7 +34,7 @@ public sealed class SyncExternalWorkItemParentChangesCommandHandler(IWorkDbConte
             .Where(wi => wi.WorkspaceId == request.WorkspaceId && wi.ExternalId.HasValue && childrenIds.Contains(wi.ExternalId.Value))
             .ToListAsync(cancellationToken);
 
-        // loop through the children and process the latest parent change
+        // Each child takes its latest parent change.
         foreach (var child in childrenWorkItems)
         {
             var parentLink = request.WorkItemLinks

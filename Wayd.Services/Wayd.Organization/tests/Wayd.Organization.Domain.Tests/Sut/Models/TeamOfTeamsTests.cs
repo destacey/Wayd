@@ -907,6 +907,7 @@ public class TeamOfTeamsTests
 
         // Assert
         result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be($"Memberships can not be updated on inactive teams. {team.Name} is inactive.");
         team.ParentMemberships.Count.Should().Be(1);
         team.ParentMemberships.First().DateRange.Start.Should().Be(start);
         team.ParentMemberships.First().DateRange.End.Should().Be(end);
@@ -939,6 +940,7 @@ public class TeamOfTeamsTests
 
         // Assert
         result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be($"Memberships can not be updated on inactive teams. {parentTeam.Name} is inactive.");
         team.ParentMemberships.Count.Should().Be(1);
         team.ParentMemberships.First().DateRange.Start.Should().Be(start);
         team.ParentMemberships.First().DateRange.End.Should().Be(end);
@@ -991,6 +993,7 @@ public class TeamOfTeamsTests
 
         // Assert
         result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be($"Memberships can not be removed from inactive teams. {team.Name} is inactive.");
         team.ParentMemberships.Count.Should().Be(1);
     }
 
@@ -1017,6 +1020,7 @@ public class TeamOfTeamsTests
 
         // Assert
         result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be($"Memberships can not be removed from inactive teams. {parentTeam.Name} is inactive.");
         team.ParentMemberships.Count.Should().Be(1);
     }
 

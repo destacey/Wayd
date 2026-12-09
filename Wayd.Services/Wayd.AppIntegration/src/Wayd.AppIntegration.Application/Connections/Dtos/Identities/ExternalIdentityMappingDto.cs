@@ -9,6 +9,7 @@ namespace Wayd.AppIntegration.Application.Connections.Dtos.Identities;
 /// </summary>
 public sealed record ExternalIdentityMappingDto : IMapFrom<ExternalIdentityMapping>
 {
+    /// <summary>The identity mapping's id.</summary>
     public Guid Id { get; set; }
 
     /// <summary>The external system's stable identifier for this person.</summary>
@@ -17,11 +18,13 @@ public sealed record ExternalIdentityMappingDto : IMapFrom<ExternalIdentityMappi
     /// <summary>The email address the external system reports for this person; null when it reports none.</summary>
     public string? Email { get; set; }
 
+    /// <summary>The display name the external system last reported for this person; null when it reports none.</summary>
     public string? DisplayName { get; set; }
 
     /// <summary>The person's account handle in the external system; identifies them when there is no email.</summary>
     public string? Handle { get; set; }
 
+    /// <summary>The id of the employee this identity resolves to; null when it is unmapped or ignored.</summary>
     public Guid? EmployeeId { get; set; }
 
     /// <summary>The mapped employee's first and last name; null when the identity is not mapped to an employee.</summary>

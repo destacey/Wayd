@@ -6,19 +6,13 @@ using Wayd.Tests.Shared.Extensions;
 namespace Wayd.ProjectPortfolioManagement.Domain.Tests.Data.Extensions;
 
 /// <summary>
-/// Extensions to help with testing and creating test data for ProjectPortfolio.
+/// Fills a portfolio's child collections directly, bypassing the aggregate's own methods and their rules.
 /// </summary>
 public static class ProjectPortfolioDataExtensions
 {
     /// <summary>
-    /// Adds programs, projects, and strategic initiatives to the portfolio.
+    /// Adds programs, projects, and strategic initiatives to the portfolio. Returns the same portfolio.
     /// </summary>
-    /// <param name="portfolio"></param>
-    /// <param name="dateTimeProvider"></param>
-    /// <param name="programCount"></param>
-    /// <param name="projectCount"></param>
-    /// <param name="strategicInitiativeCount"></param>
-    /// <returns></returns>
     public static ProjectPortfolio AddChildren(this ProjectPortfolio portfolio, TestingDateTimeProvider dateTimeProvider, int programCount = 2, int projectCount = 5, int strategicInitiativeCount = 3)
     {
         portfolio.AddPrograms(programCount, dateTimeProvider);
@@ -29,12 +23,8 @@ public static class ProjectPortfolioDataExtensions
     }
 
     /// <summary>
-    /// Adds programs to the portfolio.
+    /// Adds <paramref name="count"/> active programs to the portfolio. Returns the same portfolio.
     /// </summary>
-    /// <param name="portfolio"></param>
-    /// <param name="count"></param>
-    /// <param name="dateTimeProvider"></param>
-    /// <returns></returns>
     public static ProjectPortfolio AddPrograms(this ProjectPortfolio portfolio, int count, TestingDateTimeProvider dateTimeProvider)
     {
         if (count <= 0) return portfolio;
@@ -55,12 +45,9 @@ public static class ProjectPortfolioDataExtensions
     }
 
     /// <summary>
-    /// Adds projects to the portfolio.
+    /// Adds <paramref name="count"/> projects to the portfolio: all active except the last, which is proposed.
+    /// Returns the same portfolio.
     /// </summary>
-    /// <param name="portfolio"></param>
-    /// <param name="count"></param>
-    /// <param name="dateTimeProvider"></param>
-    /// <returns></returns>
     public static ProjectPortfolio AddProjects(this ProjectPortfolio portfolio, int count, TestingDateTimeProvider dateTimeProvider)
     {
         if (count <= 0) return portfolio;
@@ -76,7 +63,6 @@ public static class ProjectPortfolioDataExtensions
             projectsList.Add(project);
         }
 
-        // Add a proposed project as the last one
         var lastProject = projectFaker.AsProposed(dateTimeProvider, portfolio.Id);
         projectsList.Add(lastProject);
 
@@ -85,12 +71,9 @@ public static class ProjectPortfolioDataExtensions
 
 
     /// <summary>
-    /// Adds strategic themes to the portfolio.
+    /// Adds <paramref name="count"/> strategic initiatives (not themes, whatever the name says) to the portfolio:
+    /// all active except the last, which is proposed. Returns the same portfolio.
     /// </summary>
-    /// <param name="portfolio"></param>
-    /// <param name="count"></param>
-    /// <param name="dateTimeProvider"></param>
-    /// <returns></returns>
     public static ProjectPortfolio AddStrategicThemes(this ProjectPortfolio portfolio, int count, TestingDateTimeProvider dateTimeProvider)
     {
         if (count <= 0) return portfolio;
@@ -106,7 +89,6 @@ public static class ProjectPortfolioDataExtensions
             strategicInitiativesList.Add(strategicInitiative);
         }
 
-        // Add a proposed strategic initiative as the last one
         var lastStrategicInitiative = strategicInitiativeFaker.AsProposed(dateTimeProvider, portfolio.Id);
         strategicInitiativesList.Add(lastStrategicInitiative);
 

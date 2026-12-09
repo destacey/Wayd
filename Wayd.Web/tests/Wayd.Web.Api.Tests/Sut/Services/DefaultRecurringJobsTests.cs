@@ -40,7 +40,7 @@ public sealed class DefaultRecurringJobsTests
     [Fact]
     public void EnsureDefaultRecurringJobs_RemovesSchedulesForTheRetiredTeamGraphSync()
     {
-        // Arrange — the method left IJobManager with the graph tables; a schedule for it fails every trigger
+        // Arrange — the method no longer exists on IJobManager, so a schedule for it fails every trigger
         ScheduledJobsAre();
         _jobService
             .Setup(s => s.RemoveRecurringJobsInvoking("RunSyncTeamsWithGraphTables"))

@@ -55,8 +55,7 @@ const restrictedChartsDynamicImport = [
 ].map((selector) => ({ selector, message: chartsMessage }))
 
 /**
- * Tables written before the WaydGrid rule was enforced. Migrate a file to WaydGrid and remove it here;
- * never add one.
+ * Files still allowed antd's Table. Migrate a file to WaydGrid and remove it here; never add one.
  */
 const legacyAntdTableFiles = [
   'src/app/demand-management/requests/[[]key]/_components/intake-request-score.tsx',
@@ -157,7 +156,8 @@ const eslintConfig = [
     },
   },
   {
-    // incompatible with React Compiler (reads refs during render)
+    // The file disables the React Compiler rules (it reads refs during render); do not report those
+    // directives as unused.
     files: ['src/app/service-unavailable/diagnostic-canvas.tsx'],
     linterOptions: { reportUnusedDisableDirectives: 'off' },
   },

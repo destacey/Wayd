@@ -96,7 +96,7 @@ public sealed class GetDiscussionEntriesQueryHandler(
 
         // ReadActivity trusts its caller to have admitted the record through Readable. A channel type answers who may
         // discuss the record, which need not be who may read its history, so the record's own rule is asked too.
-        // Read for messages only too when a message carries a change, which it shows whatever the filter.
+        // Read even for messages only when a message carries a change, which it shows whatever the filter.
         if ((!request.MessagesOnly || hasRecordChanges) && readRule is not null
             && await FollowReadRules.CanRead(readRule, request.OwnerId, cancellationToken))
         {

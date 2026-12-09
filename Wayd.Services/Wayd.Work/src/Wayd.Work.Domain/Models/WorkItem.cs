@@ -71,7 +71,6 @@ public sealed class WorkItem : ManagedStatusEntity, IHasWorkspace, IHasOptionalW
     }
 
     /// <summary>A unique key to identify the work item.</summary>
-    /// <value>The key.</value>
     public WorkItemKey Key
     {
         get;
@@ -261,7 +260,7 @@ public sealed class WorkItem : ManagedStatusEntity, IHasWorkspace, IHasOptionalW
         }
     }
 
-    // TODO: Running into EF issues when set the WorkType directly. So adding it for the check.
+    // TODO: currentWorkType is passed in for the check because setting WorkType directly runs into EF issues.
     public Result UpdateParent(IWorkItemParentInfo? parentInfo, WorkType currentWorkType)
     {
         var check = CheckParent(parentInfo, currentWorkType);
@@ -305,7 +304,7 @@ public sealed class WorkItem : ManagedStatusEntity, IHasWorkspace, IHasOptionalW
             && x.CreatedOn == createdOn);
         if (existingLink is not null)
         {
-            // TODO: move update successor link to it's own method
+            // TODO: move update successor link to its own method
             existingLink.Update(createdById, existingLink.RemovedById, comment);
             existingLink.UpdateSourceAndTargetInfo(sourceInfo, targetInfo);
         }
@@ -420,8 +419,6 @@ public sealed class WorkItem : ManagedStatusEntity, IHasWorkspace, IHasOptionalW
 
         var key = new WorkItemKey(workspace.Key, externalId);
         return new WorkItem(key, title, workspace.Id, externalId, workType, status, parentInfo, teamId, created, createdById, lastModified, lastModifiedById, assignedToId, priority, stackRank, storyPoints, effort, size, iterationId, activatedTimestamp, doneTimestamp, extendedProps, tags);
-
-        //var result = workspace.AddWorkItem(workItem);  // this is handled in the handler for performance reasons
     }
 
     /// <summary>

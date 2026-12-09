@@ -62,8 +62,7 @@ public class OidcTokenValidatorTests
         _logger = new LoggerFactory().CreateLogger<OidcTokenValidator>();
     }
 
-    // --- ExtractTenantFromIssuer (pure helper, behaviour ported verbatim from
-    //     EntraIdTokenValidator — these pin that it's still correct after the move) ---
+    // --- ExtractTenantFromIssuer ---
 
     [Fact]
     public void ExtractTenantFromIssuer_WithV1Issuer_ReturnsTenantGuid()
@@ -518,8 +517,8 @@ public class OidcTokenValidatorTests
             .WithAudience(TestAudience)
             .Generate();
 
-        // GenericOidc ignores the tenant allowlist, but a couple of tests assert the
-        // validator does too — honor an explicitly supplied list via field binding.
+        // The validator ignores a GenericOidc row's tenant allowlist; set one through reflection so
+        // tests can prove that.
         if (allowedTenantIds is not null)
         {
             typeof(OidcProvider).GetProperty(nameof(OidcProvider.AllowedTenantIds))!

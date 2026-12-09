@@ -22,7 +22,10 @@ public sealed partial class ImportPortfolioRequest
     /// </summary>
     public string? ImportId { get; set; }
 
+    /// <summary>The portfolio's name. Required; at most 128 characters.</summary>
     public string Name { get; set; } = default!;
+
+    /// <summary>What the portfolio is for. Required; at most 1024 characters.</summary>
     public string Description { get; set; } = default!;
 
     /// <summary>The portfolio's status.</summary>
@@ -30,15 +33,14 @@ public sealed partial class ImportPortfolioRequest
     public string Status { get; set; } = nameof(ProjectPortfolioStatus.Active);
 
     /// <summary>
-    /// The date the portfolio was proposed. Required on every row. Nothing stores it yet — a portfolio
-    /// keeps no creation date beyond the audit stamp, which records when the file was uploaded — but the
-    /// column is required now so that no file has to change on the day one is kept.
+    /// The date the portfolio was proposed. Required on every row, though not yet stored: a portfolio keeps no
+    /// creation date beyond the audit stamp, which records when the file was uploaded.
     /// </summary>
     public DateOnly? CreatedOn { get; set; }
 
     /// <summary>
-    /// The date the portfolio was activated. Required unless the portfolio is Proposed. There is no
-    /// closing date here: an import cannot close a portfolio, so the finalize import carries that one.
+    /// The date the portfolio was activated. Required unless the portfolio is Proposed. An import cannot close a
+    /// portfolio, so the closing date belongs to the finalize import.
     /// </summary>
     public DateOnly? ActivatedOn { get; set; }
 

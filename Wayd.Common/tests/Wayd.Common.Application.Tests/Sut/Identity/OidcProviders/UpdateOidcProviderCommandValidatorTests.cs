@@ -8,10 +8,8 @@ using Wayd.Common.Domain.Authorization;
 namespace Wayd.Common.Application.Tests.Sut.Identity.OidcProviders;
 
 /// <summary>
-/// Update is the smaller-surface sibling of Create — no Name uniqueness check
-/// (Name is immutable), no Entra-tenant-list rule (handler enforces it because
-/// it needs the persisted ProviderType). Tests cover the field-shape rules
-/// that DO apply.
+/// Field-shape rules for an update. There is no name-uniqueness rule, since the name cannot change, and no
+/// Entra tenant-list rule: that needs the stored provider type, so <c>OidcProvider.Update</c> enforces it.
 /// </summary>
 public class UpdateOidcProviderCommandValidatorTests
 {

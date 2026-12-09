@@ -80,7 +80,7 @@ export function pickerTimeZoneNote(
 /**
  * An instant as the clock read in `timeZone`, an IANA id such as a team's,
  * with the zone's abbreviation so the reader knows which clock it is. Takes
- * the ISO string a `Date`-typed field really holds as well as a `Date`.
+ * the ISO string the API sends for an instant as well as a `Date`.
  */
 export function formatInstantInZone(
   instant: Date | string,

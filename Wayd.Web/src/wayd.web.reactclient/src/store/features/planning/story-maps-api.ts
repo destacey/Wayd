@@ -573,10 +573,9 @@ export const storyMapsApi = apiSlice.injectEndpoints({
       ]),
     }),
 
-    // Title and description have a mutation each rather than sharing the combined updateTask
+    // Title and description have a mutation each rather than sharing the API's combined update-task
     // endpoint. The board edits them from two places at once — the card renames inline while the
     // drawer edits notes — and sending both fields from either would revert the other's change.
-    // updateTask itself is left on the API for consumers setting both together.
 
     renameTask: builder.mutation<
       null,
@@ -1160,9 +1159,8 @@ export const storyMapsApi = apiSlice.injectEndpoints({
       queryFn: ({ storyMapId, request }) =>
         fromApi(() => storyMapsAddPersona(storyMapId, request)),
       // Insert the persona into the cached map up front so the chip appears instantly, then swap the
-      // temporary entry for the server's real one when the request resolves (unless the server
-      // refused it, the invalidatesTags refetch reconciles concurrent SignalR edits). Roll back on
-      // failure.
+      // temporary entry for the server's real one when the request resolves. Roll back on failure.
+      // Unless the server refused it, the invalidatesTags refetch reconciles concurrent SignalR edits.
       onQueryStarted: async (
         { storyMapKey, request },
         { dispatch, queryFulfilled },

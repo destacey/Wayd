@@ -4,25 +4,28 @@ using Wayd.ProductManagement.Application.Products.Dtos;
 namespace Wayd.Web.Api.Models.ProductManagement.Products;
 
 /// <summary>
-/// A single CSV row for the product import.
-/// <c>ParentImportId</c> must name another row in the same file by its <c>ImportId</c>,
-/// or be empty for a root. A product already in the catalog cannot be named as a parent — this import
-/// stands a catalog up rather than grafting single products onto one, which is what the screens are
-/// for. Names cannot serve as the link: a tree legitimately holds the same name in two places, so
-/// keying on names would make such a file unimportable.
+/// A single CSV row for the product import. <c>ParentImportId</c> must name another row in the same file
+/// by its <c>ImportId</c>, or be empty for a root. A product already in the catalog cannot be named as a
+/// parent: this import builds a new catalog tree; add single products to an existing one in the app.
 /// </summary>
+/// <remarks>
+/// Rows link by <c>ImportId</c>, not by name, because a tree legitimately holds the same name in two places.
+/// </remarks>
 [CsvRecord]
 public sealed partial class ImportProductRequest
 {
     /// <summary>
     /// The caller's own key for this row, unique within the file (case-insensitively). Results are
-    /// reported against it, and child rows name it as their ParentImportId. Leave a cell blank and the
-    /// row is known by its position instead — but a file with parents should fill it, since a position
-    /// is a fragile thing to reference. The column itself must be in the file.
+    /// reported against it, and child rows name it as their <c>ParentImportId</c>. Leave a cell blank and
+    /// the row is known by its position instead; a file with parents should fill it. The column itself
+    /// must be in the file.
     /// </summary>
     public string? ImportId { get; set; }
 
+    /// <summary>What the product, component or service is called. Required; at most 128 characters.</summary>
     public string Name { get; set; } = default!;
+
+    /// <summary>What the product is and why it exists; at most 1024 characters.</summary>
     public string? Description { get; set; }
 
     /// <summary>The product type by name, which must already exist and be active.</summary>

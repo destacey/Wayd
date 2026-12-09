@@ -46,9 +46,9 @@ type OpenForm =
 
 /**
  * When a person is away from every team, the holidays they take, and how long
- * their working day is. Anyone
- * who can see the person sees the days; the reason, and the actions, only
- * show for those the read says may manage their time away.
+ * their working day is. Anyone who can see the person sees the days; the
+ * reason, and the actions, show only for those the read says may manage their
+ * time away.
  */
 const EmployeeTimeAway = ({
   employeeId,

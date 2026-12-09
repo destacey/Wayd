@@ -27,9 +27,4 @@ public sealed record PlanningIntervalCalendar : IHasIdAndKey
                     .ThenBy(s => s.Name)
             .ToList()
             .AsReadOnly();
-
-    // Add a new iteration to the calendar
-    // Change iteration dates
-    // Remove an iteration from the calendar
-
 }

@@ -302,9 +302,8 @@ public class UpdateProjectCommandHandlerTests : IDisposable
     [Fact]
     public async Task Handle_ShouldNotLetAnUnauthorizedActorGrantThemselvesOwnership()
     {
-        // Arrange — the privilege-escalation case this gating exists to close. Before role assignment was
-        // gated, anyone holding Permissions.Projects.Update could write themselves in as Owner and then
-        // manage the project freely.
+        // Arrange — the privilege-escalation case: Permissions.Projects.Update alone must not let anyone
+        // write themselves in as Owner and then manage the project freely.
         var project = ProjectWithPortfolio();
         _dbContext.AddProject(project);
 

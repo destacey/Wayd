@@ -8,6 +8,7 @@ namespace Wayd.Planning.Application.PlanningSprints.Dtos;
 /// </summary>
 public sealed record PlanningSprintListDto : IMapFrom<PlanningSprint>
 {
+    /// <summary>The sprint's id.</summary>
     public Guid Id { get; set; }
 
     /// <summary>
@@ -52,6 +53,7 @@ public sealed record PlanningSprintListDto : IMapFrom<PlanningSprint>
     /// <summary>The IANA time zone the sprint's days are counted in: its team's.</summary>
     public string? TimeZone { get; set; }
 
+    /// <summary>The team the sprint belongs to.</summary>
     public required PlanningTeamNavigationDto Team { get; set; }
 
     public void ConfigureMapping(TypeAdapterConfig config)

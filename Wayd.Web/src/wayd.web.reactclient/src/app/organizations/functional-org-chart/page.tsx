@@ -28,7 +28,6 @@ export type OrganizationalUnitRecord = Record<
   OrganizationalUnitWithoutId
 >
 
-// Type alias for your specific use case
 type TeamOrganizationGraphData = OrganizationChartGraphData<
   OrganizationalUnitWithoutId,
   Record<string, any>,

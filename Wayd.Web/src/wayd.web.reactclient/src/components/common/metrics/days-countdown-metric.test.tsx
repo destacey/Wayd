@@ -247,18 +247,15 @@ describe('DaysCountdownMetric', () => {
         />,
       )
 
-      // The tooltip is passed to MetricCard
-      // We can't easily test Tooltip content without triggering hover,
-      // but we can verify the component renders successfully
+      // The tooltip shows only on hover, so this checks only that the card renders.
       expect(screen.getByText('Days Remaining')).toBeInTheDocument()
       expect(screen.getByText('50%')).toBeInTheDocument()
     })
   })
 
   it('applies cardStyle to the card, like the other metrics', () => {
-    // Arrange / Act — it forwarded a `style` prop that MetricCard does not
-    // have, so sizing was silently dropped and this card came out narrower
-    // than the rest of its row.
+    // Arrange / Act — MetricCard has no `style` prop, so sizing passed any
+    // other way is dropped and the card comes out narrower than its row.
     const { container } = render(
       <DaysCountdownMetric
         state={IterationState.Active}

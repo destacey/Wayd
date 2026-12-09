@@ -59,7 +59,7 @@ public sealed class ProductType : BaseAuditableEntity, IHasIdAndKey
     }
 
     /// <summary>
-    /// Whether releases can be cut against nodes of this type.
+    /// Whether versions can be cut against nodes of this type.
     /// </summary>
     public bool IsReleasable { get; private set; }
 
@@ -92,10 +92,10 @@ public sealed class ProductType : BaseAuditableEntity, IHasIdAndKey
     }
 
     /// <summary>
-    /// Changes whether nodes of this type can carry releases.
+    /// Changes whether nodes of this type can carry versions.
     /// </summary>
     /// <remarks>
-    /// Refuses new releases only; those already cut stand as historical records, which is why this
+    /// Refuses new versions only; those already cut stand as historical records, which is why this
     /// raises no event.
     /// </remarks>
     public Result SetReleasable(bool isReleasable)

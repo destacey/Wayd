@@ -61,7 +61,7 @@ public class SetTeamOperatingModelCommandHandlerTests : IDisposable
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        // Note: result.Value (the ID) will be Guid.Empty in unit tests since the database generates IDs
+        // result.Value is Guid.Empty here: the database generates the id.
         team.OperatingModels.Should().HaveCount(1);
         team.OperatingModels.First().Methodology.Should().Be(Methodology.Scrum);
         team.OperatingModels.First().SizingMethod.Should().Be(SizingMethod.StoryPoints);
@@ -133,13 +133,11 @@ public class SetTeamOperatingModelCommandHandlerTests : IDisposable
         var team = _teamFaker.Generate();
         _dbContext.AddTeam(team);
 
-        // Create initial operating model
         var initialStartDate = new LocalDate(2023, 1, 1);
         var initialResult = team.SetOperatingModel(initialStartDate, Methodology.Scrum, SizingMethod.StoryPoints, "UTC", 1, WorkingWeek.MondayToFriday, null, null, EventActor.System, _dateTimeProvider.Now);
         initialResult.IsSuccess.Should().BeTrue();
         var initialModel = initialResult.Value;
 
-        // Create command for new operating model
         var newStartDate = new LocalDate(2024, 1, 1);
         var command = new SetTeamOperatingModelCommand(
             team.Id,
@@ -179,7 +177,6 @@ public class SetTeamOperatingModelCommandHandlerTests : IDisposable
         var team = _teamFaker.Generate();
         _dbContext.AddTeam(team);
 
-        // Create initial operating model
         var initialStartDate = new LocalDate(2024, 1, 1);
         team.SetOperatingModel(initialStartDate, Methodology.Scrum, SizingMethod.StoryPoints, "UTC", 1, WorkingWeek.MondayToFriday, null, null, EventActor.System, _dateTimeProvider.Now);
 
@@ -211,7 +208,6 @@ public class SetTeamOperatingModelCommandHandlerTests : IDisposable
         var team = _teamFaker.Generate();
         _dbContext.AddTeam(team);
 
-        // Create initial operating model
         var initialStartDate = new LocalDate(2024, 1, 1);
         team.SetOperatingModel(initialStartDate, Methodology.Scrum, SizingMethod.StoryPoints, "UTC", 1, WorkingWeek.MondayToFriday, null, null, EventActor.System, _dateTimeProvider.Now);
 

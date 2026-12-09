@@ -14,10 +14,9 @@ namespace Wayd.Web.Api.IntegrationTests.Sut;
 /// </summary>
 /// <remarks>
 /// One <c>SaveChangesAsync</c> writes the entities, then the audit trail for anything carrying a
-/// database-generated key, then the activity log and outbox envelope rows. Those used to be separate
-/// transactions, so a failure after the first left the rows in place with every event they raised silently
-/// discarded — no activity entry, no envelope, no dead letter. A real <c>large-tech</c> seed ended with
-/// 2,000 projects and 1,500 <c>ProjectCreatedEvent</c> entries and no way to tell which 500 were missing.
+/// database-generated key, then the activity log and outbox envelope rows. Were they separate transactions, a
+/// failure after the first would leave the rows in place with every event they raised silently discarded — no
+/// activity entry, no envelope, no dead letter.
 /// <para>
 /// Only a real provider can show this: the in-memory store has no transactions, so a rollback there proves
 /// nothing, and the unit fakes never reach a database at all.
@@ -34,11 +33,10 @@ public sealed class SaveChangesAtomicityTests(WaydSqlServerApiFactory factory)
     private static string UniqueName() => $"Atomicity {Guid.NewGuid():N}"[..24];
 
     [Theory]
-    // The audit trail, which is where production failed: the entities are committed by then, the activity
-    // row is not yet staged.
+    // The audit trail: the entities are written by then, the activity row is not yet staged.
     [InlineData(2)]
-    // The activity log and outbox envelopes. The one that proves the most, because by then the entities and
-    // their audit trail are both written and both have to go back.
+    // The activity log and outbox envelopes: by then the entities and their audit trail are both written and
+    // both have to go back.
     [InlineData(3)]
     public async Task SaveChanges_WritesNoRow_WhenWhatRecordsItFails(int failingSave)
     {

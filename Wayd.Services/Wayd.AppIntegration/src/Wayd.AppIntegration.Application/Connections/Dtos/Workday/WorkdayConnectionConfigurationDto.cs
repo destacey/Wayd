@@ -3,6 +3,10 @@ using Wayd.Common.Domain.Enums.AppIntegrations;
 
 namespace Wayd.AppIntegration.Application.Connections.Dtos.Workday;
 
+/// <summary>
+/// A Workday connection's settings for syncing workers as employees, with the result of its most recent init
+/// probe; the <c>configuration</c> of a Workday connection's details.
+/// </summary>
 public sealed record WorkdayConnectionConfigurationDto : IMapFrom<WorkdayConnectionConfiguration>
 {
     /// <summary>

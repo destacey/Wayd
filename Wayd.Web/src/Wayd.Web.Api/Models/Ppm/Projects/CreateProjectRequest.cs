@@ -3,6 +3,7 @@ using Wayd.ProjectPortfolioManagement.Application.Projects.Commands;
 
 namespace Wayd.Web.Api.Models.Ppm.Projects;
 
+/// <summary>Creates a project in the Proposed status in a portfolio, optionally inside one of its programs, with its initial role assignments.</summary>
 public sealed record CreateProjectRequest
 {
     /// <summary>

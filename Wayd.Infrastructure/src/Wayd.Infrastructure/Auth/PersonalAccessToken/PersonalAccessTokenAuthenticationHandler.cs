@@ -10,10 +10,8 @@ using Wayd.Infrastructure.Identity;
 namespace Wayd.Infrastructure.Auth.PersonalAccessToken;
 
 /// <summary>
-/// Authentication handler for Personal Access Tokens (PATs).
-/// Checks the x-api-key header for valid tokens.
-/// Only attempts authentication when the x-api-key header is present to avoid
-/// unnecessary logging when users authenticate via other schemes (e.g., JWT/AzureAD).
+/// Authenticates a personal access token (PAT) sent in the x-api-key header. A request without the header gets
+/// no result rather than a failure, so a caller using another scheme is not logged as failing this one.
 /// </summary>
 public class PersonalAccessTokenAuthenticationHandler : AuthenticationHandler<AuthenticationSchemeOptions>
 {
@@ -42,9 +40,6 @@ public class PersonalAccessTokenAuthenticationHandler : AuthenticationHandler<Au
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
-        // Check if the x-api-key header is present
-        // Return NoResult immediately if not - this prevents unnecessary logging
-        // about the scheme not being authenticated when users are using JWT/AzureAD
         if (!Request.Headers.TryGetValue(AuthConstants.ApiKeyHeaderName, out var apiKeyHeaderValues))
         {
             return AuthenticateResult.NoResult();
@@ -59,14 +54,13 @@ public class PersonalAccessTokenAuthenticationHandler : AuthenticationHandler<Au
 
         try
         {
-            // Extract the token identifier (first 8 characters) for efficient lookup
+            // The first 8 characters are the token's indexed identifier; the full token is checked by hash below.
             string tokenIdentifier = providedToken.Length >= 8
                 ? providedToken.Substring(0, 8)
                 : providedToken;
 
             var now = _dateTimeProvider.Now;
 
-            // Efficient lookup: only get tokens with matching identifier
             var potentialTokens = await _dbContext.PersonalAccessTokens
                 .Where(t => t.TokenIdentifier == tokenIdentifier
                          && t.RevokedAt == null
@@ -74,7 +68,6 @@ public class PersonalAccessTokenAuthenticationHandler : AuthenticationHandler<Au
                 .AsNoTracking()
                 .ToListAsync();
 
-            // Find the matching token by verifying the full hash
             var matchingToken = potentialTokens
                 .FirstOrDefault(t => _tokenHashingService.VerifyToken(providedToken, t.TokenIdentifier, t.TokenHash));
 
@@ -84,7 +77,6 @@ public class PersonalAccessTokenAuthenticationHandler : AuthenticationHandler<Au
                 return AuthenticateResult.Fail("Invalid or expired token.");
             }
 
-            // Validate the token
             var validationResult = matchingToken.ValidateForUse(now);
             if (validationResult.IsFailure)
             {
@@ -92,7 +84,6 @@ public class PersonalAccessTokenAuthenticationHandler : AuthenticationHandler<Au
                 return AuthenticateResult.Fail(validationResult.Error);
             }
 
-            // Load the associated user
             var user = await _dbContext.Users
                 .Include(u => u.Employee)
                 .FirstOrDefaultAsync(u => u.Id == matchingToken.UserId);
@@ -105,7 +96,6 @@ public class PersonalAccessTokenAuthenticationHandler : AuthenticationHandler<Au
 
             _lastSeenWriter.RecordTokenUse(matchingToken.Id, now);
 
-            // Build claims principal
             var claims = new List<Claim>
             {
                 new Claim(ClaimTypes.NameIdentifier, user.Id),
@@ -114,15 +104,13 @@ public class PersonalAccessTokenAuthenticationHandler : AuthenticationHandler<Au
                 new Claim("TokenId", matchingToken.Id.ToString())
             };
 
-            // Only add email claim if email exists
             if (!string.IsNullOrWhiteSpace(user.Email))
             {
                 claims.Add(new Claim(ClaimTypes.Email, user.Email));
             }
 
-            // Always from the user. The token used to carry its own copy, frozen at creation, which left
-            // a token minted before its owner was linked employee-less for its whole lifetime (and kept a
-            // stale employee after an admin re-linked the user). That column has been removed.
+            // Read from the user on every request, never stored on the token: a copy frozen at creation would
+            // miss a later link and keep a stale employee after an admin re-links the user.
             if (user.EmployeeId.HasValue)
             {
                 claims.Add(new Claim("EmployeeId", user.EmployeeId.Value.ToString()));

@@ -14,8 +14,8 @@ namespace Wayd.Infrastructure.Messaging;
 /// with the async call chain regardless of scope. But for sends with no ambient <c>HttpContext</c>
 /// (Hangfire jobs and durable event handlers) the fresh <c>CurrentUser</c> would resolve a blank user and
 /// silently drop audit attribution. The dispatcher stamps <see cref="UserIdentityHeaders.UserId"/>
-/// onto the envelope on send; this middleware reads it back and seeds the fresh scope's
-/// <see cref="ICurrentUserInitializer"/>, mirroring what <c>WaydJobActivator</c> does for Hangfire.
+/// onto the envelope on send; this middleware reads it back into the fresh scope's <see cref="AmbientUserId"/>,
+/// as <c>WaydJobActivator</c> does for Hangfire through <see cref="ICurrentUserInitializer"/>.
 /// </remarks>
 public static class UserIdentityMiddleware
 {

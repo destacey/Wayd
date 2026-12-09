@@ -71,7 +71,7 @@ const SetEnvironmentActiveForm = ({
       okButtonProps={{ danger: !isActive }}
       confirmLoading={isSaving}
       onCancel={handleCancel}
-      keyboard={false} // disable esc key to close modal
+      keyboard={false}
       destroyOnHidden
     >
       <Paragraph>

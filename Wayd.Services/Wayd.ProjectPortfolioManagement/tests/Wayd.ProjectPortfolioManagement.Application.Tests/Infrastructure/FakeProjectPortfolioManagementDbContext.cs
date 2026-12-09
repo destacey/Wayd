@@ -14,8 +14,8 @@ using Wayd.Tests.Shared.Infrastructure;
 namespace Wayd.ProjectPortfolioManagement.Application.Tests.Infrastructure;
 
 /// <summary>
-/// A test double for IProjectPortfolioManagementDbContext that provides in-memory collections for all DbSets.
-/// This eliminates the need for complex Moq setups in tests and is reusable across all ProjectPortfolioManagement domain tests.
+/// An in-memory IProjectPortfolioManagementDbContext for handler tests: each DbSet reads a list the test seeds
+/// through the Add helpers. LINQ runs as LINQ-to-Objects, so <c>.Include</c> is a no-op here.
 /// </summary>
 public class FakeProjectPortfolioManagementDbContext : IProjectPortfolioManagementDbContext, IDisposable
 {
@@ -44,7 +44,6 @@ public class FakeProjectPortfolioManagementDbContext : IProjectPortfolioManageme
     private readonly List<PersonalAccessToken> _personalAccessTokens = [];
     private readonly List<User> _waydUsers = [];
 
-    // DbSet properties
     public DbSet<ExpenditureCategory> ExpenditureCategories => _expenditureCategories.AsDbSet();
     public DbSet<ProjectPortfolio> Portfolios => _portfolios.AsDbSet();
     public DbSet<Program> Programs => _programs.AsDbSet();
@@ -71,14 +70,13 @@ public class FakeProjectPortfolioManagementDbContext : IProjectPortfolioManageme
     public DbSet<PersonalAccessToken> PersonalAccessTokens => _personalAccessTokens.AsDbSet();
     public DbSet<User> WaydUsers => _waydUsers.AsDbSet();
 
-    // ChangeTracker - we can't create a real one, so we return null and the handler uses defensive coding
+    // No change tracker exists without a real context; code under test that reads it gets null.
     public ChangeTracker ChangeTracker => null!;
 
     public DatabaseFacade Database => throw new NotImplementedException("Database operations are not supported in FakeProjectPortfolioManagementDbContext. Use integration tests with a real DbContext for database-specific functionality.");
 
     /// <summary>
-    /// Gets the number of times SaveChangesAsync has been called.
-    /// Useful for asserting that the handler saved changes at the expected times.
+    /// How many times SaveChangesAsync was called, including a call that threw <see cref="SaveException"/>.
     /// </summary>
     public int SaveChangesCallCount { get; private set; }
 
@@ -106,7 +104,7 @@ public class FakeProjectPortfolioManagementDbContext : IProjectPortfolioManageme
         if (SaveException is { } exception)
             throw exception;
 
-        // Return the total number of entities as a simple success indicator
+        // Not the number of rows written: a non-error count is all callers read.
         var count = _expenditureCategories.Count + _portfolios.Count + _programs.Count +
                     _projects.Count + _projectTasks.Count + _projectTaskDependencies.Count +
                     _ppmTeams.Count + _ppmStrategicThemes.Count + _strategicInitiatives.Count +
@@ -126,73 +124,56 @@ public class FakeProjectPortfolioManagementDbContext : IProjectPortfolioManageme
 
     #region Helper Methods for Test Setup
 
-    // ExpenditureCategory
     public void AddExpenditureCategory(ExpenditureCategory category) => _expenditureCategories.Add(category);
     public void AddExpenditureCategories(IEnumerable<ExpenditureCategory> categories) => _expenditureCategories.AddRange(categories);
 
-    // ProjectPortfolio
     public void AddPortfolio(ProjectPortfolio portfolio) => _portfolios.Add(portfolio);
     public void AddPortfolios(IEnumerable<ProjectPortfolio> portfolios) => _portfolios.AddRange(portfolios);
 
-    // Program
     public void AddProgram(Program program) => _programs.Add(program);
     public void AddPrograms(IEnumerable<Program> programs) => _programs.AddRange(programs);
 
-    // Project
     public void AddProject(Project project) => _projects.Add(project);
     public void AddProjects(IEnumerable<Project> projects) => _projects.AddRange(projects);
 
-    // ProjectHealthCheck
     public void AddProjectHealthCheck(ProjectHealthCheck healthCheck) => _projectHealthChecks.Add(healthCheck);
     public void AddProjectHealthChecks(IEnumerable<ProjectHealthCheck> healthChecks) => _projectHealthChecks.AddRange(healthChecks);
 
-    // ProjectScore
     public void AddProjectScore(ProjectScore score) => _projectScores.Add(score);
     public void AddProjectScores(IEnumerable<ProjectScore> scores) => _projectScores.AddRange(scores);
 
-    // ProjectStatusHistory
     public void AddProjectStatusHistory(ProjectStatusHistory history) => _projectStatusHistory.Add(history);
     public void AddProjectStatusHistory(IEnumerable<ProjectStatusHistory> history) => _projectStatusHistory.AddRange(history);
 
-    // ProjectTask
     public void AddProjectTask(ProjectTask task) => _projectTasks.Add(task);
     public void AddProjectTasks(IEnumerable<ProjectTask> tasks) => _projectTasks.AddRange(tasks);
 
-    // ProjectTaskDependency
     public void AddProjectTaskDependency(ProjectTaskDependency dependency) => _projectTaskDependencies.Add(dependency);
     public void AddProjectTaskDependencies(IEnumerable<ProjectTaskDependency> dependencies) => _projectTaskDependencies.AddRange(dependencies);
 
-    // PpmTeam
     public void AddPpmTeam(PpmTeam team) => _ppmTeams.Add(team);
     public void AddPpmTeams(IEnumerable<PpmTeam> teams) => _ppmTeams.AddRange(teams);
 
-    // StrategicTheme (PPM)
     public void AddPpmStrategicTheme(StrategicTheme theme) => _ppmStrategicThemes.Add(theme);
     public void AddPpmStrategicThemes(IEnumerable<StrategicTheme> themes) => _ppmStrategicThemes.AddRange(themes);
 
-    // StrategicInitiative
     public void AddStrategicInitiative(StrategicInitiative initiative) => _strategicInitiatives.Add(initiative);
     public void AddStrategicInitiatives(IEnumerable<StrategicInitiative> initiatives) => _strategicInitiatives.AddRange(initiatives);
 
-    // ProjectLifecycle
     public void AddProjectLifecycle(ProjectLifecycle lifecycle) => _projectLifecycles.Add(lifecycle);
     public void AddProjectLifecycles(IEnumerable<ProjectLifecycle> lifecycles) => _projectLifecycles.AddRange(lifecycles);
 
-    // ProjectStage
     public void AddProjectStage(ProjectStage stage) => _projectStages.Add(stage);
     public void AddProjectStages(IEnumerable<ProjectStage> stages) => _projectStages.AddRange(stages);
 
-    // ScoringModel
     public void AddScoringModel(ScoringModel model) => _scoringModels.Add(model);
     public void AddScoringModels(IEnumerable<ScoringModel> models) => _scoringModels.AddRange(models);
 
-    // Employee
     public void AddEmployee(Employee employee) => _employees.Add(employee);
     public void AddEmployees(IEnumerable<Employee> employees) => _employees.AddRange(employees);
 
     /// <summary>
-    /// Clears all entities from the fake context and resets counters.
-    /// Useful for test cleanup or test isolation.
+    /// Empties the seeded lists and resets <see cref="SaveChangesCallCount"/>.
     /// </summary>
     public void Clear()
     {
@@ -219,7 +200,7 @@ public class FakeProjectPortfolioManagementDbContext : IProjectPortfolioManageme
     }
 
     /// <summary>
-    /// Disposes the fake context by clearing all data.
+    /// Clears the seeded data; the fake holds no other resources.
     /// </summary>
     public void Dispose()
     {

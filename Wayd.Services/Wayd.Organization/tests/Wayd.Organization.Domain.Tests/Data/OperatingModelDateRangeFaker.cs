@@ -10,7 +10,7 @@ public sealed class OperatingModelDateRangeFaker : Faker<OperatingModelDateRange
     {
         CustomInstantiator(f =>
         {
-            var startDateTime = f.Date.Recent(days: 180); // Within last 180 days
+            var startDateTime = f.Date.Recent(days: 180);
             return new OperatingModelDateRange(LocalDate.FromDateTime(startDateTime), null);
         });
     }

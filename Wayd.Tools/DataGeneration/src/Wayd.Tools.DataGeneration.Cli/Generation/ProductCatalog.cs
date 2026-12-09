@@ -169,8 +169,7 @@ public sealed class ProductCatalog
         /// The services a team owns beyond its first deployable, when the catalog is denser than its baseline.
         /// </summary>
         /// <remarks>
-        /// Draws nothing at the baseline, so a seed pinned before the knob existed still generates the same
-        /// catalog. Mostly services, named for a capability of the team's own — "Loyalty Ledger Service" —
+        /// Draws nothing at the baseline, so a pinned seed at the baseline density keeps its catalog. Mostly services, named for a capability of the team's own — "Loyalty Ledger Service" —
         /// because a team running five services gives each a job, not a number.
         /// </remarks>
         private void AddOwnedServices(string domain, TeamNode team, ProductDraft product)

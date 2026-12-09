@@ -7,12 +7,13 @@ using System.IO;
 using System;
 namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 {
+    /// <summary>
+    /// Replaces the set of permissions a role grants. The Admin role&apos;s permissions cannot be changed, and the change is refused if no active user would then hold every permission.
+    /// </summary>
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
-    #pragma warning disable CS1591
     public partial class UpdateRolePermissionsRequest : IParsable
-    #pragma warning restore CS1591
     {
-        /// <summary>The permissions property</summary>
+        /// <summary>Every permission the role should grant, by name (such as `Permissions.Projects.Update`); permissions left out are removed, and an unknown name is refused. Required; may be empty.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public List<string>? Permissions { get; set; }
@@ -20,7 +21,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 #else
         public List<string> Permissions { get; set; }
 #endif
-        /// <summary>The roleId property</summary>
+        /// <summary>The role&apos;s id; must match the id in the route.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? RoleId { get; set; }

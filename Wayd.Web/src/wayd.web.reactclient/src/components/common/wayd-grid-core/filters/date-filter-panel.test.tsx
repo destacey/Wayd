@@ -21,8 +21,8 @@ const setup = (value?: ColumnFilterModel) => {
 /**
  * Controlled harness that feeds `onChange` back into `value` and re-derives
  * `dayKeys` as a fresh array each render — mirroring the grid, where checking a
- * box changes the descriptor and re-renders the panel with new prop identities.
- * Used to reproduce the "tree collapses after toggling a box" bug.
+ * box changes the descriptor and re-renders the panel with new prop identities,
+ * which must not collapse the tree.
  */
 const ControlledPanel = ({ initial }: { initial?: ColumnFilterModel }) => {
   const [value, setValue] = useState<ColumnFilterModel | undefined>(initial)

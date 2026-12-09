@@ -7,14 +7,15 @@ using System.IO;
 using System;
 namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 {
+    /// <summary>
+    /// A role a team member can hold on a team, such as Developer or Product Owner.
+    /// </summary>
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
-    #pragma warning disable CS1591
     public partial class TeamMemberRoleDto : IParsable
-    #pragma warning restore CS1591
     {
         /// <summary>Whether time allocated to a team in this role adds to the team&apos;s delivery capacity.</summary>
         public bool? CountsTowardDeliveryCapacity { get; set; }
-        /// <summary>The description property</summary>
+        /// <summary>What the role does, or null when none was given.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? Description { get; set; }
@@ -22,13 +23,13 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 #else
         public string Description { get; set; }
 #endif
-        /// <summary>The id property</summary>
+        /// <summary>The team member role&apos;s id.</summary>
         public Guid? Id { get; set; }
-        /// <summary>The isActive property</summary>
+        /// <summary>Whether the role can be given to team members and allocations. An inactive role stays on existing records.</summary>
         public bool? IsActive { get; set; }
-        /// <summary>The key property</summary>
+        /// <summary>The team member role&apos;s numeric key, an alternate identifier.</summary>
         public int? Key { get; set; }
-        /// <summary>The name property</summary>
+        /// <summary>The role&apos;s display name.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? Name { get; set; }

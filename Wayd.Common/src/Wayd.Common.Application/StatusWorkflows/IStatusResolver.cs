@@ -33,8 +33,8 @@ public interface IStatusResolver : IScopedService
     /// </summary>
     /// <param name="ownerType">The registered owner type, e.g. <c>delivery.release</c>.</param>
     /// <param name="scopeId">
-    /// The scope, or <c>null</c> for the organization-level assignment. Product Management has no
-    /// container yet and always passes <c>null</c>; Demand Management passes the intake desk.
+    /// The scope, such as an intake desk, or <c>null</c> for an owner type with no scopes, which reads the
+    /// organization-level assignment.
     /// </param>
     /// <param name="alias">The meaning to resolve, cast from the module's own alias enum.</param>
     /// <returns>

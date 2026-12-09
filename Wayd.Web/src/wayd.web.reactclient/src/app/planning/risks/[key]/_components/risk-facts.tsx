@@ -96,8 +96,6 @@ const RiskFacts = ({ risk }: RiskFactsProps) => {
     ? followUpStatus(risk.followUpDate, risk.closedDate)
     : null
 
-  // teamUrl takes a TeamNavigationDto; a risk carries the planning projection,
-  // so the branch is repeated here rather than reaching for that helper.
   const teamHref =
     risk.team?.type === 'Team'
       ? `/organizations/teams/${risk.team.key}`

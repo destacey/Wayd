@@ -6,11 +6,10 @@ namespace Wayd.Common.Application.Interfaces.ExternalWork;
 /// identity mapping resolves on.
 /// </summary>
 /// <remarks>
-/// Email is deliberately optional. Azure DevOps usually reports one, but Jira strips
-/// <c>emailAddress</c> unless the app holds the profile scope, and most GitHub users hide theirs.
-/// Matching on email alone therefore fails outright on two of the three systems this contract has
-/// to serve, and fails on the third as soon as a person's address changes — which is what it did.
-/// Email is a hint that seeds an automatic match; it is never the identity.
+/// Email is optional. Azure DevOps usually reports one, but Jira strips <c>emailAddress</c> unless
+/// the app holds the profile scope, and most GitHub users hide theirs. Matching on email alone fails
+/// outright on two of the three systems this contract serves, and on the third as soon as a person's
+/// address changes. Email is a hint that seeds an automatic match; never key identity on it.
 /// </remarks>
 public interface IExternalUserRef
 {

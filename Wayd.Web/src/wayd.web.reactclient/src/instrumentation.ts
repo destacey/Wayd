@@ -1,7 +1,7 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
-    // Only import and initialize OpenTelemetry if OTLP endpoint is configured
-    // This check happens before importing to avoid compiling heavy OTel dependencies
+    // Checked before the import, so the heavy OTel dependencies load only when an OTLP
+    // endpoint is configured.
     if (process.env.OTEL_EXPORTER_OTLP_ENDPOINT) {
       await import('./instrumentation.node')
     } else {

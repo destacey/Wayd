@@ -57,9 +57,8 @@ describe('LabeledContent', () => {
         value
       </LabeledContent>,
     )
-    // The label should still render
     expect(screen.getByText('Business Case')).toBeInTheDocument()
-    // The tooltip text is not visible until hover, but the label should have cursor: help
+    // The tooltip text appears only on hover; the help cursor shows there is one.
     expect(screen.getByText('Business Case')).toHaveStyle({ cursor: 'help' })
   })
 })

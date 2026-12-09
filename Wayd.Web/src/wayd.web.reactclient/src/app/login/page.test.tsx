@@ -1,7 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
-// --- Mocks ---
-
 const mockReplace = vi.fn()
 
 vi.mock('next/navigation', () => ({
@@ -47,14 +45,12 @@ vi.mock('@/src/utils/return-url', () => ({
   takeReturnUrl: () => mockTakeReturnUrl(),
 }))
 
-// Controlled return for the auth providers hook
 const mockUseGetAuthProvidersQuery = vi.fn()
 
 vi.mock('@/src/store/features/common/auth-providers-api', () => ({
   useGetAuthProvidersQuery: () => mockUseGetAuthProvidersQuery(),
 }))
 
-// Imports after mocks
 import LoginPage from './page'
 import { UserManager } from 'oidc-client-ts'
 import { storeAuth } from '@/src/services/auth-storage'
@@ -74,9 +70,7 @@ const entraProvider = {
 describe('LoginPage provider gating', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    // The login page reads the URL's fragment to detect a redirect callback
-    // (#code=). The test URL carries none, which is exactly what we want for
-    // the "not a redirect" case.
+    // The test URL has no fragment, so the page sees no redirect callback.
   })
 
   it('hides OIDC buttons and shows local form when no OIDC providers', async () => {
@@ -137,7 +131,6 @@ describe('LoginPage provider gating', () => {
     await waitFor(() => {
       expect(screen.getByText('Microsoft Entra ID')).toBeInTheDocument()
     })
-    // Local form should not be visible initially
     expect(screen.queryByPlaceholderText('Email')).not.toBeInTheDocument()
   })
 
@@ -321,7 +314,7 @@ describe('LoginPage failed password sign-in', () => {
     fireEvent.change(screen.getByPlaceholderText('Password'), {
       target: { value: 'not the password' },
     })
-    // In act, for the reason given on the rate-limited sign-in test.
+    // In act: with MessageChannel stubbed, React commits post-await state updates only inside act.
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     })
@@ -417,7 +410,7 @@ describe('LoginPage rate-limited identity-provider sign-in', () => {
     }
     vi.mocked(authExchange).mockRejectedValue(refused)
 
-    // Act — in act, for the reason given on the password sign-in test
+    // Act — in act, so the exchange's post-await state updates commit
     await act(async () => {
       render(<LoginPage />)
       await new Promise((resolve) => setTimeout(resolve, 0))

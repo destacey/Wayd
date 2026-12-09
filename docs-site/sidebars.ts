@@ -165,13 +165,6 @@ const sidebars: SidebarsConfig = {
             'contributing/tools/data-generation',
           ],
         },
-        {
-          type: 'category',
-          label: 'Migration',
-          items: [
-            'contributing/migrating-from-moda',
-          ],
-        },
       ],
     },
   ],

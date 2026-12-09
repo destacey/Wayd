@@ -6,7 +6,7 @@ namespace Wayd.Web.Api.Models.Discussions;
 public sealed record ReplyToDiscussionMessageRequest
 {
     /// <summary>
-    /// The reply as markdown, up to 10,000 characters. Mention someone as `@[Name](employee:{employeeId})`.
+    /// The reply as markdown, up to 10,000 characters. Mention someone as <c>@[Name](employee:{employeeId})</c>.
     /// </summary>
     public string Body { get; set; } = default!;
 }

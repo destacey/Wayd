@@ -22,8 +22,8 @@ vi.mock('@/src/store/features/product-management/products-api', () => ({
 let submitForm: (() => Promise<void>) | undefined
 let formInstance: FormInstance | undefined
 
-// The form instance is real — antd's Form binds to it, and a stub breaks on render. See
-// complete-deployment-form.test.tsx for why the OK button's enabled state is not asserted.
+// The form instance is real — antd's Form binds to it, and a stub breaks on render. The OK button's
+// enabled state is not asserted: under jsdom `Form.useWatch` does not refire after typing.
 vi.mock(import('@/src/hooks'), async () => {
   const { Form } = await vi.importActual<typeof import('antd')>('antd')
   return {

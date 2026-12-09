@@ -155,17 +155,9 @@ describe('initialScrollLeft', () => {
   })
 
   it('reproduces the roadmap-7004 bug: windowStart is far inside a domain widened by item bounds', () => {
-    // Arrange: roadmap starts 2004-04-29, but items extend to 2023+, so
-    // minDate = earliest_item - 1yr ≈ 2022. The domain is ~18 years wide.
-    // windowStart is the roadmap start (2004), which is BEFORE the domain start
-    // (2022) → with the old behaviour (scrollLeft=0) the user sees 2022, not 2004.
-    // With initialScrollLeft, windowStart < domainStart clamps to 0, which means
-    // the timeline should start at domainStart — that's still wrong for this case,
-    // and the real fix is to ensure windowStart is clamped to the domain when
-    // computing the scroll. This test captures the pre-fix expectation so we can
-    // confirm the component uses the function correctly.
-    //
-    // Simpler repro: domain starts Jan 2022, windowStart is Jan 2004 (before domain).
+    // Arrange: windowStart (Jan 2004) lies before the domain start (Jan 2022).
+    // The component widens the domain to contain the window, so this input
+    // only reaches the function directly.
     const domainStart = Date.UTC(2022, 0, 1)
     const domainEnd = Date.UTC(2025, 0, 1)
     const domainMs = domainEnd - domainStart

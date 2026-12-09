@@ -204,9 +204,7 @@ internal partial class UserService(
 
         if (user.PendingMigrationTenantId is null)
         {
-            // Idempotent: clearing a flag that's already clear is a no-op. Returning
-            // success keeps the admin UI simple — they can click Cancel without
-            // worrying about whether the migration just completed in another tab.
+            // Idempotent, so Cancel succeeds even when the migration has just completed.
             return Result.Success();
         }
 
@@ -363,10 +361,9 @@ internal partial class UserService(
         if (!(provider.AllowedTenantIds ?? []).Contains(sourceTenantId, StringComparer.OrdinalIgnoreCase))
             return Result.Failure<IReadOnlyList<TenantMigrationCandidateDto>>("Source tenant is not configured on this provider.");
 
-        // Users with an active Entra identity on the source tenant and no pending
-        // migration that is still open: an expired one is staged again from here. Joining through UserIdentities scopes to "currently on this
-        // tenant" — a pre-provisioned user with zero active identities correctly
-        // drops out (nothing to migrate from).
+        // Users with an active Entra identity on the source tenant and no open pending migration (an expired one
+        // is staged again from here). Joining through UserIdentities scopes to "currently on this tenant", so a
+        // pre-provisioned user with no active identity drops out.
         var openSince = _dateTimeProvider.Now - StagedLinks.Lifetime;
         var candidates = await _db.UserIdentities
             .AsNoTracking()

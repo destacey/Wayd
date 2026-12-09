@@ -1,4 +1,3 @@
-// timeline/core/scale.ts
 // Date<->pixel mapping + calendar-aware tick generation. Pure, no DOM/React.
 //
 // The mapping for a single contiguous time domain is linear interpolation;
@@ -160,9 +159,8 @@ export function createTimeScale(
       return out
     },
     tiers: () => {
-      // Pick tier granularities by PIXEL DENSITY (how wide one day renders), not
-      // the total domain span — so granularity gets FINER as the user zooms in
-      // (more px per day) and coarser as they zoom out.
+      // Pick tier granularities by pixel density (how wide one day renders), not
+      // the total domain span, so granularity gets finer as the user zooms in.
       //  wide day  (zoomed in):  month over day   (every day number)
       //  mid       :             month over week
       //  narrow    (zoomed out): year over month

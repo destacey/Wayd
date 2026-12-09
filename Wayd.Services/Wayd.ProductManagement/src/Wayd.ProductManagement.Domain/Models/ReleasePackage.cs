@@ -10,13 +10,13 @@ using Wayd.Common.Domain.StatusWorkflows.Enums;
 namespace Wayd.ProductManagement.Domain.Models;
 
 /// <summary>
-/// Several component releases shipped as one coordinated unit — the weekly pipeline run that deploys
+/// Several component versions shipped as one coordinated unit — the weekly pipeline run that deploys
 /// fifteen services together. Versioned in its own right, and carrying a manifest of every component
 /// version it shipped.
 /// </summary>
 /// <remarks>
 /// Never call this a Release Train — that is SAFe's organizational construct, already modelled as
-/// <c>TeamOfTeams</c>. Where a package exists it owns the deployment and its component releases do not,
+/// <c>TeamOfTeams</c>. Where a package exists it owns the deployment and its component versions do not,
 /// so one pipeline run counts once.
 /// </remarks>
 public sealed class ReleasePackage : StatusTrackedEntity, IHasIdAndKey

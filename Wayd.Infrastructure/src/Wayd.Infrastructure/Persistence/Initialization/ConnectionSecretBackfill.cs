@@ -7,8 +7,8 @@ using Wayd.AppIntegration.Domain.Models.Entra;
 namespace Wayd.Infrastructure.Persistence.Initialization;
 
 /// <summary>
-/// One-shot backfill that re-saves any connection whose secret fields are still
-/// plaintext after the data-protection feature shipped.
+/// Re-saves any connection whose secret fields are still plaintext, so they are
+/// stored encrypted.
 ///
 /// Idempotent: detects already-encrypted rows by scanning the raw Configuration
 /// column for the protector's version tag, so re-running this on every boot is

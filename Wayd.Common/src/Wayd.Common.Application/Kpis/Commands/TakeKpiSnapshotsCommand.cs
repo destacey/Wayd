@@ -5,8 +5,8 @@ using Wayd.Common.Domain.Kpis;
 namespace Wayd.Common.Application.Kpis.Commands;
 
 /// <summary>
-/// The recurring snapshot pass: for every open metric-sourced KPI, takes its latest due value when it has not been
-/// taken, and settles every provisional value whose settle period has passed.
+/// The recurring snapshot pass: for every open metric-sourced KPI, takes the due values not yet taken — the latest, and
+/// any missed since its last computed value — and settles every provisional value whose settle period has passed.
 /// </summary>
 /// <remarks>
 /// Run by the background job as the system, so it asks no subject type who may change the KPIs. Each KPI is saved on

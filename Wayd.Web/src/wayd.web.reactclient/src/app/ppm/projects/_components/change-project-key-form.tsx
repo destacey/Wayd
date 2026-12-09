@@ -52,18 +52,16 @@ const ChangeProjectKeyForm = ({
         if (response.error) throw response.error
 
         messageApi.success('Project key changed successfully.')
-        // Pass the new key back to the parent via onFormComplete
         onFormComplete(newKey)
-        return false // Don't call onComplete again from the hook
+        return false // Already completed above, with the new key
       },
-      onComplete: () => {}, // Handled inside onSubmit since we need to pass newKey
+      onComplete: () => {}, // onSubmit completes, since only it has the new key
       onCancel: onFormCancel,
       errorMessage:
         'An error occurred while changing the project key. Please try again.',
       permission: 'Permissions.Projects.Update',
     })
 
-  // Initialize form values when data is loaded
   useEffect(() => {
     if (!projectData) return
 

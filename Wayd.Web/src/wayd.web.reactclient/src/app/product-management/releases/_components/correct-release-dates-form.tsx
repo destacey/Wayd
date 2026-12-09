@@ -29,8 +29,8 @@ interface CorrectReleaseDatesFormValues {
  * Fixes a release's recorded target and announced dates.
  *
  * Separate from Mark Released, which asserts the release moved and refuses to run twice. This says
- * only that a date was written down wrongly, so the status stays where it is — the alternative was to
- * withdraw the release and announce it again, which writes two status changes that never happened.
+ * only that a date was written down wrongly, so the status stays where it is and no status change
+ * that never happened is recorded.
  *
  * Two dates, not three: a release is never cut, so there is no cut date to correct.
  *
@@ -83,7 +83,7 @@ const CorrectReleaseDatesForm = ({
       okText="Save"
       confirmLoading={isSaving}
       onCancel={handleCancel}
-      keyboard={false} // disable esc key to close modal
+      keyboard={false}
       destroyOnHidden
     >
       <Flex vertical gap={16}>

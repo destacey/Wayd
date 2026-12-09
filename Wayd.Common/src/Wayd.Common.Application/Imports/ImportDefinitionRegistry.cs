@@ -14,9 +14,9 @@ public interface IImportDefinitionRegistry
 /// Resolves an import definition by the key stored on the run.
 /// </summary>
 /// <remarks>
-/// Takes the definitions as an injected collection rather than resolving them from an
-/// <c>IServiceProvider</c>: Wolverine's codegen constructor-inlines a handler's dependencies and service
-/// location is disallowed, so a registry that held a provider would poison the generated tree.
+/// Do not resolve definitions from an <c>IServiceProvider</c>: Wolverine's codegen constructor-inlines a
+/// handler's dependencies and service location is disallowed, so a registry that held a provider would
+/// poison the generated tree.
 /// </remarks>
 public sealed class ImportDefinitionRegistry : IImportDefinitionRegistry
 {

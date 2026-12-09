@@ -89,7 +89,7 @@ A company shapes its own review — a single triage, staged assessment, a review
 
 - **Proposed** and **Active** requests are **open**: they count as waiting on their desk and can be moved to another desk.
 - Who can **edit** follows the category too. While a request is Proposed, its requester and the desk's agents can edit it; once it is Active, only the desk's agents; once it is **Done** or **Removed**, nobody, until an agent moves it back to an open status.
-- Moving a request into any **Removed** status other than Withdrawn — Declined, Duplicate, or a desk's own "Won't do" — needs a reason, which the requester reads on the request. So does finishing it in any **Done** status.
+- Moving a request into any **Removed** status other than Withdrawn — Declined, Duplicate, or a desk's own "Won't do" — needs a reason, which the requester reads on the request. So does finishing it in any **Done** status when it has no [outcome](#outcomes).
 - A **Duplicate** names the request it gives way to.
 - Only the requester reaches **Withdrawn**, by withdrawing their request.
 
@@ -152,7 +152,7 @@ The rest of the form is the same for every desk, in three steps. From the first 
    - **Does it have to land by a date?** — Optional; **No particular date** clears it. Once you give a date, the form asks **What makes it that date?**, with the choices in two groups: *Fixed for us*, where something outside the company sets it (a regulation or standard, a contract, an event outside us), and *We chose it*, where a person here set it (a promise to someone, or when the requester would like it). Each choice asks the one follow-up it needs, such as which contract and clause, and for a promise, who made it and when. **Reviewers will see** previews the date as the desk will read it, and how it will be treated: a fixed date as immovable, a promise as movable by talking to whoever made it
 3. **Check and submit** — The request as it will be sent. **Submit request** sends it and opens it.
 
-**Continue** checks the step you are leaving; **Back** and the step names take you back without losing anything. Beside the form, **What happens next** lists the stages of the chosen desk's review workflow in order, each with the description its author wrote. Waiting on the requester and deferring are detours rather than steps, so they are mentioned beneath the path, along with the request being declined with a reason.
+**Continue** checks the step you are leaving; **Back** and the step names take you back without losing anything. Beside the form, **What happens next** lists the stages of the chosen desk's review workflow in order, each with the description its author wrote. Waiting on the requester is a detour rather than a step, so it is mentioned beneath the path, along with the request being declined with a reason.
 
 :::note
 Submitting needs your account to be linked to an employee record, because every request names employees as its requester and submitter. If yours is not linked, the page says so; ask an administrator to link it.
@@ -160,7 +160,7 @@ Submitting needs your account to be linked to an employee record, because every 
 
 #### Through an AI assistant
 
-An assistant connected to Wayd's [MCP server](../../getting-started/mcp-server.mdx), with the `intake` toolset, can raise a request for you: it picks the desk from the descriptions of the desks taking requests, asks where the request came from when the desk records a channel, and shows you the request before submitting it. It can also list your requests and tell you where one stands — its status, the desk's reason for declining or finishing it, and its status history. It can edit or withdraw your request too. If you work a desk, it can review requests with you — change their status, assign, tag and move them, record the projects and work items they became, and manage participants — and a Desk Admin or the Demand Management Admin can have it set up desks, channels and tag categories. It sees only what you can see in Wayd and can do only what you can do here, so it never reads a desk's internal notes unless you work that desk.
+An assistant connected to Wayd's [MCP server](../../getting-started/mcp-server.mdx), with the `intake` toolset, can raise a request for you: it picks the desk from the descriptions of the desks taking requests, asks where the request came from when the desk records a channel, and shows you the request before submitting it. It can also list your requests and tell you where one stands — its status, the desk's reason for declining or finishing it, and its status history. It can edit or withdraw your request too. If you work a desk, it can review requests with you — change their status, assign, tag, score, estimate and move them, record the projects and work items they became, and manage participants — and a Desk Admin or the Demand Management Admin can have it set up desks, channels and tag categories. It sees only what you can see in Wayd and can do only what you can do here, so it never reads a desk's internal notes unless you work that desk.
 
 ### Finding requests
 
@@ -170,8 +170,8 @@ The same filters apply to both layouts, so switching between them never changes 
 
 - **View** — A ready-made set of filters: **My desks** (open requests on the desks you work, offered only if you work one), **All open requests**, **Needs triage** (open requests nobody is assigned to), **Assigned to me**, **Ranked by score** (open requests on the desks you work, highest [score](#scoring-a-request) first, offered only if you work one) and **Fixed dates, open** (open requests whose date something outside the company sets). While the page shows open requests, each view shows how many it holds. Changing any filter afterwards leaves the view
 - **Desk**, **Status** and **Channel** — Pick one or more. **Desks I work** stands for your own desks, so a shared link with it shows each reader their own; status names are matched across desks, so *In Review* means every desk's *In Review*. **Channel** lists archived channels too, and **Not recorded** for requests with no channel
-- **Assignee** — Anyone, **Assigned to me**, or **Not assigned**. **Assigned to me**, as a filter and as a view, is offered only when your account is linked to an employee record
-- **Need by** — Any date, **Fixed for us**, **We chose it**, or **No date given**
+- **Assignee** — **Anyone assigned or not**, **Assigned to me**, or **Not assigned**. **Assigned to me**, as a filter and as a view, is offered only when your account is linked to an employee record
+- **Need by** — **Any need-by date**, **Fixed for us**, **We chose it**, or **No date given**
 - **Tags** — Pick one or more, grouped by category, to keep requests carrying any of them. Inactive tags are listed too, since requests keep them. Shown once the company has added tags
 - **Estimate** — Estimated or not, **Estimated**, or **Not estimated**, to find what is still to be sized. A request whose [estimate](#estimating-a-request) you cannot read counts as not estimated. Shown once a desk estimates its requests
 - **Order** — **Usual order**, **Highest score first** or **Largest estimate first**. **Highest score first** ranks both layouts by each request's current score. Scores from different models are on different scales, so desks that score with different models rank in separate runs, one per model; desks sharing a model rank together. A score from a model its desk no longer uses ranks after the comparable ones, and requests with no score, or whose score you cannot read, come last. **Largest estimate first** orders by each request's estimate, largest first, in a separate run for each version of each scale, since sizes on different scales do not compare; requests with no estimate, or whose estimate you cannot read, come last. It is offered once a desk estimates its requests
@@ -316,7 +316,7 @@ Each outcome shows how far its delivery has got, in one vocabulary whatever the 
 
 Existing project scope that names no deliverable still on the project follows the project's status instead, and says **Scope not yet defined**, beside **No deliverables mapped**: until its deliverables are mapped, the project as a whole is the only measure of it. An outcome whose project or work item has been deleted shows no delivery.
 
-The request's **Delivery**, in its facts and on the **My Requests** home widget, combines its outcomes: Blocked if any is blocked; otherwise In Progress if any is in progress; otherwise Not Started if any has not started; otherwise Done if any is done; otherwise Cancelled. A request with no outcome, or whose every outcome's target has been deleted, shows none, and so does one that was declined, withdrawn or marked a duplicate. Delivery is read whenever the request is opened and is never stored; reaching Done never moves the request. No project or work item reports Blocked yet, so a request does not read Blocked today.
+The request's **Delivery**, in its facts and on the **My Requests** home widget, combines its outcomes: Blocked if any is blocked; otherwise In Progress if any is in progress; otherwise Not Started if any has not started; otherwise Done if any is done; otherwise Cancelled. A request with no outcome, or whose every outcome's target has been deleted, shows none, and so does one that was declined, withdrawn or marked a duplicate. Delivery is read whenever the request is opened and is never stored; reaching Done never moves the request. No project or work item status maps to Blocked, so a request does not read Blocked.
 
 #### From the project or work item
 
@@ -328,7 +328,7 @@ With Demand Management on, a project's page has a **Requests** section listing t
 
 **Add Participant** appears when you can give someone access: an agent on the request's desk, or its requester or submitter unless the desk is private and does not allow it. Only an agent on the desk can remove a participant, and removing one takes away their access from then on; what they have already read stays read.
 
-Deleting a request is a Desk Admin's last resort, and the request page does not offer it yet; it is available through the API. It is allowed only while the request has never left the status it was submitted in and no other request is marked a duplicate of it. Once a request has moved through review it is part of the record of a decision: decline it instead, and the requester can withdraw it.
+Deleting a request is a Desk Admin's last resort. The request page does not offer it; it is available through the API and an AI assistant. It is allowed only while the request has never left the status it was submitted in and no other request is marked a duplicate of it. Once a request has moved through review it is part of the record of a decision: decline it instead, and the requester can withdraw it.
 
 ### Moving a request to another desk
 
@@ -349,7 +349,7 @@ A move to an equally or more private desk needs no confirmation. Every move is r
 
 ### Desks
 
-**Desks** lists every desk with its key, linking to the desk's page, its visibility, how many members it has and whether it is open to new requests. On the desks you work, it also shows what is waiting there: how many open requests, and how long ago the oldest of them was submitted. Nobody else sees those numbers — a private desk's requests are never counted for anyone outside it.
+**Desks** lists every desk with its key, linking to the desk's page, its visibility, how many members it has, whether it is open to new requests and whether requesters can choose it. On the desks you work, it also shows what is waiting there: how many open requests, and how long ago the oldest of them was submitted. Nobody else sees those numbers — a private desk's requests are never counted for anyone outside it.
 
 :::warning[A desk with no members]
 A desk nobody works is flagged **No members** wherever desks are listed, and its page says so above its requests. Requests sent there have nobody looking at them, so name its agents or close it.
@@ -368,11 +368,12 @@ The Demand Management Admin creates a desk from **Create Desk** on the **Desks**
 
 #### Running a desk
 
-A desk is run from its own page, opened from **Desks** or from the desk named on any request. The page has three sections:
+A desk is run from its own page, opened from **Desks** or from the desk named on any request. The page has these sections:
 
 - **Requests** — The requests on the desk that you can see
+- **Poker Sessions** — The desk's [poker sessions](#estimating-requests-in-a-poker-session). Shown when Planning Poker is on and you have **View Poker Sessions**
 - **Members** — Who works the desk, in which role, and who [triages](#choosing-who-triages-a-desk) its new requests
-- **Settings** — Its name, what to bring here, its review workflow, who can see its requests (with what that exposes, in plain words), the channels and tag categories it offers, how its conversations work, whether it is open, and what requesters may do on it
+- **Settings** — Its name, what to bring here, its review workflow, who can see its requests (with what that exposes, in plain words), the channels and tag categories it offers, whether it allows free tags, its scoring model and estimation scale, how its conversations work, whether it is open, and what requesters may do on it
 
 What you can change depends on your role:
 
@@ -381,7 +382,8 @@ What you can change depends on your role:
 | Name and what to bring here | Yes | Yes |
 | Open to new requests, requesters can choose it, requesters may add participants | Yes | Yes |
 | **Channels offered** | Yes | Yes |
-| **Tag categories offered** | Yes | Yes |
+| **Tag categories offered**, **Allow free tags** | Yes | Yes |
+| **Scoring model**, **Estimation scale** | Yes | Yes |
 | **Conversations**: internal notes, mentions | Yes | Yes |
 | Name or remove **Agents** | Yes | Yes |
 | **Triagers** | Yes | Yes |
@@ -406,7 +408,7 @@ Triagers are told when a request:
 
 Work an agent does on an unassigned request — editing it, tagging it, moving it between open statuses, replying or writing an internal note — tells the triagers nothing: it is their own work, and it shows on the board. Once a request is assigned, its assignee hears about it instead.
 
-A new desk starts with every member it was created with as a triager. A desk that existed before triagers were introduced starts with none, until a Desk Admin names them. Someone named on the desk later is not one until a Desk Admin adds them, and someone removed from the desk stops being one; changing a member's role leaves this alone. A desk with no triagers tells nobody about its new requests, and its **Members** section warns so: it is triaged from the board. Triagers who would rather not hear can [mute](../notifications.mdx#mute-a-reason) **Desks you triage** for themselves.
+A new desk starts with every member it was created with as a triager. Someone named on the desk later is not one until a Desk Admin adds them, and someone removed from the desk stops being one; changing a member's role leaves this alone. A desk with no triagers tells nobody about its new requests, and its **Members** section warns so: it is triaged from the board. Triagers who would rather not hear can [mute](../notifications.mdx#mute-a-reason) **Desks you triage** for themselves.
 
 #### Choosing the channels a desk offers
 
@@ -503,9 +505,9 @@ Every change is recorded in the activity log.
 
 A request is read in three tiers:
 
-- **Summary** — Number, title, desk, status, requester, channel, assignee, tags, and the need-by date with its basis and reference
-- **Substance** — Description, expected benefits, who submitted it, its participants, where it came from, the reason for its status, evidence, replies, score and ratings, and estimate
-- **Internal** — Internal notes and triage reasoning, for the desk's members only
+- **Summary** — Number, title, desk, status, requester, channel, assignee, tags, outcomes, and the need-by date with its basis and reference
+- **Substance** — Description, expected benefits, who submitted it, its participants, where it came from, the reason for its status, its conversation's messages, score and ratings, and estimate
+- **Internal** — Internal notes, for the desk's members only
 
 Each desk sets how much of that reaches the rest of the company:
 
@@ -531,8 +533,8 @@ Most of what happens to a request is decided by [desk roles](#intake-desks), not
 
 | Permission | What it allows |
 |---|---|
-| View | Browse other people's requests, within the desk visibility above |
-| Administer | The Demand Management Admin: create and delete desks, change a desk's visibility, name Desk Admins, manage channels and tag categories, and act as Desk Admin on every desk |
+| View Intake Requests | Browse other people's requests, within the desk visibility above |
+| Administer Demand Management | The Demand Management Admin: create and delete desks, change a desk's visibility, name Desk Admins, manage channels and tag categories, and act as Desk Admin on every desk |
 
 Submitting a request, and reading, editing (while it is proposed), withdrawing and replying to your own, need no permission. See [Demand Management: desk roles](../settings/permissions.mdx#demand-management-desk-roles).
 

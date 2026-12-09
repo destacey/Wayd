@@ -50,8 +50,7 @@ const SetFilterPanel = ({
 
   // Focus on mount so the user can type straight away. This relies on the host
   // popup setting `destroyOnHidden`: antd keeps popup content mounted by
-  // default, and a kept-alive panel would focus only on the very first open
-  // (which is also why the mount-only `autoFocus` prop was not enough).
+  // default, and a kept-alive panel would focus only on the very first open.
   const searchRef = useRef<InputRef>(null)
   useEffect(() => {
     searchRef.current?.focus({ cursor: 'end' })

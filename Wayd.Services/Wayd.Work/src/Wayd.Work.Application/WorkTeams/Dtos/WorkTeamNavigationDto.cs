@@ -2,9 +2,13 @@
 
 namespace Wayd.Work.Application.WorkTeams.Dtos;
 
+/// <summary>A compact reference to a team or team of teams, with its code and type.</summary>
 public record WorkTeamNavigationDto : NavigationDto, IMapFrom<WorkTeam>
 {
+    /// <summary>The team's short code, unique across teams and teams of teams.</summary>
     public required string Code { get; set; }
+
+    /// <summary>The team's type by display name: Team or Team of Teams.</summary>
     public required string Type { get; set; }
 
     public void ConfigureMapping(TypeAdapterConfig config)

@@ -4,9 +4,9 @@ using Wayd.ProjectPortfolioManagement.Domain.Enums;
 namespace Wayd.ProjectPortfolioManagement.Application.Portfolios.Queries;
 
 /// <summary>
-/// Retrieves a list of ProjectPortfolios based on the provided filter.  Returns all ProjectPortfolios if no filter is provided.
+/// Lists portfolios, optionally narrowed by status.
 /// </summary>
-/// <param name="StatusFilter"></param>
+/// <param name="StatusFilter">The statuses to include; null or empty returns every portfolio.</param>
 public sealed record GetProjectPortfoliosQuery(ProjectPortfolioStatus[]? StatusFilter = null) : IQuery<List<ProjectPortfolioListDto>>;
 
 public sealed class GetProjectPortfoliosQueryHandler(IProjectPortfolioManagementDbContext projectPortfolioManagementDbContext)

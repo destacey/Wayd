@@ -99,7 +99,6 @@ export const rolesApi = apiSlice.injectEndpoints({
   }),
 })
 
-// Export hooks
 export const {
   useGetRolesQuery,
   useGetRoleQuery,

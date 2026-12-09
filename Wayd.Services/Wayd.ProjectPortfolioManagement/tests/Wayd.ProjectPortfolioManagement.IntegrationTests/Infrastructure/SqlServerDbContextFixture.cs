@@ -17,7 +17,7 @@ namespace Wayd.ProjectPortfolioManagement.IntegrationTests.Infrastructure;
 /// Creates a SQL Server database of its own (see <see cref="SqlServerTestDatabase"/>), applies the real <c>Wayd.Infrastructure.Migrators.MSSQL</c> migrations
 /// against it, then hands out <see cref="WaydDbContext"/> instances pointed at it.
 /// <para>
-/// PPM read paths need this because the in-memory <c>FakeWaydDbContext</c> runs LINQ-to-Objects, where
+/// PPM read paths need this because the in-memory <c>FakeProjectPortfolioManagementDbContext</c> runs LINQ-to-Objects, where
 /// <c>.Include</c> is a no-op and navigations populated by hand are always present. A query that forgets to
 /// load a navigation therefore passes against the fake and returns nulls in production.
 /// </para>
@@ -65,8 +65,8 @@ public sealed class SqlServerDbContextFixture : IAsyncLifetime
                 // No EnableRetryOnFailure. BaseDbContext.SaveChangesAsync opens the transaction that commits
                 // the entities with their audit trail, activity log and outbox envelopes, and a retrying
                 // strategy refuses a transaction it did not start — so switching it on fails every save here
-                // while production, which has no retries either, works. The engine has already answered an
-                // sa login before a suite connects, which is what the retries were covering for.
+                // while production, which has no retries either, works. Nothing needs retrying: the engine
+                // already accepts an sa login before a suite connects.
             })
             .Options;
 

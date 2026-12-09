@@ -818,7 +818,7 @@ public sealed class ProductManagementGenerator
             Tags = tags,
         });
 
-    /// <summary>Unique because product line slugs are.</summary>
+    /// <summary>Adds an environment and returns its name, which is unique because product line slugs are.</summary>
     private string AddEnvironment(string name, string category, int ringOrder, bool isActive)
     {
         _environments.Add(new DeploymentEnvironmentModel { Name = name, Category = category, RingOrder = ringOrder, IsActive = isActive });

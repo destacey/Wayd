@@ -4,6 +4,7 @@ using Wayd.Planning.Domain.Models.Roadmaps;
 
 namespace Wayd.Planning.Application.Roadmaps.Dtos;
 
+/// <summary>A roadmap in full, with its owners and configured colors. Returned when one roadmap is fetched.</summary>
 public sealed record RoadmapDetailsDto : IMapFrom<Roadmap>
 {
     /// <summary>The roadmap's unique identifier.</summary>

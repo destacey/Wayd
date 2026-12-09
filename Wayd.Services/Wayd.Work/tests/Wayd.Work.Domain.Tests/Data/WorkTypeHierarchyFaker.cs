@@ -13,12 +13,10 @@ public class WorkTypeHierarchyFaker : PrivateConstructorFaker<WorkTypeHierarchy>
 
         RuleFor(x => x.Id, 1); // WorkTypeHierarchy typically has Id = 1 as it's a singleton
 
-        // WorkTypeHierarchy uses Initialize() static method which sets up the levels
-        // We need to use FinishWith to call Initialize and replace the instance
+        // Builds a bare hierarchy with no levels; WithTimestamp builds one through Initialize, which adds
+        // the default levels.
         FinishWith((f, hierarchy) =>
         {
-            // The Initialize method already sets up the default levels
-            // If we need to customize, we can add portfolio levels after generation
         });
     }
 }
@@ -27,9 +25,7 @@ public static class WorkTypeHierarchyFakerExtensions
 {
     public static WorkTypeHierarchyFaker WithTimestamp(this WorkTypeHierarchyFaker faker, Instant timestamp)
     {
-        // Since WorkTypeHierarchy.Initialize is called during construction,
-        // we need to use CustomInstantiator for this specific case
-        // as the timestamp is used in the static factory method
+        // Initialize is the hierarchy's factory: it takes the timestamp and sets up the default levels.
         faker.CustomInstantiator(f => WorkTypeHierarchy.Initialize(timestamp));
         return faker;
     }

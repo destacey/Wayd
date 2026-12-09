@@ -82,7 +82,6 @@ const EditPortfolioForm = ({
       permission: 'Permissions.ProjectPortfolios.Update',
     })
 
-  // Initialize form values when data is loaded
   useEffect(() => {
     if (!portfolioData) return
 
@@ -120,7 +119,6 @@ const EditPortfolioForm = ({
     employees.sort((a, b) => a.label.localeCompare(b.label))
   }
 
-  // Query error display
   useEffect(() => {
     if (error) {
       messageApi.error(
@@ -142,7 +140,7 @@ const EditPortfolioForm = ({
       okText="Save"
       confirmLoading={isSaving}
       onCancel={handleCancel}
-      keyboard={false} // disable esc key to close modal
+      keyboard={false}
       destroyOnHidden
     >
       <Form

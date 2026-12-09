@@ -18,9 +18,8 @@ public sealed class GetMyRisksQueryHandler : IQueryHandler<GetMyRisksQuery, IRea
 
     public async Task<IReadOnlyList<RiskListDto>> Handle(GetMyRisksQuery request, CancellationToken cancellationToken)
     {
-        // Resolved rather than read from the token claim, which is a snapshot taken at sign-in: a user
-        // linked mid-session would otherwise see an empty list until they signed in again. Empty
-        // remains the honest answer for a genuinely unlinked account — nothing can be assigned to it.
+        // Resolved, not read from the token claim (a sign-in snapshot), so a user linked mid-session sees their
+        // risks at once. An unlinked account can have nothing assigned, so it gets an empty list.
         var employeeId = await _currentPrincipal.GetEmployeeId(cancellationToken);
         if (employeeId is null)
             return [];

@@ -144,15 +144,14 @@ public class MetadataManagerTests
         var objectId = Guid.NewGuid();
         var collection = new List<KeyValueObjectMetadata>();
 
-        // Create items with one invalid name to trigger failure via Guard
         var items = new List<(string Name, string? Value)>
         {
             ("good", "v"),
-            (null!, "v2") // will cause Guard.Against.NullOrWhiteSpace to throw when processed
+            (null!, "v2") // Guard.Against.NullOrWhiteSpace throws on this name
         };
 
         // Act
-        // UpsertMany will throw for the null name because Guard is executed before UpsertMany accumulates results.
+        // The guard throws before UpsertMany combines any results, so no combined failure is returned.
         Assert.Throws<ArgumentNullException>(() => MetadataManager<KeyValueObjectMetadata>.UpsertMany(collection, objectId, items));
     }
 }

@@ -47,7 +47,6 @@ public class DeleteTeamOperatingModelCommandHandlerTests : IDisposable
         var team = _teamFaker.Generate();
         _dbContext.AddTeam(team);
 
-        // Create an operating model
         var startDate = new LocalDate(2024, 1, 1);
         var createResult = team.SetOperatingModel(startDate, Methodology.Scrum, SizingMethod.StoryPoints, "UTC", 1, WorkingWeek.MondayToFriday, null, null, EventActor.System, _dateTimeProvider.Now);
         createResult.IsSuccess.Should().BeTrue();
@@ -115,7 +114,6 @@ public class DeleteTeamOperatingModelCommandHandlerTests : IDisposable
         var team = _teamFaker.Generate();
         _dbContext.AddTeam(team);
 
-        // Create first operating model
         var firstStartDate = new LocalDate(2023, 1, 1);
         var firstResult = team.SetOperatingModel(firstStartDate, Methodology.Scrum, SizingMethod.StoryPoints, "UTC", 1, WorkingWeek.MondayToFriday, null, null, EventActor.System, _dateTimeProvider.Now);
         firstResult.IsSuccess.Should().BeTrue();
@@ -123,7 +121,6 @@ public class DeleteTeamOperatingModelCommandHandlerTests : IDisposable
         var firstModelId = Guid.NewGuid();
         SetOperatingModelId(firstModel, firstModelId);
 
-        // Create second (current) operating model
         var secondStartDate = new LocalDate(2024, 1, 1);
         var secondResult = team.SetOperatingModel(secondStartDate, Methodology.Kanban, SizingMethod.Count, "UTC", 1, WorkingWeek.MondayToFriday, null, null, EventActor.System, _dateTimeProvider.Now);
         secondResult.IsSuccess.Should().BeTrue();
@@ -153,8 +150,7 @@ public class DeleteTeamOperatingModelCommandHandlerTests : IDisposable
     }
 
     /// <summary>
-    /// Helper method to set the Id on a TeamOperatingModel using reflection.
-    /// In production, the database generates IDs, but for unit tests we need to set them manually.
+    /// Sets a model's Id by reflection, standing in for the database that generates it.
     /// </summary>
     private static void SetOperatingModelId(TeamOperatingModel model, Guid id)
     {

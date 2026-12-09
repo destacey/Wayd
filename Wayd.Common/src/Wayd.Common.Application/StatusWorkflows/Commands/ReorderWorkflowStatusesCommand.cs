@@ -33,8 +33,7 @@ public sealed class ReorderWorkflowStatusesCommandHandler(
 
     public async Task<Result> Handle(ReorderWorkflowStatusesCommand request, CancellationToken cancellationToken)
     {
-        // Every status mutation runs through the aggregate, so its collection must be loaded: it
-        // enforces name and alias uniqueness across siblings that a lone status cannot see.
+        // The statuses must be loaded: the aggregate checks the request names every one of them.
         var workflow = await _dbContext.StatusWorkflows
             .Include(w => w.Statuses)
             .FirstOrDefaultAsync(w => w.Id == request.WorkflowId, cancellationToken);

@@ -74,7 +74,6 @@ const EditTeamMembershipForm = ({
       permission: 'Permissions.Teams.ManageTeamMemberships',
     })
 
-  // Initialize form values when membership data is available
   useEffect(() => {
     if (!membership) return
     form.setFieldsValue({
@@ -92,7 +91,7 @@ const EditTeamMembershipForm = ({
       okText="Save"
       confirmLoading={isSaving}
       onCancel={handleCancel}
-      keyboard={false} // disable esc key to close modal
+      keyboard={false}
       destroyOnHidden
     >
       <Form

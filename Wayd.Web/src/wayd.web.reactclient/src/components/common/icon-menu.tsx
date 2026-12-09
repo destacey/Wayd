@@ -55,7 +55,7 @@ const IconMenu: FC<IconMenuProps> = ({
   const handleOpenChange = (open: boolean) => {
     onOpenChange?.(open)
     if (open && selectedKeys?.length) {
-      // Use setTimeout to wait for the dropdown to render
+      // Deferred: the menu is not in the DOM until after this render.
       setTimeout(() => {
         const selectedElement = document.querySelector(
           `.ant-dropdown-menu-item-selected`,

@@ -18,9 +18,8 @@ export interface ConnectionSectionDefinition {
   key: string
   label: string
   /**
-   * Render the section body. `connection` is the typed connection DTO returned
-   * from the registry's narrowing helper, but at runtime the registry uses
-   * `ConnectionDetailsDto` to stay open to future connectors.
+   * Renders the section body. Receives the base `ConnectionDetailsDto`, so a
+   * connector narrows it to its own DTO.
    */
   render: (connection: ConnectionDetailsDto) => ReactNode
 }
@@ -41,11 +40,11 @@ export interface DetailEntry {
    */
   extraSections?: ConnectionSectionDefinition[]
   /**
-   * Optional component that emits connector-specific menu actions
-   * (sync toggle, etc.) by calling `setItems` once per render.
+   * Optional component that renders nothing and pushes connector-specific menu
+   * actions (sync toggle, etc.) up through `setItems` from an effect.
    *
-   * Modeled as a component (not a hook) so the page shell can mount it
-   * conditionally without violating the Rules of Hooks.
+   * A component, not a hook, so the page shell can mount it conditionally
+   * without violating the Rules of Hooks.
    */
   ExtraActions?: ComponentType<{
     ctx: ConnectionActionContext
@@ -94,9 +93,10 @@ const NAME_TO_TYPE: Record<string, ConnectorType> = {
 }
 
 /**
- * Resolve a registry entry from a connection DTO. The backend returns the
- * connector type as `{ id, name }` (SimpleNavigationDto); we map by name so
- * adding a new connector is a single line here plus its registry export.
+ * The registry entry for a connection, or undefined for a connector the client
+ * does not know. The API sends the connector as `{ id, name }`, so it is matched
+ * by name through `NAME_TO_TYPE`; a new connector needs an entry there and in
+ * `DETAIL_REGISTRY`.
  */
 export const getDetailEntry = (
   connection: ConnectionDetailsDto | undefined,

@@ -3,6 +3,7 @@ using Wayd.ProjectPortfolioManagement.Application.Projects.Dtos;
 
 namespace Wayd.Web.Api.Models.Ppm.Projects;
 
+/// <summary>Replaces a project's details, role assignments and strategic themes; the key, program and lifecycle are changed separately. Every field is overwritten: each role list replaces that role's current holders, and an omitted or empty list removes them all.</summary>
 public sealed record UpdateProjectRequest
 {
     /// <summary>

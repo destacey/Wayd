@@ -33,10 +33,9 @@ import { apiErrorMessage } from '@/src/utils'
 import { formatDuration } from '@/src/utils/duration'
 import styles from './sync-history-tab.module.css'
 
-// Work-sync per-workspace detail shape. The backend no longer exposes this as a typed DTO —
-// `SyncRunDetailsDto.detailsJson` is an opaque string and each connector parses it against
-// the schema it knows. This is the work-sync schema (matches `WorkspaceSyncDetail` written
-// by `WorkSyncRunner`).
+// One workspace's entry in a work sync's `SyncRunDetailsDto.detailsJson`, an opaque string each
+// connector parses against its own schema. Must match `WorkspaceSyncDetail` written by
+// `WorkSyncRunner`.
 interface WorkspaceSyncDetail {
   internalWorkspaceId: string
   workspaceName?: string | null
@@ -59,9 +58,8 @@ interface Props {
   connectionId: string
   category: SyncHistoryCategory
   /**
-   * Whether the connection is currently active. Inactive connections can't be synced —
-   * the Sync Now button is disabled and the backend rejects the request anyway. Passed
-   * in by the page shell so this tab doesn't need its own connection query.
+   * Whether the connection is active; an inactive one cannot be synced, so the sync buttons are
+   * disabled. Passed in by the page shell so this tab needs no connection query of its own.
    */
   isActive: boolean
 }
@@ -318,10 +316,8 @@ const workCountColumns: TableColumnsType<SyncRunListDto> = [
   },
 ]
 
-// People-sync metrics (employeesFetched, employeesUpserted) live in detailsJson, not on the
-// SyncRunListDto. Exposing them as row-level columns would require fetching each run's details
-// up front — N detail queries to populate one list. Leave the row narrow and let the expanded
-// row carry the real numbers.
+// People-sync metrics live in detailsJson, not on SyncRunListDto, so showing them as columns would
+// take one details query per row; the expanded row shows them instead.
 const peopleCountColumns: TableColumnsType<SyncRunListDto> = []
 
 export default function SyncHistoryTab({ connectionId, category, isActive }: Props) {
@@ -336,9 +332,8 @@ export default function SyncHistoryTab({ connectionId, category, isActive }: Pro
       : undefined
 
   const [rangeHours, setRangeHours] = useState<RangeHours>(24)
-  // The cutoff is computed when the user picks a range and stored as an ISO string
-  // so the RTK Query cache key stays serializable (Redux flags raw Date objects).
-  // Calling Date.now() in render would be impure; we only refresh it on change.
+  // Computed when a range is picked, not in render (Date.now() is impure there), and stored as an
+  // ISO string because Redux flags a Date in the cache key as unserializable.
   const [sinceIso, setSinceIso] = useState<string>(
     () => new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
   )
@@ -348,11 +343,9 @@ export default function SyncHistoryTab({ connectionId, category, isActive }: Pro
     setSinceIso(new Date(Date.now() - hours * 60 * 60 * 1000).toISOString())
   }
 
-  // After clicking Sync now, the Hangfire job may take a moment to start. We keep
-  // polling until either a Running row shows up (then the regular polling takes
-  // over) or the grace period expires. waitingForRun is cleared by a setTimeout
-  // scheduled inside the effect — never by a synchronous setState inside the
-  // effect body, which the lint rule (rightly) flags as a cascading-render smell.
+  // The triggered job may take a moment to start, so polling continues until a Running row shows
+  // up or the grace period expires. Clear waitingForRun only from the timeout: a synchronous
+  // setState in the effect body is a cascading render the lint rule rejects.
   const [waitingForRun, setWaitingForRun] = useState(false)
 
   useEffect(() => {
@@ -361,10 +354,8 @@ export default function SyncHistoryTab({ connectionId, category, isActive }: Pro
     return () => clearTimeout(handle)
   }, [waitingForRun])
 
-  // Initial fetch — no polling here; pollingInterval is wired in the second
-  // subscription below so it can react to data this call returns. RTK Query
-  // coalesces both calls into a single underlying subscription since they share
-  // the same cache key.
+  // No polling here: the second subscription below polls, so it can react to the data this one
+  // returns. Both share one cache entry.
   const {
     data: runs,
     isLoading,
@@ -446,7 +437,6 @@ export default function SyncHistoryTab({ connectionId, category, isActive }: Pro
     },
   ]
 
-  // Type column is meaningful for both categories now that PeopleSync exposes Full vs Differential.
   const typeColumn: TableColumnsType<SyncRunListDto> = [
     {
       title: 'Type',
@@ -490,8 +480,8 @@ export default function SyncHistoryTab({ connectionId, category, isActive }: Pro
     rowExpandable: () => true,
   }
 
-  // Both categories now expose Diff vs Full. Differential silently degrades to Full inside the
-  // runner when there's no prior successful run, so it's safe to show even on a fresh connection.
+  // Differential runs as Full when there is no prior successful run, so offering it is safe even on
+  // a fresh connection.
   const syncButtons = (
     <Space>
       <Button

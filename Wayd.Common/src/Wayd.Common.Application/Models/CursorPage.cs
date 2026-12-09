@@ -14,7 +14,10 @@ public sealed record CursorPage<T>
     /// <summary>The items on this page, in the list's order.</summary>
     public required List<T> Items { get; init; }
 
-    /// <summary>Pass this back as the next request's cursor, or null when this page is the last. Opaque: its format is not part of the contract.</summary>
+    /// <summary>
+    /// Pass this back as the next request's cursor, or null when this page is the last. Opaque: its format is not
+    /// part of the contract.
+    /// </summary>
     public string? NextCursor { get; init; }
 
     /// <summary>A page with nothing on it and nothing after it.</summary>

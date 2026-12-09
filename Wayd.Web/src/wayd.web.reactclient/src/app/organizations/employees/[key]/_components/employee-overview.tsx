@@ -25,8 +25,7 @@ const CYCLE_TIME_DAYS = 90
 export interface EmployeeOverviewProps {
   employee: EmployeeDetailsDto
   /**
-   * Navigates to a section by id. Supplied by the page so section ids stay
-   * defined in one place rather than being restated here.
+   * Navigates to a section by id, so section ids stay defined on the page.
    */
   onNavigateToSection: (sectionId: string) => void
 }
@@ -65,8 +64,7 @@ const SectionCard = ({
  * What this person is working on, at a glance.
  *
  * Counts come from the same queries the sections use, so the numbers cannot
- * disagree with the lists they summarise. Cheaper aggregate endpoints would
- * be worth having if this page grows, but correctness first.
+ * disagree with the lists they summarise.
  */
 const EmployeeOverview = ({
   employee,
@@ -93,8 +91,8 @@ const EmployeeOverview = ({
       { skip: !employee.id },
     )
 
-  // Ninety days, matching the cycle time report's own default window, so the
-  // headline figure here agrees with the report the rail links to.
+  // The same window as the cycle time report, so the headline figure here
+  // agrees with the report the rail links to.
   const doneFrom = useMemo(() => {
     const from = new Date()
     from.setUTCDate(from.getUTCDate() - CYCLE_TIME_DAYS)

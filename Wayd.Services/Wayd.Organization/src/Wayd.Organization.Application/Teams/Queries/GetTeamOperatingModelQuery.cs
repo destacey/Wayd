@@ -3,8 +3,7 @@
 namespace Wayd.Organization.Application.Teams.Queries;
 
 /// <summary>
-/// Gets a specific operating model for a team. 
-/// Returns null if no operating model is defined for the team.
+/// Gets one of a team's operating models, or null when the team has no model with that id.
 /// </summary>
 public sealed record GetTeamOperatingModelQuery(Guid TeamId, Guid TeamOperatingModelId)
     : IQuery<TeamOperatingModelDetailsDto?>;

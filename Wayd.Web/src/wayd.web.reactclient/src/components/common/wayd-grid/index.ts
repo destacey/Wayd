@@ -77,8 +77,8 @@ export type { CsvColumnOptions } from '../wayd-grid-core/csv-column'
 export { default as TagListCell } from '../wayd-grid-core/tag-list-cell'
 export type { TagListCellProps } from '../wayd-grid-core/tag-list-cell'
 
-// Column types (declarative via meta.columnType) + helpers — moved to the
-// shared grid core; re-exported so consumers keep a single import surface
+// Column types (declarative via meta.columnType) + helpers, re-exported from
+// the shared grid core so consumers keep a single import surface
 export {
   applyColumnType,
   formatDateOnly,
@@ -133,7 +133,8 @@ export {
   clearAllGridColumnState,
 } from '../wayd-grid-core/use-grid-persistence'
 
-// Components (toolbar reconciled into the shared grid core; aliases kept)
+// Components (the toolbar lives in the shared grid core; re-exported under
+// its WaydGrid* names)
 export { default as WaydGridToolbar } from '../wayd-grid-core/grid-toolbar'
 export type { GridToolbarProps as WaydGridToolbarProps } from '../wayd-grid-core/grid-toolbar'
 export { default as WaydGrid } from './wayd-grid'

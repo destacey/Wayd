@@ -61,7 +61,7 @@ Projects move forward through these transitions, and can also be moved **backwar
 
 ## Reverting a Project Status
 
-Projects get closed early, cancelled work gets refunded, and approvals sometimes turn out to be premature. **Revert Status** moves a project back to an earlier point in its lifecycle instead of leaving it stuck in a state that no longer reflects reality.
+**Revert Status** moves a project back to an earlier status — for a project closed early, a cancellation reversed, or a premature approval.
 
 Choose **Revert Status** from the Actions menu, pick the status to return to, and give a reason. Where a project can go back to depends on where it is now, subject to the requirements below:
 
@@ -73,14 +73,14 @@ Choose **Revert Status** from the Actions menu, pick the status to return to, an
 | Approved | Proposed |
 | Proposed | — already at the start of its lifecycle |
 
-**A status has the same entry requirements however it is reached.** Reverting is not a way around the gates that apply going forward, so the same prerequisites hold:
+**A status has the same entry requirements however it is reached:**
 
 - Returning to **Approved** requires a [lifecycle](#project-lifecycles) to be assigned.
 - Returning to **Active** requires a start and end date.
 
-This matters most for cancelled projects. A project can be cancelled straight from Proposed, before it ever had a lifecycle or dates — such a project can only be reverted to **Proposed** until those are filled in. The dropdown only ever offers statuses the project actually qualifies for, so if a target you expect is missing, check the warnings at the top of the project page for what it still needs.
+A project canceled straight from Proposed, with no lifecycle or dates, can only be reverted to **Proposed** until those are filled in. The dropdown offers only statuses the project qualifies for; if a target you expect is missing, the warnings on the project's Overview say what it still needs.
 
-**A reason is required.** Forward transitions do not ask for one, because the move explains itself. Reverting undoes a decision that had already been taken and that other people may have acted on, so the explanation is kept in the project's [status history](#project-status-history) alongside who did it and when.
+**A reason is required.** It is kept in the project's [status history](#project-status-history) with who reverted it and when.
 
 A few more rules apply:
 
@@ -105,10 +105,7 @@ The history is append-only. Reverting a project adds a new entry showing the mov
 
 Viewing history needs only view access to the project — you do not need to lead it.
 
-Two things worth knowing about older projects:
-
-- History for projects that predate this feature was reconstructed from the audit trail. It is accurate as to what changed and when, but a change made by someone whose account is no longer linked to an employee shows as **Unknown**.
-- A project with no recorded status changes at all gets a single entry marking its current status, stamped at its creation date.
+On older projects, whose history was rebuilt from the audit trail, a change made by someone whose account is no longer linked to an employee shows **Unknown** as who made it, and a project with no recorded change has a single entry for its current status, dated at its creation.
 
 ## Project Detail Page
 
@@ -126,13 +123,13 @@ Warning alerts appear on Overview when requirements are missing:
 - *"Project Dates are required before activating"*
 - *"A Project Lifecycle is required before approving"*
 
-**Discussion** — The project's conversation: threads with subjects, read and posted by everyone who can see the project. See [Discussion](#discussion).
-
 **Definition** — Description, Business Case, and Expected Benefits, as expandable Markdown sections, edited in the [document editor](../formatting-text.mdx). Fields that have not been filled in read *Not provided* rather than being hidden, so a gap is visible on a project awaiting approval.
 
 **Deliverables** — what the project has committed to produce. See [Project Deliverables](#project-deliverables).
 
 **Scorecard** — with the `kpis` feature flag on, the project's [KPIs](../organizations/scorecards.mdx): what it is aiming for — adoption, savings, budget variance — where it started, and its measurements since. The project's leaders and those of its program and portfolio change them, and can keep measuring after the project closes. See [Who can change a project's, program's or portfolio's KPIs](../organizations/scorecards.mdx#who-can-change-a-projects-programs-or-portfolios-kpis).
+
+**Discussion** — The project's conversation: threads with subjects, read and posted by everyone who can see the project. See [Discussion](#discussion).
 
 **Team** — Grid of the people working on the project: everyone who holds a [project role](#project-roles), plus anyone assigned to an open task. Columns are Person, Roles, Assigned Stages, and Active Tasks — the Not Started and In Progress tasks assigned to that person, counting only tasks with no children.
 
@@ -203,7 +200,7 @@ Both require the `Permissions.Projects.ManageProjectWorkItems` permission. Unlik
 
 ## Discussion
 
-A project's **Discussion** section holds its conversation, so the vendor contract, the scope cut and the risk being talked about each stay with the project instead of in email and chat, and the reasoning stays next to the record it changed. Everyone who can see the project reads it, and anyone whose account is linked to an employee can post in it, whatever the project's status. A project has no internal notes: every message is read by everyone who can see the project.
+A project's **Discussion** section holds its conversation, next to the record it is about. Everyone who can see the project reads it, and anyone whose account is linked to an employee can post in it, whatever the project's status. A project has no internal notes: every message is read by everyone who can see the project.
 
 The composer is one box with a **Subject** and a **Message**. Enter starts a new line; **Ctrl+Enter** (**⌘+Enter** on a Mac) posts, in the composer, a thread's reply box and the edit box alike.
 
@@ -296,9 +293,7 @@ From the project detail page, select **Health Report** in the section rail, unde
 
 The Health Report includes:
 - **Health Status History Chart** — Timeline distribution of health checks by status
-- **Health Checks Grid** — Status, Note, Reported By, Reported On, Expiration
-
-Use this view to review trends and reporting history for the project.
+- **Health Checks Grid** — Health, Note, Reported By, Reported On, Expiration
 
 ### Where Health Appears
 
@@ -455,7 +450,7 @@ Each stage has:
 
 ### Task Properties
 
-- **Key** — Auto-generated as `\{ProjectKey\}-\{Number\}` (e.g., `APOLLO-42`)
+- **Key** — Auto-generated as `{ProjectKey}-{Number}` (e.g., `APOLLO-42`)
 - **Name** and optional **Description**
 - **Type** — Task or Milestone
 - **Status** — Not Started, In Progress, Completed, or Canceled

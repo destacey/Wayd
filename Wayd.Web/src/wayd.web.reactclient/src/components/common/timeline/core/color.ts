@@ -1,6 +1,4 @@
-// timeline/core/color.ts
-// Tiny contrast helper: choose readable text color for a given bar background.
-// Pure, no deps. Matches the luminance approach the legacy timeline used.
+// Contrast helper: choose readable text color for a given bar background. Pure.
 
 /** Relative luminance (0..1) of a #rrggbb / #rgb hex color; 1 for unknown. */
 export function luminance(hex: string): number {

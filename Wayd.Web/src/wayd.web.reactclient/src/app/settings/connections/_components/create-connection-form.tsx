@@ -243,9 +243,8 @@ const CreateConnectionForm = ({
       confirmLoading={isSaving}
       keyboard={false}
       destroyOnHidden={true}
-      // Viewport-bounded width: 95vw on mobile, capped at the form-specific max on desktop. The
-      // selector step is narrower (600) since it only renders connector tiles; the config step
-      // expands to 800 to fit the exclusion picker comfortably.
+      // The selector step shows only connector tiles; the config step is wider to fit the
+      // exclusion picker.
       width="95vw"
       style={{ maxWidth: selectedConnector === null ? 600 : 800 }}
       footer={

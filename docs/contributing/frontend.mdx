@@ -21,7 +21,8 @@ wayd.web.reactclient/
       hoc/            # Higher-order components (feature flags)
     config/theme/     # Theme presets and the theme registry
     hooks/            # Custom React hooks
-    lib/              # Docs viewer plugins (remark/rehype)
+    lib/              # Content-Security-Policy builder, docs viewer remark plugins
+    proxy.ts          # Per-request security headers (CSP nonce, X-Frame-Options)
     services/         # API client and services
       api/            # Orval-generated client: one file per tag, models in wayd.schemas.ts
       api-fetch.ts    # The pipeline every generated call goes through
@@ -47,7 +48,7 @@ wayd.web.reactclient/
 
 `NEXT_PUBLIC_API_BASE_URL` is the API's address. Aspire sets it; for `npm run dev` on its own, put it in a gitignored `.env.local` (`NEXT_PUBLIC_API_BASE_URL='http://localhost:5150'`). It is inlined at build time, so a change needs `.next` cleared — `npm run dev` does that. The Docker image is built with the placeholder `APP_NEXT_PUBLIC_API_BASE_URL`, which `entrypoint.sh` replaces with the container's `NEXT_PUBLIC_API_BASE_URL` at start and refuses to start without.
 
-`next.config.mjs` turns on the React Compiler (`reactCompiler: true`) — see the client's [AGENTS.md](https://github.com/destacey/Wayd/blob/main/Wayd.Web/src/wayd.web.reactclient/AGENTS.md#react-compiler-and-tanstack-table) before adding `useMemo` or `useCallback`. It also holds the permanent redirects for moved routes, the temporary `/.well-known/change-password` redirect password managers follow to the account page, and the frame-blocking headers on `/oauth/consent`.
+`next.config.mjs` turns on the React Compiler (`reactCompiler: true`) — see the client's [AGENTS.md](https://github.com/destacey/Wayd/blob/main/Wayd.Web/src/wayd.web.reactclient/AGENTS.md#react-compiler-and-tanstack-table) before adding `useMemo` or `useCallback`. It also holds the permanent redirects for moved routes, the temporary `/.well-known/change-password` redirect password managers follow to the account page, and the headers every response carries (`nosniff`, `Referrer-Policy`, `Permissions-Policy`). The headers that vary by page — the Content-Security-Policy and `X-Frame-Options`, which block framing of `/oauth/consent` — are set per request by `src/proxy.ts`.
 
 ## API Calls
 
@@ -323,7 +324,7 @@ Three rules that apply to every page:
 
 ### Testing
 
-Use the browser device toolbar (`Ctrl/Cmd+Shift+M`). In development a **breakpoint chip** in the bottom-right corner shows the active Ant Design breakpoint — `BreakpointIndicator`, mounted from the root layout behind a `NODE_ENV` check.
+Use the browser device toolbar (`Ctrl/Cmd+Shift+M`). In development a **breakpoint chip** in the bottom-right corner shows the active Ant Design breakpoint — `BreakpointIndicator`, mounted by `AppShell` outside production builds.
 
 Test at **1440 / 1100 / 834 / 390**, and at the boundaries either side of any rule you rely on — bugs live at 575/576 and 767/768, not at 390.
 
@@ -370,11 +371,9 @@ A filter bar is the row of small toggle buttons above a list — statuses, roles
 hold across every one of them:
 
 **Unselected buttons are dashed.** Selected ones keep a solid border. The dash is the primary
-selection cue, and it is deliberately not a color: the PPM statuses roll up to four lifecycle
-categories, and the not-started grey is close enough to an unselected button that colour alone
-cannot separate them — measured in the browser, a selected grey chip differed from an unselected one
-by a 10/255 background step. A dash also survives for a colourblind reader, who would otherwise have
-only that step to go on.
+selection cue, and it is deliberately not a color: the not-started grey of the lifecycle categories
+is too close to an unselected button for colour alone to separate them, and a dash also works for a
+colourblind reader.
 
 **Colour means identity, never state.** Where a button has a status colour, it wears the same
 background, border and text its tag uses in the Status column (`getLifecycleCategoryStatusSurface`),
@@ -405,8 +404,9 @@ Key the dash on **selection**, not on whether a colour was found — a filter wi
 otherwise render its selected button dashed, marking the active one as off.
 
 `PpmFilterBar` (`src/app/ppm/_components/ppm-filter-bar.tsx`) is the shared implementation behind the
-projects, programs, strategic initiatives, roadmaps and strategic themes bars; the My Projects
-dashboard and story-map persona bars have their own markup and follow the same rules.
+projects, programs, strategic initiatives, roadmaps and strategic themes bars; the Projects
+dashboard's scope bar, the story-map persona bar and the incidents bar have their own markup and
+follow the same rules.
 
 ## Data Grids
 

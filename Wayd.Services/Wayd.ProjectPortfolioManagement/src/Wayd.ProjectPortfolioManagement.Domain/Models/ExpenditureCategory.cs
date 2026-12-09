@@ -59,7 +59,6 @@ public sealed class ExpenditureCategory : BaseAuditableEntity<int>
     /// <summary>
     /// Indicates whether the expenditure category can be deleted.
     /// </summary>
-    /// <returns></returns>
     public bool CanBeDeleted() => State is ExpenditureCategoryState.Proposed;
 
     /// <summary>

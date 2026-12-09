@@ -197,7 +197,7 @@ const PortfolioDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     portfolioData?.canManagePortfolio,
   )
 
-  // Ranking is restricted to the same set (per the PPM docs — drag-to-rank is Owners/Managers only).
+  // Ranking takes the same leadership: drag-to-rank is for Owners and Managers only.
   const canManageRanking = canManagePortfolio
 
   // The overview counts all three collections, so they load with the record

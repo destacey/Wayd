@@ -1,5 +1,4 @@
-// timeline/core/virtualization.ts
-// Visible-row windowing (NFR-3, REQUIRED). Pure function: given rows laid out
+// Visible-row windowing. Pure function: given rows laid out
 // with top/height, a scroll offset, and a viewport height, return the index
 // range of rows that intersect the viewport (plus overscan). Variant-agnostic —
 // runs below the layout strategy, on already-resolved rows.

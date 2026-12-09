@@ -2,6 +2,7 @@
 
 namespace Wayd.Planning.Application.PlanningIntervals.Dtos;
 
+/// <summary>An iteration of a planning interval in a list of the planning interval's iterations.</summary>
 public sealed record PlanningIntervalIterationListDto : IMapFrom<PlanningIntervalIteration>
 {
     /// <summary>

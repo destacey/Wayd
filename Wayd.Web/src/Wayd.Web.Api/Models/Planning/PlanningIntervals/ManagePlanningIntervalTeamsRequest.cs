@@ -2,6 +2,9 @@
 
 namespace Wayd.Web.Api.Models.Planning.PlanningIntervals;
 
+/// <summary>
+/// The complete roster of teams taking part in a planning interval; it replaces the current roster.
+/// </summary>
 public sealed record ManagePlanningIntervalTeamsRequest
 {
     /// <summary>

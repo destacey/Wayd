@@ -11,8 +11,6 @@ namespace Wayd.Organization.Domain.Models;
 /// <summary>
 /// A team of teams is a collection of teams and/or other team of teams that aims to help deliver products collaboratively in the same complex environment.
 /// </summary>
-/// <seealso cref="Wayd.Organization.Domain.Models.BaseTeam" />
-/// <seealso cref=""/>
 public sealed class TeamOfTeams : BaseTeam, IActivatable<TeamActivatableArgs, TeamDeactivatableArgs>
 {
     private readonly List<TeamMembership> _childMemberships = [];
@@ -31,14 +29,11 @@ public sealed class TeamOfTeams : BaseTeam, IActivatable<TeamActivatableArgs, Te
 
     public IReadOnlyCollection<TeamMembership> ChildMemberships => _childMemberships.AsReadOnly();
 
-    /// <summary>Gets the operating models for this team of teams.</summary>
+    /// <summary>The team of teams' operating models, one per period; the current one has no end date.</summary>
     public IReadOnlyCollection<TeamOfTeamsOperatingModel> OperatingModels => _operatingModels.AsReadOnly();
 
-    /// <summary>
-    /// The process for activating a team of teams.
-    /// </summary>
+    /// <summary>Reactivates the team of teams and clears its inactive date. Does nothing to an active one.</summary>
     /// <param name="args">The actor making the change and the timestamp of it.</param>
-    /// <returns>Result that indicates success or a list of errors</returns>
     public Result Activate(TeamActivatableArgs args)
     {
         if (!IsActive)
@@ -53,10 +48,9 @@ public sealed class TeamOfTeams : BaseTeam, IActivatable<TeamActivatableArgs, Te
     }
 
     /// <summary>
-    /// The process for deactivating a team of teams.
+    /// Deactivates the team of teams as of <c>args.AsOfDate</c>. Fails when it is already inactive, the date is not
+    /// after its active date, or its latest parent or child membership is open-ended or ends after that date.
     /// </summary>
-    /// <param name="args"></param>
-    /// <returns>Result that indicates success or a list of errors</returns>
     public Result Deactivate(TeamDeactivatableArgs args)
     {
         if (!IsActive)
@@ -71,7 +65,6 @@ public sealed class TeamOfTeams : BaseTeam, IActivatable<TeamActivatableArgs, Te
 
         if (ParentMemberships.Count != 0)
         {
-            // get the latest membership
             var latestMembership = ParentMemberships.OrderByDescending(x => x.DateRange.Start).First();
             if (latestMembership.DateRange.End == null || args.AsOfDate < latestMembership.DateRange.End.Value)
             {
@@ -81,7 +74,6 @@ public sealed class TeamOfTeams : BaseTeam, IActivatable<TeamActivatableArgs, Te
 
         if (ChildMemberships.Count != 0)
         {
-            // get the latest membership
             var latestMembership = ChildMemberships.OrderByDescending(x => x.DateRange.Start).First();
             if (latestMembership.DateRange.End == null || args.AsOfDate < latestMembership.DateRange.End.Value)
             {
@@ -99,13 +91,8 @@ public sealed class TeamOfTeams : BaseTeam, IActivatable<TeamActivatableArgs, Te
         return Result.Success();
     }
 
-    /// <summary>Updates the team of teams' code, name and description.</summary>
-    /// <param name="name">The name.</param>
-    /// <param name="code">The code.</param>
-    /// <param name="description">The description.</param>
+    /// <summary>Updates the team of teams' code, name and description. Raises nothing when none of them changes.</summary>
     /// <param name="actor">Who is making the change, for the domain event this raises.</param>
-    /// <param name="timestamp">The timestamp.</param>
-    /// <returns></returns>
     public Result UpdateDetails(string name, TeamCode code, string? description, EventActor actor, Instant timestamp)
     {
         var before = new TeamDetails(Code, Name, Description);
@@ -259,15 +246,10 @@ public sealed class TeamOfTeams : BaseTeam, IActivatable<TeamActivatableArgs, Te
         return false;
     }
 
-    /// <summary>Creates the specified team of teams.</summary>
-    /// <param name="name">The name.</param>
-    /// <param name="code">The code.</param>
-    /// <param name="description">The description.</param>
-    /// <param name="activeDate">The active date.</param>
+    /// <summary>Creates an active team of teams with an initial operating model starting on <paramref name="activeDate"/>.</summary>
     /// <param name="timeZone">The IANA id of the initial operating model's time zone.</param>
     /// <param name="actor">Who is making the change, for the domain event this raises.</param>
     /// <param name="timestamp">The timestamp.</param>
-    /// <returns></returns>
     public static TeamOfTeams Create(string name, TeamCode code, string? description, LocalDate activeDate, string timeZone, EventActor actor, Instant timestamp)
     {
         var team = new TeamOfTeams(name, code, description, activeDate);

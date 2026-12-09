@@ -1,6 +1,6 @@
 'use client'
 
-// timeline/render/group-column.tsx — the left label column. Renders one cell
+// The left label column. Renders one cell
 // per resolved row, aligned to the row's top/height, indented by depth. Scrolls
 // vertically in sync with the chart body (the parent keeps them aligned).
 //
@@ -20,7 +20,7 @@ export interface GroupColumnProps {
   /** Lookup for a row's group, by groupId. */
   groupsById: Map<string, TimelineGroup>
   groupRenderer?: FC<GroupRenderProps>
-  /** Reports measured label heights (incl. cell padding) keyed by groupId. */
+  /** Reports measured label heights (incl. cell padding) keyed by rowKey, else groupId. */
   onMeasure?: (heights: Map<string, number>) => void
   /** Current lane height — used to scale the label font in compact mode. */
   laneHeight?: number
@@ -44,7 +44,7 @@ export const GroupColumn: FC<GroupColumnProps> = ({
   const containerRef = useRef<HTMLDivElement>(null)
 
   // Measure each label's natural height after layout (and on column resize) and
-  // report the per-group cell height so the parent can grow rows to fit.
+  // report the per-row cell height so the parent can grow rows to fit.
   useEffect(() => {
     const el = containerRef.current
     if (!el || !onMeasure) return

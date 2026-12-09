@@ -2,6 +2,10 @@
 
 namespace Wayd.AppIntegration.Application.Connections.Dtos.AzureDevOps;
 
+/// <summary>
+/// An Azure DevOps connection's settings and the work processes and projects discovered in its organization;
+/// the <c>configuration</c> of an Azure DevOps connection's details.
+/// </summary>
 public sealed record AzureDevOpsConnectionConfigurationDto : IMapFrom<AzureDevOpsBoardsConnectionConfiguration>
 {
     /// <summary>The Azure DevOps organization name.</summary>

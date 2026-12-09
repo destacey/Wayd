@@ -64,10 +64,10 @@ public sealed class ProgramImportDefinition(
     public override ImportAtomicity Atomicity => ImportAtomicity.PerGroup;
     public override string? GroupNoun => "program";
 
-    // Saving chunk by chunk makes a larger file possible, but a run at that size is not yet proven end to
-    // end, so the cap stays where the all-or-nothing version had it. The preflight bound follows it, and
-    // would have to anyway: a preflight is one transaction rolled back at the end, so it cannot release
-    // its locks chunk by chunk the way a real run does — there, the file size is the lock time.
+    // Saving chunk by chunk would allow a larger file, but a run at that size is not proven end to end, so
+    // the cap stays at this size. The preflight bound must follow it regardless: a preflight is one
+    // transaction rolled back at the end, so it cannot release its locks chunk by chunk the way a real run
+    // does — there, the file size is the lock time.
     public override int MaxRows => 10_000;
 
     // The name, trimmed the one way the duplicate check trims it. Not case-folded: two rows naming the same

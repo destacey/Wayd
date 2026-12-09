@@ -1,9 +1,8 @@
 'use client'
 
-// timeline/render/chart-canvas.tsx — the variant-agnostic chart body.
-// Consumes ResolvedRow[] (from any layout strategy) + a TimeScale and draws
-// backgrounds, rows, and item bars. Variant never reaches here. Owns the drag
-// interaction (move/resize via useBarDrag; progress via a pointer handler),
+// The variant-agnostic chart body. Consumes ResolvedRow[] (from any layout
+// strategy) + a TimeScale and draws backgrounds, rows, and item bars. Owns the
+// drag interaction (move/resize via useBarDrag; progress via a pointer handler),
 // applying the live draft to the dragged bar and committing on release.
 
 import {
@@ -59,7 +58,8 @@ export interface ChartCanvasProps {
   totalHeight: number
   scale: TimeScale
   geometry: GeometryConfig
-  /** Chart-wide background regions (span full height). */
+  /** Background regions (timeboxes): full height, or behind their row when
+   *  `groupId` matches one. */
   chartBackgrounds?: TimelineItem[]
   selectedId?: string
   editable?: boolean
@@ -106,28 +106,26 @@ export const ChartCanvas: FC<ChartCanvasProps> = ({
   showGridlines = true,
   showWeekends = false,
 }) => {
-  // Use the lower-tier axis segments as gridline positions so lines align with
-  // every visible axis tick (month when zoomed out, week/day when zoomed in).
+  // Gridlines sit on the lower-tier axis ticks (month when zoomed out, week/day
+  // when zoomed in).
   const tickLines = scale.tiers().lower.map((s) => s.startMs)
   const weekendBoxes = showWeekends ? scale.weekends() : []
-  // `Date.now()` is impure; read it once on mount (a current-time line that's
-  // accurate to mount time is fine — re-render with a fresh `nowMs` prop to move
-  // it). Lazy initializer keeps render pure.
+  // `Date.now()` is impure, so read it once on mount; pass `nowMs` to move the
+  // line.
   const [mountNow] = useState(() => Date.now())
   const now = nowMs ?? mountNow
   const nowVisible =
     showCurrentTime && now >= scale.domain[0] && now <= scale.domain[1]
 
-  // Map groupId -> row, so row-scoped backgrounds can find their row geometry.
-  // Use the full row set (not just the visible slice) so a timebox whose owning
-  // row is scrolled out of view still resolves to correct geometry.
+  // Use the full row set, not the visible slice, so a row-scoped timebox whose
+  // owning row is scrolled out of view still resolves its geometry.
   const rowsForLookup = allRows ?? rows
   const rowsByGroupId = new Map(
     rowsForLookup.filter((r) => r.groupId).map((r) => [r.groupId as string, r]),
   )
 
-  // Move / resize drag (date change). Bounds are the EDITABLE window (dragMin/Max),
-  // not the rendered domain — the domain may be wider to fit out-of-window items.
+  // Move / resize drag (date change), clamped to dragMin/dragMax, else the
+  // rendered domain.
   const { active, start: startDragRaw } = useBarDrag({
     pxPerMs: scale.pxPerMs,
     min: dragMin ?? scale.domain[0],
@@ -135,9 +133,8 @@ export const ChartCanvas: FC<ChartCanvasProps> = ({
     snap: true,
     onCommit: (change) => onItemDateChange?.(change),
   })
-  // On a MOVE drag, capture where on the bar the user grabbed so the live date
-  // label can follow the cursor rather than centering on the whole bar. State
-  // (set once at drag start) so the label can read it during render.
+  // On a move drag, capture where on the bar the user grabbed so the live date
+  // label follows the cursor. State, so the label can read it during render.
   const [moveGrabOffset, setMoveGrabOffset] = useState(0)
   const startDrag = useCallback(
     (e: ReactPointerEvent, item: TimelineItem, mode: DragMode) => {
@@ -147,9 +144,8 @@ export const ChartCanvas: FC<ChartCanvasProps> = ({
     [startDragRaw],
   )
 
-  // Progress drag — lighter weight, tracked on the canvas element. The pointer
-  // listeners are stored on the session ref so they can reference each other
-  // for teardown without a declaration cycle.
+  // Progress drag, tracked on window. The listeners live on the session ref so
+  // each can remove both without a declaration cycle.
   const canvasRef = useRef<HTMLDivElement>(null)
   const tooltipRef = useRef<HTMLDivElement>(null)
   const tooltipTimerRef = useRef<number | null>(null)
@@ -340,7 +336,7 @@ export const ChartCanvas: FC<ChartCanvasProps> = ({
           />
         ))}
 
-      {/* Row stripes — alternation keyed off the ABSOLUTE row index so it stays
+      {/* Row stripes — alternation keyed off the absolute row index so it stays
           stable as rows scroll in/out of the virtualized window. */}
       {rows.map((row, i) => {
         const rowIndex = rowIndexOffset + i
@@ -353,10 +349,9 @@ export const ChartCanvas: FC<ChartCanvasProps> = ({
         )
       })}
 
-      {/* Backgrounds (timeboxes): drawn AFTER row stripes so they're visible,
-          BEFORE bars so items sit on top. A row-scoped background (groupId
-          matching a row) sits behind that row; a root/ungrouped one spans the
-          full chart height. Labeled like the legacy timeline. */}
+      {/* Backgrounds (timeboxes): after row stripes so they're visible, before
+          bars so items sit on top. A row-scoped background (groupId matching a
+          row) sits behind that row; an ungrouped one spans the full height. */}
       {chartBackgrounds?.map((bg) => {
         const row = bg.groupId ? rowsByGroupId.get(bg.groupId) : undefined
         const box = backgroundBox(bg, row ?? null, scale, totalHeight)
@@ -402,8 +397,7 @@ export const ChartCanvas: FC<ChartCanvasProps> = ({
             Math.min(viewportLeft - box.left, box.width),
           )
 
-          // Live date indicator while THIS bar is being dragged/resized, so the
-          // user sees where the endpoint(s) land (matches the Gantt).
+          // Live date indicator while this bar is dragged or resized.
           let dragLabelNode: ReactNode = null
           if (active?.id === item.id) {
             const { text, anchor } = dragLabel(

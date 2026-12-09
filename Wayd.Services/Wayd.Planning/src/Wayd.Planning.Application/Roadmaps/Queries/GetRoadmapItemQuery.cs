@@ -40,6 +40,7 @@ public sealed class GetRoadmapItemQueryHandler(IPlanningDbContext planningDbCont
             return null;
         }
 
+        // Adapted per concrete type: adapting to RoadmapItemDetailsDto maps only the BaseRoadmapItem properties.
         return item switch
         {
             RoadmapActivity activity => activity.Adapt<RoadmapActivityDetailsDto>(),
@@ -47,7 +48,5 @@ public sealed class GetRoadmapItemQueryHandler(IPlanningDbContext planningDbCont
             RoadmapTimebox timebox => timebox.Adapt<RoadmapTimeboxDetailsDto>(),
             _ => item.Adapt<RoadmapItemDetailsDto>(),
         };
-
-        //return item.Adapt<RoadmapItemDetailsDto>();  // TODO: this is not working, it's always returning only the BaseRoadmapItem properties
     }
 }

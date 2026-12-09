@@ -908,7 +908,7 @@ public class ProgramTests
     {
         // Arrange
         var program = _programFaker.Generate();
-        var themes = _themeFaker.Generate(3); // Generate 3 unique themes
+        var themes = _themeFaker.Generate(3);
 
         // Act
         var result = program.UpdateStrategicThemes(AnAuthorizedActor(), NoProgramAncestry(), themes.Select(t => t.Id).ToHashSet(), _dateTimeProvider.Now);
@@ -927,7 +927,7 @@ public class ProgramTests
         var initialThemes = _themeFaker.Generate(2);
         program.UpdateStrategicThemes(AnAuthorizedActor(), NoProgramAncestry(), initialThemes.Select(t => t.Id).ToHashSet(), _dateTimeProvider.Now);
 
-        var newThemes = _themeFaker.Generate(3); // Replace with different themes
+        var newThemes = _themeFaker.Generate(3);
 
         // Act
         var result = program.UpdateStrategicThemes(AnAuthorizedActor(), NoProgramAncestry(), newThemes.Select(t => t.Id).ToHashSet(), _dateTimeProvider.Now);

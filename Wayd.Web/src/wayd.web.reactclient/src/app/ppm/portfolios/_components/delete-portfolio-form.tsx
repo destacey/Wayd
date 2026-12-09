@@ -29,7 +29,7 @@ const DeletePortfolioForm = ({
       })
       if (response.error) throw response.error
 
-      // TODO: not working because the parent page is gone
+      // TODO: this toast never shows, because the page that hosts it is gone
       messageApi.success('Successfully deleted Portfolio.')
       return true
     },
@@ -49,7 +49,7 @@ const DeletePortfolioForm = ({
       okType="danger"
       confirmLoading={isSaving}
       onCancel={handleCancel}
-      keyboard={false} // disable esc key to close modal
+      keyboard={false}
       destroyOnHidden
     >
       {portfolio?.key} - {portfolio?.name}

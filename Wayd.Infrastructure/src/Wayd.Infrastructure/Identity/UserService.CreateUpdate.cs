@@ -49,20 +49,14 @@ internal partial class UserService
             throw new InternalServerException("Invalid tenantId");
         }
 
-        // The signed-in-token identifier we trust for matching a staged migration.
-        // Null means no migration rebind will be attempted. See ResolveEntraMigrationIdentifier
-        // for why this isn't a single claim lookup.
-        //
-        // An explicitly unverified address is suppressed here rather than at the point
-        // of use: both staged-migration rebinds match on this value, and both run
-        // *before* the email_verified deny in CreateOrUpdateFromPrincipalAsync, so
-        // leaving it set would let an unverified token adopt a staged migration without
-        // ever reaching that deny.
+        // The identifier a staged migration is matched on; null means no rebind is attempted. Suppress an explicitly
+        // unverified address here, not at the point of use: both staged-migration rebinds match on this value and run
+        // before the email_verified deny in CreateOrUpdateFromPrincipalAsync, so an unverified token would otherwise
+        // adopt a staged migration without reaching that deny.
         string? upn = IsEmailExplicitlyUnverified(principal) ? null : ResolveEntraMigrationIdentifier(principal);
 
-        // Diagnostic for the tenant-migration failure: trace the resolved key inputs
-        // and which identifier claims are present before identity resolution runs.
-        // Guard the level check so the claims enumeration/Join only runs when enabled.
+        // Traces the key inputs and which identifier claims are present, to diagnose a migration that does not rebind.
+        // The level check keeps the claims enumeration off when Information is disabled.
         if (_logger.IsEnabled(LogLevel.Information))
         {
             _logger.LogInformation(
@@ -76,11 +70,9 @@ internal partial class UserService
                     .Distinct()));
         }
 
-        // The Entra provider's UserIdentity.Provider key is the well-known constant,
-        // which is also its OidcProvider.Name. Load its registration policy so the
-        // create path can honor the admin's auto-registration / employee-record /
-        // default-role settings. First-user bootstrap ignores the policy entirely
-        // (see below) — a fresh install must always be able to create its admin.
+        // The Entra provider's UserIdentity.Provider key is also its OidcProvider.Name. Its registration policy
+        // (auto-registration, employee record, default role) governs the create path; the first user ignores it, so a
+        // fresh install can always create its administrator.
         var policy = await ResolveRegistrationPolicy(LoginProviders.MicrosoftEntraId);
 
         // A role is granted only with the account it is created for: an existing user whose roles an administrator
@@ -94,18 +86,13 @@ internal partial class UserService
     /// <summary>
     /// Resolves the human identifier (UPN/email) Wayd keys an Entra user on, from a
     /// validated principal. The token validator keeps short JWT claim names
-    /// (<c>MapInboundClaims = false</c>), so the raw <c>upn</c> claim is NOT surfaced
-    /// under the <see cref="ClaimTypes.Upn"/> schema URI — both names are checked.
+    /// (<c>MapInboundClaims = false</c>), so both the raw name and the schema URI are checked.
     /// Tries, in order:
-    ///   1. <c>upn</c> — raw claim name and the <see cref="ClaimTypes.Upn"/> schema URI,
-    ///      covering whichever name mapping produced.
-    ///   2. <c>preferred_username</c> — the OIDC v2 standard claim. Entra reliably emits
-    ///      it (it's what <c>GetDisplayName()</c> resolves the username from too) and it
-    ///      is frequently the only usable identifier on a token from a tenant a user was
-    ///      migrated into — guest/B2B-shaped identities often carry no <c>upn</c>.
-    ///   3. <c>email</c> — raw claim name and the <see cref="ClaimTypes.Email"/> schema URI.
-    /// Without these fallbacks a staged tenant migration never rebinds and the create
-    /// path throws "Username or Email not valid".
+    ///   1. <c>upn</c> (or <see cref="ClaimTypes.Upn"/>).
+    ///   2. <c>preferred_username</c> — the OIDC v2 standard claim, often the only usable
+    ///      identifier on a token from a tenant a user was migrated into: guest/B2B-shaped
+    ///      identities often carry no <c>upn</c>.
+    ///   3. <c>email</c> (or <see cref="ClaimTypes.Email"/>).
     /// </summary>
     private static string? ResolveEntraUpn(ClaimsPrincipal principal) =>
         ResolveEntraMigrationIdentifier(principal)
@@ -154,12 +141,10 @@ internal partial class UserService
     }
 
     /// <summary>
-    /// Resolves the role name to assign to an auto-created user. An enabled policy
-    /// always names a role (it's required), so this looks it up directly. The FK on
-    /// <c>DefaultRoleId</c> plus the delete guard in <c>RoleService.Delete</c> keep the
-    /// reference valid, so a missing role here is an invariant violation — there is no
-    /// fallback. Auto-registration cannot proceed without a valid configured role, so
-    /// this throws rather than inventing one.
+    /// Resolves the role name to assign to an auto-created user. An enabled policy always names a role, and the FK on
+    /// <c>DefaultRoleId</c> plus the delete guard in <c>RoleService.Delete</c> keep it valid, so a missing role is an
+    /// invariant violation: this throws rather than falling back. It also throws when the role is built in or grants
+    /// a privileged permission.
     /// </summary>
     private async Task<string> ResolveDefaultRoleName(RegistrationPolicy policy)
     {
@@ -238,10 +223,9 @@ internal partial class UserService
             "No active Entra identity for (tenant {TenantId}, subject {ObjectId}); checking NULL-tenant backfill and pending migration.",
             tenantId, objectId);
 
-        // One-time upgrade path: rows backfilled from ApplicationUser.ObjectId have
-        // ProviderTenantId = NULL. On the user's next login, populate tenant from the
-        // token. If more than one such row matches the subject (extremely unlikely
-        // oid collision across tenants), bail out — do not auto-link.
+        // One-time upgrade path: rows backfilled from ApplicationUser.ObjectId have ProviderTenantId = NULL; the next
+        // sign-in populates the tenant from the token. More than one such row for the subject (an oid collision across
+        // tenants) is never auto-linked.
         var pending = await _userIdentityStore.FindActiveByNullTenant(LoginProviders.MicrosoftEntraId, objectId);
 
         if (pending.Count > 1)
@@ -256,11 +240,9 @@ internal partial class UserService
         {
             var row = pending[0];
 
-            // Conditional UPDATE guards against a concurrent login racing us. If another
-            // login populated the tenant first, TryPopulateTenant returns false and we
-            // re-resolve — the other login may have set a tenant that matches ours (fine,
-            // both users converge on the same row) or a different one (our token has no
-            // matching active row, so we fall into the create path).
+            // The conditional UPDATE guards against a concurrent sign-in. If that one populated the tenant first,
+            // re-resolve: a matching tenant converges on the same row; a different one leaves no match, and the
+            // create path follows.
             var won = await _userIdentityStore.TryPopulateTenant(row.Id, tenantId);
             if (!won)
             {
@@ -276,14 +258,8 @@ internal partial class UserService
             return row.User;
         }
 
-        // No active identity for (tid, oid) and no NULL-tenant backfill row to upgrade.
-        // Last resort before falling through to create: an admin may have staged a
-        // tenant migration for this user (Entra → Entra, moving tenants), in which
-        // case we rebind their existing identity to (tid, oid). Failing that, an
-        // admin may instead have staged a *provider* migration onto Entra (e.g.
-        // Wayd-local → Entra), which TryApplyPendingProviderMigration handles —
-        // without this call a migration staged onto Entra was write-only state that
-        // no sign-in path ever consulted.
+        // Last resort before the create path: an admin-staged tenant migration (Entra → Entra) rebinds the existing
+        // identity to (tid, oid); failing that, an admin-staged provider migration onto Entra (e.g. Wayd local → Entra).
         return await TryApplyPendingTenantMigration(tenantId, objectId, upn)
             ?? await TryApplyPendingProviderMigration(LoginProviders.MicrosoftEntraId, tenantId, objectId, upn);
     }
@@ -301,8 +277,7 @@ internal partial class UserService
     /// </summary>
     /// <remarks>
     /// Internal (rather than private) so unit tests can exercise the rebind decision
-    /// directly, without driving the surrounding <see cref="GetOrCreateFromPrincipalAsync"/>
-    /// which depends on the Graph client.
+    /// directly, without driving the surrounding <see cref="GetOrCreateFromPrincipalAsync"/>.
     /// </remarks>
     internal async Task<ApplicationUser?> TryApplyPendingTenantMigration(string tenantId, string objectId, string? upn)
     {
@@ -314,10 +289,8 @@ internal partial class UserService
             return null;
         }
 
-        // Match on UPN (case-insensitive) to scope the lookup. A bare email match
-        // would risk rebinding the wrong user if two ApplicationUser rows share an
-        // email — match by both UserName (UPN-shaped) and NormalizedEmail to cover
-        // tokens whose UPN is the email and accounts whose Email isn't UPN-shaped.
+        // Match the UPN (case-insensitive) against both UserName and NormalizedEmail, covering tokens whose UPN is the
+        // email and accounts whose Email is not UPN-shaped.
         var normalized = upn.ToUpperInvariant();
         var openSince = _dateTimeProvider.Now - StagedLinks.Lifetime;
         var candidate = await _userManager.Users
@@ -329,14 +302,8 @@ internal partial class UserService
 
         if (candidate is null)
         {
-            // The most common silent fall-through: a UPN resolved, but no user has a
-            // migration staged for THIS token's tenant whose UserName/Email matches.
-            // Surface whether anyone is staged for this tenant at all (without their
-            // identity) vs. staged-but-UPN-mismatch, so we can tell a wrong-target-tenant
-            // from a UPN/email-shape mismatch. Falls through to the create path next.
-            // The extra CountAsync only runs when Warning logging is enabled, and the
-            // UPN is the datum being diagnosed — this matches the existing Warning-level
-            // logs in the create path that carry the identifier for operator correlation.
+            // Logs how many users are staged for this tenant at all, which tells a wrong target tenant from a
+            // UPN/email mismatch. The extra count runs only when Warning is enabled.
             if (_logger.IsEnabled(LogLevel.Warning))
             {
                 var stagedForTenantCount = await _userManager.Users
@@ -350,12 +317,8 @@ internal partial class UserService
             return null;
         }
 
-        // Run the deactivate + insert + flag-clear together. Failure of any step
-        // rolls back the others — without the transaction we could deactivate the
-        // old identity then fail to insert the new one (locking the user out), or
-        // commit identity changes but leave PendingMigrationTenantId set (which would
-        // cause the rebind path to re-trigger on the next login and produce a
-        // duplicate-active-row error).
+        // Deactivate, insert and flag-clear commit together. Apart, a failed insert would lock the user out, and a
+        // flag left set would re-trigger the rebind on the next sign-in and fail on a duplicate active row.
         await _userIdentityStore.ExecuteInTransaction(async ct =>
         {
             await _userIdentityStore.DeactivateAllActive(candidate.Id, _dateTimeProvider.Now, UserIdentityUnlinkReasons.TenantMigration, ct);
@@ -377,8 +340,7 @@ internal partial class UserService
             {
                 candidate.ClearDomainEvents();
 
-                // Throw so ExecuteInTransaction rolls back — the deactivate + insert
-                // above must not commit if we couldn't clear the flag.
+                // Throw so the deactivate and insert above roll back with the flag left set.
                 _logger.LogError("Failed to clear the pending migration flag for user {UserId}: {Errors}",
                     candidate.Id, string.Join(", ", updateResult.Errors.Select(e => e.Description)));
                 throw new InternalServerException("Sign-in could not complete the tenant migration. Contact an administrator.");
@@ -396,16 +358,16 @@ internal partial class UserService
     }
 
     /// <summary>
-    /// Resolves a user from a validated GenericOidc token. Handles the pending
-    /// provider migration case and finds existing identities by (provider, sub).
-    /// Does not create new users — GenericOidc user provisioning is a follow-up.
+    /// Resolves a user from a validated GenericOidc token: an existing identity by (provider, sub), then a staged
+    /// provider migration, then — when the provider's registration policy allows it — a new account (see
+    /// <see cref="CreateFromGenericOidcPrincipalAsync"/>). Returns null when the user is unknown and the provider does
+    /// not register new users.
     /// </summary>
-    public async Task<(string Id, string? EmployeeId)?> ResolveFromGenericOidcPrincipalAsync(
+    public async Task<(string Id, string? EmployeeId)?> GetOrCreateFromGenericOidcPrincipalAsync(
         string providerName,
         ClaimsPrincipal principal,
         CancellationToken cancellationToken)
     {
-        // Standard OIDC subject claim
         var subject = principal.FindFirstValue("sub");
         if (string.IsNullOrWhiteSpace(subject))
         {
@@ -413,7 +375,6 @@ internal partial class UserService
             throw new InternalServerException("Token missing subject claim.");
         }
 
-        // Email for migration matching; standard OIDC email claim
         var email = principal.FindFirstValue(ClaimTypes.Email)
             ?? principal.FindFirstValue("email");
 
@@ -426,28 +387,167 @@ internal partial class UserService
             email = null; // treat as no email — rebind won't fire
         }
 
-        // GenericOidc providers are single-tenant per row — no tid claim; tenant
-        // is implicit from the provider configuration itself. Store null to keep
-        // the schema consistent with how single-tenant rows are represented.
+        // A GenericOidc provider is single-tenant per row: its identities carry a null tenant.
         var identity = await _userIdentityStore.FindActive(providerName, tenantId: null, subject);
         if (identity is not null)
         {
             return (identity.User!.Id, identity.User.EmployeeId?.ToString());
         }
 
-        // No active identity for this provider + subject. Check for a staged
-        // provider migration — an admin may have marked this user to switch to
-        // this provider, in which case we rebind on this first login.
+        // An admin may have staged this user's switch to this provider; the first sign-in rebinds it.
         var migrated = await TryApplyPendingProviderMigration(providerName, providerTenantId: null, subject, email);
         if (migrated is not null)
         {
             return (migrated.Id, migrated.EmployeeId?.ToString());
         }
 
-        // User not found — new-user provisioning for GenericOidc is not yet
-        // implemented. Return null so the caller can reject with an appropriate
-        // message rather than creating a partial user record.
-        return null;
+        var policy = await ResolveRegistrationPolicy(providerName);
+        if (!policy.AllowAutoRegistration)
+        {
+            // The caller turns this into its "no account found" refusal.
+            _logger.LogInformation(
+                "GenericOidc sign-in through provider {Provider} matched no account, and the provider does not register new users.",
+                providerName);
+            return null;
+        }
+
+        var created = await CreateFromGenericOidcPrincipalAsync(providerName, principal, subject, email, policy, cancellationToken);
+        return (created.Id, created.EmployeeId?.ToString());
+    }
+
+    /// <summary>
+    /// Creates the account for a first sign-in through a GenericOidc provider whose policy allows auto-registration,
+    /// with an identity row keyed on (provider, null tenant, sub) and the policy's default role.
+    /// <para>
+    /// A GenericOidc token has no claim the provider vouches for as a sign-in name, so the verified email is the only
+    /// identifier: the account's email and user name, and the key its employee is matched on. A token without one is
+    /// refused. An existing account with that address is refused rather than linked, since linking would let this
+    /// provider take over an account another provider signs in; moving an account here takes an admin-staged
+    /// migration. There is no first-user bootstrap: a GenericOidc provider is created by an administrator, so users
+    /// already exist.
+    /// </para>
+    /// </summary>
+    /// <param name="verifiedEmail">
+    /// The token's email, or null when the token carries no email or does not mark it <c>email_verified=true</c>.
+    /// </param>
+    /// <exception cref="ForbiddenException">The token, an existing account or the policy refuses the registration.</exception>
+    private async Task<ApplicationUser> CreateFromGenericOidcPrincipalAsync(
+        string providerName,
+        ClaimsPrincipal principal,
+        string subject,
+        string? verifiedEmail,
+        RegistrationPolicy policy,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(verifiedEmail))
+        {
+            _logger.LogWarning(
+                "GenericOidc registration denied for provider {Provider} (subject {Subject}): the token carries no email marked email_verified=true.",
+                providerName, subject);
+            throw new ForbiddenException(
+                "This identity provider has not verified your email address, so your account cannot be created. Contact an administrator.");
+        }
+
+        var email = verifiedEmail.Trim();
+
+        // A provider may verify an address Identity will not store; refused here, as the other gates are, rather than
+        // failing the create with a 500.
+        if (!email.IsValidEmailAddressFormat() || email.Length > MaxIdentityEmailLength)
+        {
+            _logger.LogWarning(
+                "GenericOidc registration denied for provider {Provider} (subject {Subject}): the verified email is not an address Wayd accepts.",
+                providerName, subject);
+            throw new ForbiddenException(
+                "Your email address cannot be used for a Wayd account. Contact an administrator.");
+        }
+
+        var existing = await _userManager.FindByEmailAsync(email) ?? await _userManager.FindByNameAsync(email);
+        if (existing is not null)
+        {
+            _logger.LogWarning(
+                "GenericOidc registration denied for provider {Provider} (subject {Subject}): an existing account matched by email, " +
+                "but no admin-staged migration authorizes linking it. MatchedUserProvider={MatchedUserProvider}.",
+                providerName, subject, existing.LoginProvider);
+            throw new ForbiddenException(
+                "An account already exists for this identity but is not linked to this identity provider. " +
+                "Contact an administrator to have it migrated.");
+        }
+
+        var employeeId = await GetEmployeeIdByEmail(email);
+        EnsureEmployeeRecord(policy, employeeId, email, email);
+
+        var (firstName, lastName, _) = await ResolveNewUserName(principal, employeeId);
+        if (firstName is null || lastName is null)
+        {
+            _logger.LogWarning(
+                "GenericOidc registration denied for provider {Provider} (subject {Subject}): no first and last name in the token's given/family name claims, a matched employee record, or the token's name claim.",
+                providerName, subject);
+            throw new ForbiddenException(
+                "Your identity provider did not supply your first and last name, so your account cannot be created. Contact an administrator.");
+        }
+
+        var user = new ApplicationUser
+        {
+            FirstName = firstName,
+            LastName = lastName,
+            Email = email,
+            NormalizedEmail = email.ToUpperInvariant(),
+            UserName = email,
+            NormalizedUserName = email.ToUpperInvariant(),
+            EmailConfirmed = true,
+            PhoneNumberConfirmed = true,
+            IsActive = true,
+            EmployeeId = employeeId,
+            LoginProvider = providerName,
+        };
+        var now = _dateTimeProvider.Now;
+        user.RecordCreation(EventActor.System, now);
+
+        // Resolved before anything is written, so a default role that cannot be granted leaves no account behind.
+        var roleName = await ResolveDefaultRoleName(policy);
+        var roleIdsByName = await GetRoleIdsByName(cancellationToken);
+
+        // The account, its role and its identity row land together, or a user is left who cannot sign in.
+        IdentityResult result = IdentityResult.Success;
+        try
+        {
+            await _userIdentityStore.ExecuteInTransaction(async ct =>
+            {
+                result = await _userManager.CreateAsync(user);
+                if (!result.Succeeded)
+                {
+                    user.ClearDomainEvents();
+                    throw new UserCreationRollbackException();
+                }
+
+                result = await AddToRoleRecorded(user, roleName, roleIdsByName, EventActor.System);
+                if (!result.Succeeded)
+                    throw new UserCreationRollbackException();
+
+                await _userIdentityStore.Add(new UserIdentity
+                {
+                    Id = Guid.NewGuid(),
+                    UserId = user.Id,
+                    Provider = providerName,
+                    ProviderTenantId = null,
+                    ProviderSubject = subject,
+                    IsActive = true,
+                    LinkedAt = now,
+                }, ct);
+            }, cancellationToken);
+        }
+        catch (UserCreationRollbackException)
+        {
+            _logger.LogError("Error creating user from GenericOidc provider {Provider} with role {RoleName}: {Errors}",
+                providerName, roleName, result.Errors.Select(e => e.Description));
+            throw new InternalServerException("Validation Errors Occurred.");
+        }
+
+        _logger.LogInformation(
+            "User {UserId} registered through GenericOidc provider {Provider} (subject {Subject}) with role {RoleName}.",
+            user.Id, providerName, subject, roleName);
+
+        return user;
     }
 
     /// <summary>
@@ -474,14 +574,9 @@ internal partial class UserService
             return null;
         }
 
-        // Match on email (case-insensitive) to scope the lookup. The admin staged
-        // the migration on a specific user; email is the cross-provider identifier
-        // we can reliably compare at login time. No LoginProvider filter: a local
-        // (Wayd) account is exactly the primary staged-migration scenario —
-        // StageProviderMigration accepts local users and the docs advertise
-        // Wayd→OIDC, so excluding them here left every such migration permanently
-        // stuck (see EnsureEntraIdentityRowAsync, which — deliberately — refuses to
-        // link a local account, so this rebind is the only path that can do it).
+        // Match on email (case-insensitive), the cross-provider identifier comparable at sign-in. Do not filter on
+        // LoginProvider: a local (Wayd) account moving to SSO is the main case, and this rebind is the only path that
+        // can link one (EnsureEntraIdentityRowAsync refuses to).
         var normalized = email.ToUpperInvariant();
         var openSince = _dateTimeProvider.Now - StagedLinks.Lifetime;
         var candidate = await _userManager.Users
@@ -551,8 +646,7 @@ internal partial class UserService
     ///
     /// Every path that relinks a user onto an external provider must set
     /// <c>LoginProvider</c> and call this. Skipping either leaves the account in a split
-    /// state — <c>LoginProvider = Wayd</c> alongside a live external identity row —
-    /// which has had to be repaired by hand before.
+    /// state: <c>LoginProvider = Wayd</c> alongside a live external identity row.
     /// </remarks>
     /// <returns>
     /// <c>true</c> when no local credential remains. <c>false</c> means the removal
@@ -577,13 +671,9 @@ internal partial class UserService
         var result = await _userManager.RemovePasswordAsync(user);
         if (!result.Succeeded)
         {
-            // Deliberately not thrown. This runs after the rebind transaction has
-            // committed, so there is nothing left to roll back and no retry path —
-            // the next sign-in resolves on the triple and never re-enters the
-            // migration. Throwing would report a migration that did succeed as failed.
-            // The leftover hash is unreachable at login (EnsureActiveIdentityAsync
-            // requires an active Wayd identity, which the rebind deactivated), so this
-            // is a cleanup gap for an admin to close, not an open credential.
+            // Do not throw: the rebind has committed and the next sign-in never re-enters the migration, so throwing
+            // would report a successful migration as failed. The leftover hash is unreachable at login
+            // (TokenService.EnsureActiveIdentityAsync requires an active Wayd identity, which the rebind deactivated).
             _logger.LogError(
                 "Provider migration for user {UserId} completed, but clearing their local password failed: {Errors}. " +
                 "The hash is unreachable at login but should be cleared manually.",
@@ -606,11 +696,7 @@ internal partial class UserService
 
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(username))
         {
-            // Diagnostic: we couldn't resolve the email/UPN or display name from the
-            // token. Log which claim TYPES are present (not their values — avoid
-            // leaking PII) so we can see the actual token shape: a missing `upn`/
-            // `preferred_username`/`email` points to a token-config/shape problem,
-            // not a code mapping bug.
+            // Log the claim types present, never their values (PII), to show the token's shape.
             var presentClaimTypes = string.Join(", ", principal.Claims.Select(c => c.Type).Distinct());
             _logger.LogError(
                 "Username {Username} or Email {Email} not valid. EmailResolved={EmailResolved}, UsernameResolved={UsernameResolved}. Claim types present on token: [{ClaimTypes}].",
@@ -622,14 +708,8 @@ internal partial class UserService
             throw new InternalServerException("Username or Email not valid.");
         }
 
-        // Reaching here means ResolveUserByEntraIdentityAsync returned null: no active
-        // (tenant, subject) identity, no NULL-tenant upgrade, and the pending-migration
-        // rebind did not fire — either none was staged, or one was staged but didn't
-        // match this token's tenant/UPN. We're now on the link-existing-or-create path.
-        // Log it so a sign-in that *should* have rebound (but fell through to create) is
-        // distinguishable from a genuine first-time/new user.
-        // Trace control flow with a stable, non-PII identifier rather than the
-        // username/email, which can land in broad log sinks.
+        // Reached when no identity, NULL-tenant upgrade or staged migration matched. Logged with the non-PII object id,
+        // so a sign-in that should have rebound can be told from a new user.
         _logger.LogInformation("Entra create/link path entered for ObjectId {ObjectId}.", principalObjectId);
 
         // Reject an explicitly unverified email before it is used to match any
@@ -702,7 +782,7 @@ internal partial class UserService
         if (anyUserExists)
             EnsureEmployeeRecord(policy, employeeId, username, email);
 
-        var (firstName, lastName, nameSource) = await ResolveEntraUserName(principal, employeeId);
+        var (firstName, lastName, nameSource) = await ResolveNewUserName(principal, employeeId);
         if (firstName is null || lastName is null)
         {
             _logger.LogWarning(
@@ -712,7 +792,7 @@ internal partial class UserService
                 "Your identity provider did not supply your first and last name, so your account cannot be created. Contact an administrator.");
         }
 
-        if (nameSource != EntraNameSource.Claims && _logger.IsEnabled(LogLevel.Information))
+        if (nameSource != NewUserNameSource.Claims && _logger.IsEnabled(LogLevel.Information))
         {
             _logger.LogInformation(
                 "Entra token for ObjectId {ObjectId} carries no given/family name claims; the new user's name comes from {NameSource}.",
@@ -794,9 +874,7 @@ internal partial class UserService
 
     private async Task EnsureEntraIdentityRowAsync(ApplicationUser user, string tenantId, string objectId)
     {
-        // Idempotent for the new-user case, and enforces the "exactly one active
-        // identity per user" invariant. Any prior active row is marked inactive with
-        // reason ProviderRelinked.
+        // Keeps exactly one active identity per user: any prior active row is deactivated as ProviderRelinked.
         var exists = await _userIdentityStore.ExistsActive(user.Id, LoginProviders.MicrosoftEntraId);
         if (exists)
         {
@@ -835,11 +913,9 @@ internal partial class UserService
     {
         await EnsureMayGrant(command.RoleNames, cancellationToken);
 
-        // An admin-created Entra user has no oid until they sign in, and a sign-in can
-        // no longer link to an existing account by email alone (that was an account
-        // takeover). Creating the user is the admin's authorization, so record it as a
-        // staged link to one tenant; TryApplyPendingTenantMigration completes it on
-        // the first sign-in from that tenant whose UPN/email matches.
+        // An admin-created Entra user has no oid until they sign in, and a sign-in never links to an existing account
+        // by email alone. Creating the user is the admin's authorization, so stage a link to one tenant;
+        // TryApplyPendingTenantMigration completes it on the first sign-in from that tenant whose UPN/email matches.
         string? firstSignInTenantId = null;
         if (command.LoginProvider == LoginProviders.MicrosoftEntraId)
         {
@@ -900,8 +976,7 @@ internal partial class UserService
                 {
                     user.ClearDomainEvents();
 
-                    // Throw to force rollback. Outer catch swallows this sentinel;
-                    // `result` carries the validation errors back to the caller.
+                    // Throw to roll back; `result` carries the errors to the caller.
                     throw new UserCreationRollbackException();
                 }
 
@@ -912,9 +987,7 @@ internal partial class UserService
                 {
                     user.ClearDomainEvents();
 
-                    // Same rollback contract as the create failure above: throw the
-                    // sentinel so the transaction unwinds and the user isn't left
-                    // persisted without roles. `result` carries the errors back.
+                    // Throw to roll back, so the user is not left without roles.
                     throw new UserCreationRollbackException();
                 }
 
@@ -939,9 +1012,7 @@ internal partial class UserService
         }
         catch (UserCreationRollbackException)
         {
-            // Expected when UserManager.CreateAsync returned a failing IdentityResult
-            // inside the transaction. Fall through — the block below formats the
-            // error response from `result`.
+            // The block below reports the failure from `result`.
         }
 
         if (result is null || !result.Succeeded)
@@ -989,6 +1060,9 @@ internal partial class UserService
     }
 
     private sealed class UserCreationRollbackException : Exception { }
+
+    /// <summary>The longest email the Identity user store holds (<c>Email</c> and <c>UserName</c> are 256 characters).</summary>
+    private const int MaxIdentityEmailLength = 256;
 
     public async Task<Result<string>> CreateFirstAdministrator(CreateUserCommand command, CancellationToken cancellationToken)
     {
@@ -1269,13 +1343,11 @@ internal partial class UserService
         if (users.Count == 0)
             return Result.Success();
 
-        // Email is the cross-source-stable User↔Employee link key. The active PeopleSync
-        // connector owns Employee.Email. Linking on the user's address is safe only because the user
-        // never sets it: it comes from the identity provider at registration, an administrator, or
-        // SyncUsersFromEmployeeRecords — the profile has no email (UpdateProfileCommand), and must
-        // never gain one, or anyone could claim an unlinked employee by typing their address.
-        // Case-insensitive match. Project e.Email, not e.Email.Value —
-        // Email is mapped with a value converter, so .Value is untranslatable and throws at runtime.
+        // Email is the cross-source User↔Employee link key (case-insensitive). Linking on the user's address is safe
+        // only because the user never sets it: it comes from the identity provider, an administrator, or
+        // SyncUsersFromEmployeeRecords. Never add an email to UpdateProfileCommand, or anyone could claim an unlinked
+        // employee by typing their address. Project e.Email, not e.Email.Value: Email is mapped with a value
+        // converter, so .Value is untranslatable and throws at runtime.
         var employees = await _db.Employees
             .Select(e => new { e.Id, e.Email })
             .ToListAsync(cancellationToken);
@@ -1283,10 +1355,9 @@ internal partial class UserService
             .GroupBy(e => e.Email.Value, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.Last().Id, StringComparer.OrdinalIgnoreCase);
 
-        // Employees already spoken for. One user per employee is a database invariant
-        // (UX_Users_EmployeeId), and Employee.Email is connector-owned and mutable — so a renamed
-        // employee can resolve by email to a second, still-unlinked user. Claiming an employee twice
-        // used to pass silently; it is now a DbUpdateException that would abort the whole backfill.
+        // Employees already linked. One user per employee is a database invariant (UX_Users_EmployeeId), and a
+        // connector can move an employee onto a second unlinked user's address; claiming that employee again would
+        // throw a DbUpdateException and abort the whole backfill.
         var linkedEmployeeIds = await _userManager.Users
             .Where(u => u.EmployeeId.HasValue)
             .Select(u => u.EmployeeId!.Value)
@@ -1439,11 +1510,9 @@ internal partial class UserService
             _logger.LogWarning("Employee with email {Email} not found.", email);
         }
 
-        // One user per employee is a database invariant (UX_Users_EmployeeId). Employee.Email is
-        // connector-owned and mutable, so an employee renamed onto a new address can resolve here for
-        // a second user — which would fail the insert and block that user's sign-in outright. Treat an
-        // already-claimed employee as "no match": the user is still created, just unlinked, and an
-        // admin can sort out the correct link from Settings → Users.
+        // One user per employee is a database invariant (UX_Users_EmployeeId), and Employee.Email is mutable, so an
+        // already-linked employee can resolve here for a second user. Treat it as no match: the user is created
+        // unlinked rather than failing the insert and the sign-in.
         if (employeeId.HasValue && await _userManager.Users.AnyAsync(u => u.EmployeeId == employeeId.Value))
         {
             _logger.LogWarning(
@@ -1455,8 +1524,8 @@ internal partial class UserService
         return employeeId;
     }
 
-    /// <summary>Where a new Entra user's first and last name were found.</summary>
-    private enum EntraNameSource
+    /// <summary>Where a new user's first and last name were found.</summary>
+    private enum NewUserNameSource
     {
         /// <summary>The token's given/family name claims.</summary>
         Claims,
@@ -1469,35 +1538,35 @@ internal partial class UserService
     }
 
     /// <summary>
-    /// Resolves a new Entra user's first and last name: the token's <c>given_name</c>/<c>family_name</c>, then the
+    /// Resolves a new SSO user's first and last name: the token's <c>given_name</c>/<c>family_name</c>, then the
     /// linked employee's name, then the <c>name</c> claim split by <see cref="SplitDisplayName"/>. Each source is taken only when
     /// it yields both names, so a token carrying just one of the claims falls through as a whole.
     /// <para>
-    /// The token is the access token issued for the API, which carries the name claims only when the app
-    /// registration adds them as optional claims, so the later sources are the usual path, not an edge case. The
+    /// An Entra access token carries the name claims only when the app registration adds them as optional claims, and
+    /// many generic providers leave them out of access tokens too, so the later sources are the usual path. The
     /// validator keeps short JWT claim names; the mapped <see cref="ClaimTypes"/> names are read only as a fallback.
     /// </para>
     /// </summary>
     /// <returns>Both names and their source, or nulls when no source yields both.</returns>
-    private async Task<(string? FirstName, string? LastName, EntraNameSource Source)> ResolveEntraUserName(
+    private async Task<(string? FirstName, string? LastName, NewUserNameSource Source)> ResolveNewUserName(
         ClaimsPrincipal principal, Guid? employeeId)
     {
         var givenName = (principal.FindFirstValue("given_name") ?? principal.FindFirstValue(ClaimTypes.GivenName))?.Trim();
         var familyName = (principal.FindFirstValue("family_name") ?? principal.FindFirstValue(ClaimTypes.Surname))?.Trim();
         if (!string.IsNullOrEmpty(givenName) && !string.IsNullOrEmpty(familyName))
-            return (givenName, familyName, EntraNameSource.Claims);
+            return (givenName, familyName, NewUserNameSource.Claims);
 
         if (employeeId.HasValue)
         {
             var employee = await _dispatcher.Send(new GetEmployeeQuery(employeeId.Value));
             if (!string.IsNullOrWhiteSpace(employee?.FirstName) && !string.IsNullOrWhiteSpace(employee.LastName))
-                return (employee.FirstName.Trim(), employee.LastName.Trim(), EntraNameSource.Employee);
+                return (employee.FirstName.Trim(), employee.LastName.Trim(), NewUserNameSource.Employee);
         }
 
         var split = SplitDisplayName(principal.FindFirstValue("name"));
         return split is { } names
-            ? (names.FirstName, names.LastName, EntraNameSource.DisplayName)
-            : (null, null, EntraNameSource.Claims);
+            ? (names.FirstName, names.LastName, NewUserNameSource.DisplayName)
+            : (null, null, NewUserNameSource.Claims);
     }
 
     /// <summary>

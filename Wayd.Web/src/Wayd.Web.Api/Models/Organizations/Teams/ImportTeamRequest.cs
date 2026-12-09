@@ -21,13 +21,17 @@ public sealed partial class ImportTeamRequest
     /// </summary>
     public string? ImportId { get; set; }
 
+    /// <summary>Whether the row is a Team or a TeamOfTeams (case-insensitive). Required.</summary>
     [CsvValues(typeof(TeamType))]
     public string Type { get; set; } = default!;
+
+    /// <summary>The team's name, unique across teams and teams of teams. Required; at most 128 characters.</summary>
     public string Name { get; set; } = default!;
 
     /// <summary>The team's natural key: 2–10 uppercase letters and numbers, unique across teams.</summary>
     public string Code { get; set; } = default!;
 
+    /// <summary>What the team does; at most 1024 characters.</summary>
     public string? Description { get; set; }
 
     /// <summary>The date the team became active.</summary>

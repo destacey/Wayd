@@ -33,7 +33,7 @@ public sealed record IntakeRequestOutcomeDeliverablesChangedEvent : DomainEvent<
         Timestamp = timestamp;
     }
 
-    /// <summary>The request.</summary>
+    /// <summary>The request's id.</summary>
     public Guid Id { get; }
     /// <summary>The request's number.</summary>
     public int Key { get; }

@@ -19,9 +19,8 @@ namespace Wayd.ArchitectureTests.Sut;
 /// </code>
 /// A saga may dispatch handlers. A handler may inject several services. A service may reach the
 /// database, the domain, and framework primitives — a clock, the current user, a cache — and nothing
-/// else. Both prohibitions below exist to keep this a tree: the moment a service can reach a peer or
-/// the dispatcher, a cycle becomes constructible, and cycles among services are what made the pattern
-/// worth avoiding in the first place.
+/// else. Both prohibitions below keep this a tree: once a service can reach a peer or the dispatcher,
+/// a cycle among services becomes constructible.
 /// </remarks>
 public class ServiceLayeringTests
 {
@@ -35,10 +34,8 @@ public class ServiceLayeringTests
     /// factory wear one just to be registered. Depending on these is explicitly allowed — they hold no
     /// business rules, so they cannot take part in the cycles the peer rule exists to prevent.
     /// <para>
-    /// Held as types rather than names. Matching on <c>Type.Name</c> exempted any interface sharing a
-    /// name in any namespace, so a genuine peer could be waved through by coincidence — and an entry
-    /// for a type that no longer exists sat here unnoticed, because a name that matches nothing fails
-    /// silently. A <c>typeof</c> makes that a compile error.
+    /// Keep these as types, not names: a name would exempt any same-named interface in any namespace, and
+    /// one for a deleted type would match nothing silently, where a <c>typeof</c> fails to compile.
     /// </para>
     /// </remarks>
     private static readonly Type[] AllowedPrimitives =
@@ -52,12 +49,9 @@ public class ServiceLayeringTests
     /// Narrow seams over persistence, which the tier rule already permits a service to reach.
     /// </summary>
     /// <remarks>
-    /// Kept apart from <see cref="AllowedPrimitives"/> rather than folded into it. A clock and a store
-    /// are exempt for different reasons: the first holds no state a cycle could run through, while the
-    /// second is the database by another name — "a service may reach the database" is the rule, and
-    /// these exist so a write path can be tested without a full <c>WaydDbContext</c>. Naming them
-    /// together would make the primitives list mean "things we decided to allow", which is precisely
-    /// the vagueness that let a stale entry sit unnoticed.
+    /// Do not fold these into <see cref="AllowedPrimitives"/>; they are exempt for a different reason. A
+    /// primitive holds no state a cycle could run through, while a store is the database by another name,
+    /// there so a write path can be tested without a full <c>WaydDbContext</c>.
     /// </remarks>
     private static readonly Type[] AllowedPersistenceSeams =
     [
@@ -65,13 +59,10 @@ public class ServiceLayeringTests
     ];
 
     /// <summary>
-    /// Violations that predate this rule being enforced, kept as a shrinking list.
+    /// Real violations awaiting a fix, kept as a shrinking list. Fixing either changes identity and
+    /// authentication behaviour.
     /// </summary>
     /// <remarks>
-    /// These are real, not exemptions. The rule scanned no infrastructure assembly for as long as its
-    /// assembly loader used a pattern matching nothing, so both edges were introduced while the test
-    /// that forbids them was passing over an empty set. Fixing them is a behaviour change to identity
-    /// and authentication, which does not belong in the change that turned the rule back on.
     /// <para>
     /// <c>UserService</c> dispatches <c>GetEmployeeByEmailQuery</c> to resolve an employee id, which the
     /// tiering says belongs to a saga or to the handler above it. <c>RoleService</c> asks
@@ -103,8 +94,8 @@ public class ServiceLayeringTests
             .SelectMany(a => a.GetTypes())
             .Where(t => t.IsClass && !t.IsAbstract)
             .Where(t => ServiceMarkers.Any(m => m.IsAssignableFrom(t)))
-            // A saga is the tier above: it exists to dispatch, and ISaga extends ITransientService so
-            // the DI scan still finds it. Both rules below are about services specifically.
+            // A saga is the tier above and exists to dispatch; ISaga extends ITransientService only so
+            // the DI scan finds it.
             .Where(t => !typeof(ISaga).IsAssignableFrom(t))
             .ToList();
     }
@@ -133,10 +124,8 @@ public class ServiceLayeringTests
                 .Where(d => d != service && !ServiceMarkers.Contains(d))
                 .Where(d => !AllowedPrimitives.Contains(d))
                 .Where(d => !AllowedPersistenceSeams.Contains(d))
-                // An internal abstraction is reachable only from the assembly that declares it, so it
-                // cannot be the shared edge between two modules that the peer rule exists to prevent.
-                // The seams in Auth.Local are internal for exactly that reason, and cannot be named in
-                // a typeof list from here at all.
+                // An internal abstraction is reachable only from its own assembly, so it cannot be a shared
+                // edge between modules (the Auth.Local seams are internal for this reason).
                 .Where(d => d.IsPublic)
                 .Where(d => ServiceMarkers.Any(m => m.IsAssignableFrom(d)));
 
@@ -155,17 +144,9 @@ public class ServiceLayeringTests
     /// Every exemption still exempts something.
     /// </summary>
     /// <remarks>
-    /// Converting these lists to <c>typeof</c> made a deleted type a compile error, which is half the
-    /// problem. The other half is an entry for a type that still exists but is no longer injected into
-    /// any service: it compiles, it matches nothing, and it quietly widens the rule for a dependency
-    /// nobody has. That is how <c>ICacheService</c> survived a rename of the thing it described.
-    /// <para>
-    /// It caught four on the run that introduced it. <c>IEmployeeSourceFactory</c> and
-    /// <c>IWorkItemSourceFactory</c> are injected nowhere at all; <c>ICurrentPrincipal</c> and
-    /// <c>IRequestCorrelationIdProvider</c> are injected into a middleware and a DbContext, neither of
-    /// which is a service by the definition above — so exempting them for this rule granted nothing.
-    /// A dependency that later needs one back will fail the peer rule and say so.
-    /// </para>
+    /// A <c>typeof</c> catches a deleted type; this catches one that still exists but is no longer injected
+    /// into any service, which compiles, matches nothing, and widens the rule for a dependency nobody has.
+    /// Only services count: a type injected into a middleware or a DbContext needs no exemption.
     /// </remarks>
     [Fact]
     public void EveryExemption_IsStillInjectedSomewhere()

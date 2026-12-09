@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text;
+using System.Text.Json;
 using Microsoft.IdentityModel.Tokens;
 using Wayd.Web.Api.IntegrationTests.Infrastructure;
 
@@ -16,7 +17,7 @@ namespace Wayd.Web.Api.IntegrationTests.Sut;
 /// controller-level form — the endpoint would simply start answering anonymous callers.
 ///
 /// Uses the SQL Server factory, not WaydApiFactory: the latter's UseInternalServiceProvider makes every
-/// Identity-backed endpoint throw before its auth logic runs (see that factory's comment).
+/// Identity-backed endpoint throw before its auth logic runs.
 /// </summary>
 [Collection(SqlServerApiTestCollection.Name)]
 public sealed class AuthEndpointAuthorizationTests(WaydSqlServerApiFactory factory)
@@ -78,14 +79,15 @@ public sealed class AuthEndpointAuthorizationTests(WaydSqlServerApiFactory facto
         // Act
         var response = await client.PostAsJsonAsync("/api/auth/refresh-token", command, TestContext.Current.CancellationToken);
 
-        // Assert — asserts only that the pipeline let the call through. The status is deliberately not
-        // pinned: TokenService.GetPrincipalFromExpiredToken lets SecurityTokenException escape, so an
-        // untrusted token currently yields 500 (a pre-existing instance of the exception-middleware
-        // finding, F9). Pinning 401 here would fail today and silently start passing if that is fixed.
-        Assert.NotEqual(HttpStatusCode.Unauthorized, response.StatusCode);
+        // Assert — the handler, not the auth pipeline, refused the token: its 401 carries the handler's
+        // message and no challenge header.
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.False(
             response.Headers.WwwAuthenticate.Any(),
             "a challenge header would mean the auth pipeline rejected the call rather than the handler.");
+
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("Invalid token.", problem.RootElement.GetProperty("detail").GetString());
     }
 
     private static string ForeignlySignedJwt()

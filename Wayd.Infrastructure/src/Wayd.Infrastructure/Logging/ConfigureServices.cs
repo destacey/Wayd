@@ -17,13 +17,12 @@ internal static class ConfigureServices
             config.Enrich.WithWaydExceptionDetails();
             config.Filter.With<InvokedValidationFailureFilter>();
 
-            // Add version enricher
             var version = Environment.GetEnvironmentVariable("version")
                 ?? Assembly.GetExecutingAssembly().GetName().Version?.ToString()
                 ?? "none-supplied";
             config.Enrich.WithProperty("version", version);
 
-            // Add OpenTelemetry sink for Aspire dashboard when OTLP endpoint is configured
+            // Sends logs to the Aspire dashboard, or any OTLP collector, when one is configured.
             var otlpEndpoint = builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"];
             if (!string.IsNullOrWhiteSpace(otlpEndpoint))
             {

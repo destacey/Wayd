@@ -9,9 +9,8 @@ import useSettingsMenuItems, { labelText } from './use-settings-menu-items'
 import styles from './settings-menu.module.css'
 
 /**
- * Keeps groups whose own name matches, and groups with a matching child —
- * narrowed to just those children, so a filtered group shows only what matched
- * rather than everything under a group whose name happened to hit.
+ * Keeps a group whose own name matches whole, and a group with matching
+ * children narrowed to just those children.
  */
 const filterMenu = (
   items: ItemType<MenuItemType>[],
@@ -45,15 +44,12 @@ const filterMenu = (
 /**
  * The settings navigation.
  *
- * Built from the same helpers as the app sider, so settings reads as part of
- * the product rather than a separate one — but with flat, always-open group
- * headings rather than the sider's collapsible submenus. Fifteen items across
- * six groups fits a laptop viewport, and always-open saves a click on every
- * move between groups, which is the common way people work in settings.
+ * Built from the same helpers as the app sider, but with flat, always-open
+ * group headings rather than collapsible submenus: always-open saves a click on
+ * every move between groups, the common way people work in settings.
  *
- * The filter box covers the long-list case that collapsing would have. It
- * filters the rail in place rather than searching the app — the global search
- * (Ctrl+K) already does that, and a second search surface would compete.
+ * The filter box narrows the rail in place. Do not make it search the app; the
+ * global search (Ctrl+K) does that.
  */
 const SettingsMenu = ({
   onNavigate,

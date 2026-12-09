@@ -179,7 +179,6 @@ describe('LifecycleStatusTag', () => {
       const { rerender } = render(<LifecycleStatusTag status={status} />)
       expect(screen.getByText('Active')).toBeInTheDocument()
 
-      // Rerender with same props
       rerender(<LifecycleStatusTag status={status} />)
       expect(screen.getByText('Active')).toBeInTheDocument()
     })

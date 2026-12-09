@@ -2,9 +2,8 @@ import fs from 'fs'
 import path from 'path'
 import matter from 'gray-matter'
 
-// Path to the shared docs folder.
-// DOCS_PATH env var allows overriding in Docker/CI (e.g., DOCS_PATH=/docs).
-// Default: 3 levels up from cwd (Wayd.Web/src/wayd.web.reactclient) to repo root.
+// The shared docs folder: DOCS_PATH when set (Docker, CI), otherwise the repo's docs/, three
+// levels up from the client project.
 const DOCS_ROOT = process.env.DOCS_PATH
   ? path.resolve(process.env.DOCS_PATH)
   : path.join(process.cwd(), '..', '..', '..', 'docs')
@@ -30,9 +29,8 @@ export interface DocNavItem {
 }
 
 // Slug segments arrive straight from the URL. Next.js percent-decodes them before the
-// handler sees them, so `/docs/..%2fREADME` yields the single segment `../README` — the
-// separator is already decoded by the time it reaches here, and no amount of URL-level
-// normalisation upstream has removed it.
+// handler sees them, so `/docs/..%2fREADME` yields the single segment `../README`, its
+// separator already decoded; URL normalisation upstream does not remove it.
 const REJECTED_SEGMENT = /^$|^\.\.$|[/\\]/
 
 /**
@@ -120,7 +118,7 @@ export function getDocBySlug(slug: string[]): DocPage | null {
 }
 
 /**
- * Get all doc slugs for static generation.
+ * Every doc page's slug, the root index (`[]`) included.
  */
 export function getAllDocSlugs(): string[][] {
   const slugs: string[][] = []
@@ -131,9 +129,8 @@ export function getAllDocSlugs(): string[][] {
     const entries = fs.readdirSync(dir, { withFileTypes: true })
 
     for (const entry of entries) {
-      // Skip hidden files, _legacy folders, and node_modules.
-      // Note: ai/ folder IS included here (pages are generated) but is
-      // excluded from getDocsNavigation() so it doesn't appear in the sidebar.
+      // Skips hidden and `_`-prefixed entries and node_modules. ai/ is included:
+      // its pages exist, but getDocsNavigation() leaves them out of the sidebar.
       if (
         entry.name.startsWith('.') ||
         entry.name.startsWith('_') ||
@@ -144,7 +141,6 @@ export function getAllDocSlugs(): string[][] {
 
       if (entry.isDirectory()) {
         const dirSlug = [...parentSlug, entry.name]
-        // If the directory has an index file, add it
         const indexPath = path.join(dir, entry.name, 'index.mdx')
         const indexMdPath = path.join(dir, entry.name, 'index.md')
         if (fs.existsSync(indexPath) || fs.existsSync(indexMdPath)) {
@@ -162,7 +158,6 @@ export function getAllDocSlugs(): string[][] {
     }
   }
 
-  // Add root index
   slugs.push([])
   walkDir(DOCS_ROOT)
 

@@ -4,9 +4,8 @@ using Wayd.StrategicManagement.Domain.Enums;
 namespace Wayd.StrategicManagement.Application.Visions.Queries;
 
 /// <summary>
-/// Retrieves a list of Visions based on the provided filter.  Returns all Visions if no filter is provided.
+/// Lists visions in the given state, or every vision when no state is given.
 /// </summary>
-/// <param name="StateFilter"></param>
 public sealed record GetVisionsQuery(VisionState? StateFilter) : IQuery<List<VisionDto>>;
 
 public sealed class GetVisionsQueryHandler(IStrategicManagementDbContext strategicManagementDbContext) : IQueryHandler<GetVisionsQuery, List<VisionDto>>

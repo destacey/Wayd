@@ -4,15 +4,16 @@ import { useCallback, useEffect, useState } from 'react'
 
 export interface UseLocalStorageStateOptions {
   /**
-   * Optional version number for the stored data.
-   * When the version changes, old data is automatically cleared and defaults are used.
-   * This prevents schema conflicts when data structures evolve.
+   * The version of the stored data's shape. The value is stored under `key:vN`;
+   * keys from other versions are removed, so a changed shape starts from the
+   * default instead of parsing stale data.
    */
   version?: number
 }
 
 /**
- * Helper function to read and initialize localStorage value
+ * Reads the stored value, or the default. With a version and nothing stored
+ * under it, adopts the unversioned value and removes every other version's key.
  */
 function readLocalStorage<T>(
   key: string,
@@ -24,34 +25,28 @@ function readLocalStorage<T>(
     return defaultValue
   }
   try {
-    // Try to read versioned key first
     const storedValue = window.localStorage.getItem(versionedKey)
     if (storedValue !== null && storedValue !== 'undefined') {
       return JSON.parse(storedValue)
     }
 
-    // If versioned key not found and we're using versioning
     if (version !== undefined) {
-      // Try to migrate from unversioned key
       const unversionedValue = window.localStorage.getItem(key)
       let valueToReturn = defaultValue
 
       if (unversionedValue !== null) {
         try {
           valueToReturn = JSON.parse(unversionedValue)
-          // Save migrated value to versioned key
           window.localStorage.setItem(versionedKey, unversionedValue)
         } catch {
-          // If parsing fails, use default
           valueToReturn = defaultValue
         }
       }
 
-      // Collect keys to remove (don't modify during iteration)
+      // Collected first: removing a key while iterating shifts the indexes.
       const keysToRemove: string[] = []
       for (let i = 0; i < window.localStorage.length; i++) {
         const storageKey = window.localStorage.key(i)
-        // Remove old versioned keys and unversioned key
         if (
           (storageKey?.startsWith(`${key}:v`) && storageKey !== versionedKey) ||
           storageKey === key
@@ -59,7 +54,6 @@ function readLocalStorage<T>(
           keysToRemove.push(storageKey)
         }
       }
-      // Remove old keys
       keysToRemove.forEach((k) => window.localStorage.removeItem(k))
 
       return valueToReturn
@@ -84,19 +78,16 @@ export const useLocalStorageState = <T>(
     readLocalStorage(key, versionedKey, version, defaultValue),
   )
 
-  // Track the previous versionedKey in state to detect changes
-  // This is the recommended React pattern for resetting state when props change
-  // See: https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes
+  // Re-reads storage during render when the key changes, rather than in an effect. See
+  // https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes
   const [prevVersionedKey, setPrevVersionedKey] = useState(versionedKey)
 
-  // Re-initialize state when versionedKey changes using the "state during render" pattern
   if (prevVersionedKey !== versionedKey) {
     const newValue = readLocalStorage(key, versionedKey, version, defaultValue)
     setPrevVersionedKey(versionedKey)
     setValue(newValue)
   }
 
-  // Update localStorage when value changes.
   useEffect(() => {
     try {
       if (value === undefined) {
@@ -109,7 +100,7 @@ export const useLocalStorageState = <T>(
     }
   }, [versionedKey, value])
 
-  // Listen for changes to localStorage from other tabs/windows.
+  // Follows writes from other tabs and windows.
   useEffect(() => {
     const handleStorageChange = (event: StorageEvent) => {
       if (event.key === versionedKey) {
@@ -141,7 +132,7 @@ export const useLocalStorageState = <T>(
             ? (newValue as (prevState: T) => T)(prevValue)
             : newValue
 
-        // Only update if value actually changed.
+        // Keeps the same reference for an equal value, so nothing re-renders.
         if (JSON.stringify(prevValue) === JSON.stringify(valueToStore)) {
           return prevValue
         }

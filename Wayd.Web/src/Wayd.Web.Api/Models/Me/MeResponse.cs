@@ -11,7 +11,7 @@ public sealed record MeResponse
 {
     /// <summary>
     /// The caller's user account id. Pass it only where a parameter's description says it takes a user
-    /// id; role, assignee and employeeId parameters take <see cref="Employee"/>'s id instead.
+    /// id; role, assignee and employeeId parameters take <c>employee</c>'s id instead.
     /// </summary>
     public required string UserId { get; init; }
 

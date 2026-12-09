@@ -31,7 +31,7 @@ public sealed class UpdateExternalWorkspaceCommandHandler(IWorkDbContext workDbC
             return Result.Failure($"Workspace {request.ExternalWorkspace.Id} not found.");
         }
 
-        // TODO: The workspace name may have been changed, so don't update at this time.  This will be handled in a future release.
+        // TODO: sync the name once renames are handled; it may have been changed in Wayd, so it is kept for now.
         var workspaceResult = workspace.Update(workspace.Name, request.ExternalWorkspace.Description, _dateTimeProvider.Now);
         if (workspaceResult.IsFailure)
         {

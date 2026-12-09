@@ -15,7 +15,7 @@ public sealed class PlanningIntervalIteration : BaseSoftDeletableEntity, ILocalS
 
     internal PlanningIntervalIteration(Guid planningIntervalId, string name, IterationCategory category, LocalDateRange dateRange)
     {
-        // TODO guard against default planningIntervalId, but PI would need to generate a new Guid, rather than depend on the DB for this to work.
+        // TODO: guard against a default planningIntervalId once the PI generates its own Guid instead of the database.
         PlanningIntervalId = planningIntervalId;
         Name = name;
         Category = category;
@@ -38,7 +38,7 @@ public sealed class PlanningIntervalIteration : BaseSoftDeletableEntity, ILocalS
     public PlanningInterval? PlanningInterval { get; private set; }
 
     /// <summary>
-    /// The name of the Planning Interval.
+    /// The iteration's name, trimmed. Required.
     /// </summary>
     public string Name
     {
@@ -67,7 +67,6 @@ public sealed class PlanningIntervalIteration : BaseSoftDeletableEntity, ILocalS
 
     /// <summary>Iteration state on given date.</summary>
     /// <param name="date">The date.</param>
-    /// <returns></returns>
     public IterationState StateOn(LocalDate date)
     {
         if (DateRange.IsPastOn(date)) { return IterationState.Completed; }
@@ -78,10 +77,6 @@ public sealed class PlanningIntervalIteration : BaseSoftDeletableEntity, ILocalS
     /// <summary>
     /// Updates the Planning Interval Iteration.
     /// </summary>
-    /// <param name="name"></param>
-    /// <param name="category"></param>
-    /// <param name="dateRange"></param>
-    /// <returns></returns>
     internal Result Update(string name, IterationCategory category, LocalDateRange dateRange)
     {
         Name = name;
@@ -94,11 +89,6 @@ public sealed class PlanningIntervalIteration : BaseSoftDeletableEntity, ILocalS
     /// <summary>
     /// Factory method to create a Planning Interval Iteration.
     /// </summary>
-    /// <param name="planningIntervalId"></param>
-    /// <param name="name"></param>
-    /// <param name="category"></param>
-    /// <param name="dateRange"></param>
-    /// <returns></returns>
     internal static PlanningIntervalIteration Create(Guid planningIntervalId, string name, IterationCategory category, LocalDateRange dateRange)
     {
         return new PlanningIntervalIteration(planningIntervalId, name, category, dateRange);

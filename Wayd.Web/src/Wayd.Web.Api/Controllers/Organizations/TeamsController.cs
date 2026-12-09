@@ -153,7 +153,7 @@ public class TeamsController(
     }
 
     [HttpPost("members/import")]
-    [MustHavePermission(ApplicationAction.ManageTeamMemberships, ApplicationResource.Teams)]
+    [MustHavePermission(ApplicationAction.Update, ApplicationResource.Teams)]
     [EndpointSummary("Submit a csv file of team staffing rows to import. Returns the run — 200 once it has finished, 202 while it is still queued or running.")]
     [ProducesResponseType(typeof(ImportProcessDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ImportProcessDto), StatusCodes.Status202Accepted)]
@@ -305,7 +305,7 @@ public class TeamsController(
     }
 
     [HttpPost("{id}/team-memberships")]
-    [MustHavePermission(ApplicationAction.Update, ApplicationResource.Teams)]
+    [MustHavePermission(ApplicationAction.ManageTeamMemberships, ApplicationResource.Teams)]
     [EndpointSummary("Place a team under a team of teams for a date range.")]
     [EndpointDescription(
         "Takes the team's UUID `id`, which must match the body's `teamId`, and the parent team of teams' UUID in `parentTeamId` (resolve it with TeamsOfTeams_GetList). `start` and optional `end` are yyyy-MM-dd; no `end` is open-ended. Both teams must be active, and the range must not overlap another of the team's memberships: to move a team, first end its current membership with Teams_UpdateTeamMembership, then add the new one starting the day after. The hierarchy drives team-of-teams rollups (capacity, work distribution) for those dates.")]
@@ -326,7 +326,7 @@ public class TeamsController(
     }
 
     [HttpPut("{id}/team-memberships/{teamMembershipId}")]
-    [MustHavePermission(ApplicationAction.Update, ApplicationResource.Teams)]
+    [MustHavePermission(ApplicationAction.ManageTeamMemberships, ApplicationResource.Teams)]
     [EndpointSummary("Change the dates of a team's membership in a team of teams.")]
     [EndpointDescription(
         "Takes the team's UUID `id` and the membership's `teamMembershipId` from Teams_GetTeamMemberships, each of which must match the body. **Both dates are overwritten: an omitted `end` makes the membership open-ended**, so pass the current `end` back to keep it. Both teams must be active, and the new range must not overlap the team's other memberships. The parent cannot be changed here: end this membership and add another.")]
@@ -349,7 +349,7 @@ public class TeamsController(
     }
 
     [HttpDelete("{id}/team-memberships/{teamMembershipId}")]
-    [MustHavePermission(ApplicationAction.Update, ApplicationResource.Teams)]
+    [MustHavePermission(ApplicationAction.ManageTeamMemberships, ApplicationResource.Teams)]
     [EndpointSummary("Remove a team's membership in a team of teams.")]
     [EndpointDescription(
         "Takes the team's UUID `id` and the membership's `teamMembershipId` from Teams_GetTeamMemberships. The membership is deleted for its whole range, so the team drops out of the parent's rollups for past dates too; to record that a team left, end the membership with Teams_UpdateTeamMembership instead. Both teams must be active.")]

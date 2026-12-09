@@ -52,7 +52,7 @@ public sealed class DeleteProjectCommandHandler(IProjectPortfolioManagementDbCon
                         // CanBeDeleted reads the status history. Without this it reads as empty and a
                         // reverted project looks like one that never ran.
                         .ThenInclude(p => p.StatusHistory)
-                    // The rest of the project relationships are already include from the initial project query
+                    // The project's other relationships were loaded by the project query above.
                     .AsQueryable();
             if (project.ProgramId.HasValue)
             {

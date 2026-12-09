@@ -125,10 +125,8 @@ public class AuthController(
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<ActionResult<AuthProvidersResponse>> GetProviders(CancellationToken cancellationToken)
     {
-        // Anonymous and cheap — the frontend calls this before constructing any
-        // OIDC client. The response contains only public OIDC client metadata
-        // (Authority, ClientId, Scopes) per provider; AllowedTenantIds and any
-        // future secrets are deliberately not exposed here.
+        // Anonymous: the frontend calls this before constructing any OIDC client. Return only public
+        // OIDC client metadata (Authority, ClientId, Scopes); never AllowedTenantIds or a secret.
         var response = await _tokenService.GetAuthProviders(cancellationToken);
         return Ok(response);
     }

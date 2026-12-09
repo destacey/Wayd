@@ -84,7 +84,7 @@ const EditTeamOfTeamsOperatingModelForm = ({
       okText="Save"
       confirmLoading={isSaving}
       onCancel={handleCancel}
-      keyboard={false} // disable esc key to close modal
+      keyboard={false}
       destroyOnHidden
     >
       <Spin spinning={isLoadingData} description="Loading operating model...">

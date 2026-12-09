@@ -182,7 +182,7 @@ describe('ListDetailLayout', () => {
     it('keeps the handle out of the scrolling container', () => {
       // Arrange / Act — the handle is positioned in the gap OUTSIDE the panel
       // box, so an `overflow` between it and the panel clips it: rendered, in
-      // the DOM, and invisible. That shipped once.
+      // the DOM, and invisible.
       renderPanel()
 
       // Assert — the scroll container is a sibling of the handle, not its

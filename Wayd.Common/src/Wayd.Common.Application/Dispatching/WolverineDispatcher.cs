@@ -8,8 +8,8 @@ namespace Wayd.Common.Application.Dispatching;
 /// site goes through <see cref="IDispatcher"/>.
 /// </summary>
 /// <remarks>
-/// Each overload calls <c>IMessageBus.InvokeAsync&lt;T&gt;(object, ...)</c>, passing the command/query
-/// typed only as <see cref="object"/> — Wolverine routes on the concrete runtime type. The current
+/// Each <c>Send</c> overload calls <c>IMessageBus.InvokeAsync&lt;T&gt;(object, ...)</c>, passing the
+/// command/query typed only as <see cref="object"/> — Wolverine routes on the concrete runtime type. The current
 /// user id is stamped onto the outgoing envelope so it survives Wolverine's fresh-per-message DI scope
 /// (see <c>UserIdentityMiddleware</c>); without it, sends originating outside an HTTP request
 /// (Hangfire jobs) would lose audit attribution.
@@ -62,15 +62,14 @@ internal sealed class WolverineDispatcher(IMessageBus bus, ICurrentUser currentU
 
     /// <summary>
     /// Builds <see cref="DeliveryOptions"/> carrying the current user id header when one is available,
-    /// so the handler's fresh scope can restore it. Returns <c>null</c> when there is no user, letting
-    /// the caller use the plain <c>InvokeAsync</c> overload — behaviourally identical to before for the
-    /// anonymous/system path.
+    /// so the handler's fresh scope can restore it. <paramref name="onBehalfOfUserId"/>, when given, is
+    /// stamped instead of the current user. Returns <c>null</c> when there is no user to carry, letting the
+    /// caller use the overload without options.
     /// </summary>
     private DeliveryOptions? UserDeliveryOptions(string? onBehalfOfUserId = null)
     {
-        // An explicit attribution wins outright, including over a system scope. A maintenance job
-        // republishing someone's stalled import is exactly the case: the scope is System, and stamping
-        // nothing would attribute every record the run creates to the job rather than to them.
+        // An explicit attribution wins, even in a system scope: a maintenance job republishing someone's
+        // stalled import must attribute the records the run creates to that user, not to the job.
         if (!string.IsNullOrEmpty(onBehalfOfUserId))
         {
             var onBehalfOf = new DeliveryOptions();
@@ -78,9 +77,8 @@ internal sealed class WolverineDispatcher(IMessageBus bus, ICurrentUser currentU
             return onBehalfOf;
         }
 
-        // System scopes are self-identifying — a handler scope with no HTTP context and no user header
-        // already resolves to ActorKind.System — so propagating the system id would be redundant. The
-        // header exists solely to carry a real acting user across the scope boundary.
+        // A handler scope with no HTTP context and no user header already resolves to ActorKind.System,
+        // so a system id needs no header.
         if (_currentUser.Kind == ActorKind.System)
         {
             return null;

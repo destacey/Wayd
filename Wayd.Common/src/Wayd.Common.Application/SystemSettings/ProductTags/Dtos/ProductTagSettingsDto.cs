@@ -1,5 +1,6 @@
 namespace Wayd.Common.Application.SystemSettings.ProductTags.Dtos;
 
+/// <summary>Organization-wide settings for tagging products. Returned by the product tag settings endpoints.</summary>
 public sealed record ProductTagSettingsDto
 {
     /// <summary>

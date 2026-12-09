@@ -2,6 +2,9 @@ using System.Text.Json.Serialization;
 
 namespace Wayd.Web.Api.Models.Planning.Roadmaps;
 
+/// <summary>
+/// A new roadmap item. The <c>$type</c> discriminator picks the kind: activity, milestone or timebox.
+/// </summary>
 [JsonDerivedType(typeof(CreateRoadmapActivityRequest), typeDiscriminator: "activity")]
 [JsonDerivedType(typeof(CreateRoadmapMilestoneRequest), typeDiscriminator: "milestone")]
 [JsonDerivedType(typeof(CreateRoadmapTimeboxRequest), typeDiscriminator: "timebox")]
@@ -23,12 +26,12 @@ public abstract record CreateRoadmapItemRequest
     public string? Description { get; set; }
 
     /// <summary>
-    /// The parent Roadmap Item Id. This is used to connect Roadmap Items together.
+    /// The id of the Roadmap Item this one sits under, or null for a root item.
     /// </summary>
     public Guid? ParentId { get; set; }
 
     /// <summary>
-    /// The color of the Roadmap Item. This is used to display the Roadmap Item in the UI.
+    /// The color the Roadmap Item is drawn in.
     /// </summary>
     public string? Color { get; set; }
 }

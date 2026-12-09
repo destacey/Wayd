@@ -151,7 +151,7 @@ public sealed class RoadmapBaselineBackfillTests(SqlServerDbContextFixture fixtu
         var connection = context.Database.GetDbConnection();
         await connection.OpenAsync(ct);
         await using var command = connection.CreateCommand();
-        // The backfill was written when owners were managers; the fixture's schema is the current one.
+        // The backfill's SQL names the managers table, which the fixture's current schema has renamed to owners.
         command.CommandText = BackfillRoadmapBaselineActivity.UpSql
             .Replace("[Planning].[RoadmapManagers]", "[Planning].[RoadmapOwners]")
             .Replace("m.[ManagerId]", "m.[EmployeeId]");

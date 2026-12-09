@@ -24,9 +24,8 @@ public sealed class RunImportProcessCommandHandler(
     ILogger<RunImportProcessCommandHandler> logger) : ICommandHandler<RunImportProcessCommand>
 {
     /// <summary>
-    /// How long one of a run's commands may take. Generous rather than tuned: the point is that a run is
-    /// bounded by its row cap and not by a caller's patience, so the ceiling only has to be past anything a
-    /// capped file can reach. The stall sweep, not this, is what ends a run that is genuinely stuck.
+    /// How long one of a run's commands may take. Deliberately generous: it only has to exceed anything a file
+    /// within the row cap can reach. The stall sweep, not this, ends a run that is genuinely stuck.
     /// </summary>
     private static readonly TimeSpan ImportCommandTimeout = TimeSpan.FromMinutes(10);
 
@@ -74,10 +73,9 @@ public sealed class RunImportProcessCommandHandler(
         var lastPassIndex = definition.Passes.Count - 1;
         var stoppedEarly = false;
 
-        // A chunk writes its records, their audit trail and their activity log in one transaction, and an
-        // atomic import does the whole file that way. That is minutes of work on a large file, against a
-        // ceiling meant for a request; without this the run fails on every attempt with nothing but
-        // "Execution Timeout Expired" to say why.
+        // A chunk (or a whole atomic file) is one transaction of records, audit trail and activity log: minutes
+        // on a large file. Under the request-sized default timeout every attempt fails with only "Execution
+        // Timeout Expired" to say why.
         using var commandTimeout = _importDbContext.WithCommandTimeout(ImportCommandTimeout);
 
         try
@@ -508,12 +506,11 @@ public sealed class RunImportProcessCommandHandler(
     /// </summary>
     /// <remarks>
     /// Every module interface resolves to the one context in this message, so without this a fifty
-    /// thousand row import would hold every record it created for the life of the run. The chunk is the
-    /// natural boundary: it has just been saved, and nothing later needs it.
+    /// thousand row import would hold every record it created for the life of the run. The chunk has just
+    /// been saved, and nothing later needs it.
     /// <para>
-    /// Which is also the constraint this places on a definition — a pass may not rely on entities an
-    /// earlier pass left tracked. Both multi-pass imports already query theirs back by natural key, which
-    /// is what makes that reasonable to ask.
+    /// A pass must therefore not rely on entities an earlier pass left tracked; it queries them back, by
+    /// natural key or by the row's created entity id.
     /// </para>
     /// <para>
     /// The run and its rows stay: the runner keeps writing to them, and completes them at the end.
@@ -657,10 +654,9 @@ public sealed class RunImportProcessCommandHandler(
     /// <remarks>
     /// The pass is given the whole chunk, so its lookups stay batched and a clean chunk costs one call. When
     /// a row is rejected, everything the pass staged is thrown away and the chunk run again without the
-    /// rejected groups, until a run rejects nothing. Discarding and re-running asks nothing of the definition
-    /// beyond what every pass already does — read what it needs from the database each time it is called —
-    /// where undoing one group's changes in place would need the runner to know which entities belong to it.
-    /// Each re-run drops at least one group, so it ends; a clean chunk is never re-run.
+    /// rejected groups, until a run rejects nothing. This relies only on what every pass already does — read
+    /// what it needs from the database each time it is called — so the runner never needs to know which
+    /// entities belong to which group. Each re-run drops at least one group, so it ends.
     /// <para>
     /// A row kept out only for its group's sake says so, and names the row that was rejected, so the details
     /// page shows why a valid row did not apply.

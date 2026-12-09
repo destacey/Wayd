@@ -143,9 +143,9 @@ internal sealed class OidcTokenValidator : IOidcTokenValidator
 
     private void EnforceEntraTenantAllowlist(OidcProvider provider, ClaimsPrincipal principal)
     {
-        // The entity rejects an Entra row created without AllowedTenantIds, but
-        // a row could theoretically be in the DB pre-invariant (defensive null
-        // check) or mutated externally. Empty allowlist means reject everything.
+        // The entity rejects an Entra row created without AllowedTenantIds, but a row
+        // written before that rule or edited by hand may lack them. An empty allowlist
+        // rejects everything.
         var allowed = provider.AllowedTenantIds;
         if (allowed is null || allowed.Count == 0)
         {

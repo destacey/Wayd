@@ -5,8 +5,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Seeding.Areas;
 /// </summary>
 /// <remarks>
 /// Areas name themselves with an <c>area.thing</c> key. The prefix is the area of Wayd the records belong
-/// to, so a new one — product management, planning — adds a sibling set rather than editing an ordering
-/// anyone has to keep in their head.
+/// to, so a new area adds a sibling set rather than editing an ordering anyone has to keep in their head.
 /// </remarks>
 public abstract class SeedArea(string name, params string[] dependsOn) : ISeedArea
 {

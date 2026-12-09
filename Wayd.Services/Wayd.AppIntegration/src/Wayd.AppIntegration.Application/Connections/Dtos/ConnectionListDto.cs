@@ -16,7 +16,11 @@ using Wayd.Common.Domain.Enums.AppIntegrations;
 
 namespace Wayd.AppIntegration.Application.Connections.Dtos;
 
-[JsonDerivedType(typeof(ConnectionListDto), typeDiscriminator: "connection")]
+/// <summary>
+/// A connection to an outside system in a connection list. The <c>$type</c> discriminator names the connector
+/// (<c>azure-devops</c>, <c>azure-openai</c>, <c>entra</c>, <c>workday</c>, <c>teams</c>).
+/// </summary>
+[JsonDerivedType(typeof(ConnectionListDto),typeDiscriminator: "connection")]
 [JsonDerivedType(typeof(AzureDevOpsConnectionListDto), typeDiscriminator: "azure-devops")]
 [JsonDerivedType(typeof(AzureOpenAIConnectionListDto), typeDiscriminator: "azure-openai")]
 [JsonDerivedType(typeof(EntraConnectionListDto), typeDiscriminator: "entra")]
@@ -43,7 +47,7 @@ public record ConnectionListDto : IMapFrom<Connection>
 
     /// <summary>
     /// The outside system the connection reaches, which other connections to it share. Null whenever
-    /// <see cref="SystemId"/> is.
+    /// <c>systemId</c> is.
     /// </summary>
     public ExternalSystemNavigationDto? ExternalSystem { get; set; }
 
@@ -76,7 +80,6 @@ public record ConnectionListDto : IMapFrom<Connection>
 
     public virtual void ConfigureMapping(TypeAdapterConfig config)
     {
-        // Configure base mapping with derived type includes
         config.NewConfig<Connection, ConnectionListDto>()
             .Include<AzureDevOpsBoardsConnection, AzureDevOpsConnectionListDto>()
             .Include<AzureOpenAIConnection, AzureOpenAIConnectionListDto>()

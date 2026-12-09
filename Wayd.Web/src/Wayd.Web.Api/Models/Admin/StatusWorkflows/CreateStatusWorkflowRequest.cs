@@ -2,6 +2,7 @@
 
 namespace Wayd.Web.Api.Models.Admin.StatusWorkflows;
 
+/// <summary>Creates a draft status workflow, with no statuses yet, for one owner type.</summary>
 public sealed record CreateStatusWorkflowRequest
 {
     /// <summary>
@@ -15,7 +16,7 @@ public sealed record CreateStatusWorkflowRequest
     public string? Description { get; set; }
 
     /// <summary>
-    /// The key of the owner type the workflow is built for (e.g., "Release").
+    /// The key of the owner type the workflow is built for, such as <c>delivery.release</c>.
     /// </summary>
     public string OwnerType { get; set; } = default!;
 

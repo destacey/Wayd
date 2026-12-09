@@ -1,6 +1,5 @@
-// timeline/render/capture-limits.ts
 // Canvas budgeting for the PNG export. Browsers cap both a canvas's individual
-// side length and its total area; exceeding either yields a BLANK canvas rather
+// side length and its total area; exceeding either yields a blank canvas rather
 // than an exception, so an unbudgeted rasterise fails silently. Pure, so these
 // are unit-testable without a DOM.
 //
@@ -39,7 +38,7 @@ export function fitScaleToBudget(
 /**
  * True when `width` x `height` (CSS px) exceeds a single canvas even at 1x, so
  * no scale can rasterise it. `fitScaleToBudget` floors at 1 to keep output
- * legible, which means it CANNOT express this case — callers must check here
+ * legible, which means it cannot express this case — callers must check here
  * first and fail with a useful message rather than handing the browser an
  * over-cap canvas that comes back blank.
  */

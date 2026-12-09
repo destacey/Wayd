@@ -8,10 +8,9 @@ namespace Wayd.Web.Api.Tests.Sut.Models.ProductManagement.Deployments;
 /// The deployment an API caller starts, and what it becomes.
 /// </summary>
 /// <remarks>
-/// A deployment carries either a version or a package, never both and never neither. The version field
-/// was named <c>ReleaseId</c> after Release and Version were split, so a caller sending
-/// <c>versionId</c> bound nothing — and the request was then refused for naming neither, which reads
-/// as a validation bug rather than a binding one.
+/// A deployment carries either a version or a package, never both and never neither. A <c>versionId</c> that
+/// binds to nothing is refused for naming neither, which reads as a validation bug rather than a binding
+/// one, so these tests pin the mapping.
 /// </remarks>
 public sealed class StartDeploymentRequestTests
 {

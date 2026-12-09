@@ -7,16 +7,17 @@ using System.IO;
 using System;
 namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 {
+    /// <summary>
+    /// A compact reference to another record: its id, human-readable key and name, enough to show and link to it.
+    /// </summary>
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
-    #pragma warning disable CS1591
     public partial class NavigationDtoOfGuidAndInteger : IParsable
-    #pragma warning restore CS1591
     {
-        /// <summary>The id property</summary>
+        /// <summary>The referenced record&apos;s id.</summary>
         public Guid? Id { get; set; }
-        /// <summary>The key property</summary>
+        /// <summary>The referenced record&apos;s human-readable key, shown in place of the id in the UI and in URLs.</summary>
         public int? Key { get; set; }
-        /// <summary>The name property</summary>
+        /// <summary>The referenced record&apos;s name.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? Name { get; set; }

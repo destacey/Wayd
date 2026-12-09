@@ -3,16 +3,14 @@ using Wayd.Common.Domain.Models;
 
 namespace Wayd.Common.Application.Dtos;
 
+/// <summary>
+/// Links an object in an external system to the Wayd record it syncs to, and whether that sync is running.
+/// </summary>
 public sealed class IntegrationStateDto : IMapFrom<IntegrationState<Guid>>
 {
+    /// <summary>Id of the Wayd record the external object is linked to, such as a workspace or work process.</summary>
     public required Guid InternalId { get; set; }
-    public bool IsActive { get; set; }
 
-    // TODO: not working with generic type
-    //public void ConfigureMapping(TypeAdapterConfig config)
-    //{
-    //    config.NewConfig<IntegrationState<TId>, IntegrationStateDto<TId>>()
-    //        .Map(dest => dest.InternalId, src => (TId)src.InternalId)
-    //        .Map(dest => dest.IsActive, src => src.IsActive);
-    //}
+    /// <summary>Whether syncing from the external object is active; false while it is paused.</summary>
+    public bool IsActive { get; set; }
 }

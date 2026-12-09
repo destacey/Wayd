@@ -2,6 +2,7 @@
 
 namespace Wayd.Web.Api.Models.AppIntegrations.Connections;
 
+/// <summary>Updates an Azure OpenAI connection; send it with the type discriminator <c>azure-openai</c>.</summary>
 public sealed record UpdateAzureOpenAIConnectionRequest : UpdateConnectionRequest
 {
     /// <summary>
@@ -10,7 +11,7 @@ public sealed record UpdateAzureOpenAIConnectionRequest : UpdateConnectionReques
     public required string BaseUrl { get; set; }
 
     /// <summary>
-    /// The API key for Azure OpenAI resource. Leave blank to keep the stored value, unless the update changes
+    /// The API key for the Azure OpenAI resource. Leave blank to keep the stored value, unless the update changes
     /// the Base URL's host or port, which needs it entered again.
     /// </summary>
     /// <remarks>
@@ -20,7 +21,7 @@ public sealed record UpdateAzureOpenAIConnectionRequest : UpdateConnectionReques
     public string? ApiKey { get; set; }
 
     /// <summary>
-    /// The OpenAI model deployment name to use for this connection (e.g. "gpt-4o")
+    /// The OpenAI model deployment name to use for this connection (e.g. "gpt-4o").
     /// </summary>
     public required string DeploymentName { get; set; }
 

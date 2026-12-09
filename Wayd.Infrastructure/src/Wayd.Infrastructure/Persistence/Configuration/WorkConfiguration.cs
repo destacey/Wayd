@@ -526,10 +526,8 @@ public class WorkItemLinkConfig : IEntityTypeConfiguration<WorkItemLink>
             .HasForeignKey(w => w.RemovedById)
             .OnDelete(DeleteBehavior.Restrict);
 
-        // Configure Source/Target relationships here on the dependent (WorkItemLink)
-        // by mapping to the WorkItem inverse collection names. This avoids ambiguity
-        // between multiple relationships connecting WorkItem and WorkItemLink.
-        // (Placed below in the WorkItemLinkConfig section.)
+        // Source/Target are configured in WorkItemConfig, against WorkItem's typed link collections, which keeps
+        // the several WorkItem–WorkItemLink relationships unambiguous.
     }
 }
 
@@ -641,8 +639,7 @@ public class IterationConfig : IEntityTypeConfiguration<Iteration>
             .HasForeignKey(m => m.ObjectId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        // TODO: this is needed for the nested mapping to work correctly. Not sure why Mapster doesn't pick it up automatically.
-        // WorkIterationNavigationDto with Team property
+        // TODO: find why Mapster needs this to map WorkIterationNavigationDto's nested Team.
         builder.Navigation(i => i.Team)
             .AutoInclude();
     }
@@ -769,8 +766,9 @@ public class IterationSourceSystemConfig : IEntityTypeConfiguration<IterationSou
 {
     public void Configure(EntityTypeBuilder<IterationSourceSystem> builder)
     {
-        // A join, not a table: migrations leave it alone. See WorkspaceSourceSystemConfig for why the match is written
-        // here. Azure DevOps paths separate their levels with a backslash; a web address takes a slash.
+        // A join, not a table: migrations leave it alone. The match on connector and system id is written here because
+        // EF cannot use complex-property columns as a foreign key. Azure DevOps paths separate their levels with a
+        // backslash; a web address takes a slash.
         builder.ToSqlQuery($"""
             SELECT i.[Id] AS [IterationId], s.[Name] AS [SystemName], s.[SprintUrlTemplate],
                 (SELECT m.[Value] FROM [{SchemaNames.Work}].[IterationExternalMetadata] AS m WHERE m.[ObjectId] = i.[Id] AND m.[Name] = 'ProjectId') AS [ProjectId],

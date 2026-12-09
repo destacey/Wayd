@@ -161,7 +161,6 @@ const ProjectPlanTable = ({
   const { user } = useAuth()
   const currentEmployeeId = user?.employeeId ?? null
 
-  // Modal form state
   const [openCreateTaskForm, setOpenCreateTaskForm] = useState(false)
   const [openEditTaskForm, setOpenEditTaskForm] = useState(false)
   const [openDeleteTaskForm, setOpenDeleteTaskForm] = useState(false)
@@ -233,7 +232,6 @@ const ProjectPlanTable = ({
       const overIdx = overIndex ?? flat.findIndex((n) => n.id === overNodeId)
       const isDraggingUp = activeIdx > overIdx
 
-      // Scan backwards from over index to find the nearest stage
       let nearestStageId: string | null = null
       for (let i = Math.min(overIdx, flat.length - 1); i >= 0; i--) {
         if (flat[i].nodeType === 'Stage') {
@@ -244,7 +242,7 @@ const ProjectPlanTable = ({
 
       if (nearestStageId) {
         // If dragging up and the nearest stage is the task's current stage,
-        // use the stage above it instead (the user intends to leave this stage)
+        // use the stage above it instead: the user means to leave this stage.
         const activeNode = flat[activeIdx]
         if (isDraggingUp && activeNode?.projectStageId === nearestStageId) {
           const stages = flat.filter((n) => n.nodeType === 'Stage')
@@ -358,7 +356,7 @@ const ProjectPlanTable = ({
   // Stages, tasks and milestones drawn on a shared time axis to the right of the
   // grid. Chart mechanics live in the shared engine (components/common/timeline/
   // gantt); project-plan-gantt.tsx supplies the accessors for our node shape.
-  // Show/hide the chart. Persisted across projects (see useGanttVisibility).
+  // Whether the chart shows is remembered across projects.
   const ganttVisibility = useGanttVisibility('project-plan')
   const showGantt = ganttVisibility.visible
 
@@ -384,7 +382,7 @@ const ProjectPlanTable = ({
   }
 
   // Domain drives the drag clamp range; pxPerMs comes from the zoom level. Both
-  // are computed the same way the chart's scale is (no duplication).
+  // come from the same helpers as the chart's scale, so a drag and the chart agree.
   const { domainStart, domainEnd } = computeProjectPlanGanttDomain(tasks)
 
   // Zoom is floored so the chart always fills the pane — zooming out past the

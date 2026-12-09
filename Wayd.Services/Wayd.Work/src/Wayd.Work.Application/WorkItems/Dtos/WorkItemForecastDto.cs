@@ -2,6 +2,10 @@
 
 namespace Wayd.Work.Application.WorkItems.Dtos;
 
+/// <summary>
+/// A Monte Carlo forecast of when a work item, or the open backlog work under it, will be done, simulated from
+/// its teams' recent throughput and its dependencies.
+/// </summary>
 public sealed record WorkItemForecastDto
 {
     /// <summary>
@@ -65,14 +69,22 @@ public sealed record WorkItemForecastDto
     /// </summary>
     public double? ChanceOfFinishingByTargetDate { get; init; }
 
+    /// <summary>How many trials were simulated; 0 when no forecast was made.</summary>
     public int Trials { get; init; }
 
+    /// <summary>
+    /// How many trials did not finish within the forecast horizon (730 days); they are missing from
+    /// <c>histogram</c>.
+    /// </summary>
     public int TrialsBeyondHorizon { get; init; }
 
+    /// <summary>The days by which 50, 70, 85 and 95 percent of trials finished; empty when no forecast was made.</summary>
     public List<ForecastPercentileDto> Percentiles { get; init; } = [];
 
+    /// <summary>How many trials finished on each day, in date order; empty when no forecast was made.</summary>
     public List<ForecastHistogramBucketDto> Histogram { get; init; } = [];
 
+    /// <summary>The dependencies the forecast simulated, each with how often it set its successor's finish.</summary>
     public List<ForecastDependencyInfluenceDto> Dependencies { get; init; } = [];
 
     /// <summary>

@@ -7,8 +7,6 @@ audience: [user]
 
 # Your Profile
 
-After logging in, you can manage your profile and account settings.
-
 ## Viewing Your Profile
 
 Click your avatar in the top-right corner of the application and choose **Account**. The **Account** page has five tabs: **Profile**, **Preferences**, **Sessions**, **PATs**, and **Claims**.
@@ -107,13 +105,13 @@ See the [API Reference](../reference/api.mdx#personal-access-tokens-pats) for fu
 - The **PATs** tab lists your tokens with their **Status** (Active, Revoked, or Expired), their **Access**, when they expire, and when they were last used
 - **Edit** an active token to change its name or expiration date. Creating and editing tokens works only while you are signed in to Wayd, not with a token
 - **Revoke** a token when it's no longer needed — this immediately invalidates it
-- **Delete** a token to remove it from the list permanently; expired and revoked tokens can be deleted to clean up
+- **Delete** a token, in any status, to remove it from the list permanently; deleting an active token also invalidates it
 - If your tokens can't be loaded, the tab says so and offers **Retry** rather than an empty list
 
 A full-access PAT inherits your permissions — it can do anything you can do in the API. A read-only PAT keeps only the ones that read, and is refused anything that changes data. Neither has a permission you lack. A token's access is set when you create it; to change it, create a new token. Treat them like passwords and don't share them.
 
+Creating, renaming, changing the expiration of, revoking and deleting a token are recorded in your account's activity, which administrators can see. The record names the token, never its value.
+
 ## Claims
 
 The **Claims** tab lists the claims in your current sign-in, by **Type** and **Value** — among them the permissions your roles grant. It is mostly useful when working out with an administrator why you can or cannot do something.
-
-Creating, renaming, changing the expiration of, revoking and deleting a token are recorded in your account's activity, which administrators can see. The record names the token, never its value.

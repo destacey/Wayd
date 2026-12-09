@@ -21,11 +21,12 @@ import type { WaydGridFeatures } from './grid-features'
 
 // TanStack table types with the grid's feature set pre-bound.
 //
-// v9 puts a TFeatures generic first on every public type (ColumnDef<TFeatures,
-// TData, TValue>), so importing these straight from '@tanstack/react-table'
-// binds the ROW type to the features slot and fails to compile. Binding it
-// once here keeps call sites at the familiar (TData, TValue) arity and makes
-// this the only place that knows which features the grid runs on. Import
+// TanStack puts a TFeatures generic first on every public type
+// (ColumnDef<TFeatures, TData, TValue>), so importing these straight from
+// '@tanstack/react-table' binds the ROW type to the features slot and fails to
+// compile. Binding it once here keeps call sites at the familiar
+// (TData, TValue) arity and makes this the only place that knows which
+// features the grid runs on. Import
 // table types from this barrel, never from '@tanstack/react-table' directly.
 export type Cell<TData extends RowDataCore, TValue> = CellCore<
   WaydGridFeatures,
@@ -91,7 +92,7 @@ export type HeaderContext<TData extends RowDataCore, TValue> = HeaderContextCore
 export type { ColumnVisibilityState as VisibilityState } from '@tanstack/react-table'
 export { flexRender } from '@tanstack/react-table'
 
-// Shared column meta types (+ TanStack ColumnMeta module augmentation)
+// Shared column meta types
 export type {
   FilterOption,
   WaydColumnType,

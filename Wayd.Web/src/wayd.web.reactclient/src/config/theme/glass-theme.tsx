@@ -101,8 +101,8 @@ const useStyles = createStyles(({ css, cssVar }) => {
 })
 
 /**
- * @deprecated No longer offered in the theme picker; kept only so users who
- * already selected it keep a working theme. Marked in THEME_METADATA.
+ * @deprecated Not offered in the theme picker (`deprecated` in THEME_METADATA);
+ * kept so users who already selected it keep a working theme.
  */
 const useGlassTheme = (): AppThemeConfig => {
   const { styles } = useStyles()

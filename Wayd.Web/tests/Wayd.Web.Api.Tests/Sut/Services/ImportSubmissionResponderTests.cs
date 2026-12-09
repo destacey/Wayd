@@ -40,7 +40,7 @@ public sealed class ImportSubmissionResponderTests
     [Fact]
     public async Task Respond_AnswersWithTheOutcomeWhenTheRunHasAlreadyFinished()
     {
-        // Arrange — a small file that failed completely: the case that used to read as "submitted"
+        // Arrange — a small file that failed completely, which must not read as "submitted"
         PollReturns(ImportProcessStatus.Failed);
 
         // Act

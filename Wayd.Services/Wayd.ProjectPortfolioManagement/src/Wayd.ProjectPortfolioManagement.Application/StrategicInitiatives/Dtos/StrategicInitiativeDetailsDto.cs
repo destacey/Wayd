@@ -5,8 +5,10 @@ using Wayd.ProjectPortfolioManagement.Domain.Models.StrategicInitiatives;
 
 namespace Wayd.ProjectPortfolioManagement.Application.StrategicInitiatives.Dtos;
 
+/// <summary>A strategic initiative in full, as returned when reading a single initiative.</summary>
 public sealed record StrategicInitiativeDetailsDto : IMapFrom<StrategicInitiative>
 {
+    /// <summary>The strategic initiative's id.</summary>
     public Guid Id { get; set; }
 
     /// <summary>

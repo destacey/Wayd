@@ -70,9 +70,9 @@ export const employeeApi = apiSlice.injectEndpoints({
       {
         employeeId: string
         statusCategories?: StatusCategory[] | null
-        /** ISO 8601 date string (e.g., "2025-08-25T00:00:00.000Z") */
+        /** ISO 8601 instant; the start of the window a work item must have finished in. */
         doneFrom?: string | null
-        /** ISO 8601 date string (e.g., "2025-08-25T00:00:00.000Z") */
+        /** ISO 8601 instant; the end of the window a work item must have finished in. */
         doneTo?: string | null
       }
     >({

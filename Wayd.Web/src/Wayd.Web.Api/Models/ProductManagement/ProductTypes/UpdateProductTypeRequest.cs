@@ -6,7 +6,7 @@ namespace Wayd.Web.Api.Models.ProductManagement.ProductTypes;
 /// A whole-record update of a product type.
 /// </summary>
 /// <remarks>
-/// Turning <c>IsReleasable</c> off refuses new releases only; those already cut stand as
+/// Turning <c>IsReleasable</c> off refuses new versions only; those already recorded stand as
 /// historical records.
 /// </remarks>
 public sealed record UpdateProductTypeRequest
@@ -27,7 +27,7 @@ public sealed record UpdateProductTypeRequest
     public string? Description { get; set; }
 
     /// <summary>
-    /// Whether releases can be cut against nodes of this type.
+    /// Whether versions can be planned and cut against products of this type.
     /// </summary>
     public bool IsReleasable { get; set; }
 

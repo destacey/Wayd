@@ -6,7 +6,7 @@ namespace Wayd.Common.Application.Discussions.Queries;
 
 /// <summary>
 /// The discussion settings in effect for one scope, such as an intake desk, or for a channel type's default when
-/// <see cref="ScopeId"/> is null. Null when the scope does not exist or the caller cannot see it.
+/// <c>scopeId</c> is null. Null when the scope does not exist or the caller cannot see it.
 /// </summary>
 /// <param name="ChannelType">The registered channel type.</param>
 /// <param name="ScopeId">The scope's record, or null for the channel type's default.</param>

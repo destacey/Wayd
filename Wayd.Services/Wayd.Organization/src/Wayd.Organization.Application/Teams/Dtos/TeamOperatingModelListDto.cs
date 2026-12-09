@@ -42,7 +42,7 @@ public sealed record TeamOperatingModelListDto : IMapFrom<TeamOperatingModel>
 
     /// <summary>
     /// The first day of one of the cadence's periods, which aligns the others; set exactly when
-    /// <see cref="CadenceWeeks"/> is.
+    /// <c>cadenceWeeks</c> is.
     /// </summary>
     public LocalDate? CadenceAnchor { get; set; }
 

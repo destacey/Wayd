@@ -43,7 +43,7 @@ const DeleteRoleForm = ({
     permission: 'Permissions.Roles.Manage',
   })
 
-  // Additional editableRole check
+  // The hook checks the permission claim; the Admin role is never deletable on top of it.
   useEffect(() => {
     if (!role) return
     if (!editableRole) {

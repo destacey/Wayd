@@ -9,7 +9,7 @@ audience: [user, agent]
 
 A **status workflow** is the set of statuses one kind of record moves through — the stages a product passes from Concept to Retired, or a deployment from In Progress to Succeeded. Wayd ships a default workflow for each kind, and this is where you change them.
 
-Workflows are managed under **Settings → System → Status Workflows** and require the `Permissions.StatusWorkflows.*` permissions.
+Workflows are managed under **Settings → System → Status Workflows**; see [Permissions](#permissions) for what each action needs.
 
 :::note[Status is data, meaning is code]
 Renaming a status changes what people read; it does not change what Wayd does. The behaviour is carried by a status's **category** and its **alias**, which are described below. That separation is what lets you call a status whatever your organization calls it without breaking the reports built on it.
@@ -21,7 +21,7 @@ Renaming a status changes what people read; it does not change what Wayd does. T
 
 Every workflow governs exactly one **record type**, chosen when the workflow is created and fixed thereafter. Today those are Product, Version, Release, Release Package, Deployment, Incident, Intake Request, Project Deliverable and Work Item. The screens call it the **Owner Type** in the create form and **Owner** in the workflow list.
 
-A record type whose module is switched off is absent here: while the **Demand Management** feature flag is off, no Intake Request workflow is listed, and none can be created, cloned or reassigned. Incident is absent unless both **Product Management** and **Incident Management** are on.
+A record type whose module is switched off is absent here: while the **Demand Management** feature flag is off, no Intake Request workflow is listed, and none can be created, cloned or reassigned.
 
 The record type also decides the vocabulary available to the workflow's statuses — a Release has a meaning for "Released" that a Product does not.
 
@@ -46,7 +46,7 @@ The **category** is how a status rolls up when something counts records rather t
 | Done | Finished successfully |
 | Removed | Finished without succeeding |
 
-The four categories are the same for every record type, including work items. They are buckets, not definitions: what has to be true before something is Done differs from one kind of record to another, and often from one team to another, and that is decided by the workflow — which statuses it puts in each category — not by the category. A category is what lets Wayd count and compare across those differences. A record type can give the categories names of its own. Where it does, the workflow editor and the tooltip on a record's status show its names; where it does not, they show Proposed, Active, Done and Removed. The names change only what you read: the category, and every rule and report built on it, stays the same.
+The four categories are the same for every record type, including work items. They are buckets, not definitions: what has to be true before something is Done differs from one kind of record to another, and often from one team to another, and that is decided by the workflow — which statuses it puts in each category — not by the category. A category is what lets Wayd count and compare across those differences.
 
 Each record type also declares the categories it cannot do without, and a workflow without a status in each cannot be published. An intake request that could never be accepted or finished would be stuck, so its workflow must have all four:
 
@@ -93,7 +93,7 @@ The category each alias belongs to:
 
 Intake Request's **Accepted** and **Fulfilled** aliases are optional, and its rules otherwise follow the category: any Done status, and any Removed status other than Withdrawn, needs a reason, and only Proposed and Active requests are open. Intake Request workflows always allow any move, because a requester must be able to withdraw from any open status.
 
-Project Deliverable's **In Progress** alias is optional. A deliverable in a Proposed or Active status is open, and a project cannot be completed while any of its deliverables is; any Removed status needs a reason. Every project follows the organization's deliverable workflow.
+Project Deliverable's **In Progress** alias is optional. A deliverable in a Proposed or Active status is open, and a project cannot be completed while any of its deliverables is; any Removed status needs a reason. Every project follows the organization's deliverable workflow, and Project Deliverable workflows always allow any move.
 
 An alias can be held by only one status in a workflow — two statuses both meaning Released would make "is it released?" unanswerable.
 
@@ -129,7 +129,7 @@ A condition belongs to one move, not to the status it leads to: Sunset → Retir
 
 Conditions follow the same exemptions as transitions: a new record's first status and a reassignment are never checked against them.
 
-Only the conditions Wayd can check are offered. Requiring a passed approval is planned and will appear once approvals exist. Moves in a version, release, release package or deployment workflow carry no conditions: the actions that make them have no way to supply one.
+Only the conditions Wayd can check are offered. Moves in a version, release, release package, deployment or incident workflow carry no conditions: the actions that make them have no way to supply one.
 
 #### Publishing a restricted workflow
 
@@ -142,7 +142,7 @@ A restricted delivery workflow is checked differently; see the next section. The
 
 #### Restricting delivery workflows
 
-Versions, releases, release packages and deployments do not move to a status you pick. They move through their actions — **Cut**, **Mark Released**, **Revert**, **Withdraw**, **Record Success**, **Record Failure**, **Roll Back** — each of which goes to the status carrying a particular alias. Restricting one of these workflows decides which of those actions it allows.
+Versions, releases, release packages, deployments and incidents do not move to a status you pick. They move through their actions — **Cut**, **Mark Released**, **Revert**, **Withdraw**, **Record Success**, **Record Failure**, **Roll Back**, and for incidents **Begin Responding**, **Mark Recovered**, **Close** and **Cancel** — each of which goes to the status carrying a particular alias. Restricting one of these workflows decides which of those actions it allows.
 
 Some moves are **required**: the actions, imports and delivery figures depend on them, so a restricted workflow must allow them. The rest are **optional**: leave one out and the action that makes it is refused, with both statuses named, and is no longer offered on the record's page. In the Transitions grid a required move is ticked and marked with a lock, and cannot be cleared. Choosing **Only allowed moves** adds any that are missing, and so does every later change in the grid. A required move that appears after that — because an alias was moved to another status — shows unticked until the next change adds it or you tick it, and publish names it meanwhile.
 
@@ -186,14 +186,14 @@ The **Diagram** section of a workflow's detail page draws the workflow: its stat
 - **Start** marks the initial status, where a new record begins.
 - A status with an alias shows it beneath its name.
 - A move with conditions is marked with the same conditions icon the grid uses; hover or tab to it to see what the move needs. A move that skips a column runs above the columns, and one back to an earlier column below them, so no arrow crosses a status it does not join.
-- In a version, release, release package or deployment workflow, each arrow is labelled with the action that makes the move — Cut, Mark Released, Withdraw — and a lock marks a required one, as in the grid. A move an action makes that the workflow leaves out is drawn dashed and faint, so you can see which actions it refuses; hovering it names the action.
+- In a version, release, release package, deployment or incident workflow, each arrow is labelled with the action that makes the move — Cut, Mark Released, Withdraw — and a lock marks a required one, as in the grid. A move an action makes that the workflow leaves out is drawn dashed and faint, so you can see which actions it refuses; hovering it names the action.
 - A workflow that allows **any move** draws its statuses without arrows, with a note saying any move is allowed. In a delivery workflow the note adds that records still move only through their actions.
 
 Drag the canvas to pan, and use its zoom, fit and fullscreen controls to read a large workflow; **Esc** leaves fullscreen. The boxes cannot be moved.
 
 #### On a record
 
-The **Status History** section of a product, version, release, release package or deployment has a **Timeline / Diagram** switch. **Diagram** draws the workflow the record uses now, with its current status ringed and marked **Current**, and the statuses and moves it has passed through highlighted. Everything else is set back. Under a workflow that allows any move, only the moves the record made are drawn.
+The **Status History** section of a product, version, release, release package, deployment or intake request has a **Timeline / Diagram** switch. **Diagram** draws the workflow the record uses now, with its current status ringed and marked **Current**, and the statuses and moves it has passed through highlighted. Everything else is set back. Under a workflow that allows any move, only the moves the record made are drawn.
 
 The diagram draws only what happened under the current workflow. Changes made under an earlier one — and the move onto this workflow when its records were reassigned — are listed beneath the diagram, under **Under an earlier workflow**. A record that left this workflow and was later moved back has both of its stays on it drawn; only the time spent elsewhere is listed. Anyone who can see the record can see its diagram; it does not need the status workflow permissions.
 
@@ -255,8 +255,6 @@ Renames and reordering apply directly. Anything structural — adding or removin
 2. Edit the draft — add, rename, reclassify, remove, reorder.
 3. **Publish** it. Wayd refuses if a required category or alias is missing, if an alias sits in a category it does not belong to, or if restricted transitions would strand a status, and names what needs fixing.
 4. **Reassign** the record type to it — **Change workflow** on the row of the workflow in use — which is where existing records move across. See [Changing which workflow is used](#changing-which-workflow-is-used).
-
-This is the same shape Jira and Azure DevOps use, and for the same reason: the workflow in use has records depending on it, so changes are staged on a copy rather than applied underneath them.
 
 ## Changing which workflow is used
 
@@ -372,4 +370,4 @@ A workflow's detail page carries an **Activity** section holding its recorded hi
 | Create a workflow, or clone one | `Permissions.StatusWorkflows.Create` |
 | Edit a draft, publish, and reassign a record type | `Permissions.StatusWorkflows.Update` |
 | Archive a workflow | `Permissions.StatusWorkflows.Delete` |
-| See a record's workflow diagram | The permission to view that record — `Permissions.Products.View`, `Permissions.Delivery.View` or `Permissions.Releases.View` |
+| See a record's workflow diagram | The permission to view that record — `Permissions.Products.View`, `Permissions.Delivery.View` or `Permissions.Releases.View`; for an intake request, being able to see the request |

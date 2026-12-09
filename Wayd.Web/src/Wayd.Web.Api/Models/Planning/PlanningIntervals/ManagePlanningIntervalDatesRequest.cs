@@ -2,18 +2,23 @@
 
 namespace Wayd.Web.Api.Models.Planning.PlanningIntervals;
 
+/// <summary>
+/// A planning interval's dates and its complete list of iterations. The list replaces the current one: an
+/// iteration left out is deleted.
+/// </summary>
 public sealed record ManagePlanningIntervalDatesRequest
 {
+    /// <summary>The planning interval's id; required and must match the id in the path.</summary>
     public Guid Id { get; set; }
 
-    /// <summary>Gets or sets the start.</summary>
+    /// <summary>The planning interval's first day.</summary>
     public LocalDate Start { get; set; }
 
-    /// <summary>Gets or sets the end.</summary>
+    /// <summary>The planning interval's last day, on or after <c>start</c>.</summary>
     public LocalDate End { get; set; }
 
     /// <summary>
-    /// The iterations for the Planning Interval.
+    /// The planning interval's iterations.
     /// </summary>
     public List<PlanningIntervalIterationUpsertRequest> Iterations { get; set; } = [];
 

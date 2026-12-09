@@ -3,6 +3,7 @@ using Wayd.ProjectPortfolioManagement.Domain.Enums;
 
 namespace Wayd.Web.Api.Models.Ppm.ProjectTasks;
 
+/// <summary>Creates a task or milestone in a project, under a stage or another task.</summary>
 public sealed record CreateProjectTaskRequest
 {
     /// <summary>
@@ -16,17 +17,17 @@ public sealed record CreateProjectTaskRequest
     public string? Description { get; set; }
 
     /// <summary>
-    /// The type of task (Task or Milestone).
+    /// The type of task: 1 Task, 2 Milestone.
     /// </summary>
     public int TypeId { get; set; }
 
     /// <summary>
-    /// The current status of the task.
+    /// The task's status: 1 Not Started, 2 In Progress, 3 Completed, 4 Canceled. A milestone cannot be In Progress.
     /// </summary>
     public int StatusId { get; set; }
 
     /// <summary>
-    /// The priority level of the task.
+    /// The task's priority: 1 Low, 2 Medium, 3 High.
     /// </summary>
     public int PriorityId { get; set; }
 
@@ -36,7 +37,8 @@ public sealed record CreateProjectTaskRequest
     public List<Guid>? AssigneeIds { get; set; } = [];
 
     /// <summary>
-    /// The progress of the task (optional). Ranges from 0.0 to 100.0. Milestones can not update progress directly.
+    /// The task's percent complete, 0 to 100. Required for a task; omit it for a milestone, whose progress follows
+    /// its status.
     /// </summary>
     public decimal? Progress { get; set; }
 
@@ -150,7 +152,6 @@ public sealed class CreateProjectTaskRequestValidator : CustomValidator<CreatePr
             .NotEmpty()
             .WithMessage("ParentId is required and cannot be an empty GUID.");
 
-        // Milestone-specific validations
         RuleFor(x => x.PlannedDate)
             .NotNull()
             .When(x => x.TypeId == (int)ProjectTaskType.Milestone)
@@ -160,7 +161,6 @@ public sealed class CreateProjectTaskRequestValidator : CustomValidator<CreatePr
             .Must((request, plannedStart) => request.TypeId != (int)ProjectTaskType.Milestone || (request.PlannedStart == null && request.PlannedEnd == null))
             .WithMessage("Milestones cannot have a planned date range.");
 
-        // Task-specific validations
         RuleFor(x => x.PlannedDate)
             .Null()
             .When(x => x.TypeId == (int)ProjectTaskType.Task)

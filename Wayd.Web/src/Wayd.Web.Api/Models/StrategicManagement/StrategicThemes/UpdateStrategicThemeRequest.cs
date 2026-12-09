@@ -2,6 +2,7 @@
 
 namespace Wayd.Web.Api.Models.StrategicManagement.StrategicThemes;
 
+/// <summary>Replaces a strategic theme's name and description; <c>id</c> must match the id in the route.</summary>
 public sealed record UpdateStrategicThemeRequest
 {
     /// <summary>

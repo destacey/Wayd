@@ -119,8 +119,7 @@ describe('create-recurring-job-form helpers', () => {
     })
 
     it('should return no options when nothing is schedulable', () => {
-      // Offering a non-schedulable type produced a 500 from the recurring
-      // endpoint, which is the bug this filter exists to prevent.
+      // The recurring endpoint rejects a non-schedulable type.
       // Arrange
       const jobTypes = [
         jobType(1001, 'Strategic Themes Sync', false),

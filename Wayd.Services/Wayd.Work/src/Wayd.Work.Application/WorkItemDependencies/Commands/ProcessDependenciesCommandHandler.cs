@@ -29,11 +29,9 @@ public sealed class ProcessDependenciesCommandHandler(
         var now = _dateTimeProvider.Now;
         var startTime = Stopwatch.GetTimestamp();
 
-        // Build a queryable for dependencies filtered by SystemId
         var dependenciesQuery = _workDbContext.WorkItemDependencies
             .Where(d => d.Source!.Workspace.OwnershipInfo.SystemId == request.SystemId);
 
-        // Load dependencies that need to be updated
         var dependencies = await dependenciesQuery.ToListAsync(cancellationToken);
         if (dependencies.Count == 0)
         {

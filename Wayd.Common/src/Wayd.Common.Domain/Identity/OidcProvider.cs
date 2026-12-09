@@ -30,9 +30,8 @@ public enum OidcProviderType
 /// <remarks>
 /// No client secret is stored. The frontend uses PKCE for public-client flows,
 /// and the backend validates incoming subject tokens against the provider's
-/// JWKS (no secret required). If a future feature needs a server-side secret
-/// (e.g. authorization-code flow, M2M, refresh-token rotation), an encrypted
-/// column can be added with proper Data Protection wiring at that point.
+/// JWKS. A flow that needs a server-side secret (authorization code, M2M,
+/// refresh-token rotation) must store it in a column encrypted with Data Protection.
 /// </remarks>
 public sealed class OidcProvider : BaseAuditableEntity
 {

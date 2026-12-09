@@ -68,7 +68,7 @@ const CutVersionForm = ({
       okText="Cut"
       confirmLoading={isSaving}
       onCancel={handleCancel}
-      keyboard={false} // disable esc key to close modal
+      keyboard={false}
       destroyOnHidden
     >
       <Form form={form} size="small" layout="vertical" name="cut-version-form">

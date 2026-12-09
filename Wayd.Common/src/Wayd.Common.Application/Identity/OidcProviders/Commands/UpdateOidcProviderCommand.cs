@@ -40,10 +40,8 @@ public sealed class UpdateOidcProviderCommandValidator : CustomValidator<UpdateO
         RuleFor(x => x.ClientId).NotEmpty().MaximumLength(200);
         RuleFor(x => x.Audience).NotEmpty().MaximumLength(500);
         RuleFor(x => x.ClockSkewSeconds).InclusiveBetween(0, 600);
-        // The ProviderType-specific tenant-list rule lives in the handler — we
-        // need to read the persisted ProviderType to know which branch applies,
-        // and FluentValidation can't easily fetch the row here without coupling
-        // to IWaydDbContext just for one MustAsync.
+        // The ProviderType-specific tenant-list rule is enforced by OidcProvider.Update, which
+        // knows the persisted ProviderType; the command does not carry it.
 
         // When auto-registration is enabled a default role is required and must
         // reference an existing role; when disabled it's ignored.

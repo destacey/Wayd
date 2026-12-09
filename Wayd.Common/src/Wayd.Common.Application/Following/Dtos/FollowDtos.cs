@@ -60,7 +60,7 @@ public sealed record FollowedRecordDto
     public HealthStatus? Health { get; init; }
 
     /// <summary>
-    /// The health check <see cref="Health"/> comes from, with its id for reading the rest of it — who reported
+    /// The health check <c>health</c> comes from, with its id for reading the rest of it — who reported
     /// it, when, and the note. Null when the record has no current health.
     /// </summary>
     public FollowedHealthCheckDto? HealthCheck { get; init; }
@@ -142,10 +142,11 @@ public sealed record FollowedRecordDetailDto
     /// <summary>When the record ends or is due, or null.</summary>
     public LocalDate? End { get; init; }
 
-    /// <summary>The record's activity since the caller followed it, newest first, at most <c>ChangeLimit</c> entries.</summary>
+    /// <summary>The record's activity since the caller followed it, newest first, at most 20 entries.</summary>
+    /// <remarks>The limit is <c>GetFollowedRecordQueryHandler.ChangeLimit</c>; change both together.</remarks>
     public required List<ActivityLogDto> ChangesSinceFollowed { get; init; }
 
-    /// <summary>Whether more activity since following exists than <see cref="ChangesSinceFollowed"/> holds.</summary>
+    /// <summary>Whether more activity since following exists than <c>changesSinceFollowed</c> holds.</summary>
     public bool HasMoreChanges { get; init; }
 }
 
@@ -160,7 +161,7 @@ public sealed record FollowCountsDto
     /// <summary>One entry per owner type the caller can read, ordered by display name, including types with none followed.</summary>
     public required List<FollowTypeCountDto> Types { get; init; }
 
-    /// <summary>One entry per <see cref="FollowView"/>, across every owner type.</summary>
+    /// <summary>One entry per "needs a look" view, across every owner type.</summary>
     public required List<FollowViewCountDto> Views { get; init; }
 }
 
@@ -180,7 +181,7 @@ public sealed record FollowTypeCountDto
 /// <summary>How many followed records fall in one "needs a look" view.</summary>
 public sealed record FollowViewCountDto
 {
-    /// <summary>The view.</summary>
+    /// <summary>The "needs a look" view counted.</summary>
     public required FollowView View { get; init; }
 
     /// <summary>How many readable followed records it holds.</summary>

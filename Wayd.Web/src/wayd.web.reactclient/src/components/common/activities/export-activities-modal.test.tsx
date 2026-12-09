@@ -226,7 +226,6 @@ describe('ExportActivitiesModal', () => {
       />,
     )
 
-    // Click "Current search results" radio
     await user.click(screen.getByLabelText(/Current search results/i))
     await user.click(screen.getByRole('button', { name: /Download JSON/i }))
 

@@ -39,9 +39,19 @@ resource "azuread_directory_role" "directory_readers" {
   display_name = "Directory Readers"
 }
 
+# Graph does not see a new managed identity's service principal until replication finishes.
+# Assigning Directory Readers in the same second returns 404.
+resource "time_sleep" "sql_identity_replication" {
+  depends_on = [azurerm_user_assigned_identity.sql]
+
+  create_duration = "60s"
+}
+
 resource "azuread_directory_role_assignment" "sql_server" {
   role_id             = azuread_directory_role.directory_readers.template_id
   principal_object_id = azurerm_user_assigned_identity.sql.principal_id
+
+  depends_on = [time_sleep.sql_identity_replication]
 }
 
 # The deploy job's token creates the API identity's database user, which only an Entra admin can do.

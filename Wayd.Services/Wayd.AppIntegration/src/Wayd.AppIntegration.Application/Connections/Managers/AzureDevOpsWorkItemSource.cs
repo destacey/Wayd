@@ -239,11 +239,11 @@ public sealed class AzureDevOpsWorkItemSource(
             _ => _minSyncDate
         };
 
-        var workTypesResult = await _dispatcher.Send(new GetWorkspaceWorkTypesQuery(target.InternalWorkspaceId), cancellationToken);
-        if (workTypesResult.IsFailure)
-            return workTypesResult.ConvertFailure<WorkspaceItemsSyncResult>();
+        var workTypeNamesResult = await ReadWorkTypeNames(target.InternalWorkspaceId, cancellationToken);
+        if (workTypeNamesResult.IsFailure)
+            return workTypeNamesResult.ConvertFailure<WorkspaceItemsSyncResult>();
 
-        var workTypeNames = workTypesResult.Value.Select(t => t.Name).ToArray();
+        var workTypeNames = workTypeNamesResult.Value;
 
         int workItems = 0, parents = 0, deps = 0, deleted = 0;
         var hadPartialFailure = false;
@@ -323,7 +323,9 @@ public sealed class AzureDevOpsWorkItemSource(
         }
 
         // Deleted work items. A full sync skips items retyped out of the synced set: it holds no
-        // watermark, so the query would return every such item the project has ever had.
+        // watermark, so the query would return every such item the project has ever had. The synced set
+        // is the workspace's process, so after a project moves to a process without a type Wayd holds
+        // items of, each such item is removed when it next changes: it can no longer be given a status.
         DateTime? typeChangedSince = syncType == SyncType.Full ? null : lastChangedDate;
         var deletedResult = await ExternalCallMeasure.MeasureAsync(_logger, "Azdo_Sync_GetDeletedWorkItemIds",
             () => _azureDevOpsService.GetDeletedWorkItemIds(ctx.Connection, target.WorkspaceName, typeChangedSince, workTypeNames, cancellationToken), syncId);
@@ -664,13 +666,29 @@ public sealed class AzureDevOpsWorkItemSource(
         if (_workTypeNames.TryGetValue(workspaceId, out var cached))
             return cached;
 
+        var namesResult = await ReadWorkTypeNames(workspaceId, cancellationToken);
+        if (namesResult.IsFailure)
+            return namesResult;
+
+        _workTypeNames[workspaceId] = namesResult.Value;
+        return namesResult;
+    }
+
+    /// <summary>
+    /// The names of the work types in the workspace's work process, which every work item query names. A failure
+    /// when there are none: Azure DevOps reads an empty type filter as every type, so the sync would fetch the
+    /// whole project only to skip each item.
+    /// </summary>
+    private async Task<Result<string[]>> ReadWorkTypeNames(Guid workspaceId, CancellationToken cancellationToken)
+    {
         var workTypesResult = await _dispatcher.Send(new GetWorkspaceWorkTypesQuery(workspaceId), cancellationToken);
         if (workTypesResult.IsFailure)
             return workTypesResult.ConvertFailure<string[]>();
 
-        var names = workTypesResult.Value.Select(t => t.Name).ToArray();
-        _workTypeNames[workspaceId] = names;
-        return names;
+        if (workTypesResult.Value.Count == 0)
+            return Result.Failure<string[]>($"Workspace {workspaceId} has no work types in its work process, so none of its work items can sync.");
+
+        return workTypesResult.Value.Select(t => t.Name).ToArray();
     }
 
     private async Task<DateTime> GetWorkspaceMostRecentChangeDate(Guid workspaceId, CancellationToken cancellationToken)

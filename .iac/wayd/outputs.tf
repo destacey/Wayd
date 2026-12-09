@@ -26,7 +26,7 @@ output "sql_server_name" {
 }
 
 output "sql_server_identity_principal_id" {
-  value = azurerm_mssql_server.wayd_sql_server.identity[0].principal_id
+  value = azurerm_user_assigned_identity.sql.principal_id
 }
 
 output "api_hostname" {

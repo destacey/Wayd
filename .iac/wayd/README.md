@@ -6,7 +6,7 @@ The deployed stack is:
 
 - **Resource Group** — container for all resources
 - **Azure SQL Server + Database** (serverless, scale-to-zero compatible)
-- **User-assigned managed identity** for the API
+- **User-assigned managed identities** for the API and for the SQL server's Entra lookups
 - **Key Vault** holding the JWT secret, the SignalR connection string and the data-protection master key
 - **Container App Environment + Log Analytics** workspace
 - **Container Apps** — API (ASP.NET Core) and client (Next.js), both behind HTTPS ingress
@@ -47,7 +47,7 @@ That principal also calls Microsoft Graph. Grant these application roles and adm
 
 The workflow's **Deploy** job runs EF Core migrations from a GitHub-hosted runner, and creates the API identity as `db_owner` before that. Those runners can run on AWS as well as Azure, so the `Allow Azure Services` firewall rule does not let them in. The job signs in to Azure and adds a firewall rule for its own public IP (`gh-run-<run id>-<attempt>`). It removes the rule when the job ends, whether the job passed, failed or was cancelled.
 
-Creating an Entra database user needs an Entra token. The SQL administrator login cannot do it. The SQL server has a system-assigned identity, and Terraform assigns that identity Entra **Directory Readers**, which is how `CREATE USER ... FROM EXTERNAL PROVIDER` resolves the API identity. The workflow passes `AZURE_CLIENT_ID` as `deploy_service_principal_client_id`, and Terraform adds that principal to the SQL Entra admin group. Leave the variable empty on an apply that runs before the principal exists.
+Creating an Entra database user needs an Entra token. The SQL administrator login cannot do it. The SQL server uses a user-assigned identity, set as its primary identity, and Terraform assigns that identity Entra **Directory Readers**, which is how `CREATE USER ... FROM EXTERNAL PROVIDER` resolves the API identity. A system-assigned principal id is null until the server update finishes, so the Directory Readers assignment cannot be planned in the same apply. The workflow passes `AZURE_CLIENT_ID` as `deploy_service_principal_client_id`, and Terraform adds that principal to the SQL Entra admin group. Leave the variable empty on an apply that runs before the principal exists.
 
 The first revision can stay unhealthy until that membership exists and the Deploy job has created the user: the API connects as the identity, and Entra can lag behind the identity's creation.
 

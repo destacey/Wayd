@@ -126,11 +126,8 @@ that form, and what you supply decides where the version starts:
 - Give both, for something that already shipped. It starts at Released.
 
 Whichever you supply, Wayd applies the same steps in the same order it would have if you had recorded
-each one as it happened, so the version ends at the right status with the history to match.
-
-This matters because versions are frequently entered after the fact — during an initial backfill, or
-whenever somebody records last month's shipments in one sitting. Those versions are not a different
-kind of record, only ones whose steps were entered at once.
+each one as it happened, so a version entered after the fact ends at the right status with the
+history to match.
 
 A version can be marked released without ever having been cut. Cutting is not a prerequisite, and
 demanding one would make importing historical versions impossible.
@@ -311,7 +308,7 @@ manifest is: what was announced is then a matter of record.
 - **Withdraw** retracts a release after it was announced, or abandons one that never will be. It says
   **nothing about the versions it carried**: an artifact that shipped has shipped whatever the market was later told, so each version
   is withdrawn separately where it too was pulled.
-- **Revert** is for a release marked as announced **by mistake**, exactly as
+- **Revert Release** is for a release marked as announced **by mistake**, exactly as
   [for a version](#reverting-a-version). It returns the release to Ready, clears the released date and
   requires a reason. Ready is the status a release reaches this way; from there it can be announced
   again or withdrawn.
@@ -395,7 +392,7 @@ ship in?" without a second copy of the relationship that could disagree with the
 
 ## Environments
 
-An **environment** is a named target a release is deployed into. Environments are defined once for the organization, and any product can deploy into any of them.
+An **environment** is a named target a version or package is deployed into. Environments are defined once for the organization, and any product can deploy into any of them.
 
 Each environment carries a **category**: Development, Testing, Staging, Production, or Other. The category, not the name, is what every production-scoped measure counts on — pipeline environment names are free text and endlessly varied (`prod`, `Production`, `prd`, `live`, somebody's `prod-canary`), so the category is what makes "deployments to production" answerable.
 
@@ -592,7 +589,7 @@ The share of production deployments that failed or were rolled back, out of ever
 Only production counts. A failure caught in staging is a failure that was *prevented*, and counting it would invert what the measure means.
 
 :::caution[This is a proxy, not the industry measure]
-DORA's change failure rate counts changes that **degraded service** — which a deployment record cannot know. What Wayd counts is deployments recorded as failed or rolled back, which is the closest signal available without an incident feed. The two diverge in both directions: a rollback made as a precaution counts here and should not, and a bad change nobody rolled back does not count here and should. Read it as a trend in remediated deployments rather than as the DORA number, and the screen labels it that way.
+DORA's change failure rate counts changes that **degraded service** — which a deployment record cannot know. What Wayd counts is deployments recorded as failed or rolled back, which is the closest signal the deployment record holds. The two diverge in both directions: a rollback made as a precaution counts here and should not, and a bad change nobody rolled back does not count here and should. Read it as a trend in remediated deployments rather than as the DORA number, and the screen labels it that way.
 :::
 
 ### Scoping Metrics to a Product
@@ -611,7 +608,7 @@ Needs a link from a deployment back to the change it carried, such as a commit o
 
 ### Time to Restore Service — not yet available
 
-Needs an incident record: when service degraded and when it recovered. A rollback is not a substitute, because it says a change was reverted rather than that service was restored.
+Needs when service degraded and when it recovered. Delivery Metrics does not read these from [incidents](./incidents.mdx); the incidents list shows its own mean time to recover. A rollback is not a substitute, because it says a change was reverted rather than that service was restored.
 
 :::tip[Combining windows]
 Every metric carries its raw counts alongside the derived figure — deployment frequency reports the
@@ -675,7 +672,7 @@ usually when the two stop lining up one-to-one.
 
 Not in this chain. Nothing here has a version of its own, and the delivery model is built around
 versions. Capabilities are a separate axis that spans artifacts — PPM is implemented by both the API
-and the client, so it cannot be a child of either. That axis is designed but not yet built.
+and the client, so it cannot be a child of either. Wayd does not model that axis.
 
 ### Can I delete any of this?
 
@@ -693,7 +690,8 @@ package manifest names it, and takes every deployment of it with it.
 A **package** can be deleted, with `Permissions.Delivery.Delete`, once no release lists it, and takes
 every deployment of it with it.
 
-A **release** can be deleted, with `Permissions.Releases.Delete`, in any state. Its list of contents and
+A **release** can be deleted, with `Permissions.Releases.Delete`, in any state, once no incident links
+it. Its list of contents and
 its status history go with it; the versions and packages it listed are kept. Deleting an announced
 release is also how a package it lists becomes deletable, since an announced release's contents are
 fixed.

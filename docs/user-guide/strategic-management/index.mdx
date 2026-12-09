@@ -35,9 +35,7 @@ graph TD
     SI -->|links to| Proj
 ```
 
-- **[Projects](../ppm/projects.mdx)** and **[Programs](../ppm/portfolios-programs.mdx#programs)** are tagged with strategic themes to show alignment.
-- **[Strategic Initiatives](../ppm/strategic-initiatives.mdx)** within [portfolios](../ppm/portfolios-programs.mdx#portfolios) track [KPIs](../ppm/strategic-initiatives.mdx#kpis) that measure strategic progress.
-- Strategic themes appear in PPM navigation under **PPM > Strategic Themes**.
+Strategic themes appear in PPM navigation under **PPM > Strategic Themes**.
 
 :::note[Visions and strategies have no screens yet]
 Strategic themes are managed in the app. Visions and strategies are managed only through the API: there is no page or menu entry for them.
@@ -119,7 +117,7 @@ This cross-domain tagging enables organizations to answer questions like:
 - "How much of our portfolio is aligned to each strategic priority?"
 - "Are we investing proportionally across our strategic themes?"
 
-Strategic themes appear as filterable tags in PPM grids and timelines, making alignment visible in portfolio, program, and project views.
+The project and program grids carry a filterable **Strategic Themes** column.
 
 #### Program Themes and Project Themes
 
@@ -142,9 +140,11 @@ Through the API:
 
 1. Navigate to **PPM > Strategic Themes**
 2. Click **Create Strategic Theme**
-3. Enter a **Name** and **Description**
+3. Enter a **Name** (up to 64 characters) and **Description** (up to 1,024); both are required
 4. The theme is created in **Proposed** state
-5. **Activate** the theme when ready for use across the organization
+5. Choose **Activate** from the theme's **Actions** menu when it is ready for use
+
+The list shows Active themes until you pick other states in its filter. A file of themes can be loaded with the [strategic themes import](../ppm/bulk-import.mdx#strategic-themes-import).
 
 ### Tagging Projects with Themes
 
@@ -157,7 +157,7 @@ Programs are tagged the same way, from **Edit** on the program's detail page. Th
 
 ### Viewing Strategic Alignment
 
-Portfolio and program views aggregate strategic theme tags from their child projects. Use the following views to assess alignment:
+Portfolio and program views chart the themes of the programs and projects they contain:
 
 - **[Portfolio > Overview](../ppm/portfolios-programs.mdx#portfolio-detail-page)** — The Programs and Projects tabs chart their collection by strategic theme
 - **[Portfolio > Projects section](../ppm/portfolios-programs.mdx#portfolio-detail-page)** — Filter the Strategic Themes column to see investment distribution

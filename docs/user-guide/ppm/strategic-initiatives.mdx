@@ -7,7 +7,7 @@ audience: [user, agent]
 
 # Strategic Initiatives
 
-**Strategic Initiatives** are high-level strategic efforts within a [portfolio](./portfolios-programs.mdx#portfolios), tracked with KPIs (Key Performance Indicators). They bridge the gap between [strategic themes](../strategic-management/index.mdx#strategic-themes) and [project](./projects.mdx) execution by defining measurable outcomes.
+**Strategic Initiatives** are high-level strategic efforts within a [portfolio](./portfolios-programs.mdx#portfolios), tracked with KPIs (Key Performance Indicators). They tie [project](./projects.mdx) execution to measurable outcomes. Unlike projects and programs, initiatives carry no [strategic themes](../strategic-management/index.mdx#strategic-themes).
 
 Each initiative has:
 - **Name** and **Description**
@@ -55,13 +55,7 @@ Projects show their count in the rail.
 
 An initiative's KPIs are [scorecard KPIs](../organizations/scorecards.mdx), the same as a team's or a project's: a baseline, a target, an optional at-risk threshold and checkpoint plan, a measurement window, and measurements over time. They need the `kpis` feature flag; while it is off, an initiative shows no scorecard and its KPIs cannot be read or changed. Who can change them is under [Who can change a strategic initiative's KPIs](../organizations/scorecards.mdx#who-can-change-a-strategic-initiatives-kpis).
 
-KPIs recorded before initiatives moved onto scorecards were carried across as they were:
-
-- **Starting value** became the baseline and **target value** the target.
-- Each measurement kept its moment, so these KPIs measure **at a moment** (see [Measurement windows](../organizations/scorecards.mdx#measurement-windows)), and two readings on one day are kept apart.
-- Each checkpoint's date became the calendar day it falls on in the [system time zone](../settings/index.mdx#general), with its label, planned value and at-risk value.
-- A KPI with a starting value leads with its progress to target; one without leads with its value.
-- Each carried-across KPI's Activity starts with a baseline entry. What happened to it before is in the initiative's own Activity.
+An initiative's older KPIs, from before initiatives used scorecards, measure **at a moment** (see [Measurement windows](../organizations/scorecards.mdx#measurement-windows)), so two readings on one day stay separate; their checkpoint dates are days in the [system time zone](../settings/index.mdx#general). Their history before the move is in the initiative's own Activity, not the KPI's.
 
 ## Common Tasks
 

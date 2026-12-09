@@ -61,7 +61,7 @@ Releasing is a deliberate step and can be undone. A connection to the same proje
 A **Work Item** is the fundamental unit of work in Wayd. It represents any piece of work that needs to be tracked — tasks, bugs, user stories, features, epics, or any other type defined by the [work process](./work-configuration.mdx#work-processes).
 
 Every work item has:
-- **Key** — Unique identifier in format `\{WorkspaceKey\}-\{Number\}` (e.g., `PLAT-1234`). See [Work Item Keys](#work-item-keys).
+- **Key** — Unique identifier in format `{WorkspaceKey}-{Number}` (e.g., `PLAT-1234`). See [Work Item Keys](#work-item-keys).
 - **Title** — A brief description of the work, kept in step with the external system
 - **[Type](./work-configuration.mdx#work-types)** — The category of work (defined by the workspace's work process)
 - **Status** — Current position in the [workflow](../settings/status-workflows.mdx#work-item-workflows) the item's type follows in its workspace
@@ -179,7 +179,7 @@ Dependencies are visible on:
 
 ## Work Item Keys
 
-Every work item has a unique **Key** in the format `\{WorkspaceKey\}-\{Number\}` (e.g., `PLAT-1234`). The workspace key is a 2-20 character uppercase alphanumeric code starting with a letter. The number is the work item's ID in the external system, such as its Azure DevOps work item ID.
+Every work item has a unique **Key** in the format `{WorkspaceKey}-{Number}` (e.g., `PLAT-1234`). The workspace key is a 2-20 character uppercase alphanumeric code starting with a letter. The number is the work item's ID in the external system, such as its Azure DevOps work item ID.
 
 ## Work Item Revisions
 

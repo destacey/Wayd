@@ -60,10 +60,10 @@ Wayd does not write back to Entra. There is no `User.ReadWrite` or similar eleva
 
 | Option | Default | Notes |
 |---|---|---|
-| Tenant ID | — | Required. Directory tenant GUID. |
-| Client ID | — | Required. App registration's application ID. |
-| Client Secret | — | Required. Encrypted at rest; on edit, leave blank to keep the stored secret. |
-| All Users Group Object ID | (blank) | Optional. Scope sync to transitive members of this group. |
+| Tenant ID | — | Required, at most 64 characters. Directory tenant GUID. |
+| Client ID | — | Required, at most 64 characters. App registration's application ID. |
+| Client Secret | — | Required, at most 512 characters. Encrypted at rest; on edit, leave blank to keep the stored secret, unless the edit changes the tenant or client ID, which needs the secret entered again. |
+| All Users Group Object ID | (blank) | Optional, at most 64 characters. Scope sync to transitive members of this group. |
 | Match Employees By | Email | The *preferred* key for the `BulkUpsertEmployeesCommand` matcher; it falls back to the other candidate key when the preferred one misses, so an upstream email or employee-number change never creates a duplicate row. Email is cross-source stable; switch to Employee Number only if both your connectors emit the same stable identifier. |
 | Include Disabled Users | Off | When on, accounts with `accountEnabled=false` are also imported. |
 | Normalize Name Casing | On | Title-cases all-caps names; preserves mixed-case input. |
@@ -78,7 +78,7 @@ Wayd does not write back to Entra. There is no `User.ReadWrite` or similar eleva
 | First / last name | `givenName` / `surname` | No middle name. Users missing either are dropped. Title-cased when **Normalize Name Casing** is on. |
 | Email | `mail`, else `userPrincipalName` | |
 | Work emails | `proxyAddresses` | See step 4 below. The email above is always included. |
-| Hire date | `hireDate`, else `employeeHireDate` | |
+| Hire date | `employeeHireDate` | |
 | Job title, department, office location | `jobTitle`, `department`, `officeLocation` | |
 | Employee type | `employeeType` | Passed through as entered in the tenant. |
 | Active | `accountEnabled` | |

@@ -11,7 +11,7 @@ This file captures compact repo-specific lessons that future coding agents shoul
 ## Databases
 
 - Reset a database only through Aspire: start it (`cd Wayd.AppHost && dotnet run`), then **Reset Database** from the `wayd-api` resource's Actions → Commands. It resets the database the API is configured with.
-- Never drop, recreate or delete any Wayd database (`wayd`, `wayd-seed`, `wayd-test`, …) another way without the user confirming that database by name. User secrets hold several connection strings, mostly commented out with `//`; reading one out of the file is how the wrong database was dropped once. If Aspire cannot run, stop and ask.
+- Never drop, recreate or delete any Wayd database (`wayd`, `wayd-seed`, `wayd-test`, …) another way without the user confirming that database by name. User secrets hold several connection strings, mostly commented out with `//`; reading one out of the file picks the wrong database. If Aspire cannot run, stop and ask.
 
 ## Generated API Client
 
@@ -24,14 +24,14 @@ This file captures compact repo-specific lessons that future coding agents shoul
 
 - Application handlers use EF Core DbContext directly, not repositories.
 - New async methods should not use an `Async` suffix.
-- Use NodaTime (`Instant`, `LocalDate`) in application/domain code and in API request/response models too; the generated client turns a `LocalDate` into a `"YYYY-MM-DD"` string and an `Instant` into a `Date`. Do not add `DateTime` to a new model.
+- Use NodaTime (`Instant`, `LocalDate`) in application/domain code and in API request/response models too; the generated client types a `LocalDate` as a branded `CalendarDate` string (`"YYYY-MM-DD"`) and an `Instant` as a branded `Instant` string. Do not add `DateTime` to a new model.
 - Controllers should stay thin and delegate to commands/queries via `IDispatcher` (Wolverine). Handlers must be `public`.
 - Business validation should use `Result<T>` and FluentValidation where appropriate, not business exceptions.
 - Types in `Wayd.Web.Api/Models` are named `*Request` / `*Response`. "Dto" means a type defined in an Application project's `Dtos/` folder.
 - Do not add `AsNoTracking()` to a query that projects to DTOs, scalars, or anonymous types holding no entity instances (`Select`, `ProjectToType`): there is nothing to track. A projection that returns an entity instance is tracked, so it, like a query returning entities read but not saved, still takes `AsNoTracking()`.
 - With a primary constructor, assign each parameter to a `private readonly _field` and use the field in method bodies.
 - The system time zone is `GeneralSettings.TimeZone` (Settings → System → General), read through `ISettings<GeneralSettings>` and `Zone()`. Use it wherever no team's own zone applies. `SchedulingSettings` has no time zone; it holds only scheduling defaults.
-- AI provider connectors (Azure OpenAI) are called on demand and have nothing to sync. Sync runners, sync buttons and sync dispatch gate on `connector.HasCapability(ConnectorCapability.WorkItems)` / `People`; the connection sync endpoint answers 400 for a connector with neither.
+- AI provider (Azure OpenAI) and Communication (Microsoft Teams) connectors are called on demand and have nothing to sync. Sync runners, sync buttons and sync dispatch gate on `connector.HasCapability(ConnectorCapability.WorkItems)` / `People`; the connection sync endpoint answers 400 for a connector with neither.
 
 ## Local Environment
 
@@ -68,13 +68,8 @@ This file captures compact repo-specific lessons that future coding agents shoul
 
 ## Recent Feature Notes
 
-- Portfolio project ranking added:
+- Portfolio project ranking:
   - Domain: `Project.Rank` is a required fractional sort key; display `Position` is derived per portfolio in `GetProjectsQuery`.
   - API: `PUT /api/ppm/portfolios/{id}/project-ranks`, `PUT /api/ppm/portfolios/{id}/project-ranks/rebalance`, and `GET /api/ppm/portfolios/{id}/ranking-scoreboard`.
   - Frontend: portfolio details has a `Ranking` section with `ProjectRankingBoard`; drag is disabled while sorted/filtered/searched.
   - Maintenance: `PortfolioRankRebalance` Hangfire job re-spaces dense fractional ranks.
-- Employee cycle time report added:
-  - Query: `GetEmployeeWorkItemsQuery` in `Wayd.Work.Application/WorkItems/Queries`.
-  - Endpoint: `GET /api/organization/employees/{id}/work-items`.
-  - Frontend wrapper: `EmployeeCycleTimeReport` in `components/common/work/cycle-time-report.tsx`.
-  - Employee details page lists it as **Cycle Time** under **Reports** in the section rail.

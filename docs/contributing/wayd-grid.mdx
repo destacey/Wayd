@@ -228,7 +228,7 @@ Omit `getValues` for a plain comma-separated string column; the factory reads `r
 
 ### Link and tag cells
 
-Cells that link to a record use the shared renderers from the barrel rather than hand-built links: `renderTeamLink`, `renderProjectLink`, `renderPortfolioLink`, `renderProgramLink`, `renderPlanningIntervalLink`, `renderWorkspaceLink`, `renderProductLink`, `renderVersionLink`, `renderReleaseLink`, `renderSprintLink`, `renderUserLink`, `renderWorkItemLink`, and `renderAssignedToLink`. `renderWorkStatusTag` and `renderDependencyHealthTag` render status tags. Each takes the domain object, not the cell context, and returns `null` for a missing value: `cell: ({ row }) => renderTeamLink(row.original.team)`.
+Cells that link to a record use the shared renderers from the barrel rather than hand-built links: `renderTeamLink`, `renderProjectLink`, `renderPortfolioLink`, `renderProgramLink`, `renderPlanningIntervalLink`, `renderWorkspaceLink`, `renderProductLink`, `renderVersionLink`, `renderReleaseLink`, `renderSprintLink`, `renderEmployeeLink`, `renderUserLink`, `renderWorkItemLink`, and `renderAssignedToLink`. `renderWorkStatusTag` and `renderDependencyHealthTag` render status tags. Each takes the domain object, not the cell context, and returns `null` for a missing value: `cell: ({ row }) => renderTeamLink(row.original.team)`.
 
 ### The actions column
 

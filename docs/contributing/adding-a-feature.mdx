@@ -13,7 +13,7 @@ This guide walks through the typical process of adding a new feature to Wayd, to
 
 Start with the domain model:
 
-1. Define or update entities in `Wayd.\{Service\}.Domain/Models/`
+1. Define or update entities in `Wayd.{Service}.Domain/Models/`
 2. Add value objects if needed
 3. Define domain events for significant state changes, following [Domain Events](./domain-events.mdx#designing-an-event). An aggregate that raises events must raise one from every public method that changes its state
 4. Write domain tests, with fakers in the domain test project's `Data/` folder
@@ -22,10 +22,10 @@ Start with the domain model:
 
 Add commands, queries, and handlers:
 
-1. Create the **command/query** as a `public sealed record` named `*Command` or `*Query` in `\{Feature\}/Commands/` or `\{Feature\}/Queries/`, implementing `ICommand`, `ICommand<TResponse>` or `IQuery<TResponse>`
+1. Create the **command/query** as a `public sealed record` named `*Command` or `*Query` in `{Feature}/Commands/` or `{Feature}/Queries/`, implementing `ICommand`, `ICommand<TResponse>` or `IQuery<TResponse>`
 2. Create the **handler** (a `public sealed class` named `*Handler` — Wolverine's generated code cannot invoke internal handlers) implementing `ICommandHandler<TCommand>`, `ICommandHandler<TCommand, TResponse>` or `IQueryHandler<TQuery, TResponse>`. A command handler returns `Result` or `Result<T>`, and each message has exactly one handler. Inject the module's `IXxxDbContext`, never `WaydDbContext`. Handler dependencies are constructor-inlined by codegen; if you inject a service whose implementation class is `internal`, add it to the `AlwaysUseServiceLocationFor<T>()` allow-list in `WolverineConfiguration` (if you forget, CI's `codegen write` step, or the handler's first local dispatch, fails with an `InvalidServiceLocationException` naming the type)
 3. Create the **validator** using FluentValidation
-4. Create **DTOs** for data transfer in `\{Feature\}/Dtos/`
+4. Create **DTOs** for data transfer in `{Feature}/Dtos/`
 5. Implement Mapster's `IMapFrom<TSource>` on the DTO, implementing `ConfigureMapping(TypeAdapterConfig)` where the mapping is not by name
 6. Write application tests against the module's fake DbContext — see [Testing](./testing.mdx#fake-dbcontext)
 
@@ -45,7 +45,7 @@ If the feature requires database changes:
 
 Expose the feature through the API:
 
-1. Add controller actions in `Wayd.Web.Api/Controllers/\{DomainArea\}/`
+1. Add controller actions in `Wayd.Web.Api/Controllers/{DomainArea}/`
 2. Controllers should be thin - delegate to handlers via `IDispatcher` (Wolverine)
 3. Give each action `[MustHavePermission]`, `[EndpointSummary]` (and `[EndpointDescription]` where it helps), and its response types — see [API Development](./api.mdx#controller-pattern)
 4. Return appropriate HTTP status codes

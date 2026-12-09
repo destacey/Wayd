@@ -48,7 +48,7 @@ audience: [developer, agent, admin]
    - **Use Preferred Name** — default off.
    - **Normalize Name Casing** — default on.
    - **Department Source** — default `SUPERVISORY`. After the first init probe, the dropdown is populated with the discovered org-type catalog so you can switch to `COST_CENTER`, `BUSINESS_UNIT`, a tenant-custom type, or leave blank to skip Department sync.
-   - **Exclusions** *(optional, edit-only)* — see [Worker exclusions](#worker-exclusions).
+   - **Exclude Workers In** *(optional; the org picker works only once the connection is saved)* — see [Worker exclusions](#worker-exclusions).
 7. Save. The create handler saves the connection, then immediately runs an **init probe** — a small `Get_Workers` request (10 workers) — and persists a structured result on the connection. The probe also calls `Get_Organizations` (paginated up to 50 pages of 999) to populate the catalog of org-types in your tenant.
 8. If the probe reports missing required fields, fix the ISSG grants in Workday and click **Test Connection** to re-run the probe.
 9. The connection is active once created — if another People Sync connection is already active, deactivate one of them (see the [single-active rule](./index.mdx#only-one-people-sync-connection-may-be-active-at-a-time)). Click **Full Sync** or **Diff Sync** in the detail page's **Sync History** section, or have an admin schedule **People Full Sync** / **People Differential Sync** under [Settings → System → Background Jobs](../../user-guide/settings/index.mdx#background-jobs) — no sync is scheduled by default.
@@ -83,9 +83,9 @@ Some tenants (especially implementer sandboxes, OR customers who deliberately sc
 
 | Option | Default | Notes |
 |---|---|---|
-| WSDL URL | — | Required. Parsed once at save time; `ServiceHost` / `TenantAlias` / `WsdlVersion` / `SoapEndpoint` are derived from it. |
-| ISU Username | — | Required. Conventionally `{user}@{tenant}`. |
-| ISU Password | — | Required. Encrypted at rest; on edit, leave blank to keep the stored password. An edit that changes the WSDL URL's host (or port), the tenant or the ISU username must enter the password again. |
+| WSDL URL | — | Required, at most 1,024 characters. Parsed once at save time; `ServiceHost` / `TenantAlias` / `WsdlVersion` / `SoapEndpoint` are derived from it. Once the connection is tied to its tenant, an edit cannot change the tenant; create a new connection instead. |
+| ISU Username | — | Required, at most 256 characters. Conventionally `{user}@{tenant}`. |
+| ISU Password | — | Required, at most 512 characters. Encrypted at rest; on edit, leave blank to keep the stored password. An edit that changes the WSDL URL's host (or port), the tenant or the ISU username must enter the password again. |
 | Worker Key | Employee ID | Drives `Employee.EmployeeNumber` and how `Management_Chain_Data` manager refs are projected. With Employee ID, a worker with no `Employee_ID` uses its `Contingent_Worker_ID`, then its WID. |
 | Match Employees By | Email | The *preferred* key for the `BulkUpsertEmployeesCommand` matcher. When it finds nothing, the matcher falls back to the other candidate key (see below). |
 | Include Inactive Workers | Off | When on, terminated workers are also returned. |
@@ -93,7 +93,7 @@ Some tenants (especially implementer sandboxes, OR customers who deliberately sc
 | Use Preferred Name | Off | Reads `Preferred_Name_Data` first; falls back to `Legal_Name_Data` per-component. |
 | Normalize Name Casing | On | Title-cases all-caps names; preserves mixed-case input. |
 | Department Source | SUPERVISORY | The `Organization_Type_ID` whose `Organization_Name` populates `Employee.Department`. After the init probe runs, the dropdown surfaces the discovered tenant catalog. |
-| Worker Exclusions | (empty) | List of (type, org) pairs to filter out before upsert. Lazy-loaded per type. |
+| Exclude Workers In | (empty) | List of (type, org) pairs to filter out before upsert. Lazy-loaded per type. |
 
 ## Worker exclusions
 
@@ -107,7 +107,7 @@ How the picker works:
 
 At sync time, `WorkdayStaffingService` post-filters: each worker's `Worker_Organization_Data` references are checked against the exclusion WIDs, and matches are dropped before projection. The **Sync History** section shows a per-run **Excluded** count plus a per-rule breakdown (e.g. `Cost_Center: Contractors → 32`).
 
-The post-filter happens locally because `Get_Workers` doesn't expose a server-side exclude parameter. The trade-off: workers are still fetched from Workday and then dropped, but exclusion logic stays trivial and is easy to extend (combine types, add date filters, etc.) without re-engineering the SOAP request shape.
+The filter runs locally because `Get_Workers` has no server-side exclude parameter, so excluded workers are still fetched from Workday.
 
 ## How it works
 
@@ -124,7 +124,7 @@ The post-filter happens locally because `Get_Workers` doesn't expose a server-si
 
 The customer's tenant version is encoded in the WSDL URL path (e.g. `…/Staffing/v46.1`) and stored on the connection. The runtime sends a consistent request shape regardless — Workday's WWS is forward+backward compatible across versions for read operations.
 
-Field paths live in `WorkerFieldPaths.cs` and support multi-candidate XPaths, so a Workday major-version field rename can be absorbed by adding a fallback XPath without a code restructure. The sync logs a warning when a previously-populated field comes back null on more than 50% of workers in a run, as a signal that Workday changed something. The Active-flag check has a stricter alarm — if 100% of workers come back inactive, that's almost always a tenant envelope shape mismatch, not a terminated workforce.
+Field paths live in `WorkerFieldPaths.cs` and support multi-candidate XPaths, so a Workday major-version field rename can be absorbed by adding a fallback XPath without a code restructure. The sync logs a warning when Job Title, Department or the manager reference comes back empty on more than half the workers in a run, as a signal that Workday changed something. The Active-flag check has a stricter alarm — if 100% of workers come back inactive, that's almost always a tenant envelope shape mismatch, not a terminated workforce.
 
 ## Troubleshooting
 
@@ -135,7 +135,7 @@ Field paths live in `WorkerFieldPaths.cs` and support multi-candidate XPaths, so
 - **First sync was huge; second is tiny** — that's incremental working. The first run is always Full (no prior watermark); subsequent Differential runs only pull workers changed since the last successful run.
 - **Org-type catalog seems incomplete** — Workday returns orgs in no particular type order, and the discovery loop walks up to 50 pages of 999. If your tenant has more than ~50,000 orgs total, less-common types may not appear; expand the page cap in `WorkdayConnectionInitializer.OrgCatalogPageCap`.
 - **"Unable to reach Workday"** — the host could not be connected to, including when it resolves to a private, loopback or link-local address, which the API refuses. The API's log names the cause.
-- **"The connection's WSDL URL is not HTTPS"** — the connection was saved with an `http://` URL, before Wayd required HTTPS. Nothing is sent, since the request carries the ISU password. Edit the connection and enter the `https://` URL; the same host keeps the stored password.
+- **"The connection's WSDL URL is not HTTPS"** — the connection holds an `http://` URL. Nothing is sent, since the request carries the ISU password. Edit the connection and enter the `https://` URL; the same host keeps the stored password.
 - **Every call fails behind an outbound proxy** — the API ignores `HTTPS_PROXY` and any system proxy. Set `OutboundProxy:Address` to send Workday's calls through the proxy; see [Outbound proxy](../../contributing/configuration.mdx#identity-providers-db-managed).
 - **A sync fails with a page or size limit** — Workday reported more than 10,000 pages of workers (2,000,000, counting inactive workers and those your exclusion rules drop), returned more workers on a page than the 200 requested, sent a single worker or text node larger than 16 MB, nested elements more than 64 deep or used more than 10,000 distinct names, sent a response larger than 1,024 MB, or took more than 90 seconds to send one page, which on a slow link is reached before the size limit. Nothing is synced from that run.
 - **Authentication fails immediately on save** — verify the ISU password and that the user is not locked out. The probe distinguishes `IsAuthFailure` (401/403, or a fault containing "authentication" or "invalid user") from other SOAP errors and surfaces it as the connection's `LastInitAuthError`.

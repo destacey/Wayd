@@ -1,6 +1,6 @@
 ---
 title: Azure OpenAI
-description: Outbound LLM client for Wayd AI features.
+description: AI provider connector that stores an Azure OpenAI deployment; no Wayd feature calls it yet.
 sidebar_position: 4
 audience: [developer, agent, admin]
 ---
@@ -45,7 +45,7 @@ There is no background sync, no `SyncRun` history, and no per-connection schedul
 
 The API key carries its own scope — no separate role-assignment step is required on the Azure side.
 
-If you'd rather not store an API key, the standard alternatives are Azure AD authentication via Managed Identity or a Service Principal. Wayd's Azure OpenAI connector does not currently support either; API key is the only auth mode at present. Reach out if you need this.
+If you'd rather not store an API key, the standard alternatives are Azure AD authentication via Managed Identity or a Service Principal. The connector supports neither; API key is the only auth mode.
 
 ## Configuration options
 
@@ -58,11 +58,7 @@ If you'd rather not store an API key, the standard alternatives are Azure AD aut
 | Default Max Output Tokens | 400 | Not settable from the UI; shown on the detail page. |
 | JSON Mode Preferred | On | Not settable from the UI; shown on the detail page. |
 
-The create and update validators reject a connection when any existing Azure OpenAI connection has the same base URL **or** the same deployment name.
-
-:::warning[Editing a connection fails validation]
-The update validator (`UpdateAzureOpenAIConnectionCommandValidator.BeUniqueAzureAIDeployment`) compares against every Azure OpenAI connection, including the one being edited, so an edit that keeps the connection's own base URL or deployment name is rejected as a duplicate. To change a connection, delete it and create a new one.
-:::
+The create and update validators reject a connection when another Azure OpenAI connection has the same base URL **and** deployment name (compared case-insensitively, ignoring a trailing `/`). An edit may keep the connection's own combination.
 
 ## How it works
 

@@ -43,7 +43,7 @@ long would hide it.
 
 An operation that needs longer asks for it, for its own scope, through `BaseDbContext.WithCommandTimeout`,
 which restores the previous value when disposed. It only ever raises — a caller asking for less than the
-context already allows gets the context's value. Two callers today: the migration run, and the import
+context already allows gets the context's value. Two operations use it: the migration run, and the import
 runner, whose files are bounded by a row cap rather than by anyone waiting.
 
 ### READ_COMMITTED_SNAPSHOT
@@ -54,8 +54,8 @@ alone; with it off, a reader blocks behind that transaction, and polling a runni
 out while the import is doing exactly what it should.
 
 **Azure SQL Database has it on for every new database**, so a deployment there already satisfies this.
-**SQL Server and Azure SQL Managed Instance default it off** — which is why a local container can behave
-differently from the deployed article, and be *stricter* rather than looser.
+**SQL Server and Azure SQL Managed Instance default it off**, so a local container can behave differently
+from a deployed Azure SQL database.
 
 Startup checks it. In Development it is switched on automatically, so a fresh container, a new database
 name in user secrets, CI and the Testcontainers suites need no manual step. Anywhere else it logs a warning
@@ -97,10 +97,7 @@ The database is the single source of truth for identity providers — there is n
 
 It is a host setting rather than a provider field because it decides what the API's network may be reached by, which an administrator of the app should not be able to widen.
 
-**Upgrading.** Before this check, discovery followed redirects and reached any address. After upgrading:
-
-- An identity provider on a private address stops signing anyone in until the setting above is on, so set it before upgrading or keep a local administrator account to sign in with.
-- An `Authority` whose discovery URL answers with a redirect fails; enter the URL it redirects to.
+An identity provider on a private address signs nobody in until the setting above is on, so keep a local administrator account to sign in with while you set it. An `Authority` whose discovery URL answers with a redirect fails; enter the URL it redirects to.
 
 **Outbound proxy.** Discovery and key fetches, Workday's calls and the OAuth client-metadata fetch ignore `HTTPS_PROXY` and any system proxy, and connect directly unless the operator names a proxy for them:
 
@@ -151,7 +148,7 @@ Don't guess — decode a real token at [jwt.ms](https://jwt.ms) and copy the `au
 
 ### Local Authentication
 
-`Wayd.Web/src/Wayd.Web.Api/Configurations/security.json` holds the shared settings; set the secret through User Secrets or environment variables:
+`Wayd.Web/src/Wayd.Web.Api/Configurations/security.json` holds `Issuer`, `Audience` and the token lifetimes; the session and temporary-password lifetimes default in code (`LocalJwtSettings`). The full section, with the secret set through User Secrets or environment variables:
 
 ```json
 {
@@ -185,7 +182,7 @@ Only `Secret` needs to be set per deploy — the rest have sensible defaults and
 
 ### Data Protection (at-rest secret encryption)
 
-Connector credentials (Azure DevOps PATs, AI API keys, future OAuth refresh tokens) are encrypted at rest before being written to the `Connections` table. Encryption uses AES-256-GCM with a per-row random nonce; the master key lives in configuration.
+Connector credentials (Azure DevOps PATs, Azure OpenAI API keys, Entra and Teams client secrets, Workday passwords) are encrypted at rest before being written to the `Connections` table. Encryption uses AES-256-GCM with a per-row random nonce; the master key lives in configuration.
 
 Set the key through User Secrets or environment variables, never in `security.json`:
 
@@ -222,7 +219,7 @@ This is a **data-encryption** key, not a signing key. If you lose or change it, 
 This is also why `MasterKey` must be **separate** from `LocalJwt:Secret` — JWT secrets are cheap to rotate (sessions die, nothing else); data keys are not. Per [NIST SP 800-57 §5.2](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-57pt1r5.pdf), "a key shall be used for only one purpose."
 :::
 
-In-product key rotation is tracked as a roadmap item ([#595](https://github.com/destacey/Wayd/issues/595)) — until that lands, the only rotation procedure is "rotate the key, force every customer to re-enter their credentials." Avoid rotating unless you're responding to a confirmed compromise.
+There is no in-product key rotation ([#595](https://github.com/destacey/Wayd/issues/595)): rotating the key means every customer re-enters their credentials. Avoid it unless you're responding to a confirmed compromise.
 
 For Azure deployments, the key is wired as the `dataprotection_master_key` Terraform variable (sourced from the `DATAPROTECTION_MASTER_KEY` GitHub Actions secret) and bound to the backend Container App as the `SecuritySettings__DataProtection__MasterKey` env var.
 
@@ -243,7 +240,7 @@ sequenceDiagram
     U->>F: Submit credentials
     F->>W: POST /api/auth/login
     W-->>F: { token, refreshToken }
-    F->>F: storeWaydAuth(...)
+    F->>F: storeAuth(...)
 
     Note over U,A: OIDC login (any configured provider)
     U->>F: Click provider button
@@ -257,7 +254,7 @@ sequenceDiagram
     W->>W: Validate signature via JWKS<br/>Check tenant allowlist (Entra)
     W->>W: Resolve UserIdentity<br/>Load permissions
     W-->>F: { token (Wayd JWT), refreshToken }
-    F->>F: storeWaydAuth(...)
+    F->>F: storeAuth(...)
 
     Note over U,A: Subsequent API calls (both providers)
     F->>A: Request + Authorization: Bearer wayd-jwt
@@ -299,9 +296,9 @@ Refresh **rotates** the token and retains the superseded hash for the rest of th
 
 **A session and every access token carry a credential version** (`CredentialVersion`): a 128-bit fingerprint of the user's ASP.NET Core Identity security stamp, which Identity replaces on every password change, reset or removal. The web access token carries it as the `cv` claim, and `RequireActiveUser` compares it with the user's on every request in the same lookup that checks they are active, so a password change refuses every access token issued before it at once, whoever holds it. A session records the version its sign-in saw, read from the same copy of the user whose password it checked, and refreshes only while it still matches, so a sign-in that checked the old password a moment before a change cannot open a session that outlives it (`CredentialChanged`). The `/mcp` scheme compares a connected application's session the same way. A session opened before sessions recorded a version has none and is not checked, and keeps none when it rotates; it ends within `SessionLifetimeInDays`. A token without the claim is refused.
 
-**What this does when it is first deployed.** Every web access token issued before it carries no `cv` and is refused, so each browser refreshes once. Every session older than `SessionLifetimeInDays`, measured from when it was opened, ends at once, so its user signs in again and a connected application reconnects. A user whose password hash ASP.NET Core Identity upgrades at their next sign-in (a hash from before .NET 7's iteration count) has their security stamp changed with it, which signs them out on their other devices once.
+A user whose password hash ASP.NET Core Identity upgrades at their next sign-in (a hash from before .NET 7's iteration count) has their security stamp changed with it, which signs them out on their other devices once.
 
-Sign-out revokes the session named by the refresh token the client sends. When that token is absent or matches no live session, **nothing** is revoked: "which session is this?" having no answer is not a reason to end them all, and treating it as one made a single sign-out destroy every device a user had. `POST /api/auth/logout-all` is the explicit way to end everything.
+Sign-out revokes the session named by the refresh token the client sends. When that token is absent or matches no live session, **nothing** is revoked: "which session is this?" having no answer is not a reason to end them all. `POST /api/auth/logout-all` is the explicit way to end everything.
 
 **A change to how a user signs in ends every session they have**, web and OAuth client alike (`IRefreshTokenStore.RevokeAll`): changing their own password (`PasswordChanged`), an administrator's reset (`PasswordReset`), deactivation by an administrator or by people sync (`Deactivated`), and conversion to a local account or a completed tenant or provider migration (`SignInChanged`). `UserService` revokes inside the same unit of work as the change, so a change cannot commit while its sessions survive, and a refused change ends none. A migration's rebind commits before the sign-in that completes it opens its session, so only the old sign-in's sessions end. Personal access tokens are not revoked: they are separate credentials with their own revoke, and the token scheme already refuses an inactive user. Deactivation also stops the access tokens the user already holds: the `LocalJwt` scheme looks the user up on every request (`RequireActiveUser`) and refuses an inactive one, as the `/mcp`, delegated and personal access token schemes do, and a deactivated user holds no permissions (`GetPermissionsAsync`). A password change or reset stops them too, through the credential version below.
 
@@ -346,8 +343,7 @@ the email grammar** — `IdentityOptions.User.AllowedUserNameCharacters` is assi
 This matters because the two rules are applied a step apart by different components: the create-user
 command validates the value as an email, then Identity validates the same string as a username. Any
 character one accepts and the other rejects makes the account impossible to create, and the error talks
-about a username the caller never supplied. The apostrophe was such a character until it was fixed —
-`o'brien@example.com` is a valid address, and nobody with that surname could be given an account.
+about a username the caller never supplied — an apostrophe, as in `o'brien@example.com`, must stay allowed.
 
 Widening it further is safe only for characters an address may actually contain. Whitespace and quoted
 local parts are legal in an address and still excluded: a username has to survive being compared,
@@ -424,9 +420,9 @@ new user signing in via provider P
 └─ otherwise ───────────────────────► create, assign P.DefaultRoleId  (required when enabled)
 ```
 
-- **Secure by default.** `AllowAutoRegistration` defaults to `false`. A freshly configured provider does **not** auto-provision until an admin opts in — including providers that predate this setting (the migration backfills existing rows to `false`, so they stop auto-registering on upgrade until re-enabled).
+- **Secure by default.** `AllowAutoRegistration` defaults to `false`. A freshly configured provider does **not** auto-provision until an admin opts in.
 - **First-user bootstrap is exempt.** The very first user to sign in to an empty deployment is always created and made `Admin`, regardless of policy — a fresh install can never lock itself out. Whether a new user is the first is decided under the first-run setup lock, in the transaction that creates the account, so first-run setup and simultaneous first sign-ins on any number of instances make exactly one administrator. (Self-hosted first-run uses the bootstrap-token flow instead; see [First-Run Setup](./first-run-setup.mdx).)
-- **Employee-record gate.** Historically registration was restricted to users whose email matched an `Employee` record. That gate is now `RequireEmployeeRecord`, defaulting to `true`. Turning it off is a deliberate loosening: anyone who can authenticate through the provider gets an account.
+- **Employee-record gate.** `RequireEmployeeRecord`, defaulting to `true`, restricts registration to users whose email matches an `Employee` record. Turning it off is a deliberate loosening: anyone who can authenticate through the provider gets an account.
 - **Default role.** Auto-created users are assigned `DefaultRoleId`. It is granted **once, with the account**: an existing user signing in with no roles is given none, so an administrator who removes someone's roles is not undone by their next sign-in. The account, its role and its identity row are created in one transaction, so a first user who cannot be made `Admin` leaves no account behind. The role may not be a built-in role (`Admin`) or one granting a privileged permission (`ApplicationPermissions.Privileged`) — anyone who can sign in would gain administration. The provider commands refuse such a role (`DefaultRoleRules`), `RoleService.UpdatePermissions` refuses a privileged permission on a role that is a provider's default, and sign-in checks again and refuses registration (403) rather than grant one. It is **required** when auto-registration is enabled — there is no implicit fallback; an enabled policy always names a role. The reference is protected by a foreign key with `NO ACTION` on delete, so a role that's pinned as a provider's default cannot be deleted until the provider is repointed; `RoleService` surfaces this as a clear conflict before the constraint fires. The FK plus that delete guard keep the reference valid, so there is no fallback role — if the referenced role is somehow missing (e.g. a raw SQL delete), sign-in fails rather than silently provisioning an unintended role.
 
 The policy is enforced in `UserService.CreateOrUpdateFromPrincipalAsync`. Generic-OIDC providers do not yet provision new users at all (unknown users are rejected); the policy is currently actionable on the Entra path.
@@ -452,9 +448,7 @@ A sign-in from any other tenant, even with the same UPN, doesn't match the stage
 
 **A staged link expires.** Every staged link — this first sign-in, a tenant migration, a provider migration — is completed only by a sign-in within `StagedLinks.Lifetime` (14 days) of `PendingMigrationStagedAt` (or `PendingProviderMigrationStagedAt`). An expired link is ignored, not cleared: `UserDetailsDto` and `PendingTenantMigrationDto` carry its `ExpiresAt`, and the user page and **Active Migrations** tab mark it expired. Staging it again (**Set Sign-in Tenant**, the bulk tenant migration — whose candidates and re-validation treat an expired migration as no longer in progress — or **Change Identity Provider** with the same target) restarts the clock. A provider migration staged before its time was recorded has none and counts as expired.
 
-**Upgrading.** A link's lifetime counts from when it was staged, including links staged before expiry existed, so on upgrade every link staged more than 14 days earlier is already expired and must be staged again: admin-created Entra users who have not yet signed in (including everyone the `Stage-Entra-First-Sign-In-For-Unlinked-Users` migration staged), tenant migrations, and every provider migration. They are not backfilled, since that would be a data fix on an evented table. Each shows as expired on the user's page, and expired tenant migrations are offered again by **Migrate Users to New Tenant**.
-
-**Users created before staging existed.** The `Stage-Entra-First-Sign-In-For-Unlinked-Users` migration stages every Entra user who has never had an identity row, when the provider allows a single tenant. Under a multi-tenant provider it can't choose the tenant; an admin sets it with **Set Sign-in Tenant**.
+An Entra user who has never had an identity row and no staged tenant — possible under a multi-tenant provider, where the `Stage-Entra-First-Sign-In-For-Unlinked-Users` migration could not choose one — needs an admin to set it with **Set Sign-in Tenant**.
 
 ### Identity migration
 
@@ -468,7 +462,7 @@ Staging sets `PendingMigrationTenantId` (the target Entra tenant GUID) and `Pend
 
 A staged migration can be **cancelled per user** before it completes — `UserService.CancelTenantMigration` (`DELETE /api/user-management/users/{id}/stage-migration`, surfaced as **Cancel Pending Migration** on the user detail page) clears both `PendingMigrationTenantId` and `PendingMigrationStagedAt`. It's idempotent. There is no bulk-cancel; the provider's **Active Migrations** tab is read-only.
 
-During Entra token exchange, `UserService.ResolveUserByEntraIdentity` tries lookups in order: `FindActive(provider, tid, sub)` → null-tid upgrade (one-time tenant population for backfilled rows) → **pending-migration rebind** → fall through to create-new-user (subject to the [registration policy](#user-provisioning-auto-registration)). The rebind path matches a user by `PendingMigrationTenantId == token.tid` AND `PendingMigrationStagedAt` within the [link lifetime](#admin-created-pre-provisioned-users) AND `LoginProvider == MicrosoftEntraId` AND (`NormalizedUserName == token.upn` OR `NormalizedEmail == token.upn`), where `token.upn` is `upn`, else `preferred_username`. On match, inside one transaction:
+During Entra token exchange, `UserService.ResolveUserByEntraIdentityAsync` tries lookups in order: `FindActive(provider, tid, sub)` → null-tid upgrade (one-time tenant population for backfilled rows) → **pending-migration rebind** → fall through to create-new-user (subject to the [registration policy](#user-provisioning-auto-registration)). The rebind path matches a user by `PendingMigrationTenantId == token.tid` AND `PendingMigrationStagedAt` within the [link lifetime](#admin-created-pre-provisioned-users) AND `LoginProvider == MicrosoftEntraId` AND (`NormalizedUserName == token.upn` OR `NormalizedEmail == token.upn`), where `token.upn` is `upn`, else `preferred_username`. On match, inside one transaction:
 
 1. Deactivate all active identity rows (`UnlinkReason = TenantMigration`).
 2. Insert a new active row with `(MicrosoftEntraId, token.tid, token.sub)`.
@@ -604,7 +598,7 @@ Things to know before changing it:
 
 ### Tests
 
-`Wayd.Web/tests/Wayd.Web.Api.IntegrationTests/Sut/SecurityHeadersTests.cs` asserts these headers on a **real response** from the booted host, against literal header-name strings rather than the production constants. This is deliberate: the middleware previously shipped reading a settings shape the config file did not have, so every value bound null and no header was sent while the config still looked complete. A test asserting on the bound settings object, or reusing the same constants the middleware uses, would have passed the entire time. Keep both properties if you extend the suite.
+`Wayd.Web/tests/Wayd.Web.Api.IntegrationTests/Sut/SecurityHeadersTests.cs` asserts these headers on a **real response** from the booted host, against literal header-name strings rather than the production constants. Keep both properties if you extend the suite: a test that asserts on the bound settings object, or reuses the middleware's constants, passes even when a mis-bound config sends no header at all.
 
 ## Imports
 
@@ -614,10 +608,11 @@ Things to know before changing it:
 
 Row caps, chunk size, retry count, stall grace periods and the retention window are fixed in code, not
 configuration — see [Settings → System → Imports → Limits and rules](../user-guide/settings/imports.mdx#limits-and-rules)
-for the values. The maintenance jobs (`import-stall-recovery`, `import-retention-sweep`, and
-`notification-retention-sweep`, which keeps notifications for 90 days, and `employee-access-end`, which
-deactivates Wayd-owned employees past their access end date) are scheduled on first start and can
-be re-timed under **Settings → System → Background Jobs**.
+for the values. The maintenance jobs — `import-stall-recovery`, `import-retention-sweep`,
+`notification-retention-sweep` (keeps notifications for 90 days), `attachment-sweep` (removes uploads unclaimed
+after 24 hours), `employee-access-end` (deactivates Wayd-owned employees past their access end date) and
+`kpi-snapshots` — are scheduled at startup when absent (`DefaultRecurringJobs`) and can be re-timed under
+**Settings → System → Background Jobs**.
 
 ## System settings
 

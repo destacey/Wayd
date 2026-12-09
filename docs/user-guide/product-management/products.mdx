@@ -288,8 +288,10 @@ Nothing consumes the link yet. It exists so that a later automated feed can be m
 
 1. Navigate to **Product Management > Products**
 2. Click **Create Product**
-3. Choose a **Parent** (leave empty for a root product), a **Type**, and a **Name**
-4. Optionally add a **Description** and set the initial **Status**
+3. Choose a **Parent** (leave empty for a root product), a **Type**, and a **Name** (up to 128 characters)
+4. Optionally add a **Description** (up to 1,024 characters)
+
+The product starts in its status workflow's initial status; use **Change Status** afterwards to move it.
 
 To create a child directly beneath an existing product, open that product and use **Add Product** on its own page — it pre-selects that product as the parent.
 
@@ -303,18 +305,20 @@ Use **Move** on the product that is in the wrong place, rather than recreating i
 
 Set the status to **Retired** rather than deleting it. Deleting removes the record; retiring keeps the history of something that genuinely existed and shipped.
 
-Deletion is also refused outright once anything depends on the product, and each reason is reported separately:
+Deletion is also refused outright once anything refers to the product, and the refusal names the first reason that applies:
 
 - it has **child products** — move or remove them first
 - it has **versions**
-- it appears in a **release package manifest** — checked separately, because a carried-forward manifest line often names a product with no version row at all
+- it appears in a **release package manifest**, even as a carried-forward line with no version of its own
 - it has **dependencies** recorded, or **other products depend on it** — ended dependencies included, because what a product relied on, and when, is history. Remove a dependency recorded by mistake first
+- it has **releases** announced under it
+- an **incident** names it — remove it from the incident first
 
 In practice that leaves deletion for a product created by mistake and never used. Anything that has shipped is retired, not deleted.
 
 To purge a retired product's history entirely, delete from the bottom up: any release that lists its
 versions or packages, then those packages, then its versions (each takes its deployments with it),
-then its dependencies, and finally the product. The activity history and audit trail are kept
+then its dependencies, the releases announced under it and its place on any incident, and finally the product. The activity history and audit trail are kept
 throughout. See [Can I delete any of this?](./delivery.mdx#can-i-delete-any-of-this).
 
 ### Permissions

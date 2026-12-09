@@ -8,23 +8,25 @@ When delivery spans multiple teams, projects, and systems, visibility breaks dow
 
 Wayd supports:
 
-- **Organizations** — Teams and teams of teams with operating models, memberships, hierarchy, and (behind a feature flag) allocations, time away and team capacity
+- **Organizations** — Teams and teams of teams with operating models, memberships, hierarchy, and (behind a feature flag) allocations, time away, team capacity, and KPI scorecards
 - **Planning** — Planning intervals (PIs), objectives, risks, roadmaps, planning poker, and story maps
 - **Work Management** — Workspaces, work items, sprints, work processes, workflows, and work types, synchronized from Azure DevOps; sprint metrics, reports, and delivery forecasting
-- **Project Portfolio Management** — Portfolios, programs, projects with lifecycles/stages/tasks, portfolio ranking, priority scoring, strategic initiatives with a KPI scorecard
+- **Project Portfolio Management** — Portfolios, programs, projects with lifecycles/stages/tasks/deliverables, portfolio ranking, priority scoring, strategic initiatives with a KPI scorecard
 - **Demand Management** — Intake requests, intake desks and channels: asks for delivery capacity before they become projects or work items (in development)
 - **Strategic Management** — Visions, strategies, and strategic themes for organizational alignment
-- **Product Management** — Product catalog, product dependencies, versions, releases, release packages, deployments, and delivery metrics
+- **Product Management** — Product catalog, product dependencies, versions, releases, release packages, deployments, incidents, and delivery metrics
 
 ## Documentation
 
 - [Welcome](docs/index.mdx): Overview of Wayd and documentation structure
+- [Home](docs/user-guide/home.mdx): Your briefing — what needs attention, what changed, your work
 - [Getting Started](docs/getting-started/index.mdx): Logging in, your profile, navigating the app, and connecting AI assistants
 - [Logging In](docs/getting-started/logging-in.mdx): Organizational account, email and password, or personal access token
 - [Navigation](docs/getting-started/navigation.mdx): Interface layout, sidebar navigation, and key areas
 - [Your Profile](docs/getting-started/your-profile.mdx): Profile, password, preferences, sessions, and personal access tokens
 - [MCP Server](docs/getting-started/mcp-server.mdx): Connecting AI assistants to Wayd through the `/mcp` endpoint, and moving from the retired `@wayd/mcp` package
 - [Organizations](docs/user-guide/organizations/index.mdx): Teams, teams of teams, operating models, organizational hierarchy, allocations, time away, and team capacity
+- [Scorecards and KPIs](docs/user-guide/organizations/scorecards.mdx): KPIs on teams, PPM records and initiatives — targets, thresholds, measurements, metric-computed values
 - [Organizations Bulk Import](docs/user-guide/organizations/bulk-import.mdx): Loading employees, teams, the team hierarchy, and team staffing from CSV
 - [Planning Overview](docs/user-guide/planning/index.mdx): How planning connects teams, sprints, objectives, and work items
 - [Planning Intervals](docs/user-guide/planning/planning-intervals.mdx): PIs, iterations, sprint mapping, objectives, predictability, plan review
@@ -39,6 +41,7 @@ Wayd supports:
 - [Work Configuration](docs/user-guide/work-management/work-configuration.mdx): Work processes, types, tiers, levels, workflows, statuses
 - [Cycle Time Report](docs/user-guide/work-management/cycle-time-report.mdx): Cycle time analysis for team-owned and employee-assigned work items
 - [Backlog Health Report](docs/user-guide/work-management/backlog-health-report.mdx): Grading a team's backlog for runway, flow, staleness, readiness, and ordering problems
+- [Dependency Analysis Report](docs/user-guide/work-management/dependency-analysis-report.mdx): Where a team's cross-team dependencies ran over a date range
 - [Work Distribution Report](docs/user-guide/work-management/work-distribution-report.mdx): Where a team's completed work went, by portfolio, program, project, strategic theme, or work type
 - [Delivery Forecasting](docs/user-guide/work-management/delivery-forecasting.mdx): Monte Carlo completion and throughput forecasts for work items, objectives, projects, and teams
 - [PPM Overview](docs/user-guide/ppm/index.mdx): How PPM connects strategy and execution
@@ -49,11 +52,16 @@ Wayd supports:
 - [Projects Dashboard](docs/user-guide/ppm/my-projects.mdx): Triage projects by person, portfolio, or program — health, overdue tasks, stages, and end dates
 - [PPM Bulk Import](docs/user-guide/ppm/bulk-import.mdx): Loading portfolios, programs, projects, tasks, stages, strategic themes, and initiatives from CSV
 - [Demand Management](docs/user-guide/demand-management/index.mdx): Intake requests, desks, channels, need-by basis, read tiers and desk visibility
+- [Demand Management Bulk Import](docs/user-guide/demand-management/bulk-import.mdx): Loading intake requests and their outcomes from CSV
 - [Strategic Management](docs/user-guide/strategic-management/index.mdx): Visions, strategies, strategic themes, cross-domain alignment
 - [Product Management Overview](docs/user-guide/product-management/index.mdx): Product catalog vs delivery records, module scope, permissions
 - [Products](docs/user-guide/product-management/products.mdx): Product tree, types and releasability, statuses, tags, moving, external links, dependencies between products (strength, interaction, change terms)
 - [Delivery](docs/user-guide/product-management/delivery.mdx): Versions, releases, packages, environments, deployments, rollout, DORA metrics
+- [Incidents](docs/user-guide/product-management/incidents.mdx): Operational incidents on products and releases
 - [Product Management Bulk Import](docs/user-guide/product-management/bulk-import.mdx): Loading the product catalog, dependencies, and delivery records from CSV
+- [Following](docs/user-guide/following.mdx): Following projects, programs, PI objectives, intake requests and incidents
+- [Notifications](docs/user-guide/notifications.mdx): The header bell, what you are told about and why
+- [Formatting Text](docs/user-guide/formatting-text.mdx): The long-text document editor
 - [Activity Log](docs/user-guide/activity-log.mdx): The recorded history of what changed on a record, who changed it, and when
 - [Status Workflows](docs/user-guide/settings/status-workflows.mdx): Statuses, categories, aliases, transitions, publish/clone lifecycle, reassignment
 - [Administration](docs/user-guide/settings/index.mdx): Users, roles, identity providers, feature flags, connections, system settings, background jobs
@@ -67,6 +75,7 @@ Wayd supports:
 - [Adding a Feature](docs/contributing/adding-a-feature.mdx): Step-by-step feature implementation guide
 - [Database & Migrations](docs/contributing/database.mdx): EF Core, shared DbContext, migrations
 - [Frontend Development](docs/contributing/frontend.mdx): Next.js, React, Ant Design, RTK Query
+- [Design System](docs/contributing/design-system.mdx): Page types, components and UI rules
 - [Record Pages](docs/contributing/record-pages.mdx): The standard structure for list and detail pages — sections, record facts, URL state
 - [WaydGrid](docs/contributing/wayd-grid.mdx): The house data grid — filtering, sorting, pinning, column persistence, tree mode, cell editing
 - [API Development](docs/contributing/api.mdx): Controller patterns, authentication, OpenAPI
@@ -74,10 +83,11 @@ Wayd supports:
 - [Local Development](docs/contributing/local-development.mdx): Day-to-day workflow with Aspire, debugging, and common tasks
 - [Branches and Commits](docs/contributing/git-workflow.mdx): Branch naming and commit message conventions
 - [MCP Server Development](docs/contributing/mcp-server.mdx): The MCP endpoint, its tools, and the skill evaluation
+- [KPIs](docs/contributing/kpis.mdx): The shared KPI model, subject types, metrics
 - [Data Generation](docs/contributing/tools/data-generation.mdx): The `wayd-data` CLI that generates an organization and seeds it through the API
 - [API Reference](docs/reference/api.mdx): REST API areas and endpoints
 - [Feature Flags](docs/reference/feature-flags.mdx): Feature management system
-- [Integrations](docs/reference/integrations/index.mdx): Hub page (Azure DevOps, Entra, Workday, Azure OpenAI); each connector has its own setup/permissions/configuration doc under [reference/integrations/](docs/reference/integrations/)
+- [Integrations](docs/reference/integrations/index.mdx): Hub page (Azure DevOps, Entra, Workday, Azure OpenAI, Microsoft Teams); each connector has its own setup/permissions/configuration doc under [reference/integrations/](docs/reference/integrations/)
 - [Technology Stack](docs/reference/technology-stack.mdx): All libraries and frameworks
 - [Domain Glossary](docs/ai/domain-glossary.mdx): Comprehensive glossary of all domain terms
 

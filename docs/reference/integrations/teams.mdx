@@ -24,7 +24,7 @@ See the shared [integrations index](./index.mdx) for credentials, activation, an
 2. Under **Certificates & secrets**, create a **client secret**. Copy the value immediately — Entra only shows it once.
 3. Grant the **Application permissions** listed in [Application permissions](#application-permissions) on Microsoft Graph, then select **Grant admin consent** for the tenant.
 4. In Wayd, open **Settings → System → Connections**, choose **Microsoft Teams**, and enter the tenant ID, client ID, and secret.
-5. Choose **Verify** on the create form. Wayd runs the hello-world Graph check for your Wayd account email. After verification succeeds, save the connection. You can run **Test connection** again from the connection detail page at any time.
+5. Choose **Verify** on the create form. Wayd runs the hello-world Graph check for your Wayd account email; the connection cannot be saved until it succeeds. **Test connection** in the detail page's actions menu runs the same check later.
 
 ## Application permissions
 
@@ -42,7 +42,7 @@ Application permissions on Microsoft Graph (not Delegated), with admin consent:
 |---|---|---|
 | Tenant ID | — | Required. Non-empty, up to 64 characters. |
 | Client ID | — | Required. Non-empty, up to 64 characters. |
-| Client Secret | — | Required on create. Encrypted at rest; on edit, leave blank to keep the stored secret. Up to 512 characters. |
+| Client Secret | — | Required on create. Encrypted at rest; on edit, leave blank to keep the stored secret, unless the edit changes the tenant or client ID, which needs the secret entered again. Up to 512 characters. |
 
 ## Connection test behavior
 
@@ -53,10 +53,10 @@ The Teams app is a separate registration, often in a different tenant from Wayd 
 1. Resolve the signed-in user's Wayd account email.
 2. Look up that address in the connection's tenant (`mail` or `userPrincipalName`).
 3. Create a one-member Teams chat named **Wayd connection test** (proves **Chat.Create**).
-4. Create an all-day calendar event for the current UTC date on that user's calendar (proves **Calendars.ReadWrite**).
+4. Create an all-day calendar event named **Wayd connection test** for today's date in the system time zone on that user's calendar (proves **Calendars.ReadWrite**).
 
-If step 2 finds no user, the test returns an error and does not create the chat or the calendar event. Creating a connection saves the credentials only and does not run this test. A Wayd account with no email address cannot be the recipient.
+If step 2 finds no user, the test returns an error and does not create the chat or the calendar event. Saving a connection stores the credentials only and does not run this test. A Wayd account with no email address cannot be the recipient.
 
 ## Incident chat
 
-An incident can create one group chat through the single Teams connection that is active and has a valid configuration. The chat name is the incident key and the incident name. Reported by, submitted by, and the commander are added when Graph can find them. Extra people are members of that chat only and are not stored on the incident. Wayd does not post a message in the chat and does not send it for approval. If no such connection can create the chat, or more than one can, the incident shows that failure and does not store a chat.
+An incident can create one group chat through the single Teams connection that is active and has a valid configuration. The chat name is the incident key and the incident name (`INC-12 Checkout outage`), cut to Graph's 250-character limit. Reported by, submitted by, and the commander are added when Graph can find them. Extra people are members of that chat only and are not stored on the incident; each must have an email address and be found in the Teams tenant, or no chat is created. Wayd does not post a message in the chat and does not send it for approval. If no such connection can create the chat, or more than one can, the incident shows that failure and does not store a chat.

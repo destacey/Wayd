@@ -52,7 +52,7 @@ CMD ["node", "server.js"]
 # The image CI publishes: the build context is check-and-build-client's smoke-tested build, already laid out
 # as app/ (the standalone server with .next/static, public and entrypoint.sh in place) and docs/, so this
 # builds nothing. Built with `--target prebuilt`; the runner stage below builds the same image from source,
-# for docker compose and local builds.
+# for a local `docker build`.
 FROM runtime AS prebuilt
 COPY --chown=nextjs:nodejs docs/ /docs/
 COPY --chown=nextjs:nodejs app/ ./

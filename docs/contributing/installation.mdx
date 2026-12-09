@@ -41,7 +41,7 @@ npm install
 
 ## Set Up the Database
 
-Wayd uses SQL Server. The default configuration points at the `mssql` service in `docker-compose.yml`, which works on Windows, Linux and macOS. A full SQL Server instance also works, as does LocalDB on Windows - see [Prerequisites](./prerequisites.mdx#database).
+Wayd uses SQL Server. The checked-in Development configuration points at `localhost,1433`. Start a container there, or use LocalDB on Windows or another instance — see [Prerequisites](./prerequisites.mdx#database).
 
 ### Apply Migrations
 
@@ -75,20 +75,6 @@ dotnet run
 cd Wayd.Web/src/wayd.web.reactclient
 npm run dev
 ```
-
-### Option 3: Docker Compose
-
-```bash
-docker compose up
-```
-
-Access points:
-- API: `https://localhost:5001` (`http://localhost:5000`)
-- Client: `http://localhost:5002`
-- Seq (logs): `http://localhost:8081`
-- SQL Server: `localhost:1433` (`MSSQL_PORT` in `.env`)
-
-The API container mounts your user secrets and HTTPS development certificate from the host; their paths differ per OS, so copy `.env.example` to `.env` and set `USER_SECRETS_DIR` and `HTTPS_CERT_DIR` as it describes. Changing an environment variable needs `docker compose down` and `up`, not a restart.
 
 ## First-Run Setup
 

@@ -24,7 +24,18 @@ variable "sql_admin_pass" {
 
 variable "sql_ad_admin_object_id" {
   type        = string
-  description = "The Azure AD object ID of the group or user configured as the SQL Server AD administrator."
+  description = "The Azure AD object ID of the group or user configured as the SQL Server AD administrator. A group is required when deploy_service_principal_client_id is set, because Terraform adds that principal to it."
+}
+
+variable "deploy_service_principal_client_id" {
+  type        = string
+  description = "Client id of the service principal the Deploy job uses. When set, Terraform adds it to the SQL Entra admin group. Leave empty until that principal exists."
+  default     = ""
+
+  validation {
+    condition     = var.deploy_service_principal_client_id == "" || can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", var.deploy_service_principal_client_id))
+    error_message = "deploy_service_principal_client_id must be empty or a GUID."
+  }
 }
 
 variable "local_jwt_secret" {
@@ -41,7 +52,7 @@ variable "local_jwt_secret" {
 # Generate once with: openssl rand -base64 32
 variable "dataprotection_master_key" {
   type        = string
-  description = "Base64-encoded 256-bit AES key for at-rest secret encryption (SecuritySettings:DataProtection:MasterKey). Distinct from local_jwt_secret per NIST SP 800-57 §5.2."
+  description = "Initial value of the Key Vault secret dataprotection-master-key. Applied only while value_wo_version in key-vault.tf stays 1; changing this variable later does not rotate the secret. Rotating it makes every stored connector credential unreadable."
   sensitive   = true
 
   validation {
@@ -101,7 +112,7 @@ variable "sql_admin_login" {
 
 variable "allow_azure_services_sql_access" {
   type        = bool
-  description = "Whether to create a SQL firewall rule allowing all Azure services (0.0.0.0-0.0.0.0) to connect. Useful for dev where the container apps need access; consider disabling for prod in favor of VNet integration."
+  description = "Whether to create a SQL firewall rule allowing all Azure services (0.0.0.0-0.0.0.0) to connect. Container Apps consumption has no stable outbound IP, so the app cannot reach SQL through a tighter public firewall. Turn this off only together with a private endpoint."
   default     = true
 }
 
@@ -168,6 +179,12 @@ variable "log_analytics_retention_in_days" {
 variable "client_url" {
   type        = string
   description = "The web app's custom domain (e.g. https://wayd.example.com): allowed in CORS alongside the container app's default hostname, and used as the OAuth consent page's origin. Must be an HTTPS origin with no path. Leave empty to use the default hostname."
+  default     = ""
+}
+
+variable "key_vault_name" {
+  type        = string
+  description = "Optional override for the Key Vault name. Leave empty for 'kv-<project>-<environment>'. The name is globally unique across Azure, 3-24 characters, alphanumeric and hyphens."
   default     = ""
 }
 

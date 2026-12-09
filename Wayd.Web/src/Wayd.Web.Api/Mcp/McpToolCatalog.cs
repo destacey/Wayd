@@ -44,7 +44,7 @@ public sealed partial class McpToolCatalog(
         IOpenApiDocumentProvider? documentProvider)
     {
         var provider = documentProvider
-            ?? throw new InvalidOperationException("The MCP server describes its tools from the OpenAPI document, which is not registered. Enable SwaggerSettings.");
+            ?? throw new InvalidOperationException("The MCP server describes its tools from the OpenAPI document, which is not registered.");
         var openApiDocument = await provider.GetOpenApiDocumentAsync();
         // Read as OpenAPI 3.0 whatever version the API publishes: OpenApiToolSchema converts 3.0's nullable
         // and exclusive bounds into JSON Schema 2020-12.

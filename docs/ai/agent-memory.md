@@ -36,7 +36,7 @@ This file captures compact repo-specific lessons that future coding agents shoul
 ## Local Environment
 
 - Files are CRLF (`.editorconfig`, `core.autocrlf=true`). `sed -i` and writing `git show` output back to disk both produce LF, which turns every touched file into a whole-file diff. Edit files with a tool that keeps the existing line endings.
-- Seq receiving nothing, with the Serilog sink timing out after 100s, is an orphaned `wslrelay.exe` on `::1:5341` shadowing the container. `Get-NetTCPConnection -State Listen | ? LocalPort -eq 5341` shows two owners; stop the relay's process. Stop Seq with `docker compose down`, never by killing Docker or WSL, which is what orphans the relay.
+- Seq receiving nothing, with the Serilog sink timing out after 100s, is an orphaned `wslrelay.exe` on `::1:5341` shadowing the container. `Get-NetTCPConnection -State Listen | ? LocalPort -eq 5341` shows two owners; stop the relay's process. Stop the Seq container with `docker stop`, never by killing Docker or WSL, which is what orphans the relay.
 
 ## Frontend Patterns
 

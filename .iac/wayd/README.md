@@ -6,6 +6,8 @@ The deployed stack is:
 
 - **Resource Group** — container for all resources
 - **Azure SQL Server + Database** (serverless, scale-to-zero compatible)
+- **User-assigned managed identities** for the API and for the SQL server's Entra lookups
+- **Key Vault** holding the JWT secret, the SignalR connection string and the data-protection master key
 - **Container App Environment + Log Analytics** workspace
 - **Container Apps** — API (ASP.NET Core) and client (Next.js), both behind HTTPS ingress
 - **Azure SignalR Service** — for real-time features
@@ -27,14 +29,9 @@ The [`cloud {}` block in `main.tf`](./main.tf) currently points at `organization
 
 ### Azure subscription
 
-An Azure subscription with permission to create resource groups, SQL, container apps, log analytics, SignalR, and static web apps. The following Azure resource providers must be registered in the subscription: `Microsoft.App`, `Microsoft.Sql`, `Microsoft.OperationalInsights`, `Microsoft.SignalRService`, `Microsoft.Web`.
+An Azure subscription with permission to create resource groups, SQL, container apps, log analytics, SignalR, a managed identity and a Key Vault. The following Azure resource providers must be registered in the subscription: `Microsoft.App`, `Microsoft.Sql`, `Microsoft.OperationalInsights`, `Microsoft.SignalRService`, `Microsoft.ManagedIdentity`, `Microsoft.KeyVault`.
 
-### Azure AD app registrations
-
-Two app registrations must exist in your AAD tenant before `terraform apply`:
-
-1. **Client (frontend SPA)** — public client with redirect URIs for the deployed frontend hostname. Collect: client ID.
-2. **API (backend)** — exposes an API scope (typically `access_as_user`). Has a client secret. Collect: client ID, tenant ID, primary domain, API scope URI (`api://<client-id>/<scope>`), client secret.
+Sign-in providers are created in the app after the first administrator exists (**Settings → Access → Identity Providers**). Terraform does not register them.
 
 ### Azure AD SQL admin group
 
@@ -44,9 +41,34 @@ An AAD group that will be set as the Azure AD administrator on the SQL Server. M
 
 The Terraform Cloud workspace needs Azure credentials to provision resources. Create a service principal with `Contributor` role on the subscription (or tighter — scope it to the resource group after first apply). Collect: client ID, client secret, subscription ID, tenant ID.
 
+That principal also calls Microsoft Graph. Grant these application roles and admin-consent them: `RoleManagement.ReadWrite.Directory` (the SQL server identity's Directory Readers assignment), `Application.Read.All` (look up the deploy service principal) and `GroupMember.ReadWrite.All` (add that principal to the SQL admin group). Group ownership of the SQL admin group can stand in for `GroupMember.ReadWrite.All`.
+
 ### Azure credential for the deploy job
 
-The workflow's **Deploy** job runs EF Core migrations from a GitHub-hosted runner. Those runners can run on AWS as well as Azure, so the `Allow Azure Services` firewall rule does not let them in. The job signs in to Azure and adds a firewall rule for its own public IP (`gh-run-<run id>-<attempt>`). It removes the rule when the job ends, whether the job passed, failed or was cancelled.
+The workflow's **Deploy** job runs EF Core migrations from a GitHub-hosted runner, and creates the API identity as `db_owner` before that. Those runners can run on AWS as well as Azure, so the `Allow Azure Services` firewall rule does not let them in. The job signs in to Azure and adds a firewall rule for its own public IP (`gh-run-<run id>-<attempt>`). It removes the rule when the job ends, whether the job passed, failed or was cancelled.
+
+Creating an Entra database user needs an Entra token. The SQL administrator login cannot do it. The SQL server uses a user-assigned identity, set as its primary identity, and Terraform assigns that identity Entra **Directory Readers**, which is how `CREATE USER ... FROM EXTERNAL PROVIDER` resolves the API identity. A system-assigned principal id is null until the server update finishes, so the Directory Readers assignment cannot be planned in the same apply. The workflow passes `AZURE_CLIENT_ID` as `deploy_service_principal_client_id`, and Terraform adds that principal to the SQL Entra admin group. Leave the variable empty on an apply that runs before the principal exists.
+
+The first revision can stay unhealthy until that membership exists and the Deploy job has created the user: the API connects as the identity, and Entra can lag behind the identity's creation.
+
+Import from `.iac/wayd` on the branch that defines the resources, with the Terraform version pinned on the workspace (`wayd-dev` is 1.14.0). A newer local CLI refuses the workspace, and `-ignore-remote-version` can write state that 1.14 cannot read.
+
+A group membership created by hand has to be imported, or the apply stops on the duplicate. The member id is the deploy principal's object id, not its client id. Group object id is `sql_ad_admin_object_id`.
+
+```bash
+terraform import 'azuread_group_member.deploy_sql_admin[0]' "<group-object-id>/member/<member-object-id>"
+```
+
+Import the Directory Readers assignment only when that server principal still exists. If an apply already removed the identity, that principal is gone: importing the old assignment id records a dead principal. Leave the assignment resource alone and let the next apply create it on the new identity.
+
+```bash
+# The id field of the assignment whose principalId is the SQL server identity.
+# The filter is part of the URL: some Azure CLI versions have no --url-query.
+az rest --method GET \
+  --url "https://graph.microsoft.com/v1.0/roleManagement/directory/roleAssignments?\$filter=principalId%20eq%20'<sql_server_identity_principal_id>'"
+
+terraform import azuread_directory_role_assignment.sql_server "<assignment-id>"
+```
 
 The sign-in uses OIDC (workload identity federation), so GitHub stores no client secret. Set it up once per environment, after the first `terraform apply` has created the SQL server:
 
@@ -105,7 +127,7 @@ Set these as **Terraform variables (sensitive)** in the TFC workspace (or pass t
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `sql_admin_pass`            | Azure SQL Server admin password                                                                                                                                                                                                                  |
 | `local_jwt_secret`          | 32+ character random string used to sign local JWTs                                                                                                                                                                                              |
-| `dataprotection_master_key` | Base64-encoded 32 bytes (44 chars) used to encrypt connector credentials at rest. **Effectively write-once** — rotating or losing it makes every stored connector secret unrecoverable. Generate with `openssl rand -base64 32`; store securely. |
+| `dataprotection_master_key` | Base64-encoded 32 bytes (44 chars). The first apply writes it to Key Vault as `dataprotection-master-key`. Later changes to this variable do nothing: the secret uses `value_wo` with `value_wo_version = 1`, and only a bump of that version rotates it. Rotating it makes every stored connector credential unreadable. Generate with `openssl rand -base64 32` and keep a copy outside the vault. Soft-delete is on and purge protection is off, so a destroyed environment can be purged. |
 
 Set these as **Environment variables** in the TFC workspace (typically via a shared variable set so multiple workspaces can inherit them):
 
@@ -139,7 +161,8 @@ Override these in the TFC workspace only if the defaults don't fit:
 | `sql_auto_pause_delay_in_minutes` | `60` | Set `-1` to disable auto-pause |
 | `sql_admin_login` | `waydadmin` | SQL Server admin login name |
 | `sql_ad_admin_login_username` | `Wayd SQL Admins` | Display name for AAD admin |
-| `allow_azure_services_sql_access` | `true` | Creates a `0.0.0.0-0.0.0.0` firewall rule for Azure services access. Disable for prod in favor of VNet integration. |
+| `deploy_service_principal_client_id` | `""` | Client id of the Deploy job's service principal. The workflow passes `AZURE_CLIENT_ID`. Empty skips adding it to the SQL Entra admin group. |
+| `allow_azure_services_sql_access` | `true` | Creates a `0.0.0.0-0.0.0.0` firewall rule. Container Apps consumption has no stable outbound IP, so the app cannot reach SQL through a tighter public firewall. Turn this off only together with a private endpoint, which also removes the path the deploy job uses. |
 | `signalr_sku` | `Free_F1` | |
 | `signalr_capacity` | `1` | |
 | `log_analytics_sku` | `PerGB2018` | |
@@ -147,6 +170,7 @@ Override these in the TFC workspace only if the defaults don't fit:
 | `client_url` | `""` | Optional additional CORS origin |
 | `local_jwt_token_expiration_minutes` | `60` | |
 | `local_jwt_refresh_token_expiration_days` | `7` | |
+| `key_vault_name` | `""` | Leave empty for `kv-<project>-<environment>`. The name is globally unique; set this when the default is already taken. |
 
 ## Resource naming
 
@@ -162,6 +186,8 @@ Most Azure resources are named using the pattern `<prefix>-${project}-${environm
 | Container App (API) | `wayd-api-dev` | `project`, `environment` |
 | Container App (client) | `wayd-client-dev` | `project`, `environment` |
 | SignalR | `sigr-wayd-dev` | `project`, `environment`, or `signalr_name` to override directly |
+| API identity | `id-wayd-dev` | `project`, `environment` |
+| Key Vault | `kv-wayd-dev` | `key_vault_name`, or `project` and `environment` |
 
 ## Deploying
 
@@ -169,7 +195,7 @@ The GitHub Actions workflow ([.github/workflows/docker.yml](../../.github/workfl
 
 1. Build + push container images to GHCR (tagged with the commit SHA)
 2. `terraform apply` against the TFC workspace, passing `docker_tag=sha-<commit>`
-3. Open the SQL firewall to the runner's IP, run EF Core migrations against the deployed SQL database, then close it again (see [Azure credential for the deploy job](#azure-credential-for-the-deploy-job))
+3. Open the SQL firewall to the runner's IP, create the API identity as `db_owner`, run EF Core migrations as the SQL administrator, then close the firewall (see [Azure credential for the deploy job](#azure-credential-for-the-deploy-job))
 
 Triggering:
 
@@ -181,12 +207,23 @@ Triggering:
 For a brand-new environment:
 
 1. Create the TFC workspace (tag `wayd`) and set the required variables above
-2. Create the two AAD app registrations and collect their IDs
-3. Create the AAD SQL admin group and collect its object ID
-4. Configure the Terraform service principal on the TFC workspace
-5. Trigger the workflow via `workflow_dispatch` against your branch to verify auth
-6. Merge to `main` to run the first automatic apply. Its **Deploy** job fails until the deploy credential exists.
-7. Create the [deploy job's Azure credential](#azure-credential-for-the-deploy-job) and re-run the Deploy job
+2. Create the AAD SQL admin group and collect its object ID
+3. Configure the Terraform service principal on the TFC workspace, including the Graph application roles under [Azure service principal (for Terraform)](#azure-service-principal-for-terraform)
+4. Trigger the workflow via `workflow_dispatch` against your branch to verify auth
+5. Merge to `main` to run the first automatic apply. Its **Deploy** job fails until the deploy credential exists.
+6. Create the [deploy job's Azure credential](#azure-credential-for-the-deploy-job), set `AZURE_CLIENT_ID`, and re-run the workflow. That apply adds the principal to the SQL Entra admin group, then Deploy creates the database user.
+
+## How the API runs
+
+TLS ends at Container Apps ingress. The image listens on HTTP 5150 as uid 1654. This deployment sets `ASPNETCORE_URLS=http://+:8080` and probes `/startup` on that port. `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` makes the app treat `X-Forwarded-Proto` and `X-Forwarded-For` as the caller's. That is safe because ingress is the only path in; do not turn it on where the container can be reached directly.
+
+The API connects to SQL as its managed identity (`Authentication=Active Directory Managed Identity` plus the identity's client id). There is no password in that connection string. The identity is `db_owner` on this database because startup applies EF migrations and Hangfire and Wolverine create their own schemas. The deploy job is what runs the migration history as the SQL administrator and what creates the database user. A narrower database role would fail that startup.
+
+HSTS is on for one day, without `includeSubDomains`, on the API and on the production client. Ingress does not send the header. Raise the max-age only after this hostname has been HTTPS-only.
+
+`SwaggerSettings__Enable=false` unmaps `/scalar`, `/openapi` and the API catalog. The OpenAPI document is still built in process, which is what the hosted MCP server reads.
+
+The `0.0.0.0` "Allow Azure services" firewall rule stays. Consumption Container Apps have no stable outbound IP, so a tighter public rule would disconnect the app. A private endpoint is the way to drop it, and that also removes the public address the deploy job opens a temporary rule on.
 
 ### Local development against TF
 

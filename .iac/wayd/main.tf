@@ -6,6 +6,10 @@ terraform {
       source  = "hashicorp/azurerm"
       version = "~> 4.69"
     }
+    azuread = {
+      source  = "hashicorp/azuread"
+      version = "~> 3.0"
+    }
   }
   cloud {
     organization = "wayd"
@@ -20,6 +24,10 @@ terraform {
 provider "azurerm" {
   features {}
 }
+
+# Same ARM_CLIENT_ID, ARM_CLIENT_SECRET and ARM_TENANT_ID as azurerm. Assigning Directory
+# Readers needs the Graph application role RoleManagement.ReadWrite.Directory on this principal.
+provider "azuread" {}
 
 data "azurerm_client_config" "current" {}
 

@@ -79935,12 +79935,12 @@
       },
       "PlanningIntervalCalendarDto": {
         "required": [
+          "id",
+          "key",
           "name",
           "start",
           "end",
-          "iterationSchedules",
-          "id",
-          "key"
+          "iterationSchedules"
         ],
         "type": "object",
         "properties": {

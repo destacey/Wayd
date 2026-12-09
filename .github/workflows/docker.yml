@@ -573,18 +573,21 @@ jobs:
                   target: prebuilt
                   push: false
 
-    # Pull requests only: builds the images the way `docker compose` does, from source with each Dockerfile's
-    # default target, which no other job builds. Only when the PR changes a file those builds depend on beyond
-    # the source itself: the Docker and compose files, the restore inputs the API's restore-inputs stage keeps,
-    # and the client's package files that its deps stage installs from. On any other PR the job skips its steps
-    # after the check.
-    build-compose-images:
+    # Pull requests only: builds each Dockerfile's default target from source, which no other job builds.
+    # Only when the PR changes a file those builds depend on beyond the source itself: the Docker files, the
+    # restore inputs the API's restore-inputs stage keeps, and the client's package files that its deps stage
+    # installs from. On any other PR the job skips its steps after the check.
+    build-source-images:
         runs-on: ubuntu-latest
         if: github.event_name == 'pull_request'
         strategy:
             fail-fast: false
             matrix:
-                service: [waydwebapi, waydwebclient]
+                include:
+                    - name: api
+                      dockerfile: Wayd.Web/src/Wayd.Web.Api/Dockerfile
+                    - name: client
+                      dockerfile: Wayd.Web/src/wayd.web.reactclient/Dockerfile
         steps:
             # Depth 2 brings the merge commit's first parent, the base branch tip it was made from.
             - name: Checkout repository
@@ -597,7 +600,7 @@ jobs:
               id: changes
               run: |
                   changed=$(git diff --name-only HEAD^1 HEAD -- \
-                      docker-compose.yml .dockerignore \
+                      .dockerignore \
                       Wayd.Web/src/Wayd.Web.Api/Dockerfile \
                       Wayd.Web/src/wayd.web.reactclient/Dockerfile \
                       Wayd.Web/src/wayd.web.reactclient/entrypoint.sh \
@@ -610,20 +613,21 @@ jobs:
 
             # The API's from-source build compiles in a handler tree that must already be in the build context.
             - name: Setup .NET
-              if: steps.changes.outputs.build == 'true' && matrix.service == 'waydwebapi'
+              if: steps.changes.outputs.build == 'true' && matrix.name == 'api'
               uses: actions/setup-dotnet@v4
               with:
                   dotnet-version: 10.0.x
 
             - name: Generate Wolverine handler tree
-              if: steps.changes.outputs.build == 'true' && matrix.service == 'waydwebapi'
+              if: steps.changes.outputs.build == 'true' && matrix.name == 'api'
               uses: ./.github/actions/build-api
 
-            - name: docker compose build
+            - name: docker build
               if: steps.changes.outputs.build == 'true'
               env:
-                  SERVICE: ${{ matrix.service }}
-              run: docker compose build "$SERVICE"
+                  DOCKERFILE: ${{ matrix.dockerfile }}
+                  IMAGE: wayd-${{ matrix.name }}
+              run: docker build --file "$DOCKERFILE" --tag "$IMAGE" .
 
     # Pushes and workflow_dispatch only, after every test job has passed, so an untested image is never
     # published. Skipped on pull requests, and a skipped job skips every job that needs it: `terraform` and
@@ -734,7 +738,7 @@ jobs:
 
             - name: Terraform Apply
               id: apply
-              run: terraform apply -auto-approve -var="docker_tag=sha-${{ github.sha }}" -var="sql_admin_pass=${{ secrets.SQL_ADMIN_PASSWORD }}" -var="local_jwt_secret=${{ secrets.LOCAL_JWT_SECRET }}" -var="dataprotection_master_key=${{ secrets.DATAPROTECTION_MASTER_KEY }}"
+              run: terraform apply -auto-approve -var="docker_tag=sha-${{ github.sha }}" -var="sql_admin_pass=${{ secrets.SQL_ADMIN_PASSWORD }}" -var="local_jwt_secret=${{ secrets.LOCAL_JWT_SECRET }}" -var="dataprotection_master_key=${{ secrets.DATAPROTECTION_MASTER_KEY }}" -var="deploy_service_principal_client_id=${{ secrets.AZURE_CLIENT_ID }}"
 
     deploy:
         name: "Deploy"
@@ -800,6 +804,17 @@ jobs:
             - name: Build for migrations
               # Release: a Debug build also regenerates the OpenAPI document and the clients, which migrations do not need.
               run: dotnet build Wayd.Web/src/Wayd.Web.Api/Wayd.Web.Api.csproj -c Release
+
+            - name: Grant the API identity db_owner
+              # Copied out of the repo first: a file-based app run inside it inherits central package management.
+              env:
+                  SQL_SERVER_FQDN: ${{ steps.tfoutputs.outputs.sql_server_fqdn }}
+                  SQL_DATABASE_NAME: ${{ steps.tfoutputs.outputs.sql_database_name }}
+                  API_IDENTITY_NAME: ${{ steps.tfoutputs.outputs.api_identity_name }}
+              run: |
+                  cp .github/scripts/ensure-api-database-user.cs "$RUNNER_TEMP/ensure-api-database-user.cs"
+                  cd "$RUNNER_TEMP"
+                  dotnet run ./ensure-api-database-user.cs
 
             - name: Run migrations
               run: |

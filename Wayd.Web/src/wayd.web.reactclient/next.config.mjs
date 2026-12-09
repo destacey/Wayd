@@ -1,4 +1,5 @@
 import { withSerwist } from '@serwist/turbopack'
+import { responseSecurityHeaders } from './security-headers.mjs'
 
 /**
  * @type {import('next').NextConfig}
@@ -48,23 +49,9 @@ const nextConfig = {
     useTypeScriptCli: false,
   },
   poweredByHeader: false,
-  // Every response, assets included. The Content-Security-Policy and
-  // X-Frame-Options vary by page and carry a per-request nonce, so
-  // src/proxy.ts sets those.
+  // Every response, assets included. HSTS is added only for a production build.
   async headers() {
-    return [
-      {
-        source: '/:path*',
-        headers: [
-          { key: 'X-Content-Type-Options', value: 'nosniff' },
-          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-          {
-            key: 'Permissions-Policy',
-            value: 'camera=(), microphone=(), geolocation=(), payment=()',
-          },
-        ],
-      },
-    ]
+    return responseSecurityHeaders()
   },
   async redirects() {
     return [

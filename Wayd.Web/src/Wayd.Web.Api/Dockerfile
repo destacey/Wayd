@@ -1,25 +1,24 @@
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
+# Chiseled-extra: no shell and no package manager, already running as uid 1654 ($APP_UID), and it keeps
+# ICU and tzdata. Plain chiseled has neither, and this API is not built for invariant globalization.
+# The base image listens on 8080. 5150 is unprivileged, so this user can bind it, and deployments that
+# already target 5150 do not have to move. ASPNETCORE_URLS is left unset: a host that sets it wins,
+# which is how the reference deployment listens on 8080.
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra AS base
 WORKDIR /app
+ENV ASPNETCORE_HTTP_PORTS=5150
 EXPOSE 5150
-
-ENV ASPNETCORE_URLS=http://+:5150
-
-# Creates a non-root user with an explicit UID and adds permission to access the /app folder
-# For more info, please refer to https://aka.ms/vscode-docker-dotnet-configure-containers
-# RUN adduser -u 5678 --disabled-password --gecos "" appuser && chown -R appuser /app
-# USER appuser
 
 # The image CI publishes: the build context is the API as CI already published it (the build-api action), with
 # the handler tree it tested compiled in, so this compiles nothing. Built with `--target prebuilt`; the stages
-# after it build the same image from source, for docker compose and local builds.
+# after it build the same image from source, for a local `docker build`.
 FROM base AS prebuilt
-COPY . .
+COPY --chown=$APP_UID:$APP_UID . .
 ENTRYPOINT ["dotnet", "Wayd.Web.Api.dll"]
 
 # Everything restore reads, in its place in the tree, and nothing else. This stage reruns on any change, but
 # the COPY --from below is keyed on the content it copies, so the restore layer after it is reused until a
 # project file, package version or NuGet setting changes. A new kind of restore input belongs in this list and
-# in the build-compose-images job's file list in .github/workflows/docker.yml.
+# in the build-source-images job's file list in .github/workflows/docker.yml.
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS restore-inputs
 WORKDIR /src
 COPY . .
@@ -53,5 +52,5 @@ RUN dotnet publish "Wayd.Web.Api.csproj" -c Release --os linux -a "$TARGETARCH" 
 
 FROM base AS final
 WORKDIR /app
-COPY --from=publish /app/publish .
+COPY --from=publish --chown=$APP_UID:$APP_UID /app/publish .
 ENTRYPOINT ["dotnet", "Wayd.Web.Api.dll"]

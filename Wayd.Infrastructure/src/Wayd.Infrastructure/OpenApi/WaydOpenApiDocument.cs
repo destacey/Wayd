@@ -26,7 +26,10 @@ public static class WaydOpenApiDocument
     /// <summary>The path the Scalar API reference is served at.</summary>
     public const string ReferencePath = "/scalar";
 
-    /// <summary>Whether the API publishes its OpenAPI document.</summary>
+    /// <summary>
+    /// Whether the API serves its OpenAPI document and Scalar reference over HTTP. The document is built
+    /// either way, because the hosted MCP server describes its tools from it.
+    /// </summary>
     public static bool IsEnabled(IConfiguration config) => config.GetValue<bool>($"{nameof(SwaggerSettings)}:{nameof(SwaggerSettings.Enable)}");
 
     /// <summary>Registers the transformers that shape the document.</summary>

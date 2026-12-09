@@ -55,9 +55,9 @@ The server identity needs no import: it is an update to the server already in st
 
 ```bash
 # The id field of the assignment whose principalId is the SQL server identity.
+# The filter is part of the URL: some Azure CLI versions have no --url-query.
 az rest --method GET \
-  --url "https://graph.microsoft.com/v1.0/roleManagement/directory/roleAssignments" \
-  --url-query "\$filter=principalId eq '<sql_server_identity_principal_id>'"
+  --url "https://graph.microsoft.com/v1.0/roleManagement/directory/roleAssignments?\$filter=principalId%20eq%20'<sql_server_identity_principal_id>'"
 
 terraform import azuread_directory_role_assignment.sql_server "<assignment-id>"
 

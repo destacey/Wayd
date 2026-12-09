@@ -41,12 +41,12 @@ public sealed record PlanningIntervalCalendarDto
     /// <summary>
     /// The Planning Interval Id.
     /// </summary>
-    public Guid Id { get; set; }
+    public required Guid Id { get; set; }
 
     /// <summary>
     /// The Planning Interval Key.
     /// </summary>
-    public int Key { get; set; }
+    public required int Key { get; set; }
 
     /// <summary>
     /// The Planning Interval Name.
@@ -73,6 +73,7 @@ public sealed record PlanningIntervalCalendarDto
         return new PlanningIntervalCalendarDto
         {
             Id = calendar.Id,
+            Key = calendar.Key,
             Name = calendar.Name,
             Start = calendar.DateRange.Start,
             End = calendar.DateRange.End,

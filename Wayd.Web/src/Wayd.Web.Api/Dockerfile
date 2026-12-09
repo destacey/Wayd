@@ -1,19 +1,16 @@
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
+# Chiseled-extra: no shell and no package manager, already running as uid 1654 ($APP_UID), and it keeps
+# ICU and tzdata. Plain chiseled has neither, and this API is not built for invariant globalization.
+# The base image listens on 8080 (ASPNETCORE_HTTP_PORTS). Do not set ASPNETCORE_URLS here: it overrides
+# that port, and a privileged port cannot be bound as this user.
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra AS base
 WORKDIR /app
-EXPOSE 5150
-
-ENV ASPNETCORE_URLS=http://+:5150
-
-# Creates a non-root user with an explicit UID and adds permission to access the /app folder
-# For more info, please refer to https://aka.ms/vscode-docker-dotnet-configure-containers
-# RUN adduser -u 5678 --disabled-password --gecos "" appuser && chown -R appuser /app
-# USER appuser
+EXPOSE 8080
 
 # The image CI publishes: the build context is the API as CI already published it (the build-api action), with
 # the handler tree it tested compiled in, so this compiles nothing. Built with `--target prebuilt`; the stages
-# after it build the same image from source, for docker compose and local builds.
+# after it build the same image from source, for a local `docker build`.
 FROM base AS prebuilt
-COPY . .
+COPY --chown=$APP_UID:$APP_UID . .
 ENTRYPOINT ["dotnet", "Wayd.Web.Api.dll"]
 
 # Everything restore reads, in its place in the tree, and nothing else. This stage reruns on any change, but
@@ -53,5 +50,5 @@ RUN dotnet publish "Wayd.Web.Api.csproj" -c Release --os linux -a "$TARGETARCH" 
 
 FROM base AS final
 WORKDIR /app
-COPY --from=publish /app/publish .
+COPY --from=publish --chown=$APP_UID:$APP_UID /app/publish .
 ENTRYPOINT ["dotnet", "Wayd.Web.Api.dll"]

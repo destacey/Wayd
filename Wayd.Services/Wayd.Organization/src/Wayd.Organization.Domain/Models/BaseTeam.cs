@@ -256,7 +256,7 @@ public abstract class BaseTeam : BaseSoftDeletableEntity, ISimpleTeam, IHasIdAnd
             return Result.Failure<TeamMembership>($"Memberships can not be updated on inactive teams. {Name} is inactive.");
 
         if (!membership.Target.IsActive)
-            return Result.Failure<TeamMembership>($"Memberships can not be updated on inactive teams. {membership.Target.IsActive} is inactive.");
+            return Result.Failure<TeamMembership>($"Memberships can not be updated on inactive teams. {membership.Target.Name} is inactive.");
 
         if (_parentMemberships.Any(m => m.Id != membershipId && m.DateRange.Overlaps(dateRange)))
             return Result.Failure<TeamMembership>("Teams can only have one active parent Team Membership.  This membership would create an overlapping membership.");
@@ -290,7 +290,7 @@ public abstract class BaseTeam : BaseSoftDeletableEntity, ISimpleTeam, IHasIdAnd
             return Result.Failure<TeamMembership>($"Memberships can not be removed from inactive teams. {Name} is inactive.");
 
         if (!membership.Target.IsActive)
-            return Result.Failure<TeamMembership>($"Memberships can not be removed from inactive teams. {membership.Target.IsActive} is inactive.");
+            return Result.Failure<TeamMembership>($"Memberships can not be removed from inactive teams. {membership.Target.Name} is inactive.");
 
         _parentMemberships.Remove(membership);
 

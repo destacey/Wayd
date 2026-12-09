@@ -174,7 +174,7 @@ public static class ConfigureServices
             .AddExceptionMiddleware()
             .AddWaydFeatureManagement()
             .AddSystemSettings()
-            .AddOpenApiDocumentation(config)
+            .AddOpenApiDocumentation()
             .AddPersistence(config)
             .AddRequestLogging(config)
             .AddRouting(options => options.LowercaseUrls = true)

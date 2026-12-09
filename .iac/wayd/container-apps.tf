@@ -1,5 +1,12 @@
 locals {
-  sql_conn_string = "Server=tcp:${azurerm_mssql_server.wayd_sql_server.fully_qualified_domain_name},1433;Initial Catalog=${azurerm_mssql_database.wayd_db.name};Persist Security Info=False;User ID=${var.sql_admin_login};Password=${var.sql_admin_pass};MultipleActiveResultSets=True;Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;"
+  # The deploy job migrates with this. The running API does not use it.
+  sql_admin_conn_string = "Server=tcp:${azurerm_mssql_server.wayd_sql_server.fully_qualified_domain_name},1433;Initial Catalog=${azurerm_mssql_database.wayd_db.name};Persist Security Info=False;User ID=${var.sql_admin_login};Password=${var.sql_admin_pass};MultipleActiveResultSets=True;Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;"
+
+  # No password. User Id selects the user-assigned identity; without it SqlClient asks for a
+  # system-assigned one, which this app does not have. The identity is db_owner on the database
+  # (the deploy job creates that user), not a narrower role: startup applies EF migrations and
+  # Hangfire and Wolverine create their schemas.
+  sql_app_conn_string = "Server=tcp:${azurerm_mssql_server.wayd_sql_server.fully_qualified_domain_name},1433;Initial Catalog=${azurerm_mssql_database.wayd_db.name};Authentication=Active Directory Managed Identity;User Id=${azurerm_user_assigned_identity.api.client_id};MultipleActiveResultSets=True;Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;"
 }
 
 resource "azurerm_container_app_environment" "wayd_cae" {
@@ -96,30 +103,28 @@ resource "azurerm_container_app" "wayd_backend" {
   }
 
   secret {
-    name  = "sql-conn-string"
-    value = local.sql_conn_string
+    name                = "signalr-conn-string"
+    identity            = azurerm_user_assigned_identity.api.id
+    key_vault_secret_id = azurerm_key_vault_secret.signalr.versionless_id
   }
 
   secret {
-    name  = "signalr-conn-string"
-    value = azurerm_signalr_service.wayd_signalr.primary_connection_string
+    name                = "local-jwt-secret"
+    identity            = azurerm_user_assigned_identity.api.id
+    key_vault_secret_id = azurerm_key_vault_secret.jwt.versionless_id
   }
 
+  # Written once into the vault. Losing or rotating it renders every stored PAT/API key unrecoverable.
+  # See variables.tf and key-vault.tf.
   secret {
-    name  = "local-jwt-secret"
-    value = var.local_jwt_secret
-  }
-
-  # WARNING: data-encryption key for connector credentials at rest.
-  # Losing or rotating this value renders every stored PAT/API key unrecoverable.
-  # See variables.tf for the full caveat.
-  secret {
-    name  = "dataprotection-master-key"
-    value = var.dataprotection_master_key
+    name                = "dataprotection-master-key"
+    identity            = azurerm_user_assigned_identity.api.id
+    key_vault_secret_id = azurerm_key_vault_secret.dataprotection.versionless_id
   }
 
   identity {
-    type = "SystemAssigned"
+    type         = "UserAssigned"
+    identity_ids = [azurerm_user_assigned_identity.api.id]
   }
 
   template {
@@ -158,8 +163,34 @@ resource "azurerm_container_app" "wayd_backend" {
       }
 
       env {
-        name  = "ASPNETCORE_URLS"
+        name = "ASPNETCORE_URLS"
+        # The image listens on 5150. This override is what the probes below target.
         value = "http://+:8080"
+      }
+
+      # One day, without includeSubDomains. Raise the max-age only after this hostname has been
+      # served over HTTPS alone. Ingress redirects HTTP but does not send the header, and IsHttps
+      # is true because ASPNETCORE_FORWARDEDHEADERS_ENABLED is set below.
+      env {
+        name  = "SecurityHeaderSettings__EnableHsts"
+        value = "true"
+      }
+
+      env {
+        name  = "SecurityHeaderSettings__HstsMaxAgeSeconds"
+        value = "86400"
+      }
+
+      env {
+        name  = "SecurityHeaderSettings__HstsIncludeSubDomains"
+        value = "false"
+      }
+
+      # The document is still built for the hosted MCP server. This only unmaps /scalar, /openapi
+      # and the API catalog.
+      env {
+        name  = "SwaggerSettings__Enable"
+        value = "false"
       }
 
       env {
@@ -186,13 +217,13 @@ resource "azurerm_container_app" "wayd_backend" {
       }
 
       env {
-        name        = "DatabaseSettings__ConnectionString"
-        secret_name = "sql-conn-string"
+        name  = "DatabaseSettings__ConnectionString"
+        value = local.sql_app_conn_string
       }
 
       env {
-        name        = "HangfireSettings__Storage__ConnectionString"
-        secret_name = "sql-conn-string"
+        name  = "HangfireSettings__Storage__ConnectionString"
+        value = local.sql_app_conn_string
       }
 
       env {
@@ -235,4 +266,7 @@ resource "azurerm_container_app" "wayd_backend" {
   }
 
   tags = local.common_tags
+
+  # The revision reads its secrets as the API identity, which needs the policy to exist first.
+  depends_on = [azurerm_key_vault_access_policy.api]
 }

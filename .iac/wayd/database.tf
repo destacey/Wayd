@@ -27,6 +27,9 @@ resource "azurerm_mssql_database" "wayd_db" {
   tags = local.common_tags
 }
 
+# Consumption Container Apps have no stable outbound address, so a named public range cannot
+# replace this. A private endpoint is the way to drop it, and that also removes the path the
+# deploy job uses (a temporary public firewall rule for the runner).
 resource "azurerm_mssql_firewall_rule" "allow_azure" {
   count            = var.allow_azure_services_sql_access ? 1 : 0
   name             = "Allow Azure Services"

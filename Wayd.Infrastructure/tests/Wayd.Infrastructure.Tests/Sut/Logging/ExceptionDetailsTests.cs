@@ -36,7 +36,6 @@ public sealed class ExceptionDetailsTests
         var api = Path.Combine(RepositoryRoot(), "Wayd.Web", "src", "Wayd.Web.Api");
         var files = Directory.GetFiles(Path.Combine(api, "Configurations"), "*.json")
             .Concat(Directory.GetFiles(api, "appsettings*.json"))
-            .Append(Path.Combine(RepositoryRoot(), "docker-compose.yml"))
             .ToList();
 
         // Act

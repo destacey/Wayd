@@ -131,6 +131,6 @@ Two things you may need to change, both covered in [Configuration → Security H
 - **Wayd must be embedded in an iframe** (an intranet portal, another app). `X-Frame-Options: DENY` and `frame-ancestors 'none'` block this by design. This is a deliberate clickjacking defence — the app has destructive controls behind a permission claim, so only relax it if you genuinely need framing, and prefer naming the specific parent origin over allowing all.
 - **Your edge already sets these headers.** Set `Enable: false` rather than emitting them twice; duplicated `X-Frame-Options` is ignored by some browsers.
 
-:::note[HSTS is not enabled]
-Wayd does not send `Strict-Transport-Security` by default, and Azure Container Apps ingress does not add it either. If you terminate TLS at a Front Door or Application Gateway, enable it there. See [Configuration → HSTS is off by default](./configuration.mdx#hsts-is-off-by-default) before turning it on anywhere — it is a browser-side latch that cannot be recalled.
+:::note[HSTS in the reference deployment]
+The reference deployment sends `Strict-Transport-Security: max-age=86400` from the API and from a production client build. Ingress itself does not add the header. Leave it off, or keep the max-age short, until the hostname has been served over HTTPS alone: a browser that has seen it refuses plain HTTP for that long, and the header cannot be recalled. See [Configuration → HSTS](./configuration.mdx#hsts).
 :::

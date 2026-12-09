@@ -50,27 +50,6 @@
                 "webRoot": "${workspaceFolder}/Wayd.Web/src/wayd.web.reactclient/"
             }
         },
-        {
-            "name": "Docker: Attach to API in Docker",
-            "type": "docker",
-            "request": "attach",
-            "platform": "netCore",
-            "sourceFileMap": {
-                "/src": "${workspaceFolder}"
-            },
-            "netCore": {
-                "debuggerPath": "/remote_debugger/vsdbg",
-            },
-            "containerName": "wayd.web.api",
-            // "preLaunchTask": "Compose Up",
-            "postDebugTask": "Compose Down"
-        },
-        {
-            "type": "chrome",
-            "request": "launch",
-            "name": "Browser: Launch Wayd React Client in Chrome",
-            "url": "http://localhost:5002"
-        },
     ],
     "compounds": [
         {
@@ -79,15 +58,6 @@
                 "Debug Wayd API on Host",
                 "Next.js: debug full stack"
             ],
-            "stopAll": true
-        },
-        {
-            "name": "Compound: Launch Wayd with Compose",
-            "configurations": [
-                "Docker: Attach to API in Docker",
-                "Browser: Launch Wayd React Client in Chrome"
-            ],
-            "preLaunchTask": "Compose and Wait",
             "stopAll": true
         },
     ]

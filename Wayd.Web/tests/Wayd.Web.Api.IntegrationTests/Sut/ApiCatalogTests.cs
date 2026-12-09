@@ -1,8 +1,10 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using FluentAssertions;
+using Microsoft.Extensions.DependencyInjection;
 using Wayd.Infrastructure.OpenApi;
 using Wayd.Web.Api.IntegrationTests.Infrastructure;
+using Wayd.Web.Api.Mcp;
 
 namespace Wayd.Web.Api.IntegrationTests.Sut;
 
@@ -62,5 +64,28 @@ public sealed class ApiCatalogTests(WaydApiFactory factory)
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Redirect);
         response.Headers.Location!.OriginalString.Should().Be(WaydOpenApiDocument.DocumentPath);
+    }
+
+    [Fact]
+    public async Task Disabled_ServesNoDescriptionAndStillBuildsMcpTools()
+    {
+        // Arrange — the reference deployment turns the HTTP routes off; the hosted MCP server still
+        // describes its tools from the document, so disabling the routes must not unregister it.
+        var host = _factory.HostWith(("SwaggerSettings:Enable", "false"));
+        using var client = host.CreateClient();
+
+        // Act
+        using var scalar = await client.GetAsync(WaydOpenApiDocument.ReferencePath, TestContext.Current.CancellationToken);
+        using var document = await client.GetAsync(WaydOpenApiDocument.DocumentPath, TestContext.Current.CancellationToken);
+        using var catalog = await client.GetAsync("/.well-known/api-catalog", TestContext.Current.CancellationToken);
+        using var conventional = await client.GetAsync("/openapi.json", TestContext.Current.CancellationToken);
+        var tools = await host.Services.GetRequiredService<McpToolCatalog>().GetTools();
+
+        // Assert
+        scalar.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        document.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        catalog.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        conventional.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        tools.Select(t => t.ProtocolTool.Name).Should().Contain("DeliveryMetrics_GetDeliveryMetrics");
     }
 }

@@ -45,7 +45,6 @@ Some directories carry their own `AGENTS.md` with rules that apply only there. R
 - **Git hooks**: run `git config core.hooksPath .githooks` once per clone. `pre-push` rejects a misnamed
   branch. `commit-msg` warns — without blocking — about a subject
   that breaks the convention; follow it anyway.
-- **Docker Compose**: Environment variable changes require full teardown and rebuild (`docker compose down` then `up`)
 - **OpenTelemetry**: Configured in `Wayd.Infrastructure/src/Wayd.Infrastructure/OpenTelemetry/ConfigureServices.cs`. Frontend server-side only via `instrumentation.ts`.
 
 ## Before You Finish
@@ -149,15 +148,9 @@ cd Wayd.AppHost && dotnet run
 
 The AppHost opens the dashboard, signed in, on startup; `WAYD_NO_LAUNCH_BROWSER=true` turns that off.
 
-### Docker
+### Local SQL Server
 
-```bash
-docker compose up       # Run entire stack
-docker compose down     # Tear down
-```
-
-- API: <https://localhost:5001> (API reference: <https://localhost:5001/scalar>)
-- Client: <http://localhost:5002>
+Development connection strings use `localhost,1433`. The container is in [Prerequisites](docs/contributing/prerequisites.mdx#database). The API image is Ubuntu chiseled-extra and listens on 5150.
 
 ## Architecture
 

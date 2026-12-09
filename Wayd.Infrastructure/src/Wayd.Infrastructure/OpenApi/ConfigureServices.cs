@@ -1,7 +1,6 @@
 ﻿using MicroElements.AspNetCore.OpenApi.FluentValidation;
 using MicroElements.OpenApi.FluentValidation;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Scalar.AspNetCore;
@@ -12,13 +11,11 @@ internal static class ConfigureServices
 {
     /// <summary>
     /// Registers what the OpenAPI document needs beside the <c>AddOpenApi</c> call, which the API makes itself
-    /// (see <see cref="WaydOpenApiDocument"/>).
+    /// (see <see cref="WaydOpenApiDocument"/>). Registered whether or not the document is served: the hosted
+    /// MCP server describes its tools from it.
     /// </summary>
-    internal static IServiceCollection AddOpenApiDocumentation(this IServiceCollection services, IConfiguration config)
+    internal static IServiceCollection AddOpenApiDocumentation(this IServiceCollection services)
     {
-        if (!WaydOpenApiDocument.IsEnabled(config))
-            return services;
-
         services.AddEndpointsApiExplorer();
 
         // Conditional rules (.When/.Unless) stay out of the schema: the document cannot express the
@@ -33,7 +30,9 @@ internal static class ConfigureServices
 
     /// <summary>
     /// Serves the OpenAPI document at <c>/openapi/v1.json</c>, the Scalar API reference that reads it at
-    /// <c>/scalar</c>, and the <see cref="ApiCatalog"/> that points to both.
+    /// <c>/scalar</c>, and the <see cref="ApiCatalog"/> that points to both, when
+    /// <see cref="WaydOpenApiDocument.IsEnabled"/> is set. The document itself is still built for the hosted
+    /// MCP server when this maps nothing.
     /// </summary>
     internal static WebApplication MapOpenApiDocument(this WebApplication app)
     {

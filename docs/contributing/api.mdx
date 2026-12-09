@@ -79,8 +79,8 @@ entries. Its `detail` is written for the caller, so it holds only what the calle
 | A request Kestrel refused (`BadHttpRequestException`) | 400 or 413 | Kestrel's message |
 | Any other exception | 500 | `ErrorMessages.Unexpected` |
 
-In Development the last row's `detail` is the innermost exception's message instead. The docker-compose stack
-runs as Development, so it shows those messages too; never expose it as a real deployment.
+In Development the last row's `detail` is the innermost exception's message instead. A host left in
+Development shows those messages too; never expose it as a real deployment.
 
 Exception text — a database message, a stack trace, an `ex.ToString()` — goes to the log, never into a
 response. So a handler or aggregate does not wrap its body in `try`/`catch` to return
@@ -133,10 +133,10 @@ Feature-gated endpoints use `[FeatureGate(FeatureFlags.Names.MyFlag)]`.
 generates the TypeScript client in `wayd.web.reactclient/src/services/api/` from that file. The target needs the
 client's `node_modules`; without them it warns and leaves the client as it was. Kiota generates the
 data-generation tool's C# client, for the operations it calls, from the same file when that project
-builds, the client's import templates come from it too, and the hosted MCP server builds its tools from the same document at runtime. The running API serves it at
+builds, the client's import templates come from it too, and the hosted MCP server builds its tools from the same document at runtime whether or not it is served. The running API serves it at
 `/openapi/v1.json`, with the Scalar API reference at `/scalar`, while `SwaggerSettings:Enable` is on. A tool
 that knows neither path finds both through the RFC 9727 API catalog at `/.well-known/api-catalog`, and
-`/openapi.json` redirects to the document.
+`/openapi.json` redirects to the document. With `Enable` off those routes answer 404 and the document is still built.
 
 The document is OpenAPI 3.1. The MCP server alone reads it written as 3.0, because its tool schemas are built
 by converting 3.0's `nullable` into JSON Schema 2020-12.

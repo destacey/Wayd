@@ -1,5 +1,4 @@
 ﻿using Wayd.AppIntegration.Domain.Interfaces;
-using Wayd.Common.Application.Interfaces.ExternalWork;
 using Wayd.Common.Domain.Enums.AppIntegrations;
 using Wayd.Common.Domain.Events.AppIntegration;
 using Wayd.Common.Domain.Models;
@@ -238,13 +237,17 @@ public sealed class AzureDevOpsBoardsConnection : Connection<AzureDevOpsBoardsCo
         return Result.Success();
     }
 
-    public Result SyncTeams(List<IExternalTeam> teams, Instant timestamp)
+    /// <summary>
+    /// Makes the connection's teams match the teams read from Azure DevOps: adds new ones, updates changed
+    /// ones, and removes those no longer present.
+    /// </summary>
+    public Result SyncTeams(IReadOnlyCollection<AzureDevOpsBoardsWorkspaceTeam> teams, Instant timestamp)
     {
         TeamConfiguration ??= AzureDevOpsBoardsTeamConfiguration.CreateEmpty();
         bool hasChanges = false;
 
         var teamsToRemove = TeamConfiguration.WorkspaceTeams
-            .Where(t => !teams.Any(nw => nw.Id == t.TeamId))
+            .Where(t => !teams.Any(nw => nw.TeamId == t.TeamId))
             .Select(t => t.TeamId)
             .ToArray();
 
@@ -259,15 +262,15 @@ public sealed class AzureDevOpsBoardsConnection : Connection<AzureDevOpsBoardsCo
 
         foreach (var team in teams)
         {
-            var existing = TeamConfiguration.WorkspaceTeams.FirstOrDefault(t => t.TeamId == team.Id);
+            var existing = TeamConfiguration.WorkspaceTeams.FirstOrDefault(t => t.TeamId == team.TeamId);
             if (existing is not null)
             {
                 // compare before calling Upsert to avoid no-op
                 if (existing.WorkspaceId != team.WorkspaceId
-                    || !string.Equals(existing.TeamName, team.Name, StringComparison.Ordinal)
+                    || !string.Equals(existing.TeamName, team.TeamName, StringComparison.Ordinal)
                     || existing.BoardId != team.BoardId)
                 {
-                    var result = TeamConfiguration.UpsertWorkspaceTeam(team.WorkspaceId, team.Id, team.Name, team.BoardId);
+                    var result = TeamConfiguration.UpsertWorkspaceTeam(team.WorkspaceId, team.TeamId, team.TeamName, team.BoardId);
                     if (result.IsFailure)
                         return result;
 
@@ -276,7 +279,7 @@ public sealed class AzureDevOpsBoardsConnection : Connection<AzureDevOpsBoardsCo
             }
             else
             {
-                var result = TeamConfiguration.UpsertWorkspaceTeam(team.WorkspaceId, team.Id, team.Name, team.BoardId);
+                var result = TeamConfiguration.UpsertWorkspaceTeam(team.WorkspaceId, team.TeamId, team.TeamName, team.BoardId);
                 if (result.IsFailure)
                     return result;
 

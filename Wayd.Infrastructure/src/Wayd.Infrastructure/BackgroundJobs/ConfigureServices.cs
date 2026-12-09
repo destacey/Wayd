@@ -49,6 +49,7 @@ internal static class ConfigureServices
 
         services.AddHangfire((provider, hangfireConfig) => hangfireConfig
             .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+            .UseTypeResolver(JobTypeResolver.Resolve)
             .UseActivator(provider.GetRequiredService<JobActivator>())
             .UseStorage(provider.GetRequiredService<JobStorage>())
             .UseConsole());

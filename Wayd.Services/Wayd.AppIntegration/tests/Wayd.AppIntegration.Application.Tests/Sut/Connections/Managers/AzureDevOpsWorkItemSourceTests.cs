@@ -13,7 +13,6 @@ using Wayd.AppIntegration.Application.Connectors.Dtos;
 using Wayd.AppIntegration.Application.Interfaces;
 using Wayd.AppIntegration.Domain.Models;
 using Wayd.Common.Application.Dtos;
-using Wayd.Common.Application.Enums;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Application.Interfaces.ExternalWork;
 using Wayd.Common.Application.Models;
@@ -149,9 +148,7 @@ public class AzureDevOpsWorkItemSourceTests
 
     private void StubWorkItemSubSteps()
     {
-        _mocker.GetMock<IDispatcher>()
-            .Setup(s => s.Send(It.IsAny<GetWorkspaceWorkTypesQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success(new List<IWorkTypeDto>().AsReadOnly() as IReadOnlyList<IWorkTypeDto>));
+        StubWorkspaceWorkTypes("User Story");
 
         _mocker.GetMock<IDispatcher>()
             .Setup(s => s.Send(It.IsAny<GetWorkspaceMostRecentChangeDateQuery>(), It.IsAny<CancellationToken>()))
@@ -1138,6 +1135,70 @@ public class AzureDevOpsWorkItemSourceTests
             .Verify(s => s.GetDeletedWorkItemIds(It.IsAny<AzureDevOpsConnectionContext>(), "Project", watermark.ToDateTimeUtc(), It.IsAny<string[]>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    [Fact]
+    public async Task SyncWorkItems_WhenTheWorkProcessHasNoWorkTypes_FailsWithoutQueryingAzureDevOps()
+    {
+        // Arrange — an empty type filter would read every work item in the project
+        _sut.Bind(BuildDescriptor());
+        StubWorkItemSubSteps();
+        StubWorkspaceWorkTypes();
+        var target = new WorkspaceSyncTarget(Guid.CreateVersion7(), Guid.CreateVersion7(), "Project", "key", WorkItemSyncFilters.Empty);
+
+        // Act
+        var result = await _sut.SyncWorkItems(target, SyncType.Full, Guid.CreateVersion7(), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Contain("no work types");
+        _mocker.GetMock<IAzureDevOpsService>()
+            .Verify(s => s.GetWorkItems(It.IsAny<AzureDevOpsConnectionContext>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<string[]>(), It.IsAny<Dictionary<Guid, Guid?>>(), It.IsAny<CancellationToken>()), Times.Never);
+        _mocker.GetMock<IAzureDevOpsService>()
+            .Verify(s => s.GetDeletedWorkItemIds(It.IsAny<AzureDevOpsConnectionContext>(), It.IsAny<string>(), It.IsAny<DateTime?>(), It.IsAny<string[]>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task SyncWorkItems_AsksAzureDevOpsForTheWorkspacesWorkTypesInEveryQuery()
+    {
+        // Arrange
+        _sut.Bind(BuildDescriptor());
+        StubWorkItemSubSteps();
+        StubWorkspaceWorkTypes("User Story", "Bug");
+        var target = new WorkspaceSyncTarget(Guid.CreateVersion7(), Guid.CreateVersion7(), "Project", "key", WorkItemSyncFilters.Empty);
+        string[] names = ["User Story", "Bug"];
+
+        // Act
+        var result = await _sut.SyncWorkItems(target, SyncType.Differential, Guid.CreateVersion7(), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        var azureDevOps = _mocker.GetMock<IAzureDevOpsService>();
+        azureDevOps.Verify(s => s.GetWorkItems(It.IsAny<AzureDevOpsConnectionContext>(), "Project", It.IsAny<DateTime>(), names, It.IsAny<Dictionary<Guid, Guid?>>(), It.IsAny<CancellationToken>()), Times.Once);
+        azureDevOps.Verify(s => s.GetParentLinkChanges(It.IsAny<AzureDevOpsConnectionContext>(), "Project", It.IsAny<DateTime>(), names, It.IsAny<CancellationToken>()), Times.Once);
+        azureDevOps.Verify(s => s.GetDependencyLinkChanges(It.IsAny<AzureDevOpsConnectionContext>(), "Project", It.IsAny<DateTime>(), names, It.IsAny<CancellationToken>()), Times.Once);
+        azureDevOps.Verify(s => s.GetDeletedWorkItemIds(It.IsAny<AzureDevOpsConnectionContext>(), "Project", It.IsAny<DateTime?>(), names, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task SyncWorkItems_ReadsTheWorkTypesAfresh_RatherThanFromTheHistoryCache()
+    {
+        // Arrange — preparing a workspace can move it to another process after its history cached the old types
+        _sut.Bind(BuildDescriptor());
+        StubWorkItemSubSteps();
+        StubWorkspaceWorkTypes("User Story");
+        _mocker.GetMock<IAzureDevOpsService>()
+            .Setup(s => s.GetWorkItemRevisions(It.IsAny<AzureDevOpsConnectionContext>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string[]>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(new AzureDevOpsWorkItemRevisionsBatch([], null, true)));
+        var target = new WorkspaceSyncTarget(Guid.CreateVersion7(), Guid.CreateVersion7(), "Project", "key", WorkItemSyncFilters.Empty);
+
+        // Act
+        await _sut.GetWorkItemHistory(target, null, TestContext.Current.CancellationToken);
+        await _sut.SyncWorkItems(target, SyncType.Full, Guid.CreateVersion7(), TestContext.Current.CancellationToken);
+
+        // Assert
+        _mocker.GetMock<IDispatcher>()
+            .Verify(s => s.Send(It.IsAny<GetWorkspaceWorkTypesQuery>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
+    }
+
     // -------- SyncWorkItems: partial-failure semantics --------
 
     [Fact]
@@ -1250,9 +1311,7 @@ public class AzureDevOpsWorkItemSourceTests
         var descriptor = BuildDescriptor();
         _sut.Bind(descriptor);
 
-        _mocker.GetMock<IDispatcher>()
-            .Setup(s => s.Send(It.IsAny<GetWorkspaceWorkTypesQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success(new List<IWorkTypeDto>().AsReadOnly() as IReadOnlyList<IWorkTypeDto>));
+        StubWorkspaceWorkTypes("User Story");
         _mocker.GetMock<IDispatcher>()
             .Setup(s => s.Send(It.IsAny<GetWorkspaceMostRecentChangeDateQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success<Instant?>(null));
@@ -1588,6 +1647,23 @@ public class AzureDevOpsWorkItemSourceTests
         };
 
     // -------- GetWorkItemHistory --------
+
+    [Fact]
+    public async Task GetWorkItemHistory_WhenTheWorkProcessHasNoWorkTypes_FailsWithoutQueryingAzureDevOps()
+    {
+        // Arrange — SyncWorkItems fails first on an empty list; this guards a history run reached without it
+        _sut.Bind(BuildDescriptor());
+        StubWorkspaceWorkTypes();
+        var target = new WorkspaceSyncTarget(Guid.CreateVersion7(), Guid.CreateVersion7(), "Project", "key", WorkItemSyncFilters.Empty);
+
+        // Act
+        var result = await _sut.GetWorkItemHistory(target, null, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        _mocker.GetMock<IAzureDevOpsService>()
+            .Verify(s => s.GetWorkItemRevisions(It.IsAny<AzureDevOpsConnectionContext>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string[]>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
 
     [Fact]
     public async Task GetWorkItemHistory_ReadsRevisionsOfSyncedTypesFromTheWatermark()

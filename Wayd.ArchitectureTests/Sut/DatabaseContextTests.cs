@@ -1,4 +1,5 @@
-﻿using FluentAssertions;
+﻿using System.Reflection;
+using FluentAssertions;
 using Wayd.ArchitectureTests.Helpers;
 using Wayd.Infrastructure.Persistence.Context;
 using NetArchTest.Rules;
@@ -122,21 +123,32 @@ public class DatabaseContextTests
     }
 
     [Fact]
-    public void ApplicationLayer_CanUseIDbContextInterface()
+    public void ApplicationLayer_ShouldInjectOnlyDbContextInterfaces()
     {
         // Arrange
-        var applicationAssemblies = AssemblyHelper.GetApplicationAssemblies();
+        var applicationTypes = Types.InAssemblies(AssemblyHelper.GetApplicationAssemblies()).GetTypes().ToList();
 
         // Act
-        var typesUsingDbContext = Types.InAssemblies(applicationAssemblies)
-            .GetTypes()
-            .Where(t => t.GetConstructors().Any(c =>
-                c.GetParameters().Any(p =>
-                    p.ParameterType.Name == "IWaydDbContext")))
+        var dbContextParameters = applicationTypes
+            .SelectMany(t => t.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+                .SelectMany(c => c.GetParameters())
+                .Select(p => (Type: t, p.ParameterType)))
+            .Where(x => x.ParameterType.Name.EndsWith("DbContext", StringComparison.Ordinal))
             .ToList();
 
-        // Assert - Informational only: the list is never null, so this cannot fail
-        typesUsingDbContext.Should().NotBeNull();
+        var concrete = dbContextParameters
+            .Where(x => !x.ParameterType.IsInterface)
+            .Select(x => $"{x.Type.FullName} -> {x.ParameterType.FullName}")
+            .Distinct()
+            .ToList();
+
+        // Assert - an empty scan would pass the rule below whatever the handlers inject
+        dbContextParameters.Should().NotBeEmpty(
+            "Application handlers inject the IXxxDbContext interfaces; finding none means the scan no longer sees them");
+
+        concrete.Should().BeEmpty(
+            "Application types should inject an IXxxDbContext interface, never a DbContext class. Violations: {0}",
+            string.Join(", ", concrete));
     }
 
     #endregion

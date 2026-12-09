@@ -114,7 +114,10 @@ public sealed class SyncAzureDevOpsConnectionConfigurationCommandHandler(IAppInt
             return LogAndReturnFailure(importWorkspacesResult);
         }
 
-        var syncTeamsResult = connection.SyncTeams(request.Teams, _timestamp);
+        var teams = request.Teams
+            .Select(t => new AzureDevOpsBoardsWorkspaceTeam(t.WorkspaceId, t.Id, t.Name, t.BoardId))
+            .ToList();
+        var syncTeamsResult = connection.SyncTeams(teams, _timestamp);
         if (syncTeamsResult.IsFailure)
         {
             return LogAndReturnFailure(syncTeamsResult);

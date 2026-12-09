@@ -83154,6 +83154,8 @@
           "canManageProject",
           "revision",
           "backwardStatusTargets",
+          "canBeDeleted",
+          "hasClosedParent",
           "rank"
         ],
         "type": "object",
@@ -83325,7 +83327,15 @@
             "items": {
               "$ref": "#/components/schemas/LifecycleNavigationDto"
             },
-            "description": "The earlier statuses this project can be reverted to right now, in lifecycle order; empty when it is\nalready at the start of its lifecycle or meets no target's requirements — a project cancelled from\nProposed with no lifecycle or dates offers nothing. Each listed status is a revert the server will\naccept, provided the caller can manage the project."
+            "description": "The earlier statuses this project can be reverted to right now, in lifecycle order; empty when it is\nalready at the start of its lifecycle, meets no target's requirements — a project cancelled from\nProposed with no lifecycle or dates offers nothing — or belongs to a closed program or a closed or\narchived portfolio. Each listed status is a revert the server will accept, provided the caller can\nmanage the project."
+          },
+          "canBeDeleted": {
+            "type": "boolean",
+            "description": "Whether the project can be deleted: it is Proposed and has never left Proposed. A project approved\nand then reverted to Proposed keeps its status history, so it cannot be deleted."
+          },
+          "hasClosedParent": {
+            "type": "boolean",
+            "description": "Whether the project belongs to a closed program (Completed or Canceled) or a closed or archived\nportfolio. Nothing under a closed parent may be reopened, so such a project offers no\nList&lt;LifecycleNavigationDto&gt; ProjectDetailsDto.BackwardStatusTargets."
           },
           "portfolioScoringModel": {
             "oneOf": [

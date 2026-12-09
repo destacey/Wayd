@@ -85,7 +85,7 @@ A project canceled straight from Proposed, with no lifecycle or dates, can only 
 A few more rules apply:
 
 - Reverting is available to the same people who can move a project forward — an Owner or Manager of the project, its program, or its portfolio.
-- A project inside a **closed program or portfolio cannot be reverted.** Closing a parent asserts that none of its children are still open, so reopen the parent first.
+- A project inside a **closed program or a closed or archived portfolio cannot be reverted**, and the Actions menu does not offer **Revert Status** for it. Closing a parent asserts that none of its children are still open, so reopen the parent first.
 - Nothing else about the project is changed or cleared. Its dates, tasks, health checks, and scores are all preserved exactly as they were.
 
 Programs and portfolios cannot be reverted — only projects.
@@ -223,9 +223,9 @@ Typical actions include:
 - **Edit**
 - **Change Program**
 - **Change Key**
-- **Assign Lifecycle** (when no lifecycle is assigned)
-- **Change Lifecycle** (when a lifecycle is already assigned)
-- **Delete** (available for Proposed projects)
+- **Assign Lifecycle** (when no lifecycle is assigned and the project is not Completed or Canceled)
+- **Change Lifecycle** (when a lifecycle is already assigned and the project is not Completed or Canceled)
+- **Delete** (for a Proposed project that has never left Proposed — one approved and then reverted keeps its status history and cannot be deleted)
 - Status transitions such as **Approve**, **Activate**, **Complete**, and **Cancel**
 - **Revert Status** (when the project has an earlier status it can return to — see [Reverting a project status](#reverting-a-project-status))
 - **Status History**

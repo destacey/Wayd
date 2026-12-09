@@ -1,4 +1,5 @@
 ﻿using Ardalis.GuardClauses;
+using System.Linq.Expressions;
 using CSharpFunctionalExtensions;
 using Wayd.Common.Domain.Enums;
 using Wayd.Common.Domain.Enums.ProjectPortfolioManagement;
@@ -288,9 +289,28 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
     /// Requires <see cref="StatusHistory"/> to be loaded — an unloaded history reads as a project that
     /// never advanced, and this returns true when it should not.
     /// </remarks>
-    public bool CanBeDeleted() =>
-        Status is ProjectStatus.Proposed
-        && !_statusHistory.Any(h => h.FromStatus == ProjectStatus.Proposed);
+    public bool CanBeDeleted() => s_isDeletable(this);
+
+    /// <summary>
+    /// The rule behind <see cref="CanBeDeleted"/> as an expression, so a read projection can evaluate it in
+    /// SQL and offer Delete only when the aggregate will accept it.
+    /// </summary>
+    public static readonly Expression<Func<Project, bool>> IsDeletable = p =>
+        p.Status == ProjectStatus.Proposed
+        && !p.StatusHistory.Any(h => h.FromStatus == ProjectStatus.Proposed);
+
+    private static readonly Func<Project, bool> s_isDeletable = IsDeletable.Compile();
+
+    /// <summary>
+    /// Whether the project belongs to a closed program (Completed or Canceled) or a closed or archived
+    /// portfolio. <see cref="RevertStatus"/> refuses such a project; this expression lets a read projection
+    /// evaluate the same condition in SQL. Keep the two in agreement.
+    /// </summary>
+    public static readonly Expression<Func<Project, bool>> HasClosedParent = p =>
+        (p.Program != null
+            && (p.Program.Status == ProgramStatus.Completed || p.Program.Status == ProgramStatus.Canceled))
+        || (p.Portfolio != null
+            && (p.Portfolio.Status == ProjectPortfolioStatus.Closed || p.Portfolio.Status == ProjectPortfolioStatus.Archived));
 
     /// <summary>
     /// Updates the core details of the project on behalf of an actor who must be authorized to manage it.
@@ -923,7 +943,8 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
 
         // A closed parent asserted on closing that none of its children were still open, and never
         // re-checks. Reopening underneath one would leave that assertion false. Portfolios have no
-        // IsClosed — Closed and Archived are their equivalents.
+        // IsClosed — Closed and Archived are their equivalents. HasClosedParent mirrors these two checks
+        // for the read side.
         if (Program?.IsClosed == true)
         {
             return Result.Failure(

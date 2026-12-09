@@ -14493,11 +14493,23 @@ export interface ProjectDetailsDto {
   revision: number;
   /**
      * The earlier statuses this project can be reverted to right now, in lifecycle order; empty when it is
-     * already at the start of its lifecycle or meets no target's requirements — a project cancelled from
-     * Proposed with no lifecycle or dates offers nothing. Each listed status is a revert the server will
-     * accept, provided the caller can manage the project.
+     * already at the start of its lifecycle, meets no target's requirements — a project cancelled from
+     * Proposed with no lifecycle or dates offers nothing — or belongs to a closed program or a closed or
+     * archived portfolio. Each listed status is a revert the server will accept, provided the caller can
+     * manage the project.
      */
   backwardStatusTargets: LifecycleNavigationDto[];
+  /**
+     * Whether the project can be deleted: it is Proposed and has never left Proposed. A project approved
+     * and then reverted to Proposed keeps its status history, so it cannot be deleted.
+     */
+  canBeDeleted: boolean;
+  /**
+     * Whether the project belongs to a closed program (Completed or Canceled) or a closed or archived
+     * portfolio. Nothing under a closed parent may be reopened, so such a project offers no
+     * List&lt;LifecycleNavigationDto&gt; ProjectDetailsDto.BackwardStatusTargets.
+     */
+  hasClosedParent: boolean;
   /** The scoring model assigned to the project's portfolio, or null if scoring is not enabled. */
   portfolioScoringModel?: NavigationDto | null;
   /** A summary of the project's most recent score, or null if it has not been scored. */

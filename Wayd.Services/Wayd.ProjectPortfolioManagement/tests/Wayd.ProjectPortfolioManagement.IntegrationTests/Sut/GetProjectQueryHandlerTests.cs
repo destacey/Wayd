@@ -42,7 +42,9 @@ public sealed class GetProjectQueryHandlerTests
         ProjectStatus targetStatus,
         CancellationToken cancellationToken,
         bool withLifecycle = true,
-        bool withDates = true)
+        bool withDates = true,
+        bool approveThenRevertToProposed = false,
+        ProjectPortfolioStatus? portfolioStatus = null)
     {
         await using var context = _fixture.CreateContext();
 
@@ -119,6 +121,26 @@ public sealed class GetProjectQueryHandlerTests
             project.Complete(actor, ProjectAncestryRoles.None, SqlServerDbContextFixture.FixedNow);
         }
 
+        if (approveThenRevertToProposed)
+        {
+            project.Approve(actor, ProjectAncestryRoles.None, SqlServerDbContextFixture.FixedNow)
+                .IsSuccess.Should().BeTrue();
+            project.RevertStatus(actor, ProjectAncestryRoles.None, ProjectStatus.Proposed, "Back to scoping", SqlServerDbContextFixture.FixedNow)
+                .IsSuccess.Should().BeTrue();
+        }
+
+        if (portfolioStatus is ProjectPortfolioStatus.Closed or ProjectPortfolioStatus.Archived)
+        {
+            portfolio.Close(actor, today.PlusMonths(3), SqlServerDbContextFixture.FixedNow)
+                .IsSuccess.Should().BeTrue();
+        }
+
+        if (portfolioStatus is ProjectPortfolioStatus.Archived)
+        {
+            portfolio.Archive(actor, SqlServerDbContextFixture.FixedNow)
+                .IsSuccess.Should().BeTrue();
+        }
+
         await context.SaveChangesAsync(cancellationToken);
 
         return (project.Id, project.Key.Value, employee.Id);
@@ -164,7 +186,8 @@ public sealed class GetProjectQueryHandlerTests
         // Assert — the UI gates the Revert Status action on this list, so it has to survive the round trip
         // rather than being dropped by the projection.
         dto.Should().NotBeNull();
-        dto!.BackwardStatusTargets.Select(t => t.Name).Should().Equal(
+        dto!.HasClosedParent.Should().BeFalse();
+        dto.BackwardStatusTargets.Select(t => t.Name).Should().Equal(
             nameof(ProjectStatus.Proposed),
             nameof(ProjectStatus.Approved),
             nameof(ProjectStatus.Active));
@@ -239,6 +262,97 @@ public sealed class GetProjectQueryHandlerTests
         dto!.BackwardStatusTargets.Select(t => t.Name).Should().Equal(
             nameof(ProjectStatus.Proposed),
             nameof(ProjectStatus.Active));
+    }
+
+    [Fact]
+    public async Task Handle_ReportsCanBeDeleted_ForAProjectThatNeverLeftProposed()
+    {
+        // Arrange
+        await _fixture.ResetPpmData(TestContext.Current.CancellationToken);
+        var (_, key, employeeId) = await SeedProject(ProjectStatus.Proposed, TestContext.Current.CancellationToken);
+
+        await using var context = _fixture.CreateContext();
+        var handler = new GetProjectQueryHandler(context, FixedDateTimeProvider(), CurrentPrincipal(employeeId));
+
+        // Act
+        var dto = await handler.Handle(
+            new GetProjectQuery(new ProjectIdOrKey(key)),
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        dto.Should().NotBeNull();
+        dto!.CanBeDeleted.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Handle_ReportsCannotBeDeleted_ForAProjectRevertedToProposed()
+    {
+        // Arrange — the rule reads the status history, so the projection has to reach it in SQL.
+        await _fixture.ResetPpmData(TestContext.Current.CancellationToken);
+        var (_, key, employeeId) = await SeedProject(
+            ProjectStatus.Proposed,
+            TestContext.Current.CancellationToken,
+            approveThenRevertToProposed: true);
+
+        await using var context = _fixture.CreateContext();
+        var handler = new GetProjectQueryHandler(context, FixedDateTimeProvider(), CurrentPrincipal(employeeId));
+
+        // Act
+        var dto = await handler.Handle(
+            new GetProjectQuery(new ProjectIdOrKey(key)),
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        dto.Should().NotBeNull();
+        dto!.Status.Name.Should().Be(nameof(ProjectStatus.Proposed));
+        dto.CanBeDeleted.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Handle_ReportsCannotBeDeleted_ForACompletedProject()
+    {
+        // Arrange
+        await _fixture.ResetPpmData(TestContext.Current.CancellationToken);
+        var (_, key, employeeId) = await SeedProject(ProjectStatus.Completed, TestContext.Current.CancellationToken);
+
+        await using var context = _fixture.CreateContext();
+        var handler = new GetProjectQueryHandler(context, FixedDateTimeProvider(), CurrentPrincipal(employeeId));
+
+        // Act
+        var dto = await handler.Handle(
+            new GetProjectQuery(new ProjectIdOrKey(key)),
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        dto.Should().NotBeNull();
+        dto!.CanBeDeleted.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(ProjectPortfolioStatus.Closed)]
+    [InlineData(ProjectPortfolioStatus.Archived)]
+    public async Task Handle_ReturnsNoBackwardStatusTargets_ForAProjectInAClosedPortfolio(ProjectPortfolioStatus portfolioStatus)
+    {
+        // Arrange — a completed project would offer reverts on its own, but RevertStatus refuses anything
+        // under a closed or archived portfolio.
+        await _fixture.ResetPpmData(TestContext.Current.CancellationToken);
+        var (_, key, employeeId) = await SeedProject(
+            ProjectStatus.Completed,
+            TestContext.Current.CancellationToken,
+            portfolioStatus: portfolioStatus);
+
+        await using var context = _fixture.CreateContext();
+        var handler = new GetProjectQueryHandler(context, FixedDateTimeProvider(), CurrentPrincipal(employeeId));
+
+        // Act
+        var dto = await handler.Handle(
+            new GetProjectQuery(new ProjectIdOrKey(key)),
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        dto.Should().NotBeNull();
+        dto!.HasClosedParent.Should().BeTrue();
+        dto.BackwardStatusTargets.Should().BeEmpty();
     }
 
     private static IDateTimeProvider FixedDateTimeProvider()

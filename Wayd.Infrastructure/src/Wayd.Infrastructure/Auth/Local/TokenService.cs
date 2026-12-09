@@ -271,17 +271,15 @@ internal class TokenService(
                 throw new UnauthorizedException("Invalid token.");
             }
 
-            // GenericOidc path: resolves existing identities and applies pending
-            // cross-provider migrations. It provisions no new users: an unknown user is
-            // rejected here rather than silently mis-provisioned.
-            var resolved = await _userService.ResolveFromGenericOidcPrincipalAsync(
+            // GenericOidc path: resolves existing identities, applies pending cross-provider migrations, and registers
+            // a new user when the provider's policy allows it. Null means an unknown user the provider does not register.
+            var resolved = await _userService.GetOrCreateFromGenericOidcPrincipalAsync(
                 provider.Name, principal, cancellationToken);
 
             if (resolved is null)
             {
                 _logger.LogWarning(
-                    "Token exchange rejected: provider {Provider} token validated but no matching user found. " +
-                    "New-user provisioning for non-Entra providers is not yet implemented.",
+                    "Token exchange rejected: provider {Provider} token validated but no matching user found, and the provider does not register new users.",
                     provider.Name);
                 throw new UnauthorizedException("No account found for this identity. Contact an administrator.");
             }

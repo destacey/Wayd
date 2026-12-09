@@ -42,7 +42,7 @@ public sealed class TeamMemberImportDefinition(
         CancellationToken cancellationToken) =>
         await TeamImportLinks.ForTeams(_organizationDbContext, createdEntityIds, cancellationToken);
     public override string DisplayName => "Team Staffing";
-    public override string PermissionAction => ApplicationAction.ManageTeamMemberships;
+    public override string PermissionAction => ApplicationAction.Update;
     public override string PermissionResource => ApplicationResource.Teams;
 
     public override ImportAtomicity Atomicity => ImportAtomicity.Atomic;

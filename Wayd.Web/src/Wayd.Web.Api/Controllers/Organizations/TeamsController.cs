@@ -153,7 +153,7 @@ public class TeamsController(
     }
 
     [HttpPost("members/import")]
-    [MustHavePermission(ApplicationAction.ManageTeamMemberships, ApplicationResource.Teams)]
+    [MustHavePermission(ApplicationAction.Update, ApplicationResource.Teams)]
     [EndpointSummary("Submit a csv file of team staffing rows to import. Returns the run — 200 once it has finished, 202 while it is still queued or running.")]
     [ProducesResponseType(typeof(ImportProcessDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ImportProcessDto), StatusCodes.Status202Accepted)]

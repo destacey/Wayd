@@ -81,4 +81,23 @@ public sealed class TeamsOfTeamsControllerTests
         // Assert
         policy.Should().Be(expected);
     }
+
+    [Theory]
+    [InlineData(nameof(TeamsOfTeamsController.AddMember))]
+    [InlineData(nameof(TeamsOfTeamsController.UpdateMember))]
+    [InlineData(nameof(TeamsOfTeamsController.RemoveMember))]
+    public void TeamMemberEndpoints_RequireTheUpdateTeamsPermission(string method)
+    {
+        // Arrange
+        var expected = ApplicationPermission.NameFor(ApplicationAction.Update, ApplicationResource.Teams);
+
+        // Act
+        var policy = typeof(TeamsOfTeamsController)
+            .GetMethod(method)!
+            .GetCustomAttribute<MustHavePermissionAttribute>()!
+            .Policy;
+
+        // Assert
+        policy.Should().Be(expected);
+    }
 }

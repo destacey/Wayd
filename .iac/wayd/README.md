@@ -51,7 +51,7 @@ Creating an Entra database user needs an Entra token. The SQL administrator logi
 
 The first revision can stay unhealthy until that membership exists and the Deploy job has created the user: the API connects as the identity, and Entra can lag behind the identity's creation.
 
-The server identity needs no import: it is an update to the server already in state. A Directory Readers assignment or group membership created by hand does. Import each one once, from `.iac/wayd`, before the apply that starts managing it. A duplicate stops that apply, and Deploy does not run.
+The server identity needs no import: it is an update to the server already in state. A Directory Readers assignment or group membership created by hand does. Import each one once, from `.iac/wayd` on the branch that defines the resources, before the apply that starts managing it. A duplicate stops that apply, and Deploy does not run. Use the Terraform version pinned on the workspace (`wayd-dev` is 1.14.0). A newer local CLI refuses the workspace, and `-ignore-remote-version` can write state that 1.14 cannot read.
 
 ```bash
 # The id field of the assignment whose principalId is the SQL server identity.

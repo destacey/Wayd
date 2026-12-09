@@ -150,7 +150,7 @@ The AppHost opens the dashboard, signed in, on startup; `WAYD_NO_LAUNCH_BROWSER=
 
 ### Local SQL Server
 
-Development connection strings use `localhost,1433`. The container is in [Prerequisites](docs/contributing/prerequisites.mdx#database). The API image is Ubuntu chiseled-extra and listens on 8080.
+Development connection strings use `localhost,1433`. The container is in [Prerequisites](docs/contributing/prerequisites.mdx#database). The API image is Ubuntu chiseled-extra and listens on 5150.
 
 ## Architecture
 

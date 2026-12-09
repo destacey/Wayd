@@ -164,7 +164,7 @@ resource "azurerm_container_app" "wayd_backend" {
 
       env {
         name = "ASPNETCORE_URLS"
-        # The image listens on 8080. Set explicitly so a probe and the process cannot drift.
+        # The image listens on 5150. This override is what the probes below target.
         value = "http://+:8080"
       }
 

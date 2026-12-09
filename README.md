@@ -253,7 +253,7 @@ NEXT_PUBLIC_API_BASE_URL='{Your API URL}'
 
 The client needs no identity-provider environment variables. The login page discovers configured identity providers at runtime from `GET /api/auth/providers`; providers are managed in the database via **Settings → Access → Identity Providers**.
 
-TLS ends at the ingress. The API container listens on HTTP 8080, which is what the chiseled image binds as its unprivileged user, and `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` makes `IsHttps` follow `X-Forwarded-Proto`. That trust is sound only while ingress is the only path to the container.
+TLS ends at the ingress. The API image listens on HTTP 5150 as its unprivileged user. The reference deployment overrides that with `ASPNETCORE_URLS=http://+:8080`, which is the port the probes use, and `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` makes `IsHttps` follow `X-Forwarded-Proto`. That trust is sound only while ingress is the only path to the container.
 
 The reference deployment (`.iac/wayd`) gives the API a user-assigned managed identity and connects with `Authentication=Active Directory Managed Identity` and that identity's client id. The identity is `db_owner` on this one database, which is the narrowest role that still lets startup apply EF migrations and lets Hangfire and Wolverine create their schemas. The deploy job applies migrations as the SQL administrator and creates the identity's database user. A SQL login cannot create an Entra user, so that step signs in with Azure CLI; the deploy service principal has to be a member of the SQL server's Entra admin group. See [`.iac/wayd/README.md`](.iac/wayd/README.md).
 

@@ -36,7 +36,7 @@
             "publishAllPorts": true,
             "useSSL": false,
             "environmentVariables": {
-                "ASPNETCORE_URLS": "http://+:80",
+                "ASPNETCORE_URLS": "http://+:5150",
                 "ASPNETCORE_ENVIRONMENT": "Development"
             },
             "httpPort": 5150

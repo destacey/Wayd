@@ -1,10 +1,12 @@
 # Chiseled-extra: no shell and no package manager, already running as uid 1654 ($APP_UID), and it keeps
 # ICU and tzdata. Plain chiseled has neither, and this API is not built for invariant globalization.
-# The base image listens on 8080 (ASPNETCORE_HTTP_PORTS). Do not set ASPNETCORE_URLS here: it overrides
-# that port, and a privileged port cannot be bound as this user.
+# The base image listens on 8080. 5150 is unprivileged, so this user can bind it, and deployments that
+# already target 5150 do not have to move. ASPNETCORE_URLS is left unset: a host that sets it wins,
+# which is how the reference deployment listens on 8080.
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra AS base
 WORKDIR /app
-EXPOSE 8080
+ENV ASPNETCORE_HTTP_PORTS=5150
+EXPOSE 5150
 
 # The image CI publishes: the build context is the API as CI already published it (the build-api action), with
 # the handler tree it tested compiled in, so this compiles nothing. Built with `--target prebuilt`; the stages
@@ -16,7 +18,7 @@ ENTRYPOINT ["dotnet", "Wayd.Web.Api.dll"]
 # Everything restore reads, in its place in the tree, and nothing else. This stage reruns on any change, but
 # the COPY --from below is keyed on the content it copies, so the restore layer after it is reused until a
 # project file, package version or NuGet setting changes. A new kind of restore input belongs in this list and
-# in the build-compose-images job's file list in .github/workflows/docker.yml.
+# in the build-source-images job's file list in .github/workflows/docker.yml.
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS restore-inputs
 WORKDIR /src
 COPY . .

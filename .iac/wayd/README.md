@@ -197,7 +197,7 @@ For a brand-new environment:
 
 ## How the API runs
 
-TLS ends at Container Apps ingress. The container listens on HTTP 8080, the port the chiseled image binds as uid 1654, and probes `/startup` there. `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` makes the app treat `X-Forwarded-Proto` and `X-Forwarded-For` as the caller's. That is safe because ingress is the only path in; do not turn it on where the container can be reached directly.
+TLS ends at Container Apps ingress. The image listens on HTTP 5150 as uid 1654. This deployment sets `ASPNETCORE_URLS=http://+:8080` and probes `/startup` on that port. `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` makes the app treat `X-Forwarded-Proto` and `X-Forwarded-For` as the caller's. That is safe because ingress is the only path in; do not turn it on where the container can be reached directly.
 
 The API connects to SQL as its managed identity (`Authentication=Active Directory Managed Identity` plus the identity's client id). There is no password in that connection string. The identity is `db_owner` on this database because startup applies EF migrations and Hangfire and Wolverine create their own schemas. The deploy job is what runs the migration history as the SQL administrator and what creates the database user. A narrower database role would fail that startup.
 

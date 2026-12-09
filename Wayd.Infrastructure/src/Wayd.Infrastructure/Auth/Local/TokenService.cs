@@ -483,7 +483,19 @@ internal class TokenService(
         };
 
         var tokenHandler = new JwtSecurityTokenHandler();
-        var principal = tokenHandler.ValidateToken(token, tokenValidationParameters, out var securityToken);
+        ClaimsPrincipal principal;
+        SecurityToken securityToken;
+        try
+        {
+            principal = tokenHandler.ValidateToken(token, tokenValidationParameters, out securityToken);
+        }
+        // A token signed with a rotated secret, issued for another issuer or audience, or not a JWT at all
+        // is the caller's problem, not the server's: it must send the client back to sign in, not fail with a 500.
+        // FormatException: a five-segment (encrypted-looking) token whose segments are not valid base64url.
+        catch (Exception ex) when (ex is SecurityTokenException or ArgumentException or FormatException)
+        {
+            throw new UnauthorizedException("Invalid token.");
+        }
 
         if (securityToken is not JwtSecurityToken jwtToken ||
             !jwtToken.Header.Alg.Equals(SecurityAlgorithms.HmacSha256, StringComparison.InvariantCultureIgnoreCase))

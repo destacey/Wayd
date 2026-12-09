@@ -1575,25 +1575,110 @@ public class TokenServiceTests
         // Arrange — the authorization server's tokens share this key, so their type is what keeps them out
         var user = CreateLocalUser();
         var refreshToken = await SignIn(user);
-        var accessToken = new Microsoft.IdentityModel.JsonWebTokens.JsonWebTokenHandler().CreateToken(
-            new Microsoft.IdentityModel.Tokens.SecurityTokenDescriptor
-            {
-                TokenType = "at+jwt",
-                Issuer = TestIssuer,
-                Audience = TestAudience,
-                Subject = new ClaimsIdentity([new Claim("sub", user.Id), new Claim(ClaimTypes.NameIdentifier, user.Id)]),
-                SigningCredentials = new Microsoft.IdentityModel.Tokens.SigningCredentials(
-                    Wayd.Infrastructure.Auth.Local.ConfigureServices.CreateSigningKey(TestSecret),
-                    Microsoft.IdentityModel.Tokens.SecurityAlgorithms.HmacSha256),
-            });
+        var accessToken = CreateAccessToken(user.Id, tokenType: "at+jwt");
 
         // Act
         var act = () => Refresh(user, accessToken, refreshToken);
 
         // Assert
-        await act.Should().ThrowAsync<Microsoft.IdentityModel.Tokens.SecurityTokenInvalidTypeException>();
+        await act.Should().ThrowAsync<UnauthorizedException>().WithMessage("Invalid token.");
         _refreshTokenStore.ActiveSessionCount(user.Id).Should().Be(1, "the refresh token is left unspent");
     }
+
+    [Fact]
+    public async Task RefreshTokenAsync_AcceptsTheTestAccessToken_WhenNothingIsChanged()
+    {
+        // Arrange — the control for the tests below: their tokens differ from this one in one property only
+        var user = CreateLocalUser();
+        var refreshToken = await SignIn(user);
+
+        // Act
+        var result = await Refresh(user, CreateAccessToken(user.Id), refreshToken);
+
+        // Assert
+        result.Token.Should().NotBeNullOrWhiteSpace();
+    }
+
+    [Fact]
+    public async Task RefreshTokenAsync_ShouldThrowUnauthorized_WhenTheAccessTokenIsSignedWithAnotherKey()
+    {
+        // Arrange — what every client holds after LocalJwtSettings:Secret is rotated
+        var user = CreateLocalUser();
+        var refreshToken = await SignIn(user);
+        var accessToken = CreateAccessToken(user.Id, secret: "AnotherSecretKeyThatIsAlsoLongEnoughForHmacSha256!");
+
+        // Act
+        var act = () => Refresh(user, accessToken, refreshToken);
+
+        // Assert
+        await act.Should().ThrowAsync<UnauthorizedException>().WithMessage("Invalid token.");
+        _refreshTokenStore.ActiveSessionCount(user.Id).Should().Be(1, "the refresh token is left unspent");
+    }
+
+    [Fact]
+    public async Task RefreshTokenAsync_ShouldThrowUnauthorized_WhenTheAccessTokenHasTheWrongIssuer()
+    {
+        // Arrange
+        var user = CreateLocalUser();
+        var refreshToken = await SignIn(user);
+        var accessToken = CreateAccessToken(user.Id, issuer: "https://elsewhere.example.com");
+
+        // Act
+        var act = () => Refresh(user, accessToken, refreshToken);
+
+        // Assert
+        await act.Should().ThrowAsync<UnauthorizedException>().WithMessage("Invalid token.");
+        _refreshTokenStore.ActiveSessionCount(user.Id).Should().Be(1, "the refresh token is left unspent");
+    }
+
+    [Fact]
+    public async Task RefreshTokenAsync_ShouldThrowUnauthorized_WhenTheAccessTokenIsMalformed()
+    {
+        // Arrange
+        var user = CreateLocalUser();
+        var refreshToken = await SignIn(user);
+
+        // Act
+        var act = () => Refresh(user, "not-a-jwt", refreshToken);
+
+        // Assert
+        await act.Should().ThrowAsync<UnauthorizedException>().WithMessage("Invalid token.");
+        _refreshTokenStore.ActiveSessionCount(user.Id).Should().Be(1, "the refresh token is left unspent");
+    }
+
+    [Fact]
+    public async Task RefreshTokenAsync_ShouldThrowUnauthorized_WhenAnEncryptedLookingTokenHasUndecodableSegments()
+    {
+        // Arrange — a segment whose length is 1 mod 4 cannot be base64url-decoded, which the handler reports
+        // as a FormatException rather than a security-token exception
+        var user = CreateLocalUser();
+        var refreshToken = await SignIn(user);
+        var header = Microsoft.IdentityModel.Tokens.Base64UrlEncoder.Encode("""{"alg":"dir","enc":"A256GCM"}""");
+
+        // Act
+        var act = () => Refresh(user, $"{header}.a.b.c.d", refreshToken);
+
+        // Assert
+        await act.Should().ThrowAsync<UnauthorizedException>().WithMessage("Invalid token.");
+        _refreshTokenStore.ActiveSessionCount(user.Id).Should().Be(1, "the refresh token is left unspent");
+    }
+
+    /// <summary>
+    /// Builds an access token for <paramref name="userId"/> that matches the web app's own tokens unless an
+    /// argument says otherwise, so each test changes only the one property it is about.
+    /// </summary>
+    private static string CreateAccessToken(string userId, string secret = TestSecret, string issuer = TestIssuer, string tokenType = "JWT") =>
+        new Microsoft.IdentityModel.JsonWebTokens.JsonWebTokenHandler().CreateToken(
+            new Microsoft.IdentityModel.Tokens.SecurityTokenDescriptor
+            {
+                TokenType = tokenType,
+                Issuer = issuer,
+                Audience = TestAudience,
+                Subject = new ClaimsIdentity([new Claim("sub", userId), new Claim(ClaimTypes.NameIdentifier, userId)]),
+                SigningCredentials = new Microsoft.IdentityModel.Tokens.SigningCredentials(
+                    Wayd.Infrastructure.Auth.Local.ConfigureServices.CreateSigningKey(secret),
+                    Microsoft.IdentityModel.Tokens.SecurityAlgorithms.HmacSha256),
+            });
 
     #endregion
 

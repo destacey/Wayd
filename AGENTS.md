@@ -150,7 +150,7 @@ The AppHost opens the dashboard, signed in, on startup; `WAYD_NO_LAUNCH_BROWSER=
 
 ### Local SQL Server
 
-The Development connection strings point at `localhost,1433`. A loopback-bound container is in [Prerequisites](docs/contributing/prerequisites.mdx#database). The API image is built with `docker build --file Wayd.Web/src/Wayd.Web.Api/Dockerfile .` from the repository root; its runtime stage is Ubuntu chiseled-extra and listens on 8080.
+Development connection strings use `localhost,1433`. The container is in [Prerequisites](docs/contributing/prerequisites.mdx#database). The API image is Ubuntu chiseled-extra and listens on 8080.
 
 ## Architecture
 

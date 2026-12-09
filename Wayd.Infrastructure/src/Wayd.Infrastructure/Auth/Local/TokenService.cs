@@ -1,4 +1,5 @@
-﻿using System.IdentityModel.Tokens.Jwt;
+﻿using System.Collections.Concurrent;
+using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Identity;
@@ -142,21 +143,28 @@ internal class TokenService(
         && setAt.Plus(Duration.FromDays(GetSettings().TemporaryPasswordLifetimeInDays)) <= _dateTimeProvider.Now;
 
     /// <summary>
-    /// Verifies <paramref name="password"/> against a hash of a random password no account holds, made once with the
-    /// configured hasher so the check costs what a real one does.
+    /// Verifies <paramref name="password"/> against a hash of a random password no account holds, made once per hasher
+    /// type with the configured hasher so the check costs what a real one does.
     /// </summary>
     private void BurnAPasswordCheck(string password)
     {
         var hasher = _userManager.PasswordHasher;
-        _unknownUserHash ??= hasher.HashPassword(_unknownUser, Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
-        hasher.VerifyHashedPassword(_unknownUser, _unknownUserHash, password);
+        var hash = _unknownUserHashes.GetOrAdd(
+            hasher.GetType(),
+            static (_, h) => h.HashPassword(_unknownUser, Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))),
+            hasher);
+        hasher.VerifyHashedPassword(_unknownUser, hash, password);
     }
 
     /// <summary>The account <see cref="BurnAPasswordCheck"/> hashes for, which exists nowhere.</summary>
     private static readonly ApplicationUser _unknownUser = new();
 
-    /// <summary>The hash <see cref="BurnAPasswordCheck"/> verifies against.</summary>
-    private static string? _unknownUserHash;
+    /// <summary>
+    /// The hashes <see cref="BurnAPasswordCheck"/> verifies against, by hasher type, since a hash is readable only by
+    /// the kind of hasher that made it. Do not key by instance: the hasher is scoped, so each request would rehash and
+    /// an unknown user would take longer to refuse than a wrong password.
+    /// </summary>
+    private static readonly ConcurrentDictionary<Type, string> _unknownUserHashes = new();
 
     /// <summary>
     /// Records the lockout this attempt triggered. The sign-in manager has already saved it, so this save carries

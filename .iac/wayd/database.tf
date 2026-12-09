@@ -1,3 +1,14 @@
+# Azure SQL resolves CREATE USER ... FROM EXTERNAL PROVIDER through this identity, which needs
+# Directory Readers. User-assigned so that principal id is available to the assignment in the same
+# plan: the server's own identity principal stays null until the server update has applied.
+resource "azurerm_user_assigned_identity" "sql" {
+  name                = "id-sql-${local.name_stem}"
+  location            = azurerm_resource_group.wayd_dev_rg.location
+  resource_group_name = azurerm_resource_group.wayd_dev_rg.name
+
+  tags = local.common_tags
+}
+
 resource "azurerm_mssql_server" "wayd_sql_server" {
   name                         = "sql-${local.name_stem}"
   resource_group_name          = azurerm_resource_group.wayd_dev_rg.name
@@ -11,11 +22,13 @@ resource "azurerm_mssql_server" "wayd_sql_server" {
     login_username = var.sql_ad_admin_login_username
   }
 
-  # CREATE USER ... FROM EXTERNAL PROVIDER resolves the principal through this identity.
-  # That principal needs Directory Readers, assigned below. An apply that omits this block removes it.
+  # An apply that omits this block removes the identity the server uses to query Entra.
   identity {
-    type = "SystemAssigned"
+    type         = "UserAssigned"
+    identity_ids = [azurerm_user_assigned_identity.sql.id]
   }
+
+  primary_user_assigned_identity_id = azurerm_user_assigned_identity.sql.id
 
   tags = local.common_tags
 }
@@ -28,7 +41,7 @@ resource "azuread_directory_role" "directory_readers" {
 
 resource "azuread_directory_role_assignment" "sql_server" {
   role_id             = azuread_directory_role.directory_readers.template_id
-  principal_object_id = azurerm_mssql_server.wayd_sql_server.identity[0].principal_id
+  principal_object_id = azurerm_user_assigned_identity.sql.principal_id
 }
 
 # The deploy job's token creates the API identity's database user, which only an Entra admin can do.

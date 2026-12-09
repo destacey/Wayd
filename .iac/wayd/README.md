@@ -51,7 +51,15 @@ Creating an Entra database user needs an Entra token. The SQL administrator logi
 
 The first revision can stay unhealthy until that membership exists and the Deploy job has created the user: the API connects as the identity, and Entra can lag behind the identity's creation.
 
-The server identity needs no import: it is an update to the server already in state. A Directory Readers assignment or group membership created by hand does. Import each one once, from `.iac/wayd` on the branch that defines the resources, before the apply that starts managing it. A duplicate stops that apply, and Deploy does not run. Use the Terraform version pinned on the workspace (`wayd-dev` is 1.14.0). A newer local CLI refuses the workspace, and `-ignore-remote-version` can write state that 1.14 cannot read.
+Import from `.iac/wayd` on the branch that defines the resources, with the Terraform version pinned on the workspace (`wayd-dev` is 1.14.0). A newer local CLI refuses the workspace, and `-ignore-remote-version` can write state that 1.14 cannot read.
+
+A group membership created by hand has to be imported, or the apply stops on the duplicate. The member id is the deploy principal's object id, not its client id. Group object id is `sql_ad_admin_object_id`.
+
+```bash
+terraform import 'azuread_group_member.deploy_sql_admin[0]' "<group-object-id>/member/<member-object-id>"
+```
+
+Import the Directory Readers assignment only when that server principal still exists. If an apply already removed the identity, that principal is gone: importing the old assignment id records a dead principal. Leave the assignment resource alone and let the next apply create it on the new identity.
 
 ```bash
 # The id field of the assignment whose principalId is the SQL server identity.
@@ -60,9 +68,6 @@ az rest --method GET \
   --url "https://graph.microsoft.com/v1.0/roleManagement/directory/roleAssignments?\$filter=principalId%20eq%20'<sql_server_identity_principal_id>'"
 
 terraform import azuread_directory_role_assignment.sql_server "<assignment-id>"
-
-# Group object id is sql_ad_admin_object_id. Member object id is the deploy principal's object id, not its client id.
-terraform import 'azuread_group_member.deploy_sql_admin[0]' "<group-object-id>/member/<member-object-id>"
 ```
 
 The sign-in uses OIDC (workload identity federation), so GitHub stores no client secret. Set it up once per environment, after the first `terraform apply` has created the SQL server:

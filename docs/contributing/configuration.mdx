@@ -520,7 +520,7 @@ Every API response carries a fixed set of security headers, applied by middlewar
 | `Content-Security-Policy`  | `frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'` | No      |
 | `Referrer-Policy`          | `strict-origin-when-cross-origin`                                           | Yes          |
 | `Permissions-Policy`       | `geolocation=(), camera=(), microphone=()`                                  | Yes          |
-| `Strict-Transport-Security`| not sent by default — see below                                             | Yes          |
+| `Strict-Transport-Security`| not sent by default — the reference deployment sends a one-day value; see below | Yes     |
 
 Configure the rest in `Wayd.Web/src/Wayd.Web.Api/Configurations/securityheaders.json`:
 
@@ -547,7 +547,7 @@ Every key can also be set as an environment variable using the `SecurityHeaderSe
 | --- | --- |
 | Wayd must be embedded in an iframe | The CSP and `X-Frame-Options` are hardcoded to block framing. Relaxing this needs a code change to `SecurityHeaderDefaults` — prefer naming the specific parent origin (`frame-ancestors https://portal.example.com`) over allowing all. |
 | Your edge already sets these headers | Set `Enable: false` rather than sending them twice — a duplicated `X-Frame-Options` is ignored by some browsers. |
-| You need HSTS | See [HSTS is off by default](#hsts-is-off-by-default). Not a simple flag flip in the current Azure setup. |
+| You need a longer HSTS | See [HSTS](#hsts). The reference deployment sends one day, without `includeSubDomains`. |
 | A header is missing in production | Your ingress is stripping it. Fix it at the edge; the app has already sent it. |
 
 Framing is blocked deliberately: Wayd exposes destructive controls behind a permission claim, and without these headers an attacker can overlay an invisible iframe so a logged-in user's click lands on one.
@@ -558,15 +558,13 @@ The API host also serves the Scalar API reference, which relies on inline script
 
 This means the API's CSP mitigates clickjacking and injected-form/base-tag attacks, but is **not** a script-injection defence. On the client, that job belongs to output sanitization — see `sanitize-schema.ts`, which strips raw HTML out of user-supplied markdown — backed by the client's own nonce-based policy (see [The web client](#the-web-client)).
 
-### HSTS is off by default
+### HSTS
 
-`Strict-Transport-Security` is a browser-side latch: once sent, browsers refuse plain HTTP to that host for the full `max-age` (two years at the default), and it cannot be recalled from the server. Enabling it against a host that is not fully HTTPS-ready locks clients out for that duration.
+`Strict-Transport-Security` is a browser-side latch: once sent, browsers refuse plain HTTP to that host for the full `max-age`, and it cannot be recalled from the server. Enabling it against a host that is not fully HTTPS-ready locks clients out for that duration. The checked-in default is two years (`63072000`) with `includeSubDomains`, so leave `EnableHsts` false anywhere that is not ready, and raise the max-age (one day, then a year, then two) only after the hostname has been served over HTTPS alone. Add `preload` only if you mean it: that list is effectively permanent.
 
-The middleware also gates it on `context.Request.IsHttps`, so it is never emitted over a plain-HTTP hop. In the current Azure deployment TLS terminates at Container Apps ingress and the container listens on plain HTTP (`ASPNETCORE_URLS=http://+:8080`), so `IsHttps` holds only because Terraform sets `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`, which makes it reflect `X-Forwarded-Proto` (see [Rate limits](#rate-limits)). Without that setting, `EnableHsts: true` is a **no-op**.
+The middleware also gates it on `context.Request.IsHttps`, so it is never emitted over a plain-HTTP hop. In the reference deployment TLS terminates at Container Apps ingress and the container listens on plain HTTP (`ASPNETCORE_URLS=http://+:8080`). `IsHttps` holds because Terraform sets `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`, which makes it reflect `X-Forwarded-Proto` (see [Rate limits](#rate-limits)). Without that setting, `EnableHsts: true` is a no-op. Ingress redirects HTTP to HTTPS and does not add the header itself.
 
-:::note[No component currently sends HSTS]
-Container Apps ingress terminates TLS and redirects HTTP→HTTPS, but does not add the header, and there is no Front Door or Application Gateway in `.iac/`. If HSTS is needed, ramp `max-age` (300 → 86400 → 63072000) rather than starting at two years, and only add `preload` if you mean it — that list is effectively permanent.
-:::
+Terraform turns it on for the API with `SecurityHeaderSettings__EnableHsts=true`, `SecurityHeaderSettings__HstsMaxAgeSeconds=86400` and `SecurityHeaderSettings__HstsIncludeSubDomains=false`. The last one has to be set: the code default includes subdomains. The production client build sends the same one-day value, without `includeSubDomains`, from `security-headers.mjs`. `next dev` does not.
 
 ### The web client
 
@@ -577,8 +575,9 @@ The Next.js client sets its own headers, separate from the API's above. Every re
 | `X-Content-Type-Options` | `nosniff` |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |
 | `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), payment=()` |
+| `Strict-Transport-Security` | `max-age=86400`, and only in a production build |
 
-They are set in `next.config.mjs`, which also turns off `X-Powered-By`. Every page also carries a `Content-Security-Policy` and `X-Frame-Options`, set by `src/proxy.ts` from `src/lib/content-security-policy.ts`:
+They are set in `security-headers.mjs`, which `next.config.mjs` returns and which also turns off `X-Powered-By`. HSTS is added only when `NODE_ENV` is `production`, which `next build` sets and `next dev` does not, so a local client stays reachable over plain HTTP. Every page also carries a `Content-Security-Policy` and `X-Frame-Options`, set by `src/proxy.ts` from `src/lib/content-security-policy.ts`:
 
 | Directive | Sources | Why |
 |---|---|---|
@@ -681,7 +680,7 @@ the store, endpoints on `SystemSettingsController` guarded by `SystemSettings.Vi
 
 `ApiSettings:PublicUrl` (`ApiSettings__PublicUrl` as an environment variable) is the address clients reach the API at, such as `https://api.wayd.example.com`. The MCP endpoint's OAuth challenge and protected resource metadata are built from it, because an OAuth issuer and the resource a token is bound to must be one fixed URL, whatever address or scheme a request arrived with.
 
-Unset, the API reads it from each request. That is right for local development, Aspire and `docker compose`, which run as Development and are reached directly, and wrong anywhere else: behind a proxy that terminates TLS the API sees plain HTTP, so every URL reads `http://`, and with `AllowedHosts` at `*` the issuer and token audience follow whatever `Host` header a caller sends. So outside Development, while it is unset, `/mcp`, `/oauth/*` and both OAuth metadata documents answer 503 (`McpFeatureGate`) and the host logs an error at startup naming the setting. The rest of the API is unaffected.
+Unset, the API reads it from each request. That is right for local development and Aspire, which run as Development and are reached directly, and wrong anywhere else: behind a proxy that terminates TLS the API sees plain HTTP, so every URL reads `http://`, and with `AllowedHosts` at `*` the issuer and token audience follow whatever `Host` header a caller sends. So outside Development, while it is unset, `/mcp`, `/oauth/*` and both OAuth metadata documents answer 503 (`McpFeatureGate`) and the host logs an error at startup naming the setting. The rest of the API is unaffected.
 
 - **Azure:** `.iac/wayd/container-apps.tf` sets it from the API container app's name pattern and the environment's default domain. Change it there if the API gets a custom domain.
 - **Self-hosted behind a proxy:** set it to the origin users reach the API at. The API needs a host of its own, such as `api.wayd.example.com`, rather than a path under another site's host.
@@ -693,7 +692,7 @@ It must be an HTTPS origin — scheme, host and optional port — with no path, 
 | Azure, default domain | `https://wayd-api-prod.<environment default domain>` (set by Terraform) |
 | Azure, custom domain | `https://api.wayd.example.com` |
 | Self-hosted behind a proxy | `https://wayd-api.example.com` |
-| Local, Aspire, `docker compose` | unset |
+| Local, Aspire | unset |
 
 ## Web client URL
 
@@ -705,7 +704,6 @@ Unset, MCP clients cannot sign in with OAuth: the authorization endpoint answers
 |---|---|
 | Azure | `client_url` when set, otherwise the client container app's default hostname (set by Terraform) |
 | Aspire, local | `http://localhost:3000` (`appsettings.Development.json`) |
-| `docker compose` | `http://localhost:5002` |
 
 ## Azure DevOps base URL
 
@@ -769,7 +767,7 @@ Changes take effect without a restart, from each caller's next window. A limit w
 
 ## CORS
 
-`CorsSettings:WebClient` (`Configurations/cors.json`) is the semicolon-separated list of origins the web client may call the API from, with credentials. The default lists `https://localhost:5001`, `http://localhost:3000` (Aspire, `npm run dev`) and `http://localhost:5002` (`docker compose`). An origin missing from it fails every request from the browser, including the login page's call to `/api/auth/providers` — see [Local Development](./local-development.mdx#use-the-proxy-ports-not-the-ones-the-processes-bind). Terraform sets it in Azure from the client's hostname and `client_url`.
+`CorsSettings:WebClient` (`Configurations/cors.json`) is the semicolon-separated list of origins the web client may call the API from, with credentials. The default lists `https://localhost:5001` and `http://localhost:3000` (Aspire, `npm run dev`). An origin missing from it fails every request from the browser, including the login page's call to `/api/auth/providers` — see [Local Development](./local-development.mdx#use-the-proxy-ports-not-the-ones-the-processes-bind). Terraform sets it in Azure from the client's hostname and `client_url`.
 
 ## Background jobs
 
@@ -786,11 +784,11 @@ The API serves no Hangfire dashboard. Jobs are monitored, run, requeued and sche
 
 ## OpenAPI and the API reference
 
-`SwaggerSettings` (`Configurations/openapi.json`) controls the published OpenAPI document. `Enable` (on by default) maps the document and the Scalar API reference at `/scalar`; off, neither is served. `Title`, `Version`, `Description`, `ContactName`, `ContactEmail`, `ContactUrl`, `License`, `LicenseName` and `LicenseUrl` fill the document's `info` block. The Debug build reads this document to regenerate the TypeScript client — see [Wayd.Web.Api/AGENTS.md](https://github.com/destacey/Wayd/blob/main/Wayd.Web/src/Wayd.Web.Api/AGENTS.md#openapi-client-generation).
+`SwaggerSettings` (`Configurations/openapi.json`) controls the published OpenAPI document. The document is always built: the hosted MCP server describes its tools from it. `Enable` (on by default) maps that document, the Scalar API reference at `/scalar`, and the API catalog; off, those HTTP routes answer 404 and MCP still builds its tools. The reference deployment sets `SwaggerSettings__Enable=false`. `Title`, `Version`, `Description`, `ContactName`, `ContactEmail`, `ContactUrl`, `License`, `LicenseName` and `LicenseUrl` fill the document's `info` block. The Debug build reads this document to regenerate the TypeScript client — see [Wayd.Web.Api/AGENTS.md](https://github.com/destacey/Wayd/blob/main/Wayd.Web/src/Wayd.Web.Api/AGENTS.md#openapi-client-generation).
 
 ## Request logging
 
-`MiddlewareSettings:EnableHttpsLogging` (`Configurations/middleware.json`, default `true`) turns on the request-logging middleware, which logs each request at a level set by its status code: 401 and 403 as warnings, 404 and 422 as information, any other status above 400 or an exception as an error, and the rest as information. An exception is turned into its response inside the request log, so a validation failure logs as the 422 it answered. Wolverine's own `Invocation of {Message} failed!` error for a command or query an HTTP request invoked and that failed validation is dropped (`InvokedValidationFailureFilter`): the caller's mistake is not a fault, and the 422 is already logged. Serilog itself is configured in `Configurations/logger.json` (console sink by default); `docker compose` adds the Seq sink through `Serilog__*` environment variables.
+`MiddlewareSettings:EnableHttpsLogging` (`Configurations/middleware.json`, default `true`) turns on the request-logging middleware, which logs each request at a level set by its status code: 401 and 403 as warnings, 404 and 422 as information, any other status above 400 or an exception as an error, and the rest as information. An exception is turned into its response inside the request log, so a validation failure logs as the 422 it answered. Wolverine's own `Invocation of {Message} failed!` error for a command or query an HTTP request invoked and that failed validation is dropped (`InvokedValidationFailureFilter`): the caller's mistake is not a fault, and the 422 is already logged. Serilog itself is configured in `Configurations/logger.json` (console sink by default). A Seq sink is added with `Serilog__Using` and `Serilog__WriteTo` environment variables, the same way the Datadog example in the README does.
 
 No log event carries a request's payload. Handlers log the request's name, never the request itself (see [Logging](./coding-standards.mdx#logging)), and the two paths that log on behalf of every message follow the same rule:
 

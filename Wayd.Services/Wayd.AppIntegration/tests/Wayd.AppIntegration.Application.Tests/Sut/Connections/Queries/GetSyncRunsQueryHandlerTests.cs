@@ -5,7 +5,6 @@ using NodaTime;
 using Wayd.AppIntegration.Application.Connections.Queries;
 using Wayd.AppIntegration.Application.Tests.Infrastructure;
 using Wayd.AppIntegration.Domain.Models;
-using Wayd.Common.Application.Enums;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Domain.Enums.AppIntegrations;
 using Wayd.Tests.Shared;

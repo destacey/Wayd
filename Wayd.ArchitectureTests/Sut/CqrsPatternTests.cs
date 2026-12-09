@@ -390,12 +390,20 @@ public class CqrsPatternTests
         // Arrange
         var applicationAssemblies = AssemblyHelper.GetApplicationAssemblies();
 
-        // Act - Classes in EventHandlers namespace should end with Handler
-        var result = Types.InAssemblies(applicationAssemblies)
+        // Act - ResideInNamespace is a prefix match, so "EventHandlers" would select nothing; nested types are a
+        // handler's own records, not handlers
+        var eventHandlerClasses = Types.InAssemblies(applicationAssemblies)
             .That()
-            .ResideInNamespace("EventHandlers")
+            .ResideInNamespaceEndingWith(".EventHandlers")
             .And()
             .AreClasses()
+            .And()
+            .AreNotNested();
+
+        eventHandlerClasses.GetTypes().Should().NotBeEmpty(
+            "the Application layers keep their event handlers in EventHandlers namespaces; finding none means the filter no longer matches them");
+
+        var result = eventHandlerClasses
             .Should()
             .HaveNameEndingWith("Handler")
             .Or()

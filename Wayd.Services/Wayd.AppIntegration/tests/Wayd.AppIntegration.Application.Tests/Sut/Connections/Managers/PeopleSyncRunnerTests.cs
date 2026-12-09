@@ -12,7 +12,6 @@ using Wayd.AppIntegration.Domain.Models.Entra;
 using Wayd.AppIntegration.Domain.Models.Workday;
 using Wayd.Common.Domain.Events;
 using Wayd.Common.Application.Employees.Commands;
-using Wayd.Common.Application.Enums;
 using Wayd.Common.Application.Identity.Users;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Domain.Enums.AppIntegrations;

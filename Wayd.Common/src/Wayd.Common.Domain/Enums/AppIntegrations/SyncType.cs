@@ -1,6 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 
-namespace Wayd.Common.Application.Enums;
+namespace Wayd.Common.Domain.Enums.AppIntegrations;
 
 /// <summary>How much data a sync from an external system reads.</summary>
 public enum SyncType

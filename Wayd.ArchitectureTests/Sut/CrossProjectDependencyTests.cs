@@ -37,7 +37,7 @@ public class CrossProjectDependencyTests
         // Act
         var result = domainAssemblies
             .ShouldNot()
-            .HaveDependencyOn("*.Application")
+            .HaveDependencyOnAny(AssemblyNames(AssemblyHelper.GetApplicationAssemblies()))
             .GetResult();
 
         // Assert
@@ -55,7 +55,7 @@ public class CrossProjectDependencyTests
         // Act
         var result = domainAssemblies
             .ShouldNot()
-            .HaveDependencyOn("*.Infrastructure")
+            .HaveDependencyOn("Wayd.Infrastructure")
             .GetResult();
 
         // Assert
@@ -88,14 +88,11 @@ public class CrossProjectDependencyTests
         // Arrange
         var domainAssemblies = Types.InAssemblies(AssemblyHelper.GetDomainAssemblies());
 
-        // Act
+        // Act - "Wayd.Integrations" is a prefix and includes Wayd.Integrations.Abstractions: a domain model
+        // knows nothing of the systems it is synced with
         var result = domainAssemblies
-            .That()
-            .ResideInNamespace("Wayd")
-            .And()
-            .DoNotResideInNamespace("Wayd.Common.Domain")
             .ShouldNot()
-            .HaveDependencyOnAll(
+            .HaveDependencyOnAny(
                 "Wayd.Common.Application",
                 "Wayd.Infrastructure",
                 "Wayd.Integrations",
@@ -121,7 +118,7 @@ public class CrossProjectDependencyTests
         // Act
         var result = applicationAssemblies
             .ShouldNot()
-            .HaveDependencyOn("*.Infrastructure")
+            .HaveDependencyOn("Wayd.Infrastructure")
             .GetResult();
 
         // Assert
@@ -206,7 +203,7 @@ public class CrossProjectDependencyTests
         // Act
         var result = Types.InAssemblies(integrationAssemblies)
             .ShouldNot()
-            .HaveDependencyOnAll(
+            .HaveDependencyOnAny(
                 "Wayd.Infrastructure",
                 "Wayd.Web")
             .GetResult();
@@ -318,7 +315,7 @@ public class CrossProjectDependencyTests
         // Act
         var result = types
             .ShouldNot()
-            .HaveDependencyOn("*.Infrastructure")
+            .HaveDependencyOn("Wayd.Infrastructure")
             .GetResult();
 
         // Assert
@@ -337,7 +334,7 @@ public class CrossProjectDependencyTests
         // Act
         var result = types
             .ShouldNot()
-            .HaveDependencyOn("*.Infrastructure")
+            .HaveDependencyOn("Wayd.Infrastructure")
             .GetResult();
 
         // Assert
@@ -467,4 +464,14 @@ public class CrossProjectDependencyTests
     }
 
     #endregion
+
+    /// <summary>
+    /// The names of the given assemblies, which are also their root namespaces.
+    /// </summary>
+    /// <remarks>
+    /// NetArchTest matches a dependency by namespace prefix and has no wildcards: <c>"*.Application"</c>
+    /// matches nothing, so a rule written with it passes whatever the code depends on.
+    /// </remarks>
+    private static string[] AssemblyNames(System.Reflection.Assembly[] assemblies) =>
+        assemblies.Select(a => a.GetName().Name!).ToArray();
 }

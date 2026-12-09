@@ -1,5 +1,4 @@
 using Wayd.AppIntegration.Domain.Models;
-using Wayd.Common.Application.Enums;
 using Wayd.Common.Domain.Enums.AppIntegrations;
 
 namespace Wayd.Web.Api.Interfaces;

@@ -93086,8 +93086,7 @@
           "Full",
           "Differential"
         ],
-        "type": "string",
-        "description": "How much data a sync from an external system reads."
+        "type": "string"
       },
       "TagIntakeRequestByNameRequest": {
         "required": [

@@ -9,7 +9,7 @@ namespace Wayd.Integrations.MicrosoftGraph.Tests;
 /// <summary>
 /// Projection tests for the Graph User → <see cref="EntraEmployee"/> conversion. The Graph models
 /// are POCOs we don't control, so a regression where Microsoft renames or reshapes a property
-/// would only surface as a runtime null today. These tests pin the contract we depend on.
+/// would otherwise surface only as a runtime null. These tests pin the contract we depend on.
 /// </summary>
 public class EntraEmployeeTests
 {
@@ -54,8 +54,7 @@ public class EntraEmployeeTests
     [Fact]
     public void Constructor_normalizeNameCasing_defaultOff_preservesAllCaps()
     {
-        // The constructor defaults to off — the runner explicitly opts in based on the connection
-        // setting. Tests that pre-date the toggle (and any callers I missed) keep the raw value.
+        // The constructor defaults to off; the runner opts in from the connection setting.
         var user = new GraphUserFaker().WithName("AVERY", "MCDONALD").Generate();
 
         var employee = new EntraEmployee(user);
@@ -67,9 +66,7 @@ public class EntraEmployeeTests
     [Fact]
     public void Constructor_normalizeNameCasing_on_titleCasesAllCapsNames()
     {
-        // MCDONALD → McDonald (Mc inner-cap rule from NameCasing). This is the whole point of the
-        // toggle — Entra tenants storing legal names in caps now look consistent next to manually-
-        // entered or mixed-case sources.
+        // MCDONALD → McDonald (Mc inner-cap rule from NameCasing).
         var user = new GraphUserFaker().WithName("AVERY", "MCDONALD").Generate();
 
         var employee = new EntraEmployee(user, normalizeNameCasing: true);

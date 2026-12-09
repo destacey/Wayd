@@ -3,7 +3,7 @@
  * filter row. When the active filter is more complex than the floating widget
  * can faithfully represent (a non-equals date operator, a range, a date-tree
  * selection, multiple conditions), the row shows a read-only summary chip
- * instead of an editable control — so a `before`/`inRange` filter no longer
+ * instead of an editable control — so a `before`/`inRange` filter never
  * masquerades as a plain equals date. Pure and unit-testable.
  */
 import dayjs from 'dayjs'

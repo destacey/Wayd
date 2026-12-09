@@ -1,4 +1,4 @@
-// timeline/gantt — the reusable grid-hosted Gantt chart pane.
+// The reusable grid-hosted Gantt chart pane.
 //
 // Consumers supply accessors for their own tree node shape and wire the result
 // into WaydGrid's rightPane slot. See use-gantt-pane.tsx for the engine and

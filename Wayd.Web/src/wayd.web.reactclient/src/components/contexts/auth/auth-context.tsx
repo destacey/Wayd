@@ -210,22 +210,13 @@ function deriveSessionFromStorage(): SessionSnapshot {
 
 /**
  * AuthProvider — reads the current session from the stored Wayd JWT and
- * exposes it to the app. That's all it does.
+ * exposes it to the app, with the local login and logout actions.
  *
- * No exchange logic, no MSAL watching, no auto-redirects. Getting a JWT
- * into storage is the login page's job; removing it is the logout action's
- * job. AuthProvider just decodes whatever is there.
- *
- * The login page / MSAL redirect handler is responsible for:
- *   - Initiating Entra or local login.
- *   - Running /api/auth/exchange on the MSAL redirect response.
- *   - Storing the Wayd JWT.
- *   - Navigating to the protected app.
- *
- * This separation means AuthProvider doesn't need to distinguish "just logged
- * in, exchange pending" from "just logged out, MSAL cache still present" —
- * a distinction it can't actually make, and the source of the logout race
- * we hit during PR 3.2 testing.
+ * It holds no provider exchange logic and makes no automatic redirects. The
+ * login page starts a provider's sign-in, runs /api/auth/exchange on the
+ * redirect response, stores the Wayd JWT and navigates into the app;
+ * AuthProvider decodes whatever is in storage. So it never has to tell "just
+ * signed in, exchange pending" from "just signed out", which it cannot.
  */
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [session, setSession] = useState<SessionSnapshot>(
@@ -259,10 +250,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     refresh()
   }, [refresh])
 
-  // login() is intentionally a no-op stub here. The login page owns the
-  // actual MSAL loginRedirect call — AuthProvider doesn't need to know
-  // about MSAL at all. Kept in the context to satisfy the interface while
-  // consumers (e.g., 401 recovery paths) are migrated to route-based navigation.
+  // Only navigates to /login: the login page starts the provider's sign-in,
+  // so AuthProvider needs no knowledge of any identity provider.
   const login = useCallback(async () => {
     navigateWithFullReload('/login')
   }, [])

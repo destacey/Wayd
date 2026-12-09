@@ -16,7 +16,7 @@ The Wayd API is a RESTful ASP.NET Core Web API.
 
 ## Authentication
 
-All API requests require a **Wayd JWT** in the `Authorization: Bearer` header, regardless of which login provider the user authenticated with. The JWT carries the user's identity and permission claims and is minted by one of two login flows:
+API requests are authenticated with a **Wayd JWT** in the `Authorization: Bearer` header, regardless of which login provider the user authenticated with, or with a [personal access token](#personal-access-tokens-pats) in the `x-api-key` header. The JWT carries the user's identity and permission claims and is minted by one of two login flows:
 
 ### Username / password
 
@@ -133,7 +133,7 @@ Personal access tokens are **not** sessions and are unaffected by sign-out. Revo
 
 ### Personal Access Tokens (PATs)
 
-**Personal Access Tokens** provide a way to authenticate API requests without interactive login. They are ideal for scripts, CI/CD pipelines, and integrations.
+**Personal Access Tokens** authenticate API requests without interactive login, for scripts, CI/CD pipelines, and integrations.
 
 To use a PAT, include it in the `x-api-key` header:
 ```
@@ -165,19 +165,26 @@ A refusal carries `Retry-After` with the seconds to wait, except an import refus
 | Area | Base Route | Description |
 |------|-----------|-------------|
 | Work Management | `/api/work/` | Workspaces and their work items, sprints, work processes, work types, statuses |
-| Organization | `/api/organization/` | Teams, teams of teams, employees, holiday calendars |
+| Organization | `/api/organization/` | Teams, teams of teams, employees, holiday calendars, team member roles, team types |
 | Planning | `/api/planning/` | Planning intervals, risks, roadmaps, story maps, poker sessions, estimation scales |
 | Project Portfolio Management | `/api/ppm/` | Portfolios, programs, projects, tasks, ranking, lifecycles, strategic initiatives |
 | Strategic Management | `/api/strategic-management/` | Strategic themes, visions, strategies |
-| Product Management | `/api/product-management/` | Products, product types, tag categories, versions, releases, release packages, deployments, environments, delivery metrics |
-| App Integrations | `/api/app-integrations/` | Connections (Azure DevOps, Azure OpenAI) |
+| Product Management | `/api/product-management/` | Products, product types, tag categories, free tags, versions, releases, release packages, deployments, environments, delivery metrics, incidents, incident severity sets |
+| Demand Management | `/api/demand-management/` | Intake requests, desks, channels, request tag categories and tags |
+| KPIs | `/api/kpis/`, `/api/kpi-categories/` | A record's KPIs and measurements, KPI categories |
+| Discussions | `/api/discussions/`, `/api/discussion-settings/` | The conversation on a record, and a desk's conversation settings |
+| Links | `/api/links/` | Web links kept on a record |
+| Attachments | `/api/attachments/` | Images placed in markdown fields |
+| Me | `/api/me/` | The caller's own profile, teams, work, follows, notifications and mutes |
+| App Integrations | `/api/app-integrations/` | Connections to every connector and their sync runs; Azure DevOps and Azure OpenAI have their own sub-routes |
 | Imports | `/api/imports/` | CSV import runs and their rows |
 | Scoring Models | `/api/scoring-models/` | Scoring models |
-| Status Workflows | `/api/status-workflows/`, `/api/workflow-assignments/` | Status workflows and where they apply |
+| Status Workflows | `/api/status-workflows/`, `/api/workflow-assignments/`, `/api/workflow-schemes/`, `/api/record-types/` | Status workflows, where they apply, workflow schemes and record types |
 | Search | `/api/search/` | Global search |
-| Auth | `/api/auth/` | Login, refresh, exchange, providers, sessions, first-run setup |
+| Auth | `/api/auth/`, `/api/oauth/authorization-requests/` | Login, refresh, exchange, providers, sessions, first-run setup; approving or denying an MCP client's connection request |
 | User Management | `/api/user-management/` | Users, profiles, roles, permissions, PATs, identity providers |
 | Admin | `/api/admin/` | Background jobs, messaging, feature flags, system settings |
+| Lookups | `/api/feature-flags/`, `/api/health-checks/`, `/api/time-zones/` | The flags enabled for the caller, health check statuses, selectable time zones |
 
 `POST /api/auth/setup` creates the first administrator with the one-time bootstrap token, and answers 409 once any user exists. It answers 400 for a wrong token, a refused account, or an expired token, in which case a new token is printed to the log; see [First-Run Setup](../contributing/first-run-setup.mdx).
 
@@ -200,7 +207,7 @@ GET {record route}/{idOrKey}/activities?page=1&pageSize=50
 
 `page` is 1-based and `pageSize` runs from 1 to 500, defaulting to 50; a value outside either range returns 422. The response is a `PagedResponse<ActivityLogDto>`, newest first. Reading a record's activity requires the same **View** permission as reading the record itself, and the handler resolves the record before reading its history — an unknown id or key returns 404 rather than an empty page.
 
-It is available on `teams`, `teams-of-teams`, `holiday-calendars`, `planning-intervals`, `sprints`, `risks`, `portfolios`, `programs`, `projects`, `strategic-initiatives`, `strategic-themes`, `products`, `versions`, `releases`, `release-packages`, `deployments`, `scoring-models`, `status-workflows` and `work-processes`. See [Activity Log](../user-guide/activity-log.mdx) for what the corresponding UI does.
+It is available on `teams`, `teams-of-teams`, `employees`, `holiday-calendars`, `planning-intervals`, `sprints`, `risks`, `portfolios`, `programs`, `projects`, `strategic-initiatives`, `strategic-themes`, `products`, `versions`, `releases`, `release-packages`, `deployments`, `intake-requests`, `scoring-models`, `status-workflows` and `work-processes`. See [Activity Log](../user-guide/activity-log.mdx) for what the corresponding UI does.
 
 A planning interval objective is reached through the interval that holds it, so its history hangs off that route rather than a top-level one:
 
@@ -218,11 +225,14 @@ GET user-management/oidc-providers/{id}/activities?page=1&pageSize=50
 GET app-integrations/connections/{id}/activities?page=1&pageSize=50
 ```
 
-Two system settings sections keep a history of their own, with the same paging:
+Each system settings section keeps a history of its own, with the same paging:
 
 ```
+GET admin/settings/general/activities?page=1&pageSize=50
 GET admin/settings/scheduling/activities?page=1&pageSize=50
 GET admin/settings/sprint-metrics/activities?page=1&pageSize=50
+GET admin/settings/kpi-metrics/activities?page=1&pageSize=50
+GET admin/settings/product-tags/activities?page=1&pageSize=50
 ```
 
 A user's history includes the history of the personal access tokens they own; those entries come back with `isRelated` set and `raisedOn` naming the token, or null once the token has been deleted.

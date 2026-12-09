@@ -59,8 +59,8 @@ function mapProjects(
     }
   })
 
-  // Build groups: alphabetical, 'No Program' last — skip if only one group and
-  // it would be 'No Program' (matches legacy: returns [] when all ungrouped).
+  // Groups are alphabetical with 'No Program' last; when no project has a
+  // program there are no groups at all.
   let groups: TimelineGroup[] = []
   if (groupByProgram) {
     const seen = new Map<string, TimelineGroup>()

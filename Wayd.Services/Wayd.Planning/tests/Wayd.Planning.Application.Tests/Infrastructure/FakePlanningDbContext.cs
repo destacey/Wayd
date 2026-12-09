@@ -43,7 +43,6 @@ public class FakePlanningDbContext : IPlanningDbContext, IDisposable
     private readonly List<User> _waydUsers = [];
     private readonly List<ScoringModel> _scoringModels = [];
 
-    // DbSet properties
     public DbSet<PlanningIntervalObjective> PlanningIntervalObjectives => _planningIntervalObjectives.AsDbSet();
     public DbSet<PlanningInterval> PlanningIntervals => _planningIntervals.AsDbSet();
     public DbSet<PlanningIntervalIterationSprint> PlanningIntervalIterationSprints => _planningIntervalIterationSprints.AsDbSet();
@@ -64,14 +63,13 @@ public class FakePlanningDbContext : IPlanningDbContext, IDisposable
     public DbSet<User> WaydUsers => _waydUsers.AsDbSet();
     public DbSet<ScoringModel> ScoringModels => _scoringModels.AsDbSet();
 
-    // ChangeTracker - we can't create a real one, so we return null and the handler uses defensive coding
+    // Null: a fake cannot build a real ChangeTracker, so code under test must tolerate its absence.
     public ChangeTracker ChangeTracker => null!;
 
     public DatabaseFacade Database => throw new NotImplementedException("Database operations are not supported in FakePlanningDbContext. Use integration tests with a real DbContext for database-specific functionality.");
 
     /// <summary>
-    /// Gets the number of times SaveChangesAsync has been called.
-    /// Useful for asserting that the handler saved changes at the expected times.
+    /// How many times SaveChangesAsync has been called, including calls that threw.
     /// </summary>
     public int SaveChangesCallCount { get; private set; }
 
@@ -170,7 +168,7 @@ public class FakePlanningDbContext : IPlanningDbContext, IDisposable
     public void AddPlanningSprint(PlanningSprint planningSprint) => _planningSprints.Add(planningSprint);
     public void AddPlanningSprints(IEnumerable<PlanningSprint> planningSprints) => _planningSprints.AddRange(planningSprints);
 
-    // PlanningTeam
+    // PlanningIntervalIterationSprint and PlanningTeam
     public void AddPlanningIntervalIterationSprints(IEnumerable<PlanningIntervalIterationSprint> mappings) => _planningIntervalIterationSprints.AddRange(mappings);
     public void AddPlanningTeam(PlanningTeam planningTeam) => _planningTeams.Add(planningTeam);
     public void AddPlanningTeams(IEnumerable<PlanningTeam> planningTeams) => _planningTeams.AddRange(planningTeams);

@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 namespace Wayd.Web.Api.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// Fails a chosen save, so a test can put a fault where production put one.
+/// Fails a chosen save, so a test can fault a write midway through one <c>SaveChangesAsync</c>.
 /// </summary>
 /// <remarks>
 /// One <c>SaveChangesAsync</c> on <c>BaseDbContext</c> reaches the database more than once: the entities,

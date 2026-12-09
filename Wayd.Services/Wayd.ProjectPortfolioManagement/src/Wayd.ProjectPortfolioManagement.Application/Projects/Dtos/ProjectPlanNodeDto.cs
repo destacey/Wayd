@@ -8,6 +8,7 @@ namespace Wayd.ProjectPortfolioManagement.Application.Projects.Dtos;
 /// </summary>
 public sealed record ProjectPlanNodeDto
 {
+    /// <summary>The id of the stage or task this node represents.</summary>
     public Guid Id { get; set; }
 
     /// <summary>
@@ -15,8 +16,11 @@ public sealed record ProjectPlanNodeDto
     /// </summary>
     public required string NodeType { get; set; }
 
+    /// <summary>The stage or task name.</summary>
     public required string Name { get; set; }
+    /// <summary>The stage or task status: Not Started, In Progress, Completed or Canceled.</summary>
     public required SimpleNavigationDto Status { get; set; }
+    /// <summary>The node's position among its siblings: a stage's order within the project, or a task's within its parent.</summary>
     public int Order { get; set; }
 
     /// <summary>
@@ -24,9 +28,13 @@ public sealed record ProjectPlanNodeDto
     /// </summary>
     public required string Wbs { get; set; }
 
+    /// <summary>The first planned day (YYYY-MM-DD) of the stage or task. Null when unscheduled, and always null for a milestone (see <c>plannedDate</c>).</summary>
     public LocalDate? Start { get; set; }
+    /// <summary>The last planned day (YYYY-MM-DD), inclusive. Null when unscheduled or open-ended, and always null for a milestone.</summary>
     public LocalDate? End { get; set; }
+    /// <summary>Progress as a percentage, 0 to 100.</summary>
     public decimal Progress { get; set; }
+    /// <summary>The employees assigned to the stage or task.</summary>
     public List<EmployeeNavigationDto> Assignees { get; set; } = [];
 
     /// <summary>

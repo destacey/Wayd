@@ -74,8 +74,7 @@ describe('useFactsRail', () => {
   })
 
   it('offers the same panel at tablet width', () => {
-    // Arrange — the panel overlays rather than taking a column, so md needs
-    // no separate treatment from a wide screen.
+    // Arrange — md gets the same closeable panel as a wide screen.
     atWidth('md')
 
     // Act

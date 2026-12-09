@@ -67,12 +67,9 @@ public sealed class ActivityLogReader(IActivityLogDbContext dbContext, IKpisDbCo
 
         var totalCount = await query.CountAsync(cancellationToken);
 
-        // The tiebreaks are not a display preference. The events of one command land microseconds apart at
-        // best and on the same Timestamp where the caller reads the clock once for a batch, so ordering on it
-        // alone leaves rows tied, and Skip/Take over a sort the database is free to break differently per
-        // query can return one entry on two pages or on neither.
-        // Ordinal settles entries from the same unit of work in the order they were raised; Id settles the
-        // rest, arbitrarily but identically on every read, which is all paging needs.
+        // Keep the tiebreaks: one command's events often share a Timestamp, and Skip/Take over a sort the
+        // database may break differently per query can return an entry on two pages or on neither. Ordinal
+        // orders entries from one unit of work as raised; Id settles the rest identically on every read.
         var items = await query
             .Include(a => a.Employee)
             .OrderByDescending(a => a.Timestamp)

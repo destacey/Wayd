@@ -10,13 +10,28 @@ namespace Wayd.Common.Application.Identity.PersonalAccessTokens.Dtos;
 /// </summary>
 public sealed record PersonalAccessTokenDto
 {
+    /// <summary>The token's id.</summary>
     public Guid Id { get; init; }
+
+    /// <summary>Name the owner gave the token to recognize it.</summary>
     public string Name { get; init; } = null!;
+
+    /// <summary>When the token stops being accepted.</summary>
     public Instant ExpiresAt { get; init; }
+
+    /// <summary>When the token last authenticated a request; null if it has never been used.</summary>
     public Instant? LastUsedAt { get; init; }
+
+    /// <summary>When the token was revoked; null unless it has been.</summary>
     public Instant? RevokedAt { get; init; }
+
+    /// <summary>Whether the token can still authenticate: neither expired nor revoked.</summary>
     public bool IsActive { get; init; }
+
+    /// <summary>Whether <c>expiresAt</c> has passed.</summary>
     public bool IsExpired { get; init; }
+
+    /// <summary>Whether the token has been revoked.</summary>
     public bool IsRevoked { get; init; }
 
     /// <summary>How much of its owner's access the token may use.</summary>

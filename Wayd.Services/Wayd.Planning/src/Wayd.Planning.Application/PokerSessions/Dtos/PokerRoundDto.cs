@@ -3,8 +3,10 @@ using Wayd.Planning.Domain.Models.PlanningPoker;
 
 namespace Wayd.Planning.Application.PokerSessions.Dtos;
 
+/// <summary>One round of a poker session: one thing being estimated, with its votes and the estimate agreed on.</summary>
 public sealed record PokerRoundDto : IMapFrom<PokerRound>
 {
+    /// <summary>The round's id.</summary>
     public Guid Id { get; set; }
     /// <summary>
     /// What is being estimated, in a line. For a round about a record, the record's title as it read when the
@@ -22,7 +24,9 @@ public sealed record PokerRoundDto : IMapFrom<PokerRound>
     /// round about a record, the record's description as it read when the round was added.
     /// </summary>
     public string? Description { get; set; }
+    /// <summary>Where the round stands, by display name: Voting, Revealed (votes shown, no estimate agreed yet) or Accepted (a consensus estimate is set).</summary>
     public required string Status { get; set; }
+    /// <summary>The estimate the facilitator accepted once the votes were revealed, or null until the round is Accepted. Cleared when the round is reset.</summary>
     public string? ConsensusEstimate { get; set; }
 
     /// <summary>
@@ -30,8 +34,11 @@ public sealed record PokerRoundDto : IMapFrom<PokerRound>
     /// published since the round was last accepted.
     /// </summary>
     public PokerRoundPublicationDto? Publication { get; set; }
+    /// <summary>The round's position in the session, from 0 in the order rounds were added; rounds are listed by it.</summary>
     public int Order { get; set; }
+    /// <summary>How many votes have been cast in the round, revealed or not.</summary>
     public int VoteCount { get; set; }
+    /// <summary>The votes cast in the round. Until the round is revealed, every value but the caller's own is an empty string.</summary>
     public required List<PokerVoteDto> Votes { get; set; }
 
     public void ConfigureMapping(TypeAdapterConfig config)

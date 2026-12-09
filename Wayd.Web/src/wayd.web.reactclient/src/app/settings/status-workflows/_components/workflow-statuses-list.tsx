@@ -270,9 +270,8 @@ const WorkflowStatusesList = ({
 
   return (
     <>
-      {/* No fixed height: as the record's only section this fills the area
-          below the identity bar, rather than sitting in a 400px pane with
-          empty space beneath it. */}
+      {/* No fixed height: the grid is its section's only content, so it fills
+          the area below the identity bar. */}
       <WaydGrid
         columns={columns}
         data={sortedStatuses}

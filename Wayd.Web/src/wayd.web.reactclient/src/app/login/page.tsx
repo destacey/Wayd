@@ -73,7 +73,6 @@ const pulseAnimation = `
 `
 
 function AnalyticsIllustration() {
-  // Animations are CSS-based (keyframes), no React state needed
   const nodes = [
     { x: 140, y: 80, r: 10, color: '#fff', label: 'Teams' },
     { x: 60, y: 160, r: 7, color: '#90caf9', label: 'Sprints' },
@@ -89,12 +88,13 @@ function AnalyticsIllustration() {
   ]
 
   const edges = [
+    // The first six edges animate.
     [0, 1], // Teams -> Sprints
     [0, 2], // Teams -> Dependencies
     [1, 3], // Sprints -> Work Items
     [2, 3], // Dependencies -> Work Items
     [1, 4], // Sprints -> PIs
-    [4, 6], // PIs -> Objectives (solid)
+    [4, 6], // PIs -> Objectives
     [3, 6], // Work Items -> Objectives
     [3, 5], // Work Items -> Projects
     [0, 7],
@@ -568,12 +568,10 @@ export default function LoginPage() {
   const [exchangeError, setExchangeError] = useState<string | null>(null)
   const exchangeStartedRef = useRef(false)
 
-  // Tab selection: only relevant when both OIDC and local are enabled.
   const [tabOverride, setTabOverride] = useState<'oidc' | 'local' | null>(null)
   const activeTab = tabOverride ?? (hasOidcProviders ? 'oidc' : 'local')
   const showTabs = hasOidcProviders && localEnabled
 
-  // Already authenticated — bail back to the app.
   useEffect(() => {
     if (isAuthActive()) {
       router.replace('/')
@@ -597,7 +595,7 @@ export default function LoginPage() {
     }
   }, [signoutProviderName, providers, router])
 
-  // Waits for the providers to load, since the provider is matched by name.
+  // Completes the callback once the providers load, since the provider is matched by name.
   useEffect(() => {
     if (!oidcCallback || !callbackProvider) return
     if (exchangeStartedRef.current) return

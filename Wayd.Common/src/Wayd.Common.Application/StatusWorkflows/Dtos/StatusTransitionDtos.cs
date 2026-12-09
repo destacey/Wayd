@@ -9,17 +9,19 @@ namespace Wayd.Common.Application.StatusWorkflows.Dtos;
 /// The status a transition moved out of, as it was called at the time.
 /// </summary>
 /// <remarks>
-/// Carries no alias, because the transition does not freeze one for the outgoing side. See
-/// <see cref="StatusTransitionDto.FromStatus"/>.
+/// Carries no alias: a transition freezes one only for the status moved into.
 /// </remarks>
 public sealed record FrozenStatusDto
 {
+    /// <summary>Id of the workflow status moved out of.</summary>
     [Required]
     public required Guid Id { get; init; }
 
+    /// <summary>What the status was called when the change was made; a later rename does not alter it.</summary>
     [Required]
     public required string Name { get; init; }
 
+    /// <summary>The status's category when the change was made: Proposed, Active, Done or Removed.</summary>
     [Required]
     public required StatusCategory Category { get; init; }
 
@@ -42,6 +44,7 @@ public sealed record FrozenStatusDto
 /// </remarks>
 public sealed record StatusTransitionDto
 {
+    /// <summary>The status change's id.</summary>
     [Required]
     public required Guid Id { get; init; }
 
@@ -114,6 +117,7 @@ public sealed record StatusTransitionDto
     [Required]
     public required bool ChangedBySystem { get; init; }
 
+    /// <summary>When the change was made. Changes saved together share an instant; order on <c>sequence</c>.</summary>
     [Required]
     public required Instant ChangedOn { get; init; }
 

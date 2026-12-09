@@ -29,7 +29,7 @@ import type { WaydGridColumnMeta } from './types'
 /**
  * The TanStack feature set every Wayd grid is built from.
  *
- * v9 makes features opt-in: only what is registered here is linked into the
+ * TanStack features are opt-in: only what is registered here is linked into the
  * bundle, and only registered features contribute options, state slices, and
  * table/column methods. Adding a capability to the grid means registering its
  * feature here first — otherwise the option silently does nothing.
@@ -43,11 +43,9 @@ import type { WaydGridColumnMeta } from './types'
  *   (WaydGridProps.grouping); with an empty `grouping` state the grouped row
  *   model passes the filtered rows straight through
  *
- * `columnMeta` is a type-only slot: v9 replaces v8's global `ColumnMeta`
- * declaration merging with per-feature-set typing, so `column.meta` is typed
- * as {@link WaydGridColumnMeta} for Wayd grids without leaking those fields
- * onto every TanStack table in the app. The value is phantom — stripped at
- * runtime, only its type is read.
+ * `columnMeta` is a type-only slot: it types `column.meta` as
+ * {@link WaydGridColumnMeta} for Wayd grids without leaking those fields onto
+ * every TanStack table in the app. The value is phantom — only its type is read.
  */
 export const waydGridFeatures = tableFeatures({
   columnFacetingFeature,
@@ -74,9 +72,8 @@ export const waydGridFeatures = tableFeatures({
   // they are grouped and each group is sorted on its own.
   groupedRowModel: createGroupedRowModel(),
   sortedRowModel: createSortedRowModel(),
-  // v9 resolves a string `sortFn` against this registry instead of a global
-  // list of built-ins, so an unregistered name is a compile error rather than
-  // a sort that silently does nothing. Register a built-in before using it.
+  // A string `sortFn` resolves against this registry, so an unregistered name
+  // is a compile error. Register a built-in before using it.
   sortFns: {
     alphanumeric: sortFn_alphanumeric,
     basic: sortFn_basic,
@@ -85,5 +82,5 @@ export const waydGridFeatures = tableFeatures({
   columnMeta: metaHelper<WaydGridColumnMeta>(),
 })
 
-/** The feature set's type — the first generic on every v9 table type. */
+/** The feature set's type — the first generic on every TanStack table type. */
 export type WaydGridFeatures = typeof waydGridFeatures

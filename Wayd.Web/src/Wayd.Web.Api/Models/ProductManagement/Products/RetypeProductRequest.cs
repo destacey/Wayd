@@ -2,6 +2,7 @@
 
 namespace Wayd.Web.Api.Models.ProductManagement.Products;
 
+/// <summary>Changes a product's type. The new type must be active, and must be releasable if the product has versions.</summary>
 public sealed record RetypeProductRequest
 {
     /// <summary>

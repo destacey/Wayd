@@ -18,11 +18,9 @@ public sealed record MapPlanningIntervalSprintsRequest
     public Guid TeamId { get; set; }
 
     /// <summary>
-    /// Dictionary representing the complete desired state where key is iteration ID and value is sprint ID.
-    /// This is a sync/replace operation - any team sprints currently mapped but not included will be unmapped.
-    /// - Non-null value: Maps the sprint to the iteration.
-    /// - Null value: Explicitly unmaps any sprint from that iteration for this team.
-    /// - Omitted iteration: the team's sprint mapped to it, if any, is unmapped like any other sprint not named.
+    /// The team's complete set of mappings, keyed by iteration id with the sprint id as the value. It replaces the
+    /// team's current mappings: a null value, or an iteration left out, leaves that iteration with no sprint for
+    /// the team.
     /// </summary>
     public Dictionary<Guid, Guid?> IterationSprintMappings { get; set; } = [];
 

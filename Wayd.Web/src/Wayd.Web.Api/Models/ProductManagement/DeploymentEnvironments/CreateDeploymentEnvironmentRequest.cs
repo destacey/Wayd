@@ -3,6 +3,7 @@ using Wayd.ProductManagement.Application.DeploymentEnvironments.Commands;
 
 namespace Wayd.Web.Api.Models.ProductManagement.DeploymentEnvironments;
 
+/// <summary>Defines a deployment environment that any product can deploy into, with its category and place in a progressive rollout.</summary>
 public sealed record CreateDeploymentEnvironmentRequest
 {
     /// <summary>

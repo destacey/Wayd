@@ -11,7 +11,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Tests.Sut;
 /// </summary>
 public class SeedAreaTests
 {
-    /// <summary>The cap the atomic imports publish today.</summary>
+    /// <summary>The row cap the atomic imports publish.</summary>
     private const int ImportRowLimit = 10_000;
 
     private sealed record Row(string ProjectKey, int Number);

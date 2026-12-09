@@ -4,9 +4,8 @@ using Wayd.StrategicManagement.Application.StrategicThemes.Dtos;
 namespace Wayd.StrategicManagement.Application.StrategicThemes.Queries;
 
 /// <summary>
-/// Retrieves a list of StrategicThemes based on the provided filter.  Returns all StrategicThemes if no filter is provided.
+/// Lists strategic themes in any of the given states, or every theme when no state is given.
 /// </summary>
-/// <param name="StateFilter"></param>
 public sealed record GetStrategicThemesQuery(StrategicThemeState[]? StateFilter = null) : IQuery<List<StrategicThemeListDto>>;
 
 public sealed class GetStrategicThemesQueryHandler(IStrategicManagementDbContext strategicManagementDbContext) : IQueryHandler<GetStrategicThemesQuery, List<StrategicThemeListDto>>

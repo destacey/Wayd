@@ -3,6 +3,9 @@ using Wayd.Planning.Application.PokerSessions.Commands;
 
 namespace Wayd.Web.Api.Models.Planning.PokerSessions;
 
+/// <summary>
+/// Who can see and join a poker session.
+/// </summary>
 public sealed class SetPokerSessionVisibilityRequest
 {
     /// <summary>

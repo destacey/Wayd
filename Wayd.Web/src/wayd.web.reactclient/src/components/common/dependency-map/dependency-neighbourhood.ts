@@ -474,8 +474,8 @@ const handlesFor = (sourceColumn: number, targetColumn: number) => {
 }
 
 /**
- * Beside whatever they were expanded from, then in the order the links arrived. Keeping each expansion's records near their source is what stops every edge from crossing the
- * column.
+ * Beside whatever they were expanded from, then in the order the links arrived. Keeping each expansion's
+ * records near their source is what stops every edge from crossing the column.
  */
 const orderedRoots = (column: Column) =>
   [...column.roots.values()]

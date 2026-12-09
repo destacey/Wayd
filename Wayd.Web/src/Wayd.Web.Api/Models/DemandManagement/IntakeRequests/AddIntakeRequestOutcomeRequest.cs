@@ -14,13 +14,13 @@ public sealed record AddIntakeRequestOutcomeRequest
     public IntakeRequestOutcomeKind Kind { get; set; }
 
     /// <summary>
-    /// The project, for `NewProject` and `ExistingProjectScope`; leave it out for `WorkItem`. Recording the outcome
-    /// does not change it.
+    /// The project, for <c>NewProject</c> and <c>ExistingProjectScope</c>; leave it out for <c>WorkItem</c>.
+    /// Recording the outcome does not change it.
     /// </summary>
     public Guid? ProjectId { get; set; }
 
     /// <summary>
-    /// The work item, for `WorkItem`; leave it out for the project kinds. Recording the outcome does not change it.
+    /// The work item, for <c>WorkItem</c>; leave it out for the project kinds. Recording the outcome does not change it.
     /// </summary>
     public Guid? WorkItemId { get; set; }
 
@@ -31,7 +31,7 @@ public sealed record AddIntakeRequestOutcomeRequest
     public string? Note { get; set; }
 
     /// <summary>
-    /// For `ExistingProjectScope` only, deliverables of the project that meet the request; the request counts as
+    /// For <c>ExistingProjectScope</c> only, deliverables of the project that meet the request; the request counts as
     /// met once every one is Accepted. The preferred way to say what the project absorbed; without them a note is
     /// required. Leave it out for the other kinds. Mapping them does not change the project.
     /// </summary>

@@ -4,15 +4,23 @@ using Wolverine.Persistence.Durability;
 namespace Wayd.Web.Api.Models.Admin.Messaging;
 
 /// <summary>
-/// Full detail for a single dead-lettered message, including the serialized message body
-/// (System.Text.Json per the Wolverine host configuration, so it renders as JSON).
+/// Full detail for a single dead-lettered message, including its message body serialized as JSON.
 /// </summary>
 public class DeadLetterMessageDetailsResponse : DeadLetterMessageResponse
 {
+    /// <summary>The message body as UTF-8 text, normally JSON; null when the envelope carries no body.</summary>
     public string? Body { get; set; }
+
+    /// <summary>The body's content type, such as <c>application/json</c>.</summary>
     public string? ContentType { get; set; }
+
+    /// <summary>Correlation id shared by the message and the messages and operations that led to it, for tracing.</summary>
     public string? CorrelationId { get; set; }
+
+    /// <summary>URI of the endpoint the message was sent to.</summary>
     public string? Destination { get; set; }
+
+    /// <summary>When the message was scheduled to run, for a scheduled message; null when it was not scheduled.</summary>
     public DateTimeOffset? ExecutionTime { get; set; }
 
     internal static DeadLetterMessageDetailsResponse From(DeadLetterEnvelope envelope, DeadLetterMessageResponse summary)

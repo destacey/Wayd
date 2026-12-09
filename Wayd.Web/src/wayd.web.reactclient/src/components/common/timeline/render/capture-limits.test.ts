@@ -19,7 +19,7 @@ describe('fitScaleToBudget', () => {
   })
 
   test('keeps 2x on a 4K-wide timeline of typical height', () => {
-    // Arrange — the case that regressed: a maximised 4K chart, ~130 rows.
+    // Arrange — a maximised 4K chart, ~130 rows.
     const width = 3840
     const height = 5400
 

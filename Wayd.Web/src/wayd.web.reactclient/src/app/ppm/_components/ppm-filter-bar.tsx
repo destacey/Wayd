@@ -120,12 +120,10 @@ const PpmFilterBar = <TStatus extends string>(
               // shows for that status, so the bar reads as the same vocabulary as the
               // grid. An unlit one drops the color entirely and goes dashed.
               //
-              // The dash, not the color, is what carries selection. Color alone could
-              // not: a not-started status is grey, and measured in the browser its lit
-              // chip differed from an unlit button by a 10/255 background step, with
-              // both drawing the same grey edge. A dash also survives where hue does
-              // not — it stays legible for a colorblind reader, who would otherwise be
-              // left with only that background step to go on.
+              // The dash, not the color, carries selection. Color alone cannot: a
+              // not-started status is grey, so its lit chip differs from an unlit
+              // button by a faint background step, both with the same grey edge. A
+              // dash also stays legible for a colorblind reader.
               //
               // States (roadmaps, strategic themes) have no lifecycle category, so
               // they keep antd's primary rather than borrowing a meaning they do

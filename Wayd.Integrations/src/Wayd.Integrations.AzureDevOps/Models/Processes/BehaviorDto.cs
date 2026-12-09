@@ -21,8 +21,6 @@ internal static class BehaviorDtoExtensions
     /// <summary>
     /// Returns a list of work type levels that are requirement level or higher.
     /// </summary>
-    /// <param name="behaviors"></param>
-    /// <returns></returns>
     public static IList<IExternalWorkTypeLevel> ToIExternalWorkTypeLevels(this List<BehaviorDto> behaviors)
     {
         IList<IExternalWorkTypeLevel> levels = [];

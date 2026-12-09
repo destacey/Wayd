@@ -32,8 +32,7 @@ interface BasisCopy {
 
 /**
  * The form's wording for each basis. The lookup's names are the short labels lists use; asking the
- * question takes more words, and these were settled with the design, so they live here rather than in
- * the API.
+ * question takes more words, so they live here rather than in the API.
  */
 export const BASIS_COPY: Record<NeedByBasis, BasisCopy> = {
   [NeedByBasis.Regulatory]: {

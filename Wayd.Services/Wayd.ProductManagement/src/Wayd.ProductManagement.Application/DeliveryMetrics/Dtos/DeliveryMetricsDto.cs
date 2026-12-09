@@ -21,8 +21,10 @@ public sealed record DeliveryMetricsDto
     /// <summary>The end of the window these measures cover, inclusive.</summary>
     public required Instant To { get; init; }
 
+    /// <summary>How often production deployments completed in the window (DORA deployment frequency).</summary>
     public required DeploymentFrequencyDto DeploymentFrequency { get; init; }
 
+    /// <summary>The share of the window's production deployments that failed or were rolled back (DORA change failure rate).</summary>
     public required ChangeFailureRateDto ChangeFailureRate { get; init; }
 
     /// <summary>

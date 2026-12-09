@@ -89,7 +89,7 @@ A Team of Teams shares the same core properties as a Team (name, code, dates) bu
 - It can also be a member of a parent Team of Teams
 - It provides rollup visibility across its descendant teams
 
-**Team of Teams** have a simplified detail page focused on hierarchy, members and risk management. They do not have backlogs or sprints — those belong to the leaf-level delivery teams — but their [Dependencies](#dependencies) section, [Work Distribution](#work-distribution-report) report and [Dependency Analysis](#dependency-analysis-report) report roll up every team beneath them. They have their own [operating model](#team-of-teams-operating-model), holding the time zone for their own rollups.
+A **Team of Teams** has no backlog or sprints — those belong to the leaf-level delivery teams — but their [Dependencies](#dependencies) section, [Work Distribution](#work-distribution-report) report and [Dependency Analysis](#dependency-analysis-report) report roll up every team beneath them. They have their own [operating model](#team-of-teams-operating-model), holding the time zone for their own rollups.
 
 ### Operating Model
 
@@ -219,7 +219,7 @@ A person's allocation and time away are shares of their own working day, and a [
 - **2 hours** of time away is half of their day, and takes 0.25 of a person-day from a team they are on in full
 - Their 100% is all of *their* time, so the 100% limit still stops anyone from allocating time they do not have
 
-Everyone without a working day of their own is counted exactly as before. Changing a person's working day changes every figure that counts their time, past sprints included, since capacity is worked out when it is read and never stored. The same goes for changing the system's length: a person with their own working day is then a different share of it.
+Changing a person's working day changes every figure that counts their time, past sprints included, since capacity is worked out when it is read and never stored. The same goes for changing the system's length: a person with their own working day is then a different share of it.
 
 The working day is set from the **Working day** line on the employee page's [Capacity](#capacity-1) tab, and needs `Permissions.Employees.Update`. Clearing it gives the person the system's again. Each change is recorded in the person's [activity log](../activity-log.mdx).
 
@@ -259,7 +259,7 @@ Toggle it from the button at the right of the identity bar; below tablet width i
 ### Overview
 
 The **Overview** section summarises the team at a glance:
-- Metric tiles for **Members**, **Backlog**, **Dependencies**, and **Open Risks**, each linking to the section it counts. Backlog, Dependencies and Open Risks are left out when they would read zero
+- Metric tiles for **Members**, **Capacity** (with **Team Capacity Management** turned on; see [Allocations](#allocations)), **Backlog**, **Dependencies**, and **Open Risks**, each linking to the section it counts. All but Members are left out when they would read zero
 - **Current Sprint** — For Scrum teams, shows the current sprint with timeline progress, completion rate, velocity, in progress count, and average cycle time
 - **Sprint Metrics** — For teams that have used Scrum, the team's average velocity, predictability and say/do over its most recent completed standard sprints, each with its range. Select a card to open the [Sprint Metrics report](#sprint-metrics-report)
 - **Velocity** — For a Kanban team with a [cadence](#operating-model), its average velocity over its most recent cadence periods, with its range. Select the card to open the [Velocity report](#velocity-report)
@@ -269,7 +269,7 @@ A Team of Teams' Overview has tiles for **Teams** (its child teams whose members
 
 ### Scorecard
 
-With the `kpis` feature flag on, the **Scorecard** section shows the team's KPIs — what it is aiming for, where it started, and its measurements since — grouped by category. Members of the team, and of any team of teams above it, add KPIs and record their measurements. See [Scorecards and KPIs](./scorecards.mdx).
+With **KPIs and Scorecards** turned on under **Settings → System → Feature Flags**, the **Scorecard** section shows the team's KPIs — what it is aiming for, where it started, and its measurements since — grouped by category. Members of the team, and of any team of teams above it, add KPIs and record their measurements. See [Scorecards and KPIs](./scorecards.mdx).
 
 ### Members
 
@@ -374,8 +374,6 @@ Dependencies are color-coded by health:
 
 An item's planned dates are those of its sprint while the sprint has not ended; an item in no sprint, or in a sprint that has ended, has none. See [Work Item Dependencies](../work-management/work-items.mdx#work-item-dependencies) for the full rules.
 
-See [Work Item Dependencies](../work-management/work-items.mdx#work-item-dependencies) for details on how dependency health is calculated.
-
 ### Products
 
 The **Products** section lists the products the team is linked to, with where each sits in the catalog (**Within**). A Team of Teams has the same section, for the products linked to the team of teams itself — it does not repeat the products of the teams beneath it.
@@ -408,11 +406,11 @@ Each membership displays:
 - State (Past, Active, Future)
 - Start and End dates
 
-With `Permissions.Teams.ManageTeamMemberships`, a membership's dates are changed with **Edit Team Membership** in its row menu, and it is removed with **Delete Team Membership**. Only the record's own parent memberships have these; a child team's membership is changed from that team's page.
+With `Permissions.Teams.ManageTeamMemberships` and `Permissions.Teams.Update`, a membership's dates are changed with **Edit Team Membership** in its row menu, and it is removed with **Delete Team Membership**. Only the record's own parent memberships have these; a child team's membership is changed from that team's page.
 
 ### Activity
 
-The **Activity** section shows the team's recorded history: what changed, who changed it, and when. Teams of Teams carry the same section. Besides the team's details and activation, it records members joining, leaving or changing roles, the team joining, leaving or re-dating its membership in a team of teams, and operating models being set, corrected or removed. A team of teams also lists the membership changes of the teams under it. Member, membership and operating model changes are recorded from the release that began tracking them, so changes made before it do not appear. A Team of Teams that existed before it had an operating model starts its operating model history with a system entry recording the UTC model it was given then. Likewise, each operating model that existed before working days were tracked has a system entry recording the Monday-to-Friday week it was given, with no working days before it. See [Activity Log](../activity-log.mdx).
+The **Activity** section shows the team's recorded history: what changed, who changed it, and when. Teams of Teams carry the same section. Besides the team's details and activation, it records members joining, leaving or changing roles, the team joining, leaving or re-dating its membership in a team of teams, and operating models being set, corrected or removed. A team of teams also lists the membership changes of the teams under it. Changes made before Wayd recorded them do not appear; where a value was filled in for older records, such as the UTC operating model given to an existing Team of Teams or the Monday-to-Friday week given to an existing operating model, a system entry records it. See [Activity Log](../activity-log.mdx).
 
 ### Operating Model History (Report)
 
@@ -560,7 +558,7 @@ Removing a member does not change their [allocation](#allocations) on its own. W
 To add a team to a Team of Teams:
 1. Navigate to the team's detail page
 2. Go to the **Team Memberships** section
-3. From the **Actions menu**, click **Team Management > Add Team Membership** (needs `Permissions.Teams.ManageTeamMemberships`)
+3. From the **Actions menu**, click **Team Management > Add Team Membership** (needs `Permissions.Teams.ManageTeamMemberships` and `Permissions.Teams.Update`)
 4. Select the **Parent Team**
 5. Set the **Start** date (required) and **End** date (optional for ongoing membership), and click **Create**
 
@@ -675,8 +673,6 @@ Every employee is either **managed** by a people sync or **owned** by Wayd:
 - **Owned** — Created in Wayd, through the API, the MCP server or the [employee import](./bulk-import.mdx#employees-import), for someone the people system does not hold, such as an outside advisor. A people sync never changes or deactivates an owned employee. Each one has an **access end date**, the last day it keeps access: once that day has passed in the system time zone, Wayd deactivates the employee, and any user linked to it, within the hour. An owned employee can be edited, and editing one requires an access end date. Moving an access end date that has passed to today or later gives access back: the employee is reactivated at once, and its linked user within the hour.
 
 If the people system later sends someone who matches an owned employee on the key its connection matches on (**Match Employees By**: employee number or email), the sync takes that employee over: it becomes managed, keeps its history, and its access end date is cleared, since the people system now decides when access ends. A match on the other key alone is never enough; the sync skips the record and reports it on the run, so the employee can be given the matching key first.
-
-Employees that existed before ownership was introduced were treated as managed by the people connection active at the time, and as owned where none was active.
 
 ### Releasing and activating employees
 

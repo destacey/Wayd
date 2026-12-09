@@ -4,12 +4,12 @@ import type { RowData } from '@tanstack/react-table'
 /**
  * Sticky-rendering facts for a pinned column's cells, derived from TanStack's
  * columnPinning state. TanStack owns the state model (and reorders pinned
- * columns to the table edges in getVisibleLeafColumns / getVisibleCells /
- * getHeaderGroups); the grid renders the stick itself: `position: sticky`
+ * columns to the table edges in getVisibleCells / getHeaderGroups); the grid
+ * renders the stick itself: `position: sticky`
  * with these offsets on the pinned `th`s and `td`s in BOTH tables.
  */
 export interface PinnedColumnOffsets {
-  /** CSS side. TanStack v9 speaks logical 'start'/'end'; the grid is LTR-only
+  /** CSS side. TanStack speaks logical 'start'/'end'; the grid is LTR-only
    *  and renders physical insets, so the boundary is mapped here once. */
   side: 'left' | 'right'
   /** Sticky inset in px — `left` for left-pinned, `right` for right-pinned:

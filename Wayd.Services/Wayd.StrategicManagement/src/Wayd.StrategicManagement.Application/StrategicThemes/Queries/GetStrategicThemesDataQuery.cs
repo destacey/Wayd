@@ -3,7 +3,7 @@
 namespace Wayd.StrategicManagement.Application.StrategicThemes.Queries;
 
 /// <summary>
-/// Retrieves a list of StrategicThemes based on IStrategicThemeData.
+/// Every strategic theme, untracked, as <see cref="IStrategicThemeData"/>.
 /// </summary>
 public sealed record GetStrategicThemesDataQuery() : IQuery<List<IStrategicThemeData>>;
 

@@ -298,7 +298,7 @@ export async function getFreshAuthToken(): Promise<string | null> {
       try {
         await refresh
       } catch {
-        // Deliberate — see above.
+        // The request's own 401 handling decides whether the session is over.
       }
     }
   }

@@ -71,7 +71,7 @@ public class FakeWorkDbContext : IWorkDbContext, IDisposable
     public DbSet<User> WaydUsers => _waydUsers.AsDbSet();
     public DbSet<ScoringModel> ScoringModels => _scoringModels.AsDbSet();
 
-    // ChangeTracker - we can't create a real one, so we return null and the handler uses defensive coding (_workDbContext.ChangeTracker?.Clear())
+    // No real tracker can be built without a provider, so this is null; handlers null-check it (ChangeTracker?.Clear()).
     public ChangeTracker ChangeTracker => null!;
 
     public DatabaseFacade Database => throw new NotImplementedException("Database operations are not supported in FakeWorkDbContext. Use integration tests with a real DbContext for database-specific functionality.");

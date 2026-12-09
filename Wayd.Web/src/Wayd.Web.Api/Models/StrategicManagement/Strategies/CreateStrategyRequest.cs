@@ -3,10 +3,11 @@ using Wayd.StrategicManagement.Domain.Enums;
 
 namespace Wayd.Web.Api.Models.StrategicManagement.Strategies;
 
+/// <summary>Creates a strategy for the organization with the given status and optional dates.</summary>
 public sealed record CreateStrategyRequest
 {
     /// <summary>
-    /// The concise statement describing the strategy and its purpose or focus area.
+    /// The strategy's name, stating its purpose or focus area.
     /// </summary>
     public string Name { get; set; } = default!;
 
@@ -21,12 +22,12 @@ public sealed record CreateStrategyRequest
     public int StatusId { get; set; }
 
     /// <summary>
-    /// The start date of when the strategy became active.
+    /// The day the strategy became active. Without it, <c>end</c> is ignored.
     /// </summary>
     public LocalDate? Start { get; set; }
 
     /// <summary>
-    /// The end date of when the strategy became archived.
+    /// The day the strategy was archived.
     /// </summary>
     public LocalDate? End { get; set; }
 

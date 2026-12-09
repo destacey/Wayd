@@ -196,9 +196,8 @@ public sealed class ProjectsArea() : PpmSeedArea(
             Links = SeedLinks.For(SeedLinkKind.Project, p.Key),
         }).ToList();
 
-        // One row is one project, which is also the unit the import applies by, so the grouping only keeps
-        // a project's own row in one file. A dense recipe does not reach the cap today; batching here means
-        // a denser one never silently does.
+        // Batched so a recipe dense enough to pass the row cap still loads; one row is one project, the unit
+        // the import applies by.
         var batches = Batch(context, rows, r => r.Key);
         context.Log($"Importing {projects.Count} projects in {batches.Count} batch(es)...");
 
@@ -215,9 +214,8 @@ public sealed class ProjectsArea() : PpmSeedArea(
 }
 
 /// <summary>
-/// Loads the work breakdown. Projects are still named by key here — that is a natural key the import
-/// keeps — so the references that had to change are a task's parent, which now names the parent row, and the
-/// deliverables it serves, which are ids. Runs after the deliverables for those ids.
+/// Loads the work breakdown. A task names its project by key, its parent by the parent row's ImportId, and
+/// the deliverables it serves by id, so it runs after the deliverables.
 /// </summary>
 public sealed class ProjectTasksArea() : PpmSeedArea(
     PpmArea.ProjectTasks, PpmArea.Projects, PpmArea.ProjectDeliverables, OrganizationArea.Employees)
@@ -252,9 +250,9 @@ public sealed class ProjectTasksArea() : PpmSeedArea(
                 : Join(context.Ids(PpmArea.ProjectDeliverables, Split(t.Deliverables).Select(n => $"{t.ProjectKey}|{n}")).Select(id => id.ToString())),
         });
 
-        // Batched by project, because a dense breakdown across a few hundred projects runs past the row cap
-        // even now that the import applies project by project. The boundary is the import's own group, so a
-        // file never asks it to split a project. Each batch is its own run, naming the file a failure is in.
+        // Batched by project, because a dense breakdown across a few hundred projects runs past the row cap.
+        // The boundary is the import's own group, so a file never asks it to split a project. Each batch is its
+        // own run, naming the file a failure is in.
         var batches = Batch(context, rows, r => r.ProjectKey);
         context.Log($"Importing {tasks.Count} project tasks in {batches.Count} batch(es)...");
 
@@ -427,8 +425,7 @@ public sealed class PpmFinalizeArea() : PpmSeedArea(
     }
 
     /// <summary>
-    /// The program or portfolio the row closes. One Id column read per Type replaced a name plus the
-    /// portfolio name that used to be needed to disambiguate a program.
+    /// The id of the program or portfolio the row closes, looked up by name in the area its Type names.
     /// </summary>
     private static Guid TargetId(SeedContext context, PpmFinalizationModel row) =>
         string.Equals(row.Type, "Program", StringComparison.OrdinalIgnoreCase)

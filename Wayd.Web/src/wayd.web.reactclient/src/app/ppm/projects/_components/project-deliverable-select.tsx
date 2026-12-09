@@ -14,8 +14,9 @@ export interface ProjectDeliverableSelectProps {
 
 /**
  * Picks the deliverables of one project a task serves, for use as a form
- * field, in the deliverables' own order. Descoped deliverables are offered only while already chosen, so a
- * task can be unlinked from one but not newly linked to it.
+ * field, in the deliverables' own order. Descoped deliverables are offered
+ * only while already chosen, so a task can be unlinked from one but not newly
+ * linked to it.
  */
 const ProjectDeliverableSelect = ({
   projectId,

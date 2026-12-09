@@ -3,6 +3,7 @@ using Wayd.Planning.Application.Models;
 
 namespace Wayd.Planning.Application.PlanningIntervals.Dtos;
 
+/// <summary>A planning interval objective in a list of objectives, with its current health check.</summary>
 public sealed record PlanningIntervalObjectiveListDto
 {
     /// <summary>The objective's unique identifier.</summary>
@@ -22,10 +23,13 @@ public sealed record PlanningIntervalObjectiveListDto
     /// <summary>The objective's current health check; null when it has none that has not expired.</summary>
     public PlanningHealthCheckDto? HealthCheck { get; set; }
 
+    /// <summary>The planning interval the objective belongs to.</summary>
     public required NavigationDto PlanningInterval { get; set; }
 
+    /// <summary>The team or team of teams that owns the objective.</summary>
     public required PlanningTeamNavigationDto Team { get; set; }
 
+    /// <summary>How far along the objective is, as a percentage from 0 to 100, set by whoever updates it.</summary>
     public double Progress { get; set; }
 
     /// <summary>The objective's type.</summary>

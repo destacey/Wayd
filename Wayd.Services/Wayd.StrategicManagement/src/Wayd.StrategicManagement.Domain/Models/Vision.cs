@@ -6,8 +6,8 @@ using NodaTime;
 namespace Wayd.StrategicManagement.Domain.Models;
 
 /// <summary>
-/// Represents the overarching purpose and direction of the organization.
-/// Operates independently of the Strategy entity, allowing flexibility for different organizational use cases.
+/// The overarching purpose and direction of the organization.
+/// Independent of <see cref="Strategy"/>: an organization can keep either without the other.
 /// </summary>
 public sealed class Vision : BaseAuditableEntity, IHasIdAndKey
 {
@@ -20,7 +20,7 @@ public sealed class Vision : BaseAuditableEntity, IHasIdAndKey
     }
 
     /// <summary>
-    /// The unique key of the vision.  This is an alternate key to the Id.
+    /// The unique auto-generated key of the vision, an alternate key to the Id.
     /// </summary>
     public int Key { get; private init; }
 
@@ -39,15 +39,13 @@ public sealed class Vision : BaseAuditableEntity, IHasIdAndKey
     public VisionState State { get; private set; }
 
     /// <summary>
-    /// The start and end dates of when the vision was active.
+    /// When the vision was active: null until activated, open-ended until archived.
     /// </summary>
     public FlexibleInstantRange? Dates { get; private set; }
 
     /// <summary>
-    /// Updates the Vision.
+    /// Replaces the vision's description; fails once the vision is archived.
     /// </summary>
-    /// <param name="description"></param>
-    /// <returns></returns>
     public Result Update(string description)
     {
         if (State == VisionState.Archived)
@@ -102,10 +100,8 @@ public sealed class Vision : BaseAuditableEntity, IHasIdAndKey
     }
 
     /// <summary>
-    /// Creates a new Vision.
+    /// Creates a vision in the Proposed state.
     /// </summary>
-    /// <param name="description"></param>
-    /// <returns></returns>
     public static Vision Create(string description)
     {
         return new Vision(description);

@@ -10,8 +10,10 @@ namespace Wayd.AppIntegration.Application.Connectors.Dtos;
 /// </remarks>
 public sealed record ConnectorCapabilityDto
 {
+    /// <summary>The capability's numeric code.</summary>
     public int Id { get; init; }
 
+    /// <summary>The capability's display name.</summary>
     public required string Name { get; init; }
 
     /// <summary>The display category grouping this capability (e.g. "Work Management"); "Other" when the capability has no category.</summary>

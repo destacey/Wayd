@@ -8,7 +8,7 @@ import {
 
 /**
  * A measurer with deliberately non-uniform glyph widths, so the tests exercise
- * the behaviour a fixed characters-x-ratio estimate got wrong: real fonts make
+ * what a fixed characters-x-ratio estimate gets wrong: real fonts make
  * "W" roughly four times the width of "i".
  */
 const variableWidth: TextMeasurer = {

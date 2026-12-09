@@ -35,9 +35,6 @@ public class ConnectionTests
             null,
             Actor, _dateTimeProvider.Now);
 
-        // Enable sync first (assuming we have active integration objects - for this test we'll skip validation)
-        // We can't actually enable it due to validation, but we can test the deactivation logic
-
         // Act
         var result = connection.Deactivate(ConnectionActivatableArgs.Create(Actor, _dateTimeProvider.Now));
 

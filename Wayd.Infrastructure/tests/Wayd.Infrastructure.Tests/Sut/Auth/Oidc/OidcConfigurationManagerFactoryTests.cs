@@ -57,8 +57,7 @@ public class OidcConfigurationManagerFactoryTests
     public void Get_WithPathCaseChange_ReturnsDifferentInstance()
     {
         // Path segments are case-sensitive per RFC 3986. Treating them as
-        // equivalent could route a token to the wrong tenant's OIDC config in
-        // edge cases (rare in practice for Entra, but the rule is the rule).
+        // equivalent could route a token to the wrong tenant's OIDC config.
         var factory = new OidcConfigurationManagerFactory(new HttpClient());
 
         var lower = factory.Get("https://example.com/tenants/abc");
@@ -86,17 +85,13 @@ public class OidcConfigurationManagerFactoryTests
     [InlineData("/relative/path")]
     public void Get_WithInvalidAuthority_Throws(string authority)
     {
-        // The retriever has RequireHttps=true and would fail at JWKS-fetch time,
-        // but failing at registration time with the authority value in scope
-        // is a better error experience. Note: "ftp://example.com" parses as an
-        // absolute URI so the failure here surfaces only at fetch time — we
-        // accept that and check that the constructor itself doesn't throw on it.
+        // A value that is not an absolute URI fails at registration, with the authority in scope,
+        // rather than at JWKS-fetch time. "ftp://example.com" is absolute, so the factory accepts it
+        // and the retriever's RequireHttps refuses it at fetch time.
         var factory = new OidcConfigurationManagerFactory(new HttpClient());
 
         if (Uri.TryCreate(authority, UriKind.Absolute, out _))
         {
-            // Valid absolute URI but non-HTTPS — factory accepts, retriever
-            // refuses at fetch time. Not the factory's responsibility.
             var act = () => factory.Get(authority);
             act.Should().NotThrow();
         }

@@ -9,13 +9,10 @@ namespace Wayd.Web.Api.Tests.Sut.Models.ProductManagement.ReleasePackages;
 /// </summary>
 /// <remarks>
 /// The version link is the field the release double-count rule reads: a manifest line naming a version
-/// record is what makes that version "already shipping inside a package". This was named
-/// <c>ReleaseId</c> after Release and Version were split, so a caller sending <c>versionId</c> bound
-/// nothing and every line recorded a null version record — the rule then never fired, and the release
-/// contents editor could not tell a covered version from an uncovered one.
-///
-/// Nothing failed loudly: the model bound, validation passed, the package saved. Only the link was
-/// missing. These tests pin the mapping so a rename cannot silently drop it again.
+/// record is what makes that version "already shipping inside a package". If <c>versionId</c> binds to
+/// nothing, every line records a null version record, the rule never fires, and the release contents editor
+/// cannot tell a covered version from an uncovered one — while binding, validation and the save all succeed.
+/// These tests pin the mapping so a rename cannot silently drop it.
 /// </remarks>
 public sealed class ManifestEntryRequestTests
 {

@@ -18,10 +18,9 @@ namespace Wayd.Infrastructure.IntegrationTests.Sut.Persistence;
 /// written.
 /// </summary>
 /// <remarks>
-/// The history was mapped with <c>Ignore</c> at first, so <c>ApplyStatus</c> appended to a list EF never
-/// read and every transition was dropped on save. Nothing caught it: the domain tests assert against the
-/// same in-memory list and pass whether or not the row reaches the database. Only a round-trip can tell
-/// the difference, which is what these do.
+/// The domain tests assert against the in-memory list <c>ApplyStatus</c> appends to, and pass whether or not
+/// the row reaches the database — a history mapped with <c>Ignore</c> would drop every transition on save
+/// unnoticed. Only a round-trip tells the difference.
 /// </remarks>
 [Collection(nameof(SqlServerTestCollection))]
 public sealed class StatusHistoryPersistenceTests(SqlServerDbContextFixture fixture)
@@ -182,10 +181,9 @@ public sealed class StatusHistoryPersistenceTests(SqlServerDbContextFixture fixt
     [Fact]
     public async Task StatusWorkflowId_ShouldSurviveAReload()
     {
-        // The workflow a record is on used to be derived from its newest status transition. The history
-        // is not a navigation and DrainStatusTransitions empties the in-memory list on every save, so a
-        // reloaded record reported no workflow at all — which is what made a batched migration
-        // unresumable. Only a round-trip can tell the difference.
+        // The history is not a navigation and DrainStatusTransitions empties the in-memory list on every
+        // save, so the workflow must be stored on the record: derived from the newest transition, a
+        // reloaded record would report none, and a batched migration could not resume.
         // Arrange
         await using var context = _fixture.CreateContext();
         var workflow = await ProductWorkflow(context);
@@ -219,8 +217,7 @@ public sealed class StatusHistoryPersistenceTests(SqlServerDbContextFixture fixt
     {
         // The resumability guarantee, against a real round-trip: a batched migration that is
         // interrupted and re-run must skip records it already moved rather than fail on them. The
-        // in-memory domain test cannot show this — it never saves, so it never drains the transitions
-        // the old code derived the current workflow from.
+        // in-memory domain test cannot show this — it never saves, so it never drains the transitions.
         // Arrange
         await using var context = _fixture.CreateContext();
         var workflow = await ProductWorkflow(context);

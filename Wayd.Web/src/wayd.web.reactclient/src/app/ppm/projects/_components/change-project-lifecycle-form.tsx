@@ -48,7 +48,6 @@ const ChangeProjectLifecycleForm = ({
   const [changeProjectLifecycle] = useChangeProjectLifecycleMutation()
   const [currentStages, setCurrentStages] = useState<ProjectStageListDto[]>([])
 
-  // Load current project stages
   useEffect(() => {
     if (!project?.id) return
     projectsGetProjectStages(project.id)
@@ -56,7 +55,6 @@ const ChangeProjectLifecycleForm = ({
       .catch(() => setCurrentStages([]))
   }, [project?.id])
 
-  // Load active lifecycles (exclude current)
   const { data: lifecycleData, isLoading: lifecyclesLoading } =
     useGetProjectLifecyclesQuery(ProjectLifecycleState.Active)
 
@@ -71,7 +69,6 @@ const ChangeProjectLifecycleForm = ({
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<ChangeProjectLifecycleFormValues>({
       onSubmit: async (values: ChangeProjectLifecycleFormValues) => {
-        // Build stageMapping from the form's mapping fields
         const stageMapping: Record<string, string> = {}
         for (const stage of currentStages) {
           const targetId = values.stageMapping?.[stage.id]
@@ -99,7 +96,6 @@ const ChangeProjectLifecycleForm = ({
       permission: 'Permissions.Projects.Update',
     })
 
-  // Watch for lifecycle selection
   const selectedLifecycleId = Form.useWatch('lifecycleId', form)
 
   const { data: selectedLifecycle } = useGetProjectLifecycleQuery(
@@ -147,7 +143,6 @@ const ChangeProjectLifecycleForm = ({
         ),
       }))
 
-  // Stage mapping table columns
   const mappingColumns = [
     {
       title: 'Current Stage',

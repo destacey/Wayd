@@ -392,8 +392,7 @@ public class ProjectTaskTests
 
         // Assert
         result.IsFailure.Should().BeTrue();
-        // Note: In current implementation, ParentId is set before order validation
-        // This test documents current behavior - ParentId IS changed even when order fails
+        // ParentId is assigned before the order is validated, so a failed call still leaves it changed.
         task.ParentId.Should().Be(newParentId);
     }
 

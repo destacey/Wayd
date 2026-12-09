@@ -4,6 +4,10 @@ using NodaTime;
 
 namespace Wayd.StrategicManagement.Domain.Models;
 
+/// <summary>
+/// The organization's visions taken together, for the rules that span them: at most one is active, and archived
+/// visions' dates never overlap. Activation and archiving go through here rather than through a single vision.
+/// </summary>
 public sealed class VisionAggregate(List<Vision> visions)
 {
     private readonly List<Vision> _visions = visions;
@@ -11,11 +15,9 @@ public sealed class VisionAggregate(List<Vision> visions)
     public IReadOnlyList<Vision> Visions => _visions.AsReadOnly();
 
     /// <summary>
-    /// Activate a proposed vision and set the start date.
+    /// Activates a proposed vision from <paramref name="activationDate"/>. Fails when another vision is active or
+    /// the date falls inside the most recently archived vision's dates.
     /// </summary>
-    /// <param name="id"></param>
-    /// <param name="activationDate"></param>
-    /// <returns></returns>
     public Result Activate(Guid id, Instant activationDate)
     {
         var vision = _visions.SingleOrDefault(v => v.Id == id);
@@ -42,11 +44,9 @@ public sealed class VisionAggregate(List<Vision> visions)
     }
 
     /// <summary>
-    /// Archive an active vision and set the end date.
+    /// Archives an active vision on <paramref name="archiveDate"/>. Fails when its dates would overlap an archived
+    /// vision's.
     /// </summary>
-    /// <param name="id"></param>
-    /// <param name="archiveDate"></param>
-    /// <returns></returns>
     public Result Archive(Guid id, Instant archiveDate)
     {
         var vision = _visions.SingleOrDefault(v => v.Id == id);

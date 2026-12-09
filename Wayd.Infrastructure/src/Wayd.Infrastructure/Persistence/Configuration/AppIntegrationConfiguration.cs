@@ -50,12 +50,6 @@ public class ConnectionConfig : IEntityTypeConfiguration<Connection>
         // workspace take over and a sync refreshing the holder's projects) the later would silently undo the earlier.
         builder.Property<byte[]>("RowVersion").IsRowVersion();
 
-        //// SystemId is only for ISyncableConnection types (kept nullable for backwards compatibility)
-        //builder.Property<string>("SystemId")
-        //    .HasColumnType("varchar")
-        //    .HasMaxLength(64)
-        //    .IsRequired(false);
-
         // Soft Delete
         builder.Property(c => c.Deleted);
         builder.Property(c => c.DeletedBy);

@@ -230,7 +230,7 @@ public sealed partial class ListFieldMap<TEntity>
 
     /// <summary>
     /// The values <paramref name="field"/> holds across <paramref name="source"/>, whose labels contain
-    /// <paramref name="search"/> when one is given: at most <paramref name="limit"/> of them, in label order, and
+    /// <paramref name="search"/> when one is given: at most <paramref name="limit"/> of them, by rank then label, and
     /// whether there are more. Check the field with <see cref="OptionsError"/> first.
     /// </summary>
     public Task<ListFilterOptionsDto> ReadOptions(

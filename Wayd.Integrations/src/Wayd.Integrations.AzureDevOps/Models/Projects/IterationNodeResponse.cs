@@ -21,9 +21,6 @@ internal sealed record IterationNodeResponse
 
     [JsonPropertyName("children")]
     public List<IterationNodeResponse>? Children { get; set; }
-
-    //[JsonIgnore]
-    //public string WorkItemPath => Path[1..].Replace("\\Iteration", "");
 }
 
 internal sealed record IterationAttributes

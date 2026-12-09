@@ -9,10 +9,8 @@ namespace Wayd.Infrastructure.SignalR;
 /// counts once.
 /// </summary>
 /// <remarks>
-/// Presence was written twice — once for planning poker, once for story maps — and the two copies
-/// had to be edited in lockstep for every change to the participant shape. What actually differed
-/// between them was authorization and a little ordering, so those are the extension points:
-/// derived hubs decide who may join and what a group key means, and inherit the bookkeeping.
+/// Derived hubs (planning poker, story maps) decide who may join and what a group key means, and
+/// inherit the bookkeeping, so the participant shape is defined once.
 /// <para>
 /// Presence is in-memory and per-instance. It is a live view of who is connected here, not a
 /// record — a scaled-out deployment needs a backplane for it to be complete.

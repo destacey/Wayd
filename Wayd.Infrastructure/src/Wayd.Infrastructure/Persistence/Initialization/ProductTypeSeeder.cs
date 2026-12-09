@@ -54,7 +54,7 @@ public class ProductTypeSeeder : ICustomSeeder
         // IsReleasable is the flag that stops a unified tree degrading into area paths. A release cut
         // against an abstract grouping is nonsense the model should refuse; an embedded node — a
         // connector compiled into the API — has no version of its own and ships inside its host's
-        // release. Phase two adds the remaining capability flags around these.
+        // release.
         (string Name, string Description, bool IsReleasable)[] types =
         [
             ("Product Line", "A logical grouping of products. Not released in its own right.", false),

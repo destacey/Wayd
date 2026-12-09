@@ -129,7 +129,7 @@ public class PpmGeneratorTests
     [Fact]
     public void Generate_AddingDeliverablesLeavesTheRestOfTheDatasetUnchanged()
     {
-        // Arrange — deliverables draw from their own stream, so a seed still produces the projects it always did
+        // Arrange — deliverables draw from their own stream, so adding them leaves a seed's projects unchanged
         var without = Generate(new PpmOptions { DeliverablesPerProject = 0 });
 
         // Act
@@ -181,8 +181,8 @@ public class PpmGeneratorTests
     [Fact]
     public void Generate_LinkingTasksLeavesTheTasksAndDeliverablesUnchanged()
     {
-        // Arrange — links draw from their own stream, so the tasks and deliverables a seed produces are the
-        // ones it produced before tasks served deliverables
+        // Arrange — links draw from their own stream, so linking tasks to deliverables leaves the tasks and
+        // deliverables a seed produces unchanged
         var without = Generate(new PpmOptions { DeliverablesPerProject = 0 });
 
         // Act

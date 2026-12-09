@@ -37,8 +37,6 @@ const sprint: SprintDetailsDto = {
   sprintTypeSource: SprintTypeSource.Default,
 }
 
-// Instants arrive from the API as ISO strings despite the generated type.
-
 describe('SprintFacts', () => {
   it('renders the boundaries as the calendar dates they are', () => {
     // Arrange / Act — a calendar date has no zone, so no browser zone may

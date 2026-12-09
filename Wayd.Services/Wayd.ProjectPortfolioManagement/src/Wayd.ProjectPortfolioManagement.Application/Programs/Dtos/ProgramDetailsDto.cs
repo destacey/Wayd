@@ -5,8 +5,10 @@ using Wayd.ProjectPortfolioManagement.Domain.Models;
 
 namespace Wayd.ProjectPortfolioManagement.Application.Programs.Dtos;
 
+/// <summary>A program in full, as returned when reading a single program.</summary>
 public sealed record ProgramDetailsDto : IMapFrom<Program>
 {
+    /// <summary>The program's id.</summary>
     public Guid Id { get; set; }
 
     /// <summary>

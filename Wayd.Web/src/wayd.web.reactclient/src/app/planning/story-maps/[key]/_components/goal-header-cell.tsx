@@ -77,7 +77,7 @@ const GoalHeaderCell: FC<GoalHeaderCellProps> = ({
 
   // A goal is a container, not something a persona is tagged on directly — nothing in the UI sets a
   // goal's own personaIds. So it stays lit whenever anything beneath it is relevant to the filter;
-  // muting on its own (always empty) tags greyed out every goal on the board.
+  // muting on its own (always empty) tags would grey out every goal on the board.
   const muted =
     selectedPersonaId !== null &&
     !goal.personaIds.includes(selectedPersonaId) &&

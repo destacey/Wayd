@@ -51,9 +51,8 @@ export type WaydColumnType = 'yesNo' | 'dateOnly' | 'dateTime'
  *
  * Wired into TanStack via the `columnMeta` slot on the grid's feature set
  * (grid-features.ts), so `column.meta.unavailable`, `.columnType`, `.filterType`,
- * etc. are strongly typed at every call site with no casts. v9 scopes this to
- * the feature set rather than augmenting a global interface, so these fields
- * no longer leak onto unrelated TanStack tables.
+ * etc. are strongly typed at every call site with no casts, and the fields stay
+ * off unrelated TanStack tables.
  */
 export interface WaydGridColumnMeta {
   /**
@@ -87,9 +86,9 @@ export interface WaydGridColumnMeta {
   hiddenByDefault?: boolean
   /**
    * Filter type driving the per-column filter popup. Accepts the descriptor
-   * filter types (`text` | `number` | `date` | `dateTime` | `set`) directly.
-   * Legacy aliases are also accepted for parity with the old inline filter row:
-   * `select` → `set`, `numericRange` → `number`. Omit to default to `text`.
+   * filter types (`text` | `number` | `date` | `dateTime` | `set`) directly,
+   * plus the aliases `select` → `set` and `numericRange` → `number`. Omit to
+   * default to `text`.
    */
   filterType?: FilterType | 'select' | 'numericRange'
   /**
@@ -99,7 +98,7 @@ export interface WaydGridColumnMeta {
    * 'left' to opt a numeric column out, or 'right' to force it on.
    */
   align?: 'left' | 'right'
-  /** Options for the 'set' (aka legacy 'select') filter type. */
+  /** Options for the `set` (or `select`) filter type. */
   filterOptions?: FilterOption[]
   /**
    * Loads the set filter's values instead of listing them up front: the panel
@@ -115,7 +114,7 @@ export interface WaydGridColumnMeta {
    * joined string: a value may itself contain the separator ("Payments, EU").
    * Pass the same function to a multi-value `filterFn`
    * (see `createMultiValueSetFilter`) so matching is per-value too;
-   * {@link createCsvColumn} wires both. Makes declared `filterOptions`
+   * `createCsvColumn` wires both. Makes declared `filterOptions`
    * unnecessary — options are faceted from live data.
    */
   multiValues?: (row: any) => string[]

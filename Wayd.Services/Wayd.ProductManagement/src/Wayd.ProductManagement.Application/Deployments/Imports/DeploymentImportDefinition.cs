@@ -153,7 +153,7 @@ public sealed class DeploymentImportDefinition(
             row.Created(created.Value.Id);
 
             // A rollback still shipped first, so the moment is the row's completion — not the revert, which
-            // a rolled-back deployment's CompletedAt now holds.
+            // the rolled-back deployment's CompletedAt holds.
             if (data.Outcome is ImportDeploymentOutcome.Succeeded or ImportDeploymentOutcome.RolledBack)
             {
                 await ProductionRelease.Record(

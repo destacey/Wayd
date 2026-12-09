@@ -25,8 +25,7 @@ internal sealed record UserResponse
 
     /// <summary>
     /// Projects onto the connector-neutral contract. Returns null when AzDO supplied no identity
-    /// id — without one there is nothing stable to map against, and inventing a key from the
-    /// address would recreate the problem identity mapping exists to solve.
+    /// id: do not invent a key from the address, which changes when the person's email does.
     /// </summary>
     public AzdoUserRef? ToUserRef()
     {

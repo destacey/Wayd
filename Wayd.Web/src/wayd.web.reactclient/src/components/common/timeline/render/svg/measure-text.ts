@@ -1,15 +1,10 @@
-// timeline/render/svg/measure-text.ts
 // Real text measurement for the SVG export.
 //
 // SVG has no `text-overflow: ellipsis`, so the renderer must decide itself
-// where a label stops fitting. A fixed characters-x-ratio estimate cannot do
-// that job: measured against the app's own font, per-string ratios run from
-// 0.24 ("iiii") to 0.93 ("WWWW"), so any single constant is badly wrong for
-// most real labels — it truncates names that would have fit, and overflows the
-// ones built from wide glyphs.
-//
-// Canvas `measureText` matches real DOM layout to within 0.01px (verified in a
-// browser against laid-out spans), so it is used here as the source of truth.
+// where a label stops fitting. Do not use a fixed characters-x-ratio estimate
+// where a canvas exists: per-string ratios in the app's font run from 0.24
+// ("iiii") to 0.93 ("WWWW"), so any constant truncates names that fit and
+// overflows wide ones. Canvas `measureText` matches DOM layout to within 0.01px.
 
 /** Measures label widths for one font, caching results per (size, text). */
 export interface TextMeasurer {
@@ -23,7 +18,7 @@ const FALLBACK_RATIO = 0.55
  * A measurer backed by a 2D canvas using `fontFamily`.
  *
  * Falls back to a ratio estimate when a canvas context cannot be created —
- * the export still produces a file, just with the old approximate truncation.
+ * the export still produces a file, with approximate truncation.
  */
 export function createTextMeasurer(fontFamily: string): TextMeasurer {
   let ctx: CanvasRenderingContext2D | null = null
@@ -105,9 +100,8 @@ export function wrapToWidth(
 
   const fits = (s: string) => measurer.width(s, fontSize) <= maxWidth
 
-  // Greedily lay the text out with no line budget, then apply the budget once.
-  // Keeping the two steps separate is what makes the overflow case simple:
-  // "did this need more lines than it had" is a single length comparison.
+  // Greedily lay the text out with no line budget, then apply the budget once,
+  // so overflow is a single length comparison.
   const all: string[] = []
   let current = ''
   const words = text.trim().split(/\s+/).filter(Boolean)

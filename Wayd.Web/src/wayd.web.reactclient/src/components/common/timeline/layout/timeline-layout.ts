@@ -1,8 +1,7 @@
-// timeline/layout/timeline-layout.ts
 // Timeline variant: lane-packing + collapse-to-lane. Pure function.
 //
 //  - Ungrouped: one packed row containing all items.
-//  - Grouped: groups form a tree (parentId). Each VISIBLE group becomes a row.
+//  - Grouped: groups form a tree (parentId). Each visible group becomes a row.
 //    A group's row contains its own direct items PLUS — when the group is
 //    collapsed — all items of its hidden descendants, packed together onto that
 //    one row's lanes (collapse-to-lane). Expanded groups show descendants as

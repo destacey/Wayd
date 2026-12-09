@@ -80,8 +80,7 @@ public sealed class ConnectorModulesTests
             }
         }
 
-        // Every sync-capable connector needs a descriptor builder; with three sync-capable
-        // connectors today there must be exactly three.
+        // Every sync-capable connector registers exactly one descriptor builder.
         var syncCapableCount = ConnectorModuleExtensions.DiscoverModules()
             .Count(m => m.Capabilities.Contains(ConnectorCapability.WorkItems)
                         || m.Capabilities.Contains(ConnectorCapability.People));

@@ -91,8 +91,8 @@ describe('EnvironmentRolloutCard', () => {
 
   it('names the product, not the package, for a component that shipped inside one', () => {
     // Arrange — a package is how the version arrived, not a second thing running alongside the
-    // products it carries. Listing the package as its own row left every bundle ever deployed
-    // reported as live, because successive bundles never supersede one another by id.
+    // products it carries. Listing the package as its own row would report every bundle ever
+    // deployed as live, because successive bundles never supersede one another by id.
     const packaged = environment({
       running: [
         item({

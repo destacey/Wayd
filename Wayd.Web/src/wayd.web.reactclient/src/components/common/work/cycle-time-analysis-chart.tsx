@@ -28,12 +28,10 @@ export const CycleTimeAnalysisChart: FC<CycleTimeAnalysisChartProps> = ({
   const { antDesignChartsTheme, token } = useTheme()
 
   const chartData = (() => {
-    // Handle empty work items
     if (workItems.length === 0) {
       return []
     }
 
-    // Group work items by story points
     const groupedByStoryPoints = workItems.reduce(
       (acc, item) => {
         const key =
@@ -50,7 +48,6 @@ export const CycleTimeAnalysisChart: FC<CycleTimeAnalysisChartProps> = ({
       {} as Record<string, WorkItemListDto[]>,
     )
 
-    // Calculate average cycle time for each story point group
     const data: ChartDataPoint[] = Object.entries(groupedByStoryPoints).map(
       ([storyPointKey, items]) => {
         const totalCycleTime = items.reduce(
@@ -59,7 +56,7 @@ export const CycleTimeAnalysisChart: FC<CycleTimeAnalysisChartProps> = ({
         )
         const averageCycleTime = totalCycleTime / items.length
 
-        // Determine sort order (numeric story points first, then "No Story Points")
+        // Numeric story points first, then "No Story Points"; "Overall" is added last.
         const isNoStoryPoints = storyPointKey === 'No Story Points'
         const sortOrder = isNoStoryPoints
           ? Number.MAX_SAFE_INTEGER
@@ -67,24 +64,21 @@ export const CycleTimeAnalysisChart: FC<CycleTimeAnalysisChartProps> = ({
 
         return {
           storyPointCategory: storyPointKey,
-          averageCycleTime: Math.round(averageCycleTime * 100) / 100, // Round to 2 decimal places
+          averageCycleTime: Math.round(averageCycleTime * 100) / 100,
           count: items.length,
           sortOrder,
         }
       },
     )
 
-    // Sort by story points (numeric first, then "No Story Points" at the end)
     const sortedData = data.sort((a, b) => a.sortOrder - b.sortOrder)
 
-    // Calculate overall average cycle time
     const totalCycleTime = workItems.reduce(
       (sum, item) => sum + (item.cycleTime || 0),
       0,
     )
     const overallAverage = totalCycleTime / workItems.length
 
-    // Add "Overall" category at the end
     sortedData.push({
       storyPointCategory: 'Overall',
       averageCycleTime: Math.round(overallAverage * 100) / 100,

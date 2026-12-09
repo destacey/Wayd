@@ -21,7 +21,10 @@ public sealed partial class ImportProgramRequest
     /// </summary>
     public string? ImportId { get; set; }
 
+    /// <summary>The program's name. Required; at most 128 characters.</summary>
     public string Name { get; set; } = default!;
+
+    /// <summary>What the program is for. Required; at most 2048 characters.</summary>
     public string Description { get; set; } = default!;
 
     /// <summary>The owning portfolio, by id.</summary>
@@ -31,23 +34,22 @@ public sealed partial class ImportProgramRequest
     [CsvValues(typeof(ProgramStatus))]
     public string Status { get; set; } = nameof(ProgramStatus.Active);
 
-    /// <summary>The timeline the program plans to run over.</summary>
+    /// <summary>The first day the program plans to run.</summary>
     public DateOnly? Start { get; set; }
 
     /// <summary>On or after Start. Start and End are both empty or both set.</summary>
     public DateOnly? End { get; set; }
 
     /// <summary>
-    /// The date the program was proposed. Required on every row. Nothing stores it yet — a program keeps
-    /// no transition dates beyond the audit stamp, which records when the file was uploaded — but the
-    /// column is required now so that no file has to change on the day one is kept.
+    /// The date the program was proposed. Required on every row, though not yet stored: a program keeps no
+    /// transition dates beyond the audit stamp, which records when the file was uploaded.
     /// </summary>
     public DateOnly? CreatedOn { get; set; }
 
     /// <summary>
     /// The date the program became active. Required once the status is Active or Completed, optional on a
-    /// canceled program, and rejected on one that never got that far. There is no closing date here: an
-    /// import cannot complete or cancel a program, so the finalize import carries that one.
+    /// canceled program, and rejected on one that never got that far. An import cannot complete or cancel a
+    /// program, so the closing date belongs to the finalize import.
     /// </summary>
     public DateOnly? ActivatedOn { get; set; }
 

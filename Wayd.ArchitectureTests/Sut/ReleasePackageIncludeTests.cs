@@ -11,9 +11,7 @@ namespace Wayd.ArchitectureTests.Sut;
 /// the collection empty rather than throwing — and <c>MarkReleased</c> refuses an empty manifest, so
 /// every release of a real package is rejected. The in-memory fakes cannot detect this: a faked package
 /// carries its components in the object graph regardless of what the query asked for, so the handler
-/// test passes either way. That is exactly how the missing Include shipped green once already.
-///
-/// This inspects the handler source instead, which is the only place the difference is visible.
+/// test passes either way. This inspects the handler source instead.
 /// </summary>
 public class ReleasePackageIncludeTests
 {
@@ -51,8 +49,8 @@ public class ReleasePackageIncludeTests
     [Fact]
     public void EveryManifestDependentHandler_IsListedHere()
     {
-        // A handler added later that reads the manifest gets no protection unless it is on the list
-        // above, so this fails when the set of domain methods reading _components grows.
+        // A new handler that reads the manifest is protected only once it is added to the list above. This
+        // fails only when no domain method reads _components; it cannot see a new reader on its own.
         // Arrange
         var solutionRoot = AssemblyHelper.GetSolutionRoot();
         var domainFile = Path.Combine(

@@ -4,9 +4,8 @@ using Wayd.StrategicManagement.Domain.Enums;
 namespace Wayd.StrategicManagement.Application.Strategies.Queries;
 
 /// <summary>
-/// Retrieves a list of Strategies based on the provided filter.  Returns all Strategies if no filter is provided.
+/// Lists strategies in the given status, or every strategy when no status is given.
 /// </summary>
-/// <param name="StatusFilter"></param>
 public sealed record GetStrategiesQuery(StrategyStatus? StatusFilter) : IQuery<List<StrategyListDto>>;
 
 public sealed class GetStrategysQueryHandler(IStrategicManagementDbContext strategicManagementDbContext) : IQueryHandler<GetStrategiesQuery, List<StrategyListDto>>

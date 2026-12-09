@@ -9,8 +9,8 @@ namespace Wayd.Common.Application.Persistence;
 /// <remarks>
 /// Separate from <see cref="IWaydDbContext"/> for the same reason as <see cref="INotificationsDbContext"/>: a
 /// module that composes a discussion into one of its own commands reads it alongside its own context, and its test
-/// fake should not owe the whole global interface for two sets. <see cref="Employees"/> is here so authors and
-/// mentions can be named without that interface too.
+/// fake should not owe the whole global interface. <see cref="Employees"/> is here so authors and mentions can be
+/// named without that interface too.
 /// </remarks>
 public interface IDiscussionsDbContext
 {

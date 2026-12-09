@@ -2,6 +2,7 @@ using Wayd.Common.Application.SystemSettings.ProductTags.Commands;
 
 namespace Wayd.Web.Api.Models.Admin.SystemSettings;
 
+/// <summary>The organization-wide product tag settings to save, replacing the current values.</summary>
 public sealed record UpdateProductTagSettingsRequest
 {
     /// <summary>

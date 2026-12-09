@@ -15,7 +15,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
     {
         /// <summary>An active estimation scale, from the estimation scale choices, or null to stop estimating the desk&apos;s requests.The desk is pinned to the scale&apos;s current version.</summary>
         public Guid? EstimationScaleId { get; set; }
-        /// <summary>What happens to the estimates on the desk&apos;s open requests, on whatever version each was given: `Keep` (thedefault) leaves each on its version until it is re-estimated, `Clear` clears every one. Done and Removedrequests keep theirs either way.</summary>
+        /// <summary>What happens to the estimates on the desk&apos;s open requests, on whatever version each was given: `Keep`(the default) leaves each on its version until it is re-estimated, `Clear` clears every one. Done andRemoved requests keep theirs either way.</summary>
         public global::Wayd.Tools.DataGeneration.Cli.Client.Models.ScaleChangeEstimateHandling? OpenEstimates { get; set; }
         /// <summary>
         /// Creates a new instance of the appropriate class based on discriminator value

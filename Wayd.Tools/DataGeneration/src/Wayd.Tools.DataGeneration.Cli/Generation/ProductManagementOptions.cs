@@ -27,9 +27,9 @@ public sealed class ProductManagementOptions
     public double PackagedArtFraction { get; init; } = 0.25;
 
     /// <summary>
-    /// Average components each team owns. At the default the catalog is what it has always been — about one
-    /// deployable per team, some with a library or tool beside it — and draws nothing extra, so a pinned seed
-    /// reproduces. Above it, teams own more services: a real microservice estate runs three to ten per team.
+    /// Average components each team owns. At the default — about one deployable per team, some with a library
+    /// or tool beside it — the catalog draws nothing extra, so a pinned seed reproduces. Above it, teams own more
+    /// services: a real microservice estate runs three to ten per team.
     /// </summary>
     public double ComponentsPerTeam { get; init; } = ProductCatalog.BaselineComponentsPerTeam;
 

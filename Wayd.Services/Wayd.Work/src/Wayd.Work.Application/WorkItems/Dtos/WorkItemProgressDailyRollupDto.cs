@@ -3,8 +3,13 @@ using Wayd.Common.Domain.StatusWorkflows.Enums;
 
 namespace Wayd.Work.Application.WorkItems.Dtos;
 
+/// <summary>
+/// Counts of requirement-level work items by status category as of the end of one day, one entry of a daily progress
+/// series. Removed items are not counted.
+/// </summary>
 public sealed record WorkItemProgressDailyRollupDto : WorkItemProgressRollupDto
 {
+    /// <summary>The calendar day, in the system time zone, the counts are as of the end of.</summary>
     public DateOnly Date { get; set; }
 
     public static WorkItemProgressDailyRollupDto Create(DateOnly date, int proposed, int active, int done)
@@ -64,12 +69,7 @@ public sealed record WorkItemProgressDailyRollupDto : WorkItemProgressRollupDto
                     data[i].Done++;
                     continue;
                 }
-                // TODO: bring this back when we get the date from history
-                //else if (workItem.StatusCategory == StatusCategory.Removed && doneTimestamp <= data[i].Date)
-                //{
-                //    // If the work item is removed before the end date, stop incrementing
-                //    break;
-                //}
+                // TODO: stop counting a removed item from the day it was removed, once history supplies that date.
                 else if (activatedTimestamp.HasValue && activatedTimestamp <= data[i].Date)
                 {
                     data[i].Active++;

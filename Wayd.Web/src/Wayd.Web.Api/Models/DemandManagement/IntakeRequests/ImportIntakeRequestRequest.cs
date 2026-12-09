@@ -79,8 +79,8 @@ public sealed partial class ImportIntakeRequestRequest
     public string? Status { get; set; }
 
     /// <summary>
-    /// When it moved into the status, with its offset. Blank for SubmittedAt; needs SubmittedAt, and a Status the
-    /// request moves to.
+    /// When it moved into the status, with its offset. Blank for <c>SubmittedAt</c>; needs <c>SubmittedAt</c>, and
+    /// a <c>Status</c> the request moves to.
     /// </summary>
     public string? StatusChangedAt { get; set; }
 

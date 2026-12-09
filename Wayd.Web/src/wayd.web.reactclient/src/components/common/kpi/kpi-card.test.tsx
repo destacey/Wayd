@@ -6,8 +6,7 @@ import {
   KpiTrend,
 } from '@/src/services/api/wayd.schemas'
 
-// ─── Mock dayjs ──────────────────────────────────────────────────────────────
-// Allows controlling "now" for checkpoint derivation tests.
+// Pins "now", so a test can place checkpoints in the past or the future.
 
 vi.mock(import('dayjs'), async (importOriginal) => {
   const originalDayjs = (await importOriginal()).default
@@ -20,8 +19,6 @@ vi.mock(import('dayjs'), async (importOriginal) => {
   mockDayjs.mockedNow = '2026-02-15T12:00:00'
   return { default: Object.assign(mockDayjs, originalDayjs) }
 })
-
-// ─── Mock useTheme ───────────────────────────────────────────────────────────
 
 vi.mock('../../contexts/theme', () => ({
   default: () => ({
@@ -46,8 +43,6 @@ vi.mock('../../contexts/theme', () => ({
   }),
 }))
 
-// ─── Test data factories ─────────────────────────────────────────────────────
-
 function makeKpiData(overrides: Partial<KpiCardData> = {}): KpiCardData {
   return {
     id: 'kpi-1',
@@ -71,11 +66,7 @@ function makeCheckpoint(
   }
 }
 
-// ─── Tests ───────────────────────────────────────────────────────────────────
-
 describe('KpiCard', () => {
-  // ─── Basic rendering ─────────────────────────────────────────────────────
-
   it('renders key, name, and target value', () => {
     render(<KpiCard data={makeKpiData()} />)
 
@@ -116,8 +107,6 @@ describe('KpiCard', () => {
     expect(screen.getByText('Decrease')).toBeInTheDocument()
   })
 
-  // ─── Value formatting ────────────────────────────────────────────────────
-
   it('formats values with prefix', () => {
     render(
       <KpiCard
@@ -156,8 +145,6 @@ describe('KpiCard', () => {
     expect(screen.getByText('100')).toBeInTheDocument()
   })
 
-  // ─── isRegressed logic ───────────────────────────────────────────────────
-
   describe('regression detection', () => {
     it('does not regress when startingValue is undefined', () => {
       render(
@@ -170,7 +157,6 @@ describe('KpiCard', () => {
         />,
       )
 
-      // Should not show regression text
       expect(screen.queryByText(/Regressed/)).not.toBeInTheDocument()
     })
 
@@ -245,8 +231,6 @@ describe('KpiCard', () => {
     })
   })
 
-  // ─── Progress states ─────────────────────────────────────────────────────
-
   describe('progress section', () => {
     it('shows "Awaiting first measurement" when no actual value', () => {
       render(<KpiCard data={makeKpiData({ actualValue: undefined })} />)
@@ -313,8 +297,6 @@ describe('KpiCard', () => {
     })
   })
 
-  // ─── Health badge ────────────────────────────────────────────────────────
-
   describe('health badge', () => {
     it('does not show health badge when no health available', () => {
       render(<KpiCard data={makeKpiData()} />)
@@ -343,8 +325,6 @@ describe('KpiCard', () => {
       expect(screen.getByText('Unhealthy')).toBeInTheDocument()
     })
   })
-
-  // ─── Checkpoint derivation ───────────────────────────────────────────────
 
   describe('checkpoint derivation', () => {
     const pastDate = new Date('2026-01-31').toISOString()
@@ -419,8 +399,6 @@ describe('KpiCard', () => {
       expect(container.querySelector('.ant-skeleton')).toBeInTheDocument()
     })
   })
-
-  // ─── Health source priority ──────────────────────────────────────────────
 
   describe('health source priority', () => {
     const pastDate = new Date('2026-01-31').toISOString()
@@ -528,8 +506,6 @@ describe('KpiCard', () => {
     })
   })
 
-  // ─── Trend label ─────────────────────────────────────────────────────────
-
   describe('trend label', () => {
     const pastDate = new Date('2026-01-31').toISOString()
 
@@ -615,8 +591,6 @@ describe('KpiCard', () => {
     })
   })
 
-  // ─── Checkpoint strip ────────────────────────────────────────────────────
-
   describe('checkpoint strip', () => {
     const pastDate = new Date('2026-01-31').toISOString()
 
@@ -698,8 +672,6 @@ describe('KpiCard', () => {
     })
   })
 
-  // ─── Footer ──────────────────────────────────────────────────────────────
-
   describe('footer', () => {
     it('shows "Measured" when has actual value', () => {
       render(<KpiCard data={makeKpiData({ actualValue: 50 })} />)
@@ -713,8 +685,6 @@ describe('KpiCard', () => {
       expect(screen.getByText('Never measured')).toBeInTheDocument()
     })
   })
-
-  // ─── Click behavior ──────────────────────────────────────────────────────
 
   describe('click behavior', () => {
     it('calls onPress with KPI id when clicked', () => {
@@ -730,13 +700,11 @@ describe('KpiCard', () => {
     it('does not call onPress when not provided', () => {
       render(<KpiCard data={makeKpiData()} />)
 
-      // Should not throw when clicking
+      // Clicking without a handler must not throw.
       const card = screen.getByLabelText(/KPI 100/)
       fireEvent.click(card)
     })
   })
-
-  // ─── Aria label ──────────────────────────────────────────────────────────
 
   it('has accessible aria-label with health info', () => {
     render(<KpiCard data={makeKpiData({ health: KpiHealth.Healthy })} />)
@@ -754,8 +722,6 @@ describe('KpiCard', () => {
     ).toBeInTheDocument()
   })
 })
-
-// ─── AddKpiCard ──────────────────────────────────────────────────────────────
 
 describe('AddKpiCard', () => {
   it('renders Add KPI label', () => {

@@ -3,6 +3,7 @@ using Wayd.ProjectPortfolioManagement.Application.Portfolios.Dtos;
 
 namespace Wayd.Web.Api.Models.Ppm.Portfolios;
 
+/// <summary>Replaces a portfolio's name, description and role assignments. Every field is overwritten: each role list replaces that role's current holders, and an omitted or empty list removes them all.</summary>
 public sealed record UpdatePortfolioRequest
 {
     /// <summary>

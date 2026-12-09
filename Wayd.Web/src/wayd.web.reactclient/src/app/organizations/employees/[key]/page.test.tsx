@@ -239,7 +239,7 @@ describe('EmployeeDetailsPage', () => {
       screen.queryByTestId('employee-cycle-time-report'),
     ).not.toBeInTheDocument()
 
-    // Act — the rail is the only path now; the Actions menu is for actions,
+    // Act — the rail is the only path; the Actions menu is for actions,
     // not a second route to a section that is permanently listed.
     await user.click(await screen.findByRole('tab', { name: /Cycle Time/ }))
 

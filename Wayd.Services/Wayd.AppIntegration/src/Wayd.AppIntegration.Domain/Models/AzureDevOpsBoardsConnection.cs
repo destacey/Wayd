@@ -92,9 +92,9 @@ public sealed class AzureDevOpsBoardsConnection : Connection<AzureDevOpsBoardsCo
     }
 
     /// <summary>
-    /// Temporary method to set the system id.  The system id should not change after creation. 
+    /// Sets the system id of a connection that has none. Temporary, for connections created without one;
+    /// once set, the system id cannot change to a different value.
     /// </summary>
-    /// <remarks>This property was not originally a part of the model which is why we need a way to update it.</remarks>
     /// <param name="systemId"></param>
     /// <returns></returns>
     public Result SetSystemId(string systemId)
@@ -172,8 +172,7 @@ public sealed class AzureDevOpsBoardsConnection : Connection<AzureDevOpsBoardsCo
         if (hasChanges)
         {
             // TODO: raise a concrete "connection configuration changed" domain event here
-            // once a real subscriber exists. The generic Entity*Event records were removed
-            // because nothing consumed them; this gate preserves the change detection.
+            // once something subscribes to it; this gate already detects the change.
         }
 
         return Result.Success();
@@ -233,8 +232,7 @@ public sealed class AzureDevOpsBoardsConnection : Connection<AzureDevOpsBoardsCo
         if (hasChanges)
         {
             // TODO: raise a concrete "connection configuration changed" domain event here
-            // once a real subscriber exists. The generic Entity*Event records were removed
-            // because nothing consumed them; this gate preserves the change detection.
+            // once something subscribes to it; this gate already detects the change.
         }
 
         return Result.Success();
@@ -289,8 +287,7 @@ public sealed class AzureDevOpsBoardsConnection : Connection<AzureDevOpsBoardsCo
         if (hasChanges)
         {
             // TODO: raise a concrete "connection configuration changed" domain event here
-            // once a real subscriber exists. The generic Entity*Event records were removed
-            // because nothing consumed them; this gate preserves the change detection.
+            // once something subscribes to it; this gate already detects the change.
         }
 
         return Result.Success();

@@ -4,20 +4,19 @@ using Wayd.Organization.Application.TeamsOfTeams.Commands;
 
 namespace Wayd.Web.Api.Models.Organizations.TeamsOfTeams;
 
+/// <summary>Creates a team of teams; <c>name</c> and <c>code</c> must each be unique across teams and teams of teams. It starts with an operating model in the system time zone.</summary>
 public sealed record CreateTeamOfTeamsRequest
 {
-    /// <summary>Gets the team name.</summary>
+    /// <summary>The name of the team of teams. Required; at most 128 characters.</summary>
     public string Name { get; set; } = default!;
 
-    /// <summary>Gets the code.</summary>
+    /// <summary>The short code of the team of teams: 2-10 uppercase letters and digits.</summary>
     public string Code { get; set; } = default!;
 
-    /// <summary>Gets the team description.</summary>
+    /// <summary>What the team of teams does; at most 1024 characters.</summary>
     public string? Description { get; set; }
 
-    /// <summary>
-    /// The active date for the team.
-    /// </summary>
+    /// <summary>The day the team of teams becomes active, in <c>YYYY-MM-DD</c> form. Required.</summary>
     public LocalDate ActiveDate { get; set; }
 
     public CreateTeamOfTeamsCommand ToCreateTeamOfTeamsCommand()

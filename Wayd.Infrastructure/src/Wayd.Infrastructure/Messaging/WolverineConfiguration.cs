@@ -67,26 +67,19 @@ public static class WolverineConfiguration
     public static TBuilder AddWaydWolverine<TBuilder>(this TBuilder builder, System.Reflection.Assembly applicationAssembly)
         where TBuilder : IHostApplicationBuilder
     {
-        // The durable outbox stores its envelopes in the application database, read from the same config key
-        // as AddPersistence (DatabaseSettings:ConnectionString). This read is EAGER: PersistMessagesWithSqlServer
-        // (below) needs the connection string synchronously, before the host is built and before any deferred
-        // ConfigureAppConfiguration runs. In a normal host that is fine — AddConfigurations() has already loaded
-        // database.json and env vars into builder.Configuration. Integration-test hosts must therefore inject
-        // their container connection string via an environment variable (visible to this eager read), not a
-        // deferred override — see WaydSqlServerApiFactory.
+        // The outbox lives in the application database (the same key AddPersistence reads). This read is EAGER:
+        // PersistMessagesWithSqlServer needs the connection string before the host is built, so any deferred
+        // ConfigureAppConfiguration override is too late. Integration-test hosts must pass their container
+        // connection string as an environment variable (see WaydSqlServerApiFactory).
         var connectionString = builder.Configuration["DatabaseSettings:ConnectionString"]
             ?? throw new InvalidOperationException(
                 "DatabaseSettings:ConnectionString is required to configure the Wolverine durable outbox.");
 
         var typeLoadMode = ResolveTypeLoadMode(builder.Configuration, builder.Environment);
 
-        // An in-memory / introspection boot with no reachable database (the WaydApiFactory config-validity host)
-        // sets Wolverine:DisableDurableOutbox=true. The SQL message-store provisioning below (AutoBuild +
-        // AddResourceSetupOnStartup) opens a SqlConnection at startup, which fails when there is no DB — killing
-        // the host. This flag replaces that with MediatorOnly (no store provisioning, no durability agent),
-        // leaving handler discovery + codegen + dispatch intact. Production and the Testcontainers factory leave
-        // it false so the real durable outbox is provisioned. Note RunWolverineInSoloMode alone does NOT prevent
-        // the store provisioning — only skipping AddResourceSetupOnStartup + AutoBuild does.
+        // Set only by a boot with no reachable database (the WaydApiFactory config-validity host): it registers no
+        // SQL message store and runs MediatorOnly, keeping handler discovery, codegen and dispatch. Production and
+        // the Testcontainers factory leave it false.
         var disableDurableOutbox = string.Equals(
             builder.Configuration["Wolverine:DisableDurableOutbox"], "true", StringComparison.OrdinalIgnoreCase);
 
@@ -150,59 +143,44 @@ public static class WolverineConfiguration
         }
 
         // Each module's handler of an event is its own chain on its own local queue, so one module's failure
-        // retries and dead-letters only that module's handler. Wolverine 7 always behaves this way. A message
-        // type with several handlers can only be delivered durably: InvokeAsync runs one chain, so such an
-        // event must be in DurableEventRoutes (WolverineConfigurationValidityTests checks this). The assertion
-        // fails startup if any handlers are ever combined again.
+        // retries and dead-letters only that module's handler (Wolverine 7 makes this the only behaviour). A
+        // message type with several handlers can only be delivered durably: InvokeAsync runs one chain, so such
+        // an event must be in DurableEventRoutes (WolverineConfigurationValidityTests checks this). The assertion
+        // fails startup if any handlers are combined.
         opts.MultipleHandlerBehavior = MultipleHandlerBehavior.Separated;
         opts.AssertNoCombinedHandlers();
         TypeNamedQueueForwarding.Apply(opts);
 
-        // DURABLE TRANSACTIONAL OUTBOX. PersistMessagesWithSqlServer stores message envelopes in a dedicated
-        // "wolverine" schema (never dbo), provisioned by Weasel at startup parallel to our EF migrations.
-        // UseEntityFrameworkCoreTransactions lets outgoing messages enlist in a WaydDbContext SaveChanges
-        // transaction so the envelope is durably persisted and delivered post-commit by the durability agent.
-        // (BaseDbContext stages durable events into the change tracker after the entity save — because the
-        // post-persistence events capture DB-generated Keys — and commits them with a second save; see there
-        // for the ordering.) The DbContext half — AddDbContextWithWolverineIntegration<WaydDbContext> — is
-        // wired in AddPersistence (an IServiceCollection call; these are WolverineOptions calls).
-        //
-        // Which events use it is decided by DurableEventRoutes, consumed in BaseDbContext: durable events
-        // enlist here; everything else dispatches inline via EventPublisher.InvokeAsync (the outbox is
-        // post-commit/async only — there is no "durable + inline" mode). Inline dispatch preserves
-        // read-your-writes for the cross-domain replication projections, guarded by CrossDomainReplicationTests.
+        // DURABLE TRANSACTIONAL OUTBOX. BaseDbContext enlists the events DurableEventRoutes names in its
+        // SaveChanges transaction (staged after the entity save, because post-persistence events carry
+        // DB-generated keys); the durability agent delivers them after commit. Everything else dispatches
+        // inline via EventPublisher.InvokeAsync — the outbox is post-commit only, with no "durable + inline"
+        // mode — which keeps read-your-writes for the cross-domain replication projections
+        // (CrossDomainReplicationTests). The DbContext half, AddDbContextWithWolverineIntegration<WaydDbContext>,
+        // is wired in AddPersistence.
         if (disableDurableOutbox)
         {
-            // In-memory / introspection boot with no reachable database (the WaydApiFactory config-validity host;
-            // see AddWaydWolverine). Register NO SQL message store: PersistMessagesWithSqlServer would make
-            // WolverineRuntime.StartAsync → tryMigrateStorage() open a SqlConnection and run migrations against the
-            // (absent) database at startup — which times out and tears the host down (every test then fails with
-            // ObjectDisposedException at CreateClient). Neither MediatorOnly nor skipping AddResourceSetupOnStartup
-            // prevents that migration once the store is registered — the store must simply not exist. MediatorOnly
-            // also turns off the durability agent. Handler discovery, codegen, and in-process dispatch (all this
-            // guard checks) work without any persistence. Production and the Testcontainers WaydSqlServerApiFactory
-            // leave the flag false and get the real durable outbox below.
+            // No reachable database (the WaydApiFactory config-validity host). Do not register the SQL message
+            // store: once registered, WolverineRuntime.StartAsync migrates it at startup whatever the durability
+            // mode, which times out against the absent database and tears the host down. MediatorOnly also turns
+            // off the durability agent; discovery, codegen and in-process dispatch need no persistence.
             opts.Durability.Mode = DurabilityMode.MediatorOnly;
         }
         else
         {
-            // DURABLE TRANSACTIONAL OUTBOX. PersistMessagesWithSqlServer stores message envelopes in a dedicated
-            // "wolverine" schema (never dbo), provisioned by Weasel at startup parallel to our EF migrations.
-            // UseEntityFrameworkCoreTransactions lets outgoing messages enlist in a WaydDbContext SaveChanges
-            // transaction so the envelope is durably persisted and delivered post-commit by the durability agent.
+            // Envelopes live in their own "wolverine" schema (never dbo), provisioned by Weasel at startup
+            // alongside the EF migrations. UseEntityFrameworkCoreTransactions enlists them in the SaveChanges
+            // transaction.
             opts.PersistMessagesWithSqlServer(connectionString, Persistence.ConfigureServices.WolverineSchemaName);
             opts.UseEntityFrameworkCoreTransactions();
 
-            // REQUIRED for the outbox to actually be durable: Wolverine's outbox only persists envelopes destined
-            // for DURABLE endpoints. The durable events route to LOCAL queues (one per message type, or one per
-            // handler where an event has several), which default to BufferedInMemory — in that mode the "outbox"
-            // merely defers an in-memory publish until post-commit, writes no envelope row, and a crash between
-            // commit and dispatch silently loses the event. This policy flips every local queue to durable so the envelope is written to
-            // wolverine_incoming_envelopes inside the same transaction as the entity change and recovered by the
-            // durability agent after a crash. Wolverine's internal system queues (agents) are not affected.
-            // Consequence: durable delivery is at-least-once for real now — durable-event handlers must stay
-            // idempotent (see DurableEventRoutes), and handled envelopes remain visible to the messaging dashboard
-            // for DurabilitySettings.KeepAfterMessageHandling (default 5 minutes) before cleanup.
+            // REQUIRED for the outbox to be durable: Wolverine persists envelopes only for durable endpoints, and
+            // local queues (where the durable events route, one per message type or per handler) default to
+            // BufferedInMemory, which writes no envelope row, so a crash between commit and dispatch loses the
+            // event. Durable local queues write to wolverine_incoming_envelopes in the entity change's transaction
+            // and recover after a crash; Wolverine's internal agent queues are unaffected. Delivery is therefore
+            // at-least-once: durable-event handlers must stay idempotent (see DurableEventRoutes). Handled
+            // envelopes stay visible for DurabilitySettings.KeepAfterMessageHandling (default 5 minutes).
             opts.Policies.UseDurableLocalQueues();
 
             // Provision the envelope tables on startup. BOTH settings are required, and each is silently a no-op
@@ -219,15 +197,13 @@ public static class WolverineConfiguration
             opts.Services.AddResourceSetupOnStartup();
         }
 
-        // Durable envelopes are serialized with System.Text.Json; our domain events carry NodaTime types
-        // (Instant, LocalDate, LocalDateRange) and value objects, so register the same NodaTime converters
-        // the API's controllers use (Program.cs) so payloads round-trip cleanly through the outbox store.
+        // Domain events carry NodaTime types (Instant, LocalDate, LocalDateRange); register the converters the
+        // API's controllers use (Program.cs) so payloads round-trip through the outbox store.
         opts.UseSystemTextJsonForSerialization(json => json.ConfigureForNodaTime(DateTimeZoneProviders.Tzdb));
 
-        // FluentValidation on the handler pipeline. ExplicitRegistration means Wolverine does NOT scan for
-        // validators — we keep our own per-module AddValidatorsFromAssembly registrations, and the default
-        // scanning mode would double-register and duplicate every failure. The custom failure action throws
-        // our ValidationException so the ExceptionMiddleware HTTP contract (422 + problem details) holds.
+        // ExplicitRegistration: validators come from each module's AddValidatorsFromAssembly; Wolverine's own
+        // scan would register them twice and duplicate every failure. The failure action throws Wayd's
+        // ValidationException so ExceptionMiddleware returns 422 with problem details.
         opts.UseFluentValidation(RegistrationBehavior.ExplicitRegistration);
         opts.Services.AddSingleton(typeof(IFailureAction<>), typeof(WaydValidationFailureAction<>));
 
@@ -264,15 +240,12 @@ public static class WolverineConfiguration
         // execution timeout, which a file of any size outlives.
         opts.Policies.Add<ImportRunPolicy>();
 
-        // Wolverine 6 codegen constructor-injects handler dependencies and, at the NotAllowed default, throws
-        // when a dependency has a DI registration it cannot "see through". This used to be impossible here:
-        // CurrentUser injected raw IServiceProvider (its old lazy-IUserService cycle-breaker), and that single
-        // registration poisoned every handler's transitive graph, forcing AlwaysAllowed. With the cycle now
-        // broken properly (ICurrentPrincipal), what remains genuinely opaque are the internal implementation
-        // types below (public interface, impl not visible to the generated assembly), which the allow-list
-        // opts in to scoped service location. A NEW internal-impl handler dependency will fail
-        // `codegen write` (and therefore the local Debug build's regen target + CI staleness check) with an
-        // InvalidServiceLocationException naming the type — add it here, or make the implementation public.
+        // Codegen constructor-injects handler dependencies and, under NotAllowed, throws when one has a DI
+        // registration it cannot see through. The entries below are the opaque ones: public interfaces whose
+        // implementations are internal to their assembly. A new internal-implementation dependency fails
+        // `codegen write` (the Debug build's regen target and CI) with an InvalidServiceLocationException
+        // naming the type — add it here, or make the implementation public. Never inject IServiceProvider into
+        // a handler dependency: it makes every handler's graph opaque.
         opts.ServiceLocationPolicy = ServiceLocationPolicy.NotAllowed;
         opts.CodeGeneration.AlwaysUseServiceLocationFor<Wayd.Common.Application.Interfaces.IDispatcher>();
         opts.CodeGeneration.AlwaysUseServiceLocationFor<Wayd.Common.Application.Interfaces.ICurrentPrincipal>();
@@ -291,14 +264,10 @@ public static class WolverineConfiguration
         opts.CodeGeneration.AlwaysUseServiceLocationFor<Wayd.Common.Application.FeatureManagement.IFeatureFlags>();
 
         // The DbContext facades are allow-listed for CORRECTNESS, like AmbientUserId below, not opaqueness.
-        // Codegen used to inline-construct them, and it constructed one PER INTERFACE: a handler taking two of
-        // these got two contexts with two change trackers, and each was disposed at the end of the message. The
-        // import runner made that visible — every definition wrote into its own context while the runner saved
-        // a different one, so imports reported success and persisted nothing. Resolving them from the scope,
-        // against the alias registrations in AddDomainDbContexts, gives the whole message one context.
-        //
-        // Keep the two in step: the registrations are factories, which codegen cannot see through, so removing
-        // an entry here fails `codegen write` rather than silently regressing.
+        // Inline-constructed, codegen builds one context PER INTERFACE, so a handler taking two of them gets two
+        // change trackers and saving one persists nothing written to the other. Resolving them from the scope,
+        // against the factory registrations in AddDomainDbContexts, gives the whole message one context. The
+        // factories are opaque to codegen, so removing an entry here fails `codegen write`.
 
         opts.CodeGeneration.AlwaysUseServiceLocationFor<Wayd.Common.Application.Persistence.IWaydDbContext>();
         opts.CodeGeneration.AlwaysUseServiceLocationFor<Wayd.AppIntegration.Application.Persistence.IAppIntegrationDbContext>();
@@ -321,7 +290,7 @@ public static class WolverineConfiguration
 
         opts.CodeGeneration.AlwaysUseServiceLocationFor<Persistence.Context.WaydDbContext>();
 
-        // AmbientUserId is allow-listed for CORRECTNESS, not opaqueness (it's a plain public scoped class):
+        // AmbientUserId is allow-listed for CORRECTNESS, not opaqueness (it is a plain public scoped class):
         // UserIdentityMiddleware.Before writes the acting user id to it, and every consumer in the same message
         // scope must read that same instance — the inline-constructed CurrentUser/WaydDbContext AND any
         // scope-resolved service above (WolverineDispatcher stamps outgoing envelopes from ICurrentUser;
@@ -331,16 +300,10 @@ public static class WolverineConfiguration
         // middleware's write visible to both graphs.
         opts.CodeGeneration.AlwaysUseServiceLocationFor<Auth.AmbientUserId>();
 
-        // Codegen mode is resolved from configuration (see ResolveTypeLoadMode): Static for CI-tested builds and
-        // every published artifact (pre-generated HandlerRegistry under Wayd.Web.Api/Internal/Generated/
-        // WolverineHandlers, no runtime Roslyn, fast cold start), Auto for the local developer inner loop only.
-        //
-        // The handler tree is NOT committed to the repo — it is git-ignored and generated by `codegen write` at
-        // pipeline time (CI generates it once and shares it as an artifact to both the Static integration tests
-        // and the Docker image build, so the tested tree is byte-identical to the shipped tree). Codegen output
-        // is sensitive to DI registration order and so is not reproducible across environments; generating it
-        // exactly once per pipeline run is what keeps tested == shipped. None of this is visible to `dotnet build`
-        // or unit tests (neither boots the host); WolverineConfigurationValidityTests is the host-boot guard.
+        // Static or Auto, per ResolveTypeLoadMode. Codegen output depends on DI registration order and is not
+        // reproducible across environments, so CI generates the tree once and shares it with both the Static
+        // integration tests and the Docker image build: tested == shipped. Neither `dotnet build` nor unit tests
+        // boot the host; WolverineConfigurationValidityTests is the host-boot guard.
         opts.CodeGeneration.TypeLoadMode = typeLoadMode;
 
         return opts;

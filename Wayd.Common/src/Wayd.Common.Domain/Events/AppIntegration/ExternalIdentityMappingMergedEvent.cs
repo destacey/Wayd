@@ -38,7 +38,7 @@ public sealed record ExternalIdentityMappingMergedEvent : DomainEvent<ExternalId
         Timestamp = timestamp;
     }
 
-    /// <summary>The removed mapping.</summary>
+    /// <summary>The id of the removed mapping.</summary>
     public Guid Id { get; }
 
     /// <summary>The mapping kept for the person.</summary>

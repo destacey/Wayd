@@ -41,7 +41,7 @@ Every permission Wayd defines, as **Settings → Access → Roles** groups them.
 |---|---|---|
 | Application | `ScoringModels` | `View`, `Create`, `Update`, `Delete` |
 | Application | `StatusWorkflows` | `View`, `Create`, `Update`, `Delete` |
-| Application | `FeatureFlags` | `View`, `Create`, `Update`, `Delete` |
+| Application | `FeatureFlags` | `View`, `Update` |
 | Application | `SystemSettings` | `View`, `Update` |
 | Background Jobs | `BackgroundJobs` | `View`, `Create`, `Run`, `Delete` |
 | Messaging | `Messaging` | `View`, `Run` (replay dead letters), `Delete` (discard dead letters) |
@@ -93,7 +93,7 @@ Every permission Wayd defines, as **Settings → Access → Roles** groups them.
 | Product Management | `ProductTypes` | `View`, `Create`, `Update`, `Delete` |
 | Product Management | `ProductTagCategories` | `View`, `Create`, `Update`, `Delete` |
 | Product Management | `IncidentSeveritySets` | `View`, `Create`, `Update`, `Delete` |
-| Product Management | `Incidents` | `View`, `Create`, `Update` |
+| Product Management | `Incidents` | `View`, `Create`, `Update`, `Import` |
 | Delivery | `Delivery` | `View`, `Create`, `Update`, `Delete`, `Import` — versions, release packages and deployments |
 | Delivery | `Releases` | `View`, `Create`, `Update`, `Delete`, `Import` |
 | Delivery | `DeploymentEnvironments` | `View`, `Create`, `Update`, `Delete`, `Import` |
@@ -226,9 +226,9 @@ The seeded **Admin** role includes `Administer`.
 |---|---|---|
 | Anyone signed in with a linked employee record | Submit a request; read, edit (while it is proposed) and reply to their own requests and the requests they participate in; withdraw a request they asked for while it is open | Nothing to grant |
 | `Permissions.IntakeRequests.View` | Browse other people's requests, as far as each desk's [visibility](../demand-management/index.mdx#who-can-see-a-request) allows | A role |
-| **Agent** on a desk | Act on that desk's requests: read them in full, edit, change their status, assign, move to another desk, manage participants, and — as later features arrive — score and keep internal notes | Named on the desk |
+| **Agent** on a desk | Act on that desk's requests: read them in full, edit, change their status, assign, move to another desk, manage participants, tag, estimate and score them, and keep internal notes | Named on the desk |
 | **Desk Admin** on a desk | Everything an agent does, plus run the desk — its details, settings, review workflow and agents — and delete its requests | Named on the desk by the Demand Management Admin |
-| `Permissions.IntakeRequests.Administer` (the Demand Management Admin) | Create and delete desks, change a desk's visibility, name Desk Admins, manage channels, and act as Desk Admin on every desk | A role |
+| `Permissions.IntakeRequests.Administer` (the Demand Management Admin) | Create and delete desks, change a desk's visibility, name Desk Admins, manage channels and request tags, and act as Desk Admin on every desk | A role |
 
 Desk members are a list named on each desk, never derived from teams or departments, and someone whose employee record is inactive is a member of no desk. Working one desk gives you nothing on another: an agent reads the full detail of other desks' requests only where that desk's visibility allows it for everyone. The seeded **Admin** role holds both permissions.
 
@@ -336,15 +336,13 @@ When a PPM or sprint action is missing from a menu or rejected on submit, it is 
 
 ## Upgrading to this version
 
-**Links follow the record they are on.** `Permissions.Links.View`, `.Create`, `.Update` and `.Delete` are removed, and the upgrade deletes them from every role; roles that held them are given nothing in their place. A record's links are now seen by whoever can see the record and changed by whoever can edit it — see [Links](#links-the-record-they-are-on). Someone who could change links everywhere may find they no longer can on a project, program or portfolio they do not lead, or a sprint whose team they are not on. The upgrade also removes links whose record has since been deleted. A link address saved with no scheme, such as `example.com/page`, is completed with `https://`, which is how it was already opened; an address saved with another scheme, such as `ftp://`, is left as it was and still opens. New and changed addresses must start with `http://` or `https://`.
+**Links follow the record they are on.** `Permissions.Links.View`, `.Create`, `.Update` and `.Delete` are deleted from every role, with nothing in their place; see [Links](#links-the-record-they-are-on). Someone who could change links everywhere may no longer be able to on a project, program or portfolio they do not lead, or a sprint whose team they are not on. The upgrade removes links whose record was deleted, and completes an address saved with no scheme, such as `example.com/page`, with `https://`; one saved with another scheme, such as `ftp://`, is kept. New and changed addresses must start with `http://` or `https://`.
 
-**Role management is one permission.** `Permissions.Roles.Create`, `.Update` and `.Delete` and `Permissions.RoleClaims.Update` are replaced by `Permissions.Roles.Manage`, and `Permissions.RoleClaims.View` by `Permissions.Roles.View`. The upgrade gives `Roles.Manage` only to roles that held `RoleClaims.Update`, which could already choose what roles grant; roles that held only `Roles.Create`, `.Update` or `.Delete` lose them, since alone they could not change what any role grants. `Permissions.Users.Search`, `.Delete` and `.Export` are removed: no endpoint ever checked them. To let someone manage roles again, grant them `Permissions.Roles.Manage`.
+**Role management is one permission.** `Permissions.Roles.Create`, `.Update` and `.Delete` and `Permissions.RoleClaims.Update` are replaced by `Permissions.Roles.Manage`, and `Permissions.RoleClaims.View` by `Permissions.Roles.View`. The upgrade gives `Roles.Manage` only to roles that held `RoleClaims.Update`; roles that held only `Roles.Create`, `.Update` or `.Delete` lose them. `Permissions.Users.Search`, `.Delete` and `.Export` are removed. To let someone manage roles again, grant them `Permissions.Roles.Manage`.
 
 **Privileged accounts need a new permission.** Changing a privileged account, or assigning a role that grants a privileged permission, needs `Permissions.PrivilegedUsers.Manage` (see [User administration](#user-administration-and-privileged-permissions)). The seeded **Admin** role holds it; anyone else who looks after administrators' accounts needs it added to a role.
 
-**PPM changes are membership-gated after upgrading.** Before this version, any user holding a PPM `Update` permission could change any project, program, or portfolio — including assigning roles on it.
-
-After upgrading, users who hold the permission but lead nothing will find PPM edit and status actions unavailable. This is deliberate.
+**PPM changes are membership-gated.** Users who hold a PPM `Update` permission but lead nothing find PPM edit and status actions unavailable.
 
 To restore access for someone who needs it, either:
 

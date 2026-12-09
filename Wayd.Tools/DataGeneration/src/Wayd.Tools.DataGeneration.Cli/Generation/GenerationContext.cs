@@ -6,11 +6,8 @@ namespace Wayd.Tools.DataGeneration.Cli.Generation;
 /// The time and randomness every generator draws from, so one run produces one coherent dataset.
 /// </summary>
 /// <remarks>
-/// Both halves exist because a run used to have neither. Dates came from "now" independently in three
-/// places — Bogus's own reference date, two hardcoded age constants, and a static <c>Today</c> — so the
-/// same seed produced different data tomorrow while the tool printed "pass --random-seed N to reproduce
-/// this data". Seeds were derived as <c>seed + 1</c> per generator, which means inserting a generator
-/// shifts every later one's data.
+/// Take every date from <see cref="AsOf"/> and every seed from <see cref="SeedFor"/>, never the clock or
+/// an offset of the root seed: otherwise a pinned seed stops reproducing its data.
 /// <para>
 /// <see cref="AsOf"/> is the run's "now" and <see cref="FoundedOn"/> is a floor, not an origin: nothing
 /// may predate the founding and no record may predate the one it hangs off, but the layers still span
@@ -54,8 +51,7 @@ public sealed class GenerationContext
     /// </summary>
     /// <remarks>
     /// Derived by name rather than by position so that adding an area leaves every other area's data
-    /// untouched. Offsetting a shared seed per generator does the opposite: inserting one shifts all of
-    /// them, which breaks quietly once anyone pins a seed and expects the same data back.
+    /// untouched under a pinned seed.
     /// </remarks>
     public int SeedFor(string area) => unchecked((int)Fnv1a(area, (uint)Seed));
 

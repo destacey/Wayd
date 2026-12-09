@@ -133,7 +133,7 @@ export const renderDependencyMapSvg = ({
       const target = byId.get(edge.target)
       if (!source || !target) return ''
 
-      // The same sides the canvas joins: right to left unless the edge says otherwise.
+      // The same sides the canvas joins: the source's right to the target's left unless the edge says otherwise.
       const [path] = getBezierPath({
         sourceX: source.x + shiftX + (edge.leavesLeft ? 0 : source.width),
         sourceY: source.y + shiftY + source.height / 2,

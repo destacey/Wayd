@@ -5,20 +5,21 @@ import NotAuthorized from '../common/not-authorized'
 import useAuth from '../contexts/auth'
 
 /**
- * Props for the withAuthorization higher-order component.
- * @param claimType - The type of claim to check. Default is "Permission".
- * @param claimValue - The value of the claim to check.
- * @param notAuthorizedBehavior - Component will not be rendered if set to true. Default is to render "Not Authorized"
+ * Props the withAuthorization higher-order component adds to the wrapped component.
  */
 export interface WithAuthorizationProps {
-  claimType?: string | never // The type of claim to check. Default is "Permission".
-  claimValue?: string | never // The value of the claim to check.
-  notAuthorizedBehavior?: 'NotAuthorized' | 'DoNotRender' // Component will not be rendered if set to true. Default is to render "Not Authorized"
+  /** The type of claim to check; overrides the HOC's default, else "Permission". */
+  claimType?: string | never
+  /** The value of the claim to check; overrides the HOC's default. */
+  claimValue?: string | never
+  /** What an unauthorized user sees: `NotAuthorized` (the default) renders the Not Authorized page, `DoNotRender` renders nothing. */
+  notAuthorizedBehavior?: 'NotAuthorized' | 'DoNotRender'
 }
 
 /**
  * Wrapper for pages that require authorization.
- * Will redirect to the not authorized page if the user does not have the listed claim.
+ * Renders the Not Authorized page in place of the component (or nothing, per `notAuthorizedBehavior`)
+ * when the user does not have the listed claim.
  * @param WrappedComponent - The component to wrap.
  * @param defaultClaimType - If claimType is not provided to the wrapped component, this will be used. Default is "Permission".
  * @param defaultClaimValue - If claimValue is not provided to the wrapped component, this will be used.

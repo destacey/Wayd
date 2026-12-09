@@ -4,6 +4,7 @@ using Wayd.Common.Domain.Authorization;
 
 namespace Wayd.Web.Api.Models.UserManagement.PersonalAccessTokens;
 
+/// <summary>Creates a personal access token for the signed-in user. The token value is returned once, in the response, and cannot be read again.</summary>
 public sealed record CreatePersonalAccessTokenRequest
 {
     /// <summary>

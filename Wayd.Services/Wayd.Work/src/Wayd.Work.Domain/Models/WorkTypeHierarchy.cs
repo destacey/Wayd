@@ -126,9 +126,8 @@ public sealed class WorkTypeHierarchy : BaseAuditableEntity<int>
 
         if (hasChanged)
         {
-            // TODO: raise a concrete "hierarchy changed" domain event here once a real
-            // subscriber exists. The generic Entity*Event records were removed because
-            // nothing consumed them; this gate preserves the change detection.
+            // TODO: raise a concrete "hierarchy changed" domain event here once something
+            // subscribes to it; this gate already detects the change.
         }
 
         return Result.Success();

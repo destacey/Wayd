@@ -12,8 +12,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Recipes;
 /// missing key to 0 and silently claim the recipe asked for no teams. Null means "not stated here".
 /// <para>
 /// Grouped by area rather than flattened so a new area adds a sibling block instead of a prefix
-/// convention, and so each one carries its own <c>Enabled</c> — which is what retires a <c>--skip-x</c>
-/// flag per area.
+/// convention, and so each one carries its own <c>Enabled</c> instead of a <c>--skip-x</c> flag.
 /// </para>
 /// </remarks>
 public sealed class Recipe

@@ -5,20 +5,23 @@ using OneOf;
 
 namespace Wayd.Web.Api.Models.Planning.Roadmaps;
 
+/// <summary>
+/// The full replacement values for a roadmap activity. Sent with <c>$type</c> activity.
+/// </summary>
 public sealed record UpdateRoadmapActivityRequest : UpdateRoadmapItemRequest
 {
     /// <summary>
-    /// The Roadmap Item start date.
+    /// The Activity start date.
     /// </summary>
     public LocalDate Start { get; set; }
 
     /// <summary>
-    /// The Roadmap Item end date.
+    /// The Activity end date.
     /// </summary>
     public LocalDate End { get; set; }
 
     /// <summary>
-    /// Creates an UpdateRoadmapActivityRequest from a RoadmapActivityDetailsDto.
+    /// The request matching the activity's current details, for applying a patch to.
     /// </summary>
     public static UpdateRoadmapActivityRequest FromDto(RoadmapActivityDetailsDto dto)
     {

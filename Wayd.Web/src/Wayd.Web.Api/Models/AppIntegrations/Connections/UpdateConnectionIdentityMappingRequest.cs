@@ -18,9 +18,9 @@ public sealed record UpdateConnectionIdentityMappingRequest
 
     /// <summary>The employee to attribute this identity to. Required when the action is Map.</summary>
     /// <remarks>
-    /// Left out of this validator on purpose. A <c>NotNull</c> rule here — even behind a
-    /// <c>When</c> — makes the OpenAPI document mark the property as required, so the generated clients demand an
-    /// employee for Ignore and Clear too. The command validator enforces it where the rule belongs.
+    /// Do not add a <c>NotNull</c> rule for this to the request validator: even behind a <c>When</c>, it makes the
+    /// OpenAPI document mark the property required, so generated clients demand an employee for Ignore and Clear
+    /// too. The command validator enforces it.
     /// </remarks>
     public Guid? EmployeeId { get; set; }
 

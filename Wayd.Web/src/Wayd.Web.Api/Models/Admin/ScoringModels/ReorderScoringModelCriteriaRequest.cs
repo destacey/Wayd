@@ -2,6 +2,7 @@
 
 namespace Wayd.Web.Api.Models.Admin.ScoringModels;
 
+/// <summary>Sets the display order of a proposed scoring model's criteria; <c>orderedCriterionIds</c> must list every criterion of the model exactly once.</summary>
 public sealed record ReorderScoringModelCriteriaRequest
 {
     /// <summary>

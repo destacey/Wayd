@@ -2,6 +2,7 @@
 
 namespace Wayd.Web.Api.Models.ProductManagement.Products;
 
+/// <summary>Moves a product under a different parent, or to the root. Refused when the new parent is the product itself or one of its descendants, or when the move would stack two products with an open dependency between them.</summary>
 public sealed record ReparentProductRequest
 {
     /// <summary>

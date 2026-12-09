@@ -20,7 +20,7 @@ internal static class ConfigureServices
     /// Registers the database-backed OIDC provider registry, the per-authority
     /// JWKS <c>ConfigurationManager</c> cache, and the token validator. OIDC
     /// providers are managed entirely through the database (Settings → Identity
-    /// Providers); there is no longer any static config to bind here.
+    /// Providers); there is no static configuration to bind.
     /// </summary>
     /// <remarks>
     /// The authority is typed by an administrator, so the factory's client reaches only public addresses
@@ -46,10 +46,8 @@ internal static class ConfigureServices
             return new OidcConfigurationManagerFactory(CreateClient(handler));
         });
 
-        // Scoped to match the rest of the request-bound auth surface. Its only
-        // meaningful state is the logger, but lifetime parity matters because the
-        // validator depends on the singleton registry/factory and not the other
-        // way around — keeping it scoped avoids accidental upgrade to singleton.
+        // Scoped like the rest of the request-bound auth surface. It depends on the singleton registry and
+        // factory, never the other way round.
         services.AddScoped<IOidcTokenValidator, OidcTokenValidator>();
 
         return services;

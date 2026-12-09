@@ -7,7 +7,7 @@ namespace Wayd.Common.Domain.Events.ProductManagement;
 /// A version shipped.
 /// </summary>
 /// <remarks>
-/// The event release frequency counts. Note that durable dispatch gives no cross-handler ordering
+/// The event release frequency counts. Durable dispatch gives no cross-handler ordering
 /// guarantee, so this can arrive before the <see cref="VersionCutEventV2"/> for the same version — a
 /// consumer that renders a timeline should order on the moments carried here rather than on arrival.
 /// <para>

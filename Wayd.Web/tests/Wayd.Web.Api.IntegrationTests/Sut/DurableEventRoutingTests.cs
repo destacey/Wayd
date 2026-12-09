@@ -37,8 +37,7 @@ namespace Wayd.Web.Api.IntegrationTests.Sut;
 /// Selective async event routing. The <c>Project*</c> → <c>WorkProject</c> replication family is routed
 /// durably (see <c>DurableEventRoutes</c>): its handler is enlisted in the Wolverine EF Core outbox,
 /// committed atomically with the entity change, and delivered on a background thread AFTER the originating
-/// command returns — the opposite of the inline replication contract that <c>CrossDomainReplicationTests</c>
-/// pins.
+/// command returns.
 /// </summary>
 [Collection(SqlServerApiTestCollection.Name)]
 public sealed class DurableEventRoutingTests(WaydSqlServerApiFactory factory)
@@ -88,14 +87,13 @@ public sealed class DurableEventRoutingTests(WaydSqlServerApiFactory factory)
             projectId = result.Value.Id;
         }
 
-        // Assert — the projection arrives eventually (background delivery), not synchronously. We only assert
-        // eventual arrival: asserting its ABSENCE right after the command returns would be an inherent race
-        // (the background agent can be quick), so the meaningful, non-flaky guarantee is that it does land.
+        // Assert — eventual arrival only: asserting its absence right after the command returns would race the
+        // background agent.
         var replicated = await WaitForWorkProject(projectId, TimeSpan.FromSeconds(30), ct);
         Assert.True(replicated, "WorkProject projection should be delivered asynchronously after CreateProject returns");
 
-        // No audit-attribution assertion here on purpose: replication projections (WorkProject et al.)
-        // deliberately do not implement ISystemAuditable, so a durable delivery writes no audit columns.
+        // No audit-attribution assertion: replication projections (WorkProject et al.) do not implement
+        // ISystemAuditable, so a durable delivery writes no audit columns.
         // System-actor attribution for auditable writes from an HTTP-less scope is pinned by
         // HangfireIdentityPropagationTests.Dispatch_FromScopeWithoutUser_StampsSystemActorOnAuditColumns,
         // which exercises the same CurrentUser/BaseDbContext path a durable handler scope uses.

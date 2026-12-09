@@ -6,10 +6,9 @@ namespace Wayd.Common.Application.Validation;
 
 /// <summary>
 /// Wolverine FluentValidation failure hook. Replaces the framework default (which throws Wolverine's
-/// own <c>ValidationException</c>) so validation failures surface as our
-/// <see cref="Wayd.Common.Application.Exceptions.ValidationException"/> — the exact exception
-/// <c>ExceptionMiddleware</c> maps to a 422 problem-details response. Keeps the HTTP contract identical
-/// to the previous MediatR <c>ValidationBehavior</c>.
+/// own <c>ValidationException</c>) so validation failures surface as
+/// <see cref="Wayd.Common.Application.Exceptions.ValidationException"/>, the exception
+/// <c>ExceptionMiddleware</c> maps to a 422 problem-details response.
 /// </summary>
 /// <typeparam name="T">The message type being validated.</typeparam>
 public sealed class WaydValidationFailureAction<T> : IFailureAction<T>

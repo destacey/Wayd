@@ -48,7 +48,7 @@ const ancestorAtDepth = <T extends RowData>(
  *
  * Grouped headers export as prelude rows above the leaf header row — one row
  * per band level, each group's label emitted at its first exported column and
- * blank across the rest of its span (mirroring ag-grid's CSV group headers).
+ * blank across the rest of its span.
  *
  * Column meta hooks: `enableExport: false` excludes a column, `exportHeader`
  * overrides the header text, and `exportFormatter` maps each value.
@@ -96,7 +96,7 @@ export function exportGridToCsv<T extends RowData>(
   // Group-header prelude rows: a leaf column's `depth` is its ancestor-group
   // count, so the deepest exported leaf sets how many band levels to write.
   // (Derived from the column tree, not getHeaderGroups(), which needs pinning
-  // state that headless createTable harnesses don't carry.)
+  // state that the headless test harness doesn't carry.)
   const bandLevelCount = Math.max(
     0,
     ...exportableColumns.map((column) => column.depth),

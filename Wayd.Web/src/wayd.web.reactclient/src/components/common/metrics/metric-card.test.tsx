@@ -197,7 +197,6 @@ describe('MetricCard', () => {
       />,
     )
 
-    // Verify the metric card renders with a title and value
     expect(screen.getByText('With Tooltip')).toBeInTheDocument()
     expect(screen.getByText('200')).toBeInTheDocument()
   })
@@ -228,7 +227,6 @@ describe('MetricCard', () => {
     expect(screen.getByText('No Secondary')).toBeInTheDocument()
     expect(screen.getByText('100')).toBeInTheDocument()
 
-    // Card.Meta should not be rendered when no secondary value
     const meta = container.querySelector('.ant-card-meta')
     expect(meta).not.toBeInTheDocument()
   })

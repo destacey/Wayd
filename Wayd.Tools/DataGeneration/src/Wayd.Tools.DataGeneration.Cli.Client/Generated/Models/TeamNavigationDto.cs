@@ -7,14 +7,15 @@ using System.IO;
 using System;
 namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 {
+    /// <summary>
+    /// A reference to a team or team of teams: its id, key and name, with its code and type.
+    /// </summary>
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
-    #pragma warning disable CS1591
     public partial class TeamNavigationDto : global::Wayd.Tools.DataGeneration.Cli.Client.Models.NavigationDto, IAdditionalDataHolder, IParsable
-    #pragma warning restore CS1591
     {
         /// <summary>Stores additional data not described in the OpenAPI description found when deserializing. Can be used for serialization as well.</summary>
         public IDictionary<string, object> AdditionalData { get; set; }
-        /// <summary>The code property</summary>
+        /// <summary>The team&apos;s short code, unique across teams and teams of teams.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? Code { get; set; }
@@ -22,7 +23,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 #else
         public string Code { get; set; }
 #endif
-        /// <summary>The type property</summary>
+        /// <summary>The kind of team, by display name: Team or Team of Teams.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? Type { get; set; }

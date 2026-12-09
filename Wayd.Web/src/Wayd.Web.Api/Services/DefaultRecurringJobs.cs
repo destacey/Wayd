@@ -6,14 +6,16 @@ namespace Wayd.Web.Api.Services;
 
 /// <summary>
 /// Schedules the maintenance a deployment depends on, so that it runs without an admin having to know it
-/// exists. Today that is the import stall sweep — the only thing that ends a run whose worker died before
-/// it could record the failure, and the only thing that republishes a run whose message never arrived —
-/// the import retention sweep, the only thing that discards the copy of each uploaded file once its
-/// run is old enough that nobody will retry it, the notification retention sweep, the only thing that
-/// keeps notifications from growing without end, the attachment sweep, the only thing that deletes
-/// images uploaded into a form that was never saved, and the employee access end, the only thing that
-/// deactivates an employee no people sync manages, and the KPI snapshots, the only thing that records and settles
-/// the values of KPIs computed from a metric.
+/// exists. Each job is the only thing that does its work:
+/// <list type="bullet">
+/// <item>import stall recovery ends a run whose worker died before recording the failure, and republishes a
+/// run whose message never arrived;</item>
+/// <item>import retention discards each uploaded file's copy once its run is too old to retry;</item>
+/// <item>notification retention keeps notifications from growing without end;</item>
+/// <item>the attachment sweep deletes images uploaded into a form that was never saved;</item>
+/// <item>employee access end deactivates an employee no people sync manages;</item>
+/// <item>KPI snapshots record and settle the values of KPIs computed from a metric.</item>
+/// </list>
 /// </summary>
 /// <remarks>
 /// Each is added only when absent, and matched on the method rather than an id, so a schedule an admin

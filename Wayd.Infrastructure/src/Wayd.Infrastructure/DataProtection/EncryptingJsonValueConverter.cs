@@ -29,13 +29,9 @@ public sealed class EncryptingJsonValueConverter<T> : ValueConverter<T, string>
 
     private static string SerializeAndEncrypt(T value, JsonSerializerOptions? options)
     {
-        // Encrypt on a clone — not the tracked entity. If we walked `value`
-        // directly we'd overwrite [Encrypted] string properties in-place,
-        // leaving the in-memory object (which the application still holds
-        // and EF still tracks) holding ciphertext instead of plaintext.
-        // Round-tripping through JSON is the cheapest deep clone here since
-        // we're about to serialize anyway, and it sidesteps the
-        // ICloneable / record-copy / reflection-copy zoo.
+        // Encrypt a clone, never `value`: walking it would overwrite its [Encrypted] strings in place, leaving
+        // the object the application holds and EF tracks with ciphertext. A JSON round trip is the cheapest
+        // deep clone, since it is serialized anyway.
         var plaintextJson = JsonSerializer.Serialize(value, options);
         var clone = JsonSerializer.Deserialize<T>(plaintextJson, options);
         if (clone is null) return plaintextJson;
@@ -68,7 +64,6 @@ public sealed class EncryptingJsonValueConverter<T> : ValueConverter<T, string>
         var type = obj.GetType();
         if (IsLeafType(type)) return;
 
-        // Collections — walk items
         if (obj is IEnumerable enumerable && obj is not string)
         {
             foreach (var item in enumerable)

@@ -2,6 +2,7 @@
 
 namespace Wayd.Web.Api.Models.ProductManagement.Products;
 
+/// <summary>Adds a product, component or service to the product catalog, under a parent or as a root. Its type must be active.</summary>
 public sealed record CreateProductRequest
 {
     /// <summary>
@@ -15,7 +16,7 @@ public sealed record CreateProductRequest
     public string? Description { get; set; }
 
     /// <summary>
-    /// The node's type, which decides whether releases can be cut against it.
+    /// The node's type, which decides whether versions can be cut against it.
     /// </summary>
     public Guid ProductTypeId { get; set; }
 

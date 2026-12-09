@@ -3,14 +3,12 @@
 import { useEffect } from 'react'
 
 /**
- * One-shot cleanup for browsers carrying pre-PR-3.2 state.
+ * One-shot cleanup for browsers still holding state from the Moda-era client.
  *
- * Without this, returning users are stuck in a loop: the old service worker
- * serves the cached old app shell, which tries to hit `moda-api.*`/permissions
- * (an endpoint removed in PR 3.2) with MSAL-direct-to-API tokens, gets 401,
- * retries forever. Clearing site data manually works; users shouldn't have to.
+ * Without it, a stale service worker serves the cached old app shell, which
+ * calls an endpoint the API no longer has, gets a 401 and retries forever.
  *
- * On first load per browser after this ships:
+ * On first load per browser:
  *   1. Unregister every service worker (nukes the stale cached app shell).
  *   2. Delete every Cache Storage entry (nukes stale chunks + runtime-cached
  *      API responses the old SW populated).
@@ -89,10 +87,8 @@ export default function ReleaseCleanup({ onReload }: ReleaseCleanupProps = {}) {
         for (const { from, to } of STORAGE_KEY_MIGRATIONS) {
           const existing = localStorage.getItem(from)
           if (existing !== null) {
-            // Only write if the destination is empty — don't overwrite a
-            // value the user already set against the new key (e.g., someone
-            // who logged in on one device, set theme to dark, and now the
-            // cleanup fires on a different device with an older `from` value).
+            // Only write if the destination is empty: never overwrite a value
+            // already set against the new key (by another tab, say).
             if (localStorage.getItem(to) === null) {
               localStorage.setItem(to, existing)
             }

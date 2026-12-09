@@ -72,8 +72,9 @@ const RemoteSetFilterPanel = ({
     loadRef.current = source.load
   })
 
-  // Focus on mount, which relies on the host popup setting `destroyOnHidden`
-  // (see SetFilterPanel).
+  // Focus on mount. This relies on the host popup setting `destroyOnHidden`:
+  // antd keeps popup content mounted by default, so a kept-alive panel would
+  // focus only on its first open.
   const searchRef = useRef<InputRef>(null)
   useEffect(() => {
     searchRef.current?.focus({ cursor: 'end' })

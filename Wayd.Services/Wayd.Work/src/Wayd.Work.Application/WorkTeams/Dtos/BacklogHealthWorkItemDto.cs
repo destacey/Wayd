@@ -13,16 +13,42 @@ namespace Wayd.Work.Application.WorkTeams.Dtos;
 /// </summary>
 public sealed record BacklogHealthWorkItemDto : IMapFrom<WorkItem>
 {
+    /// <summary>The work item's id.</summary>
     public Guid Id { get; set; }
+
+    /// <summary>The work item's key: its workspace key and number, such as <c>ABC-123</c>.</summary>
     public required string Key { get; set; }
+
+    /// <summary>The work item's title.</summary>
     public required string Title { get; set; }
+
+    /// <summary>The workspace the work item belongs to.</summary>
     public required WorkspaceNavigationDto Workspace { get; set; }
+
+    /// <summary>The name of the work item's type, such as User Story or Bug.</summary>
     public required string Type { get; set; }
+
+    /// <summary>The name of the work item's status in its workflow, such as New or In Progress.</summary>
     public required string Status { get; set; }
+
+    /// <summary>The category the status falls in: Proposed or Active, since the backlog holds only open work.</summary>
     public required SimpleNavigationDto StatusCategory { get; set; }
+
+    /// <summary>The work item's parent in the work item hierarchy; null when it has none.</summary>
     public WorkItemNavigationDto? Parent { get; set; }
+
+    /// <summary>The sprint the work item is in; null when it is in no sprint.</summary>
     public WorkIterationNavigationDto? Sprint { get; set; }
+
+    /// <summary>
+    /// The employee the work item is assigned to; null when it is unassigned or the assignee is not a known employee.
+    /// </summary>
     public EmployeeNavigationDto? AssignedTo { get; set; }
+
+    /// <summary>
+    /// The project the work item counts toward: its own project, or else the one it inherits from its parent; null when
+    /// neither is set.
+    /// </summary>
     public WorkProjectNavigationDto? Project { get; set; }
 
     /// <summary>
@@ -30,8 +56,16 @@ public sealed record BacklogHealthWorkItemDto : IMapFrom<WorkItem>
     /// </summary>
     public double? Estimate { get; set; }
 
+    /// <summary>When the work item was created in its source system.</summary>
     public Instant Created { get; set; }
+
+    /// <summary>When the work item was last changed in its source system; the Stale check reads it.</summary>
     public Instant LastModified { get; set; }
+
+    /// <summary>
+    /// When work on the item started, as it first entered an Active status; the done time when it skipped Active; null
+    /// when it has not started.
+    /// </summary>
     public Instant? Activated { get; set; }
     /// <summary>The link to the work item in the outside system it came from, when its workspace has one.</summary>
     public SourceLinkDto? SourceLink { get; set; }

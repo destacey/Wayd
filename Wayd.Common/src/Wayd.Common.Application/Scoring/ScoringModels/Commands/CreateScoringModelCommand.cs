@@ -11,9 +11,29 @@ public sealed record CreateScoringModelCommand(
     List<CreateScoringModelCommand.OutputInput>? Outputs)
     : ICommand<Guid>
 {
+    /// <summary>A rating scale to create with the model, which criteria can be rated against.</summary>
+    /// <param name="Name">The scale's name, such as Fibonacci or Impact; required, at most 64 characters, and unique within the model. Criteria refer to the scale by this name.</param>
+    /// <param name="Levels">The scale's rating levels, in the order they are listed.</param>
     public sealed record ScaleInput(string Name, List<ScaleLevelInput> Levels);
+
+    /// <summary>One rating level of a scale.</summary>
+    /// <param name="Label">The label shown when choosing the level, such as Very High; required, at most 64 characters.</param>
+    /// <param name="Value">The number a rating at this level contributes to the criterion's token in formulas.</param>
     public sealed record ScaleLevelInput(string Label, decimal Value);
+
+    /// <summary>A criterion to create with the model: one input that items are rated on.</summary>
+    /// <param name="Name">The criterion's name, such as Business Value; required, at most 128 characters.</param>
+    /// <param name="Token">Short identifier formulas use to refer to the criterion's rating, such as BV: a letter or underscore followed by letters, digits or underscores, at most 32 characters, and unique within the model across criteria and outputs.</param>
+    /// <param name="Description">What the criterion measures; optional, at most 1024 characters.</param>
+    /// <param name="Weight">Optional weight, kept for reference only: the outputs' formulas, not weights, decide the score.</param>
+    /// <param name="ScaleName">Name of one of the <c>scales</c> the criterion is rated against, matched ignoring case. Null, or a name that matches no scale, means the criterion is rated by entering a number.</param>
     public sealed record CriterionInput(string Name, string Token, string? Description, decimal? Weight, string? ScaleName);
+
+    /// <summary>An output to create with the model: a value computed by a formula.</summary>
+    /// <param name="Name">The output's name, such as Cost of Delay; required, at most 128 characters.</param>
+    /// <param name="Token">Short identifier later outputs' formulas use to refer to this output, such as CoD: a letter or underscore followed by letters, digits or underscores, at most 32 characters, and unique within the model across criteria and outputs.</param>
+    /// <param name="Formula">Arithmetic expression over criterion tokens and the tokens of outputs listed before this one, such as (BV + TC) / JS; required, at most 1000 characters. Function calls are not allowed.</param>
+    /// <param name="IsPrimary">Whether this output is the model's score. A model has exactly one primary output; when none is marked, the first output becomes primary.</param>
     public sealed record OutputInput(string Name, string Token, string Formula, bool IsPrimary);
 }
 

@@ -12,7 +12,7 @@ using Wayd.ProductManagement.Domain;
 namespace Wayd.ProductManagement.Application.Tests.Sut.ReleasePackages.Commands;
 
 /// <summary>
-/// Assembling several component releases into one shipment.
+/// Assembling several component versions into one shipment.
 /// </summary>
 public sealed class AssembleReleasePackageCommandHandlerTests : ProductCommandTestBase
 {

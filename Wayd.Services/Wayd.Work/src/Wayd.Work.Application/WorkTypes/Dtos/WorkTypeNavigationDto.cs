@@ -2,8 +2,10 @@
 
 namespace Wayd.Work.Application.WorkTypes.Dtos;
 
+/// <summary>A compact reference to a work type, with its level and tier.</summary>
 public sealed record WorkTypeNavigationDto : IMapFrom<WorkType>
 {
+    /// <summary>The work type's id.</summary>
     public int Id { get; set; }
 
     /// <summary>

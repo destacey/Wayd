@@ -185,7 +185,7 @@ const BacklogHealthGrid: FC<BacklogHealthGridProps> = ({
 }) => (
   <WaydGrid
     // Fixed: the report's tiles and checks sit above the grid, so filling the
-    // remaining viewport always bottomed out at the auto-height floor.
+    // remaining viewport would always bottom out at the auto-height floor.
     height={GRID_HEIGHT}
     columns={columnsFor(sizingMethod)}
     data={workItems}

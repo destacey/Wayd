@@ -10,10 +10,8 @@ namespace Wayd.Common.Domain.Events.ProductManagement;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The design called for separate <c>ProductSunset</c> and <c>ProductRetired</c> events. Those names
-/// presume fixed statuses; with a configurable workflow an organization can add its own, and a fixed
-/// pair of event types could not carry them — a node moving to a status somebody invented would raise
-/// nothing at all, which is worse than a shared type.
+/// One type for every lifecycle move rather than one per status: an organization can add its own statuses
+/// to the workflow, and a fixed set of event types would raise nothing for a move into one of them.
 /// </para>
 /// <para>
 /// The split survives where it matters, on the reading side rather than the type side:

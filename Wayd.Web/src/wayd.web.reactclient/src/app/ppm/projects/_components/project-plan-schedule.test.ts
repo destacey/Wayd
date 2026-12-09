@@ -354,9 +354,8 @@ describe('schedule buckets shared with the dashboard badges', () => {
   const inProgress: any = { name: 'In Progress' }
 
   // The dashboard's TaskRow badge and its per-stage counts read these same
-  // buckets, so a task due today must not land in a bucket of its own — it was
-  // previously labelled "Due Today" there and counted as due this week, while
-  // a task due later in the same week fell through to Upcoming.
+  // buckets, so a task due today must share the this-week bucket with a task
+  // due later in the same week rather than land in a bucket of its own.
   const wednesday = new Date(2026, 8, 2, 10, 0)
 
   it('puts today and later-this-week in the same bucket', () => {

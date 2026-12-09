@@ -1,5 +1,9 @@
 ﻿namespace Wayd.Work.Application.WorkItems.Dtos;
 
+/// <summary>
+/// The day by which a given share of a forecast's trials finished. A forecast reports the 50, 70, 85 and 95
+/// percent levels.
+/// </summary>
 public sealed record ForecastPercentileDto
 {
     /// <summary>

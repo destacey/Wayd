@@ -3,6 +3,7 @@ using Wayd.Common.Domain.Scoring;
 
 namespace Wayd.Web.Api.Models.Admin.ScoringModels;
 
+/// <summary>Creates a scoring model in the Proposed state, optionally with its rating scales, criteria and output formulas.</summary>
 public sealed record CreateScoringModelRequest
 {
     /// <summary>
@@ -30,6 +31,7 @@ public sealed record CreateScoringModelRequest
     /// </summary>
     public List<OutputInput>? Outputs { get; set; }
 
+    /// <summary>A rating scale to create with the model; criteria refer to it by <c>name</c> through their <c>scaleName</c>.</summary>
     public sealed record ScaleInput
     {
         /// <summary>The name of the scale (e.g., "Fibonacci", "Impact").</summary>
@@ -39,6 +41,7 @@ public sealed record CreateScoringModelRequest
         public List<ScaleLevelInput> Levels { get; set; } = [];
     }
 
+    /// <summary>One rating level of a new scale, listed in display order.</summary>
     public sealed record ScaleLevelInput
     {
         /// <summary>The label for the rating level (e.g., "Very High").</summary>
@@ -48,6 +51,7 @@ public sealed record CreateScoringModelRequest
         public decimal Value { get; set; }
     }
 
+    /// <summary>A criterion (a rated input) to create with the model, listed in display order.</summary>
     public sealed record CriterionInput
     {
         /// <summary>The name of the criterion.</summary>
@@ -59,13 +63,14 @@ public sealed record CreateScoringModelRequest
         /// <summary>An optional description of the criterion.</summary>
         public string? Description { get; set; }
 
-        /// <summary>An optional, non-authoritative weight (used only by the weighted-formula scaffolder).</summary>
+        /// <summary>An optional weight, used only to scaffold a weighted formula; it does not affect any score.</summary>
         public decimal? Weight { get; set; }
 
-        /// <summary>The name of a scale (from Scales) this criterion is rated against, or null for free numeric entry.</summary>
+        /// <summary>The name of a scale in <c>scales</c> this criterion is rated against, or null for free numeric entry.</summary>
         public string? ScaleName { get; set; }
     }
 
+    /// <summary>An output formula to create with the model, listed in evaluation order: a formula may reference only criteria and outputs listed before it.</summary>
     public sealed record OutputInput
     {
         /// <summary>The name of the output (e.g., "Cost of Delay", "WSJF").</summary>

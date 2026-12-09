@@ -13,8 +13,7 @@ namespace Wayd.ArchitectureTests.Sut;
 /// that record them, and delivers what they raised only once that transaction commits. A save that joins a
 /// transaction it did not open cannot know when the rows became durable, so it leaves its events queued —
 /// and a caller who opens a transaction with <c>Database.BeginTransactionAsync</c> and commits it directly
-/// never delivers them. The rows land and the events are silently gone, which is exactly the loss the
-/// transaction was added to prevent.
+/// never delivers them. The rows land and the events are silently gone.
 /// <para>
 /// So spanning several saves goes through <c>BeginUnitOfWork</c>, whose <c>CommitAsync</c> cannot leave the
 /// delivery out. The preflight is the other sanctioned scope and never commits at all. Both live on the
@@ -72,7 +71,7 @@ public class TransactionScopeTests
             .Select(f => Path.GetRelativePath(AssemblyHelper.GetSolutionRoot(), f))
             .ToList();
 
-        // Act & Assert — spanning several saves is BeginUnitOfWork's job; see this class's remarks for why
+        // Act & Assert — spanning several saves is BeginUnitOfWork's job
         offenders.Should().BeEmpty(
             "a transaction opened outside BaseDbContext commits without delivering the events the saves "
             + "inside it raised. Use dbContext.BeginUnitOfWork(cancellationToken) and commit through it.");

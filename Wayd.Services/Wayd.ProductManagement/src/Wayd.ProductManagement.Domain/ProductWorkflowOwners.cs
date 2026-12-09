@@ -137,7 +137,7 @@ public static class ProductWorkflowOwners
             WorkflowMove.Optional("Withdraw", (int)ProductStatusAlias.Released, (int)ProductStatusAlias.Withdrawn),
         ]);
 
-    /// <summary>A coordinated shipment of several component releases.</summary>
+    /// <summary>A coordinated shipment of several component versions.</summary>
     /// <remarks>
     /// No action moves a package into <c>Ready</c>, but a reassignment can map one there, and releasing
     /// or withdrawing it from there is what the domain allows. Those moves are optional because

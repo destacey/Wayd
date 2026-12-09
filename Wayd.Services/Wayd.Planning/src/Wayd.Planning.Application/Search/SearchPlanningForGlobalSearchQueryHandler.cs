@@ -122,7 +122,7 @@ public sealed class SearchPlanningForGlobalSearchQueryHandler(IPlanningDbContext
                 Title = i.Name,
                 Subtitle = i.Team != null ? i.Team.Name : null,
                 Key = i.Key.ToString(),
-                // The client routes a result on this value, and sprints have always reported it.
+                // The client routes a result on this value: keep "Iteration" for sprints.
                 EntityType = "Iteration"
             })
             .Take(max)

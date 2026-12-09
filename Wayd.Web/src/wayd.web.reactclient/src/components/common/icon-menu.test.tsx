@@ -4,7 +4,6 @@ import { SwapOutlined } from '@ant-design/icons'
 import IconMenu, { IconMenuProps } from './icon-menu'
 import useTheme from '../contexts/theme'
 
-// Mock the useTheme hook
 vi.mock('../contexts/theme', () => ({
   default: vi.fn(),
 }))

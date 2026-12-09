@@ -46,7 +46,7 @@ public sealed class DeleteStrategicInitiativeCommandHandler(
 
         var portfolio = await _projectPortfolioManagementDbContext.Portfolios
                 .Include(p => p.StrategicInitiatives.Where(i => i.Id == request.Id))
-                // The rest of the strategic initiative relationships are already include from the initial strategicInitiative query
+                // The initiative's other relationships were loaded by the initiative query above.
                 .FirstOrDefaultAsync(p => p.Id == strategicInitiative.PortfolioId, cancellationToken);
         if (portfolio == null)
         {

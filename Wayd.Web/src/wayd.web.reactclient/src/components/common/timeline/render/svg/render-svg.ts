@@ -1,14 +1,10 @@
-// timeline/render/svg/render-svg.ts
 // Renders the timeline model directly to SVG — no DOM screenshot, no clone.
 //
-// This mirrors the z-order chart-canvas.tsx paints in (weekends -> gridlines ->
-// row stripes -> backgrounds -> bars -> now-line), reading the SAME pure
-// geometry functions the live chart uses. Nothing here touches the DOM, so it is
-// fully unit-testable; the one thing it cannot derive is measured text height,
-// which the caller supplies via already-grown rows.
-//
-// Interaction (drag, tooltips, hover handles) has no meaning in a static export
-// and is deliberately absent.
+// Mirrors the z-order chart-canvas.tsx paints in (weekends -> gridlines ->
+// row stripes -> backgrounds -> bars -> now-line), using the same pure geometry
+// functions as the live chart. Nothing here touches the DOM; the one thing it
+// cannot derive is measured text height, which the caller supplies via
+// already-grown rows. Interaction (drag, tooltips, handles) is not exported.
 
 import {
   itemBox,
@@ -39,9 +35,7 @@ const BAR_LABEL_PAD = 6
 const GROUP_CELL_PAD_LEFT = 12
 /**
  * Space consumed to the RIGHT of a group label: .groupCell's padding-right
- * (--ant-padding-xs) plus .groupLabel's own padding-right (also
- * --ant-padding-xs). Verified against the live DOM — the label's border box is
- * exactly 8px wider than its measured text, on top of the cell's own 8.
+ * (--ant-padding-xs, 8px) plus .groupLabel's own padding-right (also 8px).
  */
 const GROUP_LABEL_PAD_RIGHT = 16
 /** Fallback measurer for the exported helpers when no measurer is supplied.
@@ -216,9 +210,8 @@ export function renderTimelineSvg(input: RenderSvgInput): string {
     `<rect x="0" y="0" width="${chartWidth}" height="${totalHeight}"/>` +
     `</clipPath></defs>`
 
-  // The XML declaration is required: without it a consumer that ignores the
-  // blob's charset falls back to Latin-1 and every non-ASCII character in a
-  // label (an ellipsis, an accent, a dash) renders as mojibake.
+  // escapeXml keeps the document pure ASCII, so it decodes correctly even where
+  // a consumer ignores both the blob's charset and this declaration.
   return (
     `<?xml version="1.0" encoding="UTF-8"?>` +
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" ` +
@@ -464,7 +457,7 @@ function renderItem(
     `<rect x="${visualLeft}" y="${top}" width="${visualWidth}" height="${height}" rx="2" fill="${fill}"/>`,
   )
 
-  // Progress underlay, drawn over the bar fill but under the label.
+  // Progress shading, drawn over the bar fill but under the label.
   if (typeof item.progress === 'number') {
     const progressWidth = (visualWidth * item.progress) / 100
     if (progressWidth > 0) {

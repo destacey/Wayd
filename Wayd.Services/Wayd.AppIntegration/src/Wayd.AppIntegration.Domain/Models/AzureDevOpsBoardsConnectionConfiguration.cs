@@ -20,21 +20,18 @@ public sealed class AzureDevOpsBoardsConnectionConfiguration
         ConfigVersion = 1;
     }
 
-    /// <summary>Gets the organization.</summary>
-    /// <value>The Azure DevOps Organization name.</value>
+    /// <summary>The Azure DevOps organization name.</summary>
     public required string Organization { get; set; }
 
-    /// <summary>Gets the personal access token.</summary>
-    /// <value>The personal access token that enables access to Azure DevOps data.</value>
+    /// <summary>The personal access token the connection reads Azure DevOps with; encrypted at rest.</summary>
     [Encrypted]
     public required string PersonalAccessToken { get; set; }
 
-    /// <summary>Gets the workspaces.</summary>
-    /// <value>The workspaces.</value>
+    /// <summary>The organization's projects, as last read from Azure DevOps.</summary>
     [JsonInclude]
     public List<AzureDevOpsBoardsWorkspace> Workspaces { get; private set; } = [];
 
-    /// <summary>Gets the work processes.</summary>
+    /// <summary>The organization's processes, as last read from Azure DevOps.</summary>
     [JsonInclude]
     public List<AzureDevOpsBoardsWorkProcess> WorkProcesses { get; private set; } = [];
 

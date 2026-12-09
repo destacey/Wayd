@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createSerwistRoute } from '@serwist/turbopack'
 
-// Use the Next.js build ID for stable cache revisions across cold starts.
-// Falls back to a UUID only during development when no build exists.
+// The build ID keeps the precache revision stable across cold starts; with no
+// build (development) each start gets a new one.
 let revision: string
 try {
   revision = readFileSync(

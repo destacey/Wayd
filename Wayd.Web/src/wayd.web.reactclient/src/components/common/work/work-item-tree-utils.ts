@@ -19,7 +19,6 @@ export function buildWorkItemTree(
 ): WorkItemTreeNode[] {
   const idSet = new Set(items.map((item) => item.id))
 
-  // Create tree nodes with empty children
   const nodeMap = new Map<string, WorkItemTreeNode>()
   for (const item of items) {
     const parentId = item.parent?.id ?? null
@@ -30,7 +29,6 @@ export function buildWorkItemTree(
     })
   }
 
-  // Build tree by attaching children to parents
   const roots: WorkItemTreeNode[] = []
   for (const node of nodeMap.values()) {
     if (node.parentId && nodeMap.has(node.parentId)) {

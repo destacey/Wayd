@@ -57,8 +57,7 @@ public sealed class GetDeliveryOverviewQueryHandler(IProductManagementDbContext 
         GetDeliveryOverviewQuery query, CancellationToken cancellationToken)
     {
         // The catalog is curated reference data — tens of rows, not thousands — so the subtree is
-        // resolved by walking it here. A recursive CTE would be the alternative, and LINQ does not
-        // express one.
+        // resolved by walking it in memory; LINQ cannot express the recursive CTE SQL would need.
         var catalog = await _productManagementDbContext.Products
             .Select(p => new CatalogNode(
                 p.Id,

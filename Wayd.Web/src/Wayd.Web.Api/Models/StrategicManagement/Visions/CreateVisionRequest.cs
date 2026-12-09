@@ -2,6 +2,7 @@
 
 namespace Wayd.Web.Api.Models.StrategicManagement.Visions;
 
+/// <summary>Creates an organization vision in the Proposed state.</summary>
 public sealed record CreateVisionRequest
 {
     /// <summary>

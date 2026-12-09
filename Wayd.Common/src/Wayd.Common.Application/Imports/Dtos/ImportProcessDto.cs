@@ -5,7 +5,7 @@ using Wayd.Common.Domain.Imports;
 namespace Wayd.Common.Application.Imports.Dtos;
 
 /// <summary>
-/// One import run, as the person who submitted it sees it.
+/// One import run: its status, row counts, and whether the caller may act on it.
 /// </summary>
 /// <remarks>
 /// Carries the display name and the atomicity alongside the counts because the run alone cannot explain

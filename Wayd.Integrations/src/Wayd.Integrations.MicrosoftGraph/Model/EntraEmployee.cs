@@ -16,8 +16,7 @@ public sealed record EntraEmployee : IExternalEmployee
         var lastName = Guard.Against.NullOrWhiteSpace(user.Surname);
         if (normalizeNameCasing)
         {
-            // Title-cases all-caps input (Entra tenants frequently store legal names in caps),
-            // pass-through for already-cased names. See NameCasing for the heuristic.
+            // Entra tenants often store legal names in caps; mixed-case names pass through unchanged.
             firstName = NameCasing.TitleCaseIfMostlyUpper(firstName)!;
             lastName = NameCasing.TitleCaseIfMostlyUpper(lastName)!;
         }

@@ -160,7 +160,6 @@ public class TokenServiceTests
         result.RefreshToken.Should().NotBeNullOrWhiteSpace();
         result.TokenExpiresAt.Should().BeAfter(DateTime.UtcNow);
 
-        // Verify the JWT contains expected claims
         var handler = new JwtSecurityTokenHandler();
         var jwt = handler.ReadJwtToken(result.Token);
         jwt.Issuer.Should().Be(TestIssuer);
@@ -832,7 +831,7 @@ public class TokenServiceTests
 
         _mockUserManager.Setup(x => x.FindByIdAsync("user-1")).ReturnsAsync(user);
 
-        // The store owns lifetime now; expire the session's token there.
+        // The store owns token lifetime, so expire the session's token there.
         _refreshTokenStore.ExpireToken(currentRefreshToken);
 
         var refreshCommand = new RefreshTokenCommand(tokenResponse.Token, currentRefreshToken!);
@@ -1111,11 +1110,9 @@ public class TokenServiceTests
     [Fact]
     public async Task ExchangeTokenAsync_ShouldThrowUnauthorized_WhenProviderRejectedByValidator()
     {
-        // Unknown provider: the validator (backed by the registry) throws
-        // UnauthorizedException for any name that doesn't map to an enabled row.
-        // TokenService surfaces that as-is — the previous behavior of
-        // short-circuiting before calling the validator is gone now that the
-        // registry is the single source of truth for which providers exist.
+        // Unknown provider: the validator (backed by the registry, the single source of truth for
+        // which providers exist) throws UnauthorizedException for any name that doesn't map to an
+        // enabled row, and TokenService surfaces that as-is.
         _mockOidcTokenValidator
             .Setup(v => v.Validate("Auth0", It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new UnauthorizedException("Invalid token."));
@@ -1131,7 +1128,7 @@ public class TokenServiceTests
     [Fact]
     public async Task ExchangeTokenAsync_ShouldThrowUnauthorized_WhenGenericOidcValidatesButNoMatchingUser()
     {
-        // GenericOidc tokens are now fully validated and routed to
+        // GenericOidc tokens are validated and routed to
         // ResolveFromGenericOidcPrincipalAsync. When that method returns null
         // (no existing identity, no pending migration), TokenService rejects
         // with a user-facing message rather than a generic "Invalid token."
@@ -1202,7 +1199,7 @@ public class TokenServiceTests
             .Setup(s => s.GetOrCreateFromPrincipalAsync(principal))
             .ReturnsAsync((user.Id, (string?)null));
         _mockUserManager.Setup(x => x.FindByIdAsync(user.Id)).ReturnsAsync(user);
-        // Note: SeedActiveEntraIdentity NOT called → ExistsActive returns default (false).
+        // No SeedActiveEntraIdentity, so ExistsActive returns false.
 
         var act = () => _sut.ExchangeTokenAsync(
             new ExchangeTokenCommand(LoginProviders.MicrosoftEntraId, "token"),
@@ -1322,14 +1319,9 @@ public class TokenServiceTests
     [Fact]
     public async Task GetAuthProviders_ShouldExposePublicProviderFields()
     {
-        // Pin the shape contract: response includes Name/DisplayName/ProviderType/
-        // Authority/ClientId/Scopes per enabled provider. AllowedTenantIds is NOT
-        // exposed — it's a security gate and the frontend never needs it. If a
-        // future regression adds it to the response, this assertion catches it
-        // via the explicit field list (BeEquivalentTo treats extras as a failure
-        // when the expected shape doesn't include them — but here we just check
-        // each known field is right).
-        // Pin the fields the assertions below check; the faker fills the rest.
+        // Pin the shape contract: Name/DisplayName/ProviderType/Authority/ClientId/Scopes per
+        // enabled provider. AllowedTenantIds is a security gate the frontend never needs, so the
+        // response must not carry it. The faker fills every field the assertions below do not check.
         var entra = new OidcProviderFaker()
             .WithName(LoginProviders.MicrosoftEntraId)
             .WithDisplayName("Microsoft Entra ID")
@@ -1424,8 +1416,7 @@ public class TokenServiceTests
     [Fact]
     public async Task GetTokenAsync_ShouldOpenASecondSession_WhenUserSignsInAgain()
     {
-        // The reason sessions are rows: signing in on a second device must not displace the
-        // first. With the old single column, the second login silently invalidated the first.
+        // Signing in on a second device must not displace the first.
 
         // Arrange
         var user = CreateLocalUser();
@@ -1476,7 +1467,7 @@ public class TokenServiceTests
     [Fact]
     public async Task RefreshTokenAsync_ShouldThrowUnauthorized_WhenRefreshTokenWasIssuedBeforeLogout()
     {
-        // F8's core claim: signing out must revoke server-side, so a token captured
+        // Signing out must revoke server-side, so a token captured
         // beforehand can no longer mint a session.
 
         // Arrange
@@ -1535,8 +1526,7 @@ public class TokenServiceTests
     [Fact]
     public async Task RefreshTokenAsync_ShouldRevokeOnlyTheAffectedSession_WhenSupersededTokenIsReplayed()
     {
-        // Reuse kills the chain it was presented against — and only that chain. Under the old
-        // single-column model this revoked every device the user had.
+        // Reuse kills the chain it was presented against — and only that chain, not every device.
 
         // Arrange
         var user = CreateLocalUser();
@@ -1651,7 +1641,7 @@ public class TokenServiceTests
     [Fact]
     public async Task LogoutAsync_ShouldRevokeNothing_WhenNoRefreshTokenIsSupplied()
     {
-        // Regression: this once revoked every session. "I cannot tell which session this is"
+        // "I cannot tell which session this is"
         // is not a reason to end them all — the caller is signed out locally regardless.
 
         // Arrange

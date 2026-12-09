@@ -34,12 +34,12 @@ public sealed record ObjectiveHealthCheckEvidenceDto
     public IReadOnlyList<WorkItemProgressDailyRollupDto> WorkItemMetrics { get; init; } = [];
 
     /// <summary>
-    /// Monte Carlo forecast of the linked work against `schedule.targetDate`.
-    /// Null when `forecastUnavailableReason` says why.
+    /// Monte Carlo forecast of the linked work against <c>schedule.targetDate</c>.
+    /// Null when <c>forecastUnavailableReason</c> says why.
     /// </summary>
     public WorkItemForecastDto? Forecast { get; init; }
 
-    /// <summary>Why `forecast` is null, such as delivery forecasting being turned off.</summary>
+    /// <summary>Why <c>forecast</c> is null, such as delivery forecasting being turned off.</summary>
     public string? ForecastUnavailableReason { get; init; }
 
     /// <summary>The objective's health checks, newest first. The first is the last check.</summary>
@@ -61,20 +61,20 @@ public sealed record ObjectiveScheduleEvidenceDto
     /// <summary>The objective's start date, or the interval's start when it has none.</summary>
     public required LocalDate StartDate { get; init; }
 
-    /// <summary>True when `startDate` is the interval's start because the objective has none.</summary>
+    /// <summary>True when <c>startDate</c> is the interval's start because the objective has none.</summary>
     public required bool StartDateDefaulted { get; init; }
 
     /// <summary>The objective's target date, or the interval's end when it has none.</summary>
     public required LocalDate TargetDate { get; init; }
 
-    /// <summary>True when `targetDate` is the interval's end because the objective has none.</summary>
+    /// <summary>True when <c>targetDate</c> is the interval's end because the objective has none.</summary>
     public required bool TargetDateDefaulted { get; init; }
 
-    /// <summary>Today's date, against which `elapsedShare` is measured.</summary>
+    /// <summary>Today's date, against which <c>elapsedShare</c> is measured.</summary>
     public required LocalDate Today { get; init; }
 
     /// <summary>
-    /// How much of the window from `startDate` to `targetDate` has passed,
+    /// How much of the window from <c>startDate</c> to <c>targetDate</c> has passed,
     /// from 0 (not started) to 1 (target reached or passed).
     /// </summary>
     public required double ElapsedShare { get; init; }
@@ -94,7 +94,7 @@ public sealed record ObjectiveChangesSinceLastCheckDto
 
     /// <summary>
     /// Progress points gained (or, negative, lost) since the last check. Null when
-    /// `progressAtLastCheck` is.
+    /// <c>progressAtLastCheck</c> is.
     /// </summary>
     public double? ProgressChange { get; init; }
 

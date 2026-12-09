@@ -47,19 +47,16 @@ public sealed class GetPortfolioRankingScoreboardQueryHandler(
             .Select(p => p.Id)
             .ToListAsync(cancellationToken);
 
-        // Step 1 (scalar group-by): find each project's CURRENT score id (highest Sequence). EF can
-        // translate group-by + First() when only scalars are projected — not when child collections
-        // are pulled from the grouped element, so we resolve the id here, then load the full snapshot.
+        // Each project's current score id (highest Sequence). Resolve the id first and load the snapshot
+        // after: EF translates group-by + First() only when scalars are projected, not child collections.
         var currentScoreIds = await _ppmDbContext.ProjectScores
             .Where(s => projectIds.Contains(s.ProjectId))
             .GroupBy(s => s.ProjectId)
             .Select(g => g.OrderByDescending(s => s.Sequence).First().Id)
             .ToListAsync(cancellationToken);
 
-        // Step 2: load those current scores with ratings/outputs, keeping only the ones produced by the
-        // current model. A project whose current score used a different/older model is excluded — the
-        // breakdown reflects the project's *current* score, never a stale one, so it can't show under
-        // mismatched headers.
+        // Only current scores produced by the current model: a project whose current score used another
+        // model is left out rather than shown with a stale score under mismatched headers.
         result.Projects = await _ppmDbContext.ProjectScores
             .AsSplitQuery()
             .Where(s => currentScoreIds.Contains(s.Id) && s.ScoringModelId == modelId)

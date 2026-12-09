@@ -73,6 +73,7 @@ public sealed record TeamCapacityRoleDto
 /// <summary>One person's time on a team over a date range.</summary>
 public sealed record TeamCapacityPersonDto
 {
+    /// <summary>The employee whose time this is.</summary>
     public required NavigationDto Employee { get; set; }
 
     /// <summary>
@@ -128,6 +129,7 @@ public sealed record TeamCapacityTimeAwayDto
 /// <summary>An allocation of a person's time to the team.</summary>
 public sealed record TeamCapacityAllocationDto
 {
+    /// <summary>The allocation's id.</summary>
     public required Guid Id { get; set; }
 
     /// <summary>The team member role the time is spent in, or null when none was chosen.</summary>

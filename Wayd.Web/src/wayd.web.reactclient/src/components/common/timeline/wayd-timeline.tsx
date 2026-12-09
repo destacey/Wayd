@@ -1,13 +1,12 @@
 'use client'
 
-// timeline/wayd-timeline.tsx — public component. Variant-driven; wires the
-// scale + layout strategy + render layer. Built in parallel to the existing
-// WaydTimeline (no facade swap) so pages migrate one at a time.
+// The public timeline component. Variant-driven; wires the scale, layout
+// strategy and render layer.
 //
 // Layout: an antd Splitter divides a left pane (group labels) from a right pane
-// (axis + chart). Users drag the splitter to resize the label column — no
-// separate "group width" control needed. Each pane is a vertical stack
-// [header | scroll body]; the two bodies' vertical scroll is kept in sync.
+// (axis + chart); dragging the splitter resizes the label column. Each pane is a
+// vertical stack [header | scroll body]; the two bodies' vertical scroll is kept
+// in sync.
 
 import {
   useCallback,
@@ -74,8 +73,7 @@ const MIN_PX_PER_DAY = 3
 const DAY_MS = 86_400_000
 const ONE_DAY_LABEL_GAP = 4
 const ONE_DAY_LABEL_EXTRA_PX = 8
-// Minimum visible time span when fully zoomed in (1 day), matching the legacy
-// timeline's `zoomMin`.
+// Minimum visible time span when fully zoomed in.
 const ZOOM_MIN_MS = DAY_MS
 // Multiplier applied per zoom-in/out step (buttons) and per wheel notch.
 const ZOOM_STEP = 1.2
@@ -135,17 +133,17 @@ export function WaydTimeline<TItem = unknown, TGroup = unknown>(
 
   // The drill-level model is opt-in: an adapter signals it by setting explicit
   // `treeLevel` values on items or groups. This is distinct from structural
-  // hierarchy (parentId on groups, which Gantt will also use) — a Gantt tree is
-  // hierarchical but every item still gets its own row with no level filtering.
-  // Flat peer groups (PI objectives) and future Gantt consumers never set
-  // treeLevel, so they bypass resolveLevel and the drill controls entirely.
+  // hierarchy (parentId on groups) — a Gantt tree is hierarchical but every item
+  // still gets its own row with no level filtering. Flat peer groups (PI
+  // objectives) and Gantt consumers never set treeLevel, so they bypass
+  // resolveLevel and the drill controls entirely.
   const usesDrillLevel =
     hasGroups &&
     (groups!.some((g) => g.treeLevel != null) ||
       items.some((i) => i.treeLevel != null))
 
-  // Drill-through level (1-based). Only meaningful when usesDrillLevel is true.
-  // maxLevel = deepest treeLevel present across groups and items.
+  // Drill-through level (1-based); meaningful only when usesDrillLevel is true.
+  // maxLevel is the deepest treeLevel across groups and items.
   const maxLevel = usesDrillLevel
     ? Math.max(
         1,
@@ -167,7 +165,7 @@ export function WaydTimeline<TItem = unknown, TGroup = unknown>(
     !!toolbarRightSlot
 
   // wrapperRef = toolbar + chart (fullscreen target). chartRootRef = just the
-  // bordered chart container (save-as-image target, so the toolbar is excluded).
+  // bordered chart container (save-as-image source, toolbar excluded).
   const wrapperRef = useRef<HTMLDivElement>(null)
   // antd's App context supplies the toast api. Unlike the useMessage hook it
   // degrades to a no-op warning outside a provider, so this shared component
@@ -177,20 +175,17 @@ export function WaydTimeline<TItem = unknown, TGroup = unknown>(
   const footerRef = useRef<HTMLDivElement>(null)
   const [isFullScreen, setIsFullScreen] = useState(false)
 
-  // User-togglable current-time line (settings menu); seeded from the prop.
+  // Settings-menu toggles; the current-time line is seeded from the prop.
   const [showCurrentTime, setShowCurrentTime] = useState(showCurrentTimeDefault)
-  // User-togglable vertical gridlines (settings menu); default on.
   const [showVerticalGridlines, setShowVerticalGridlines] = useState(true)
-  // User-togglable weekend shading (settings menu); default off.
   const [showWeekends, setShowWeekends] = useState(false)
-  // User-togglable compact mode (settings menu); default off.
   const [isCompact, setIsCompact] = useState(false)
   const effectiveLaneHeight = isCompact ? COMPACT_LANE_HEIGHT : laneHeight
 
   // Group-column width. Self-persisted per instance when `storageKey` is set, so
   // a user's splitter resize survives reloads with no consumer wiring; otherwise
-  // it's plain ephemeral state seeded from the prop default. When there's no
-  // storageKey we never touch localStorage at all (no shared/`__none__` key).
+  // it's plain ephemeral state seeded from the prop default and localStorage is
+  // never touched, so instances without a key never share a width.
   const widthStorageKey = storageKey
     ? `wayd-timeline:groupWidth:${storageKey}`
     : null
@@ -215,7 +210,8 @@ export function WaydTimeline<TItem = unknown, TGroup = unknown>(
     }
   }
 
-  // Measured group-label heights (by groupId) → rows grow to fit wrapped labels.
+  // Measured group-label heights (by rowKey, else groupId) → rows grow to fit
+  // wrapped labels.
   const [labelHeights, setLabelHeights] = useState<Map<string, number>>(
     () => new Map(),
   )
@@ -237,10 +233,9 @@ export function WaydTimeline<TItem = unknown, TGroup = unknown>(
     })
   }
 
-  // "Fullscreen" here means fill the browser's current viewport (not the OS
-  // monitor) — a CSS fixed-position overlay, matching the legacy timeline.
-  // Native requestFullscreen would take over the whole monitor, which isn't
-  // what we want. Esc exits.
+  // "Fullscreen" fills the browser viewport with a CSS fixed-position overlay.
+  // Do not use native requestFullscreen: it takes over the whole monitor. Esc
+  // exits.
   const toggleFullScreen = () => setIsFullScreen((v) => !v)
 
   useEffect(() => {
@@ -253,8 +248,8 @@ export function WaydTimeline<TItem = unknown, TGroup = unknown>(
   }, [isFullScreen])
 
   // Measure the chart viewport width so the time scale maps onto real pixels.
-  // Use a CALLBACK ref: it fires exactly when the chart node attaches, which
-  // removes all timing ambiguity around when the (Splitter-nested) panel mounts.
+  // Use a callback ref: it fires exactly when the chart node attaches, whenever
+  // the Splitter-nested panel happens to mount.
   const chartRef = useRef<HTMLDivElement | null>(null)
   const observerRef = useRef<ResizeObserver | null>(null)
   const scrollRafRef = useRef<number | null>(null)
@@ -291,22 +286,20 @@ export function WaydTimeline<TItem = unknown, TGroup = unknown>(
     allowZoom: true,
   })
 
-  // While true, every resize re-locks the scroll to windowStart (the "home" view).
-  // Set to false the first time the user pans or zooms.
-  // Ref for synchronous reads in hot-path handlers (scroll, pan, zoom).
-  // State mirrors it for the render (canReset prop).
+  // While true, every resize re-locks the scroll to windowStart (the "home" view);
+  // cleared the first time the user pans or zooms. The ref serves synchronous
+  // reads in scroll/pan/zoom handlers; the state mirrors it for canReset.
   const isInitialViewRef = useRef(true)
   const [isInitialView, setIsInitialView] = useState(true)
   // Reset to the home view whenever the storageKey changes (different timeline
-  // instance). Uses the state-during-render pattern (same as prevWidthKey above)
-  // so React can bail out without a double-render from an effect.
+  // instance), adjusting state during render rather than in an effect.
   const [prevStorageKey, setPrevStorageKey] = useState(storageKey)
   if (prevStorageKey !== storageKey) {
     setPrevStorageKey(storageKey)
     setIsInitialView(true)
   }
-  // The isInitialViewRef mutation must stay in an effect — refs can't be written
-  // during render. Keep it in sync with the state transition above.
+  // The ref writes must stay in an effect — refs can't be written during render.
+  // Keep this in step with the state transition above.
   const prevStorageKeyRef = useRef(storageKey)
   useLayoutEffect(() => {
     if (prevStorageKeyRef.current !== storageKey) {
@@ -338,28 +331,25 @@ export function WaydTimeline<TItem = unknown, TGroup = unknown>(
       : { items, groups: groups ?? [] }
 
   // ── Horizontal time geometry (domain + zoom) ──────────────────────────────
-  // The render domain is the HARD BOUNDS [minDate, maxDate], defaulting to the
-  // view window. This is also the pan/zoom limit, so
-  // the axis matches the consumer's bounds exactly (e.g. the roadmap dates).
-  // Items extending past the bounds are clipped at the canvas edge; we do NOT
-  // widen the domain to fit them.
-  // Domain must fully contain the window so the canvas is always wide enough to
+  // The render domain is the hard bounds [minDate, maxDate], defaulting to the
+  // view window, and is also the pan/zoom limit, so the axis matches the
+  // consumer's bounds (e.g. the roadmap dates). Items past the bounds are
+  // clipped at the canvas edge; do not widen the domain to fit them.
+  // The domain must contain the window so the canvas is always wide enough to
   // scroll windowStart to the left edge with windowEnd visible at the right.
   const domainStart = Math.min(minDate ?? windowStart, windowStart)
   const domainEnd = Math.max(domainStart + 1, maxDate ?? windowEnd, windowEnd)
   const domainMs = domainEnd - domainStart
   const windowMs = Math.max(1, windowEnd - windowStart)
-  // Base width is defined so that zoom=1 shows exactly the window
-  // (windowStart→windowEnd) in the viewport. The full canvas is wider by the
-  // domain/window ratio so the user can pan into minDate/maxDate on either side.
-  // We do NOT apply a per-day minimum here — that would make multi-year windows
-  // wider than the viewport at zoom=1. Users zoom in if they need finer detail.
+  // At zoom=1 the viewport shows exactly windowStart→windowEnd; the canvas is
+  // wider by the domain/window ratio so the user can pan to minDate/maxDate.
+  // Do not apply a per-day minimum here — it would make multi-year windows wider
+  // than the viewport at zoom=1.
   const baseWidth = Math.max(viewportWidth, 1) * (domainMs / windowMs)
-  // zoomMin: the factor that fits the entire domain into the viewport (zoom out
-  // floor). At this zoom, chartWidth === viewportWidth and the user can see
-  // minDate→maxDate without scrolling. Always <= 1 since baseWidth >= viewportWidth.
+  // zoomMin fits the entire domain into the viewport (chartWidth ===
+  // viewportWidth). Always <= 1 since baseWidth >= viewportWidth.
   const zoomMin = domainMs > 0 ? windowMs / domainMs : 1
-  // zoomMax: cap zoom-in so the viewport never spans less than ZOOM_MIN_MS (1 day).
+  // zoomMax keeps the viewport spanning at least ZOOM_MIN_MS.
   const zoomMax = maxZoom(baseWidth, viewportWidth, domainMs, ZOOM_MIN_MS)
   const effectiveZoom = clampZoom(zoom, { min: zoomMin, max: zoomMax })
   const chartWidth = baseWidth * effectiveZoom
@@ -424,9 +414,9 @@ export function WaydTimeline<TItem = unknown, TGroup = unknown>(
     observer.observe(el)
     observerRef.current = observer
 
-    // Ctrl/Cmd + wheel = zoom, anchored on the cursor. Must be a NON-passive
-    // listener so we can preventDefault the browser's pinch/scroll-zoom. Plain
-    // wheel (no modifier) falls through to native horizontal/vertical scroll.
+    // Ctrl/Cmd + wheel = zoom, anchored on the cursor. Must be a non-passive
+    // listener so it can preventDefault the browser's pinch/scroll-zoom. A plain
+    // wheel falls through to native scrolling.
     const onWheel = (e: WheelEvent) => {
       const geom = zoomGeomRef.current
       if (!geom.allowZoom) return
@@ -451,11 +441,10 @@ export function WaydTimeline<TItem = unknown, TGroup = unknown>(
     [],
   )
 
-  // After every render, publish current zoom geometry for the (stable) wheel
-  // listener and toolbar handlers to read — and, when a zoom changed chartWidth,
-  // set scrollLeft so the anchor stays fixed. useLayoutEffect runs before paint,
-  // so the user never sees an intermediate (mis-scrolled) frame. Also syncs the
-  // axis viewport (it mirrors chart scroll).
+  // After every render, publish current geometry for the (stable) wheel listener
+  // and toolbar handlers, then apply any staged scroll: the zoom anchor's, or the
+  // visible start captured before a drill-level change. A layout effect, so no
+  // mis-scrolled frame is painted.
   useLayoutEffect(() => {
     windowGeomRef.current = { domainStart, domainMs, windowStart, windowMs }
     zoomGeomRef.current = {
@@ -511,8 +500,7 @@ export function WaydTimeline<TItem = unknown, TGroup = unknown>(
   ])
 
   // While in the initial view (no user pan/zoom), lock scroll to windowStart
-  // on every render where the viewport is measured. Runs in useLayoutEffect so
-  // it applies before paint — no flash of wrong position.
+  // whenever the viewport is measured, before paint.
   useLayoutEffect(() => {
     if (!isInitialViewRef.current) return
     const chart = chartRef.current
@@ -524,11 +512,10 @@ export function WaydTimeline<TItem = unknown, TGroup = unknown>(
       windowStart,
       baseWidth,
     )
-    // Only apply if the canvas is wide enough to scroll to this offset.
     if (chart.scrollWidth <= offset) return
     applyHorizontalScrollToDom(offset)
-    // Defer state update to avoid setState-in-effect lint error; bar labels
-    // tolerate a one-frame lag after a programmatic scroll to windowStart.
+    // Deferred: lint forbids setState in an effect, and bar labels tolerate a
+    // one-frame lag.
     requestAnimationFrame(() => setScrollLeft(offset))
   }, [
     viewportWidth,
@@ -540,15 +527,15 @@ export function WaydTimeline<TItem = unknown, TGroup = unknown>(
     applyHorizontalScrollToDom,
   ])
 
-  // Chart scroll drives: axis horizontal sync + group-column vertical sync, and
-  // a debounced scrollLeft state so bar labels can stick to the visible left
-  // edge (rAF-throttled to avoid re-rendering bars on every scroll event).
+  // Chart scroll drives the axis's horizontal and the group column's vertical
+  // scroll, plus scrollLeft/scrollTop state (rAF-throttled, so bars do not
+  // re-render on every scroll event) for sticky bar labels and virtualization.
   const onChartScroll = () => {
     const chart = chartRef.current
     if (!chart) return
-    // Any scroll (including Shift+wheel / trackpad horizontal pan) means the user
-    // has navigated away from the default window — clear the initial-view lock so
-    // a later viewport resize doesn't snap back to windowStart.
+    // A user scroll (Shift+wheel, trackpad pan) leaves the home view: clear the
+    // initial-view lock so a later resize doesn't snap back to windowStart.
+    // Programmatic scrolls flag themselves to keep the lock.
     const preserveInitialView = preserveInitialViewOnNextScrollRef.current
     preserveInitialViewOnNextScrollRef.current = false
     if (isInitialViewRef.current && !preserveInitialView) {
@@ -703,14 +690,12 @@ export function WaydTimeline<TItem = unknown, TGroup = unknown>(
     const w = chart?.clientWidth ?? viewportWidth
     const offset =
       g.windowMs > 0 ? ((g.windowStart - g.domainStart) / g.windowMs) * w : 0
-    // Always apply the scroll immediately via DOM refs so panning-only resets
-    // work even when zoom is already 1 (setZoom(1) would be a no-op → no
-    // layout effect → pendingScrollLeftRef never consumed).
+    // Apply immediately: when zoom is already 1, setZoom(1) does not re-render,
+    // so the staged scroll below would never be consumed.
     if (chart) {
       applyHorizontalScroll(offset)
     }
-    // Also stage via pendingScrollLeftRef as a fallback for when the zoom
-    // changes (layout effect fires on the next paint and re-applies it).
+    // Also stage it, so it is re-applied once a zoom change resizes the canvas.
     pendingScrollLeftRef.current = offset
     setZoom(1)
   }
@@ -783,10 +768,9 @@ export function WaydTimeline<TItem = unknown, TGroup = unknown>(
   // using heights measured in the rendered column (see GroupColumn onMeasure).
   const { rows, totalHeight } = growRowsForLabels(base.rows, labelHeights)
 
-  // Virtualize: only rows intersecting the viewport (plus overscan) render.
-  // The full totalHeight is kept as a spacer so the scrollbar reflects all rows.
-  // During an image capture we bypass windowing so EVERY row is in the DOM (the
-  // capture renders the full vertical extent, including rows scrolled off-view).
+  // Virtualize: only rows intersecting the viewport (plus overscan) render; the
+  // full totalHeight keeps the scrollbar honest. During an image capture every
+  // row renders, so the group column measures every label.
   const visibleRange = isCapturing
     ? { startIndex: 0, endIndex: rows.length - 1 }
     : getVisibleRange(rows, scrollTop, viewportHeight)
@@ -804,11 +788,10 @@ export function WaydTimeline<TItem = unknown, TGroup = unknown>(
     resolved.groups.map((g) => [g.id, g]),
   )
 
-  // The model the SVG export draws from. `rows` here are the GROWN rows, so
-  // exported row heights match the screen — that growth comes from DOM label
-  // measurement and cannot be recomputed outside a rendered timeline.
-  // The export covers the CURRENTLY VISIBLE time window, not the whole domain —
-  // matching what the user sees. See createExportScale.
+  // The model the SVG export draws from. `rows` are the grown rows, so exported
+  // row heights match the screen — that growth comes from DOM label measurement
+  // and cannot be recomputed outside a rendered timeline. The export covers the
+  // currently visible time window, not the whole domain.
   const exportScale = createExportScale({ scale, scrollLeft, viewportWidth })
 
   const exportModel: TimelineExportModel = {
@@ -825,10 +808,9 @@ export function WaydTimeline<TItem = unknown, TGroup = unknown>(
   }
 
   const saveImage = (format: TimelineExportFormat = 'png') => {
-    // Force every row into the DOM first (virtualization is normally on) so the
-    // group column measures EVERY label — the export's row heights come from
-    // those measurements. Then render once the full-height layout has painted,
-    // and turn windowing back on.
+    // Render every row first so the group column measures every label — the
+    // export's row heights come from those measurements. Then export once the
+    // full-height layout has painted, and turn windowing back on.
     setIsCapturing(true)
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
@@ -878,8 +860,7 @@ export function WaydTimeline<TItem = unknown, TGroup = unknown>(
 
         run()
           .catch((error: unknown) => {
-            // Nothing else surfaces an export failure — without this the user
-            // just never gets a file and is told nothing.
+            // Nothing else surfaces an export failure.
             messageApi.error(
               error instanceof Error
                 ? error.message
@@ -891,11 +872,10 @@ export function WaydTimeline<TItem = unknown, TGroup = unknown>(
     })
   }
 
-  // Show the group column + splitter only when the resolved level actually has
-  // groups. At drill level 1 there are none → render a flat, full-width chart.
+  // Without groups (e.g. drill level 1) render a flat, full-width chart with no
+  // group column or splitter.
   const showGroupColumn = resolved.groups.length > 0
 
-  // The right pane (axis + chart) is shared by both grouped/ungrouped layouts.
   const rightPane = (
     <div className={styles.pane}>
       <div className={styles.axisViewport} ref={axisViewportRef}>
@@ -999,8 +979,7 @@ export function WaydTimeline<TItem = unknown, TGroup = unknown>(
             // instance (storageKey) changes so a different roadmap's persisted
             // width is applied.
             key={storageKey ?? 'default'}
-            // Persist the resized group-column width (first panel) on drop. Using
-            // onResizeEnd (not onResize) avoids writing to storage on every frame.
+            // Persist the group-column width on drop, not on every frame.
             onResizeEnd={(sizes) => {
               const next = sizes[0]
               if (typeof next === 'number' && next > 0) setColumnWidth(next)

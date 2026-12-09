@@ -11,9 +11,8 @@ export interface ProjectLifecycleFactsProps {
 /**
  * A project lifecycle's stable facts, for the details panel.
  *
- * These were the "Details" tab, which held two lines and opened by default —
- * so the stages, which are what a lifecycle actually is, sat one click behind
- * them. As facts they are visible alongside the stages instead.
+ * Facts rather than a tab of their own, so they show alongside the stages,
+ * which are what a lifecycle is.
  */
 const ProjectLifecycleFacts = ({ lifecycle }: ProjectLifecycleFactsProps) => (
   <Flex vertical gap={10}>

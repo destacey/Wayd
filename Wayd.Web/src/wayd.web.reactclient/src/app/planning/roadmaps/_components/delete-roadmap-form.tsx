@@ -43,7 +43,7 @@ const DeleteRoadmapForm = ({
       okType="danger"
       confirmLoading={isSaving}
       onCancel={handleCancel}
-      keyboard={false} // disable esc key to close modal
+      keyboard={false}
       destroyOnHidden
     >
       {roadmap?.key} - {roadmap?.name}

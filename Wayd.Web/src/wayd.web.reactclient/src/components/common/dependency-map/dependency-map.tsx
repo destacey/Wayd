@@ -1,8 +1,8 @@
 'use client'
 
 import { WaydTooltip } from '@/src/components/common'
-// The timeline's, because saving a drawn SVG is the same job whatever drew it: rasterising the vector
-// beats screenshotting the DOM, which is what dropped this map's edges when it did.
+// The timeline's, because saving a drawn SVG is the same job whatever drew it. Rasterise the vector;
+// screenshotting the DOM drops the map's edges.
 import {
   downloadSvg,
   downloadSvgAsPng,
@@ -561,9 +561,9 @@ const DependencyMap = ({
           nodes={nodes}
           edges={styledEdges}
           nodeTypes={nodeTypes}
-          // React Flow turns pointer events off for a node that is not selectable, draggable or
-          // connectable and has no click handler — which left the links inside the nodes dead to the
-          // mouse. Handling the click is also what makes the whole node clickable, not just its anchor.
+          // Keep this handler: React Flow turns pointer events off for a node that is not selectable,
+          // draggable or connectable and has no click handler, which leaves the links inside the nodes dead
+          // to the mouse. It also makes the whole node clickable, not just its anchor.
           onNodeClick={(event, node) => {
             // Links navigate themselves, and a button inside a node (expand, show more) does its own job.
             if ((event.target as HTMLElement).closest('a, button')) return

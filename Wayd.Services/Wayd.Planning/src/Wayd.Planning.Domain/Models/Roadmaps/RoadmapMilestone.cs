@@ -25,11 +25,9 @@ public sealed class RoadmapMilestone : BaseRoadmapItem
     /// <summary>
     /// Updates the Roadmap Milestone.
     /// </summary>
-    /// <param name="roadmapMilestone"></param>
-    /// <returns></returns>
     internal Result Update(IUpsertRoadmapMilestone roadmapMilestone, RoadmapActivity? parentActivity)
     {
-        // TODO: this initial implementation requires going through the Roadmap to update the Roadmap Milestone. This is needed to verify permissions against the Roadmap within the Domain layer.
+        // TODO: updates go through the Roadmap so the domain can check permissions against it.
 
         if (ParentId != roadmapMilestone.ParentId)
         {
@@ -53,8 +51,6 @@ public sealed class RoadmapMilestone : BaseRoadmapItem
     /// <summary>
     /// Updates the date of the Roadmap Milestone.
     /// </summary>
-    /// <param name="date"></param>
-    /// <returns></returns>
     internal Result UpdateDate(IUpsertRoadmapMilestoneDate date)
     {
         Date = date.Date;
@@ -66,7 +62,6 @@ public sealed class RoadmapMilestone : BaseRoadmapItem
     /// Shifts the Milestone's date by the given number of days (negative shifts earlier). Used when
     /// an ancestor Activity is moved as a whole and the entire subtree shifts with it.
     /// </summary>
-    /// <param name="days"></param>
     internal void ShiftDate(int days)
     {
         if (days == 0)
@@ -78,12 +73,8 @@ public sealed class RoadmapMilestone : BaseRoadmapItem
     }
 
     /// <summary>
-    /// Creates a new Roadmap RoadmapMilestone.
+    /// Creates a new Roadmap Milestone.
     /// </summary>
-    /// <param name="roadmapId"></param>
-    /// <param name="parentId"></param>
-    /// <param name="milestone"></param>
-    /// <returns></returns>
     internal static RoadmapMilestone Create(Guid roadmapId, Guid? parentId, IUpsertRoadmapMilestone milestone)
     {
         return new RoadmapMilestone(roadmapId, milestone.Name, milestone.Description, milestone.Date, parentId, milestone.Color);

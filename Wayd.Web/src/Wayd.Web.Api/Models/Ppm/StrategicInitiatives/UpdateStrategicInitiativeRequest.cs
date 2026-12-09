@@ -2,8 +2,10 @@
 
 namespace Wayd.Web.Api.Models.Ppm.StrategicInitiatives;
 
+/// <summary>Replaces a strategic initiative's name, description, dates, sponsors and owners; status, portfolio, KPIs and linked projects are changed separately. An omitted or empty role list removes everyone in that role; only an explicit null leaves it unchanged.</summary>
 public sealed record UpdateStrategicInitiativeRequest
 {
+    /// <summary>The strategic initiative's id; must match the id in the route.</summary>
     public Guid Id { get; set; }
 
     /// <summary>

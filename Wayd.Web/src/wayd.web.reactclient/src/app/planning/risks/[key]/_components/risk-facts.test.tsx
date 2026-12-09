@@ -61,8 +61,7 @@ describe('RiskFacts', () => {
   })
 
   it('links a team-of-teams risk to its own route', () => {
-    // Arrange — the two team kinds have different routes, and a risk carries
-    // the planning projection rather than a TeamNavigationDto.
+    // Arrange — the two team kinds have different routes.
     render(
       <RiskFacts
         risk={{

@@ -27,7 +27,8 @@ export interface MoveIntakeRequestButtonProps {
 /**
  * The request's workflow at hand: every status it can move to, in the workflow's order. A move that needs
  * nothing happens on the click; one that needs a reason the requester reads, the request a duplicate gives way
- * to, or, for Waiting on Requester, the question being asked, opens the status form on that status. The statuses are fetched when the menu first opens.
+ * to, or, for Waiting on Requester, the question being asked, opens the status form on that status. The
+ * statuses are fetched when the menu first opens.
  */
 const MoveIntakeRequestButton: FC<MoveIntakeRequestButtonProps> = ({
   request,

@@ -75,16 +75,10 @@ const isOutOfDate = (errorInfo: unknown): boolean =>
   (errorInfo as { outOfDate?: unknown }).outOfDate === true
 
 /**
- * Manages boilerplate for Ant Design modal forms: form instance, permission
- * gating, validation state, saving state, and OK/Cancel handlers.
+ * Runs an Ant Design modal form: the form instance, the permission gate,
+ * validity and saving state, and the OK/Cancel handlers.
  *
- * Replaces the common pattern of `useState(isOpen)` + `useState(isSaving)` +
- * `useState(isValid)` + `Form.useWatch` + validation `useEffect` + permission
- * check `useEffect` that is repeated across 57+ form components.
- *
- * When `permission` is provided (a claim string like
- * `'Permissions.Roadmaps.Create'`), the hook checks the claim via
- * `useAuth().hasPermissionClaim()`. If denied, `onCancel` is called
+ * When `permission` is given and the user lacks it, `onCancel` is called
  * immediately and an error toast is shown — the modal never becomes visible.
  */
 function useModalForm<TValues = Record<string, unknown>>({
@@ -113,18 +107,17 @@ function useModalForm<TValues = Record<string, unknown>>({
     onCancel()
   }, [permission, permissionAllowed, messageApi, onCancel])
 
-  // Validate on every field value change using Form.useWatch.
-  // This is the proven Ant Design pattern — useWatch triggers a re-render
-  // when any field value changes, and the effect runs validateFields without
-  // causing the infinite loop that onFieldsChange + validateFields creates.
+  // Revalidate whenever a field value changes, through the re-render useWatch
+  // triggers. Do not validate from onFieldsChange instead: validateFields
+  // fires it again and loops forever.
   const formValues = Form.useWatch([], form)
 
   // Only the latest run may set the result, and a run Ant Design rejects as
   // `outOfDate` — another validation started while it was in flight, such as
   // a field's own on-change rule — validates again rather than counting as a
-  // failure. Read as one, that rejection left a form whose fields are all
-  // optional disabled when it opened, since opening runs this twice: before
-  // its fields register and again once they have.
+  // failure. Counted as one, it would leave a form whose fields are all
+  // optional disabled on open, since opening runs this twice: before its
+  // fields register and again once they have.
   useEffect(() => {
     let isLatest = true
 

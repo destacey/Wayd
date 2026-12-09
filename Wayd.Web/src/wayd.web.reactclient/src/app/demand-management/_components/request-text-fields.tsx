@@ -9,8 +9,8 @@ const { Item } = Form
 const { Text } = Typography
 
 /**
- * Said where the title is typed. Titles are written by requesters and nothing sanitises them, so the
- * summary tier is where a careless title leaks; saying so is the honest version.
+ * Said where the title is typed. The title is in the summary tier, which every reader of requests sees,
+ * and nothing sanitises it, so a careless title leaks what the desk keeps private.
  */
 export const TITLE_VISIBILITY_NOTE =
   'Everyone in the company who can view requests sees the title, even when the detail is kept to the desk. Write a title you would be comfortable with anyone reading.'

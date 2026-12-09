@@ -97,9 +97,8 @@ public class GetProjectStatusHistoryQueryHandlerTests : IDisposable
         // Arrange
         // Proposed -> Active -> Completed -> Active -> Completed. Reverting lets a project enter the same
         // status more than once, so two rows here share a FromStatus of Active and two share Completed.
-        // Ordering by following each row's FromStatus back to the previous row's ToStatus cannot resolve
-        // that — the walk has a choice at every revisited status and can short-circuit the loop, dropping
-        // everything after it out of order. The stored sequence is what makes this history orderable.
+        // Following each row's FromStatus back to the previous row's ToStatus cannot order that — the walk
+        // has a choice at every revisited status — so only the stored sequence can.
         var projectId = Guid.NewGuid();
         var stamp = Instant.FromUtc(2026, 2, 1, 0, 0);
 

@@ -40,9 +40,6 @@ public sealed class GetConnectionsQueryHandler(IAppIntegrationDbContext appInteg
         if (request.Capability.HasValue)
             connections = [.. connections.Where(c => c.Connector.HasCapability(request.Capability.Value))];
 
-        // Map each connection to its appropriate derived DTO type for polymorphic serialization.
-        // Every concrete connection type must have an arm here — falling through to the base DTO
-        // would silently drop the configuration and $type discriminator, so throw instead.
         var systemIds = connections.Where(c => c.ExternalSystemId.HasValue).Select(c => c.ExternalSystemId!.Value).Distinct().ToList();
         var systems = systemIds.Count == 0
             ? []
@@ -50,6 +47,8 @@ public sealed class GetConnectionsQueryHandler(IAppIntegrationDbContext appInteg
                 .Where(s => systemIds.Contains(s.Id))
                 .ToDictionaryAsync(s => s.Id, ExternalSystemNavigationDto.From, cancellationToken);
 
+        // Every concrete connection type needs an arm here: the base DTO would silently drop the
+        // configuration and $type discriminator, so an unmapped type throws.
         return [.. connections.Select(connection =>
         {
             ConnectionListDto dto = connection switch

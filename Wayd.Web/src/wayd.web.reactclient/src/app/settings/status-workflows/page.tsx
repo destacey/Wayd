@@ -39,7 +39,7 @@ const StatusWorkflowsPage = () => {
   } = useGetStatusWorkflowsQuery(undefined)
 
   // Reassignment is keyed by assignment, not workflow, and the list row carries
-  // only a flag — so the assignment is matched back by owner type.
+  // only a flag — so the organization-wide assignment is matched back by workflow id.
   const { data: assignments, refetch: refetchAssignments } =
     useGetWorkflowAssignmentsQuery(undefined)
 
@@ -53,9 +53,9 @@ const StatusWorkflowsPage = () => {
 
   useLoadFailureToast(error, 'An error occurred while loading status workflows')
 
-  // Owner, category and alias arrive as navigation objects rather than flat
-  // fields, so every one of those columns needs an accessorFn — a dotted
-  // accessorKey would be read as a literal key name.
+  // Owner arrives as a navigation object rather than a flat field, so its
+  // column needs an accessorFn — a dotted accessorKey would be read as a
+  // literal key name.
   const columns = useMemo<ColumnDef<StatusWorkflowListDto, any>[]>(() => {
     const organizationAssignment = (workflowId: string) =>
       assignments?.find((a) => a.workflow.id === workflowId && !a.scopeId)

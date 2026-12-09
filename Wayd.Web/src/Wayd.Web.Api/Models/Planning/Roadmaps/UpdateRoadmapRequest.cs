@@ -3,6 +3,9 @@ using Wayd.Planning.Application.Roadmaps.Commands;
 
 namespace Wayd.Web.Api.Models.Planning.Roadmaps;
 
+/// <summary>
+/// The full replacement details for a roadmap: name, description, dates, owners and visibility.
+/// </summary>
 public sealed record UpdateRoadmapRequest
 {
     /// <summary>
@@ -36,7 +39,8 @@ public sealed record UpdateRoadmapRequest
     public List<Guid> OwnerIds { get; set; } = default!;
 
     /// <summary>
-    /// The visibility id for the Roadmap. If the Roadmap is public, all users can see the Roadmap. Otherwise, only its owners and Roadmaps administrators can see it.
+    /// The Roadmap's visibility: 1 Public, which all users can see, or 2 Private, which only its owners and Roadmaps
+    /// administrators can see.
     /// </summary>
     public int VisibilityId { get; set; }
 

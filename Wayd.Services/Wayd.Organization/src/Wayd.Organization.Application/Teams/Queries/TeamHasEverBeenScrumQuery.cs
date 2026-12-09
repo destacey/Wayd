@@ -20,7 +20,6 @@ public sealed class TeamHasEverBeenScrumQueryHandler(IOrganizationDbContext orga
         if (!teamExists)
             return null;
 
-        // Query through Team aggregate
         return await _organizationDbContext.Teams
             .Where(t => t.Id == request.TeamId)
             .SelectMany(t => t.OperatingModels)

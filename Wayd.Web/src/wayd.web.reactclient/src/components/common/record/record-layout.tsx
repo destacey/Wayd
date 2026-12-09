@@ -189,9 +189,9 @@ const RecordLayoutInner = ({
               {sectionHeading}
               {body}
             </div>
-            {/* After the section, as the panel is on desktop. Placing the
-                facts between the nav and the content pushed the content off
-                screen on a record with a long panel. */}
+            {/* After the section, as the panel is on desktop. Between the nav
+                and the content, a long facts block pushes the content off
+                screen. */}
             {compact && factsRail.mode === 'inline' && facts && (
               <Flex vertical gap={10}>
                 {facts}

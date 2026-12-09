@@ -1,11 +1,11 @@
 ﻿namespace Wayd.ProductManagement.Application.ProductTypes.Commands;
 
 /// <summary>
-/// Edits a product type, including whether nodes of this type can carry releases.
+/// Edits a product type, including whether nodes of this type can carry versions.
 /// </summary>
 /// <remarks>
-/// Changing <see cref="IsReleasable"/> to false refuses <em>new</em> releases only; those already cut
-/// stand as historical records. A product whose type stops being releasable keeps its releases.
+/// Changing <see cref="IsReleasable"/> to false refuses new versions only; those already cut
+/// stand as historical records. A product whose type stops being releasable keeps its versions.
 /// </remarks>
 public sealed record UpdateProductTypeCommand(
     Guid Id,

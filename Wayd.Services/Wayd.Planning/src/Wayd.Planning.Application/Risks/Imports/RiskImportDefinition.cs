@@ -73,10 +73,9 @@ public sealed class RiskImportDefinition(
     /// Rejects a row naming a team or a person that does not exist, then creates what is left.
     /// </summary>
     /// <remarks>
-    /// The references are checked here rather than left to the database. Reporter and assignee are real
-    /// foreign keys, so an unknown one used to surface as a constraint violation when the whole batch
-    /// saved — an exception naming a column, taking every good row down with it, instead of a rejection
-    /// naming the row to fix.
+    /// The references are checked here rather than left to the database. Reporter and assignee are foreign
+    /// keys, so an unknown one would otherwise fail the whole batch's save with a constraint violation instead
+    /// of rejecting the row to fix.
     /// </remarks>
     private async Task<Result> CreateRisks(ImportPassContext<ImportRiskDto> context, CancellationToken cancellationToken)
     {

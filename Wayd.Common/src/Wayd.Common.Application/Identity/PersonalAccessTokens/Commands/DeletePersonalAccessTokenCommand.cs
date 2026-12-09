@@ -3,8 +3,7 @@
 namespace Wayd.Common.Application.Identity.PersonalAccessTokens.Commands;
 
 /// <summary>
-/// Command to permanently delete a personal access token.
-/// Unlike revoke, this removes the token from the database entirely.
+/// Permanently deletes one of the current user's personal access tokens. Unlike revoking, this removes the row.
 /// </summary>
 public sealed record DeletePersonalAccessTokenCommand(Guid TokenId) : ICommand;
 

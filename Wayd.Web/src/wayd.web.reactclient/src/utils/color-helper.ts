@@ -13,12 +13,7 @@ import {
 import { LifecycleCategory } from '../components/types'
 import { LifecycleNavigationDto } from '@/src/services/api/wayd.schemas'
 
-/**
- * Determines the ant design status color string based on the status of a work status category.
- *
- * @param {string} statusCategory
- * @returns {string} returns an ant design status color string
- */
+/** The antd status color (`processing`, `success`, `error` or `default`) for a work status category. */
 export const getWorkStatusCategoryColor = (statusCategory: string): string => {
   switch (statusCategory) {
     case 'Active':
@@ -33,12 +28,7 @@ export const getWorkStatusCategoryColor = (statusCategory: string): string => {
   }
 }
 
-/**
- * Determines the ant design status color string based on the status of an objective.
- *
- * @param {string} status
- * @returns {string} returns an ant design status color string
- */
+/** The antd status color (`processing`, `success`, `error` or `default`) for an objective's status. */
 export const getObjectiveStatusColor = (status: string): string => {
   switch (status) {
     case 'In Progress':
@@ -54,14 +44,13 @@ export const getObjectiveStatusColor = (status: string): string => {
 }
 
 /**
- * Determines the relative luminance of a given hex color.
+ * The perceived brightness of a hex color, from 0 to 1 (Rec. 601 luma on the raw channels, not
+ * WCAG relative luminance).
  *
- * @param {string} hexColor - The hex color code in the format #RRGGBB.
- * @returns {number} - Returns the relative luminance of the color.
- * @throws {Error} - Throws an error if the hex color format is invalid.
+ * @param {string} hexColor - The color as `#RRGGBB`.
+ * @throws {Error} When `hexColor` is not `#RRGGBB`.
  */
 export const getLuminance = (hexColor: string): number => {
-  // verify hex color value string format
   if (!/^#[0-9A-F]{6}$/i.test(hexColor)) {
     throw new Error('Invalid hex color format')
   }
@@ -71,19 +60,16 @@ export const getLuminance = (hexColor: string): number => {
   const g = parseInt(hex.slice(2, 4), 16)
   const b = parseInt(hex.slice(4, 6), 16)
 
-  // return relative luminance
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255
 }
 
 /**
- * Determines whether a given hex color is considered 'light' or 'dark' based on its luminance.
+ * Whether a hex color reads as `'light'` (brightness of 0.5 or more) or `'dark'`.
  *
- * @param {string} hexColor - The hex color code in the format #RRGGBB.
- * @returns {string} - Returns 'light' if the luminance is greater than or equal to 0.5, otherwise 'dark'.
- * @throws {Error} - Throws an error if the hex color format is invalid.
+ * @param {string} hexColor - The color as `#RRGGBB`.
+ * @throws {Error} When `hexColor` is not `#RRGGBB`.
  */
 export const getLuminanceTheme = (hexColor: string): string => {
-  // returns 'dark' or 'light' based on the luminance of the color
   return getLuminance(hexColor) >= 0.5 ? 'light' : 'dark'
 }
 
@@ -92,9 +78,8 @@ export const getLuminanceTheme = (hexColor: string): string => {
  * color itself rather than render a tag — timeline bars.
  *
  * Defined in terms of {@link getLifecycleCategoryTagColor} so a category can never pick up
- * one color as a tag and a different one as a bar. `NotStarted` resolves to grey rather than
- * nothing: returning `undefined` let a bar fall through to the default primary blue, which
- * read as Active.
+ * one color as a tag and a different one as a bar. `NotStarted` resolves to grey, never
+ * `undefined`: a bar given no color falls back to the primary blue and reads as Active.
  */
 export const getLifecycleCategoryColor = (
   category: LifecycleCategory,
@@ -285,9 +270,9 @@ export const getSemanticStatusSurface = (
     case 'default':
     default:
       // Matches antd's own default Tag, which composites colorFillTertiary onto the
-      // container to get an opaque fill and uses full-strength text. Reaching for the
-      // translucent fill and the muted text instead inverts the treatment in dark mode:
-      // a pale film over a dark ground, carrying dimmer text than the colored statuses.
+      // container to get an opaque fill and uses full-strength text. Do not use the
+      // translucent fill and muted text: in dark mode they give a pale film over a dark
+      // ground, carrying dimmer text than the colored statuses.
       return {
         background: flattenOnto(
           token.colorFillTertiary,

@@ -27,10 +27,8 @@ internal class DatabaseInitializer(
 
     public async Task InitializeDatabase(CancellationToken cancellationToken)
     {
-        // After the migrations, which are what create the database when it does not exist yet. Asking
-        // sys.databases about a catalog that has not been created cannot answer, so running this first
-        // meant a first boot warned and moved on with row versioning never turned on — silently skipping
-        // the one case it is for.
+        // Row versioning after the migrations, which create the database on a first boot: sys.databases cannot
+        // answer for a catalog that does not exist yet.
         await InitializeDb(cancellationToken);
         await EnsureReadCommittedSnapshot(cancellationToken);
         await InitializeApplicationDb(cancellationToken);
@@ -46,8 +44,8 @@ internal class DatabaseInitializer(
     /// out while the import is doing exactly what it should.
     /// <para>
     /// Azure SQL Database has it on for every new database, so there it is already true and this does
-    /// nothing. SQL Server and Azure SQL Managed Instance default it off, which is why a local container
-    /// behaves differently from the deployed article unless something turns it on.
+    /// nothing. SQL Server and Azure SQL Managed Instance default it off, so a local container behaves
+    /// differently from a deployed Azure SQL database unless something turns it on.
     /// </para>
     /// <para>
     /// Only switched on automatically in Development: the change needs exclusive access, so it disconnects
@@ -136,10 +134,8 @@ internal class DatabaseInitializer(
 
     public async Task InitializeApplicationDb(CancellationToken cancellationToken)
     {
-        // First create a new scope
         using var scope = _serviceProvider.CreateScope();
 
-        // Then run the initialization in the new scope
         await scope.ServiceProvider.GetRequiredService<ApplicationDbInitializer>()
             .Initialize(cancellationToken);
     }

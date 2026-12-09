@@ -135,7 +135,7 @@ export const statusWorkflowsApi = apiSlice.injectEndpoints({
     >({
       queryFn: ({ workflowId, request }) =>
         fromApi(() => statusWorkflowsAddStatus(workflowId, request)),
-      // Untagged: a status change alters the parent's publishability too.
+      // Every workflow, not only this one: a status change alters the parent's publishability too.
       invalidatesTags: unlessRefused((result, { workflowId }) => [
         { type: QueryTags.StatusWorkflow },
         { type: QueryTags.ActivityLog, id: workflowId },

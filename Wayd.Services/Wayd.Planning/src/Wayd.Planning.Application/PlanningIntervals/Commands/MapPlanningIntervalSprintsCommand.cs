@@ -1,18 +1,13 @@
 ﻿namespace Wayd.Planning.Application.PlanningIntervals.Commands;
 
 /// <summary>
-/// Command to synchronize team sprint mappings to Planning Interval iterations.
-/// This is a sync/replace operation - it sets the complete desired state for the team's sprint mappings.
-/// Any team sprints currently mapped but not included in the IterationSprintMappings will be unmapped.
+/// Replaces a team's sprint mappings in a Planning Interval with the complete desired state.
 /// </summary>
 /// <param name="PlanningIntervalId">The Planning Interval ID.</param>
 /// <param name="TeamId">The team whose sprints are being synchronized.</param>
 /// <param name="IterationSprintMappings">
-/// Dictionary representing the complete desired state where key is iteration ID and value is sprint ID.
-/// - Non-null value: Maps the sprint to the iteration.
-/// - Null value: Explicitly unmaps any sprint from that iteration for this team.
-/// - Omitted iteration: No change to that iteration's mappings.
-/// Team sprints mapped to iterations not included in this dictionary will be unmapped.
+/// Sprint id by iteration id. A sprint id maps that sprint to the iteration; null unmaps the team's sprint from it.
+/// Every sprint of the team not named here is unmapped, including one in an iteration left out.
 /// </param>
 public sealed record MapPlanningIntervalSprintsCommand(
     Guid PlanningIntervalId,
@@ -83,7 +78,6 @@ ILogger<MapPlanningIntervalSprintsCommandHandler> logger) : ICommandHandler<MapP
 
     public async Task<Result> Handle(MapPlanningIntervalSprintsCommand request, CancellationToken cancellationToken)
     {
-        // Load the Planning Interval with necessary relationships
         var planningInterval = await _planningDbContext.PlanningIntervals
             .Include(pi => pi.Teams)
             .Include(pi => pi.Iterations)
@@ -97,7 +91,6 @@ ILogger<MapPlanningIntervalSprintsCommandHandler> logger) : ICommandHandler<MapP
             return Result.Failure($"Planning Interval {request.PlanningIntervalId} not found.");
         }
 
-        // Verify team belongs to the PI
         if (!planningInterval.Teams.Any(t => t.TeamId == request.TeamId))
         {
             _logger.LogWarning("Team {TeamId} is not part of Planning Interval {PlanningIntervalId}.",
@@ -105,14 +98,12 @@ ILogger<MapPlanningIntervalSprintsCommandHandler> logger) : ICommandHandler<MapP
             return Result.Failure($"Team {request.TeamId} is not part of Planning Interval {request.PlanningIntervalId}.");
         }
 
-        // Get all sprint IDs that need to be loaded (non-null values)
         var sprintIds = request.IterationSprintMappings.Values
             .Where(id => id.HasValue)
             .Select(id => id!.Value)
             .Distinct()
             .ToList();
 
-        // Load all requested sprints
         var sprints = await _planningDbContext.PlanningSprints
             .Where(i => sprintIds.Contains(i.Id))
             .ToDictionaryAsync(i => i.Id, i => i, cancellationToken);
@@ -129,7 +120,6 @@ ILogger<MapPlanningIntervalSprintsCommandHandler> logger) : ICommandHandler<MapP
             return Result.Failure($"Sprint {name} is already mapped in another Planning Interval.");
         }
 
-        // Let the domain handle all business logic and validation
         var syncResult = planningInterval.SyncTeamSprintMappings(
             request.TeamId,
             request.IterationSprintMappings,

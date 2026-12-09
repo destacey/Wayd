@@ -22,9 +22,8 @@ const METRIC_CARD_MIN_HEIGHT = 102
  * column rather than wrap.
  */
 export const METRIC_CARD_FLEX: CSSProperties = {
-  // A zero basis divides the row evenly instead of handing each card its
-  // content width plus a share of the surplus, which left cards in a row
-  // differing by how long their label happened to be.
+  // A zero basis divides the row evenly; a content basis would make cards in
+  // a row differ by how long their label happens to be.
   flex: '1 1 0',
   minWidth: 150,
   // Without a ceiling the last card on a row stretches across whatever is
@@ -52,7 +51,7 @@ export interface MetricCardProps extends Omit<StatisticProps, 'valueStyle'> {
    */
   tooltipTarget?: 'card' | 'title'
   secondaryValue?: ReactNode
-  // Support both old valueStyle (for backwards compatibility) and new styles.content
+  // An older name for `styles.content`, mapped onto it when set.
   valueStyle?: React.CSSProperties
   /**
    * When true, renders without the card's border or hover affordance — for
@@ -119,7 +118,6 @@ const MetricCard: FC<MetricCardProps> = ({
   }
   const defaultStatisticStyle = statisticStyle ?? { whiteSpace: 'nowrap' }
 
-  // Migrate deprecated valueStyle to new styles.content format
   const statisticStyles = valueStyle
     ? { ...styles, content: valueStyle }
     : styles

@@ -4,6 +4,7 @@ using Wayd.Common.Domain.Employees;
 
 namespace Wayd.Common.Application.Employees.Dtos;
 
+/// <summary>A compact reference to an employee: id, numeric key, and display name (first and last name).</summary>
 public sealed record EmployeeNavigationDto : NavigationDto, IMapFrom<Employee>
 {
     public static EmployeeNavigationDto From(Employee employee)

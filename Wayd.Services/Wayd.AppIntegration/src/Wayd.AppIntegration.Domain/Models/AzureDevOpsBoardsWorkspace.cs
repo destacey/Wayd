@@ -20,23 +20,21 @@ public sealed class AzureDevOpsBoardsWorkspace : IntegrationObject<Guid>
 
     public Guid ExternalId { get; private init; }
 
-    /// <summary>Gets or sets the name of the connection.</summary>
-    /// <value>The name of the connection.</value>
+    /// <summary>The Azure DevOps project's name, trimmed.</summary>
     public string Name
     {
         get;
         private set => field = Guard.Against.NullOrWhiteSpace(value, nameof(Name)).Trim();
     } = null!;
 
-    /// <summary>Gets or sets the description.</summary>
-    /// <value>The connection description.</value>
+    /// <summary>The Azure DevOps project's description, trimmed; null when blank.</summary>
     public string? Description
     {
         get;
         private set => field = value.NullIfWhiteSpacePlusTrim();
     }
 
-    /// <summary>Gets or sets the work process identifier.</summary>
+    /// <summary>The external id of the Azure DevOps process the project uses.</summary>
     public Guid? WorkProcessId { get; private set; }
 
     public Result Update(string name, string? description, Guid? workProcessId)

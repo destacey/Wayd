@@ -11,16 +11,28 @@ namespace Wayd.Web.Api.Models.Planning.PlanningIntervals;
 /// </summary>
 public sealed record PlanningIntervalIterationMetricsResponse
 {
+    /// <summary>The PI iteration's id.</summary>
     public Guid IterationId { get; init; }
+
+    /// <summary>The PI iteration's numeric key.</summary>
     public int IterationKey { get; init; }
+
+    /// <summary>The PI iteration's name.</summary>
     public required string IterationName { get; init; }
+
+    /// <summary>The PI iteration's first day.</summary>
     public required LocalDate Start { get; init; }
+
+    /// <summary>The PI iteration's last day, inclusive.</summary>
     public required LocalDate End { get; init; }
+
+    /// <summary>The PI iteration's category, such as Development or Innovation and Planning.</summary>
     public required SimpleNavigationDto Category { get; init; }
 
     /// <summary>Teams measured in the iteration: those with a sprint mapped to it, and its Kanban teams.</summary>
     public int TeamCount { get; init; }
 
+    /// <summary>Sprints mapped to the iteration.</summary>
     public int SprintCount { get; init; }
 
     /// <summary>
@@ -44,18 +56,29 @@ public sealed record PlanningIntervalIterationMetricsResponse
     /// completion rate from the sprint entries, not from this and <c>completedWorkItems</c>.
     /// </summary>
     public int TotalWorkItems { get; init; }
+
+    /// <summary>
+    /// Sum of the estimates of the items scoped to the iteration's sprints, in <c>sprintSizingMethod</c>; null when
+    /// that is null.
+    /// </summary>
     public double? TotalEstimate { get; init; }
 
     /// <summary>Items completed in the iteration's sprints, plus those the Kanban teams completed within its dates.</summary>
     public int CompletedWorkItems { get; init; }
+
+    /// <summary>Sum of the completed items' estimates, in <c>sizingMethod</c>; null when that is null.</summary>
     public double? CompletedEstimate { get; init; }
 
     /// <summary>Items in progress in the iteration's sprints, plus those in progress for the Kanban teams.</summary>
     public int InProgressWorkItems { get; init; }
+
+    /// <summary>Sum of the in-progress items' estimates, in <c>sizingMethod</c>; null when that is null.</summary>
     public double? InProgressEstimate { get; init; }
 
     /// <summary>Items not started in the iteration's sprints. Kanban teams have no scope, so they add nothing here.</summary>
     public int NotStartedWorkItems { get; init; }
+
+    /// <summary>Sum of the not-started items' estimates, in <c>sprintSizingMethod</c>; null when that is null.</summary>
     public double? NotStartedEstimate { get; init; }
 
     /// <summary>Items with no value in their own sprint's or Kanban team's sizing method, across all of them.</summary>
@@ -136,6 +159,7 @@ public sealed record PlanningIntervalIterationMetricsResponse
 /// </summary>
 public sealed record DateMeasuredTeamMetricsSummary
 {
+    /// <summary>The Kanban team measured.</summary>
     public required NavigationDto Team { get; init; }
 
     /// <summary>
@@ -161,10 +185,14 @@ public sealed record DateMeasuredTeamMetricsSummary
 
     /// <summary>Requirement-tier items that reached a Done-category status within the window, by done date. Removed work is left out.</summary>
     public int CompletedWorkItems { get; init; }
+
+    /// <summary>Sum of the completed items' estimates in <c>sizingMethod</c>; unestimated items add nothing.</summary>
     public double CompletedEstimate { get; init; }
 
     /// <summary>Requirement-tier items in an In Progress-category status at <c>inProgressAsOf</c>.</summary>
     public int InProgressWorkItems { get; init; }
+
+    /// <summary>Sum of the in-progress items' estimates in <c>sizingMethod</c>; unestimated items add nothing.</summary>
     public double InProgressEstimate { get; init; }
 
     /// <summary>
@@ -187,20 +215,32 @@ public sealed record DateMeasuredTeamMetricsSummary
 }
 
 /// <summary>
-/// Metrics summary for an individual sprint within the PI Iteration.
+/// Metrics summary for an individual sprint within the PI Iteration. Only requirement-tier work counts, and
+/// each item counts once, in the bucket its status category puts it in.
 /// </summary>
 public sealed record SprintMetricsSummary
 {
+    /// <summary>The sprint's id.</summary>
     public Guid SprintId { get; init; }
+
+    /// <summary>The sprint's numeric key.</summary>
     public int SprintKey { get; init; }
+
+    /// <summary>The sprint's name.</summary>
     public required string SprintName { get; init; }
+
+    /// <summary>The sprint's current state, such as Future, Active or Completed.</summary>
     public required SimpleNavigationDto State { get; init; }
+
+    /// <summary>The sprint's first planned day.</summary>
     public LocalDate Start { get; init; }
+
+    /// <summary>The sprint's last planned day, inclusive.</summary>
     public LocalDate End { get; init; }
 
     /// <summary>
     /// When the sprint became Active: when the team started it, or else the start of its first planned day in
-    /// <c>TimeZone</c>. Null for a sprint whose team is not mapped.
+    /// <c>timeZone</c>. Null for a sprint whose team is not mapped.
     /// </summary>
     public Instant? ActiveFrom { get; init; }
 
@@ -212,6 +252,8 @@ public sealed record SprintMetricsSummary
 
     /// <summary>The IANA time zone the sprint's days are counted in: its team's.</summary>
     public string? TimeZone { get; init; }
+
+    /// <summary>The team that owns the sprint.</summary>
     public required NavigationDto Team { get; init; }
 
     /// <summary>
@@ -220,17 +262,31 @@ public sealed record SprintMetricsSummary
     /// </summary>
     public SizingMethod SizingMethod { get; init; }
 
-    // Metrics
+    /// <summary>Items in the sprint, whatever their status.</summary>
     public int TotalWorkItems { get; init; }
+
+    /// <summary>Sum of every item's estimate in <c>sizingMethod</c>; unestimated items add nothing.</summary>
     public double TotalEstimate { get; init; }
+
+    /// <summary>Items in a Done- or Removed-category status.</summary>
     public int CompletedWorkItems { get; init; }
+
+    /// <summary>Sum of the completed items' estimates in <c>sizingMethod</c>.</summary>
     public double CompletedEstimate { get; init; }
+
+    /// <summary>Items in an In Progress-category status.</summary>
     public int InProgressWorkItems { get; init; }
+
+    /// <summary>Sum of the in-progress items' estimates in <c>sizingMethod</c>.</summary>
     public double InProgressEstimate { get; init; }
+
+    /// <summary>Items in a Proposed-category (not started) status.</summary>
     public int NotStartedWorkItems { get; init; }
+
+    /// <summary>Sum of the not-started items' estimates in <c>sizingMethod</c>.</summary>
     public double NotStartedEstimate { get; init; }
 
-    /// <summary>Items with no value in <c>SizingMethod</c>. An estimate of 0 is an estimate.</summary>
+    /// <summary>Items with no value in <c>sizingMethod</c>. An estimate of 0 is an estimate.</summary>
     public int UnestimatedWorkItems { get; init; }
 
     /// <summary>Cycle-time rollup for this sprint.</summary>

@@ -21,7 +21,7 @@ namespace Wayd.Infrastructure.Tests.Sut.StatusWorkflows;
 /// The convention-based scan in <c>Common.ConfigureServices.AddServices</c> registers a marked class
 /// against <em>its first interface</em>, one implementation per service type. Migrators sharing
 /// <see cref="IStatusRecordMigrator"/> would therefore collapse to whichever was scanned last, and a
-/// reassignment would silently migrate one owner type and skip three — with no error, because the
+/// reassignment would silently migrate one owner type and skip the rest — with no error, because the
 /// handler would simply find a migrator whose <c>OwnerType</c> did not match and refuse.
 /// <para>
 /// That is why the migrators carry no service marker and are registered by hand. Nothing else in the

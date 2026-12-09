@@ -22,12 +22,9 @@ export interface UserOverviewProps {
 }
 
 /**
- * A user's account details, roles, and identity history — the whole record.
- *
- * No facts panel and no section rail. The panel is closed by default and holds
- * reference material beside content, but an account's own fields *are* the
- * content; and a rail over two entries, one of them a single grid, spends
- * 190px saying there is nowhere to go. Everything stacks on one page instead.
+ * A user's account details, roles, and identity history, stacked in one
+ * section. No facts panel: it is closed by default and holds reference
+ * material beside content, but an account's own fields *are* the content.
  */
 const UserOverview = ({ user }: UserOverviewProps) => {
   const isLockedOut = !!user.lockoutEnd && new Date(user.lockoutEnd) > new Date()

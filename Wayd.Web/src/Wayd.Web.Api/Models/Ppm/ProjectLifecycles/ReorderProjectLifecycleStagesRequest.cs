@@ -2,6 +2,7 @@
 
 namespace Wayd.Web.Api.Models.Ppm.ProjectLifecycles;
 
+/// <summary>Sets the order of a proposed project lifecycle's stages; <c>orderedStageIds</c> must list every stage exactly once.</summary>
 public sealed record ReorderProjectLifecycleStagesRequest
 {
     /// <summary>

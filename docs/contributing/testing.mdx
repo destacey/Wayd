@@ -10,12 +10,12 @@ audience: [developer, agent]
 ## Test Projects
 
 Test projects mirror the source structure:
-- `Wayd.\{ServiceName\}.Domain.Tests` - Domain logic tests
-- `Wayd.\{ServiceName\}.Application.Tests` - Handler and validator tests
-- `Wayd.\{ServiceName\}.IntegrationTests` - Run against a real SQL Server via Testcontainers
+- `Wayd.{ServiceName}.Domain.Tests` - Domain logic tests
+- `Wayd.{ServiceName}.Application.Tests` - Handler and validator tests
+- `Wayd.{ServiceName}.IntegrationTests` - Run against a real SQL Server via Testcontainers
 - `Wayd.Web.Api.Tests` and `Wayd.Web.Api.IntegrationTests` - Controllers, request models, OpenAPI and MCP; the integration suite boots the real API
 - `Wayd.Infrastructure.Tests` and `Wayd.Infrastructure.IntegrationTests` - Persistence, messaging, auth, identity and connector modules
-- `Wayd.Integrations.\{SystemName\}.Tests` - External system clients
+- `Wayd.Integrations.{SystemName}.Tests` - External system clients
 - `Wayd.Tools.DataGeneration.Cli.Tests` - The data generation tool, which seeds through the import endpoints
 - `Wayd.ArchitectureTests` - Enforce Clean Architecture dependency rules (see [Architecture tests](./architecture.mdx#architecture-tests))
 
@@ -27,8 +27,8 @@ cross-cutting fakers, `MockDbSetFactory`), `Wayd.TestData.Core` (`PrivateConstru
 
 Every test assembly is stamped with two traits automatically, so nothing needs tagging by hand:
 
-- `Category` says what kind of test it is. A `*.IntegrationTests` project is `Integration`; every other
-  project is `Unit`.
+- `Category` says what kind of test it is. A `*.IntegrationTests` project, or any project that references a
+  `Testcontainers*` package, is `Integration`; every other project is `Unit`.
 - `Requires=Docker` marks a project that references any `Testcontainers*` package. CI splits its two test
   runs on this same dependency, so the trait cannot drift from the job a test runs in.
 
@@ -208,17 +208,15 @@ A shared host keeps whatever the tests before left in it, so a test must not dep
 
 ## Test Naming
 
-Test projects: `\{ProjectName\}.Tests`
+Test projects: `{ProjectName}.Tests`
 
 Test classes and methods should clearly describe the scenario being tested.
 
 ## Test Structure
 
-These conventions keep the suite consistent and easy to scan. New tests should follow them.
-
 ### One class per system-under-test, named after the file
 
-Each test class targets a single system-under-test (SUT), and the class name matches its file name. Do **not** merge tests for several SUTs (e.g. multiple command handlers) into one class — give each handler its own `\{Handler\}Tests.cs` containing a class of the same name.
+Each test class targets a single system-under-test (SUT), and the class name matches its file name. Do **not** merge tests for several SUTs (e.g. multiple command handlers) into one class — give each handler its own `{Handler}Tests.cs` containing a class of the same name.
 
 ### Arrange / Act / Assert comments
 
@@ -245,7 +243,7 @@ public async Task Handle_ShouldFail_WhenModelIsActive()
 
 ### Cancellation tokens
 
-Pass `TestContext.Current.CancellationToken` to **every** method that accepts a `CancellationToken` — both the handler's `Handle(...)` call and any EF assertion queries (`SingleAsync(...)`, `AnyAsync(...)`, etc.). This is the dominant convention across the suite and clears the `xUnit1051` analyzer warning. Avoid `CancellationToken.None`.
+Pass `TestContext.Current.CancellationToken` to **every** method that accepts a `CancellationToken` — both the handler's `Handle(...)` call and any EF assertion queries (`SingleAsync(...)`, `AnyAsync(...)`, etc.); this clears the `xUnit1051` analyzer warning. Avoid `CancellationToken.None`.
 
 ## Fake Data
 
@@ -260,11 +258,11 @@ var model = faker.Generate();
 
 ### Faker conventions
 
-- **Per-property `With\{Property\}` builder extensions**, not a single `WithData(...)` with optional parameters. Each extension sets one `RuleFor` and returns the faker for chaining.
-- **`With\{Property\}` means "set exactly this value."** Do not skip null values inside the extension. If a nullable property needs to be cleared, `WithDescription(null)` or `WithParentId(null)` should set the generated model's property to null.
-- **`As...` state helpers** are for coherent domain states and may update several aligned properties together — e.g. `AsActive()` can set status, date range, and timestamps consistently. If an `As...` helper accepts optional parameters, it should call the relevant `With\{Property\}` method only when the optional value is supplied.
+- **Per-property `With{Property}` builder extensions**, not a single `WithData(...)` with optional parameters. Each extension sets one `RuleFor` and returns the faker for chaining.
+- **`With{Property}` means "set exactly this value."** Do not skip null values inside the extension. If a nullable property needs to be cleared, `WithDescription(null)` or `WithParentId(null)` should set the generated model's property to null.
+- **`As...` state helpers** are for coherent domain states and may update several aligned properties together — e.g. `AsActive()` can set status, date range, and timestamps consistently. If an `As...` helper accepts optional parameters, it should call the relevant `With{Property}` method only when the optional value is supplied.
 - **Composition helpers** that build child collections through the aggregate's own methods (so invariants and ordering hold) are encouraged — e.g. `AsProposedWith(scales, criteria, outputs)`.
-- **Encapsulate shared fixtures as faker extensions**, not a separate `\{Thing\}TestData` holder class. When several test classes need the same realistic entity, add a convenience extension that builds the canonical fixture (e.g. `AsProposedWsjf()` / `AsActiveWsjf()` on `ScoringModelFaker`) and call it from each test. Keep small one-off fixtures inline.
+- **Encapsulate shared fixtures as faker extensions**, not a separate `{Thing}TestData` holder class. When several test classes need the same realistic entity, add a convenience extension that builds the canonical fixture (e.g. `AsProposedWsjf()` / `AsActiveWsjf()` on `ScoringModelFaker`) and call it from each test. Keep small one-off fixtures inline.
 
 ### Fake DbContext
 

@@ -5,48 +5,24 @@ using NetArchTest.Rules;
 namespace Wayd.ArchitectureTests.Sut;
 
 /// <summary>
-/// Architecture tests to enforce Clean Architecture dependency rules.
-/// These tests ensure that projects only depend on allowed layers according to Clean Architecture principles.
+/// Enforces the Clean Architecture dependency flow: Domain ← Application ← Infrastructure ← Web.
 ///
-/// Dependency Flow (allowed):
-/// Domain (innermost) ← Application ← Infrastructure ← Web (outermost)
+/// Domain (Wayd.*.Domain): depends only on Wayd.Common and Wayd.Common.Domain.
 ///
-/// Key Rules Enforced:
+/// Application (Wayd.*.Application): no Infrastructure, Web, or concrete integration package; only
+/// Wayd.Integrations.Abstractions.
 ///
-/// Domain Layer (Wayd.*.Domain):
-/// - Must NOT depend on Application, Infrastructure, Web, or Integrations
-/// - Can only depend on Wayd.Common and Wayd.Common.Domain
-/// - Should contain only entities, value objects, domain events, and business logic
+/// Common: Wayd.Common.Domain does not depend on Wayd.Common.Application; neither it nor
+/// Wayd.Common.Application depends on Infrastructure.
 ///
-/// Application Layer (Wayd.*.Application):
-/// - Must NOT depend on Infrastructure, Web, or Integrations
-/// - Should ONLY depend on its own Domain layer (not other service Domain layers)
-/// - Can depend on Wayd.Common, Wayd.Common.Domain, and Wayd.Common.Application
-/// - Should contain commands, queries, DTOs, and application logic
+/// Infrastructure: does not depend on Web.
 ///
-/// Common Layers:
-/// - Wayd.Common.Domain must NOT depend on Wayd.Common.Application
-/// - Wayd.Common and Wayd.Common.Domain must NOT depend on Infrastructure
-/// - Wayd.Common.Application must NOT depend on Infrastructure
+/// Integrations (Wayd.Integrations.*): no Infrastructure, Web, or service Domain or Application project.
 ///
-/// Infrastructure Layer (Wayd.*.Infrastructure):
-/// - Must NOT depend on Web layer
-/// - Can depend on Application, Domain, and Common layers
+/// Service isolation: a service's Domain and Application projects depend on no other service's; shared
+/// code belongs in the Wayd.Common layers.
 ///
-/// Integration Layer (Wayd.Integrations.*):
-/// - Must NOT depend on Infrastructure, Web, or any Service layers
-/// - Should ONLY depend on Wayd.Common layers (Wayd.Common, Wayd.Common.Domain, Wayd.Common.Application)
-/// - Should contain external system integration logic (Azure DevOps, Microsoft Graph, etc.)
-///
-/// Service Isolation:
-/// - Each service (Domain and Application projects) should be completely isolated from other services
-/// - Service Domain projects must NOT depend on other service Domain projects
-/// - Service Application projects must NOT depend on other service Application projects
-/// - Service Application projects must NOT depend on other service Domain projects
-/// - The Organization.Domain cross-cutting dependency is a known issue that needs to be resolved
-/// - All cross-service dependencies should be moved to Wayd.Common layers
-///
-/// Web Layer (not tested here, but allowed to depend on all layers)
+/// Web may depend on every layer and is not tested here.
 /// </summary>
 public class CrossProjectDependencyTests
 {
@@ -175,9 +151,8 @@ public class CrossProjectDependencyTests
     [Fact]
     public void ApplicationLayer_ShouldNotDependOnConcreteIntegrations()
     {
-        // Arrange: Application layer is allowed to depend on Wayd.Integrations.Abstractions
-        // (it defines the contracts concrete integrations implement, e.g. IWorkItemSource) but
-        // must NOT depend on any concrete integration package such as Wayd.Integrations.AzureDevOps.
+        // Arrange - Wayd.Integrations.Abstractions, the contracts integrations implement (IWorkItemSource), is
+        // allowed; a concrete integration package is not.
         var applicationAssemblies = Types.InAssemblies(AssemblyHelper.GetApplicationAssemblies());
 
         // Act
@@ -245,7 +220,7 @@ public class CrossProjectDependencyTests
     [Fact]
     public void IntegrationLayer_ShouldNotDependOnServiceDomains()
     {
-        // Integration projects should not depend on any service Domain projects
+        // Arrange
         var integrationAssemblies = AssemblyHelper.GetIntegrationAssemblies();
         var serviceDomains = AssemblyHelper.GetServiceDomainAssemblies();
         var failures = new List<string>();
@@ -279,7 +254,7 @@ public class CrossProjectDependencyTests
     [Fact]
     public void IntegrationLayer_ShouldNotDependOnServiceApplications()
     {
-        // Integration projects should not depend on any service Application projects
+        // Arrange
         var integrationAssemblies = AssemblyHelper.GetIntegrationAssemblies();
         var serviceApplications = AssemblyHelper.GetServiceApplicationAssemblies();
         var failures = new List<string>();
@@ -378,15 +353,11 @@ public class CrossProjectDependencyTests
     [Fact]
     public void ServiceDomains_ShouldNotDependOnOtherServiceDomains()
     {
-        // Each service's Domain project should be isolated and not depend on other service Domains
-        // This test dynamically discovers all service Domain assemblies
-
         var allServiceDomains = AssemblyHelper.GetServiceDomainAssemblies();
         var failures = new List<string>();
 
         foreach (var serviceDomain in allServiceDomains)
         {
-            // Get all OTHER service domain names (exclude this one)
             var otherServiceDomainNames = allServiceDomains
                 .Where(s => s != serviceDomain)
                 .Select(a => a.GetName().Name!)
@@ -415,10 +386,7 @@ public class CrossProjectDependencyTests
     [Fact]
     public void ServiceApplications_ShouldNotDependOnOtherServiceApplications()
     {
-        // Each service's Application project should not depend on other service Application projects
-        // This test dynamically discovers all service Application assemblies
-
-        // Known exceptions that require refactoring to resolve:
+        // Exempt edges, by application project, each awaiting a refactor. Do not grow it.
         var ignoredDependencies = new Dictionary<string, string[]>();
 
         var allServiceApplications = AssemblyHelper.GetServiceApplicationAssemblies();
@@ -428,13 +396,11 @@ public class CrossProjectDependencyTests
         {
             var serviceApplicationName = serviceApplication.GetName().Name!;
 
-            // Get all OTHER service application names (exclude this one)
             var otherServiceApplicationNames = allServiceApplications
                 .Where(s => s != serviceApplication)
                 .Select(a => a.GetName().Name!)
                 .ToList();
 
-            // Remove ignored dependencies for this service from the check
             if (ignoredDependencies.TryGetValue(serviceApplicationName, out var ignoredApps))
             {
                 otherServiceApplicationNames = otherServiceApplicationNames
@@ -465,21 +431,16 @@ public class CrossProjectDependencyTests
     [Fact]
     public void ServiceApplications_ShouldNotDependOnOtherServiceDomains()
     {
-        // Each service's Application project should only depend on its own Domain project
-        // This test identifies cross-service Domain dependencies (like the Organization.Domain issue)
-
         var allServiceApplications = AssemblyHelper.GetServiceApplicationAssemblies();
         var allServiceDomains = AssemblyHelper.GetServiceDomainAssemblies();
         var failures = new List<string>();
 
         foreach (var serviceApplication in allServiceApplications)
         {
-            // Extract the service name (e.g., "Wayd.Work" from "Wayd.Work.Application")
             var applicationName = serviceApplication.GetName().Name!;
             var serviceName = applicationName.Replace(".Application", "");
             var ownDomainName = serviceName + ".Domain";
 
-            // Get all OTHER service domain names (exclude own domain)
             var otherServiceDomainNames = allServiceDomains
                 .Select(a => a.GetName().Name!)
                 .Where(s => s != ownDomainName)

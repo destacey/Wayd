@@ -86,7 +86,6 @@ type RoadmapItemUnion =
 
 const TYPE_FILTER_OPTIONS: FilterOption[] = [
   { label: 'Activity', value: 'Activity' },
-  //{ label: 'Milestone', value: 'Milestone' },
   { label: 'Timebox', value: 'Timebox' },
 ]
 /**

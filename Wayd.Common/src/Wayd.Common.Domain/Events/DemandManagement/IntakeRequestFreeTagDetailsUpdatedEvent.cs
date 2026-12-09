@@ -22,7 +22,7 @@ public sealed record IntakeRequestFreeTagDetailsUpdatedEvent : DomainEvent<Intak
         Timestamp = timestamp;
     }
 
-    /// <summary>The free tag.</summary>
+    /// <summary>The free tag's id.</summary>
     public Guid Id { get; }
     public string Name { get; }
     public string? Description { get; }

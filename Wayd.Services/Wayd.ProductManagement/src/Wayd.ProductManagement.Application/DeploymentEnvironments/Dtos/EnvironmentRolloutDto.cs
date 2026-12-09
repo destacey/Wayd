@@ -8,8 +8,13 @@ namespace Wayd.ProductManagement.Application.DeploymentEnvironments.Dtos;
 /// </summary>
 public sealed record EnvironmentRolloutDto
 {
+    /// <summary>The environment's id.</summary>
     public Guid Id { get; init; }
+
+    /// <summary>The environment's auto-generated numeric key, an alternate to <c>id</c>.</summary>
     public int Key { get; init; }
+
+    /// <summary>What the organization calls the environment, such as "Production" or "QA2".</summary>
     public string Name { get; init; } = default!;
 
     /// <summary>What kind of target this is.</summary>
@@ -48,6 +53,8 @@ public sealed record RolloutItemDto
 {
     /// <summary>The deployment this was read from, so a caller can open the record behind the answer.</summary>
     public Guid DeploymentId { get; init; }
+
+    /// <summary>The numeric key of that deployment.</summary>
     public int DeploymentKey { get; init; }
 
     /// <summary>The product running.</summary>

@@ -30,6 +30,7 @@ public sealed record CycleTimeSummary
         ? TotalCycleTimeDays / WorkItemsCount
         : null;
 
+    /// <summary>A summary of no work items.</summary>
     public static CycleTimeSummary Empty { get; } = new();
 
     public static CycleTimeSummary Combine(IEnumerable<CycleTimeSummary> summaries)

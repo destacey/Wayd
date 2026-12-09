@@ -4,10 +4,13 @@ using Wayd.ProjectPortfolioManagement.Domain.Models;
 
 namespace Wayd.ProjectPortfolioManagement.Application.Projects.Dtos;
 
+/// <summary>One status transition in a project's status history.</summary>
 public sealed record ProjectStatusHistoryDto : IMapFrom<ProjectStatusHistory>
 {
+    /// <summary>The status history entry's id.</summary>
     public Guid Id { get; set; }
 
+    /// <summary>The id of the project whose status changed.</summary>
     public Guid ProjectId { get; set; }
 
     /// <summary>
@@ -36,6 +39,7 @@ public sealed record ProjectStatusHistoryDto : IMapFrom<ProjectStatusHistory>
     /// </remarks>
     public bool ChangedBySystem { get; set; }
 
+    /// <summary>When the transition occurred.</summary>
     public Instant ChangedOn { get; set; }
 
     /// <summary>
@@ -43,6 +47,7 @@ public sealed record ProjectStatusHistoryDto : IMapFrom<ProjectStatusHistory>
     /// </summary>
     public required SimpleNavigationDto Source { get; set; }
 
+    /// <summary>Why the transition was made. Required for a backward transition (reversing a decision already taken); null for forward transitions.</summary>
     public string? Reason { get; set; }
 
     public void ConfigureMapping(TypeAdapterConfig config)

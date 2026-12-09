@@ -1,7 +1,6 @@
-// timeline/core/interaction.ts
 // Pure drag math: translate a horizontal pixel delta into a date change, with
 // day-snapping and domain clamping. No DOM, no React — the testable core of
-// move / resize-start / resize-end (FR-5). The hook (useBarDrag) handles pointer
+// move / resize-start / resize-end. The hook (useBarDrag) handles pointer
 // plumbing and calls these.
 
 import dayjs from 'dayjs'
@@ -11,7 +10,7 @@ export type DragMode = 'move' | 'resize-start' | 'resize-end'
 
 const DAY = 86_400_000
 
-/** Snap an epoch-ms value to the start of its UTC-agnostic local day. */
+/** Snap an epoch-ms value to the start of its local (browser time zone) day. */
 export function snapToDay(ms: number): number {
   return dayjs(ms).startOf('day').valueOf()
 }
@@ -75,7 +74,6 @@ export function applyDrag(ctx: DragContext): DragResult {
     // Keep at least a one-day span.
     if (start > end - DAY) start = end - DAY
   } else {
-    // resize-end
     end = clamp(maybeSnap(item.end + deltaMs))
     if (end < start + DAY) end = start + DAY
   }

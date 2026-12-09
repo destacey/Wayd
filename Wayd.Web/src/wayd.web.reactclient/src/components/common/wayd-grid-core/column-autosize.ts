@@ -1,9 +1,9 @@
 /**
  * Column autosize for the Wayd grid. TanStack has no built-in autosize, so
  * this measures the RENDERED window only — under row virtualization that's
- * all the DOM that exists (ag-grid measured the same way) — and the result is
- * applied through the shared `columnSizing` state (never DOM mutation) so the
- * colgroup shared by the header and body tables updates both.
+ * all the DOM that exists — and the result is applied through the shared
+ * `columnSizing` state (never DOM mutation) so the colgroup shared by the
+ * header and body tables updates both.
  *
  * Measuring is a clone pass: each cell's children are cloned into an
  * off-screen inline-block holder (nowrap, no width constraint), so content

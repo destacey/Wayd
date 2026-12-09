@@ -11,7 +11,7 @@ namespace Wayd.Common.Domain.Events.StatusWorkflows;
 /// <remarks>
 /// Looks like configuration and is not. Every record holding this status rolls up under the new
 /// category from now on, so a count of what is Done or Removed changes without any record having
-/// moved — the same reason <c>EnvironmentReclassified</c> is its own event rather than part of a
+/// moved — the same reason <c>EnvironmentReclassifiedEventV2</c> is its own event rather than part of a
 /// generic update.
 /// <para>
 /// Records carry a denormalized category, so they are stale until remapped; a consumer reading those

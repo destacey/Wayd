@@ -1,18 +1,15 @@
-// timeline/core/zoom.ts
-// Hand-rolled pan/zoom transform (decision D-2). Pure math, no DOM/React.
+// Hand-rolled pan/zoom transform. Pure math, no DOM/React.
 //
 // The chart's horizontal extent is `baseWidth * zoom` pixels mapping the full
 // time domain. Panning is native horizontal scroll (scrollLeft); this module
-// owns ZOOM: clamping the factor and recomputing scrollLeft so a chosen anchor
-// point (cursor or viewport centre) stays fixed under the time axis as we zoom.
+// owns zoom: clamping the factor and recomputing scrollLeft so a chosen anchor
+// point (cursor or viewport centre) stays fixed under the time axis.
 
 /**
- * Initial scrollLeft so the timeline opens with `windowStart` at the left edge
- * of the viewport. Used on first mount when the domain is wider than the window
- * (e.g. minDate/maxDate extend beyond the roadmap's own start/end).
+ * scrollLeft that puts `windowStart` at the viewport's left edge — the home
+ * view, which matters when minDate/maxDate extend beyond the window.
  *
- * At zoom=1 the full domain maps to `chartWidth` pixels. The pixel offset of
- * `windowStart` within the domain is:
+ * The full domain maps to `chartWidth` pixels, so the offset of `windowStart` is:
  *   (windowStart - domainStart) / domainMs * chartWidth
  *
  * Clamped to [0, chartWidth] so it's always a valid scrollLeft value.
@@ -30,9 +27,9 @@ export function initialScrollLeft(
 
 /** Bounds for the zoom factor (multiplier over the base, fit-to-window width). */
 export interface ZoomBounds {
-  /** Smallest factor — fully zoomed out. Usually 1 (base = fit the window). */
+  /** Smallest factor — fully zoomed out (the whole domain fits); at most 1. */
   min: number
-  /** Largest factor — fully zoomed in (derived from zoomMin; see maxZoom). */
+  /** Largest factor — fully zoomed in; see maxZoom. */
   max: number
 }
 
@@ -44,8 +41,8 @@ export function clampZoom(zoom: number, bounds: ZoomBounds): number {
 
 /**
  * Largest allowed zoom factor so the viewport still spans at least `zoomMinMs`
- * of time (e.g. 1 day). Below the base factor (zoomed
- * further out than the window) is never allowed, so the result is >= 1.
+ * of time (e.g. 1 day). Never below 1, so zooming in to the window is always
+ * allowed.
  *
  *   At factor f, chartWidth = baseWidth * f, pxPerMs = chartWidth / domainMs,
  *   viewportMs = viewportWidth / pxPerMs = viewportWidth * domainMs / chartWidth.

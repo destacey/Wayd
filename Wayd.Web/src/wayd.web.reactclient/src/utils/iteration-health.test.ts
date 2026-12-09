@@ -11,7 +11,7 @@ import { asCalendarDate } from '@/src/utils/calendar-date'
 import { asInstant } from '@/src/utils/instant'
 
 describe('calculateIterationHealth', () => {
-  // Base sprint: 40 SP, 14 days (Jan 1-14)
+  // Base sprint: 40 SP, 14 days (Jan 1-15)
   const baseParams = {
     startDate: asCalendarDate('2024-01-01'),
     endDate: asCalendarDate('2024-01-15'), // 14 days total

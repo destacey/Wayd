@@ -6,6 +6,7 @@ using TaskStatus = Wayd.ProjectPortfolioManagement.Domain.Enums.TaskStatus;
 
 namespace Wayd.Web.Api.Models.Ppm.ProjectTasks;
 
+/// <summary>Replaces a project task's details. Every field is overwritten except <c>assigneeIds</c> and <c>deliverableIds</c>, which are left as they are when null; for a partial change, use the JSON Patch endpoint.</summary>
 public sealed record UpdateProjectTaskRequest
 {
     /// <summary>
@@ -24,12 +25,12 @@ public sealed record UpdateProjectTaskRequest
     public string? Description { get; set; }
 
     /// <summary>
-    /// The current status of the task.
+    /// The task's status: 1 Not Started, 2 In Progress, 3 Completed, 4 Canceled. A milestone cannot be In Progress.
     /// </summary>
     public int StatusId { get; set; }
 
     /// <summary>
-    /// The priority level of the task.
+    /// The task's priority: 1 Low, 2 Medium, 3 High.
     /// </summary>
     public int PriorityId { get; set; }
 
@@ -40,7 +41,7 @@ public sealed record UpdateProjectTaskRequest
     public List<Guid>? AssigneeIds { get; set; }
 
     /// <summary>
-    /// The progress of the task (optional). Ranges from 0.0 to 100.0. Milestones can not update progress directly.
+    /// The task's percent complete, 0 to 100 (optional). A milestone takes its progress from its status instead.
     /// </summary>
     public decimal? Progress { get; set; }
 
@@ -76,7 +77,7 @@ public sealed record UpdateProjectTaskRequest
     public List<Guid>? DeliverableIds { get; set; }
 
     /// <summary>
-    /// Creates an UpdateProjectTaskRequest from a ProjectTaskDto.
+    /// The update that would leave the task exactly as it is: the record a JSON Patch is applied to.
     /// </summary>
     public static UpdateProjectTaskRequest FromDto(ProjectTaskDto dto)
     {

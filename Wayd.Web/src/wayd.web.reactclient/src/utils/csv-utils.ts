@@ -11,7 +11,7 @@ const isFormula = (value: unknown, str: string): boolean =>
   typeof value === 'string' && FORMULA_TRIGGERS.includes(str[0])
 
 /**
- * Escapes a value for CSV format
+ * Escapes a value as a CSV cell, defusing a string a spreadsheet would run as a formula.
  */
 export const escapeCsv = (value: unknown): string => {
   const str = value == null ? '' : String(value)
@@ -22,7 +22,7 @@ export const escapeCsv = (value: unknown): string => {
 }
 
 /**
- * Generates CSV content from headers and rows
+ * CSV content from headers and rows, one line each.
  */
 export const generateCsv = (headers: string[], rows: unknown[][]): string => {
   const csvRows = [
@@ -33,7 +33,7 @@ export const generateCsv = (headers: string[], rows: unknown[][]): string => {
 }
 
 /**
- * Downloads CSV file
+ * Downloads CSV content as a file.
  */
 export const downloadCsv = (csvContent: string, filename: string): void => {
   // Prepend a UTF-8 BOM so spreadsheet apps (notably Excel) detect UTF-8 and
@@ -52,7 +52,7 @@ export const downloadCsv = (csvContent: string, filename: string): void => {
 }
 
 /**
- * Downloads CSV file with timestamp
+ * Downloads CSV content as `{baseFilename}-YYYY-MM-DD.csv`, dated today.
  */
 export const downloadCsvWithTimestamp = (
   csvContent: string,

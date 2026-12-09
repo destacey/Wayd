@@ -2,6 +2,7 @@
 
 namespace Wayd.Web.Api.Models.ProductManagement.ProductTypes;
 
+/// <summary>Creates a product type for the product catalog; names must be unique, and <c>isReleasable</c> decides whether versions can be cut against products of the type.</summary>
 public sealed record CreateProductTypeRequest
 {
     /// <summary>
@@ -15,7 +16,7 @@ public sealed record CreateProductTypeRequest
     public string? Description { get; set; }
 
     /// <summary>
-    /// Whether releases can be cut against nodes of this type.
+    /// Whether versions can be planned and cut against products of this type.
     /// </summary>
     public bool IsReleasable { get; set; }
 

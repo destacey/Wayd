@@ -133,7 +133,6 @@ const StageTenantMigrationForm = ({
     setSelectedUserIds([])
     clearFieldError('sourceTenantId')
     clearFieldError('userIds')
-    // Clear the target if it now collides with the new source.
     if (value === targetTenantId) {
       setTargetTenantId(undefined)
     }

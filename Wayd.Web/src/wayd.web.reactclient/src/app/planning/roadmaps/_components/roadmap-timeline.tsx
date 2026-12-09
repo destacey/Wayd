@@ -1,12 +1,12 @@
 'use client'
 
-// roadmap-timeline.tsx — adapter that feeds roadmap data into WaydTimeline.
+// Adapter that feeds roadmap data into WaydTimeline.
 // Maps the roadmap item tree to the component's TimelineItem/TimelineGroup shape
 // (epoch-ms bounds).
 //
 // activity  -> kind 'range'      (and a GROUP, so its children can nest)
 // milestone -> kind 'milestone'
-// timebox   -> kind 'background' (chart-wide band for now)
+// timebox   -> kind 'background' (a band in its parent activity's row, or the root band)
 
 import { FC, ReactNode, useState } from 'react'
 import {
@@ -65,16 +65,15 @@ interface RoadmapPayload {
   openDrawer: (id: string) => void
 }
 
+// Synthetic group for the roadmap-root band, a blank first row holding root-level
+// timeboxes / milestones (attached to the roadmap itself, not an activity).
+const ROOT_GROUP_ID = '__roadmap_root__'
+
 // Walk the roadmap item tree -> flat TimelineItems + Groups for WaydTimeline.
 // EVERY activity is emitted as BOTH a group (potential left-column row) AND a
 // range item assigned to its own group. The drill level (resolved inside
 // WaydTimeline) then decides which activities stay groups vs. demote to bars in
 // an ancestor row — so the adapter just exposes the full tree, no level logic.
-// Synthetic group for the roadmap-root band — holds root-level timeboxes /
-// milestones (attached to the roadmap itself, not an activity), like the legacy
-// timeline's blank first row.
-const ROOT_GROUP_ID = '__roadmap_root__'
-
 function mapRoadmap(
   items: RoadmapItemListDto[],
   openDrawer: (id: string) => void,
@@ -88,9 +87,9 @@ function mapRoadmap(
   let hasRootDecoration = false
 
   // `treeLevel` is 1-based: top-level activities = 1, their children = 2, etc.
-  // (matches the legacy timeline's treeLevel). Milestones/timeboxes take their
-  // parent activity's level + 1. A root-level decoration (depth 1, no parent
-  // activity) is assigned to the synthetic root group so it gets a top band.
+  // Milestones/timeboxes take their parent activity's level + 1. A root-level
+  // decoration (depth 1, no parent activity) is assigned to the synthetic root
+  // group so it gets a top band.
   const walk = (
     list: RoadmapItemListDto[],
     order: number,

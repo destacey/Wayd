@@ -2,8 +2,15 @@
 
 namespace Wayd.Web.Api.Models.Planning.PokerSessions;
 
+/// <summary>
+/// The agreed estimate for a revealed poker round; setting it moves the round to Accepted.
+/// </summary>
 public class SetConsensusRequest
 {
+    /// <summary>
+    /// The agreed estimate; required, and one of the values on the session's scale version, a card such as
+    /// <c>?</c> included.
+    /// </summary>
     public string Estimate { get; set; } = default!;
 
     public SetConsensusCommand ToSetConsensusCommand(Guid sessionId, Guid roundId)

@@ -24,6 +24,7 @@ public sealed partial class ImportReleasePackageRequest
     /// <summary>The package's own version, distinct from any component's. Free text, never parsed.</summary>
     public string Version { get; set; } = default!;
 
+    /// <summary>An optional human name for the package; at most 128 characters.</summary>
     public string? Name { get; set; }
 
     /// <summary>When the package is expected to ship.</summary>
@@ -75,7 +76,7 @@ public sealed class ImportReleasePackageRequestValidator : CustomValidator<Impor
 [CsvRecord]
 public sealed partial class ImportReleasePackageComponentRequest
 {
-    /// <summary>The `ImportId` of the package row this line belongs to.</summary>
+    /// <summary>The <c>ImportId</c> of the package row this line belongs to.</summary>
     public string PackageImportId { get; set; } = default!;
 
     /// <summary>The component product, by id.</summary>
@@ -84,7 +85,7 @@ public sealed partial class ImportReleasePackageComponentRequest
     /// <summary>The component's version in this package. Free text, never parsed.</summary>
     public string VersionNumber { get; set; } = default!;
 
-    /// <summary>Whether the component changed in this package. `Changed` or `CarriedForward`.</summary>
+    /// <summary>Whether the component changed in this package. <c>Changed</c> or <c>CarriedForward</c>.</summary>
     [CsvValues(typeof(ManifestEntryKind))]
     public string Kind { get; set; } = nameof(ManifestEntryKind.Changed);
 

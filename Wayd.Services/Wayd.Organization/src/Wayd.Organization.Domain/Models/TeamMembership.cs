@@ -18,12 +18,10 @@ public sealed class TeamMembership : BaseMembership
         DateRange = dateRange;
     }
 
-    /// <summary>Gets the source or child team or team of teams.</summary>
-    /// <value>The source.</value>
+    /// <summary>The child: the team or team of teams placed beneath <see cref="Target"/>.</summary>
     public BaseTeam Source { get; private set; } = default!;
 
-    /// <summary>Gets the target or parent team of teams.</summary>
-    /// <value>The target.</value>
+    /// <summary>The parent team of teams.</summary>
     public TeamOfTeams Target { get; private set; } = default!;
 
     /// <summary>

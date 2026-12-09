@@ -8,12 +8,9 @@ namespace Wayd.Tests.Shared.Infrastructure;
 public static class DbSetExtensions
 {
     /// <summary>
-    /// Converts a List to a mock DbSet that supports async LINQ queries.
-    /// This allows in-memory collections to be queried like real EF Core DbSets.
+    /// Wraps <paramref name="data"/> in a mock <see cref="DbSet{TEntity}"/> that runs async LINQ over it and writes
+    /// adds and removes back to it. See <see cref="MockDbSetFactory.CreateMockDbSet{T}"/>.
     /// </summary>
-    /// <typeparam name="T">The entity type</typeparam>
-    /// <param name="data">The list of data to convert</param>
-    /// <returns>A DbSet that can be queried with LINQ including async operations</returns>
     public static DbSet<T> AsDbSet<T>(this List<T> data) where T : class
     {
         return MockDbSetFactory.CreateMockDbSet(data);

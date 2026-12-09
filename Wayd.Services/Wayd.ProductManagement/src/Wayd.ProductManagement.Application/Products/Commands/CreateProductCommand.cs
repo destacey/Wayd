@@ -69,8 +69,7 @@ public sealed class CreateProductCommandHandler(
             return Result.Failure<ObjectIdAndKey>("Parent product not found.");
         }
 
-        // Product Management assigns workflows organization-wide, so the scope is null. A module
-        // with a container passes its id here instead.
+        // Product Management assigns workflows organization-wide, so the scope is null.
         var initialStatus = await _statusResolver.Initial(
             ProductWorkflowOwners.Product.Key,
             scopeId: null,

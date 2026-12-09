@@ -26,8 +26,8 @@ public class NameCasingTests
     [InlineData("María José")]
     public void TitleCaseIfMostlyUpper_alreadyCased_returnsUnchanged(string input)
     {
-        // The whole point of the heuristic is to leave deliberately-cased input alone. If even
-        // one of these regresses we'd be silently mangling user data.
+        // The heuristic exists to leave deliberately cased input alone; a regression here silently mangles
+        // user data.
         var result = NameCasing.TitleCaseIfMostlyUpper(input);
         result.Should().Be(input);
     }
@@ -89,9 +89,8 @@ public class NameCasingTests
     [InlineData("ÁNGEL GARCÍA-LÓPEZ", "Ángel García-López")]
     public void TitleCaseIfMostlyUpper_unicodeLetters_lowercaseCorrectly(string input, string expected)
     {
-        // The heuristic is about case, not script. Latin diacritics and umlauts should all
-        // round-trip lower-cased except for the first letter of each word — including across
-        // hyphen word boundaries (García-López).
+        // Diacritics and umlauts are lower-cased like any letter, except the first of each word, including
+        // after a hyphen (García-López).
         NameCasing.TitleCaseIfMostlyUpper(input).Should().Be(expected);
     }
 
@@ -100,8 +99,7 @@ public class NameCasingTests
     [InlineData("---")]
     public void TitleCaseIfMostlyUpper_noLetters_returnsUnchanged(string input)
     {
-        // No letters means the uppercase ratio is undefined; we treat it as not-mostly-upper and
-        // leave the string alone rather than producing weird output.
+        // With no letters the uppercase ratio is undefined, so the input counts as not mostly upper.
         NameCasing.TitleCaseIfMostlyUpper(input).Should().Be(input);
     }
 }

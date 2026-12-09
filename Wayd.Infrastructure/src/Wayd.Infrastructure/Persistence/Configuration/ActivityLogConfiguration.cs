@@ -11,15 +11,14 @@ public class ActivityLogConfiguration : IEntityTypeConfiguration<ActivityLogEntr
     {
         builder.ToTable("ActivityLogs", SchemaNames.App);
 
-        // An identity, so rows append. The key used to be the event id, a Guid the application supplied: a
-        // v7 sorts by its leading bytes, but SQL Server orders uniqueidentifier by bytes 10-15, which in a v7
-        // are random, so every insert landed at a random point in the clustered index. Eight bytes rather
-        // than sixteen also shrinks all four indexes below, each of which carries the clustering key.
+        // An identity, so rows append. Do not key on the event id: SQL Server orders uniqueidentifier by bytes
+        // 10-15, which in a v7 Guid are random, so every insert would land at a random point in the clustered
+        // index. Eight bytes rather than sixteen also shrinks the indexes below, each of which carries the key.
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedOnAdd();
 
-        // The deduplication identity the key used to provide. A backfill replaying old records produces the
-        // same event id, and this is now what makes the second run collide rather than insert a copy.
+        // Deduplicates on the event id: a backfill replaying old records produces the same id, so a second run
+        // collides rather than inserting a copy.
         builder.Property(x => x.EventId).IsRequired();
         builder.HasIndex(x => x.EventId).IsUnique();
 

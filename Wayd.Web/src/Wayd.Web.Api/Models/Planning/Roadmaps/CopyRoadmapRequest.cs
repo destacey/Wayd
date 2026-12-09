@@ -3,6 +3,10 @@ using Wayd.Planning.Application.Roadmaps.Commands;
 
 namespace Wayd.Web.Api.Models.Planning.Roadmaps;
 
+/// <summary>
+/// A copy of an existing roadmap, with its description, dates and every item, under a new name, owners and
+/// visibility. The source's color legend is not copied.
+/// </summary>
 public sealed record CopyRoadmapRequest
 {
     /// <summary>
@@ -21,7 +25,8 @@ public sealed record CopyRoadmapRequest
     public List<Guid> OwnerIds { get; set; } = default!;
 
     /// <summary>
-    /// The visibility id for the new Roadmap. If the Roadmap is public, all users can see the Roadmap. Otherwise, only its owners and Roadmaps administrators can see it.
+    /// The new Roadmap's visibility: 1 Public, which all users can see, or 2 Private, which only its owners and
+    /// Roadmaps administrators can see.
     /// </summary>
     public int VisibilityId { get; set; }
 

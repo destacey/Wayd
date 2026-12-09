@@ -9,7 +9,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Seeding;
 /// <remarks>
 /// The order is derived from what each area declares it depends on rather than written out here. That
 /// matters because the order is not a preference — a program cannot exist before its portfolio, and an
-/// import now answers with the id of a queued run whose results the next area reads. Adding an area means
+/// import answers with the id of a queued run whose results the next area reads. Adding an area means
 /// stating its dependencies, not finding the right line to insert a call at.
 /// </remarks>
 public sealed class SeedRunner(WaydSeedClient client, Action<string> log)

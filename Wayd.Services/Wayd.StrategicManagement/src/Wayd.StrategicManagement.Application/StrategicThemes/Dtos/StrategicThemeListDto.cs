@@ -3,6 +3,7 @@ using Wayd.StrategicManagement.Domain.Models;
 
 namespace Wayd.StrategicManagement.Application.StrategicThemes.Dtos;
 
+/// <summary>A strategic theme in a list of themes, without its description.</summary>
 public sealed record StrategicThemeListDto : IMapFrom<StrategicTheme>
 {
     /// <summary>

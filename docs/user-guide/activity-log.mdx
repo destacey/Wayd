@@ -21,9 +21,10 @@ Every record whose changes raise domain events carries an **Activity** section i
 | [Planning](./planning/index.mdx) | Planning Intervals, PI Objectives, Risks |
 | [Work Management](./work-management/index.mdx) | Sprints |
 | [Project Portfolios](./ppm/index.mdx) | Portfolios, Programs, Projects, Strategic Initiatives |
+| [Demand Management](./demand-management/index.mdx) | Intake Requests |
 | [Strategic Management](./strategic-management/index.mdx) | Strategic Themes |
 | [Product Management](./product-management/index.mdx) | Products, Versions, Releases, Release Packages, Deployments |
-| [Administration](./settings/index.mdx) | Users (including their personal access tokens), Identity Providers, Connections, Holiday Calendars, Scoring Models, Status Workflows, Work Processes, and the **Scheduling** and **Sprint Metrics** system settings |
+| [Administration](./settings/index.mdx) | Users (including their personal access tokens), Identity Providers, Connections, Holiday Calendars, Scoring Models, Status Workflows, Work Processes, the **General**, **Scheduling**, **Sprint Metrics** and **KPI Metrics** system settings, and the product **Free Tags** setting |
 
 Seeing a record's activity needs only the same **View** permission that lets you open the record.
 
@@ -74,7 +75,7 @@ A project's status changes appear here **and** in its own [status history](./ppm
 
 Programs and portfolios keep no status history of their own, so their Activity sections start from the release that began recording them. A program activated or a portfolio closed before then leaves no entry, and there is nothing to carry across.
 
-Strategic initiatives and status workflows likewise record each kind of change only from the release that began recording it. The one exception is an initiative's creation and deletion, which earlier releases recorded on its **portfolio**: those entries have been moved onto the initiative.
+Strategic initiatives and status workflows likewise record each kind of change only from the release that began recording it, except an initiative's creation and deletion, which are recorded in full.
 
 Planning intervals, PI objectives, risks, scoring models, identity providers, connections and personal access tokens that existed before their changes were recorded begin with a **Baseline** entry: the record as it stood when recording began. A token already revoked by then has no baseline, since it can no longer change. Locking or unlocking a planning interval's objectives is recorded once, on the planning interval, rather than on each objective.
 

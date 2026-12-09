@@ -10,7 +10,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Generation;
 /// get the full three tiers; smaller ones collapse to a single ART over their teams — unless the options switch
 /// either tier on or off outright. People are staffed by
 /// tier — a team has ICs plus an engineering manager (who is also an IC there) and a product owner; an ART
-/// has an engineering lead and a product lead who do not sit on any single team; a value stream has VP/Director
+/// has an engineering lead and a product lead who do not sit on any single team; a value stream has VP-level
 /// leaders. The management tree mirrors the delivery hierarchy. Emits the CSV row sets the API imports consume.
 /// </summary>
 public sealed class OrgGenerator
@@ -319,7 +319,7 @@ public sealed class OrgGenerator
 
     private void StaffValueStream(TeamNodeRef valueStream)
     {
-        // VP/Director-level leaders sit on the value stream (the top team of teams) and report to the CTO/CPO.
+        // VP-level leaders sit on the value stream (the top team of teams) and report to the CTO/CPO.
         var vpEng = AddPerson(jobTitle: "VP of Engineering", department: "Engineering", manager: _cto);
         AddMembership(valueStream, vpEng, OrgVocabulary.ValueStreamEngineeringLeadRole);
         valueStream.EngineeringLead = vpEng;
@@ -409,7 +409,7 @@ public sealed class OrgGenerator
     private const int MaxBackfillDays = 45;
 
     // Departures from one position are at least three months apart. A replacement starts up to MaxBackfillDays
-    // after the departure, so the shortest tenure is this less that — still longer than the backfill itself.
+    // after the departure, so the shortest tenure is this less that — no shorter than the longest backfill.
     private const int MinTenureDays = 90;
 
     /// <summary>
@@ -549,7 +549,7 @@ public sealed class OrgGenerator
         foreach (var person in _people)
         {
             if (managerPositions.Contains(person.Position))
-                continue; // managers stay regular
+                continue;
 
             // ~12% of individual contributors are a non-regular worker type.
             if (_faker.Random.Double() < 0.12)
@@ -570,10 +570,8 @@ public sealed class OrgGenerator
     /// A work address for someone, unique across the company.
     /// </summary>
     /// <remarks>
-    /// Characters an address may not contain are dropped from the name; an apostrophe is kept, because an
-    /// address may legitimately contain one and a seeded O'Connell is what proves it. That is not
-    /// hypothetical — a live run produced exactly that name and could not create a sign-in for them, which
-    /// is how the username rule was found to be narrower than the address grammar.
+    /// Characters an address may not contain are dropped from the name. Keep the apostrophe: an address may
+    /// legitimately contain one, and a seeded O'Connell proves that sign-in creation accepts it.
     /// </remarks>
     private string UniqueEmail(string first, string last)
     {
@@ -593,8 +591,8 @@ public sealed class OrgGenerator
     /// </summary>
     /// <remarks>
     /// Taken from <see cref="EmailAddress.AllowedCharacters"/> rather than restated, so the generator
-    /// cannot drift from the grammar the API validates against — which is the whole reason that constant
-    /// exists. Everything but the @ separating the parts, since this only filters the local part.
+    /// cannot drift from the grammar the API validates against. Excludes the @, since this only filters the
+    /// local part.
     /// <para>
     /// Stricter than a <c>char.IsLetterOrDigit</c> test in one useful way: that accepts letters outside
     /// ASCII, and an accented name would produce an address the API's own format check rejects.
@@ -705,8 +703,8 @@ public sealed class OrgGenerator
     /// When a team was stood up: within the current structure's age, which is shorter than the company's.
     /// </summary>
     /// <remarks>
-    /// The reference date is passed explicitly for the same reason as hire dates — Bogus otherwise counts
-    /// back from its own DateTime.Now, which moves every run regardless of the seed.
+    /// Pass the reference date explicitly: Bogus otherwise counts back from its own DateTime.Now, which moves
+    /// every run regardless of the seed.
     /// </remarks>
     private DateOnly RecentActiveDate() =>
         DateOnly.FromDateTime(_faker.Date.Past(_context.TeamStructureAgeYears, _context.AsOf.ToDateTime(TimeOnly.MinValue)));

@@ -12,4 +12,7 @@ public sealed class GetVisibilitiesQueryHandler : IQueryHandler<GetVisibilitiesQ
     }
 }
 
+/// <summary>
+/// A visibility option for a record: 1 Public, visible to all users, or 2 Private, visible only to specific users.
+/// </summary>
 public sealed record VisibilityDto : CommonEnumDto { }

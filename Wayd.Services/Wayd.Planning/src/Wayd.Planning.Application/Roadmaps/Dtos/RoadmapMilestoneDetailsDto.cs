@@ -2,6 +2,7 @@
 
 namespace Wayd.Planning.Application.Roadmaps.Dtos;
 
+/// <summary>A roadmap milestone in full: a single day that marks a point on the roadmap. Its <c>$type</c> is <c>milestone</c>.</summary>
 public sealed record RoadmapMilestoneDetailsDto : RoadmapItemDetailsDto, IMapFrom<RoadmapMilestone>
 {
     /// <summary>

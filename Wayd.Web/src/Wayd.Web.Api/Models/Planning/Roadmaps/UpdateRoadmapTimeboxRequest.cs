@@ -5,20 +5,23 @@ using OneOf;
 
 namespace Wayd.Web.Api.Models.Planning.Roadmaps;
 
+/// <summary>
+/// The full replacement values for a roadmap timebox. Sent with <c>$type</c> timebox.
+/// </summary>
 public sealed record UpdateRoadmapTimeboxRequest : UpdateRoadmapItemRequest
 {
     /// <summary>
-    /// The Roadmap Item start date.
+    /// The Timebox start date.
     /// </summary>
     public LocalDate Start { get; set; }
 
     /// <summary>
-    /// The Roadmap Item end date.
+    /// The Timebox end date.
     /// </summary>
     public LocalDate End { get; set; }
 
     /// <summary>
-    /// Creates an UpdateRoadmapTimeboxRequest from a RoadmapTimeboxDetailsDto.
+    /// The request matching the timebox's current details, for applying a patch to.
     /// </summary>
     public static UpdateRoadmapTimeboxRequest FromDto(RoadmapTimeboxDetailsDto dto)
     {

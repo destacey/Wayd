@@ -16,7 +16,7 @@ namespace Wayd.Web.Api.IntegrationTests.Sut;
 /// controller-level form — the endpoint would simply start answering anonymous callers.
 ///
 /// Uses the SQL Server factory, not WaydApiFactory: the latter's UseInternalServiceProvider makes every
-/// Identity-backed endpoint throw before its auth logic runs (see that factory's comment).
+/// Identity-backed endpoint throw before its auth logic runs.
 /// </summary>
 [Collection(SqlServerApiTestCollection.Name)]
 public sealed class AuthEndpointAuthorizationTests(WaydSqlServerApiFactory factory)
@@ -78,10 +78,9 @@ public sealed class AuthEndpointAuthorizationTests(WaydSqlServerApiFactory facto
         // Act
         var response = await client.PostAsJsonAsync("/api/auth/refresh-token", command, TestContext.Current.CancellationToken);
 
-        // Assert — asserts only that the pipeline let the call through. The status is deliberately not
-        // pinned: TokenService.GetPrincipalFromExpiredToken lets SecurityTokenException escape, so an
-        // untrusted token currently yields 500 (a pre-existing instance of the exception-middleware
-        // finding, F9). Pinning 401 here would fail today and silently start passing if that is fixed.
+        // Assert — only that the pipeline let the call through. Do not pin the status:
+        // TokenService.GetPrincipalFromExpiredToken lets SecurityTokenException escape, so an untrusted token
+        // currently yields 500 rather than 401.
         Assert.NotEqual(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.False(
             response.Headers.WwwAuthenticate.Any(),

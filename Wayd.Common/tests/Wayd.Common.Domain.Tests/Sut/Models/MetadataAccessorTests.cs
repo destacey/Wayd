@@ -144,10 +144,9 @@ public class MetadataAccessorTests
         List<KeyValueObjectMetadata> current = [];
         var accessor = new MetadataAccessor<KeyValueObjectMetadata>(() => objectId, () => current);
 
-        // Initially empty
         Assert.Empty(accessor.GetAll());
 
-        // Simulate EF replacing collection instance
+        // EF can replace the collection instance outright.
         current =
         [
             new(objectId, "newKey", "newValue")

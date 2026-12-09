@@ -27,7 +27,7 @@ const DROP_ZONE_ID = 'wayd-grid-transfer-target'
 
 /**
  * The rows a drag moves: dragging a checked row brings every checked row
- * along (ag-grid multi-row drag behavior); dragging an unchecked row moves
+ * along; dragging an unchecked row moves
  * just that row and leaves the selection alone. Ids that are no longer in
  * `leftData` (moved earlier, or dropped from fresh search results) are
  * ignored.
@@ -114,8 +114,8 @@ export interface WaydGridTransferProps<TData extends RowData> {
  * right by dragging their handle onto the right grid — dragging a checked row
  * brings all checked rows — or by checking rows and clicking the move button;
  * right rows are removed via a delete icon. Selection and drag state live
- * here — the grid core has no row-selection model, and the cross-grid
- * DndContext must span both grids so it cannot live inside either one.
+ * here: the move button and a drag read the left grid's selection, and the
+ * cross-grid DndContext must span both grids so it cannot live inside either one.
  */
 const WaydGridTransfer = <TData extends RowData,>(props: WaydGridTransferProps<TData>) => {
   const {

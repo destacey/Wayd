@@ -3,6 +3,7 @@ using Wayd.Common.Domain.Scoring;
 
 namespace Wayd.Web.Api.Models.Admin.ScoringModels;
 
+/// <summary>Adds an output formula to a proposed scoring model, or replaces an existing output's details.</summary>
 public sealed record ScoringModelOutputRequest
 {
     /// <summary>

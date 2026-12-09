@@ -113,7 +113,6 @@ export function buildTree<T extends TreeNode>(
     return { clone, parentId: item.parentId }
   })
 
-  // Attach children to parents
   for (const { clone, parentId } of items) {
     if (parentId && nodes[parentId]) {
       nodes[parentId].children.push(clone)

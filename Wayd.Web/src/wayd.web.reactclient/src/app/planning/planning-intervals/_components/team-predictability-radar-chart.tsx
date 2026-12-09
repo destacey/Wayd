@@ -67,7 +67,7 @@ const TeamPredictabilityRadarChart: React.FC<
           title: false,
         },
       },
-    } as any // this is a hack to fix typescript error. Should be as RadarConfig
+    } as any // the config does not type-check as RadarConfig; remove the cast once it does
   })()
 
   return (

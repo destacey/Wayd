@@ -3,7 +3,6 @@ import IterationProgressBar from './iteration-progress-bar'
 import * as iterationHealthUtils from '../../../utils/iteration-health'
 import { asCalendarDate } from '@/src/utils/calendar-date'
 
-// Mock the iteration health utility
 vi.mock('../../../utils/iteration-health', () => ({
   calculateSprintHealth: vi.fn(),
   IterationHealthStatus: {
@@ -15,7 +14,6 @@ vi.mock('../../../utils/iteration-health', () => ({
   },
 }))
 
-// Mock useTheme
 vi.mock('../../contexts/theme', () => ({
   default: () => ({
     token: {
@@ -137,10 +135,8 @@ describe('IterationProgressBar', () => {
       <IterationProgressBar {...baseProps} showInfo={true} />,
     )
 
-    // When showInfo is true, the progress bar should display percentage
     const progress = container.querySelector('.ant-progress')
     expect(progress).toBeInTheDocument()
-    // Check for percentage display - Ant Design shows it differently
     expect(container.textContent).toContain('50%')
   })
 
@@ -186,7 +182,6 @@ describe('IterationProgressBar', () => {
       completed: 50,
     })
 
-    // Update completed value
     rerender(<IterationProgressBar {...baseProps} completed={75} />)
 
     expect(iterationHealthUtils.calculateSprintHealth).toHaveBeenCalledWith({

@@ -20,9 +20,8 @@ export interface RoadmapFactsProps {
 /**
  * A roadmap's stable facts, for the details panel.
  *
- * Its span and visibility, then who owns it — which the legacy page carried
- * only inside a tooltip on the visibility icon, so the names were unreachable
- * without hovering and unlinkable once found.
+ * Its span and visibility, then who owns it, listed as links rather than
+ * hidden in a tooltip on the visibility icon.
  */
 const RoadmapFacts = ({ roadmap }: RoadmapFactsProps) => {
   const owners = [...roadmap.owners].sort((a, b) =>

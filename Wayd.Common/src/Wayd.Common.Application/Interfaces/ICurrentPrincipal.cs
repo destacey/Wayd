@@ -4,8 +4,8 @@ namespace Wayd.Common.Application.Interfaces;
 /// The current caller's principal: "what is the current user allowed to do?" — the authorization half
 /// of the identity/principal split. <see cref="ICurrentUser"/> answers only "who is the caller?"; a
 /// principal is derived from that identity plus the permission store (<c>IUserService</c>), which
-/// itself depends on <see cref="ICurrentUser"/> — folding permission checks into
-/// <see cref="ICurrentUser"/> forces a service-locator workaround for that cycle.
+/// itself depends on <see cref="ICurrentUser"/>. Do not fold permission checks into
+/// <see cref="ICurrentUser"/>: that cycle would force a service locator.
 /// </summary>
 public interface ICurrentPrincipal
 {

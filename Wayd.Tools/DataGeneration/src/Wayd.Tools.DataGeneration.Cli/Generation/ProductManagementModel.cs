@@ -4,8 +4,8 @@ using Wayd.Tools.DataGeneration.Cli.Csv;
 namespace Wayd.Tools.DataGeneration.Cli.Generation;
 
 // The generated Product Management model, keyed by the generator's own handles — product names, version
-// handles, package versions, environment names — for the same reason as the PPM model: ids exist only once
-// the API has created something, so each seed area substitutes them as it writes its file.
+// handles, package versions, environment names — because ids exist only once the API has created something,
+// so each seed area substitutes them as it writes its file.
 
 /// <summary>A generated product. Its parent is named by <see cref="ParentName"/>, which is another product in the same set.</summary>
 [CsvRecord]

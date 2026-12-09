@@ -42,8 +42,7 @@ describe('PlanningIntervalCard', () => {
     mockIterationsQuery.mockReturnValue({ data: [] })
   })
 
-  // Every state lands on Overview now. The card used to send a Future PI to a
-  // separate Details page instead, duplicating a rule the record page owned.
+  // Every state lands on Overview; what each state shows is the record page's rule.
   it.each([
     ['Future', IterationState.Future],
     ['Active', IterationState.Active],

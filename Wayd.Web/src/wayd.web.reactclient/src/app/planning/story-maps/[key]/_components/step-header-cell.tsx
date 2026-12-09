@@ -20,7 +20,7 @@ export interface StepHeaderCellProps {
    * The lit seam, decided by the board rather than by each cell's own `isOver`.
    *
    * "After this step" and "before the next" are the same gap and resolve to the same index, so a
-   * cell lighting its own trailing edge gave one landing position two appearances that swapped as
+   * cell lighting its own trailing edge would give one landing position two appearances that swap as
    * the pointer crossed a midpoint. The board picks one cell per seam instead: the leading edge of
    * whichever step follows it, falling back to a trailing edge for a goal's last step, which has no
    * following step to borrow an edge from.

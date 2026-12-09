@@ -2,6 +2,7 @@
 
 namespace Wayd.Web.Api.Models.Ppm.Programs;
 
+/// <summary>Creates a program inside a portfolio, in the Proposed status, with its initial role assignments and strategic themes.</summary>
 public sealed record CreateProgramRequest
 {
     /// <summary>

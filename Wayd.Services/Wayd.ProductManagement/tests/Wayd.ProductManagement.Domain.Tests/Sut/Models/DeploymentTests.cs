@@ -77,7 +77,7 @@ public sealed class DeploymentTests
         var result = Deployment.Create(Guid.CreateVersion7(), null, Guid.CreateVersion7(), EnvironmentCategory.Production, "4.8.2.008", _dateTimeProvider.Now, StatusRefFactory.InProgress(), EnvironmentName, EventActor.System, _dateTimeProvider.Now);
 
         // Assert
-        // 4.8.2.005 and 4.8.2.008 are two deployments of release 4.8.2; conflating the fields would
+        // 4.8.2.005 and 4.8.2.008 are two deployments of version 4.8.2; conflating the fields would
         // cost a migration and a re-import later.
         result.Value.ArtifactId.Should().Be("4.8.2.008");
     }
@@ -242,10 +242,9 @@ public sealed class DeploymentTests
     [Fact]
     public void RollBack_WithNoReason_ShouldNotEraseAnExistingReason()
     {
-        // Apply is shared by Succeed, Fail and RollBack, and previously assigned Reason
-        // unconditionally. Nothing reaches it today with a reason already set — Succeed passes none
-        // and Fail refuses a later rollback — so this pins the intent rather than a live defect: a
-        // caller declining to add a reason is not asking to clear one.
+        // Apply is shared by Succeed, Fail and RollBack. Nothing reaches it with a reason already set —
+        // Succeed passes none and Fail refuses a later rollback — so this pins the intent: a caller
+        // declining to add a reason is not asking to clear one.
         // Arrange
         var sut = _faker.Generate();
         sut.Succeed(

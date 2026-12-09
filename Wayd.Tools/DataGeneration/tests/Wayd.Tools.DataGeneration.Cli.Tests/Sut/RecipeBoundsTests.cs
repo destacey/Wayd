@@ -18,7 +18,7 @@ public class RecipeBoundsTests
     [Fact]
     public void Validate_RejectsACountBelowItsMinimum()
     {
-        // Arrange — the case that prompted this: zero teams read as valid and generated a company anyway
+        // Arrange — zero teams must be refused rather than generate a company anyway
         var recipe = new Recipe { Organization = new OrganizationRecipe { Teams = 0 } };
 
         // Act

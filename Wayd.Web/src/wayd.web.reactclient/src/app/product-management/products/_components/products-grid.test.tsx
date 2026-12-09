@@ -305,8 +305,7 @@ describe('ProductsGrid', () => {
   })
 
   it('resolves the type through its navigation object', () => {
-    // The DTO carries type as a nested object, so a stale flat accessor renders an empty cell —
-    // which is what happened when the field was renamed from productType to type.
+    // The DTO carries type as a nested object, so a stale flat accessor renders an empty cell.
     // Arrange / Act
     renderGrid(true)
 

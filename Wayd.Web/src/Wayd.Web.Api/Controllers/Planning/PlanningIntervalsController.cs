@@ -411,7 +411,6 @@ public class PlanningIntervalsController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<PlanningIntervalMetricsResponse>> GetMetrics(string idOrKey, CancellationToken cancellationToken)
     {
-        // Pull the PI itself for identity fields.
         var planningInterval = await _dispatcher.Send(
             new GetPlanningIntervalQuery(idOrKey),
             cancellationToken);
@@ -419,7 +418,6 @@ public class PlanningIntervalsController : ControllerBase
         if (planningInterval is null)
             return NotFound();
 
-        // Pull sprint mappings for every iteration in the PI in one shot.
         var iterationSprints = await _dispatcher.Send(
             new GetPlanningIntervalIterationSprintsQuery(idOrKey, null),
             cancellationToken);
@@ -427,16 +425,12 @@ public class PlanningIntervalsController : ControllerBase
         if (iterationSprints is null)
             return NotFound();
 
-        // Predictability is computed by the existing query and includes a
-        // per-team breakdown — we surface those values here so the client only
-        // needs one round-trip for the at-a-glance team cards.
+        // Folded in so the client's team cards need one round-trip.
         var predictability = await _dispatcher.Send(
             new GetPlanningIntervalPredictabilityQuery(new IdOrKey(idOrKey)),
             cancellationToken);
 
-        // Flatten across iterations and de-dupe sprint ids — the same sprint
-        // could in theory be mapped to multiple iterations and we don't want
-        // to double-count its metrics.
+        // De-duplicated by sprint id so a sprint mapped to more than one iteration is not counted twice.
         var sprintToTeam = iterationSprints
             .SelectMany(i => i.Sprints)
             .GroupBy(s => s.Id)
@@ -463,9 +457,8 @@ public class PlanningIntervalsController : ControllerBase
             new GetSprintsWorkItemMetricsQuery(sprintIds),
             cancellationToken);
 
-        // Pull team codes for the participating teams so the response can carry
-        // the short code the plan-review tabs route on. The PlanningTeamNavigationDto
-        // we already have via sprintToTeam doesn't expose Code.
+        // The plan-review tabs route on the team code. Prefer the Organization team's code, falling back to
+        // the code on the Planning copy.
         var participatingTeamIds = sprintToTeam.Values.Select(t => t.Id).Distinct().ToList();
         var teamList = await _dispatcher.Send(
             new GetTeamsQuery(true, participatingTeamIds),
@@ -486,11 +479,8 @@ public class PlanningIntervalsController : ControllerBase
             resolvedCodeByTeamId[team.Id] = resolvedTeamCode;
         }
 
-        // Per-team rollup. Cycle time aggregates by summing each sprint's
-        // count + total — composing CycleTimeSummary objects this way yields
-        // a true weighted average (Σtotal / Σcount) rather than an
-        // average-of-averages. Predictability comes from the existing
-        // predictability query.
+        // Cycle time sums each sprint's count and total, giving a weighted average (Σtotal / Σcount) rather
+        // than an average of averages.
         var teamPredictabilityByTeamId = predictability?.TeamPredictabilities
             .ToDictionary(t => t.Team.Id)
             ?? [];
@@ -543,7 +533,6 @@ public class PlanningIntervalsController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<PlanningIntervalIterationMetricsResponse>> GetIterationMetrics(string idOrKey, string iterationIdOrKey, CancellationToken cancellationToken)
     {
-        // Get the iteration with its mapped sprints from Planning context
         var iterationSprints = await _dispatcher.Send(
             new GetPlanningIntervalIterationSprintsQuery(idOrKey, null),
             cancellationToken);
@@ -551,7 +540,6 @@ public class PlanningIntervalsController : ControllerBase
         if (iterationSprints is null)
             return NotFound();
 
-        // Find the specific iteration
         var iterationKey = new IdOrKey(iterationIdOrKey);
         var iteration = iterationSprints.FirstOrDefault(i =>
             iterationKey.IsId ? i.Id == iterationKey.AsId : i.Key == iterationKey.AsKey);
@@ -559,13 +547,11 @@ public class PlanningIntervalsController : ControllerBase
         if (iteration is null)
             return NotFound();
 
-        // Get work item metrics from Work context
         var sprintIds = iteration.Sprints.Select(s => s.Id).ToList();
         var sprintMetrics = await _dispatcher.Send(
             new GetSprintsWorkItemMetricsQuery(sprintIds),
             cancellationToken);
 
-        // Build per-sprint metrics summaries
         var sprintMetricsSummaries = iteration.Sprints.Select(sprint =>
         {
             var metrics = sprintMetrics.FirstOrDefault(m => m.SprintId == sprint.Id);
@@ -631,7 +617,6 @@ public class PlanningIntervalsController : ControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<List<SprintBacklogItemDto>>> GetIterationBacklog(string idOrKey, string iterationIdOrKey, CancellationToken cancellationToken)
     {
-        // Get the iteration with its mapped sprints from Planning context
         var iterationSprints = await _dispatcher.Send(
             new GetPlanningIntervalIterationSprintsQuery(idOrKey, null),
             cancellationToken);
@@ -639,7 +624,6 @@ public class PlanningIntervalsController : ControllerBase
         if (iterationSprints is null)
             return NotFound();
 
-        // Find the specific iteration
         var iterationKey = new IdOrKey(iterationIdOrKey);
         var iteration = iterationSprints.FirstOrDefault(i =>
             iterationKey.IsId ? i.Id == iterationKey.AsId : i.Key == iterationKey.AsKey);
@@ -647,7 +631,6 @@ public class PlanningIntervalsController : ControllerBase
         if (iteration is null)
             return NotFound();
 
-        // Get combined backlog from Work context
         var sprintIds = iteration.Sprints.Select(s => s.Id).ToList();
         var backlog = await _dispatcher.Send(
             new GetSprintsBacklogQuery(sprintIds),
@@ -947,7 +930,6 @@ public class PlanningIntervalsController : ControllerBase
 
         var today = (await _systemCalendar.Today(cancellationToken)).ToDateOnly();
         var piEnd = planningInterval!.End.ToDateOnly();
-        // get the min of today and the end of the PI
         var end = today < piEnd ? today : piEnd;
 
         var dailyRollup = await _dispatcher.Send(new GetExternalObjectWorkItemMetricsQuery(objectiveId.Value, planningInterval!.Start.ToDateOnly(), end), cancellationToken);

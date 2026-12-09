@@ -3,8 +3,10 @@ using Wayd.ProductManagement.Application.Incidents.Queries;
 
 namespace Wayd.Web.Api.Models.ProductManagement.Incidents;
 
+/// <summary>Opens an incident: what is happening, how severe it is, and which products and releases it affects.</summary>
 public sealed class CreateIncidentRequest
 {
+    /// <summary>A short headline for the incident. Required; at most 256 characters.</summary>
     public string Title { get; set; } = default!;
 
     /// <summary>What responders are seeing. Empty when nothing has been recorded yet.</summary>
@@ -16,6 +18,7 @@ public sealed class CreateIncidentRequest
     /// <summary>Why it happened, once that is known. Empty until a cause is recorded.</summary>
     public string? RootCause { get; set; }
 
+    /// <summary>Id of the incident's severity level, which must belong to the organization's selected severity set. Required.</summary>
     public Guid SeverityLevelId { get; set; }
 
     /// <summary>The employee who reported the incident. Required, and not inferred from who opened it.</summary>
@@ -24,9 +27,16 @@ public sealed class CreateIncidentRequest
     /// <summary>The employee commanding the response. Empty when nobody is assigned.</summary>
     public Guid? CommanderEmployeeId { get; set; }
 
+    /// <summary>When the incident was first noticed. Defaults to the time of the request when omitted.</summary>
     public Instant? NoticedAt { get; set; }
+
+    /// <summary>When active response began, if it has; not before <c>noticedAt</c>.</summary>
     public Instant? StartedAt { get; set; }
+
+    /// <summary>When service was restored, if it has been; not before <c>startedAt</c>, or <c>noticedAt</c> when response has no start.</summary>
     public Instant? RecoveredAt { get; set; }
+
+    /// <summary>Ids of the products implicated in the incident; each must exist. May be empty.</summary>
     public List<Guid> ProductIds { get; set; } = [];
 
     /// <summary>Releases this incident points at. One incident may point at several.</summary>
@@ -49,9 +59,13 @@ public sealed class CreateIncidentRequestValidator : CustomValidator<CreateIncid
     }
 }
 
+/// <summary>Replaces an incident's details; every field is overwritten, so send back any value that should stay.</summary>
 public sealed class UpdateIncidentDetailsRequest
 {
+    /// <summary>The incident's id; must match the id in the route.</summary>
     public Guid Id { get; set; }
+
+    /// <summary>A short headline for the incident. Required; at most 256 characters.</summary>
     public string Title { get; set; } = default!;
 
     /// <summary>What responders are seeing. Empty when nothing has been recorded yet.</summary>
@@ -62,6 +76,8 @@ public sealed class UpdateIncidentDetailsRequest
 
     /// <summary>Why it happened, once that is known. Empty until a cause is recorded.</summary>
     public string? RootCause { get; set; }
+
+    /// <summary>Id of the incident's severity level, which must belong to the organization's selected severity set. Required.</summary>
     public Guid SeverityLevelId { get; set; }
 
     /// <summary>The employee who reported the incident.</summary>
@@ -70,9 +86,16 @@ public sealed class UpdateIncidentDetailsRequest
     /// <summary>The employee commanding the response. Empty when nobody is assigned.</summary>
     public Guid? CommanderEmployeeId { get; set; }
 
+    /// <summary>When the incident was first noticed. Required.</summary>
     public Instant NoticedAt { get; set; }
+
+    /// <summary>When active response began, if it has; not before <c>noticedAt</c>. Omitting it clears the value.</summary>
     public Instant? StartedAt { get; set; }
+
+    /// <summary>When service was restored, if it has been; not before <c>startedAt</c>, or <c>noticedAt</c> when response has no start. Omitting it clears the value.</summary>
     public Instant? RecoveredAt { get; set; }
+
+    /// <summary>Ids of the products implicated in the incident, replacing the current set; each must exist. An empty list removes every product.</summary>
     public List<Guid> ProductIds { get; set; } = [];
 
     /// <summary>Releases this incident points at. One incident may point at several.</summary>
@@ -102,6 +125,7 @@ public sealed class UpdateIncidentDetailsRequestValidator : CustomValidator<Upda
 /// </summary>
 public sealed class LinkIncidentTeamsChatRequest
 {
+    /// <summary>The incident's id; must match the id in the route.</summary>
     public Guid Id { get; set; }
 
     /// <summary>The https link that opens the Teams chat. Empty removes the stored chat.</summary>
@@ -144,6 +168,7 @@ public sealed class LinkIncidentTeamsChatRequestValidator : CustomValidator<Link
 /// </summary>
 public sealed class CreateIncidentTeamsChatRequest
 {
+    /// <summary>The incident's id; must match the id in the route.</summary>
     public Guid Id { get; set; }
 
     /// <summary>Employees included in this chat only. They are not stored on the incident.</summary>

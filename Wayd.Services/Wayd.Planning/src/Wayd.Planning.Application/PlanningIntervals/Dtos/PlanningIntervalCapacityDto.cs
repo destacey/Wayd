@@ -29,11 +29,13 @@ public sealed record PlanningIntervalCapacityDto
 /// <summary>An iteration of a planning interval, as a capacity column.</summary>
 public sealed record PlanningIntervalCapacityIterationDto
 {
+    /// <summary>The iteration's id.</summary>
     public required Guid Id { get; init; }
 
     /// <summary>The iteration's key, an alternate to its id.</summary>
     public required int Key { get; init; }
 
+    /// <summary>The iteration's name.</summary>
     public required string Name { get; init; }
 
     /// <summary>The iteration's category, such as Development or Innovation and Planning.</summary>
@@ -49,6 +51,7 @@ public sealed record PlanningIntervalCapacityIterationDto
 /// <summary>One team's capacity across a planning interval.</summary>
 public sealed record PlanningIntervalTeamCapacityDto
 {
+    /// <summary>The team or team of teams the row is for.</summary>
     public required PlanningTeamNavigationDto Team { get; init; }
 
     /// <summary>Whether the team is active; an inactive team's allocations can no longer be added to.</summary>

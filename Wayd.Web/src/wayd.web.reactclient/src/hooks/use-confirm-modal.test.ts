@@ -3,7 +3,6 @@ import { renderHook, act } from '@testing-library/react'
 import type { ApiResponseError } from '../services/api-response-error'
 import useConfirmModal, { SubmitStepError } from './use-confirm-modal'
 
-// Mock dependencies
 const mockMessageSuccess = vi.fn()
 const mockMessageError = vi.fn()
 vi.mock('../components/contexts/messaging', () => ({

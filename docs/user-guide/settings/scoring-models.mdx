@@ -9,7 +9,7 @@ audience: [user, agent]
 
 A **scoring model** defines how items are scored and ranked — for example, prioritizing a backlog by [WSJF](#worked-example-wsjf) (Weighted Shortest Job First). Each model is a set of **rated criteria** combined by one or more **output formulas**, with one formula designated as the primary **score**.
 
-Scoring models are managed under **Settings → PPM → Scoring Models** and require the `Permissions.ScoringModels.*` permissions to view and manage. Active models can be assigned to [PPM portfolios](../ppm/portfolios-programs.mdx#portfolio-project-scoring) so projects in that portfolio can be scored consistently.
+Scoring models are managed under **Settings → PPM → Scoring Models**. Viewing and testing them needs `Permissions.ScoringModels.View`; creating one needs `.Create`; editing a model, activating it and archiving it need `.Update`; deleting one needs `.Delete`. Active models can be assigned to [PPM portfolios](../ppm/portfolios-programs.mdx#portfolio-project-scoring) so projects in that portfolio can be scored consistently.
 
 ## How a model is built
 
@@ -33,7 +33,7 @@ For example, a "Relative (Fibonacci)" scale might define the levels `1, 2, 3, 5,
 
 Scales are reusable across criteria and optional per criterion — use them where standardizing input matters, and leave a criterion scale-free where a raw number is more natural (e.g. *Job Size* in raw points).
 
-Scale names must be unique within the model. A scale cannot be removed while a criterion uses it; reassign those criteria first.
+Scale names must be unique within the model, ignoring case. A scale cannot be removed while a criterion uses it; reassign those criteria first.
 
 ### Outputs (formulas)
 
@@ -109,13 +109,13 @@ Because activation freezes the definition, use the [Test report](#testing-a-mode
 
 ## Activity
 
-A model's detail page carries an **Activity** section holding its recorded history, with who made each change and when: the model created, its name or description edited, activated, archived or deleted, and each change made to it while Proposed — criteria, scales, levels and outputs added, edited, reordered and removed, and the primary output moving from one output to another. An edit that changes several parts at once records one entry per part, so renaming a criterion and changing its weight shows as two entries. The starter WSJF model records its creation like any other. A model that existed before this history was recorded begins with a **Baseline** entry: the model as it stood when recording began. See [Activity Log](../activity-log.mdx).
+A model's detail page carries an **Activity** section holding its recorded history, with who made each change and when: the model created, its name or description edited, activated, archived or deleted, and each change made to it while Proposed — criteria, scales, levels and outputs added, edited, reordered and removed, and the primary output moving from one output to another. An edit that changes several parts at once records one entry per part, so renaming a criterion and changing its weight shows as two entries. A model that existed before this history was recorded begins with a **Baseline** entry: the model as it stood when recording began. See [Activity Log](../activity-log.mdx).
 
 ## Using models in PPM
 
-Only **Active** scoring models can be assigned to portfolios, from **Actions → Set Scoring Model** on the portfolio page. Once a model is assigned, users with project update rights and project/portfolio/program management access can record scores on projects in that portfolio. See [Portfolio Project Scoring](../ppm/portfolios-programs.mdx#portfolio-project-scoring) and [Project Priority Scores](../ppm/projects.mdx#project-priority-scores).
+Only **Active** scoring models can be assigned to portfolios, from **Actions → Set Scoring Model** on the portfolio page. Once a model is assigned, scores are recorded on that portfolio's projects by people who hold `Permissions.Projects.Update` and lead the project as an Owner or Manager on it or an ancestor. See [Portfolio Project Scoring](../ppm/portfolios-programs.mdx#portfolio-project-scoring) and [Project Priority Scores](../ppm/projects.mdx#project-priority-scores).
 
-Recorded project scores are snapshots: Wayd stores the model name, criterion ratings, calculated outputs, scorer, and timestamp with each score. This means old scores remain interpretable if the model is later archived or the portfolio is assigned a different model.
+Recorded project scores are snapshots: Wayd stores the model name, criterion ratings, calculated outputs, scorer, and timestamp with each score, so old scores stay readable if the model is later archived or the portfolio is assigned a different model.
 
 ## Using models in Demand Management
 

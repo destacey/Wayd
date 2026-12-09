@@ -3,7 +3,6 @@ import { render, screen } from '@testing-library/react'
 import SprintLink from './sprint-link'
 import { WorkIterationNavigationDto } from '@/src/services/api/wayd.schemas'
 
-// Mock Next.js Link component
 vi.mock('next/link', () => {
   const MockedLink = ({
     children,

@@ -232,8 +232,8 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
 
     /// <summary>
     /// The full history of status transitions for this project, in the order EF loaded them. The head
-    /// of this history and <see cref="Status"/> always agree — every transition goes through
-    /// <see cref="ChangeStatus"/>, which writes both.
+    /// of this history and <see cref="Status"/> always agree — every transition after the origin row
+    /// written at creation goes through <see cref="ChangeStatus"/>, which writes both.
     /// </summary>
     public IReadOnlyCollection<ProjectStatusHistory> StatusHistory => _statusHistory.AsReadOnly();
 
@@ -242,13 +242,13 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
     /// one takes.
     /// </summary>
     /// <remarks>
-    /// Denormalised so that appending a transition does not require the history to be loaded. Deriving
-    /// the next sequence from the collection instead would mean every transition handler had to
-    /// <c>.Include</c> the whole history, and one that forgot would restart the numbering and collide
-    /// with the rows already stored — a mistake the compiler cannot catch.
+    /// Denormalised so that appending a transition does not require the history to be loaded. Do not derive
+    /// the next sequence from the collection: every transition handler would have to <c>.Include</c> the
+    /// whole history, and one that forgot would restart the numbering and collide with the rows already
+    /// stored — a mistake the compiler cannot catch.
     ///
-    /// Maintained only by <see cref="ChangeStatus"/>, which is the sole path that appends a row, so the
-    /// count and the history cannot drift apart.
+    /// Set only where a row is appended — <see cref="ChangeStatus"/> and the origin row written at
+    /// creation — so the count and the history cannot drift apart.
     /// </remarks>
     public int StatusTransitionCount { get; private set; }
 
@@ -459,7 +459,6 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
     /// Updates the project's program association.
     /// </summary>
     /// <param name="program"></param>
-    /// <returns></returns>
     internal Result UpdateProgram(Program? program, EventActor actor, Instant timestamp)
     {
         if (program is null)
@@ -502,7 +501,6 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
     /// Updates the strategic themes associated with this project.
     /// </summary>
     /// <param name="strategicThemeIds"></param>
-    /// <returns></returns>
     public Result UpdateStrategicThemes(PpmActor actor, ProjectAncestryRoles ancestry, HashSet<Guid> strategicThemeIds, Instant timestamp)
     {
         if (!CanManageProject(actor, ancestry))
@@ -633,7 +631,6 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
         // Read before anything moves, so a project loaded without its lifecycle fails with nothing changed.
         var previous = CurrentLifecycle();
 
-        // Validate that every stage with tasks is included in the mapping
         var stagesWithTasks = _stages
             .Where(p => _tasks.Any(t => t.ProjectStageId == p.Id))
             .ToList();
@@ -646,7 +643,6 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
             }
         }
 
-        // Validate that every mapping target is a valid stage in the new lifecycle
         var newLifecycleStageIds = newLifecycle.Stages.Select(p => p.Id).ToHashSet();
         foreach (var (oldStageId, newLifecycleStageId) in stageMapping)
         {
@@ -656,16 +652,13 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
             }
         }
 
-        // Create new project stages from the new lifecycle
         var newStages = new List<ProjectStage>();
         foreach (var lifecycleStage in newLifecycle.Stages.OrderBy(p => p.Order))
         {
             newStages.Add(ProjectStage.Create(Id, lifecycleStage));
         }
 
-        // Build lookup: old stage ID → new project stage ID (via lifecycle stage ID mapping)
-        // stageMapping: oldProjectStageId → newLifecycleStageId
-        // newStages: each has ProjectLifecycleStageId matching the lifecycle stage
+        // stageMapping goes old project stage → new lifecycle stage; this goes old project stage → new project stage.
         var oldToNewStageMap = new Dictionary<Guid, Guid>();
         foreach (var (oldStageId, newLifecycleStageId) in stageMapping)
         {
@@ -677,7 +670,6 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
             oldToNewStageMap[oldStageId] = newStage.Id;
         }
 
-        // Remap all tasks to new stages
         var remappedTaskCount = 0;
         foreach (var task in _tasks)
         {
@@ -687,14 +679,13 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
             }
             else
             {
-                // Stage had no tasks (wasn't in the mapping), assign to first new stage
+                // Unreachable after the mapping check above; keeps a task off a stage that is about to be removed.
                 task.ChangeStage(newStages.First().Id);
             }
 
             remappedTaskCount++;
         }
 
-        // Remove old stages and add new ones
         _stages.Clear();
         foreach (var newStage in newStages)
         {
@@ -1022,8 +1013,8 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
         _statusHistory.Add(entry);
 
         // The event carries the history row's id as its own, so the transition and its record share one
-        // identity. That is what lets history written before this event existed be replayed into the
-        // activity log without duplicating a transition that already raised one.
+        // identity and replaying history rows into the activity log cannot duplicate a transition that
+        // already raised this event.
         Raise(new ProjectStatusChangedEventV2(
             entry.Id,
             Id,
@@ -1105,7 +1096,7 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
             return Result.Failure<ProjectTask>("A lifecycle must be assigned before tasks can be created.");
         }
 
-        // Resolve parentId — could be a stage or a task
+        // parentId may name a stage or a task.
         var resolveResult = ResolveParent(parentId);
         if (resolveResult.IsFailure)
         {
@@ -1116,7 +1107,7 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
         var projectStageId = stage.Id;
         Guid? taskParentId = parentTask?.Id;
 
-        // Calculate order — root tasks scoped to stage, child tasks scoped to parent
+        // Root tasks are ordered within their stage, child tasks within their parent.
         var siblings = taskParentId.HasValue
             ? _tasks.Where(t => t.ParentId == taskParentId)
             : _tasks.Where(t => t.ParentId is null && t.ProjectStageId == projectStageId);
@@ -1141,8 +1132,8 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
 
         _tasks.Add(task);
 
-        // Attaching here is all the linking a new task needs; nothing else in the tree moved. Rebuilding the whole
-        // tree after every creation is what made a project's tasks cost the square of their number.
+        // Attaching here is all the linking a new task needs; nothing else in the tree moved. Do not rebuild the
+        // whole tree here: doing so on every creation makes a project's tasks cost the square of their number.
         parentTask?.AddChild(task);
 
         RecalculateAncestorsForTask(task);
@@ -1187,7 +1178,7 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
             return Result.Failure("Order must be greater than zero.");
         }
 
-        // Resolve newParentId — could be a stage or a task
+        // newParentId may name a stage or a task.
         var resolveResult = ResolveParent(newParentId);
         if (resolveResult.IsFailure)
         {
@@ -1198,13 +1189,11 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
         Guid? newTaskParentId = newParentTask?.Id;
         var newStageId = targetStage.Id;
 
-        // Validate: milestone cannot have children
         if (newParentTask?.Type == ProjectTaskType.Milestone)
         {
             return Result.Failure("Milestones cannot have child tasks.");
         }
 
-        // Validate: prevent circular references
         if (newTaskParentId.HasValue && newTaskParentId == taskId)
         {
             return Result.Failure("A task cannot be its own parent.");
@@ -1219,7 +1208,6 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
         var isChangingParent = origParentId != newTaskParentId;
         var isChangingStage = origStageId != newStageId;
 
-        // Determine siblings in the target location
         var siblingsQuery = newTaskParentId.HasValue
             ? _tasks.Where(t => t.ParentId == newTaskParentId)
             : _tasks.Where(t => t.ParentId is null && t.ProjectStageId == newStageId);
@@ -1235,7 +1223,6 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
         Result changeResult;
         if (isChangingParent)
         {
-            // Remove from old parent
             if (origParentId.HasValue)
             {
                 var oldParent = _tasks.FirstOrDefault(t => t.Id == origParentId);
@@ -1252,7 +1239,6 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
 
             newParentTask?.AddChild(task);
 
-            // Update stage if changed
             if (isChangingStage)
             {
                 task.ChangeStage(newStageId);
@@ -1262,7 +1248,6 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
                 }
             }
 
-            // Reorder old parent's remaining children
             if (origParentId.HasValue)
             {
                 ResetOrderForChildTasks(origParentId);
@@ -1274,8 +1259,7 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
         }
         else if (isChangingStage)
         {
-            // Same parent (null) but different stage — moving root task between stages
-            // Shift siblings in target stage
+            // Same parent (null) but different stage: a root task moving between stages.
             foreach (var sibling in siblingsQuery.Where(t => t.Order >= newOrder))
             {
                 sibling.ChangeOrder(sibling.Order + 1);
@@ -1288,12 +1272,11 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
                 descendant.ChangeStage(newStageId);
             }
 
-            // Reorder old stage
             ResetOrderForRootTasksInStage(origStageId);
         }
         else
         {
-            // Same parent, same stage — just reordering
+            // Same parent, same stage: a reorder only.
             var previousOrder = task.Order;
 
             if (newOrder == previousOrder)
@@ -1353,13 +1336,11 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
             return Result.Failure("Task not found.");
         }
 
-        // Check if task has children
         if (task.Children.Count > 0)
         {
             return Result.Failure("Cannot delete a task with children. Delete child tasks first.");
         }
 
-        // Check if task has active dependencies
         if (task.Successors.Any(d => d.IsActive) || task.Predecessors.Any(d => d.IsActive))
         {
             return Result.Failure("Cannot delete a task with active dependencies. Remove dependencies first.");
@@ -1383,8 +1364,7 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
     /// </summary>
     public void LinkTaskParents()
     {
-        // Indexed once rather than searched per task: a scan inside the loop made this quadratic, and every task
-        // created called it, so a project's tasks cost the cube of their number.
+        // Index once; do not search per task inside the loop, which makes this quadratic.
         var tasksById = _tasks.ToDictionary(t => t.Id);
 
         foreach (var t in _tasks)
@@ -1710,7 +1690,6 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
             current = current.Parent;
         }
 
-        // Also recalculate the stage
         var stage = _stages.FirstOrDefault(p => p.Id == task.ProjectStageId);
         if (stage is not null)
         {
@@ -1789,21 +1768,18 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
     /// </summary>
     private Result<(ProjectStage Stage, ProjectTask? ParentTask)> ResolveParent(Guid parentId)
     {
-        // Check if parentId is a stage
         var stage = _stages.FirstOrDefault(p => p.Id == parentId);
         if (stage is not null)
         {
             return Result.Success<(ProjectStage, ProjectTask?)>((stage, null));
         }
 
-        // Check if parentId is a task
         var parentTask = _tasks.FirstOrDefault(t => t.Id == parentId);
         if (parentTask is null)
         {
             return Result.Failure<(ProjectStage, ProjectTask?)>("The specified parent was not found. It must be a valid stage or task within this project.");
         }
 
-        // Resolve the stage from the parent task
         var taskStage = _stages.FirstOrDefault(p => p.Id == parentTask.ProjectStageId);
         if (taskStage is null)
         {
@@ -1843,7 +1819,7 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
         }
     }
 
-    // TODO: this really belongs on the ProjectTask so a parent can reset its own children, but root tasks have no parent
+    // TODO: move to ProjectTask so a parent resets its own children; root tasks, which have no parent, block it.
     private void ResetOrderForChildTasks(Guid? parentId)
     {
         var siblings = parentId.HasValue
@@ -2108,12 +2084,12 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
     /// Read-side authorization predicate: returns true if the given employee may manage this project —
     /// the delivery-management capability shared by actions such as recording health checks and scores.
     /// Owner/Manager on the project itself OR on the parent portfolio OR on the parent program (when
-    /// assigned) is sufficient. Sponsors are intentionally excluded — they fund and oversee but don't
-    /// run delivery.
+    /// assigned) is sufficient. Sponsors and project Members are excluded — they do not run delivery.
+    /// This overload ignores the PPM administrator grant; use the <see cref="PpmActor"/> overload
+    /// wherever an actor is available.
     ///
     /// The aggregate's management methods enforce the same rule inline, so callers cannot bypass it;
-    /// this method exists primarily so the API layer can surface the decision to the UI for
-    /// action-availability hints.
+    /// this method lets the API layer surface the decision to the UI as an action-availability hint.
     /// </summary>
     /// <param name="employeeId">The ID of the employee to check.</param>
     /// <param name="portfolioRoles">The roles of the employee in the portfolio.</param>
@@ -2584,7 +2560,6 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
     /// <param name="roles"></param>
     /// <param name="strategicThemes"></param>
     /// <param name="timestamp"></param>
-    /// <returns></returns>
     internal static Project Create(string name, string description, ProjectKey key, int expenditureCategoryId, LocalDateRange? dateRange, Guid portfolioId, double rank, Guid? programId, string? businessCase, string? expectedBenefits, Dictionary<ProjectRole, HashSet<Guid>>? roles, HashSet<Guid>? strategicThemes, Instant timestamp, PpmActor actor)
     {
         var project = new Project(name, description, key, ProjectStatus.Proposed, expenditureCategoryId, dateRange, portfolioId, rank, programId, businessCase, expectedBenefits, roles, strategicThemes);

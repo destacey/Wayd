@@ -57,7 +57,6 @@ const ManageRoleUsersForm: React.FC<ManageRoleUsersFormProps> = ({
 
   const isLoading = allUsersLoading || roleUsersLoading
 
-  // Compute pending changes
   const usersToAdd = targetKeys.filter((key) => !initialTargetKeys.includes(key))
 
   const usersToRemove = initialTargetKeys.filter((key) => !targetKeys.includes(key))
@@ -103,7 +102,6 @@ const ManageRoleUsersForm: React.FC<ManageRoleUsersFormProps> = ({
     }
   }, [allUsersError, roleUsersError, onFormCancel, messageApi])
 
-  // Map all users to Transfer data source
   const dataSource: TransferItem[] = !allUsersData ? [] : allUsersData
       .map((user) => ({
         key: user.id,

@@ -46,9 +46,9 @@ const SetReleasePackageManifestForm = ({
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<SetReleasePackageManifestFormValues>({
       onSubmit: async (values: SetReleasePackageManifestFormValues) => {
-        // Typed rather than cast through `unknown`: the manifest's version link is the field the
-        // double-count rule reads, and a cast here previously hid a rename of it on the API side —
-        // the request bound nothing and every line recorded a null version record.
+        // Typed, never cast: the version link is the field the double-count rule reads, and a cast
+        // hides a rename of it on the API side — the request binds nothing and every line records
+        // a null version record.
         const request: SetReleasePackageManifestRequest = {
           components: values.components.map((entry) => ({
             productId: entry.productId,
@@ -95,7 +95,7 @@ const SetReleasePackageManifestForm = ({
       okText="Save"
       confirmLoading={isSaving}
       onCancel={handleCancel}
-      keyboard={false} // disable esc key to close modal
+      keyboard={false}
       width={760}
       destroyOnHidden
     >

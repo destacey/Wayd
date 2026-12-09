@@ -43,10 +43,10 @@ const RecordFactsRail = ({
 
   // The width being dragged, held locally until the gesture ends.
   //
-  // `onWidthChange` persists to localStorage and re-renders the whole record,
-  // which is far too much to do per mousemove — it made the panel and every
-  // chart in the content flicker for seconds after a drag. Committing once on
-  // mouseup keeps the drag itself a cheap local update.
+  // Do not call `onWidthChange` per mousemove: it persists to localStorage and
+  // re-renders the whole record, which makes the panel and every chart in the
+  // content flicker. Committing once on mouseup keeps the drag a cheap local
+  // update.
   const [draftWidth, setDraftWidth] = useState<number | null>(null)
   const liveWidth = draftWidth ?? width
 

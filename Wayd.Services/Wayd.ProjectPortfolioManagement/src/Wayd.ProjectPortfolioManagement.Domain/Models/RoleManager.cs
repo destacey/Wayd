@@ -122,7 +122,7 @@ public static class RoleManager
             currentRoles.Remove(role.Key);
         }
 
-        // Remove roles that are no longer present in the updated roles
+        // What remains in currentRoles is absent from the new set.
         foreach (var role in currentRoles)
         {
             foreach (var employeeId in role.Value)

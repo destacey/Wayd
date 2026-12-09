@@ -70,7 +70,6 @@ internal class RoleService(
         {
             _logger.LogInformation("Role create requested for {RoleName} by user {UserId}.", request.Name, _currentUser.GetUserId());
 
-            // Create a new role.
             var role = new ApplicationRole(request.Name, request.Description);
             role.RecordCreation(CurrentActor(), _dateTimeProvider.Now);
             var result = await _roleManager.CreateAsync(role);
@@ -93,7 +92,6 @@ internal class RoleService(
         {
             _logger.LogInformation("Role update requested for {RoleId} by user {UserId}.", request.Id, _currentUser.GetUserId());
 
-            // Update an existing role.
             var role = await _roleManager.FindByIdAsync(request.Id);
 
             if (role is null)
@@ -231,10 +229,8 @@ internal class RoleService(
             throw new ConflictException(string.Format("Not allowed to delete the {0} Role as it is currently assigned to users.", role.Name));
         }
 
-        // Mirror the user-assignment guard for providers that pin this role as
-        // their auto-registration default. The DB FK (ON DELETE NO ACTION) is the
-        // hard backstop; this check turns the raw constraint violation into a
-        // clear, actionable error before we touch the database.
+        // A provider pinning this role as its auto-registration default blocks the delete. The FK (ON DELETE NO
+        // ACTION) is the backstop; this check turns its violation into a clear error before the database is touched.
         var dependentProviders = await _defaultRoleChecker.CountProvidersUsingRole(role.Id, CancellationToken.None);
         if (dependentProviders > 0)
         {
@@ -265,9 +261,8 @@ internal class RoleService(
     private EventActor CurrentActor() =>
         _currentUser.GetUserId() is { Length: > 0 } userId ? EventActor.User(userId) : EventActor.Anonymous;
 
-    /// <summary>Handles specific validation errors if they exist.</summary>
-    /// <param name="result">The result.</param>
-    /// <exception cref="Wayd.Common.Application.Exceptions.ValidationException"></exception>
+    /// <summary>Turns a duplicate role name in <paramref name="result"/> into a validation failure on <c>Name</c>.</summary>
+    /// <exception cref="Wayd.Common.Application.Exceptions.ValidationException">The role name is already taken.</exception>
     private void HandleValidationErrors(IdentityResult result)
     {
         if (result.Errors.Any(e => e.Code == "DuplicateRoleName"))

@@ -10,7 +10,7 @@ export enum SprintSections {
 /**
  * The sprint page's sections. Capacity is offered only with the Team Capacity
  * Management feature on and to someone who may view teams, whose capacity it
- * shows; otherwise the page is as it was before capacity existed.
+ * shows.
  */
 export function sprintSections(showsCapacity: boolean): RecordSection[] {
   return [

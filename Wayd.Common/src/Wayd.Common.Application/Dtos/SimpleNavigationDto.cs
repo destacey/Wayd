@@ -2,11 +2,16 @@
 
 namespace Wayd.Common.Application.Dtos;
 
+/// <summary>
+/// A compact reference to a value with a numeric id and a display name, such as an enum value or a lookup entry.
+/// </summary>
 public record SimpleNavigationDto
 {
+    /// <summary>Numeric id of the value.</summary>
     [Required]
     public int Id { get; set; }
 
+    /// <summary>Display name of the value.</summary>
     [Required]
     public required string Name { get; set; }
 

@@ -38,10 +38,8 @@ public class WorkdayConnectionInitializerTests
     }
 
     /// <summary>
-    /// The probe issues Get_Workers followed by Get_Organizations. Most existing tests are only
-    /// asserting the worker-probe outcome but the second call still happens, so we always enqueue a
-    /// minimal org catalog. Tests that explicitly want to assert the catalog can use the same
-    /// helper; tests that want to assert Get_Organizations failure can enqueue a fault instead.
+    /// Enqueues a minimal org catalog. The probe calls Get_Organizations after Get_Workers, so every test
+    /// needs one, or a fault when it tests a Get_Organizations failure.
     /// </summary>
     private static void EnqueueOrgCatalog(FakeHttpMessageHandler handler)
         => handler.EnqueueXml(File.ReadAllText("Fixtures/get-organizations-catalog.xml"));

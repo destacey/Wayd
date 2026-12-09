@@ -1,11 +1,6 @@
-// timeline/render/svg/export-svg.ts
 // Turns a rendered SVG string into a downloaded file — either the SVG itself,
-// or a PNG rasterised FROM that SVG.
-//
-// Rasterising the vector is strictly better than screenshotting the DOM: there
-// is no document clone, so no reflow, no lost Splitter widths, and no
-// media-query re-evaluation at a viewport the user isn't using. The PNG is a
-// faithful scaling of the same geometry the screen shows.
+// or a PNG rasterised from that SVG, so the PNG scales the same geometry the
+// screen shows with no DOM clone, reflow or media-query re-evaluation.
 
 import { exceedsBudgetAtAnyScale, fitScaleToBudget } from '../capture-limits'
 
@@ -64,10 +59,8 @@ export async function downloadSvgAsPng(
   }
 
   const requested = spec.scale ?? Math.max(window.devicePixelRatio || 1, 2)
-  // Rasterising still lands in a canvas, so the same size ceiling applies here
-  // as for the old screenshot path — degrade sharpness rather than emit a blank
-  // image. The SVG export has no such limit, which is the honest way out for a
-  // timeline too large to rasterise well.
+  // The canvas size ceiling applies: degrade sharpness rather than emit a blank
+  // image. The SVG export has no such limit.
   const scale = fitScaleToBudget(spec.width, spec.height, requested)
 
   const encoded = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`

@@ -3,6 +3,7 @@ using Wayd.StrategicManagement.Domain.Models;
 
 namespace Wayd.StrategicManagement.Application.StrategicThemes.Dtos;
 
+/// <summary>A strategic theme in full: a high-level focus area or priority that guides related initiatives. Returned when one theme is fetched.</summary>
 public sealed record StrategicThemeDetailsDto : IMapFrom<StrategicTheme>
 {
     /// <summary>

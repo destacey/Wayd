@@ -5,6 +5,7 @@ using NodaTime;
 
 namespace Wayd.Organization.Application.TeamsOfTeams.Dtos;
 
+/// <summary>A team of teams in full, with the team of teams it belongs to today. Returned when one team of teams is fetched.</summary>
 public class TeamOfTeamsDetailsDto : IMapFrom<BaseTeam>
 {
     /// <summary>

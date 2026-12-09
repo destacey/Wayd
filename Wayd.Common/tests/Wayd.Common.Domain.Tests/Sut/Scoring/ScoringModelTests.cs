@@ -36,7 +36,7 @@ public class ScoringModelTests
         ("WSJF", "WSJF", "CoD / JS", true)
     ];
 
-    // A weighted-sum model expressed as a single primary output (regression against the old behavior).
+    // A weighted-sum model expressed as a single primary output.
     private static readonly (string Name, string Token, decimal? Weight, string? ScaleName)[] WeightedCriteria =
     [
         ("Strategic Alignment", "SA", 60m, null),

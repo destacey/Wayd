@@ -59,7 +59,7 @@ function mergeThemeConfig(
   }
 }
 
-// Debounce helper — returns a stable function that delays calling fn by ms.
+// Returns a stable function that calls the latest fn once calls stop for ms.
 function useDebouncedCallback<T extends unknown[]>(
   fn: (...args: T) => void,
   ms: number,
@@ -120,7 +120,6 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
   const hasMountedRef = useRef(false)
   const transitionTimeoutRef = useRef<number | null>(null)
 
-  // Load theme config from server once on mount.
   useEffect(() => {
     profileGetThemeConfig()
       .then((config) => {

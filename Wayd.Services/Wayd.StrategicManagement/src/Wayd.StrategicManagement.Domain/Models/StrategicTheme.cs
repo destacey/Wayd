@@ -9,7 +9,7 @@ using Wayd.Common.Domain.Events;
 namespace Wayd.StrategicManagement.Domain.Models;
 
 /// <summary>
-/// Represents a high-level focus area or priority that guides related initiatives.
+/// A high-level focus area or priority that guides related initiatives.
 /// </summary>
 public sealed class StrategicTheme : BaseAuditableEntity, IHasIdAndKey, IStrategicThemeData
 {
@@ -23,7 +23,7 @@ public sealed class StrategicTheme : BaseAuditableEntity, IHasIdAndKey, IStrateg
     }
 
     /// <summary>
-    /// The unique key of the StrategicTheme.  This is an alternate key to the Id.
+    /// The unique auto-generated key of the strategic theme, an alternate key to the Id. Zero until the first save.
     /// </summary>
     public int Key { get; private init; }
 
@@ -51,13 +51,9 @@ public sealed class StrategicTheme : BaseAuditableEntity, IHasIdAndKey, IStrateg
     public StrategicThemeState State { get; private set; }
 
     /// <summary>
-    /// Updates the Strategic Theme's name and description.
+    /// Updates the theme's name and description, raising an event only when either actually changed.
     /// </summary>
-    /// <param name="name"></param>
-    /// <param name="description"></param>
     /// <param name="actor">Who is making the change, for the domain event this raises.</param>
-    /// <param name="timestamp"></param>
-    /// <returns></returns>
     public Result UpdateDetails(string name, string description, EventActor actor, Instant timestamp)
     {
         var before = new StrategicThemeDetails(Name, Description);
@@ -83,11 +79,9 @@ public sealed class StrategicTheme : BaseAuditableEntity, IHasIdAndKey, IStrateg
     }
 
     /// <summary>
-    /// Activates the Strategic Theme.
+    /// Moves a proposed theme to active; fails for any other state.
     /// </summary>
     /// <param name="actor">Who is making the change, for the domain event this raises.</param>
-    /// <param name="timestamp"></param>
-    /// <returns></returns>
     public Result Activate(EventActor actor, Instant timestamp)
     {
         if (State != StrategicThemeState.Proposed)
@@ -102,11 +96,9 @@ public sealed class StrategicTheme : BaseAuditableEntity, IHasIdAndKey, IStrateg
     }
 
     /// <summary>
-    /// Archives the Strategic Theme.
+    /// Moves an active theme to archived; fails for any other state.
     /// </summary>
     /// <param name="actor">Who is making the change, for the domain event this raises.</param>
-    /// <param name="timestamp"></param>
-    /// <returns></returns>
     public Result Archive(EventActor actor, Instant timestamp)
     {
         if (State != StrategicThemeState.Active)
@@ -121,9 +113,8 @@ public sealed class StrategicTheme : BaseAuditableEntity, IHasIdAndKey, IStrateg
     }
 
     /// <summary>
-    /// Indicates whether the Strategic Theme can be deleted.
+    /// Whether the theme can be deleted: only a proposed theme can.
     /// </summary>
-    /// <returns></returns>
     public bool CanBeDeleted() => State == StrategicThemeState.Proposed;
 
     /// <summary>
@@ -142,14 +133,10 @@ public sealed class StrategicTheme : BaseAuditableEntity, IHasIdAndKey, IStrateg
     }
 
     /// <summary>
-    /// Creates a new Strategic Theme.
+    /// Creates a theme directly in <paramref name="state"/>, raising its creation event once the first save
+    /// assigns <see cref="Key"/>.
     /// </summary>
-    /// <param name="name"></param>
-    /// <param name="description"></param>
-    /// <param name="state"></param>
     /// <param name="actor">Who is making the change, for the domain event this raises.</param>
-    /// <param name="timestamp"></param>
-    /// <returns></returns>
     public static StrategicTheme Create(string name, string description, StrategicThemeState state, EventActor actor, Instant timestamp)
     {
         var theme = new StrategicTheme(name, description, state);

@@ -3,6 +3,7 @@ using Wayd.ProjectPortfolioManagement.Domain.Enums;
 
 namespace Wayd.Web.Api.Models.Ppm.Projects;
 
+/// <summary>Moves a project back to an earlier status, such as reopening a completed or canceled project. The target must meet that status's entry requirements, and the reason is kept in the status history.</summary>
 public sealed record RevertProjectStatusRequest
 {
     /// <summary>

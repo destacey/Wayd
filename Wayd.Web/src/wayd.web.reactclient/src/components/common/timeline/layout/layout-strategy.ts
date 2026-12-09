@@ -1,7 +1,6 @@
-// timeline/layout/layout-strategy.ts
-// The ONLY variant-aware seam (per spec architecture). A layout strategy turns
-// items + groups into ResolvedRow[] (top/height/lanes). Everything downstream
-// (render, virtualization, interaction) is variant-agnostic and consumes rows.
+// The variant seam. A layout strategy turns items + groups into ResolvedRow[]
+// (top/height/lanes). Everything downstream (render, virtualization,
+// interaction) is variant-agnostic and consumes rows.
 
 import type { ResolvedRow, TimelineGroup, TimelineItem } from '../core/types'
 
@@ -23,8 +22,8 @@ export interface LayoutInput<TItem = unknown, TGroup = unknown> {
   /** Omitted/empty => ungrouped: a single packed row of all items. */
   groups?: TimelineGroup<TGroup>[]
   /**
-   * Group ids that have a row-scoped background (timebox). Those rows reserve a
-   * lane of headroom at the top so the timebox label is readable above the bars.
+   * Group ids that have a row-scoped background (timebox). In the timeline
+   * variant those rows reserve a lane of headroom at the top so the timebox label is readable above the bars.
    */
   backgroundGroupIds?: Set<string>
   /**

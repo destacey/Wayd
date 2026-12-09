@@ -6,11 +6,16 @@ using Wayd.Planning.Domain.Models.PlanningPoker;
 
 namespace Wayd.Planning.Application.PokerSessions.Dtos;
 
+/// <summary>A planning poker session in a list of sessions.</summary>
 public sealed record PokerSessionListDto : IMapFrom<PokerSession>
 {
+    /// <summary>The session's id.</summary>
     public Guid Id { get; set; }
+    /// <summary>The session's numeric key, an alternate to its <c>id</c>.</summary>
     public int Key { get; set; }
+    /// <summary>The session's name.</summary>
     public required string Name { get; set; }
+    /// <summary>The session's status, by display name: Active (open for voting) or Completed.</summary>
     public required string Status { get; set; }
 
     /// <summary>
@@ -33,6 +38,7 @@ public sealed record PokerSessionListDto : IMapFrom<PokerSession>
     /// </summary>
     public List<EmployeeNavigationDto> Participants { get; set; } = [];
 
+    /// <summary>How many rounds the session has.</summary>
     public int RoundCount { get; set; }
 
     /// <summary>

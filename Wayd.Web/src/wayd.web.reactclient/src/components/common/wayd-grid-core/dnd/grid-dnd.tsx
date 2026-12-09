@@ -87,9 +87,8 @@ export const DragHandleCell: FC<{
 
 /**
  * Extends the row's intrinsic attributes so callers can pass through the
- * activation set (`role`, `tabIndex`, `onKeyDown`, `aria-label`) as one spread.
- * Listing them individually meant a new attribute was silently dropped rather
- * than failing to compile.
+ * activation set (`role`, `tabIndex`, `onKeyDown`, `aria-label`) as one spread
+ * and no attribute is silently dropped.
  */
 interface GridSortableRowProps
   extends React.HTMLAttributes<HTMLTableRowElement> {

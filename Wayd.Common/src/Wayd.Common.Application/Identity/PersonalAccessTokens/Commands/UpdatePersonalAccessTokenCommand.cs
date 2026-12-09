@@ -3,7 +3,7 @@
 namespace Wayd.Common.Application.Identity.PersonalAccessTokens.Commands;
 
 /// <summary>
-/// Command to update a personal access token's name and/or expiration date.
+/// Renames one of the current user's personal access tokens and/or changes when it expires.
 /// </summary>
 public sealed record UpdatePersonalAccessTokenCommand(Guid TokenId, string Name, Instant ExpiresAt) : ICommand;
 
@@ -85,7 +85,6 @@ public sealed class UpdatePersonalAccessTokenCommandHandler(
             return Result.Failure("Token not found or you do not have permission to update it.");
         }
 
-        // Update name if it has changed
         if (token.Name != request.Name)
         {
             var nameUpdateResult = token.UpdateName(request.Name, actor, now);
@@ -95,7 +94,6 @@ public sealed class UpdatePersonalAccessTokenCommandHandler(
             }
         }
 
-        // Update expiration if it has changed
         if (token.ExpiresAt != request.ExpiresAt)
         {
             var expirationUpdateResult = token.UpdateExpiresAt(request.ExpiresAt, actor, now);

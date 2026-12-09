@@ -38,7 +38,7 @@ public sealed record IntakeDeskDto
 
     /// <summary>
     /// The company channels the desk chose, in the company's order, while it does not offer them all; an
-    /// archived one stays chosen but is not offered. Empty with <see cref="OffersAllChannels"/> false means the
+    /// archived one stays chosen but is not offered. Empty with <c>offersAllChannels</c> false means the
     /// desk offers none.
     /// </summary>
     public required IReadOnlyList<Guid> ChannelIds { get; init; }
@@ -50,7 +50,7 @@ public sealed record IntakeDeskDto
 
     /// <summary>
     /// The tag categories the desk chose, in the company's order, while it does not offer them all; an inactive one
-    /// stays chosen but is not offered. Empty with <see cref="OffersAllTagCategories"/> false means its agents tag
+    /// stays chosen but is not offered. Empty with <c>offersAllTagCategories</c> false means its agents tag
     /// in none.
     /// </summary>
     public IReadOnlyList<Guid> TagCategoryIds { get; init; } = [];

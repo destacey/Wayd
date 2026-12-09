@@ -57,7 +57,7 @@ public class FakeAppIntegrationDbContext : IAppIntegrationDbContext, IDisposable
     public DbSet<User> WaydUsers => _waydUsers.AsDbSet();
     public DbSet<ScoringModel> ScoringModels => _scoringModels.AsDbSet();
 
-    // ChangeTracker - we can't create a real one, so we return null and the handler uses defensive coding
+    // No real tracker can be built without a provider, so this is null; handlers null-check it.
     public ChangeTracker ChangeTracker => null!;
 
     public DatabaseFacade Database => throw new NotImplementedException("Database operations are not supported in FakeAppIntegrationDbContext. Use integration tests with a real DbContext for database-specific functionality.");

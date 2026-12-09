@@ -28,7 +28,10 @@ public sealed partial class ImportProjectTaskRequest
     /// <summary>The project this task belongs to, by key.</summary>
     public string ProjectKey { get; set; } = default!;
 
+    /// <summary>The task's name. Required; at most 128 characters.</summary>
     public string Name { get; set; } = default!;
+
+    /// <summary>What the task involves; at most 2048 characters.</summary>
     public string? Description { get; set; }
 
     /// <summary>A stage of the project's assigned lifecycle, by name.</summary>
@@ -44,9 +47,11 @@ public sealed partial class ImportProjectTaskRequest
     [CsvValues(typeof(ProjectTaskType))]
     public string Type { get; set; } = nameof(ProjectTaskType.Task);
 
+    /// <summary>The task's status (case-insensitive): NotStarted, InProgress, Completed or Canceled; defaults to NotStarted. A milestone cannot be InProgress.</summary>
     [CsvValues(typeof(TaskStatus))]
     public string Status { get; set; } = nameof(TaskStatus.NotStarted);
 
+    /// <summary>The task's priority (case-insensitive): Low, Medium or High; defaults to Medium.</summary>
     [CsvValues(typeof(TaskPriority))]
     public string Priority { get; set; } = nameof(TaskPriority.Medium);
 

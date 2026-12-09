@@ -109,9 +109,8 @@ const UserDetailsPage = (props: { params: Promise<{ id: string }> }) => {
   // An Entra user with no active identity can't sign in yet; their pending
   // tenant is the link their next sign-in completes, not a move to cancel.
   const awaitsFirstEntraSignIn = isEntraUser && !user?.hasActiveIdentity
-  // Only offer "Change Identity Provider" when an enabled OIDC provider exists
-  // that differs from the user's current one. The public auth/providers
-  // endpoint returns only enabled providers, so no extra filter is needed.
+  // Offered only when an enabled OIDC provider other than the user's own
+  // exists; auth/providers returns only enabled ones.
   const canChangeProvider =
     oidcProviders.length > 0 &&
     oidcProviders.some((p) => p.name !== user?.loginProvider)
@@ -263,8 +262,8 @@ const UserDetailsPage = (props: { params: Promise<{ id: string }> }) => {
   // A staged migration is a state of the account, so it reads in the identity
   // bar beside the active tag rather than as a banner one section owns — it
   // stays visible whichever section is open, and disappears when the rebind
-  // completes on the user's next sign-in. A link staged more than 14 days ago
-  // reads as expired: the sign-in no longer completes it.
+  // completes on the user's next sign-in. Past its expiry it reads as expired:
+  // the sign-in no longer completes it.
   const tags = (
     <Space size={4} wrap>
       <InactiveTag isActive={user.isActive} />

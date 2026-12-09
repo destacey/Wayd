@@ -1,8 +1,7 @@
 'use client'
 
-// timeline/render/axis.tsx — two-tier timescale header (upper: month/year,
-// lower: week/day), span-aware via scale.tiers(). Segments are positioned and
-// sized in pixels from the scale.
+// Two-tier timescale header (upper: month/year, lower: week/day), span-aware
+// via scale.tiers(). Segments are positioned and sized in pixels from the scale.
 
 import { FC } from 'react'
 import type { TimeScale } from '../core/scale'

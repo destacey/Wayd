@@ -4,14 +4,12 @@ namespace Wayd.AppIntegration.Application.Connections.Commands.Workday;
 
 /// <summary>
 /// Lazy-load query for the admin exclusions picker: returns every org of the requested
-/// <c>Organization_Type_ID</c> from the tenant tied to <paramref name="ConnectionId"/>. Backed by
-/// Workday's <c>Get_Organizations</c> with a server-side type filter — we never page through all
-/// orgs to fetch one type, so this is cheap even on tenants with thousands of supervisory orgs.
+/// <c>Organization_Type_ID</c> from the tenant tied to <c>connectionId</c>. Backed by Workday's
+/// <c>Get_Organizations</c> with a server-side type filter, so it stays cheap even on tenants with
+/// thousands of supervisory orgs.
 /// </summary>
-// Modeled as ICommand<T> (which returns Result<T>) rather than IQuery<T> because the SOAP call
-// genuinely can fail and we want structured error reporting, not exception flow. Class name uses
-// the Command suffix to satisfy the architecture-test rule, even though it's conceptually a query
-// (no DB writes).
+// An ICommand<T> rather than an IQuery<T> so a failed SOAP call comes back as a Result, not an exception;
+// the Command suffix satisfies the architecture-test rule, though it writes nothing.
 public sealed record GetWorkdayOrgsByTypeCommand(Guid ConnectionId, string OrganizationTypeId) : ICommand<IReadOnlyList<DiscoveredOrg>>;
 
 public sealed class GetWorkdayOrgsByTypeCommandHandler(

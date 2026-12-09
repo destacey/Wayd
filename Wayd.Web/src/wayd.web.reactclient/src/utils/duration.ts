@@ -18,8 +18,7 @@ const formatSeconds = (totalSeconds: number): string => {
  * "1h 05m". `end` defaults to now, for something still running. A negative
  * span (a server clock slightly ahead of the browser's) reads as "0s".
  *
- * Takes strings too: the generated client types an Instant as `Date`, but the
- * response is parsed as plain JSON, so at runtime it is the ISO string.
+ * Takes the ISO string the API sends for an instant as well as a `Date`.
  */
 export const formatDuration = (
   start: Date | string,

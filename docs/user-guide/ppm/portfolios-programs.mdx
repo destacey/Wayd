@@ -84,7 +84,7 @@ Use the **Ranking** section on the portfolio detail page to review and adjust th
 
 Portfolio Owners and Managers — and [PPM administrators](../settings/permissions.mdx#ppm-administrator) — can drag one or more projects to reorder them. Dragging is available only when the board is in its natural rank order; clear sorting, filters, and search to enable ranking. Completed and Canceled projects are not shown in the Ranking section, but they keep their underlying rank so historical order remains stable.
 
-Wayd stores ranks as fractional sort keys so drag-and-drop can insert projects between existing rows without renumbering the whole portfolio every time. The **Portfolio Rank Rebalance** background job periodically re-spaces dense ranks back to clean whole-number gaps.
+The **Portfolio Rank Rebalance** background job re-spaces each portfolio's stored ranks to whole numbers; the order does not change.
 
 ### Portfolio Detail Page
 
@@ -96,7 +96,7 @@ The portfolio detail page has an identity bar naming the portfolio, a section ra
 
 Each tab's filter is shared with the matching section below, so a count tile always agrees with the list it links to. Selecting a tile opens that section.
 
-The filters live in separate tabs because the three collections have **different status vocabularies** — a project can be Approved, a program cannot, and Approved means a different stage on a strategic initiative than on a project. A single shared filter could only ever be correct for one of them.
+Each tab has its own filter because the three collections have different statuses — a project can be Approved, a program cannot.
 
 Both the tab and the filters are held in the URL, so a filtered view can be shared or bookmarked.
 

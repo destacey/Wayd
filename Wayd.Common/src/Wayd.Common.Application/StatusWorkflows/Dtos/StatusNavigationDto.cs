@@ -18,6 +18,7 @@ namespace Wayd.Common.Application.StatusWorkflows.Dtos;
 /// </remarks>
 public record StatusNavigationDto
 {
+    /// <summary>Id of the workflow status the record holds.</summary>
     [Required]
     public required Guid Id { get; init; }
 

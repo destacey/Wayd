@@ -39,9 +39,8 @@ interface SelectedObjective {
 }
 
 /**
- * PI Objectives grid on WaydGrid (TanStack). Uses nested-field accessors,
- * custom cell renderers (link, progress, health tag), the dateOnly column
- * type, the default empties-last sort, and hideable columns.
+ * A PI's objectives as a grid, with link, progress and health-tag cells and
+ * hideable columns.
  */
 const PlanningIntervalObjectivesGrid = ({
   objectivesData,

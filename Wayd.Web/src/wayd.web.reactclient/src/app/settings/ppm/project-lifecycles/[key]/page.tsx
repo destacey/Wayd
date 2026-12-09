@@ -111,7 +111,7 @@ const ProjectLifecycleDetailsPage = (props: {
   }
 
   // One section, so `RecordLayout` renders no rail — the stages are the whole
-  // of the record's content, and the two-line Details tab is now the facts.
+  // of the record's content, and the rest of it is the facts.
   const sections: RecordSection[] = [
     {
       id: ProjectLifecycleSections.Stages,

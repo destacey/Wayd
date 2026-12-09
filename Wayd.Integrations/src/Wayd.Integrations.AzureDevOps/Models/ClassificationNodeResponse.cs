@@ -13,9 +13,6 @@ internal record ClassificationNodeResponse
     [JsonPropertyName("name")]
     public required string Name { get; set; }
 
-    //[JsonPropertyName("hasChildren")]
-    //public bool? HasChildren { get; set; }
-
     [JsonPropertyName("children")]
     public List<ClassificationNodeResponse>? Children { get; set; }
 

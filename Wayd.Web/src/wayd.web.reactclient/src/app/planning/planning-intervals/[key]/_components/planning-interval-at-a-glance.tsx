@@ -82,9 +82,9 @@ const PlanningIntervalAtAGlance = ({
       <Flex vertical gap="middle">
         {/*
           Breakpoints chosen so cards/charts always have enough room for their content:
-          - Top row: three small cards. Stack on phones, 2-up on small/medium, 3-up from lg.
-          - Charts: 3 of them, so go straight from stacked (xs) to 3-up at lg.
-            A 2-up step would always leave the 3rd chart alone on its own row.
+          - Top row: the timeline spans the row on phones and half of it from sm; the metric
+            cards go 2-up on phones and 4-up from sm. From lg every item takes a quarter.
+          - Charts: stacked on phones, 2-up from md, 3-up from lg.
         */}
         <Row gutter={[16, 16]} align="stretch">
           <Col xs={24} sm={12} md={12} lg={6}>

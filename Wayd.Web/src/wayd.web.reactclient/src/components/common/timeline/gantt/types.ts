@@ -1,8 +1,7 @@
-// timeline/gantt/types.ts
 // The accessor seam that makes the Gantt pane domain-agnostic. A consumer
-// describes how to read ITS OWN tree node shape (a roadmap item, a project plan
-// node, whatever comes next) and the engine handles scale, rollup, bars,
-// milestones, gridlines and drag rendering.
+// describes how to read its own tree node shape (a roadmap item, a project plan
+// node) and the engine handles scale, rollup, bars, milestones, gridlines and
+// drag rendering.
 
 import type { BarDragState, DragMode } from '../index'
 
@@ -44,7 +43,7 @@ export interface GanttAccessors<T> {
   /** Optional progress 0..100, drawn as a fill overlay on the bar. */
   progress?: (node: T) => number | undefined
   /**
-   * Whether THIS row's dates may be dragged/resized, when the pane is editable.
+   * Whether this row's dates may be dragged/resized, when the pane is editable.
    * Defaults to true. Use it to freeze rows the API can't reschedule.
    */
   editable?: (node: T) => boolean

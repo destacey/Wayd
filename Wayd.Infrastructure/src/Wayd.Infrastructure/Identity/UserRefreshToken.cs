@@ -7,10 +7,8 @@ namespace Wayd.Infrastructure.Identity;
 /// concurrent session, so signing in on a second device does not displace the first.
 /// </summary>
 /// <remarks>
-/// Replaces the single RefreshToken column on <see cref="ApplicationUser"/>. That column
-/// allowed exactly one live session per user — a second sign-in silently invalidated the
-/// first at its next refresh — and made reuse detection global, so one replayed token
-/// revoked every device the user had.
+/// A row per session rather than a column on <see cref="ApplicationUser"/>, so reuse detection
+/// is per session: a replayed token revokes only its own session, not every device the user has.
 /// </remarks>
 public class UserRefreshToken
 {

@@ -128,8 +128,7 @@ public abstract class Connection : BaseSoftDeletableEntity, IActivatable<Connect
     {
         if (!IsActive)
         {
-            // Rules
-            // AzDO Organization uniqueness is currently enforced by the command
+            // Azure DevOps organization uniqueness is enforced by the create and update commands, not here.
             IsActive = true;
             AddDomainEvent(new ConnectionActivatedEvent(Id, args.Actor, args.Timestamp));
         }

@@ -18,8 +18,8 @@ namespace Wayd.Planning.Application.PlanningIntervals.EventHandlers;
 /// </para>
 /// <para>
 /// <c>PlanningInterval</c> has no concurrency token, so an edit saved between this handler's read and its save is
-/// not detected. A team removed in that window is left with the mappings made here, in an interval it is no
-/// longer part of; the window is the few milliseconds between the handler's read and its save.
+/// not detected: a team removed in those few milliseconds is left with the mappings made here, in an interval it
+/// is no longer part of.
 /// </para>
 /// <para>
 /// Only a team, never a team of teams, has sprints. It counts as Scrum for an iteration when the operating model

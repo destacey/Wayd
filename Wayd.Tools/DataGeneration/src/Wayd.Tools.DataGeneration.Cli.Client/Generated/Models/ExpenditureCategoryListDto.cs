@@ -7,10 +7,11 @@ using System.IO;
 using System;
 namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 {
+    /// <summary>
+    /// An expenditure category as a row in the category list.
+    /// </summary>
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
-    #pragma warning disable CS1591
     public partial class ExpenditureCategoryListDto : IParsable
-    #pragma warning restore CS1591
     {
         /// <summary>Reporting codes or financial classifications for the expenditure category.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
@@ -20,7 +21,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 #else
         public string AccountingCode { get; set; }
 #endif
-        /// <summary>The id property</summary>
+        /// <summary>The expenditure category&apos;s numeric id.</summary>
         public int? Id { get; set; }
         /// <summary>Defines whether the expenditure is treated as capitalizable.</summary>
         public bool? IsCapitalizable { get; set; }

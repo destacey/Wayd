@@ -58,16 +58,13 @@ public sealed class GetProjectPlanTreeQueryHandler(IProjectPortfolioManagementDb
         if (stages.Count == 0)
             return [];
 
-        // Calculate WBS codes for all tasks with stage prefix
         var wbsCodes = WbsCalculator.CalculateAllWbs(tasks, stages);
 
-        // Build stage nodes with task children
         var stageNodes = new List<ProjectPlanNodeDto>();
         foreach (var stage in stages)
         {
             var stageNode = MapStageToNode(stage);
 
-            // Get root tasks for this stage
             var rootTasks = tasks
                 .Where(t => t.ProjectStageId == stage.Id && t.ParentId is null)
                 .OrderBy(t => t.Order)
@@ -126,7 +123,6 @@ public sealed class GetProjectPlanTreeQueryHandler(IProjectPortfolioManagementDb
             DeliverableIds = [.. task.DeliverableLinks.Select(l => l.ProjectDeliverableId)],
         };
 
-        // Recursively build children
         var children = allTasks
             .Where(t => t.ParentId == task.Id)
             .OrderBy(t => t.Order)

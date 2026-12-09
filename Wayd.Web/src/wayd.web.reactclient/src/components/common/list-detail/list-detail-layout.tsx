@@ -51,8 +51,7 @@ export interface ListDetailLayoutProps {
   details: ReactNode
   /**
    * Menu items for the open record, shown behind a `⋯` in the panel header
-   * beside its name — where the record's identity is, and where the feature
-   * flags drawer already puts them.
+   * beside its name, where the record's identity is.
    */
   actionItems?: MenuProps['items']
   /** Shows a skeleton in place of the details while the record loads. */
@@ -86,8 +85,7 @@ const PanelContents = ({
  * down a list swaps the panel's contents with no dismiss step in between.
  * That is the whole reason this shape beats a drawer for comparing sibling
  * records. Only below `md`, where there is no room for two columns, does it
- * fall back to a real `Drawer` over the list — matching how the record facts
- * rail degrades and how the feature flags list already behaves.
+ * fall back to a real `Drawer` over the list.
  */
 const ListDetailLayout = ({
   children,

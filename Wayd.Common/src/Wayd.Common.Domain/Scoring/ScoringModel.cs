@@ -1157,7 +1157,6 @@ public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
                 order++;
             }
 
-            // If no output was flagged primary, default the first to primary.
             if (model._outputs.Count > 0 && !model._outputs.Any(o => o.IsPrimary))
             {
                 model._outputs.OrderBy(o => o.Order).First().SetPrimary(true);

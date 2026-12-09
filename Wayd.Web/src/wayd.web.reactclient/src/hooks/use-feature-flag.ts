@@ -17,7 +17,8 @@ interface UseFeatureFlagsResult {
 /**
  * Reads every client feature flag at once, for code that checks flags it only
  * knows at runtime — such as a registry where each entry names its own — and so
- * cannot call `useFeatureFlag` once per flag.
+ * cannot call `useFeatureFlag` once per flag. Flags refresh every 10 minutes and
+ * are not fetched on the logout page.
  */
 export function useFeatureFlags(): UseFeatureFlagsResult {
   const pathname = usePathname()
@@ -26,7 +27,7 @@ export function useFeatureFlags(): UseFeatureFlagsResult {
   const { data: features, isLoading } = useGetClientFeatureFlagsQuery(
     undefined,
     {
-      pollingInterval: 10 * 60_000, // Refresh every 10 minutes
+      pollingInterval: 10 * 60_000,
       skip: isLoggingOut,
     },
   )
@@ -38,10 +39,9 @@ export function useFeatureFlags(): UseFeatureFlagsResult {
 }
 
 /**
- * Hook to check if a feature flag is enabled.
+ * Whether a feature flag is enabled; false while the flags load or for an unknown flag.
  *
  * @param featureName - The kebab-case name of the feature flag (e.g., "new-dashboard-layout")
- * @returns { isEnabled, isLoading } - Whether the feature is enabled and whether flags are still loading.
  *
  * @example
  * const { isEnabled, isLoading } = useFeatureFlag('new-dashboard-layout')

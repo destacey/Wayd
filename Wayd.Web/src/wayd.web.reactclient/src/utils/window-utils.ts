@@ -23,8 +23,7 @@ export const replaceWithFullReload = (path: string): void => {
 /** Whether this page is loaded inside a frame of another page. */
 export const isFramed = (): boolean => window.top !== window.self
 
-// a method to determine the drawer width based on the window size
-// the drawer width is calculated based on the window size
+/** The drawer width for the current window: from 30% of a wide window up to 80% of a narrow one. */
 export const getDrawerWidthPixels = (): number => {
   const width = window.innerWidth
   return width >= 1500

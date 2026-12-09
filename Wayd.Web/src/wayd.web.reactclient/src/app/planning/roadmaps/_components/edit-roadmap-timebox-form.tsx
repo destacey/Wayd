@@ -160,7 +160,7 @@ const EditRoadmapTimeboxForm = ({
       okText="Save"
       confirmLoading={isSaving}
       onCancel={handleCancel}
-      keyboard={false} // disable esc key to close modal
+      keyboard={false}
       destroyOnHidden
     >
       <Form
@@ -171,7 +171,7 @@ const EditRoadmapTimeboxForm = ({
       >
         <Item name="parentActivityId" label="Parent Activity">
           <TreeSelect
-            //showSearch // TODO: not working
+            // TODO: showSearch does not work on this TreeSelect
             loading={activitiesIsLoading}
             treeLine={true}
             placeholder="Select parent activity"

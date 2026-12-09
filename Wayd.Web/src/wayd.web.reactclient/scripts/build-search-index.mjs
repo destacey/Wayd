@@ -1,8 +1,7 @@
 /**
- * Build-time script that generates the docs search index as a static JSON file.
- *
- * This runs before `next build` so the search index is available as a static
- * asset in production (where the docs/ folder isn't accessible at runtime).
+ * Generates the docs search index as a static JSON file. Runs before `next dev`
+ * and `next build` (the `predev` and `prebuild` scripts), so the index ships as
+ * a static asset.
  *
  * Output: public/docs-search-index.json
  */
@@ -85,7 +84,6 @@ function walkDocs(dir, parentSlug = []) {
   return entries
 }
 
-// Build the index
 console.log(`Building docs search index from ${DOCS_ROOT}...`)
 
 const entries = []
@@ -104,7 +102,6 @@ if (fs.existsSync(rootIndex)) {
 
 entries.push(...walkDocs(DOCS_ROOT))
 
-// Ensure public directory exists
 const publicDir = path.dirname(OUTPUT_PATH)
 if (!fs.existsSync(publicDir)) {
   fs.mkdirSync(publicDir, { recursive: true })

@@ -38,7 +38,6 @@ public sealed class GetFunctionalOrganizationChartQueryHandler(IOrganizationDbCo
             };
         }
 
-        // Convert flat list to hierarchical DTOs
         var rootUnits = BuildOrganizationalHierarchy(nodes);
 
         _logger.LogDebug("{RequestName}: Built functional organization chart with {RootCount} root organizational units and {TotalCount} overall units", RequestName, rootUnits.Count, nodes.Count);

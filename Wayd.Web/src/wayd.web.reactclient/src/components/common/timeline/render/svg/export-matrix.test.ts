@@ -1,10 +1,9 @@
 // Matrix coverage for the SVG export across screen sizes and zoom levels.
 //
-// Zoom and resolution are the two axes that changed behaviour when the export
-// regressed (it rendered the whole multi-year domain instead of the visible
-// window). Zoom only moves scrollLeft/chartWidth; resolution only moves
-// viewportWidth. Both feed the same projection, so the invariants below are
-// asserted over a grid of them rather than at one arbitrary size.
+// The export must cover the visible window, not the whole domain. Zoom moves
+// scrollLeft/chartWidth and resolution moves viewportWidth; both feed the same
+// projection, so the invariants below are asserted over a grid of them rather
+// than at one arbitrary size.
 
 import { createExportScale } from './export-scale'
 import { renderTimelineSvg } from './render-svg'
@@ -14,10 +13,9 @@ import type { ResolvedRow, TimelineGroup, TimelineItem } from '../../core/types'
 import type { SvgTheme } from './theme'
 import { createApproximateMeasurer } from './measure-text'
 
-// jsdom has no canvas 2D, so the renderer's canvas measurer would silently fall
-// back to an estimate anyway. Inject it explicitly so these tests state which
-// measurement they exercise; real-font behaviour is covered in
-// measure-text.test.ts against a variable-width measurer.
+// jsdom has no canvas 2D, so the renderer's measurer would fall back to an
+// estimate anyway; inject it so these tests state which measurement they use.
+// Variable-width behaviour is covered in measure-text.test.ts.
 const MEASURER = createApproximateMeasurer(0.55)
 
 const THEME: SvgTheme = {
@@ -50,7 +48,7 @@ const RESOLUTIONS = [
 /** Zoom factors over the fit-to-window base, as the toolbar produces. */
 const ZOOMS = [1, 2, 4, 12]
 
-// A ~3.5 year domain, like the roadmap that exposed the original bug.
+// A ~3.5 year domain, as on a long roadmap.
 const DOMAIN_START = Date.UTC(2023, 6, 20)
 const DOMAIN_END = Date.UTC(2027, 1, 21)
 
@@ -157,8 +155,7 @@ describe.each(RESOLUTIONS)('SVG export at $name', ({ viewportWidth }) => {
       // Arrange / Act
       const { svg } = renderAt(viewportWidth, zoom)
 
-      // Assert — the regression this guards: exporting the full domain gave a
-      // ~28,000px image of a mostly-empty multi-year canvas.
+      // Assert — exporting the full domain would give a ~28,000px image.
       expect(svg).toContain(`width="${220 + viewportWidth}"`)
     })
 
@@ -259,11 +256,9 @@ describe.each(RESOLUTIONS)('SVG export at $name', ({ viewportWidth }) => {
         ),
       ]
 
-      // Act / Assert — approximate the drawn width the same way the renderer
-      // budgets it; a label must fit within its bar's right edge. Count
-      // RENDERED glyphs: `&#8230;` is seven characters of markup but one glyph.
+      // Act / Assert — a label must fit within its bar's right edge.
       bars.forEach(([, x, w, textX, label]) => {
-        // Count RENDERED glyphs: `&#8230;` is seven characters of markup but
+        // Count rendered glyphs: `&#8230;` is seven characters of markup but
         // one glyph. Measure with the same measurer the renderer used.
         const glyphs = label.replace(/&#\d+;|&\w+;/g, 'x')
         const drawnWidth = MEASURER.width(glyphs, 13)

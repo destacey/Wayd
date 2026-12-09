@@ -31,9 +31,8 @@ public sealed class WorkItemExtendedTests
         extended!.ExternalTeamIdentifier.Should().Be(IterationPath);
     }
 
-    // The row used to exist only for the iteration path. Keying on it alone would drop the
-    // identity ids for any item without one, and WorkItem.Update clears ExtendedProps outright
-    // when handed null - so those ids would vanish on the next sync.
+    // Keying the row on the iteration path alone would drop the identity ids of any item without one,
+    // and WorkItem.Update clears ExtendedProps when handed null, so those ids would vanish on the next sync.
     [Fact]
     public void Create_ReturnsARow_WhenOnlyAnExternalIdentityIsPresent()
     {

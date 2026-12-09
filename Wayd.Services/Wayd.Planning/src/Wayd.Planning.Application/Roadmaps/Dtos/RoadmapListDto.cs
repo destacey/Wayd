@@ -4,6 +4,7 @@ using Wayd.Planning.Domain.Models.Roadmaps;
 
 namespace Wayd.Planning.Application.Roadmaps.Dtos;
 
+/// <summary>A roadmap in a list of roadmaps.</summary>
 public sealed record RoadmapListDto : IMapFrom<Roadmap>
 {
     /// <summary>The roadmap's unique identifier.</summary>

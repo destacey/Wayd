@@ -26,7 +26,7 @@ public class ProductCatalogTests
         var implicitBaseline = ProductCatalog.From(org, _context);
         var statedBaseline = ProductCatalog.From(org, _context, new ProductCatalogShape(ProductCatalog.BaselineComponentsPerTeam, NamesHubs: false, null));
 
-        // Assert — a pinned seed from before the density knob must still generate the same components
+        // Assert — stating the baseline density changes nothing, so a pinned seed keeps generating the same components
         Components(statedBaseline).Should().Equal(Components(implicitBaseline));
     }
 

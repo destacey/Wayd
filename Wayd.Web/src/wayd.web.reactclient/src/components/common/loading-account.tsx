@@ -32,15 +32,12 @@ const LoadingAccount: FC<LoadingAccountProps> = (props) => {
 
   return (
     <div className={styles.pageBackground}>
-      {/* Background decoration circles */}
       <div className={`${styles.bgCircle} ${styles.bgCircle1}`} />
       <div className={`${styles.bgCircle} ${styles.bgCircle2}`} />
       <div className={`${styles.bgCircle} ${styles.bgCircle3}`} />
 
-      {/* Main card */}
       <div className={styles.card}>
         <div className={styles.content}>
-          {/* Logo */}
           <div className={styles.logo}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/wayd-icon.png" alt="Wayd" className={styles.logoIcon} />
@@ -48,7 +45,6 @@ const LoadingAccount: FC<LoadingAccountProps> = (props) => {
             <span className={styles.logoText}>wayd</span>
           </div>
 
-          {/* Loading state */}
           <div className={styles.spinnerWrapper}>
             <LoadingSpinner />
           </div>

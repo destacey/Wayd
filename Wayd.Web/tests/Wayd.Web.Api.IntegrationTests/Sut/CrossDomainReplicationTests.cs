@@ -17,8 +17,8 @@ using Wolverine;
 namespace Wayd.Web.Api.IntegrationTests.Sut;
 
 /// <summary>
-/// Cross-domain replication: an Organization <c>Team</c> is projected (same Id) into the Work, Planning, and
-/// PPM domains via the <c>Team*</c> events. Those events are routed durably (see <c>DurableEventRoutes</c>),
+/// Cross-domain replication: an Organization <c>Team</c> is projected (same Id) into the Work, Planning, PPM and
+/// Product Management domains via the <c>Team*</c> events. Those events are routed durably (see <c>DurableEventRoutes</c>),
 /// so the projections are delivered on a background thread AFTER the command returns — not synchronously
 /// in-request. These tests pin that creates and detail edits do arrive.
 /// <para>
@@ -63,10 +63,9 @@ public sealed class CrossDomainReplicationTests(WaydSqlServerApiFactory factory)
             Assert.NotEqual(0, sourceKey);
         }
 
-        // Assert — the projections arrive eventually (background delivery). We assert arrival, not absence:
-        // checking absence right after the command returns would be an inherent race with a quick agent. Each
-        // projection must carry the real database-generated Key (regression guard: raising the post-persistence
-        // event before the entity save would replicate Key = 0).
+        // Assert — arrival only: checking absence right after the command returns races a quick agent. Each
+        // projection must carry the real database-generated Key; raising the post-persistence event before the
+        // entity save would replicate Key = 0.
         var workTeamKey = await WaitForValue(
             sp => sp.GetRequiredService<IWorkDbContext>().WorkTeams.AsNoTracking().Where(t => t.Id == teamId).Select(t => (int?)t.Key).SingleOrDefaultAsync(ct),
             ct);
@@ -93,7 +92,7 @@ public sealed class CrossDomainReplicationTests(WaydSqlServerApiFactory factory)
     [Fact]
     public async Task UpdateTeam_ReplicatesTheNewDetailsToWorkPlanningAndPpm()
     {
-        // Arrange — a team whose three copies have all arrived.
+        // Arrange — a team whose four copies have all arrived.
         var ct = TestContext.Current.CancellationToken;
         var teamId = await CreateReplicatedTeam(ct);
         var newCode = new TeamCode($"R{Guid.NewGuid():N}"[..8].ToUpperInvariant());

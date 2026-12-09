@@ -2,27 +2,30 @@
 
 namespace Wayd.Web.Api.Models.Planning.PlanningIntervals;
 
+/// <summary>
+/// A new planning interval, with the cadence its iterations are generated from.
+/// </summary>
 public sealed record CreatePlanningIntervalRequest
 {
-    /// <summary>Gets the team name.</summary>
+    /// <summary>The planning interval's name, at most 128 characters.</summary>
     public string Name { get; set; } = default!;
 
-    /// <summary>Gets the team description.</summary>
+    /// <summary>What the planning interval is for, at most 2048 characters.</summary>
     public string? Description { get; set; }
 
-    /// <summary>Gets or sets the start.</summary>
+    /// <summary>The planning interval's first day.</summary>
     public LocalDate Start { get; set; }
 
-    /// <summary>Gets or sets the end.</summary>
+    /// <summary>The planning interval's last day, on or after <c>start</c>.</summary>
     public LocalDate End { get; set; }
 
     /// <summary>
-    /// Gets or sets the length of iterations in weeks.
+    /// The length in weeks of each iteration generated inside the interval, greater than 0.
     /// </summary>
     public int IterationWeeks { get; set; }
 
     /// <summary>
-    /// Gets or sets the iteration prefix.
+    /// Prefixes each generated iteration's name, which is otherwise its sequence number.
     /// </summary>
     public string? IterationPrefix { get; set; }
 

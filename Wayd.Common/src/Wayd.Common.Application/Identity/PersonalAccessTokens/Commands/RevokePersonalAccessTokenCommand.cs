@@ -3,8 +3,7 @@
 namespace Wayd.Common.Application.Identity.PersonalAccessTokens.Commands;
 
 /// <summary>
-/// Command to revoke a personal access token.
-/// Revoked tokens are kept in the database for audit purposes.
+/// Revokes one of the current user's personal access tokens. The revoked token stays in the database for audit.
 /// </summary>
 public sealed record RevokePersonalAccessTokenCommand(Guid TokenId) : ICommand;
 

@@ -36,8 +36,7 @@ public sealed class GetStatusWorkflowsQueryHandler(
             query = query.Where(w => w.State == request.State);
         }
 
-        // Assigned workflows are read in one go rather than per row: the set is tiny (one assignment
-        // per owner type today) and a correlated subquery per workflow would be pure ceremony.
+        // Assigned workflows are read in one query rather than a correlated subquery per workflow.
         var assignedIds = await _dbContext.AssignedWorkflowIds()
             .ToListAsync(cancellationToken);
 

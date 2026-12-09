@@ -21,7 +21,6 @@ public sealed class WorkTypeLevel : BaseAuditableEntity<int>
     }
 
     /// <summary>The name of the work type level.</summary>
-    /// <value>The name.</value>
     public string Name
     {
         get;
@@ -29,7 +28,6 @@ public sealed class WorkTypeLevel : BaseAuditableEntity<int>
     } = null!;
 
     /// <summary>The description of the work type level.</summary>
-    /// <value>The description.</value>
     public string? Description
     {
         get;
@@ -41,13 +39,11 @@ public sealed class WorkTypeLevel : BaseAuditableEntity<int>
     /// <summary>
     /// Indicates whether the work type level is owned by Wayd or a third party system.  This value can not change.
     /// </summary>
-    /// <value>The ownership.</value>
     public Ownership Ownership { get; private init; }
 
     /// <summary>
-    /// The order of the work type level.
+    /// The level's position within its tier: a lower order sits higher in the hierarchy.
     /// </summary>
-    /// <value>The order.</value>
     public int Order { get; private set; }
 
     /// <summary>Updates the specified name.</summary>

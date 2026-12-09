@@ -63,7 +63,6 @@ public sealed class SyncAzureDevOpsIterationsCommandHandler(IWorkDbContext workD
             }
         }
 
-        // All groups processed successfully
         return PublishSyncLog(Result.Success(), request.SystemId, null, syncLog);
 
         Result PublishSyncLog(Result result, string systemId, Guid? azdoProjectId, IterationSyncLog log)

@@ -12,9 +12,8 @@ namespace Wayd.Web.Api.Mcp;
 /// at once rather than being one endpoint each.
 /// </summary>
 /// <remarks>
-/// There is deliberately no tool that submits a file for real. A file only reaches the import through
-/// <c>Imports_Apply</c> on a finished preflight, so an agent always sees every row's outcome before
-/// anything is written.
+/// Add no tool that submits a file directly: a file reaches the import only through <c>Imports_Apply</c> on
+/// a finished preflight, so an agent always sees every row's outcome before anything is written.
 /// </remarks>
 public static class ImportTools
 {

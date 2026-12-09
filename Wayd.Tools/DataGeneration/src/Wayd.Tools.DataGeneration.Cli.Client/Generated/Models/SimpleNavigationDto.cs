@@ -7,14 +7,15 @@ using System.IO;
 using System;
 namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 {
+    /// <summary>
+    /// A compact reference to a value with a numeric id and a display name, such as an enum value or a lookup entry.
+    /// </summary>
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
-    #pragma warning disable CS1591
     public partial class SimpleNavigationDto : IParsable
-    #pragma warning restore CS1591
     {
-        /// <summary>The id property</summary>
+        /// <summary>Numeric id of the value.</summary>
         public int? Id { get; set; }
-        /// <summary>The name property</summary>
+        /// <summary>Display name of the value.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
         public string? Name { get; set; }

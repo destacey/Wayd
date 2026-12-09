@@ -278,8 +278,8 @@ const DATE_OPERATORS: OperatorOption[] = [
 ]
 
 /**
- * Resolves a column's declared filter type — including the legacy inline-row
- * aliases (`select` → `set`, `numericRange` → `number`) — to a canonical
+ * Resolves a column's declared filter type — including the aliases
+ * (`select` → `set`, `numericRange` → `number`) — to a canonical
  * {@link FilterType}. Unknown/undefined values default to `text`.
  */
 export const resolveFilterType = (

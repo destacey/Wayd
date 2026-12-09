@@ -41,7 +41,8 @@ export const risksApi = apiSlice.injectEndpoints({
         { type: QueryTags.Risk, id: 'LIST' },
         { type: QueryTags.MyRisk },
         { type: QueryTags.PlanningIntervalRisk },
-        // team risks, team of team risks
+        // TODO: also invalidate { type: QueryTags.TeamRisk, id: 'LIST' }, as deleteRisk does, or the
+        // team and team of teams risk lists stay stale.
         ...(result ? [{ type: QueryTags.ActivityLog, id: result.id }] : []),
       ]),
     }),
@@ -56,7 +57,8 @@ export const risksApi = apiSlice.injectEndpoints({
         { type: QueryTags.Risk, id: 'LIST' },
         { type: QueryTags.MyRisk },
         { type: QueryTags.PlanningIntervalRisk },
-        // team risks, team of team risks
+        // TODO: also invalidate { type: QueryTags.TeamRisk, id: 'LIST' }, as deleteRisk does, or the
+        // team and team of teams risk lists stay stale.
         { type: QueryTags.ActivityLog, id: request.riskId },
       ]),
     }),
@@ -99,7 +101,7 @@ export const risksApi = apiSlice.injectEndpoints({
         }),
       providesTags: () => [{ type: QueryTags.RiskStatusOptions, id: 'LIST' }],
     }),
-    // The option-shaped query above drops the description, which is the ROAM
+    // getRiskCategoryOptions drops the description, which is the ROAM
     // definition — worth keeping where the four categories are shown together
     // and a reader may not recall what Accepted means next to Mitigated.
     getRiskCategories: builder.query<RiskCategoryDto[], void>({

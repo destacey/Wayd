@@ -4,6 +4,7 @@ using Wayd.Common.Domain.StatusWorkflows;
 
 namespace Wayd.Common.Application.StatusWorkflows.Commands;
 
+/// <summary>Moves an assignment's scope onto another workflow, and its records with it.</summary>
 /// <param name="Decisions">
 /// Operator choices layered over the automatic mapping — the statuses it could not decide, plus any
 /// automatic choice the operator overrode.
@@ -26,14 +27,8 @@ public sealed class ReassignWorkflowCommandValidator : AbstractValidator<Reassig
 /// Moves a scope onto another workflow and brings its records with it.
 /// </summary>
 /// <remarks>
-/// The reason the engine exists. Everything else edits configuration; this rewrites every record of an
-/// owner type, so the ordering below is deliberate.
-/// <para>
-/// <strong>Records move first, the assignment flips last.</strong> Both happen in one save, but should
-/// the migration fail, nothing is written and the assignment still points at the workflow the records
-/// are actually on. Re-running is then safe and correct, which is what <c>SwitchWorkflow</c> being a
-/// no-op on already-moved records is for.
-/// </para>
+/// Records move first and the assignment flips last, in one save: should the migration fail, nothing is
+/// written and the assignment still points at the workflow the records are on, so re-running is safe.
 /// </remarks>
 public sealed class ReassignWorkflowCommandHandler(
     IStatusWorkflowDbContext dbContext,
@@ -90,9 +85,8 @@ public sealed class ReassignWorkflowCommandHandler(
             return Result.Failure<int>("Status workflow not found.");
         }
 
-        // Already there: an interrupted migration that is re-run reaches this, and it has to be a
-        // no-op rather than a failure. Checked before AutoMap, which refuses to map a workflow to
-        // itself — so without this the resumability the batching is built for would not exist.
+        // A repeated request must be a no-op rather than a failure. Checked before AutoMap, which refuses
+        // to map a workflow to itself.
         if (scheme.DefaultWorkflowId == target.Id)
         {
             _logger.LogInformation(

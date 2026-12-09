@@ -35,7 +35,7 @@ const WhatsChangedWidget: FC<HomeWidgetProps> = ({ title, settings }) => {
   const unreadOnly = isOn(settings, UNREAD_ONLY_SETTING, false)
   const { data, isLoading, isError } = useGetMyNotificationsInfiniteQuery({
     pageSize: MAX_ROWS,
-    // Left out rather than false, so the default asks the question it always has.
+    // Left out rather than false, so the default request carries no filter.
     ...(unreadOnly ? { unreadOnly: true } : {}),
   })
   const notifications = (data?.pages[0]?.items ?? []).slice(0, rows)

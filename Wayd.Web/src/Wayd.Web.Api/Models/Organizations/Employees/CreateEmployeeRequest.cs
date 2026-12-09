@@ -2,42 +2,43 @@
 
 namespace Wayd.Web.Api.Models.Organizations.Employees;
 
+/// <summary>Creates an active employee owned by Wayd, for someone no people connector syncs. Creates no sign-in account.</summary>
 public sealed record CreateEmployeeRequest
 {
-    /// <summary>Gets the first name.</summary>
+    /// <summary>The employee's first name. Required; at most 100 characters.</summary>
     public string FirstName { get; set; } = null!;
 
-    /// <summary>Gets the middle name.</summary>
+    /// <summary>The employee's middle name, if any; at most 100 characters.</summary>
     public string? MiddleName { get; set; }
 
-    /// <summary>Gets the last name.</summary>
+    /// <summary>The employee's last name. Required; at most 100 characters.</summary>
     public string LastName { get; set; } = null!;
 
-    /// <summary>Gets the suffix.</summary>
+    /// <summary>A name suffix such as Jr. or III; at most 50 characters.</summary>
     public string? Suffix { get; set; }
 
-    /// <summary>Gets the employee's personal title.</summary>
+    /// <summary>A personal title such as Dr. or Ms., not the job title; at most 50 characters.</summary>
     public string? Title { get; set; }
 
-    /// <summary>Gets the employee number.</summary>
+    /// <summary>The organization's identifier for the employee. Required; at most 64 characters.</summary>
     public string EmployeeNumber { get; set; } = null!;
 
-    /// <summary>Gets the hire date.</summary>
+    /// <summary>When the employee was hired, if known.</summary>
     public Instant? HireDate { get; set; }
 
-    /// <summary>Gets the email.</summary>
+    /// <summary>The employee's email address. Required; at most 256 characters.</summary>
     public string Email { get; set; } = null!;
 
-    /// <summary>Gets the job title.</summary>
+    /// <summary>The employee's job title; at most 256 characters.</summary>
     public string? JobTitle { get; set; }
 
-    /// <summary>Gets the department.</summary>
+    /// <summary>The department the employee belongs to; at most 256 characters.</summary>
     public string? Department { get; set; }
 
-    /// <summary>Gets the office location.</summary>
+    /// <summary>Where the employee works; at most 256 characters.</summary>
     public string? OfficeLocation { get; set; }
 
-    /// <summary>Gets the manager identifier.</summary>
+    /// <summary>The id of the employee's manager, or null for none.</summary>
     public Guid? ManagerId { get; set; }
 
     /// <summary>The working relationship, in the organization's own words, such as Advisor or Contractor.</summary>

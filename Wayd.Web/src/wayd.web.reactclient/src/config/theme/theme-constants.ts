@@ -1,4 +1,4 @@
-/** Static brand values used across light theme, PWA manifest, and meta tags. */
+/** Static brand values shared by the themes and the PWA manifest. */
 export class ThemeConstants {
   /** Primary brand color — the single source of truth for colorPrimary. */
   static readonly COLOR_PRIMARY = '#2196f3'

@@ -32,7 +32,8 @@ public sealed class RecoverStalledImportsCommandHandler(
 
     /// <summary>
     /// How long a running import may go without a heartbeat before it counts as dead. The runner writes one
-    /// per chunk, so this bounds the slowest single chunk, not the slowest import.
+    /// per chunk, so this bounds the slowest single chunk, not the slowest import — except for a preflight,
+    /// which records no progress until it ends, so this bounds the whole preflight.
     /// </summary>
     private static readonly Duration _progressGrace = Duration.FromMinutes(30);
 

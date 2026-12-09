@@ -17,9 +17,8 @@ export interface ConfigSectionProps {
   form: FormInstance
   mode: 'create' | 'edit'
   /**
-   * The existing connection being edited. Undefined on the create form. Sections that need to
-   * read connection-derived state (e.g. Workday's discovered org-types catalog populated by the
-   * init probe) consume this; sections that don't can ignore it.
+   * The connection being edited; undefined on create. For sections that read state the
+   * connection carries, such as Workday's discovered org types.
    */
   connection?: ConnectionDetailsDto
   /** Microsoft Teams create form: last verify failure for the current credentials. */

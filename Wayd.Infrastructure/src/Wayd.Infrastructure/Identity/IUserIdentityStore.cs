@@ -3,14 +3,12 @@
 namespace Wayd.Infrastructure.Identity;
 
 /// <summary>
-/// Narrow seam over <see cref="UserIdentity"/> persistence. Introduced so identity-
-/// write paths in <see cref="UserService"/> and <see cref="Auth.Local.TokenService"/>
-/// can be unit-tested without spinning up a full <c>WaydDbContext</c>.
+/// Narrow seam over <see cref="UserIdentity"/> persistence, so the identity write paths in
+/// <see cref="UserService"/> and <see cref="Auth.Local.TokenService"/> can be unit-tested without a
+/// full <c>WaydDbContext</c>.
 /// </summary>
-// Public (not internal) because Wolverine's generated handler code news up the public
-// DeleteOidcProviderCommandHandler, whose constructor takes this type — a public constructor cannot
-// expose a less-accessible parameter type. This is the accepted encapsulation trade-off of the
-// Wolverine migration (handlers must be public).
+// Public because the public DeleteOidcProviderCommandHandler, which Wolverine's generated code constructs, takes
+// it in its constructor, and a public constructor cannot expose a less-accessible parameter type.
 public interface IUserIdentityStore : IScopedService
 {
     Task<UserIdentity?> FindActive(string provider, string? tenantId, string subject, CancellationToken cancellationToken = default);

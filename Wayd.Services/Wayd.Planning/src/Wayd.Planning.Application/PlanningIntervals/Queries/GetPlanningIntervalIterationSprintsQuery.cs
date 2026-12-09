@@ -40,7 +40,6 @@ public sealed class GetPlanningIntervalIterationSprintsQueryHandler(IPlanningDbC
             .Where(request.IdOrKeyFilter)
             .SelectMany(pi => pi.Iterations);
 
-        // Get iterations (filtered if requested)
         if (request.IterationId.HasValue)
         {
             query = query.Where(it => it.Id == request.IterationId.Value);

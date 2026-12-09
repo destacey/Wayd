@@ -6,8 +6,8 @@ namespace Wayd.Common.Application.StatusWorkflows.Dtos;
 /// How each status of the current workflow would land in the target, before anything is committed.
 /// </summary>
 /// <remarks>
-/// Reassignment is the one operation that rewrites every record of an owner type, so it is built to be
-/// reviewed rather than confirmed. This is the review.
+/// Moving records onto another workflow rewrites their statuses, so it is built to be reviewed rather than
+/// confirmed. This is the review.
 /// </remarks>
 public sealed record StatusRemapPreviewDto
 {

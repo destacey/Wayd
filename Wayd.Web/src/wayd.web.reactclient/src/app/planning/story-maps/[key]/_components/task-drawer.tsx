@@ -42,7 +42,7 @@ import styles from '@/src/app/planning/story-maps/_components/story-map.module.c
 const { TextArea } = Input
 const { Text } = Typography
 
-/** Flip on once linking is a work item picker rather than raw id entry — see the field's own note. */
+/** Flip on once linking uses a work item picker rather than raw id entry. */
 const SHOW_WORK_ITEM_LINK = false
 
 export interface TaskDrawerProps {

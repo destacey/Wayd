@@ -1,7 +1,5 @@
-// timeline/core/types.ts
-// Shared, variant-agnostic domain types for WaydTimeline.
-// These describe DATA and GEOMETRY only — no React, no app/domain coupling.
-// See docs/contributing/specs/custom-timeline-requirements.md.
+// Shared, variant-agnostic types for WaydTimeline. Data and geometry only — no
+// React, no app/domain coupling.
 
 /** The two layout variants. Only the layout strategy branches on this. */
 export type TimelineVariant = 'timeline' | 'gantt'
@@ -30,10 +28,9 @@ export interface TimelineItem<T = unknown> {
   /** Group this item belongs to; undefined = ungrouped. */
   groupId?: string
   /**
-   * Tree depth of this item (0-based). Drives the timeline drill level: at
-   * level N, item-kind nodes at this exact level render as bars; shallower
-   * group-kind nodes become group rows. Set by the adapter for hierarchical
-   * data; omitted = flat (depth 0).
+   * Tree level of this item (1-based; top tier = 1). Drives the drill level:
+   * at level N, range items at exactly N render as bars and decorations at or
+   * above N show. Set by the adapter for hierarchical data; omitted = 1.
    */
   treeLevel?: number
   /** Optional deterministic ordering hint (lower = earlier in packing/placement). */
@@ -55,8 +52,8 @@ export interface TimelineItem<T = unknown> {
 export interface TimelineGroup<T = unknown> {
   id: string
   parentId?: string
-  /** Tree depth of this group (0-based). Set by the adapter; defaults to the
-   *  computed parent-chain depth when omitted. */
+  /** Tree level of this group (1-based; top tier = 1). Set by the adapter;
+   *  defaults to the parent-chain depth + 1 when omitted. */
   treeLevel?: number
   /** Display label shown in the left group column. */
   label?: string
@@ -94,7 +91,8 @@ export interface ResolvedRow {
   groupId?: string
   /** Vertical offset of the row, px from the top of the chart body. */
   top: number
-  /** Row height, px (group height = laneCount * laneHeight, min one lane). */
+  /** Row height, px: top inset + lanes (min one) + row padding, grown to fit a
+   *  wrapped group label. */
   height: number
   /** Number of stacked lanes within this row. */
   laneCount: number

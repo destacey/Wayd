@@ -5,7 +5,8 @@ using Wayd.ProjectPortfolioManagement.Domain.Models.Authorization;
 namespace Wayd.ProjectPortfolioManagement.Domain.Tests.Data.Extensions;
 
 /// <summary>
-/// Helpers for building the authorization arguments the PPM aggregates now require.
+/// Helpers for building the <see cref="PpmActor"/> and ancestry arguments the PPM aggregates' mutating methods
+/// require.
 ///
 /// Tests fall into two groups. Tests *about* authorization should build actors and ancestry explicitly
 /// so the arrangement states the rule under test. Tests about anything else should use

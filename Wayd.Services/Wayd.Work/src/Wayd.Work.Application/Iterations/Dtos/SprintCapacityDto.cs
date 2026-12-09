@@ -9,6 +9,7 @@ namespace Wayd.Work.Application.Iterations.Dtos;
 /// </summary>
 public sealed record SprintCapacityDto
 {
+    /// <summary>The id of the sprint the capacity is for.</summary>
     public Guid SprintId { get; init; }
 
     /// <summary>The first planned day of the sprint, which the capacity is counted from.</summary>

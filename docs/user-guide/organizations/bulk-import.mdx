@@ -67,16 +67,15 @@ A few rules apply to every import:
 - **Dates are ISO `yyyy-MM-dd`.** A date column takes a date, not a timestamp: a cell carrying a time
   is rejected rather than truncated.
 - **A missing file returns 422**, not 400 — the file is a validation failure like any other.
-- **Boolean and status columns are case-insensitive** and, where a column is optional, have a sensible
-  default (noted per column below).
+- **Boolean and status columns are case-insensitive.** A boolean is `true` or `false`; a blank cell in a
+  required boolean column such as `IsActive` is refused, not defaulted. An optional status column left blank
+  takes the default noted below.
 - **Multi-value columns are semicolon-separated.** A cell holding more than one value separates them with
   `;` — for example `ada@acme-legacy.example;a.lovelace@acme-legacy.example`. A comma would collide with the
   CSV field delimiter. Values are trimmed, and blanks are ignored.
 
-Imports create records **through the normal domain rules**, exactly as if you had used the app. A useful side
-effect: creating an organization record also replicates it into the PPM, Planning, and Work areas (for
-example, creating a team makes it available to those areas), because the import goes through the same domain
-path the app uses.
+Imports create records **through the normal domain rules**, as the app does, so an imported team is
+available in the PPM, Planning and Work areas just as one created in the app is.
 
 ## Import order
 
@@ -159,6 +158,7 @@ Order the files so managers precede their reports where you can, and post them u
 
 | Column | Required | Notes |
 |---|---|---|
+| `ImportId` | Yes (column) | Your key for the row, unique within the file. A blank cell is known by its position. |
 | `EmployeeNumber` | Yes | The employee's natural key, unique across the company. Max 64 chars, because a people sync that later takes the employee over uses it as the employee's id in the people system. |
 | `FirstName` | Yes | Max 100 chars. |
 | `MiddleName` | No | Max 100 chars. |
@@ -170,13 +170,13 @@ Order the files so managers precede their reports where you can, and post them u
 | `Department` | No | Max 256 chars. |
 | `OfficeLocation` | No | Max 256 chars. |
 | `ManagerNumber` | No | The manager's **employee number**. May reference someone elsewhere in the file. |
-| `IsActive` | No | Whether the employee is current. Defaults to `true`. |
+| `IsActive` | Yes | Whether the employee is current: `true` or `false`. |
 | `EmployeeType` | No | Free-form worker type (e.g. `Employee`, `Contractor`, `Intern`), mirroring an HRIS descriptor. Max 128 chars. |
 | `AccessEndDate` | Yes | The last day the employee keeps access, as `YYYY-MM-DD`. Once it has passed, Wayd deactivates the employee and any user linked to it. For a former employee, the day they left. |
 
 :::note[Former employees]
 Set `IsActive` to `false` to record someone who has left. Inactive employees are created active and then
-deactivated through the domain, so the record is consistent — but note that an inactive employee **cannot
+deactivated through the domain, so the record is consistent. An inactive employee **cannot
 hold a current team membership**, so leave them out of the [staffing import](#team-staffing-import).
 :::
 
@@ -247,12 +247,13 @@ two; both share the same shape. Teams are flat here — the parent/child structu
 
 | Column | Required | Notes |
 |---|---|---|
+| `ImportId` | Yes (column) | Your key for the row, unique within the file. A blank cell is known by its position. |
 | `Type` | Yes | `Team` or `TeamOfTeams` (case-insensitive). |
 | `Name` | Yes | Max 128 chars. Unique across teams and teams of teams, compared case-insensitively. |
 | `Code` | Yes | The team's natural key: 2–10 uppercase letters/numbers. Unique across teams and teams of teams. |
 | `Description` | No | Max 1024 chars. |
 | `ActiveDate` | Yes | The date the team became active. |
-| `IsActive` | No | Whether the team is current. Defaults to `true`. |
+| `IsActive` | Yes | Whether the team is current: `true` or `false`. |
 | `InactiveDate` | Conditional | Required when `IsActive` is `false`; must be **after** `ActiveDate`. Must be empty when active. |
 | `Links` | No | Links to add to the team: `Name\|URL` entries separated by semicolons. See [Links](#links-column). |
 
@@ -273,6 +274,7 @@ date range.
 
 | Column | Required | Notes |
 |---|---|---|
+| `ImportId` | Yes (column) | Your key for the row, unique within the file. A blank cell is known by its position. |
 | `ChildCode` | Yes | The child team's code. May be a Team or a Team of Teams. |
 | `ParentCode` | Yes | The parent's code. **Must be a Team of Teams.** Cannot equal `ChildCode`. |
 | `Start` | Yes | When the membership begins. |
@@ -295,6 +297,7 @@ to give someone **multiple roles** on the same team, add multiple rows.
 
 | Column | Required | Notes |
 |---|---|---|
+| `ImportId` | Yes (column) | Your key for the row, unique within the file. A blank cell is known by its position. |
 | `TeamCode` | Yes | The team or team of teams, by code. |
 | `EmployeeNumber` | Yes | The employee, by number. Must be an **active** employee. |
 | `RoleName` | Yes | A [team member role](./index.mdx#team-members), **by name** (case-insensitive). The role must already exist and be active. Max 128 chars. |
@@ -324,7 +327,7 @@ KPI file:
 | `ImportId` | Yes (column) | Your key for the row, unique within the file. The measurements file names it. A blank cell is known by its position. |
 | `SubjectType` | Yes | `organization.team` for a team or a team of teams, `ppm.project`, `ppm.program`, `ppm.portfolio` or `ppm.strategic-initiative`. |
 | `SubjectId` | Yes | The record the KPI goes on, **by id**. A KPI on a PPM record needs the [PPM import](../ppm/bulk-import.mdx) that created it to have run first. |
-| `Name` | Yes | Max 128 chars. Unique on its team, ignoring case: a name the team already has, or one the file gives the same team twice, rejects the row. |
+| `Name` | Yes | Max 128 chars. Unique on its record, ignoring case: a name the record already has, or one the file gives the same record twice, rejects the row. |
 | `Description` | No | Max 1024 chars. |
 | `CategoryId` | No | An active [KPI category](../settings/index.mdx#kpi-categories), by id. |
 | `Prefix` · `Suffix` | No | Shown before and after a value, such as `$` or `days`. Max 16 chars each. |
@@ -368,11 +371,11 @@ Checkpoints file, optional. Each row is one checkpoint of a KPI's [checkpoint pl
 | `AtRiskValue` | No | The value past which a measurement read against this checkpoint is at risk. Must be short of the planned value in the KPI's direction. |
 
 Each KPI applies with its measurements and plan or not at all, and independently of the other rows: a goal the
-KPI cannot hold, an unknown team or category, two values that clash, a value given a way its window does not
-take, or a plan that cannot hold rejects that KPI alone, with the reason. New KPIs go after the team's existing ones, in file order. Imported measurements record no one as
-having taken them.
+KPI cannot hold, an unknown record or category, two values that clash, a value given a way its window does not
+take, or a plan that cannot hold rejects that KPI alone, with the reason. New KPIs go after the record's existing
+ones, in file order. Imported measurements record no one as having taken them.
 
-Because a team's KPI names are unique, sending the same files again after fixing a failed row imports only
+Because a record's KPI names are unique, sending the same files again after fixing a failed row imports only
 the rows that failed: every KPI that already imported is rejected as existing, not added a second time.
 
 ## Links column

@@ -26,12 +26,11 @@ namespace Wayd.Common.Domain.Identity;
 /// </remarks>
 public sealed class RegistrationPolicy
 {
-    // EF materializes via this parameterless ctor and sets the column values
-    // directly — see the remarks on why that's safe.
+    // For EF only: it writes the columns directly, skipping validation, which is safe because only
+    // validated values are ever stored.
     private RegistrationPolicy() { }
 
-    // The single chokepoint for object state. Validates the invariant and throws on
-    // any contradiction; it does not normalize bad input into a legal state.
+    // Every policy built in code passes through here. Throw on a contradiction; never coerce it into a legal state.
     private RegistrationPolicy(bool allowAutoRegistration, bool? requireEmployeeRecord, string? defaultRoleId)
     {
         if (allowAutoRegistration)

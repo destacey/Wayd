@@ -31,10 +31,9 @@ export interface FactsRailState {
  * Decides how the record facts render at the current width, and remembers
  * whether the panel was left open across records and reloads.
  *
- * The panel overlays the content rather than holding a column beside it, so
- * it costs no width when closed and needs no per-breakpoint default — the
- * only rule is that below `md` the facts move into the content, where they
- * are always visible and there is nothing to toggle.
+ * From `md` up the facts sit in a closeable panel sharing the row with the
+ * content; below `md` they move into the content, where they are always
+ * visible and there is nothing to toggle.
  */
 export const useFactsRail = (hasFacts: boolean): FactsRailState => {
   const screens = useBreakpoint()

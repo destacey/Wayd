@@ -8,8 +8,7 @@ public class AesGcmSecretProtectorTests
 {
     private static ISecretProtector NewProtector()
     {
-        // AesGcmSecretProtector is internal; use reflection so we don't have to
-        // expose it via InternalsVisibleTo just for one test class.
+        // A fresh 256-bit key per protector, so no test reads another's ciphertext.
         var type = typeof(ISecretProtector).Assembly
             .GetType("Wayd.Infrastructure.DataProtection.AesGcmSecretProtector", throwOnError: true)!;
         var key = RandomNumberGenerator.GetBytes(32);

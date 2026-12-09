@@ -55,16 +55,16 @@ Wayd does **not** use the Repository pattern. Application handlers use their mod
 directly:
 
 ```csharp
-public sealed class GetWorkItemQueryHandler(IWorkDbContext workDbContext)
-    : IQueryHandler<GetWorkItemQuery, WorkItemDto?>
+public sealed class GetWorkTypeLevelQueryHandler(IWorkDbContext workDbContext)
+    : IQueryHandler<GetWorkTypeLevelQuery, WorkTypeLevelDto?>
 {
     private readonly IWorkDbContext _workDbContext = workDbContext;
 
-    public async Task<WorkItemDto?> Handle(GetWorkItemQuery request, CancellationToken cancellationToken)
+    public async Task<WorkTypeLevelDto?> Handle(GetWorkTypeLevelQuery request, CancellationToken cancellationToken)
     {
-        return await _workDbContext.WorkItems
-            .Where(w => w.Id == request.Id)
-            .ProjectToType<WorkItemDto>()
+        return await _workDbContext.WorkTypeHierarchies
+            .SelectMany(s => s.Levels.Where(c => c.Id == request.Id))
+            .ProjectToType<WorkTypeLevelDto>()
             .FirstOrDefaultAsync(cancellationToken);
     }
 }
@@ -78,7 +78,8 @@ reads still takes `AsNoTracking()`.
 
 `SaveChangesAsync` commits the tracked rows together with their audit trail, activity log entries and outbox
 envelopes in one transaction, then delivers the events they raised. Span several saves with
-`BeginUnitOfWork` (exposed to Application code on `IWorkDbContext`), never with
+`BeginUnitOfWork` (exposed to Application code on `IWorkDbContext` and
+`IProjectPortfolioManagementDbContext`), never with
 `Database.BeginTransactionAsync`; `TransactionScopeTests` fails the build on the latter. Because the save owns
 its transaction, `EnableRetryOnFailure` cannot be turned on. See
 [What a save commits](./domain-events.mdx#what-a-save-commits).
@@ -100,7 +101,7 @@ migration run uses it to allow 180 seconds. Never raise the timeout globally. Se
 Use fluent API in separate configuration classes:
 
 ```csharp
-public class WorkItemConfiguration : IEntityTypeConfiguration<WorkItem>
+public class WorkItemConfig : IEntityTypeConfiguration<WorkItem>
 {
     public void Configure(EntityTypeBuilder<WorkItem> builder)
     {
@@ -289,10 +290,15 @@ On startup, `app.Services.InitializeDatabases()` runs `DatabaseInitializer`, whi
 
 1. Applies pending migrations, with the command timeout raised to 180 seconds for the run
 2. Ensures `READ_COMMITTED_SNAPSHOT` (turned on in Development, a warning elsewhere)
-3. Seeds the built-in roles and their permissions, then runs every `ICustomSeeder` — feature flags,
-   estimation scales, product types, scoring models, the Product Management status workflows, the workflow
-   alias-name lookup, and the work type level scheme
+3. Seeds the built-in roles and the Admin role's permissions, then runs every `ICustomSeeder` (in
+   `Persistence/Initialization/`) — feature flags, estimation scales, product types, scoring models, the
+   Product Management, PPM and Demand Management status workflows, intake channels, intake request tag
+   categories, incident severity sets, the workflow alias-name lookup, the work type level scheme, and the
+   system time zone
 4. Re-saves any connection whose secrets are still plaintext so they are encrypted (`ConnectionSecretBackfill`)
+
+`ExternalSystemBackfill` runs separately, from a hosted service once the host has started, because the events it
+raises cannot be published before then.
 
 None of this runs when `HostIntrospection.SkipsDatabaseInitialization` is true — EF tooling, and the Debug
 build that reads the OpenAPI document (see [API Development](./api.mdx#openapi)). Seeders run before

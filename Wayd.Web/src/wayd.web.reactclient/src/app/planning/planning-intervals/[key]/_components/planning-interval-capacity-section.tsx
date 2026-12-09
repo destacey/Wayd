@@ -68,9 +68,8 @@ const CapacityCell = ({
   )
 
 /**
- * Each team's capacity in a planning interval, for the whole planning
- * interval and each of its iterations by the planning interval's own dates.
- * A team's plan opens over the planning interval's dates.
+ * Each team's capacity for the whole planning interval and for each of its
+ * iterations. A team's plan opens over the planning interval's dates.
  */
 const PlanningIntervalCapacitySection = ({
   planningIntervalKey,

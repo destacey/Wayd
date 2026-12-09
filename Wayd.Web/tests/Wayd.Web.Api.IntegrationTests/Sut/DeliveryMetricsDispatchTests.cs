@@ -19,8 +19,7 @@ namespace Wayd.Web.Api.IntegrationTests.Sut;
 /// <remarks>
 /// The grouping reads StatusAliasValue, and the window filter leans on the covering index over
 /// (EnvironmentCategory, StatusAliasValue, CompletedAt). Both are only exercised against a real
-/// provider — that index was silently absent until this work, because it had been declared over a
-/// property the model ignored.
+/// provider; an index declared over a property the model ignores is silently absent.
 /// </remarks>
 [Collection(SqlServerApiTestCollection.Name)]
 public sealed class DeliveryMetricsDispatchTests(WaydSqlServerApiFactory factory)

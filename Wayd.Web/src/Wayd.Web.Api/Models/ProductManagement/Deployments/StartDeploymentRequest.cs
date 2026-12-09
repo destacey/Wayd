@@ -15,8 +15,8 @@ public sealed record StartDeploymentRequest
     /// The version deployed, when this deployment carries a single artifact.
     /// </summary>
     /// <remarks>
-    /// Named as <c>StartDeploymentCommand</c>'s <c>VersionId</c> is: JSON binds by name, so a property named
-    /// anything else is left null and the request is refused as naming neither a version nor a package.
+    /// Keep the name <c>VersionId</c>, matching <c>StartDeploymentCommand</c>: a renamed property binds null and
+    /// the request is refused as naming neither a version nor a package.
     /// </remarks>
     public Guid? VersionId { get; set; }
 

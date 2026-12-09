@@ -63,7 +63,6 @@ const ChangeProjectProgramForm = ({
       permission: 'Permissions.Projects.Update',
     })
 
-  // Initialize form values
   useEffect(() => {
     if (!project) return
 

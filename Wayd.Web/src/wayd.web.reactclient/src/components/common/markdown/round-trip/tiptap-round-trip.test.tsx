@@ -12,7 +12,7 @@ import seededContent from './seeded-content.json'
 import { createHeadlessMarkdownEditor, roundTrip } from './tiptap-markdown'
 
 /**
- * Markdown round-trip harness for the WYSIWYG editor (#1201, #1202).
+ * Markdown round-trip harness for the WYSIWYG editor.
  *
  * Every case loads markdown into a headless editor with the extensions the editor ships, serializes
  * it straight back, and judges the difference by what MarkdownRenderer shows. Each expectation pins

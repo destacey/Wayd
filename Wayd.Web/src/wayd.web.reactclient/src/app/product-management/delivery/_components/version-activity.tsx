@@ -45,7 +45,7 @@ export const withAlpha = (color: string, alpha: number): string => {
  *
  * One colour at rising opacity rather than a walk along antd's semantic tokens. Those are not
  * ordered by lightness — under the dark and slate algorithms `colorPrimaryHover` is *lighter* than
- * `colorPrimary` while `colorPrimaryActive` is darker — so a ramp built from them scrambled in
+ * `colorPrimary` while `colorPrimaryActive` is darker — so a ramp built from them scrambles in
  * every theme but the default. Opacity is monotonic by construction, in any theme, and takes its
  * hue from whatever primary the active theme sets.
  */
@@ -166,7 +166,7 @@ export interface VersionActivityProps {
 /**
  * A day-by-day grid of versions released per product, as an indented catalog tree.
  *
- * Indented rather than grouped under each parent's name: grouping listed any node that is both
+ * Indented rather than grouped under each parent's name: grouping lists any node that is both
  * releasable and a parent twice, once as a row and again as a heading over its own children. The
  * rows arrive depth-first, so indenting is all it takes to show the hierarchy.
  *

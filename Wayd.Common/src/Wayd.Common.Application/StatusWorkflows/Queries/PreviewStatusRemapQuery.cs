@@ -9,7 +9,7 @@ namespace Wayd.Common.Application.StatusWorkflows.Queries;
 /// What a reassignment would do, before anything is committed.
 /// </summary>
 /// <remarks>
-/// Reassignment rewrites every record of an owner type, so it is built to be reviewed rather than
+/// Reassignment rewrites every record the assignment governs, so it is built to be reviewed rather than
 /// confirmed. This computes the automatic mapping, says how each row was decided, and counts the
 /// records behind each one.
 /// <para>

@@ -13,4 +13,5 @@ public sealed class GetStrategyStatusesQueryHandler : IQueryHandler<GetStrategyS
     }
 }
 
+/// <summary>A status a strategy can have: Draft, Active, Completed or Archived. Returned by the strategy statuses lookup.</summary>
 public sealed record StrategyStatusDto : CommonEnumDto<StrategyStatus> { }

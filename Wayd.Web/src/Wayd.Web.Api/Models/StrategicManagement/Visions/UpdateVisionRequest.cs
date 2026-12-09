@@ -2,6 +2,7 @@
 
 namespace Wayd.Web.Api.Models.StrategicManagement.Visions;
 
+/// <summary>Replaces a vision's statement; an archived vision cannot be updated, and <c>id</c> must match the id in the route.</summary>
 public sealed record UpdateVisionRequest
 {
     /// <summary>

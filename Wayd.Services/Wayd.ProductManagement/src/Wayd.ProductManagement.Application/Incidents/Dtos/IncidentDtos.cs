@@ -12,8 +12,13 @@ namespace Wayd.ProductManagement.Application.Incidents.Dtos;
 /// <summary>Severity level shown on incident pages.</summary>
 public sealed record IncidentSeverityLevelNavigationDto
 {
+    /// <summary>The severity level's id.</summary>
     public Guid Id { get; init; }
+
+    /// <summary>The level's display name, such as "SEV-1".</summary>
     public required string Name { get; init; }
+
+    /// <summary>Position within its scale. Lower numbers are more severe.</summary>
     public int SortOrder { get; init; }
 
     /// <summary>Hex accent color (e.g. "#E07A4C").</summary>
@@ -25,11 +30,22 @@ public sealed record IncidentSeverityLevelNavigationDto
 /// </summary>
 public sealed record IncidentSummaryDto
 {
+    /// <summary>The incident's id.</summary>
     public Guid Id { get; init; }
+
+    /// <summary>The incident's numeric key. The record is addressed by this key.</summary>
     public int Key { get; init; }
+
+    /// <summary>What went wrong, as the incident is titled.</summary>
     public string Title { get; init; } = default!;
+
+    /// <summary>When the incident was first noticed.</summary>
     public Instant NoticedAt { get; init; }
+
+    /// <summary>When active response began. Null until recorded.</summary>
     public Instant? StartedAt { get; init; }
+
+    /// <summary>When service was restored. Null until recorded.</summary>
     public Instant? RecoveredAt { get; init; }
 
     /// <summary>The employee who opened the incident.</summary>
@@ -40,9 +56,17 @@ public sealed record IncidentSummaryDto
 
     /// <summary>The employee commanding the response, when one is assigned.</summary>
     public EmployeeNavigationDto? Commander { get; init; }
+
+    /// <summary>How severe the incident is; the lowest sort order is the most severe.</summary>
     public IncidentSeverityLevelNavigationDto SeverityLevel { get; init; } = default!;
+
+    /// <summary>Where the incident is in its workflow: the organization's status name, category and alias.</summary>
     public StatusNavigationDto Status { get; init; } = default!;
+
+    /// <summary>The well-known meaning of the current status, unaffected by how the organization named it.</summary>
     public ProductStatusAlias StatusAlias { get; init; }
+
+    /// <summary>The products affected by the incident.</summary>
     public IReadOnlyList<NavigationDto> Products { get; init; } = [];
 
     /// <summary>Releases this incident points at. One incident may point at several.</summary>
@@ -104,8 +128,13 @@ public sealed record TeamProductIncidentDto
 /// </summary>
 public sealed record IncidentDto
 {
+    /// <summary>The incident's id.</summary>
     public Guid Id { get; init; }
+
+    /// <summary>The incident's numeric key. The record is addressed by this key.</summary>
     public int Key { get; init; }
+
+    /// <summary>What went wrong, as the incident is titled.</summary>
     public string Title { get; init; } = default!;
 
     /// <summary>What responders are seeing. Null when nothing has been recorded yet.</summary>
@@ -125,16 +154,29 @@ public sealed record IncidentDto
 
     /// <summary>The employee commanding the response, when one is assigned.</summary>
     public EmployeeNavigationDto? Commander { get; init; }
+
+    /// <summary>How severe the incident is; the lowest sort order is the most severe.</summary>
     public IncidentSeverityLevelNavigationDto SeverityLevel { get; init; } = default!;
+
+    /// <summary>When the incident was first noticed.</summary>
     public Instant NoticedAt { get; init; }
+
+    /// <summary>When active response began. Null until recorded.</summary>
     public Instant? StartedAt { get; init; }
+
+    /// <summary>When service was restored. Null until recorded.</summary>
     public Instant? RecoveredAt { get; init; }
+
+    /// <summary>The products affected by the incident.</summary>
     public IReadOnlyList<NavigationDto> Products { get; init; } = [];
 
     /// <summary>Releases this incident points at. One incident may point at several.</summary>
     public IReadOnlyList<NavigationDto> Releases { get; init; } = [];
 
+    /// <summary>Where the incident is in its workflow: the organization's status name, category and alias.</summary>
     public StatusNavigationDto Status { get; init; } = default!;
+
+    /// <summary>The well-known meaning of the current status, unaffected by how the organization named it.</summary>
     public ProductStatusAlias StatusAlias { get; init; }
 
     /// <summary>The Teams chat id, when Wayd created the chat. A pasted link has none.</summary>
@@ -221,20 +263,38 @@ public sealed record IncidentFiguresDto
 /// <summary>One commander-authored entry on an incident timeline.</summary>
 public sealed record IncidentTimelineNoteDto
 {
+    /// <summary>The timeline note's id.</summary>
     public Guid Id { get; init; }
+
+    /// <summary>What happened or what responders should know.</summary>
     public required string Body { get; init; }
+
+    /// <summary>When the event occurred or was recorded on the timeline.</summary>
     public Instant RecordedAt { get; init; }
+
+    /// <summary>The employee who recorded the note.</summary>
     public EmployeeNavigationDto Author { get; init; } = default!;
 }
 
 /// <summary>One link add, update, or remove entry on an incident timeline.</summary>
 public sealed record IncidentTimelineLinkEntryDto
 {
+    /// <summary>The timeline entry's id.</summary>
     public Guid Id { get; init; }
+
+    /// <summary>Whether the link is to a work item or a generic web link.</summary>
     public IncidentTimelineLinkKind Kind { get; init; }
+
+    /// <summary>Whether the link was added, updated, or removed.</summary>
     public IncidentTimelineLinkAction Action { get; init; }
+
+    /// <summary>Readable name of the target: the work item title or the link name.</summary>
     public required string Label { get; init; }
+
+    /// <summary>When the change was recorded on the timeline.</summary>
     public Instant RecordedAt { get; init; }
+
+    /// <summary>The employee who made the link change.</summary>
     public EmployeeNavigationDto Actor { get; init; } = default!;
 
     /// <summary>The work item or link this entry is about.</summary>

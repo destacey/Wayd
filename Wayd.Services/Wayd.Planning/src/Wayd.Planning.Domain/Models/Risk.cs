@@ -103,7 +103,7 @@ public sealed class Risk : BaseSoftDeletableEntity, IHasIdAndKey
         var previousAssigneeId = AssigneeId;
         var previousFollowUpDate = FollowUpDate;
 
-        //TeamId isn't updatable at this time
+        // The team is set at creation and cannot change.
         Summary = summary;
         Description = description;
         Category = category;

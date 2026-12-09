@@ -13,8 +13,8 @@ namespace Wayd.Web.Api.Models.ProductManagement.Versions;
 /// planned, a <c>CutAt</c> makes it ready, and a <c>ReleasedAt</c> makes it
 /// released. A released moment without a cut moment is legitimate — a version recorded after the fact
 /// often has no record of when scope froze.
-/// Both moments are instants and must carry their offset (see <c>OffsetTimestamp</c>): copy the
-/// CI/CD timestamps as-is.
+/// Both moments are ISO-8601 timestamps that must carry their offset, such as <c>2026-03-01T14:30:00Z</c>:
+/// copy the CI/CD timestamps as-is.
 /// </summary>
 [CsvRecord]
 public sealed partial class ImportVersionRequest
@@ -32,6 +32,7 @@ public sealed partial class ImportVersionRequest
     /// <summary>The version as the organization writes it. Free text, never parsed.</summary>
     public string Number { get; set; } = default!;
 
+    /// <summary>An optional human name for the version; at most 128 characters.</summary>
     public string? Name { get; set; }
 
     /// <summary>When the version is expected to ship.</summary>

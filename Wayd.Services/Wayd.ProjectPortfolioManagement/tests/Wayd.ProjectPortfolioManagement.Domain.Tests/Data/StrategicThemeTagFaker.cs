@@ -5,7 +5,7 @@ using Wayd.TestData.Core;
 namespace Wayd.ProjectPortfolioManagement.Domain.Tests.Data;
 
 /// <summary>
-/// Faker for StrategicThemeTag. Since it's generic, you'll need to specify the object type when using it.
+/// Generates strategic theme tags for the record type that carries them.
 /// </summary>
 /// <typeparam name="T">The object type (e.g., Project, Program, StrategicInitiative)</typeparam>
 public sealed class StrategicThemeTagFaker<T> : PrivateConstructorFaker<StrategicThemeTag<T>> where T : class

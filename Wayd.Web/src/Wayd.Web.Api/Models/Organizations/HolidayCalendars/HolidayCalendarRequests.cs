@@ -3,6 +3,7 @@ using Wayd.Organization.Domain.Models;
 
 namespace Wayd.Web.Api.Models.Organizations.HolidayCalendars;
 
+/// <summary>Creates a holiday calendar with no holidays; add its days separately, then assign it to teams or people.</summary>
 public sealed record CreateHolidayCalendarRequest
 {
     /// <summary>The calendar's name, unique across calendars, such as "United States".</summary>
@@ -27,6 +28,7 @@ public sealed class CreateHolidayCalendarRequestValidator : CustomValidator<Crea
     }
 }
 
+/// <summary>Replaces a holiday calendar's name and description; an omitted description is cleared.</summary>
 public sealed record UpdateHolidayCalendarRequest
 {
     /// <summary>The calendar's id, which must match the route.</summary>
@@ -57,6 +59,7 @@ public sealed class UpdateHolidayCalendarRequestValidator : CustomValidator<Upda
     }
 }
 
+/// <summary>A holiday to add to a calendar, or the new date and name of an existing one. Both fields are required; every team and person on the calendar loses the day from their capacity.</summary>
 public sealed record HolidayRequest
 {
     /// <summary>The day off. A calendar holds at most one holiday per date.</summary>

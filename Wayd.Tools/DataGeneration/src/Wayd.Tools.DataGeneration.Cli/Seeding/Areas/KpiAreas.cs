@@ -86,9 +86,10 @@ public sealed class KpiCategoriesArea() : KpiSeedArea(KpiArea.Categories, KpiAre
 }
 
 /// <summary>
-/// Loads every team's, ART's, portfolio's, program's and project's KPIs with their monthly history and any checkpoint
-/// plan, resolving each one's record and category. A KPI travels with its measurements and plan, so a batch never
-/// splits one from them. A point-in-time moment is written with its offset, which the import requires.
+/// Loads every team's, ART's, portfolio's, program's, project's and strategic initiative's KPIs with their monthly
+/// history and any checkpoint plan, resolving each one's record and category. A KPI travels with its measurements
+/// and plan, so a batch never splits one from them. A point-in-time moment is written with its offset, which the
+/// import requires.
 /// </summary>
 public sealed class KpisArea() : KpiSeedArea(
     KpiArea.Kpis, KpiArea.Categories, OrganizationArea.Teams, PpmArea.Portfolios, PpmArea.Programs, PpmArea.Projects,

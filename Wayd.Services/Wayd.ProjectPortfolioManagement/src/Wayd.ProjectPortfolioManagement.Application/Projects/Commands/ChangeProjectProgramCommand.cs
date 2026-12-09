@@ -3,10 +3,10 @@
 namespace Wayd.ProjectPortfolioManagement.Application.Projects.Commands;
 
 /// <summary>
-/// Command to change the Program of a Project.
+/// Moves a project into a program, or out of one.
 /// </summary>
-/// <param name="Id"></param>
-/// <param name="ProgramId">The new ProgramId to assign to the Project.  If null, the Program will be removed.</param>
+/// <param name="Id">The project to change.</param>
+/// <param name="ProgramId">The program to place the project in; null removes it from its program.</param>
 public sealed record ChangeProjectProgramCommand(Guid Id, Guid? ProgramId) : ICommand, IRequireLinkedEmployee;
 
 public sealed class ChangeProjectProgramCommandValidator : AbstractValidator<ChangeProjectProgramCommand>

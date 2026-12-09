@@ -2,6 +2,7 @@
 
 namespace Wayd.Planning.Application.Roadmaps.Dtos;
 
+/// <summary>A roadmap timebox in a list or tree of items: a fixed span of days marked on the roadmap, holding no items. Its <c>$type</c> is <c>timebox</c>.</summary>
 public sealed record RoadmapTimeboxListDto : RoadmapItemListDto, IMapFrom<RoadmapTimebox>
 {
     /// <summary>

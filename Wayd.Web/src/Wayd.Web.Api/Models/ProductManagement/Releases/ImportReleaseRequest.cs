@@ -6,9 +6,8 @@ namespace Wayd.Web.Api.Models.ProductManagement.Releases;
 
 /// <summary>
 /// A single CSV row for the release import — one release, without its contents.
-/// A release is identified by <c>Version</c> alone. <c>ProductId</c> is optional by
-/// design: a release spanning product lines has no single owner, so requiring one would force a
-/// misleading choice.
+/// A release is identified by <c>Version</c> alone. <c>ProductId</c> is optional: a release spanning
+/// product lines has no single owner.
 /// </summary>
 [CsvRecord]
 public sealed partial class ImportReleaseRequest
@@ -21,9 +20,10 @@ public sealed partial class ImportReleaseRequest
     /// </summary>
     public string? ImportId { get; set; }
 
-    /// <summary>The release as the organization announces it — `2026.07`. Free text, never parsed.</summary>
+    /// <summary>The release as the organization announces it, such as <c>2026.07</c>. Free text, never parsed.</summary>
     public string Version { get; set; } = default!;
 
+    /// <summary>An optional human name for the release; at most 128 characters.</summary>
     public string? Name { get; set; }
 
     /// <summary>The product this release is announced under, if any, by id. Usually a product line.</summary>
@@ -81,17 +81,17 @@ public sealed class ImportReleaseRequestValidator : CustomValidator<ImportReleas
 [CsvRecord]
 public sealed partial class ImportReleaseContentRequest
 {
-    /// <summary>The `ImportId` of the release row this row belongs to.</summary>
+    /// <summary>The <c>ImportId</c> of the release row this row belongs to.</summary>
     public string ReleaseImportId { get; set; } = default!;
 
-    /// <summary>`Package` or `Version`.</summary>
+    /// <summary><c>Package</c> or <c>Version</c>.</summary>
     [CsvValues(typeof(ReleaseContentKind))]
     public string Kind { get; set; } = nameof(ReleaseContentKind.Package);
 
-    /// <summary>The package, by id. Required when <c>Kind</c> is `Package`.</summary>
+    /// <summary>The package, by id. Required when <c>Kind</c> is <c>Package</c>.</summary>
     public Guid? PackageId { get; set; }
 
-    /// <summary>The version, by id. Required when <c>Kind</c> is `Version`.</summary>
+    /// <summary>The version, by id. Required when <c>Kind</c> is <c>Version</c>.</summary>
     public Guid? VersionId { get; set; }
 
     public ImportReleaseContentDto ToImportReleaseContentDto() =>

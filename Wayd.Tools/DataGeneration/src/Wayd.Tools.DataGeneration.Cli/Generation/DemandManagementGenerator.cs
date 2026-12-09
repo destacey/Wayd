@@ -42,7 +42,7 @@ public sealed class DemandManagementGenerator
     private readonly List<IntakeDeskModel> _desks = [];
     private readonly List<IntakeRequestModel> _requests = [];
 
-    /// <summary>The desk each kind of ask goes to; product asks pick among the value streams' desks.</summary>
+    /// <summary>Each domain's product desk, among which product asks are spread; other asks go to the IT or security desk.</summary>
     private readonly List<(IntakeDeskModel Desk, string Domain)> _productDesks = [];
     private IntakeDeskModel? _itDesk;
     private IntakeDeskModel? _securityDesk;

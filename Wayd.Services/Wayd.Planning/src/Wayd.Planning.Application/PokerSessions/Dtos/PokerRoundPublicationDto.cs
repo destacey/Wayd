@@ -23,7 +23,7 @@ public sealed record PokerRoundPublicationDto : IMapFrom<PokerRoundPublication>
 
     /// <summary>
     /// The employee who published, or tried to. Null in a live update, which carries only
-    /// <see cref="ByEmployeeId"/>.
+    /// <c>byEmployeeId</c>.
     /// </summary>
     public EmployeeNavigationDto? By { get; set; }
 

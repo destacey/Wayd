@@ -13,10 +13,7 @@ export const OLD_AFTER_DAYS = 7
 export const STALE_AFTER_DAYS = 21
 
 /**
- * Whole days from the instant to now, never negative.
- *
- * Takes a string too: the generated client types an Instant as `Date`, but the response is parsed as plain
- * JSON, so at runtime it is the ISO string.
+ * Whole days from the instant to now, never negative. Takes the API's `Instant`, an ISO string, or a `Date`.
  */
 export const daysSince = (
   from: Date | string,

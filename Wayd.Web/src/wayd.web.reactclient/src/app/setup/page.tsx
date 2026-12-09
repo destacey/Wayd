@@ -53,10 +53,8 @@ export default function SetupPage() {
     if (checkStarted.current) return
     checkStarted.current = true
 
-    // Check if bootstrap is available by attempting a GET-like probe.
-    // The setup endpoint returns 409 if already complete, 400 for bad token.
-    // We POST with an empty token — a 400 means the endpoint is live (token
-    // is active, just rejected), a 409 means already complete.
+    // Probes with an empty token: a 400 (token rejected) means bootstrap is
+    // available, a 409 that setup is already complete.
     const probe = async () => {
       try {
         await authSetup({
@@ -66,18 +64,16 @@ export default function SetupPage() {
           email: '',
           password: '',
         })
-        // Should not reach here on empty token, but if it does setup worked.
+        // An empty token is never accepted; if it were, setup is done.
         setStatus('done')
       } catch (err) {
         const status = toApiResponseError(err)?.status
         if (status === 400) {
-          // 400 = bad token, but the endpoint is active — bootstrap is available.
           setStatus('ready')
         } else if (status === 409) {
-          // Already complete.
           setStatus('unavailable')
         } else {
-          // Any other error (network, 500) — treat as unavailable.
+          // A network failure or 500 also reads as unavailable.
           setStatus('unavailable')
         }
       }

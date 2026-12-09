@@ -31,7 +31,6 @@ public sealed class GetPlanningIntervalPredictabilityQueryHandler : IQueryHandle
 
     public async Task<PlanningIntervalPredictabilityDto?> Handle(GetPlanningIntervalPredictabilityQuery request, CancellationToken cancellationToken)
     {
-        // TODO: filter by teams only.  Don't include teams or objective data for team of teams.
         var planningInterval = await _planningDbContext.PlanningIntervals
             .Include(p => p.Teams.Where(t => t.Team.Type == TeamType.Team))
                 .ThenInclude(t => t.Team)
@@ -46,9 +45,7 @@ public sealed class GetPlanningIntervalPredictabilityQueryHandler : IQueryHandle
 
         var currentDate = await _systemCalendar.Today(cancellationToken);
 
-        // Pre-bucket team objectives once. We need per-team counts of
-        // regular/stretch/completed objectives — same data the predictability
-        // calculation already uses, just exposed for display.
+        // Grouped once for each team's regular, stretch and completed objective counts.
         var objectivesByTeam = planningInterval.Objectives
             .GroupBy(o => o.TeamId)
             .ToDictionary(g => g.Key, g => g.ToList());
@@ -74,15 +71,31 @@ public sealed class GetPlanningIntervalPredictabilityQueryHandler : IQueryHandle
     }
 }
 
+/// <summary>How predictably a planning interval's teams are delivering their committed team objectives, overall and team by team, as of today.</summary>
+/// <param name="Predictability">
+/// The share of the planning interval's committed (non-stretch) team objectives that are completed, as a percentage
+/// from 0 to 100 with two decimals; completed stretch objectives also count, capped at 100. Null when the planning
+/// interval has not started, has no team objectives, or has no teams.
+/// </param>
+/// <param name="TeamPredictabilities">Each team in the planning interval (teams of teams are left out), ordered by name.</param>
 public sealed record PlanningIntervalPredictabilityDto(double? Predictability, List<PlanningIntervalTeamPredictabilityDto> TeamPredictabilities);
 
+/// <summary>One team's predictability in a planning interval.</summary>
 public sealed record PlanningIntervalTeamPredictabilityDto
 {
+    /// <summary>The team the predictability is for.</summary>
     public required PlanningTeamNavigationDto Team { get; init; }
+    /// <summary>
+    /// The share of the team's committed (non-stretch) objectives that are completed, as a percentage from 0 to 100
+    /// with two decimals; completed stretch objectives also count, capped at 100. Null when the planning interval has
+    /// not started or the team has no objectives; 0 when all of them are stretch objectives.
+    /// </summary>
     public double? Predictability { get; init; }
 
     /// <summary>Count of non-stretch (committed) objectives for this team.</summary>
     public int RegularObjectivesCount { get; init; }
+    /// <summary>Count of the team's stretch objectives.</summary>
     public int StretchObjectivesCount { get; init; }
+    /// <summary>Count of the team's objectives in the Completed status, stretch objectives included.</summary>
     public int CompletedObjectivesCount { get; init; }
 }

@@ -16,7 +16,7 @@ describe('fitPxPerDay', () => {
   })
 
   test('scales the floor with the pane width', () => {
-    // Arrange — the bug: a fixed floor ignores the container, so a wide monitor
+    // Arrange — a fixed floor would ignore the container, so a wide monitor
     // could zoom out until the chart no longer reached the right edge.
     const narrow = fitPxPerDay({ domain: days(365), viewportWidth: 800 })
     const wide = fitPxPerDay({ domain: days(365), viewportWidth: 3400 })
@@ -26,7 +26,7 @@ describe('fitPxPerDay', () => {
   })
 
   test('keeps a three-year domain filling a 4K pane', () => {
-    // Arrange — roughly the case in the report: ~3 years on a wide monitor.
+    // Arrange — ~3 years on a wide monitor.
     const viewportWidth = 3400
     const domain = days(365 * 3)
 

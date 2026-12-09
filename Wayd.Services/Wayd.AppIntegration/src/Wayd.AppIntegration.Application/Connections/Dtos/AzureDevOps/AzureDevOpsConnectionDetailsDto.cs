@@ -2,6 +2,10 @@
 
 namespace Wayd.AppIntegration.Application.Connections.Dtos.AzureDevOps;
 
+/// <summary>
+/// An Azure DevOps Boards connection with its configuration and team mappings, returned by the get-connection
+/// operation with the <c>$type</c> discriminator <c>azure-devops</c>.
+/// </summary>
 public sealed record AzureDevOpsConnectionDetailsDto : ConnectionDetailsDto, IMapFrom<AzureDevOpsBoardsConnection>
 {
 

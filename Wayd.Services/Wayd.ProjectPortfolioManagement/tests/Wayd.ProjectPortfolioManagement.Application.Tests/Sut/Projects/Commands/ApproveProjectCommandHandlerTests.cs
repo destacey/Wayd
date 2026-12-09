@@ -58,16 +58,11 @@ public class ApproveProjectCommandHandlerTests : IDisposable
 
     #region Authorization
 
-    // The handler resolves a PpmActor from the current principal and passes the project's ancestor roles
-    // into the domain. These tests pin that an unauthorized actor is rejected and that the handler forwards
-    // ancestor roles it has been given.
-    //
-    // What they CANNOT pin: that the handler's query actually loads those ancestor roles. The fake
-    // DbContext is backed by in-memory lists, so .Include is a no-op and these tests populate the Portfolio
-    // navigation directly. Dropping .Include(p => p.Portfolio).ThenInclude(p => p!.Roles) from the handler
-    // leaves every test here green, but against a real database it would make Portfolio null, empty the
-    // ancestry, and silently deny a legitimate portfolio owner. Only an integration test against a real
-    // database can catch that.
+    // These tests pin that the handler resolves a PpmActor, rejects an unauthorized one, and forwards the
+    // project's ancestor roles into the domain. They CANNOT pin that the query loads those roles: .Include is
+    // a no-op against the fake, so the tests set the Portfolio navigation directly. Dropping the
+    // Portfolio/Program .Include chain leaves every test here green while a real database would deny a
+    // legitimate portfolio owner; only an integration test against SQL Server can catch that.
 
     [Fact]
     public async Task Handle_ShouldFail_WhenActorHoldsNoRoleAndIsNotPpmAdministrator()

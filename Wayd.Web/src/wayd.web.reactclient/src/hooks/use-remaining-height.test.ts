@@ -28,7 +28,6 @@ function setWindowHeight(height: number) {
   })
 }
 
-// Store original values
 const originalInnerHeight = window.innerHeight
 const originalResizeObserver = global.ResizeObserver
 
@@ -204,8 +203,7 @@ describe('useRemainingHeight', () => {
       result.current[0](null)
     })
 
-    // Height remains at last calculated value (no reset to default)
-    // The important thing is it doesn't crash
+    // Keeps the last height rather than resetting to the default
     expect(result.current[1]).toBe(750)
   })
 })

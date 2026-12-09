@@ -4,8 +4,8 @@ import type { DraftItem } from '../wayd-grid-core/draft-utils'
 import type { MoveValidator } from '../wayd-grid-core/dnd/tree-projection'
 import type { FetchServerPage } from '../wayd-grid-core/server/server-page-cache'
 
-// Column meta + filter option types moved to the shared grid core (including
-// the TanStack ColumnMeta module augmentation); re-exported so wayd-grid
+// Column meta + filter option types live in the shared grid core (with the
+// TanStack ColumnMeta module augmentation); re-exported so wayd-grid
 // consumers keep a single import surface.
 export type {
   FilterOption,
@@ -103,8 +103,7 @@ export interface WaydGridProps<T extends RowData> {
   /**
    * Row data. In tree mode, the root nodes (children come from getSubRows).
    * May be undefined while loading (e.g. straight from a query hook) — treated
-   * as an empty grid, matching the old ag-grid `rowData` tolerance. Leave it
-   * out in server mode ({@link server}), where the grid fetches its own rows.
+   * as an empty grid. Leave it out in server mode ({@link server}), where the grid fetches its own rows.
    */
   data?: T[] | undefined
   /**
@@ -115,8 +114,9 @@ export interface WaydGridProps<T extends RowData> {
    *
    * Decided on mount; a grid does not switch modes. In server mode `data`,
    * grouping, tree mode, row reorder, cell editing and the chart pane are off,
-   * CSV export reads the whole list page by page (see `exportLimit`), the date tree is hidden, and a set filter lists only
-   * `meta.filterOptions`, or loads its values from `meta.filterOptionsSource`.
+   * CSV export reads the whole list page by page (see `exportLimit`), the date
+   * tree is hidden, and a set filter lists only `meta.filterOptions`, or loads
+   * its values from `meta.filterOptionsSource`.
    */
   server?: WaydGridServerSource<T>
   /**
@@ -178,7 +178,7 @@ export interface WaydGridProps<T extends RowData> {
 
   // -- Behavior toggles --
   /**
-   * Sort applied on mount (ag-grid `sort: 'asc'` equivalent), e.g.
+   * Sort applied on mount, e.g.
    * `[{ id: 'done', desc: true }]`. Read once — later changes don't reset
    * the user's sorting.
    */
@@ -220,7 +220,7 @@ export interface WaydGridProps<T extends RowData> {
   // -- Grid state --
   /**
    * Opt-in localStorage persistence of the user's column layout (sizing,
-   * show/hide choices, pinning) under `wayd-grid:{key}:v1`. Keys are per page
+   * show/hide choices, pinning, order) under `wayd-grid:{key}:v2`. Keys are per page
    * context — stable, human-readable, route-independent kebab-case (e.g.
    * 'ppm-projects', 'team-backlog'); shared grid components should expose
    * this as a pass-through prop so each page site supplies its own. Omit for
@@ -269,7 +269,7 @@ export interface WaydGridProps<T extends RowData> {
    * tracking selection themselves. Select-all is scoped to the FILTERED rows;
    * selections of rows that later filter out are retained, matching TanStack.
    *
-   * Note `getIsSomeRowsSelected()` means "at least one", so an indeterminate
+   * `getIsSomeRowsSelected()` means "at least one", so an indeterminate
    * header checkbox needs `!getIsAllRowsSelected() && getIsSomeRowsSelected()`.
    */
   rowSelection?: RowSelectionState

@@ -50,11 +50,9 @@ public sealed class RoadmapActivity : BaseRoadmapItem
     /// <summary>
     /// Updates the Roadmap Activity.
     /// </summary>
-    /// <param name="roadmapActivity"></param>
-    /// <returns></returns>
     internal Result Update(IUpsertRoadmapActivity roadmapActivity, RoadmapActivity? parentActivity)
     {
-        // TODO: this initial implementation requires going through the Roadmap to update the Roadmap Activity. This is needed to verify permissions against the Roadmap within the Domain layer.
+        // TODO: updates go through the Roadmap so the domain can check permissions against it.
 
         var parentChanged = ParentId != roadmapActivity.ParentId;
         if (parentChanged)
@@ -70,9 +68,7 @@ public sealed class RoadmapActivity : BaseRoadmapItem
         Description = roadmapActivity.Description;
         Color = roadmapActivity.Color;
 
-        // Apply the dates. A pure shift (same duration) moves the whole subtree; otherwise the range
-        // is resized in place and must still contain the children. When the parent is also changing
-        // in this same update, treat the date change as a resize (a subtree shift would be ambiguous).
+        // When the parent also changes, the date change is a resize: a subtree shift would be ambiguous.
         return ApplyDateRange(roadmapActivity.DateRange, allowShift: !parentChanged);
     }
 
@@ -81,8 +77,6 @@ public sealed class RoadmapActivity : BaseRoadmapItem
     /// children, so a range that would fall inside the children (i.e. shrinking the parent behind a
     /// child) is rejected rather than silently clamped.
     /// </summary>
-    /// <param name="dateRange"></param>
-    /// <returns></returns>
     internal Result UpdateDateRange(IUpsertRoadmapActivityDateRange dateRange)
     {
         return ApplyDateRange(dateRange.DateRange, allowShift: true);
@@ -165,7 +159,6 @@ public sealed class RoadmapActivity : BaseRoadmapItem
     /// preserved, so containment is maintained automatically. This is the "move the whole branch"
     /// behavior used when a parent's date range is moved without changing its duration.
     /// </summary>
-    /// <param name="days"></param>
     internal void ShiftDates(int days) => ShiftDates(days, []);
 
     /// <summary>
@@ -251,7 +244,6 @@ public sealed class RoadmapActivity : BaseRoadmapItem
     /// <summary>
     /// Sets the order of the Roadmap Activity.
     /// </summary>
-    /// <param name="order"></param>
     internal void SetOrder(int order)
     {
         Order = order;
@@ -260,9 +252,7 @@ public sealed class RoadmapActivity : BaseRoadmapItem
     /// <summary>
     /// Sets the order of a child Roadmap Activity and resets the order of the other child Roadmap Activities to match.
     /// </summary>
-    /// <param name="activity"></param>
     /// <param name="order">The 1-based position among the child activities.</param>
-    /// <returns></returns>
     internal Result SetChildActivityOrder(RoadmapActivity activity, int order)
     {
         // TODO: merge this with the SetActivityOrder on Roadmap.
@@ -306,7 +296,7 @@ public sealed class RoadmapActivity : BaseRoadmapItem
     }
 
     /// <summary>
-    /// Resets the order of the child Roadmap Activities. This is used to remove any gaps in the order.
+    /// Renumbers the child Roadmap Activities from 1 in their current order, closing any gaps.
     /// </summary>
     internal void ResetChildActivitiesOrder()
     {
@@ -321,10 +311,6 @@ public sealed class RoadmapActivity : BaseRoadmapItem
     /// <summary>
     /// Creates a new Roadmap Activity within an existing Roadmap Activity.
     /// </summary>
-    /// <param name="roadmapId"></param>
-    /// <param name="roadmapActivity"></param>
-    /// <param name="order"></param>
-    /// <returns></returns>
     internal RoadmapActivity CreateChildActivity(IUpsertRoadmapActivity roadmapActivity)
     {
         var order = Children.Count + 1;
@@ -342,8 +328,6 @@ public sealed class RoadmapActivity : BaseRoadmapItem
     /// <summary>
     /// Creates a new Roadmap Timebox within an existing Roadmap Activity.
     /// </summary>
-    /// <param name="timebox"></param>
-    /// <returns></returns>
     internal RoadmapTimebox CreateChildTimebox(IUpsertRoadmapTimebox timebox)
     {
         var newTimebox = RoadmapTimebox.Create(RoadmapId, Id, timebox);
@@ -359,8 +343,6 @@ public sealed class RoadmapActivity : BaseRoadmapItem
     /// <summary>
     /// Creates a new Roadmap Milestone within an existing Roadmap Activity.
     /// </summary>
-    /// <param name="milestone"></param>
-    /// <returns></returns>
     internal RoadmapMilestone CreateChildMilestone(IUpsertRoadmapMilestone milestone)
     {
         var newMilestone = RoadmapMilestone.Create(RoadmapId, Id, milestone);
@@ -376,8 +358,6 @@ public sealed class RoadmapActivity : BaseRoadmapItem
     /// <summary>
     /// Adds an existing child Roadmap Item to the Roadmap Activity.
     /// </summary>
-    /// <param name="child"></param>
-    /// <returns></returns>
     internal Result AddChild(BaseRoadmapItem child)
     {
         if (_children.Any(x => x.Id == child.Id))
@@ -409,8 +389,6 @@ public sealed class RoadmapActivity : BaseRoadmapItem
     /// <summary>
     /// Removes a child Roadmap Item from the Roadmap Activity.
     /// </summary>
-    /// <param name="roadmapId"></param>
-    /// <returns></returns>
     internal Result RemoveChild(Guid roadmapId)
     {
         var child = _children.FirstOrDefault(x => x.Id == roadmapId);
@@ -461,13 +439,9 @@ public sealed class RoadmapActivity : BaseRoadmapItem
     /// <summary>
     /// Creates a new Roadmap Activity at the root of the Roadmap.
     /// </summary>
-    /// <param name="roadmapId"></param>
-    /// <param name="activity"></param>
-    /// <param name="order"></param>
-    /// <returns></returns>
     internal static RoadmapActivity CreateRoot(Guid roadmapId, IUpsertRoadmapActivity activity, int order)
     {
-        // TODO: this initial implementation requires going through the Roadmap to create the Roadmap Activity. This is needed to verify permissions against the Roadmap within the Domain layer.
+        // TODO: creations go through the Roadmap so the domain can check permissions against it.
 
         return new RoadmapActivity(roadmapId, activity.Name, activity.Description, activity.DateRange, null, activity.Color, order);
 

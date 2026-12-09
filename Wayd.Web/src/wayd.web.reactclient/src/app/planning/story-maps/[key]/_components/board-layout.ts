@@ -95,7 +95,7 @@ export const cellKey = (stepId: string, swimLaneId: string) =>
 const byOrder = <T extends { order: number }>(items: T[]): T[] =>
   [...items].sort((a, b) => a.order - b.order)
 
-/** What the viewer has folded away. Transient view state — see the note on `buildBoardLayout`. */
+/** What the viewer has folded away: local view state, never sent to the server. */
 export interface BoardCollapseState {
   goalIds?: ReadonlySet<string>
   swimLaneIds?: ReadonlySet<string>

@@ -876,9 +876,6 @@ public class PokerRoundConfig : IEntityTypeConfiguration<PokerRound>
             .WithOne()
             .HasForeignKey(v => v.PokerRoundId)
             .OnDelete(DeleteBehavior.Cascade);
-
-        //builder.Navigation(r => r.Votes)
-        //    .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }
 

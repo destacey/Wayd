@@ -12,13 +12,9 @@ namespace Wayd.Common.Application.Employees.Commands;
 /// </summary>
 /// <remarks>
 /// The application boundary for this import. A controller parses the file, checks the permission and
-/// validates each row's shape, then hands the parsed rows here; knowing which definition applies them and
-/// how a payload is stored belongs on this side of the line.
-/// <para>
-/// It is also where anything this import needs to be true of a whole file goes — a rule about what the
-/// file may span, or an authorization question the permission claim alone cannot answer. Employees have
-/// none today, which is why this handler is thin; it is the seam that matters, not its current contents.
-/// </para>
+/// validates each row's shape, then hands the parsed rows here; which definition applies them and how a
+/// payload is stored belong on this side. A rule about the whole file, or an authorization question the
+/// permission claim alone cannot answer, goes in this handler.
 /// </remarks>
 public sealed record ImportEmployeesCommand(IReadOnlyList<SubmittedImportRow<ImportEmployeeDto>> Rows, Guid? SubmissionGroupId = null, bool ValidateOnly = false) : ICommand<Guid>;
 
@@ -26,9 +22,8 @@ public sealed record ImportEmployeesCommand(IReadOnlyList<SubmittedImportRow<Imp
 /// Validates the rows themselves, not the file they arrived in.
 /// </summary>
 /// <remarks>
-/// On the handler pipeline, so the check holds for any caller rather than only the one endpoint that
-/// happens to validate its request model first. A controller's validator covers the CSV shape it parsed;
-/// this covers what the import is actually being asked to apply.
+/// On the handler pipeline, so the check holds for any caller, not only an endpoint that validates its
+/// request model first.
 /// </remarks>
 public sealed class ImportEmployeesCommandValidator : CustomValidator<ImportEmployeesCommand>
 {

@@ -49,7 +49,7 @@ export interface CsvColumnOptions<T extends RowData> {
  *   stays one option.
  *
  * The accessor joins values with ", " for global search, sorting, and CSV
- * export — matching how these columns read today.
+ * export.
  *
  * @example
  * createCsvColumn<ProjectListDto>({

@@ -48,64 +48,53 @@ public sealed class Employee : BaseSoftDeletableEntity, IActivatable<EmployeeAct
         AccessEndDate = accessEndDate;
     }
 
-    /// <summary>Gets the key.</summary>
-    /// <value>The key.</value>
+    /// <summary>The employee's sequential number in Wayd, assigned by the database on first save.</summary>
     public int Key { get; private init; }
 
-    /// <summary>Gets the employee name.</summary>
-    /// <value>The employee name.</value>
+    /// <summary>The employee's name. Never null.</summary>
     public PersonName Name
     {
         get;
         private set => field = Guard.Against.Null(value, nameof(Name));
     } = null!;
 
-    /// <summary>Gets the employee number.</summary>
-    /// <value>The employee number.</value>
+    /// <summary>The number the organization identifies the employee by, trimmed and never blank.</summary>
     public string EmployeeNumber
     {
         get;
         private set => field = Guard.Against.NullOrWhiteSpace(value, nameof(EmployeeNumber)).Trim();
     } = null!;
 
-    /// <summary>Gets the hire date.</summary>
-    /// <value>The hire date.</value>
+    /// <summary>When the employee was hired, or null when the source does not say.</summary>
     public Instant? HireDate { get; private set; }
 
-    /// <summary>Gets the email.</summary>
-    /// <value>The email.</value>
+    /// <summary>The canonical work email address every lookup resolves against; also the primary row in <see cref="Emails"/>.</summary>
     public EmailAddress Email
     {
         get;
         private set => field = Guard.Against.Null(value, nameof(Email));
     } = null!;
 
-    /// <summary>Gets the job title.</summary>
-    /// <value>The job title.</value>
+    /// <summary>The employee's job title, or null when blank.</summary>
     public string? JobTitle { get; private set => field = value.NullIfWhiteSpacePlusTrim(); }
 
-    /// <summary>Gets the department.</summary>
-    /// <value>The department.</value>
+    /// <summary>The employee's department, or null when blank.</summary>
     public string? Department { get; private set => field = value.NullIfWhiteSpacePlusTrim(); }
 
-    /// <summary>Gets the office location.</summary>
-    /// <value>The office location.</value>
+    /// <summary>Where the employee works from, or null when blank.</summary>
     public string? OfficeLocation { get; private set => field = value.NullIfWhiteSpacePlusTrim(); }
 
-    /// <summary>Gets the manager identifier.</summary>
-    /// <value>The manager identifier.</value>
+    /// <summary>The id of the employee's manager, or null when they have none.</summary>
     public Guid? ManagerId
     {
         get;
         private set => field = value.HasValue ? Guard.Against.Default(value) : null;
     }
 
-    /// <summary>Gets the manager.</summary>
-    /// <value>The manager.</value>
+    /// <summary>The employee's manager, when loaded; null when they have none.</summary>
     public Employee? Manager { get; private set; }
 
-    /// <summary>Gets the direct reports.</summary>
-    /// <value>The employee's direct reports.</value>
+    /// <summary>The employees whose manager this employee is.</summary>
     public IReadOnlyCollection<Employee> DirectReports => _directReports.AsReadOnly();
 
     /// <summary>
@@ -117,15 +106,15 @@ public sealed class Employee : BaseSoftDeletableEntity, IActivatable<EmployeeAct
     public IReadOnlyCollection<EmployeeEmail> Emails => _emails.AsReadOnly();
 
     /// <summary>
-    /// Indicates whether the employee is active or not.
+    /// Whether the employee is active. A deactivated employee is typically one the people source no longer lists.
     /// </summary>
     public bool IsActive { get; private set; } = true;
 
     /// <summary>
     /// The working relationship this person has with the organization, taken verbatim from the
     /// upstream source (Workday Worker_Type_Reference descriptor, Entra <c>User.employeeType</c>,
-    /// etc.). Free-form because customers configure their own values — we display what the
-    /// source-of-truth says rather than coercing into a closed enum.
+    /// etc.). Free-form because customers configure their own values: show what the source says
+    /// rather than coercing it into a closed enum.
     /// </summary>
     public string? EmployeeType { get; private set => field = value.NullIfWhiteSpacePlusTrim(); }
 

@@ -1,7 +1,5 @@
-// timeline/core/packing.ts
-// HAND-ROLLED interval lane-packing (decision D-2): assign non-overlapping
-// items to the fewest horizontal lanes — the defining timeline behavior.
-// Pure function, the primary unit-test target (NFR-7).
+// Interval lane-packing: assign non-overlapping items to the fewest horizontal
+// lanes — the defining timeline behavior. Pure.
 
 import type { PackResult, TimelineItem } from './types'
 

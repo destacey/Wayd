@@ -49,9 +49,8 @@ export const followingSettings: WidgetSetting[] = [
 ]
 
 /**
- * The kinds of record to ask for, or undefined for every kind — so the default
- * asks the question it always has, and a kind added later shows without the
- * user picking it.
+ * The kinds of record to ask for, or undefined for every kind, so a kind added
+ * later shows without the user picking it.
  */
 export const followedOwnerTypes = (
   settings: WidgetSettingValues | undefined,

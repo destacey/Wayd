@@ -10,10 +10,8 @@ using Wayd.Common.Domain.Identity;
 namespace Wayd.Common.Application.Tests.Sut.Identity.OidcProviders;
 
 /// <summary>
-/// FluentValidation rule tests for <see cref="CreateOidcProviderCommandValidator"/>.
-/// The entity-level invariants (in <see cref="OidcProviderTests"/>) are the
-/// second line of defense; the validator is the first, surfacing clear 400s
-/// before the request ever reaches the handler.
+/// Rule tests for <see cref="CreateOidcProviderCommandValidator"/>, which rejects a bad request with a clear 400
+/// before the handler runs. The entity's own invariants (<see cref="OidcProviderTests"/>) back it up.
 /// </summary>
 public class CreateOidcProviderCommandValidatorTests
 {
@@ -27,8 +25,7 @@ public class CreateOidcProviderCommandValidatorTests
     {
         _dbContext = new FakeWaydDbContext();
         _roleService = new Mock<IRoleService>();
-        // Default: the configured default role exists. Tests that need a missing
-        // role override this per-case.
+        // The configured default role exists unless a test says otherwise.
         _roleService.Setup(s => s.GetById(ExistingRoleId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new RoleDto { Id = ExistingRoleId, Name = "Existing" });
         _sut = new CreateOidcProviderCommandValidator(_dbContext, _roleService.Object);
@@ -79,12 +76,8 @@ public class CreateOidcProviderCommandValidatorTests
     }
 
     // --- Name uniqueness ---
-    // Note: the unique-name rule is intentionally not unit-tested here. The
-    // shared FakeWaydDbContext mocks DbSet but doesn't model `.Add()` semantics,
-    // so seeding a "duplicate" row to make the rule fail isn't straightforward.
-    // The rule itself is a 1-line `AnyAsync`; integration coverage is provided
-    // by the unique-index on the underlying database column, which would reject
-    // a duplicate even if the validator silently passed.
+    // Not covered here. The rule is a single `AnyAsync`, and the unique index on the name column rejects a
+    // duplicate even if the validator lets one through.
 
     // --- Authority shape ---
 

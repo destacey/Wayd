@@ -70,7 +70,6 @@ const ChangeProjectStatusForm = ({
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
     onSubmit: async () => {
-      // Check start/end dates before activating
       if (
         statusAction === ProjectStatusAction.Activate &&
         (!project.start || !project.end)
@@ -118,7 +117,7 @@ const ChangeProjectStatusForm = ({
       }
       confirmLoading={isSaving}
       onCancel={handleCancel}
-      keyboard={false} // disable esc key to close modal
+      keyboard={false}
       destroyOnHidden
     >
       <Space vertical>

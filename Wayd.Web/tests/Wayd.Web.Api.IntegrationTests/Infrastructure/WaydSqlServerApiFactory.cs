@@ -111,8 +111,7 @@ public sealed class WaydSqlServerApiFactory : WebApplicationFactory<Program>, IA
         // Host settings, not ConfigureAppConfiguration: the start-up code reads the connection strings while the
         // host is still being built (Wolverine's durable outbox, Hangfire's storage), before a deferred
         // ConfigureAppConfiguration override applies. A host setting reaches Program as a command-line argument,
-        // which out-ranks the json files and user secrets, and it belongs to this host alone, so collections run
-        // in parallel, each against its own database.
+        // which out-ranks the json files and user secrets, and it belongs to this host alone.
         builder.UseSetting("DatabaseSettings:DBProvider", "mssql");
         builder.UseSetting("DatabaseSettings:ConnectionString", _connectionString);
         builder.UseSetting("HangfireSettings:Storage:ConnectionString", _connectionString);
@@ -156,9 +155,9 @@ public sealed class WaydSqlServerApiFactory : WebApplicationFactory<Program>, IA
     /// <remarks>
     /// No test needs a job to run, and a running server works on its own schedule: the default recurring jobs fire
     /// mid-test, in the factory's host and in every host a test derives from it, and stopping a host waits for whatever
-    /// job is in flight, which has outlasted the host's shutdown timeout and failed the collection's clean-up. Hangfire registers the server as a
-    /// factory, so it is found by the type the factory returns; a registration this misses fails the boot rather
-    /// than leaving the server running unnoticed.
+    /// job is in flight, which can outlast the host's shutdown timeout and fail the collection's clean-up. Hangfire
+    /// registers the server as a factory, so it is found by the type the factory returns; a registration this misses
+    /// fails the boot rather than leaving the server running unnoticed.
     /// </remarks>
     private static void RemoveHangfireServer(IServiceCollection services)
     {

@@ -2,6 +2,7 @@
 
 namespace Wayd.Web.Api.Models.StrategicManagement.StrategicThemes;
 
+/// <summary>Creates a strategic theme in the Proposed state.</summary>
 public sealed record CreateStrategicThemeRequest
 {
 

@@ -6,8 +6,10 @@ using Wayd.ProjectPortfolioManagement.Domain.Models;
 
 namespace Wayd.ProjectPortfolioManagement.Application.Projects.Dtos;
 
+/// <summary>A project as a row in the project list.</summary>
 public sealed record ProjectListDto
 {
+    /// <summary>The project's id.</summary>
     public Guid Id { get; set; }
 
     /// <summary>
@@ -116,10 +118,9 @@ public sealed record ProjectListDto
     public bool CanManageProject { get; set; }
 
     /// <summary>
-    /// Create a TypeAdapterConfig configured to map Project -> ProjectListDto using the provided
-    /// current time to filter health checks by expiration. Callers can pass this config to
-    /// ProjectToType to perform an EF-friendly projection that uses a captured constant time.
-    /// Pass <paramref name="employeeId"/> as null when no user is authenticated.
+    /// Creates a TypeAdapterConfig that maps Project to ProjectListDto for <c>ProjectToType</c>, filtering
+    /// health checks against <paramref name="now"/> as a captured constant and computing the
+    /// <see cref="CanManageProject"/> hint.
     /// </summary>
     /// <param name="now">The current time, used to filter expired health checks.</param>
     /// <param name="employeeId">The current user's linked employee, or null when unauthenticated.</param>

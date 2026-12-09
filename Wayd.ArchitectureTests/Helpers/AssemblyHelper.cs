@@ -1,8 +1,7 @@
 ﻿namespace Wayd.ArchitectureTests.Helpers;
 
 /// <summary>
-/// Provides helper methods for loading and accessing assemblies in architecture tests.
-/// This centralizes assembly loading logic to ensure consistency across all test classes.
+/// Loads the solution's assemblies, by layer, from the test output folder for the architecture rules.
 /// </summary>
 public static class AssemblyHelper
 {
@@ -112,11 +111,9 @@ public static class AssemblyHelper
     /// Gets all Infrastructure assemblies.
     /// </summary>
     /// <remarks>
-    /// The pattern is <c>Wayd.Infrastructure*</c>, not <c>Wayd.*.Infrastructure*</c>. The latter
+    /// The pattern is <c>Wayd.Infrastructure*</c>. Do not change it to <c>Wayd.*.Infrastructure*</c>: that
     /// requires a segment between <c>Wayd.</c> and <c>Infrastructure</c>, which neither
-    /// <c>Wayd.Infrastructure</c> nor <c>Wayd.Infrastructure.Migrators.MSSQL</c> has — so it matched
-    /// nothing, and every rule scanning these assemblies passed over an empty set for as long as it
-    /// stood. <see cref="Require"/> is what stops that recurring silently.
+    /// <c>Wayd.Infrastructure</c> nor <c>Wayd.Infrastructure.Migrators.MSSQL</c> has.
     /// </remarks>
     public static System.Reflection.Assembly[] GetInfrastructureAssemblies()
     {
@@ -207,17 +204,15 @@ public static class AssemblyHelper
     #region File System Helpers
 
     /// <summary>
-    /// Gets the solution root directory.
+    /// The solution root: the nearest folder above the test output that holds <c>Wayd.slnx</c>.
     /// </summary>
     public static string GetSolutionRoot()
     {
-        // Start from the test assembly location and walk up to find the solution root
         var assemblyLocation = GetAssemblyDirectory();
         var currentDir = assemblyLocation;
 
         while (currentDir != null)
         {
-            // Look for Wayd.slnx file
             if (File.Exists(Path.Combine(currentDir, "Wayd.slnx")))
             {
                 return currentDir;
@@ -250,8 +245,7 @@ public static class AssemblyHelper
     #region Handler Helper Methods
 
     /// <summary>
-    /// Gets the names of all handler types in the given assemblies.
-    /// Useful for checking handler dependencies.
+    /// The full names of every class in the given assemblies whose name ends with <c>Handler</c>.
     /// </summary>
     public static string[] GetHandlerTypeNames(System.Reflection.Assembly[] assemblies)
     {

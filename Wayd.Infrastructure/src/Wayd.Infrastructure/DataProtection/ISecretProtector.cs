@@ -4,7 +4,7 @@
 /// Encrypts and decrypts short string secrets (PATs, API keys) for at-rest storage.
 ///
 /// Encoded outputs are tagged with a version prefix so the protector can recognize
-/// already-encrypted values and (later) rotate algorithms or keys without ambiguity.
+/// already-encrypted values and could rotate algorithms or keys without ambiguity.
 /// </summary>
 public interface ISecretProtector
 {

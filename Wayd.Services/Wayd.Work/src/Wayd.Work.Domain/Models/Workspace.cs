@@ -33,7 +33,6 @@ public sealed class Workspace : BaseSoftDeletableEntity, IActivatable<WorkspaceA
     }
 
     /// <summary>A unique key to identify the workspace.</summary>
-    /// <value>The key.</value>
     public WorkspaceKey Key
     {
         get;

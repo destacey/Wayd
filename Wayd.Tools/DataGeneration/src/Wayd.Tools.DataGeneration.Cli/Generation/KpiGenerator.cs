@@ -29,7 +29,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Generation;
 /// without it.
 /// </para>
 /// <para>
-/// When PPM was generated, every active or completed portfolio, program and project carries
+/// When PPM was generated, every active portfolio and every active or completed program and project carries
 /// <see cref="KpisPerPpmRecord"/> KPIs too, measured monthly from the month after it was activated to the month it
 /// closed, or the last whole month; a record live too briefly carries none. They draw from a random stream of their
 /// own, so the teams' KPIs are the same with or without PPM, and they add the delivery and benefits categories.

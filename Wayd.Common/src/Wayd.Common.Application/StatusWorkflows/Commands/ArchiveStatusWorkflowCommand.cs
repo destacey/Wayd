@@ -37,8 +37,8 @@ public sealed class ArchiveStatusWorkflowCommandHandler(
         var isAssigned = await _dbContext.AssignedWorkflowIds()
             .AnyAsync(id => id == request.Id, cancellationToken);
 
-        // A scheme nothing is assigned yet still names the workflow, and assigning it later would move
-        // records onto an archived workflow.
+        // A scheme assigned nowhere still names the workflow, and assigning it later would move records
+        // onto an archived workflow.
         var schemeNames = await _dbContext.StatusWorkflowSchemes
             .Where(s => !s.IsImplicit && (s.DefaultWorkflowId == request.Id || s.Entries.Any(e => e.WorkflowId == request.Id)))
             .Select(s => s.Name)

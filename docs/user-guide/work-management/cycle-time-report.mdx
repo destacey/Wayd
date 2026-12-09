@@ -7,12 +7,7 @@ audience: [user, agent]
 
 # Cycle Time Report
 
-The **Cycle Time Report** analyzes how long it takes work items to complete. It helps teams and individuals understand delivery cadence, identify bottlenecks, compare estimates against actual delivery time, and forecast future work.
-
-The report is available from the **Reports** menu on:
-
-- **Team detail pages** — analyzes work items owned by the team
-- **Employee detail pages** — analyzes work items assigned to the employee
+The **Cycle Time Report** analyzes how long work items take to complete. It is available from the **Reports** menu on team and employee detail pages; see [Report Scope](#report-scope).
 
 ## What Is Cycle Time?
 
@@ -26,7 +21,6 @@ Only **Requirement-tier** work items, such as User Stories and Bugs, are include
 
 To contribute to the report, a work item must:
 
-- Be a Requirement-tier work item
 - Have a Done status category
 - Have both an Activated timestamp and a Done timestamp
 - Have a Done timestamp different from the Activated timestamp
@@ -58,10 +52,10 @@ The report has three controls.
 
 Filters work items completed within the selected date range. Both days are included in full.
 
-- Default: the last 90 days, ending today
-- Presets: the last 30, 60, 90, 120, or 180 days, each ending today
+- Default: **Last 90 Days** — today and the 90 days before it
+- Presets: **Last 30**, **60**, **90**, **120**, or **180 Days**, each counted back from today, with today included
 - The end date can't be before the start date or after today
-- Days are counted in the team's time zone, from its [operating model](../organizations/index.mdx#operating-model) in effect on the last day of the range. A team with no operating model, and the employee report, count in the [system time zone](../settings/index.mdx); an employee has no time zone of their own.
+- Days are counted in the team's time zone, from its [operating model](../organizations/index.mdx#operating-model) in effect on the last day of the range. A team with no operating model, and the employee report, count in the [system time zone](../settings/index.mdx#general); an employee has no time zone of their own.
 - A note under the grid names the time zone the report used
 
 ### Percentile
@@ -104,9 +98,9 @@ Use the chart to answer questions like:
 
 ## Work Items Grid
 
-Below the chart, a sortable and filterable grid shows the included work items with columns for Key, Title, Type, Status, Status Category, Story Points, Team, Sprint, Parent Key, Parent, Assigned To, Project, Tags, Activated, Done, and Cycle Time (Days), sorted by most recently done. Effort and Size are available from **Choose Columns**.
+Below the chart, a sortable and filterable grid shows the included work items with columns for Key, Title, Type, Status, Status Category, SPs (Story Points), Team, Sprint, Parent Key, Parent, Assigned To, Project, Tags, Activated, Done, and Cycle Time (Days), sorted by most recently done. Effort and Size are available from **Choose Columns**.
 
-Applying grid filters dynamically updates the chart. This lets you drill into cycle time by work type, sprint, assignee, team, or other dimensions.
+Grid filters also filter the chart, so you can drill into cycle time by work type, sprint, assignee, team, or other dimensions.
 
 ## Using Cycle Time
 

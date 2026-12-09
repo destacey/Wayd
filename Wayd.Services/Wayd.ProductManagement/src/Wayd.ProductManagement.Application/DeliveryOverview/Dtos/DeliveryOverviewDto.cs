@@ -12,17 +12,22 @@ namespace Wayd.ProductManagement.Application.DeliveryOverview.Dtos;
 /// </remarks>
 public sealed record DeliveryOverviewDto
 {
+    /// <summary>The product subtree the figures cover, and how many releasable nodes it holds.</summary>
     public DeliveryScopeDto Scope { get; init; } = default!;
+
+    /// <summary>How many versions were released in the window, and the weekly rate against the previous window.</summary>
     public ReleaseFrequencyDto Frequency { get; init; } = default!;
+
+    /// <summary>How long versions released in the window waited between being cut and being released.</summary>
     public CutToReleasedDto CutToReleased { get; init; } = default!;
 
     /// <summary>
     /// The catalog subtree in scope, in reading order, one row per node.
     /// </summary>
     /// <remarks>
-    /// Flattened depth-first rather than nested, so the view indents rather than grouping. Grouping
-    /// rows under their parent's name duplicated any node that is both releasable and a parent: it
-    /// appeared once as a row and again as a heading over its own children.
+    /// Flattened depth-first rather than nested, so the view indents rather than grouping. Grouping rows
+    /// under a parent's name would show a node that is both releasable and a parent twice: as a row and
+    /// as a heading over its own children.
     /// <para>
     /// Carries the groupings a releasable node sits under, so the hierarchy reads, and every
     /// releasable node in scope whether or not it shipped anything — a product that shipped nothing
@@ -55,8 +60,13 @@ public sealed record DeliveryScopeDto
 /// </remarks>
 public sealed record ReleaseFrequencyDto
 {
+    /// <summary>Versions in scope released during the window.</summary>
     public int Count { get; init; }
+
+    /// <summary>Calendar days the window spans, counting both the first and last day.</summary>
     public double WindowDays { get; init; }
+
+    /// <summary>Releases per week: <c>count</c> divided by <c>windowDays</c>, times seven. Zero when the window is empty.</summary>
     public double PerWeek { get; init; }
 
     /// <summary>
@@ -97,6 +107,7 @@ public sealed record CutToReleasedDto
 /// <summary>One node of the catalog subtree, with its releases day by day.</summary>
 public sealed record ProductActivityDto
 {
+    /// <summary>The catalog node (product or grouping) this row describes.</summary>
     public NavigationDto Product { get; init; } = default!;
 
     /// <summary>
@@ -125,7 +136,10 @@ public sealed record ProductActivityDto
 /// <summary>Releases on one day.</summary>
 public sealed record DailyReleaseCountDto
 {
+    /// <summary>The calendar day (YYYY-MM-DD), in the requested time zone, the versions were released on.</summary>
     public LocalDate Date { get; init; }
+
+    /// <summary>Versions of this node released on that day, including any since withdrawn. Always at least one.</summary>
     public int Released { get; init; }
 
     /// <summary>

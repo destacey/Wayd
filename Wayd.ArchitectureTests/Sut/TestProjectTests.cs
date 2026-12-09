@@ -4,29 +4,13 @@ using Wayd.ArchitectureTests.Helpers;
 namespace Wayd.ArchitectureTests.Sut;
 
 /// <summary>
-/// Tests to enforce test project naming and organization conventions.
-/// These tests ensure that test projects follow consistent patterns and properly
-/// mirror the structure of the source code they test.
+/// Enforces test project naming and references.
 ///
-/// Test Project Conventions Enforced:
-///
-/// Naming:
-/// - Test projects MUST end with ".Tests" or ".IntegrationTests"
-/// - Test project names should mirror source project names with ".Tests" suffix
-/// - Example: Wayd.Work.Domain -> Wayd.Work.Domain.Tests
-/// - Example: Wayd.Work.Application -> Wayd.Work.Application.Tests
-///
-/// Project References:
-/// - Test projects SHOULD reference their corresponding source project
-/// - Example: Wayd.Work.Domain.Tests should reference Wayd.Work.Domain
-///
-/// Namespace Conventions:
-/// - Test namespaces should mirror source namespaces with .Tests suffix
-/// - Example: Wayd.Work.Domain.Models -> Wayd.Work.Domain.Tests.Sut.Models
-///
-/// Location:
-/// - Test projects must be in a 'tests' folder (validated by FileStructureTests)
-/// - Test projects should be at the same level as their source projects
+/// - A test project ends with ".Tests" or ".IntegrationTests" and uses xUnit; the support projects in
+///   <see cref="ProjectConventions"/> are exempt
+/// - A test project is named for, and references, the source project it tests
+///   (Wayd.Work.Domain.Tests → Wayd.Work.Domain)
+/// - A service's test projects start with the service's name
 /// </summary>
 public class TestProjectTests
 {
@@ -71,7 +55,6 @@ public class TestProjectTests
             var testProjectName = Path.GetFileNameWithoutExtension(testProject);
             var expectedSourceProjectName = testProjectName.Replace(".Tests", "");
 
-            // Check if corresponding source project exists
             var serviceFolder = Path.GetDirectoryName(Path.GetDirectoryName(testProject))!;
             var srcFolder = Path.Combine(serviceFolder, "src");
 
@@ -104,7 +87,6 @@ public class TestProjectTests
             var testProjectName = Path.GetFileNameWithoutExtension(testProject);
             var expectedSourceProjectName = testProjectName.Replace(".Tests", "");
 
-            // Check if corresponding source project exists
             var serviceFolder = Path.GetDirectoryName(Path.GetDirectoryName(testProject))!;
             var srcFolder = Path.Combine(serviceFolder, "src");
 
@@ -141,10 +123,8 @@ public class TestProjectTests
             var testProjectName = Path.GetFileNameWithoutExtension(testProjectPath);
             var expectedSourceProjectName = testProjectName.Replace(".Tests", "");
 
-            // Read the test project file
             var projectContent = File.ReadAllText(testProjectPath);
 
-            // Check if it references the corresponding source project
             if (!projectContent.Contains($"{expectedSourceProjectName}.csproj"))
             {
                 missingReferences.Add($"{testProjectName} should reference {expectedSourceProjectName}");
@@ -170,10 +150,8 @@ public class TestProjectTests
             var testProjectName = Path.GetFileNameWithoutExtension(testProjectPath);
             var expectedSourceProjectName = testProjectName.Replace(".Tests", "");
 
-            // Read the test project file
             var projectContent = File.ReadAllText(testProjectPath);
 
-            // Check if it references the corresponding source project
             if (!projectContent.Contains($"{expectedSourceProjectName}.csproj"))
             {
                 missingReferences.Add($"{testProjectName} should reference {expectedSourceProjectName}");
@@ -201,10 +179,8 @@ public class TestProjectTests
                 .Replace(".IntegrationTests", "")
                 .Replace(".Tests", "");
 
-            // Read the test project file
             var projectContent = File.ReadAllText(testProjectPath);
 
-            // Check if it references the corresponding source project
             if (!projectContent.Contains($"{expectedSourceProjectName}.csproj"))
             {
                 missingReferences.Add($"{testProjectName} should reference {expectedSourceProjectName}");
@@ -260,7 +236,7 @@ public class TestProjectTests
 
         var violations = new List<string>();
 
-        // Act - Check each service has proper test organization
+        // Act
         var serviceFolders = Directory.GetDirectories(servicesRoot)
             .Where(d => Path.GetFileName(d).StartsWith("Wayd."));
 
@@ -271,7 +247,6 @@ public class TestProjectTests
 
             if (!Directory.Exists(testsFolder))
             {
-                // It's okay if there are no tests yet
                 continue;
             }
 
@@ -281,7 +256,6 @@ public class TestProjectTests
             {
                 var testProjectName = Path.GetFileNameWithoutExtension(testProject);
 
-                // Test project should start with the service name
                 if (!testProjectName.StartsWith(serviceName))
                 {
                     violations.Add($"{testProjectName} should start with {serviceName}");
@@ -314,7 +288,6 @@ public class TestProjectTests
                 continue;
             }
 
-            // Check for xUnit
             if (!projectContent.Contains("PackageReference") || !projectContent.Contains("xunit"))
             {
                 projectsMissingXUnit.Add(projectName);

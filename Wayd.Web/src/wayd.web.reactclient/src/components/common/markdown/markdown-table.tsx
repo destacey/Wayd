@@ -10,7 +10,6 @@ interface MarkdownTableProps
   > {}
 
 const MarkdownTable: React.FC<MarkdownTableProps> = (props) => {
-  // Check if the component has children
   const hasChildren = React.Children.count(props.children) > 0
 
   if (!hasChildren) {

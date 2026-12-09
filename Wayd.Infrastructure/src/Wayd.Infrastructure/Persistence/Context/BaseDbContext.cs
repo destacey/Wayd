@@ -48,7 +48,10 @@ public abstract class BaseDbContext : IdentityDbContext<ApplicationUser, Applica
     /// </summary>
     private readonly List<IEntity> _deletedEntities = [];
 
-    /// <summary>Set while a preflight's rolled-back transaction is open. See <see cref="BeginPreflight"/>.</summary>
+    /// <summary>
+    /// Set while a preflight's rolled-back transaction is open: events are recorded in the activity log but never
+    /// delivered.
+    /// </summary>
     private bool _holdEventsBack;
 
     /// <summary>
@@ -81,7 +84,7 @@ public abstract class BaseDbContext : IdentityDbContext<ApplicationUser, Applica
         if (outbox is MessageContext messageContext)
             messageContext.MultiFlushMode = MultiFlushMode.AllowMultiples;
 
-        // this is need so that the owned entities are soft deleted correctly
+        // Owned entities are soft deleted correctly only when cascades run at save time.
         ChangeTracker.CascadeDeleteTiming = CascadeTiming.OnSaveChanges;
         ChangeTracker.DeleteOrphansTiming = CascadeTiming.OnSaveChanges;
     }
@@ -94,10 +97,6 @@ public abstract class BaseDbContext : IdentityDbContext<ApplicationUser, Applica
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        //modelBuilder.Entity<Kpi>().UseTpcMappingStrategy();
-        //modelBuilder.Entity<KpiCheckpoint>().UseTpcMappingStrategy();
-        //modelBuilder.Entity<KpiMeasurement>().UseTpcMappingStrategy();
-
         // QueryFilters need to be applied before base.OnModelCreating
         modelBuilder.AppendGlobalQueryFilter<ISoftDelete>(s => !s.IsDeleted);
 
@@ -105,7 +104,6 @@ public abstract class BaseDbContext : IdentityDbContext<ApplicationUser, Applica
 
         modelBuilder.ApplyConfigurationsFromAssembly(GetType().Assembly);
 
-        // add shadow properties for entities that implement ISystemAuditable
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())
         {
             if (typeof(ISystemAuditable).IsAssignableFrom(entityType.ClrType))
@@ -117,7 +115,6 @@ public abstract class BaseDbContext : IdentityDbContext<ApplicationUser, Applica
             }
         }
 
-        // configure max length for user ID columns on soft-deletable entities
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())
         {
             if (typeof(ISoftDelete).IsAssignableFrom(entityType.ClrType))
@@ -129,19 +126,10 @@ public abstract class BaseDbContext : IdentityDbContext<ApplicationUser, Applica
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
-        // Off unless a deployment opts in (Development does). Leaving it on everywhere meant every failed
-        // command logged every parameter — for a bulk sync, thousands of names and email addresses, which
-        // both leaks personal data into the log and buries the exception that actually matters.
+        // Off unless a deployment opts in (Development does): on, every failed command logs every parameter —
+        // for a bulk sync, thousands of names and email addresses — leaking personal data and burying the exception.
         if (_dbSettings.EnableSensitiveDataLogging)
             optionsBuilder.EnableSensitiveDataLogging();
-
-        // If you want to see the sql queries that efcore executes:
-
-        // Uncomment the next line to see them in the output window of visual studio
-        // optionsBuilder.LogTo(m => Debug.WriteLine(m), LogLevel.Information);
-
-        // Or uncomment the next line if you want to see them in the console
-        // optionsBuilder.LogTo(Console.WriteLine, LogLevel.Information);
 
         // The ceiling is set on the provider rather than through Database.SetCommandTimeout, which cannot be
         // called here: touching an instance member inside OnConfiguring throws. An operation that
@@ -184,11 +172,10 @@ public abstract class BaseDbContext : IdentityDbContext<ApplicationUser, Applica
     /// outbox envelopes — as one transaction.
     /// </summary>
     /// <remarks>
-    /// The transaction is the point. Entities used to commit on their own, and anything that threw afterwards
-    /// — an audit trail, an envelope — left those rows in place with every event they raised silently
-    /// discarded: no activity entry, no outbox envelope, no dead letter, and a caller that still saw success.
-    /// A durable event is only as good as the transaction its envelope shares with the row it describes, which
-    /// is the guarantee <c>DurableEventRoutes</c> claims and this is what makes true.
+    /// The transaction is the point: without it, a failure after the entities commit (an audit trail, an
+    /// envelope) would keep the rows and silently discard every event they raised. A durable event is only as
+    /// good as the transaction its envelope shares with the row it describes, the guarantee
+    /// <c>DurableEventRoutes</c> relies on.
     /// <para>
     /// An already-open transaction is joined, never nested: a preflight, the tenant rebind and two seeders
     /// each own one, and <see cref="HandleAuditingAfterSaveChangesAsync"/> re-enters this method inside the
@@ -199,8 +186,8 @@ public abstract class BaseDbContext : IdentityDbContext<ApplicationUser, Applica
     /// Opening the transaction here rules out a retrying execution strategy: since EF Core 6 a save runs
     /// through the configured strategy, and a retrying one refuses a user transaction it did not start
     /// (<c>ExecutionStrategyExistingTransaction</c>). Turning on <c>EnableRetryOnFailure</c> would therefore
-    /// break every save in the application, not just the ones that retry. The seeders' use of
-    /// <c>CreateExecutionStrategy</c> reads as though retries were available; they are not.
+    /// break every save in the application, not just the ones that retry. A seeder's
+    /// <c>CreateExecutionStrategy</c> does not make retries available.
     /// </para>
     /// </remarks>
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = new CancellationToken())
@@ -267,11 +254,10 @@ public abstract class BaseDbContext : IdentityDbContext<ApplicationUser, Applica
     /// Opens a transaction spanning several saves, which commit together and dispatch their events once.
     /// </summary>
     /// <remarks>
-    /// The way to span saves. <c>Database.BeginTransactionAsync</c> is not: a save that joins a transaction it
+    /// The way to span saves; never <c>Database.BeginTransactionAsync</c>. A save that joins a transaction it
     /// did not open cannot know when the rows became durable, so it leaves its events queued, and a caller who
-    /// commits without dispatching strands them — the same silent loss this context's own transaction exists to
-    /// prevent. Committing through the scope cannot leave that step out, and <c>TransactionScopeTests</c> is
-    /// what keeps a raw <c>BeginTransactionAsync</c> from reappearing.
+    /// commits without dispatching strands them. Committing through the scope cannot leave that step out;
+    /// <c>TransactionScopeTests</c> fails on a raw <c>BeginTransactionAsync</c> outside the context.
     /// <para>
     /// A scope that is disposed without committing rolls back, so an early return or a throw discards the work
     /// rather than leaving the transaction open on the connection.
@@ -378,12 +364,9 @@ public abstract class BaseDbContext : IdentityDbContext<ApplicationUser, Applica
 
         await HandleAuditingAfterSaveChangesAsync(auditEntries, cancellationToken);
 
-        // Raise the deferred post-persistence domain events AFTER the entity has been saved. Several aggregates
-        // carry a database-generated sequential Key (ValueGeneratedOnAdd) that the events capture (e.g.
-        // TeamCreatedEvent), so the events must be built once EF has assigned it — running them before the save
-        // would capture a default (0) Key. Actions and events are cleared as they are drained, so if
-        // HandleAuditingAfterSaveChangesAsync above re-entered SaveChanges (temp-property audit trails), the
-        // events are raised there and this outer pass is a no-op — each is raised exactly once, post-save.
+        // Post-persistence events run after the save: several capture a database-generated Key (e.g.
+        // TeamCreatedEvent), which is still 0 before it. Actions and events are drained as they run, so when
+        // HandleAuditingAfterSaveChangesAsync re-entered SaveChanges, they ran there and this pass is a no-op.
         ExecutePostPersistenceActions();
 
         // Route the raised events (see DurableEventRoutes): durable events are enlisted in the Wolverine EF
@@ -401,13 +384,17 @@ public abstract class BaseDbContext : IdentityDbContext<ApplicationUser, Applica
             await base.SaveChangesAsync(cancellationToken);
         }
 
-        // Owed until the commit, which is not necessarily this call — see the field.
+        // Owed until the commit, which may belong to an outer call.
         _pendingOutboxFlush |= enrolledDurableEvents;
         _pendingInlineEvents.AddRange(inlineEvents);
 
         return result;
     }
 
+    /// <summary>
+    /// Opens a transaction that disposing always rolls back: saves inside it run and record their activity
+    /// entries, but nothing commits and no event is delivered.
+    /// </summary>
     public async Task<IAsyncDisposable> BeginPreflight(CancellationToken cancellationToken)
     {
         if (Database.CurrentTransaction is not null)
@@ -503,12 +490,9 @@ public abstract class BaseDbContext : IdentityDbContext<ApplicationUser, Applica
                 UserId = userId,
                 CorrelationId = correlationId,
 
-                // From the state, not from the properties. The loop below assigns the type as it walks them,
-                // but it skips keys, complex types and the audit columns first — so a join entity whose every
-                // property is part of its composite key never reached the assignment and was written as
-                // Type="None" despite being an insert. RoleAssignment is the case that surfaced it, at more
-                // rows than any real change in the table. A modification is the one state the properties
-                // genuinely decide, because an update that changed nothing is dropped further down.
+                // From the state, not the properties: the loop below skips keys, so a join entity whose every
+                // property is in its composite key would otherwise be written as Type="None". Only a modification
+                // is decided by the properties, because an update that changed nothing is dropped further down.
                 TrailType = entry.State switch
                 {
                     EntityState.Added => TrailType.Create,
@@ -517,7 +501,6 @@ public abstract class BaseDbContext : IdentityDbContext<ApplicationUser, Applica
                 }
             };
             trailEntries.Add(trailEntry);
-            // Track which complex properties we've already processed
             var processedComplexProperties = new HashSet<string>();
 
             foreach (var property in entry.Properties)
@@ -553,8 +536,7 @@ public abstract class BaseDbContext : IdentityDbContext<ApplicationUser, Applica
                 // own column is recorded as the column stores it, and an excluded one is not recorded at all.
                 switch (entry.State)
                 {
-                    // Added and Deleted no longer set the type here — it is settled from the state above,
-                    // so that an entity with nothing but key properties still records which one it was.
+                    // Added and Deleted take their type from the state, set above.
                     case EntityState.Added:
                         if (AuditTrailValues.TryGet(property, current: true, out var addedValue))
                             trailEntry.NewValues[propertyName] = addedValue;
@@ -673,26 +655,18 @@ public abstract class BaseDbContext : IdentityDbContext<ApplicationUser, Applica
                 trailEntry.TrailType = TrailType.SoftDelete;
             }
 
-            // An un-delete is the mirror image: IsDeleted going true -> false. No code path does this
-            // today (nothing assigns TrailType.Restore, and nothing sets IsDeleted = false), but
-            // classifying it here means a future restore feature is audited automatically instead of
-            // being silently dropped as an empty update by the filter below.
+            // An un-delete (IsDeleted true -> false) is a Restore. No code path sets IsDeleted = false yet;
+            // classified here, a restore is audited instead of being dropped as an empty update below.
             if (entry.State == EntityState.Modified && entry.Entity is ISoftDelete restoredEntity && !restoredEntity.IsDeleted
                     && trailEntry.OldValues.TryGetValue("IsDeleted", out var priorIsDeletedValue) && priorIsDeletedValue is not null && (bool)priorIsDeletedValue == true)
             {
                 trailEntry.TrailType = TrailType.Restore;
             }
 
-            // Drop the soft-delete bookkeeping now that the trail type has been decided. TrailType
-            // SoftDelete plus the row's own UserId and DateTime already say who deleted this and
-            // when, so IsDeleted/Deleted/DeletedBy in the payload only repeat it.
-            //
-            // This runs AFTER the classification above, which reads OldValues["IsDeleted"] to tell a
-            // soft delete from an ordinary update — filtering these inside the property loop would
-            // leave every soft delete misclassified as an Update.
-            //
-            // These are interface properties on ISoftDelete, not shadow properties, so the shadow
-            // check used for the audit columns does not apply and they are matched by name here.
+            // Drop the soft-delete bookkeeping, which TrailType and the row's own UserId and DateTime repeat.
+            // Keep this after the classification above, which reads OldValues["IsDeleted"]: filtered inside the
+            // property loop, every soft delete would be classified as an Update. Matched by name because these
+            // are ISoftDelete's own properties, not shadow properties.
             foreach (var name in _softDeletePropertyNames)
             {
                 trailEntry.OldValues.Remove(name);
@@ -701,20 +675,10 @@ public abstract class BaseDbContext : IdentityDbContext<ApplicationUser, Applica
             }
         }
 
-        // An update whose only delta was a system audit column carries no user-meaningful change:
-        // every property it would have reported is now filtered out, leaving nothing changed. The
-        // trail row's own UserId and DateTime already say the entity was touched, so writing an
-        // empty row would only repeat that.
-        //
-        // Matching on Modified state rather than TrailType is deliberate. TrailType is assigned
-        // inside the per-property loop, so an entry whose every changed property was filtered out
-        // never reaches that assignment and is still TrailType.None — a TrailType.Update test would
-        // miss exactly the rows this is meant to drop.
-        //
-        // Creates and hard deletes are never dropped: they are events in their own right regardless
-        // of which columns they name. Soft deletes are also kept — their payload is now empty, but
-        // TrailType.SoftDelete is itself the record of what happened, so they are excluded here by
-        // trail type rather than by having a surviving column.
+        // Drop an update whose only delta was a filtered-out column (a system audit column): it carries no
+        // user-meaningful change. Match on Modified state, not TrailType.Update: an entry whose every change was
+        // filtered out never had its type assigned and is still None. Creates and hard deletes are always kept,
+        // and so are soft deletes and restores, whose trail type is itself the record of what happened.
         trailEntries.RemoveAll(e =>
             e.Entry.State == EntityState.Modified
             && e.TrailType is not (TrailType.SoftDelete or TrailType.Restore)
@@ -722,11 +686,8 @@ public abstract class BaseDbContext : IdentityDbContext<ApplicationUser, Applica
             && e.NewValues.Count == 0
             && e.OldValues.Count == 0);
 
-        // Normalise the trail type for surviving modified entries. TrailType is assigned in the
-        // scalar property loop, but the complex-property and owned-entity blocks contribute changes
-        // without touching it — so an update whose only delta is an owned entity or complex property
-        // reaches here still TrailType.None and would be persisted as Type="None" despite being a
-        // genuine update. SoftDelete and Restore are already classified and keep their type.
+        // The complex-property and owned-entity blocks record changes without setting TrailType, so an update whose
+        // only delta is there is still None here; mark it an Update.
         foreach (var entry in trailEntries)
         {
             if (entry.Entry.State == EntityState.Modified
@@ -745,24 +706,15 @@ public abstract class BaseDbContext : IdentityDbContext<ApplicationUser, Applica
         return trailEntries.Where(e => e.HasTemporaryProperties).ToList();
     }
 
-    // The audit bookkeeping columns, which the trail row itself already records via UserId/DateTime.
-    // These are the shadow properties declared for every ISystemAuditable entity in OnModelCreating.
-    //
-    // The earlier generation of these was named Created/CreatedBy/LastModified/LastModifiedBy, before
-    // the System prefix was adopted. Those names are absent here deliberately: no entity declares
-    // them as shadow properties any more, so they cannot be written by this path, and the historical
-    // rows carrying them are removed by the audit cleanup migration. Listing them would be dead
-    // weight — and actively risky, since WorkItem declares real Created/CreatedBy/LastModified/
-    // LastModifiedBy fields of its own, synced from Azure DevOps.
-    //
-    // The IsShadowProperty() test below is what keeps that distinction safe if the names ever return.
+    // The shadow audit columns OnModelCreating declares for every ISystemAuditable entity, which the trail row
+    // already records via UserId/DateTime. Do not add Created/CreatedBy/LastModified/LastModifiedBy: WorkItem has
+    // real properties by those names, synced from Azure DevOps. The IsShadowProperty() check keeps them apart too.
     private static readonly HashSet<string> _systemAuditPropertyNames =
     [
         "SystemCreated", "SystemCreatedBy", "SystemLastModified", "SystemLastModifiedBy"
     ];
 
-    // ISoftDelete's bookkeeping. Removed from the payload after the trail type is decided — see the
-    // comment at the removal site for why the ordering matters.
+    // ISoftDelete's bookkeeping, removed from the payload only after the trail type is decided.
     private static readonly string[] _softDeletePropertyNames =
     [
         nameof(ISoftDelete.IsDeleted), nameof(ISoftDelete.Deleted), nameof(ISoftDelete.DeletedBy)
@@ -828,11 +780,10 @@ public abstract class BaseDbContext : IdentityDbContext<ApplicationUser, Applica
     /// Moves the status transitions appended by <c>ApplyStatus</c> into the change tracker.
     /// </summary>
     /// <remarks>
-    /// The history deliberately is not a navigation: one <c>StatusTransitions</c> table serves every owner
-    /// type, so a per-aggregate foreign key would put four constraints on the same <c>RecordId</c> column
-    /// and no row could satisfy them all. Without this step nothing writes the rows at all — the aggregate
-    /// appends to its own list and EF never sees it. Domain tests read that same list, so they pass either
-    /// way; the round-trip tests in <c>StatusHistoryPersistenceTests</c> are what actually cover this.
+    /// Do not map the history as a navigation: one <c>StatusTransitions</c> table serves every owner type, so a
+    /// per-aggregate foreign key would put several constraints on the same <c>RecordId</c> column and no row
+    /// could satisfy them all. Without this step nothing writes the rows — EF never sees the aggregate's list.
+    /// Domain tests read that list and pass either way; <c>StatusHistoryPersistenceTests</c> covers this.
     /// <para>
     /// Runs before the save so the transitions commit in the same transaction as the status column they
     /// describe, and drains the aggregate so a second save cannot insert them twice.
@@ -890,10 +841,9 @@ public abstract class BaseDbContext : IdentityDbContext<ApplicationUser, Applica
     {
         // Each entity's events are drained in the order they were raised and numbered in that order below, so
         // one aggregate's history reads back the way it happened. Between entities there is no such order:
-        // ChangeTracker.Entries is in EF's own tracking order, and the drain cannot see when in the handler
-        // each aggregate was touched. A record's Activity section can span aggregates (an event naming it as a
-        // related aggregate), so two entries from one save that tie on Timestamp show there in tracking order,
-        // not the order they were raised. Fixing that needs the order captured where events are raised.
+        // ChangeTracker.Entries is in EF's own tracking order. A record's Activity section can span aggregates,
+        // so two entries from one save that tie on Timestamp show there in tracking order, not raise order;
+        // fixing that needs the order captured where events are raised.
         var entitiesWithEvents = TrackedAndDeletedEntities()
             .Where(e => e.DomainEvents.Count > 0)
             .ToArray();

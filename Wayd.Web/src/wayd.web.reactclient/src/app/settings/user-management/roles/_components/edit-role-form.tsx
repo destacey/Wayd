@@ -26,8 +26,7 @@ const EditRoleForm = ({
 }: EditRoleFormProps) => {
   const messageApi = useMessage()
 
-  // The hook's permission check handles the basic permission claim.
-  // We also need to check that the role is editable (not the Admin system role).
+  // The hook checks the permission claim; the seeded Admin role is never editable on top of it.
   const editableRole = role && role.name !== 'Admin'
 
   const [upsertRole] = useUpsertRoleMutation()
@@ -49,7 +48,6 @@ const EditRoleForm = ({
       permission: 'Permissions.Roles.Manage',
     })
 
-  // Additional editableRole check — if the role is not editable, cancel
   useEffect(() => {
     if (!role) return
     if (!editableRole) {

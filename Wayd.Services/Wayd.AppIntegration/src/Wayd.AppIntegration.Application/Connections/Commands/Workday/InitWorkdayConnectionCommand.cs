@@ -39,7 +39,8 @@ public sealed class InitWorkdayConnectionCommandHandler(
             UsePreferredName: connection.Configuration.UsePreferredName,
             NormalizeNameCasing: connection.Configuration.NormalizeNameCasing,
             DepartmentOrganizationTypeId: connection.Configuration.DepartmentOrganizationTypeId,
-            // Init probe doesn't apply exclusions — see CreateWorkdayConnectionCommand for rationale.
+            // No exclusions: the probe shows admins everything the ISU can read, including workers
+            // they are about to filter out at sync time.
             OrgExclusions: null);
 
         var result = await _initializer.Initialize(context, cancellationToken);

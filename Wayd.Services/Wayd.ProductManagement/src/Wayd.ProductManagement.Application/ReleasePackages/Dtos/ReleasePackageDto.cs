@@ -10,7 +10,7 @@ using Wayd.ProductManagement.Domain;
 namespace Wayd.ProductManagement.Application.ReleasePackages.Dtos;
 
 /// <summary>
-/// A coordinated shipment of several component releases.
+/// A coordinated shipment of several component versions.
 /// </summary>
 /// <remarks>
 /// The manifest records every component version that shipped, changed and carried forward alike, so a
@@ -18,19 +18,28 @@ namespace Wayd.ProductManagement.Application.ReleasePackages.Dtos;
 /// </remarks>
 public sealed record ReleasePackageDto
 {
+    /// <summary>The release package's id.</summary>
     public Guid Id { get; init; }
+
+    /// <summary>The package's auto-generated numeric key, an alternate to <c>id</c>.</summary>
     public int Key { get; init; }
 
     /// <summary>The package's own version, distinct from any component's. Free text, never parsed.</summary>
     public string Version { get; init; } = default!;
 
+    /// <summary>An optional human name for the package. Null when none is given.</summary>
     public string? Name { get; init; }
+
+    /// <summary>The calendar date (YYYY-MM-DD) the package is expected to ship. Null when not planned.</summary>
     public LocalDate? TargetDate { get; init; }
+
+    /// <summary>When the package shipped, as an instant. Null until it has shipped.</summary>
     public Instant? ReleasedAt { get; init; }
 
     /// <summary>The package's current status: the organization's name for it, its category and its well-known alias.</summary>
     public StatusNavigationDto Status { get; init; } = default!;
 
+    /// <summary>The package's manifest: every component version it contains, changed and carried forward alike.</summary>
     public IReadOnlyCollection<ReleasePackageComponentDto> Components { get; init; } = [];
 
     /// <summary>
@@ -70,6 +79,7 @@ public sealed record ReleasePackageDto
     }
 }
 
+/// <summary>One line of a release package's manifest: a component product and the version of it the package carries.</summary>
 public sealed record ReleasePackageComponentDto
 {
     /// <summary>The component this entry is for.</summary>

@@ -2,8 +2,10 @@
 
 namespace Wayd.StrategicManagement.Domain.Enums;
 
-// max length of 32 characters
-
+/// <summary>
+/// The lifecycle state of a vision. Stored by member name in a 32-character column, so keep every name within 32
+/// characters.
+/// </summary>
 public enum VisionState
 {
     [Display(Name = "Proposed", Description = "The vision is under consideration but not yet active.", Order = 1)]

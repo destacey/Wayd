@@ -2,6 +2,7 @@
 
 namespace Wayd.Web.Api.Models.Ppm.ProjectLifecycles;
 
+/// <summary>Creates a project lifecycle, a reusable template of ordered stages, in the Proposed state; it must be activated before projects can use it.</summary>
 public sealed record CreateProjectLifecycleRequest
 {
     /// <summary>
@@ -19,6 +20,7 @@ public sealed record CreateProjectLifecycleRequest
     /// </summary>
     public List<StageInput>? Stages { get; set; }
 
+    /// <summary>A stage to create with the lifecycle; stages are created in the order listed.</summary>
     public sealed record StageInput
     {
         /// <summary>

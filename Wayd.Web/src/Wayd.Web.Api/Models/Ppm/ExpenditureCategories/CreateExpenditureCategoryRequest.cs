@@ -2,6 +2,7 @@
 
 namespace Wayd.Web.Api.Models.Ppm.ExpenditureCategories;
 
+/// <summary>Creates an expenditure category in the Proposed state; it must be activated before a project can use it.</summary>
 public sealed record CreateExpenditureCategoryRequest
 {
     /// <summary>

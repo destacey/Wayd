@@ -2,6 +2,7 @@
 
 namespace Wayd.Web.Api.Models.Admin.ScoringModels;
 
+/// <summary>Sets the evaluation order of a proposed scoring model's outputs; <c>orderedOutputIds</c> must list every output of the model exactly once, and each formula may reference only outputs before it.</summary>
 public sealed record ReorderScoringModelOutputsRequest
 {
     /// <summary>

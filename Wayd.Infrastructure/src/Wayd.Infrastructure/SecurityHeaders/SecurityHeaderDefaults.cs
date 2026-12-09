@@ -2,8 +2,8 @@ namespace Wayd.Infrastructure.SecurityHeaders;
 
 /// <summary>
 /// Fixed security-header values. These are invariants rather than deployment settings: each has one
-/// correct value, so making them configurable only creates a way to get them wrong — which is how
-/// every header in this middleware came to be silently absent.
+/// correct value, so making them configurable only creates a way to get them wrong, such as a misspelled
+/// key that silently drops the header.
 /// </summary>
 internal static class SecurityHeaderDefaults
 {

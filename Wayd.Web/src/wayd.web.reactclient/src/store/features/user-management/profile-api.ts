@@ -17,9 +17,6 @@ import {
 import { QueryTags } from '../query-tags'
 import { fromApi, unlessRefused } from '../from-api'
 
-// Note: permissions are no longer fetched via a separate endpoint — they're
-// embedded as claims in the Wayd JWT and decoded by AuthProvider. The old
-// getUserPermissions query was removed as part of PR 3.2.
 export const profileApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getProfile: builder.query<UserDetailsDto, void>({

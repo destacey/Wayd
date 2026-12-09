@@ -3,8 +3,13 @@ using Wayd.Planning.Domain.Models.PlanningPoker;
 
 namespace Wayd.Web.Api.Models.Planning.PokerSessions;
 
+/// <summary>
+/// A new round for a poker session: one item to estimate. The round opens in Voting, after the session's other
+/// rounds.
+/// </summary>
 public class AddPokerRoundRequest
 {
+    /// <summary>Optional name for the item being estimated, such as a story's title or key; at most 512 characters.</summary>
     public string? Label { get; set; }
 
     /// <summary>

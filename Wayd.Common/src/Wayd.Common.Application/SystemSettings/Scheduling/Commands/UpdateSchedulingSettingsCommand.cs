@@ -5,7 +5,7 @@ using Wayd.Common.Domain.Settings;
 namespace Wayd.Common.Application.SystemSettings.Scheduling.Commands;
 
 /// <summary>
-/// Saves the scheduling settings. <paramref name="DefaultWorkingDays"/> and <paramref name="WorkingDayHours"/>
+/// Saves the scheduling settings. <c>defaultWorkingDays</c> and <c>workingDayHours</c>
 /// left null keep the saved values.
 /// </summary>
 public sealed record UpdateSchedulingSettingsCommand(int DefaultCommitmentGraceDays, IReadOnlyList<IsoDayOfWeek>? DefaultWorkingDays, Guid? DefaultHolidayCalendarId, decimal? WorkingDayHours = null) : ICommand;

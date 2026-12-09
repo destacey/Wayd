@@ -7,7 +7,10 @@ namespace Wayd.Web.Api.Models.Planning.StoryMaps;
 /// <summary>A new story map, with who owns it, who can edit it and who can see it.</summary>
 public class CreateStoryMapRequest
 {
+    /// <summary>The story map's name; required, at most 128 characters.</summary>
     public string Name { get; set; } = default!;
+
+    /// <summary>Optional description of what the map covers, at most 2048 characters.</summary>
     public string? Description { get; set; }
 
     /// <summary>

@@ -5,18 +5,16 @@ using Moq;
 namespace Wayd.Tests.Shared.Infrastructure;
 
 /// <summary>
-/// Provides helper methods for creating mock DbSets for testing.
-/// These mocks support async LINQ queries through TestAsyncQueryProvider.
+/// Builds mock <see cref="DbSet{TEntity}"/>s over in-memory lists, running async LINQ through
+/// <see cref="TestAsyncQueryProvider{TEntity}"/>.
 /// </summary>
 public static class MockDbSetFactory
 {
     /// <summary>
-    /// Creates a mock DbSet from a list of data that supports async LINQ queries.
-    /// This is useful for unit testing handlers that query EF Core DbSets.
+    /// Creates a mock set over <paramref name="data"/>. Queries read the list as it is when they run, and
+    /// <c>Add</c>, <c>AddAsync</c>, <c>AddRange</c>, <c>Remove</c> and <c>RemoveRange</c> change it; nothing else
+    /// of EF's behaviour (tracking, <c>Include</c>, keys) is modelled.
     /// </summary>
-    /// <typeparam name="T">The entity type</typeparam>
-    /// <param name="data">The in-memory data to query</param>
-    /// <returns>A mocked DbSet that supports async queries</returns>
     public static DbSet<T> CreateMockDbSet<T>(List<T> data) where T : class
     {
         var mockSet = new Mock<DbSet<T>>();

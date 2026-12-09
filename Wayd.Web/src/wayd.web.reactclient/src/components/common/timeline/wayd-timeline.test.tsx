@@ -11,9 +11,9 @@ beforeAll(() => {
   } as unknown as typeof ResizeObserver
 })
 
-// The loading branch returns before the chart body mounts, so the heavy
-// dependencies (Splitter layout, ResizeObserver, html2canvas) are not reached
-// until the timeline has either data or an in-frame empty state.
+// The loading branch returns before the chart body mounts, so the Splitter
+// layout and ResizeObserver are not reached until the timeline has either data
+// or an in-frame empty state.
 
 const DAY = 86_400_000
 const windowStart = 0

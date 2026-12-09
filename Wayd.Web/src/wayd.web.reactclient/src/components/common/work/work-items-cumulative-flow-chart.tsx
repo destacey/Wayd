@@ -28,7 +28,6 @@ const WorkItemsCumulativeFlowChart = (
   const { token } = theme.useToken()
   const { ref, renderKey } = useChartRemountOnResize()
 
-  // Derive chart data from work items
   const data = (() => {
     if (!props.workItems) return []
 
@@ -59,13 +58,12 @@ const WorkItemsCumulativeFlowChart = (
     // No `title`: `ChartCard` heads the chart, and G2 would draw a second one.
     theme: antDesignChartsTheme,
     // Without this the chart keeps G2's fixed default width and overflows its
-    // card. Pairs with `useChartRemountOnResize` — see that hook for why
-    // `autoFit` alone is not enough.
+    // card. Pairs with `useChartRemountOnResize`: `autoFit` re-fits only on a
+    // window resize, not when the card's container changes width.
     autoFit: true,
     data: data,
     xField: 'date',
     yField: 'value',
-    //seriesField: 'category', // not sure when to use seriesField vs colorField
     colorField: 'category',
     // Shared with the progress pie, so a category means the same color on both.
     scale: { color: getWorkStatusCategoryColorScale(token) },
@@ -73,36 +71,6 @@ const WorkItemsCumulativeFlowChart = (
       color: { layout: { justifyContent: 'center' }, itemMarker: 'square' },
     },
     stack: true,
-    // style: {
-    //   fill: (data) => {
-    //     if (data[0].category === 'Done') {
-    //       return '#49aa19' // 52c41a
-    //     }
-    //     if (data[0].category === 'Active') {
-    //       return '#1668dc' // 1677ff
-    //     }
-    //     if (data[0].category === 'Proposed') {
-    //       return '#f5f5f5'
-    //     }
-    //     return '#FFC107'
-    //   },
-    // },
-    //stackField: 'category',
-    // stack: {
-    //   field: 'order',
-    //   reverse: false,
-    //   // orderBy: (a, b) => {
-    //   //   const order = ['Done', 'Active', 'Proposed']
-    //   //   return order.indexOf(a) - order.indexOf(b)
-    //   // },
-    // },
-    //shapeField: 'smooth',
-    // stack: {
-    //   orderBy: 'total',
-    //   reverse: true,
-    // },
-
-    // update the tooltip to show the date with this format 'MMM D, YYYY'
   } as AreaConfig
 
   // The ref must stay on one wrapper across every state, or the observer

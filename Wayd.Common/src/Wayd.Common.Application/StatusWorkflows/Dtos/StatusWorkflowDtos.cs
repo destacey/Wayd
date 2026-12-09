@@ -6,14 +6,29 @@ namespace Wayd.Common.Application.StatusWorkflows.Dtos;
 /// <summary>A workflow as it appears in the list.</summary>
 public sealed record StatusWorkflowListDto
 {
+    /// <summary>The workflow's id.</summary>
     public required Guid Id { get; init; }
+
+    /// <summary>The workflow's numeric key, unique across workflows.</summary>
     public required int Key { get; init; }
+
+    /// <summary>The workflow's name.</summary>
     public required string Name { get; init; }
+
+    /// <summary>What the workflow is for; null when none is given.</summary>
     public string? Description { get; init; }
     /// <summary>The kind of record this workflow governs.</summary>
     public required WorkflowOwnerNavigationDto Owner { get; init; }
 
+    /// <summary>
+    /// The workflow's lifecycle state: Draft, still being built and not assignable; Published, available to assign; or
+    /// Archived, withdrawn from use.
+    /// </summary>
     public required string State { get; init; }
+
+    /// <summary>
+    /// Whether the workflow is a platform-provided default. System workflows are read-only; clone one to change it.
+    /// </summary>
     public required bool IsSystem { get; init; }
 
     /// <summary>Whether administrators author this workflow, or a sync keeps it from its source.</summary>
@@ -29,8 +44,13 @@ public sealed record StatusWorkflowListDto
 /// <summary>One status within a workflow.</summary>
 public sealed record WorkflowStatusDto
 {
+    /// <summary>The status's id.</summary>
     public required Guid Id { get; init; }
+
+    /// <summary>The status's name.</summary>
     public required string Name { get; init; }
+
+    /// <summary>What the status means; null when none is given.</summary>
     public string? Description { get; init; }
     /// <summary>
     /// The rollup this status belongs to: the category's id, and its name as the workflow's owner type
@@ -44,6 +64,7 @@ public sealed record WorkflowStatusDto
     /// <summary>The alias in the module's vocabulary, or null when it carries none.</summary>
     public string? AliasName { get; init; }
 
+    /// <summary>Position of the status within the workflow, for display.</summary>
     public required int Order { get; init; }
 
     /// <summary>The source's identifier for this status when its workflow is managed; null when owned.</summary>
@@ -107,12 +128,30 @@ public sealed record WorkflowMoveDto
 /// <summary>A workflow with its statuses and what may currently be done to it.</summary>
 public sealed record StatusWorkflowDetailsDto
 {
+    /// <summary>The workflow's id.</summary>
     public required Guid Id { get; init; }
+
+    /// <summary>The workflow's numeric key, unique across workflows.</summary>
     public required int Key { get; init; }
+
+    /// <summary>The workflow's name.</summary>
     public required string Name { get; init; }
+
+    /// <summary>What the workflow is for; null when none is given.</summary>
     public string? Description { get; init; }
+
+    /// <summary>The kind of record this workflow governs.</summary>
     public required WorkflowOwnerNavigationDto Owner { get; init; }
+
+    /// <summary>
+    /// The workflow's lifecycle state: Draft, still being built and not assignable; Published, available to assign; or
+    /// Archived, withdrawn from use.
+    /// </summary>
     public required string State { get; init; }
+
+    /// <summary>
+    /// Whether the workflow is a platform-provided default. System workflows are read-only; clone one to change it.
+    /// </summary>
     public required bool IsSystem { get; init; }
 
     /// <summary>
@@ -124,19 +163,20 @@ public sealed record StatusWorkflowDetailsDto
     /// <summary>The source's identifier for this workflow when it is managed; null when owned.</summary>
     public string? ExternalKey { get; init; }
 
+    /// <summary>Whether any scope currently uses this workflow. Archiving is refused while it does.</summary>
     public required bool IsAssigned { get; init; }
 
-    /// <summary>Every status in display order, retired ones last and flagged.</summary>
+    /// <summary>Every status in display order, retired ones included and flagged.</summary>
     public required IReadOnlyCollection<WorkflowStatusDto> Statuses { get; init; }
 
     /// <summary>
-    /// Whether records may move between any two statuses, or only along <see cref="Transitions"/>.
+    /// Whether records may move between any two statuses, or only along <c>transitions</c>.
     /// </summary>
     public required TransitionMode TransitionMode { get; init; }
 
     /// <summary>
     /// The moves this workflow allows, ordered by their from and then their to status's position.
-    /// Enforced only when <see cref="TransitionMode"/> is restricted.
+    /// Enforced only when <c>transitionMode</c> is restricted.
     /// </summary>
     public required IReadOnlyCollection<WorkflowTransitionDto> Transitions { get; init; }
 
@@ -190,7 +230,7 @@ public sealed record StatusWorkflowDetailsDto
     public required IReadOnlyCollection<string> MisfiledAliases { get; init; }
 
     /// <summary>
-    /// Whether the statuses may be restructured — Draft, and not platform-seeded.
+    /// Whether the statuses may be restructured: on a draft owned workflow that is not a system one.
     /// </summary>
     /// <remarks>
     /// The read side mirrors the domain rule so the UI can disable rather than let a user discover the
@@ -199,8 +239,8 @@ public sealed record StatusWorkflowDetailsDto
     public required bool CanEdit { get; init; }
 
     /// <summary>
-    /// Whether a status's category and alias may be changed: on a draft owned workflow only. A managed
-    /// workflow's categories come from its source.
+    /// Whether a status's category and alias may be changed: on a draft owned workflow that is not a system
+    /// one. A managed workflow's categories come from its source.
     /// </summary>
     public required bool CanReclassify { get; init; }
 
@@ -222,7 +262,15 @@ public sealed record StatusWorkflowDetailsDto
     /// </summary>
     public required IReadOnlyCollection<string> Warnings { get; init; }
 
+    /// <summary>
+    /// Whether the workflow can be published now: an editable draft with every required alias and category present, no
+    /// misfiled alias and no transition issue.
+    /// </summary>
     public required bool CanPublish { get; init; }
+
+    /// <summary>
+    /// Whether the workflow can be archived now: a published, owned, non-system workflow that no scope uses.
+    /// </summary>
     public required bool CanArchive { get; init; }
 }
 
@@ -235,14 +283,20 @@ public sealed record StatusWorkflowDetailsDto
 /// </remarks>
 public sealed record WorkflowOwnerNavigationDto
 {
+    /// <summary>The owner type's registered key, such as product.product.</summary>
     public required string Key { get; init; }
+
+    /// <summary>The owner type's display name.</summary>
     public required string Name { get; init; }
 }
 
 /// <summary>An owner type and the vocabulary its workflows are built from.</summary>
 public sealed record WorkflowOwnerTypeDto
 {
+    /// <summary>The owner type's registered key, such as product.product.</summary>
     public required string Key { get; init; }
+
+    /// <summary>The owner type's display name.</summary>
     public required string DisplayName { get; init; }
 
     /// <summary>Every alias this owner type recognises.</summary>
@@ -283,8 +337,13 @@ public sealed record StatusCategoryLabelDto
 /// <summary>A well-known meaning a status of one owner type can carry.</summary>
 public sealed record WorkflowAliasDto
 {
+    /// <summary>The alias's numeric value, as statuses carry it in <c>alias</c>.</summary>
     public required int Value { get; init; }
+
+    /// <summary>The alias's name, such as Released.</summary>
     public required string Name { get; init; }
+
+    /// <summary>Whether a workflow must have a status carrying this alias before it can be published.</summary>
     public required bool IsRequired { get; init; }
 
     /// <summary>The only category a status carrying this alias may belong to.</summary>
@@ -294,12 +353,15 @@ public sealed record WorkflowAliasDto
 /// <summary>Which workflow a scope's records currently use.</summary>
 public sealed record WorkflowAssignmentDto
 {
+    /// <summary>The assignment's id.</summary>
     public required Guid Id { get; init; }
+
+    /// <summary>The kind of record the assignment applies to.</summary>
     public required WorkflowOwnerNavigationDto Owner { get; init; }
 
-    /// <summary>Null for the organization-wide default, which is the only scope in use today.</summary>
+    /// <summary>The scope this assignment covers; null for the organization-wide default.</summary>
     public Guid? ScopeId { get; init; }
 
-    /// <summary>The workflow this scope's records use.</summary>
+    /// <summary>The workflow this scope's records follow by default: its scheme's default workflow.</summary>
     public required NavigationDto Workflow { get; init; }
 }

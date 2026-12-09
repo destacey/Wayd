@@ -37,7 +37,7 @@ public sealed record IntakeRequestSubstanceDto
 
     /// <summary>
     /// The card a planning poker round settled on in place of an estimate, such as <c>?</c> for an ask that needs
-    /// clarifying or <c>∞</c> for one that needs splitting. Set only while <see cref="Estimate"/> is null; any
+    /// clarifying or <c>∞</c> for one that needs splitting. Set only while <c>estimate</c> is null; any
     /// later change to the estimate clears it.
     /// </summary>
     public string? EstimateCard { get; init; }

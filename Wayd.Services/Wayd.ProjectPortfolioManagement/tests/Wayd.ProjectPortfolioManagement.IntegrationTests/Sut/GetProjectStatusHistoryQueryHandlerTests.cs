@@ -17,9 +17,8 @@ namespace Wayd.ProjectPortfolioManagement.IntegrationTests.Sut;
 /// <para>
 /// These need the container. The handler materialises entities and maps them in memory, so the acting
 /// employee only appears if the query loads that navigation explicitly. Against the in-memory
-/// <c>FakeWaydDbContext</c>, <c>.Include</c> is a no-op and the faker sets the navigation by hand, so the
-/// unit test passes whether or not the query loads it — which is exactly how a query that returned no
-/// employee at all reached production.
+/// <c>FakeProjectPortfolioManagementDbContext</c>, <c>.Include</c> is a no-op and the faker sets the
+/// navigation by hand, so the unit test passes whether or not the query loads it.
 /// </para>
 /// </summary>
 [Collection(SqlServerTestCollection.Name)]
@@ -134,7 +133,7 @@ public sealed class GetProjectStatusHistoryQueryHandlerTests
 
         // Assert
         // Creation and activation share one timestamp here, exactly as an import writes them, so the order
-        // can only come from following the chain.
+        // can only come from the stored sequence.
         result.Select(h => h.ToStatus.Name).Should().Equal(
             nameof(ProjectStatus.Active),
             nameof(ProjectStatus.Proposed));

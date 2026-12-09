@@ -5,7 +5,7 @@
 ///
 /// EF Core's <c>IEntityTypeConfiguration</c> classes are instantiated by reflection
 /// during <c>OnModelCreating</c> and have no access to the DI container. This static
-/// accessor is set once during app startup (in <c>AddDataProtection</c>) before any
+/// accessor is set once during app startup (in <c>AddDataProtectionForSecrets</c>) before any
 /// EF query runs.
 /// </summary>
 public static class SecretProtectorAccessor

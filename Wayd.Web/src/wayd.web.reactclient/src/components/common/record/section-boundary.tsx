@@ -37,8 +37,7 @@ class SectionBoundary extends Component<
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    // The one place every section render error passes through — the natural
-    // hook for telemetry once it is wired up.
+    // The one place every section render error passes through.
     console.error(
       `Error rendering section "${this.props.sectionLabel ?? 'unknown'}"`,
       error,

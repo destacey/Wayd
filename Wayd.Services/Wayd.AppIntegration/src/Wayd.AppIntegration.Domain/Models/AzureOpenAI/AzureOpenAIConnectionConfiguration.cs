@@ -22,7 +22,7 @@ public sealed class AzureOpenAIConnectionConfiguration
     }
 
     /// <summary>
-    /// Gets or sets the API key for Azure OpenAI resource via ApiKeyCredential().
+    /// The Azure OpenAI resource's API key, sent as an ApiKeyCredential; encrypted at rest.
     /// </summary>
     [Encrypted]
     public required string ApiKey { get; set; }

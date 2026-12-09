@@ -297,7 +297,7 @@ export const projectTasksApi = apiSlice.injectEndpoints({
         fromApi(async () => {
           const planData = await projectsGetProjectPlanTree(projectIdOrKey)
 
-          // Convert task nodes to TreeSelect format, excluding milestones and a specific task
+          // Leaves out stages, milestones and excludeTaskId, with their subtrees.
           const convertTasksToTreeSelect = (
             nodes: any[],
           ): Array<{
@@ -322,7 +322,7 @@ export const projectTasksApi = apiSlice.injectEndpoints({
               }))
           }
 
-          // Build tree with stages as top-level selectable parents
+          // Stages are the top-level selectable parents.
           const data = planData.map((node: any) => {
             if (node.nodeType === 'Stage') {
               return {
@@ -334,7 +334,7 @@ export const projectTasksApi = apiSlice.injectEndpoints({
                     : undefined,
               }
             }
-            // Non-stage root nodes (shouldn't happen with lifecycle, but handle gracefully)
+            // A root task outside any stage is kept as a parent of its own.
             return {
               value: node.id,
               title: `${node.key} - ${node.name}`,

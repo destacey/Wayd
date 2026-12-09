@@ -7,12 +7,19 @@ namespace Wayd.ProductManagement.Application.ProductTypes.Dtos;
 /// </summary>
 public sealed record ProductTypeDto
 {
+    /// <summary>The product type's id.</summary>
     public Guid Id { get; init; }
+
+    /// <summary>The type's auto-generated numeric key, an alternate to <c>id</c>.</summary>
     public int Key { get; init; }
+
+    /// <summary>What the organization calls this type, such as "Service" or "Product Line".</summary>
     public string Name { get; init; } = default!;
+
+    /// <summary>Optional explanation shown to administrators choosing a type. Null when none is recorded.</summary>
     public string? Description { get; init; }
 
-    /// <summary>Whether releases can be cut against nodes of this type.</summary>
+    /// <summary>Whether versions can be cut against nodes of this type.</summary>
     public bool IsReleasable { get; init; }
 
     /// <summary>Display position when presenting the catalog. Presentation only.</summary>

@@ -110,7 +110,7 @@ const CreateRoadmapTimeboxForm = ({
       okText="Create"
       confirmLoading={isSaving}
       onCancel={handleCancel}
-      keyboard={false} // disable esc key to close modal
+      keyboard={false}
       destroyOnHidden
     >
       <Form
@@ -125,7 +125,7 @@ const CreateRoadmapTimeboxForm = ({
           hidden={(activities?.length ?? 0) < 1}
         >
           <TreeSelect
-            //showSearch // TODO: not working
+            // TODO: showSearch does not work on this TreeSelect
             treeLine={true}
             placeholder="Please select parent activity"
             allowClear
@@ -186,13 +186,6 @@ const CreateRoadmapTimeboxForm = ({
             style={{ marginBottom: 16 }}
           />
         )}
-        {/* Hide for now */}
-        {/* <Item name="color" label="Color">
-          <WaydColorPicker
-            color={form.getFieldValue('color')}
-            onChange={onColorChange}
-          />
-        </Item> */}
       </Form>
     </Modal>
   )

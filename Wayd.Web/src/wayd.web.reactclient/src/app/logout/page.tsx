@@ -27,10 +27,8 @@ function LoadingSpinner() {
 }
 
 export default function LogoutPage() {
-  // AuthGate renders this page when the path is /logout and no Wayd JWT is
-  // in storage — meaning logout has already completed (clearAuth ran in
-  // auth-context's logout action, and any OIDC signoutRedirect navigated here
-  // as the post-logout destination). Just redirect to /login.
+  // AuthGate renders this page only while signed out, so there is no session
+  // left to end.
   useEffect(() => {
     replaceWithFullReload('/login')
   }, [])

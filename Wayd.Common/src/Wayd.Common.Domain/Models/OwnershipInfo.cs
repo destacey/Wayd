@@ -27,7 +27,7 @@ public sealed class OwnershipInfo : ValueObject
             case Ownership.Managed:
                 Connector = Guard.Against.Null(connector, nameof(connector), "The connector is required when the ownership is managed.");
                 ExternalId = Guard.Against.NullOrWhiteSpace(externalId, nameof(externalId), "The external identifier is required when the ownership is managed.");
-                SystemId = systemId; // Some records are unique across every instance of a system, so a system id is not always known. Ex: Azure DevOps processes.
+                SystemId = systemId; // Optional: some records, such as Azure DevOps processes, are unique across every instance of a system.
                 break;
 
             case Ownership.Owned when connector is not null:

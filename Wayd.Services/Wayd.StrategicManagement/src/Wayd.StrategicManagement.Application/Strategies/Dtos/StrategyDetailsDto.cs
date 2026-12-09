@@ -3,6 +3,7 @@ using Wayd.StrategicManagement.Domain.Models;
 
 namespace Wayd.StrategicManagement.Application.Strategies.Dtos;
 
+/// <summary>A strategy in full, with its description. Returned when one strategy is fetched.</summary>
 public sealed record StrategyDetailsDto : IMapFrom<Strategy>
 {
     /// <summary>

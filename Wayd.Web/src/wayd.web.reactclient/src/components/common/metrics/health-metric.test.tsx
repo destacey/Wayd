@@ -1,7 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import HealthMetric from './health-metric'
 
-// Mock useTheme
 vi.mock('../../contexts/theme', () => ({
   default: () => ({
     token: {

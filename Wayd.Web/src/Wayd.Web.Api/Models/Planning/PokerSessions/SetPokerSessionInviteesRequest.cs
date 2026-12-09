@@ -2,6 +2,9 @@ using Wayd.Planning.Application.PokerSessions.Commands;
 
 namespace Wayd.Web.Api.Models.Planning.PokerSessions;
 
+/// <summary>
+/// The complete lists of employees and teams invited to a poker session; both replace the current lists.
+/// </summary>
 public sealed class SetPokerSessionInviteesRequest
 {
     /// <summary>

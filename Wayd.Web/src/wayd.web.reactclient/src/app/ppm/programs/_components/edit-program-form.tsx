@@ -94,7 +94,6 @@ const EditProgramForm = ({
       permission: 'Permissions.Programs.Update',
     })
 
-  // Initialize form values when data is loaded
   useEffect(() => {
     if (!programData) return
 
@@ -122,7 +121,7 @@ const EditProgramForm = ({
       okText="Save"
       confirmLoading={isSaving}
       onCancel={handleCancel}
-      keyboard={false} // disable esc key to close modal
+      keyboard={false}
       destroyOnHidden
     >
       <Form form={form} size="small" layout="vertical" name="edit-program-form">

@@ -1,8 +1,8 @@
 namespace Wayd.Tools.DataGeneration.Cli.Generation;
 
 // The generated Request Desk model, keyed by the generator's own handles — desk names, tag names, employee
-// numbers — for the same reason as the other models: ids exist only once the API has created something, so
-// the seed areas substitute them as they go.
+// numbers — because ids exist only once the API has created something, so the seed areas substitute them
+// as they go.
 
 /// <summary>
 /// The generated desks, tag categories and requests, and what the requests became. Outcomes point at PPM's

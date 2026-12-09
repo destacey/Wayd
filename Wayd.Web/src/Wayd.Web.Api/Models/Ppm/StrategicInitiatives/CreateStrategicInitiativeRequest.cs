@@ -2,6 +2,7 @@
 
 namespace Wayd.Web.Api.Models.Ppm.StrategicInitiatives;
 
+/// <summary>Creates a strategic initiative in the Proposed status in an active or on-hold portfolio.</summary>
 public sealed record CreateStrategicInitiativeRequest
 {
     /// <summary>

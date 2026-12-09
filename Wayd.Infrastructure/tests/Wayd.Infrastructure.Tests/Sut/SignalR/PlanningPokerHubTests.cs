@@ -96,10 +96,8 @@ public class PlanningPokerHubTests
 
     /// <summary>
     /// Verifies that JoinSession sent the participant list to the caller with the expected
-    /// display name. SignalR's SendAsync is an extension method over SendCoreAsync, so the
-    /// participant array arrives as args[1] (args[0] is the participants payload, args[1] would
-    /// be cancellation — actually it's: SendCoreAsync(method, object?[] args, CT). The single
-    /// "ParticipantList" arg is the participants array itself.
+    /// display name. SendAsync is an extension over <c>SendCoreAsync(method, object?[] args, ct)</c>,
+    /// so the participants array arrives as the single element of <c>args</c>.
     /// </summary>
     private static void AssertParticipantBroadcastWithName(Mock<ISingleClientProxy> callerProxy, string expectedName)
     {
@@ -392,7 +390,7 @@ public class PlanningPokerHubTests
     public async Task JoinSession_WithNoNameOrEmailClaim_DoesNotBroadcast()
     {
         // userId present but every display-name source is empty → bail before participant
-        // tracking. The hub treats this as an unauthenticated-ish edge case.
+        // tracking, as for an unauthenticated connection.
         var user = Principal((ClaimTypes.NameIdentifier, TestUserId));
         var (hub, callerProxy, _) = BuildHub(user);
 

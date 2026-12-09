@@ -3,10 +3,19 @@ namespace Wayd.Work.Application.WorkTeams.WorkDistribution;
 /// <summary>What completed work is grouped by.</summary>
 public enum WorkDistributionDimension
 {
+    /// <summary>By the portfolio of the project each item counts toward.</summary>
     Portfolio = 0,
+
+    /// <summary>By the program of the project each item counts toward; a project with no program falls in No program.</summary>
     Program = 1,
+
+    /// <summary>By the project each item counts toward.</summary>
     Project = 2,
+
+    /// <summary>By the strategic themes of the project each item counts toward; a project with no theme falls in No theme.</summary>
     StrategicTheme = 3,
+
+    /// <summary>By each item's work type.</summary>
     WorkType = 4,
 }
 
@@ -30,6 +39,7 @@ public enum WorkDistributionMeasure
 /// <summary>What an estimate-based measure does with a work item that has no estimate in its team's unit.</summary>
 public enum UnestimatedHandling
 {
+    /// <summary>The item adds nothing to the measure.</summary>
     Exclude = 0,
 
     /// <summary>The average estimate per estimated item of the same team, sizing method and work type in the window.</summary>
@@ -46,8 +56,10 @@ public enum ThemeCounting
     CountFully = 1,
 }
 
+/// <summary>What a work distribution group stands for.</summary>
 public enum WorkDistributionGroupKind
 {
+    /// <summary>A portfolio, program, project, strategic theme or work type.</summary>
     Record = 0,
 
     /// <summary>Neither the work item nor its parents link to a project.</summary>

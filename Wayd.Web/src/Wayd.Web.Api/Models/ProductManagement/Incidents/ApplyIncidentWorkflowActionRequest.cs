@@ -9,7 +9,7 @@ public sealed class ApplyIncidentWorkflowActionRequest
     /// <summary>The action to apply.</summary>
     public required IncidentWorkflowAction Action { get; init; }
 
-    /// <summary>Why the incident was canceled, when <see cref="Action"/> is Cancel.</summary>
+    /// <summary>Why the incident was canceled, when <c>action</c> is <c>Cancel</c>.</summary>
     public string? Reason { get; init; }
 
     /// <summary>

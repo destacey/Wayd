@@ -57,9 +57,8 @@ public class BackgroundJobsController(ILogger<BackgroundJobsController> logger, 
                 _jobService.Enqueue(() => jobManager.RunPeopleSync(SyncType.Full, SyncTriggerSource.Manual, null, cancellationToken));
                 break;
             case BackgroundJobType.PeopleDiffSync:
-                // Connectors that don't support incremental fall back to Full inside the runner
-                // (PeopleSyncRunner.SourceSupportsIncremental gates the watermark lookup), so this
-                // is safe to expose even when the only active connection is Entra (Full-only).
+                // A source without incremental support (IEmployeeSource.SupportsIncremental) runs Full
+                // inside PeopleSyncRunner, so this is safe even when the only active connection is Entra.
                 _jobService.Enqueue(() => jobManager.RunPeopleSync(SyncType.Differential, SyncTriggerSource.Manual, null, cancellationToken));
                 break;
             case BackgroundJobType.WorkFullSync:

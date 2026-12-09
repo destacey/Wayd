@@ -10,7 +10,7 @@ namespace Wayd.Common.Application.Persistence;
 /// <remarks>
 /// Separate from <see cref="IWaydDbContext"/> for the same reason as <see cref="IStatusWorkflowDbContext"/>:
 /// the modules that make their records followable read it alongside their own context, and their test
-/// fakes should not owe the whole global interface for one set.
+/// fakes should not owe the whole global interface.
 /// </remarks>
 public interface INotificationsDbContext
 {

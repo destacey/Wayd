@@ -6,7 +6,10 @@ namespace Wayd.ProductManagement.Application.DeliveryOverview.Dtos;
 /// <summary>What kind of record an event happened to.</summary>
 public enum DeliveryRecordKind
 {
+    /// <summary>A product version.</summary>
     Version = 1,
+
+    /// <summary>A release package bundling versions of several products.</summary>
     ReleasePackage = 2,
 }
 
@@ -19,7 +22,10 @@ public enum DeliveryRecordKind
 /// </remarks>
 public sealed record RecentDeliveryEventDto
 {
+    /// <summary>The id of the version or release package, depending on <c>kind</c>.</summary>
     public Guid RecordId { get; init; }
+
+    /// <summary>The key of the version or release package, depending on <c>kind</c>.</summary>
     public int RecordKey { get; init; }
 
     /// <summary>Which record this happened to, so a caller knows where the link goes.</summary>

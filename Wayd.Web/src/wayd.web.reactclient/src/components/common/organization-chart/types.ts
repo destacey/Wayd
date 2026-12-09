@@ -3,7 +3,7 @@ import { GlobalToken } from 'antd'
 type ID = string
 type State = string
 
-// Define base style that matches G6/antd-graphs expectations
+// A free-form style object, as @ant-design/graphs (G6) accepts it.
 export interface BaseStyle {
   [key: string]: any
 }

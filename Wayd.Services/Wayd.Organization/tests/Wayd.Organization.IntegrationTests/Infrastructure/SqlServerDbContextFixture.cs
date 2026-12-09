@@ -55,11 +55,9 @@ public sealed class SqlServerDbContextFixture : IAsyncLifetime
                 sql.MigrationsAssembly("Wayd.Infrastructure.Migrators.MSSQL");
                 sql.UseNodaTime();
 
-                // No EnableRetryOnFailure. BaseDbContext.SaveChangesAsync opens the transaction that commits
-                // the entities with their audit trail, activity log and outbox envelopes, and a retrying
-                // strategy refuses a transaction it did not start — so switching it on fails every save here
-                // while production, which has no retries either, works. The engine has already answered an
-                // sa login before a suite connects, which is what the retries were covering for.
+                // Do not add EnableRetryOnFailure. BaseDbContext.SaveChangesAsync opens its own transaction for
+                // the entities, audit trail, activity log and outbox envelopes, and a retrying strategy refuses a
+                // transaction it did not start, so every save here would fail. Production has no retries either.
             })
             .Options;
 
@@ -90,9 +88,8 @@ public sealed class SqlServerDbContextFixture : IAsyncLifetime
         var events = new Mock<IEventPublisher>();
         events.Setup(e => e.PublishAsync(It.IsAny<IEvent>())).Returns(Task.CompletedTask);
 
-        // Team* events are durable, so BaseDbContext enrolls this outbox and publishes/flushes through it when
-        // a team is saved. These tests don't exercise real message persistence; Moq returns completed tasks for
-        // the async members by default, and FlushOutgoingMessagesAsync is stubbed explicitly to be safe.
+        // Team* events are durable, so BaseDbContext enrolls this outbox and flushes through it when a team is
+        // saved. These tests do not exercise message persistence, so the outbox only has to complete.
         var outbox = new Mock<IDbContextOutbox>();
         outbox.Setup(o => o.FlushOutgoingMessagesAsync()).Returns(Task.CompletedTask);
 

@@ -2,10 +2,12 @@
 
 namespace Wayd.Web.Api.Models.Ppm.Projects;
 
+/// <summary>Moves a project into a program of its portfolio, or out of its program.</summary>
 public sealed record ChangeProjectProgramRequest
 {
     /// <summary>
-    /// The new ProgramId to assign to the Project. If null the Program will be removed.
+    /// The program to move the project into, which must be in the project's portfolio, or null to take it out of
+    /// its program.
     /// </summary>
     public Guid? ProgramId { get; set; }
 

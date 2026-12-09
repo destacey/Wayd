@@ -2,6 +2,7 @@
 
 namespace Wayd.Web.Api.Models.Admin.ScoringModels;
 
+/// <summary>Adds a rating scale to a proposed scoring model, or renames an existing scale.</summary>
 public sealed record ScoringScaleRequest
 {
     /// <summary>

@@ -18,61 +18,42 @@ public class IdOrKey : OneOfBase<Guid, int>
         : int.TryParse(value, out var key) ? key
         : throw new NotFoundException($"No record has the id or key '{value}'.");
 
-    /// <summary>
-    /// Gets the value as a Guid if it is a Guid; otherwise, null.
-    /// </summary>
+    /// <summary>The record's Guid id, or null when this names it by key.</summary>
     public Guid? AsId => Value switch
     {
         Guid id => id,
         _ => null
     };
 
-    /// <summary>
-    /// Gets a value indicating whether the value is a Guid.
-    /// </summary>
+    /// <summary>Whether this names the record by its Guid id.</summary>
     public bool IsId => Value is Guid;
 
-    /// <summary>
-    /// Gets the value as an int if it is an int; otherwise, null.
-    /// </summary>
+    /// <summary>The record's integer key, or null when this names it by id.</summary>
     public int? AsKey => Value switch
     {
         int key => key,
         _ => null
     };
 
-    /// <summary>
-    /// Gets a value indicating whether the value is an int.
-    /// </summary>
+    /// <summary>Whether this names the record by its integer key.</summary>
     public bool IsKey => Value is int;
 
-    /// <summary>
-    /// Implicitly converts a Guid to an <see cref="IdOrKey"/>.
-    /// </summary>
-    /// <param name="value">The Guid value to convert.</param>
+    /// <summary>Names a record by its Guid id.</summary>
     public static implicit operator IdOrKey(Guid value) => new(value);
 
-    /// <summary>
-    /// Implicitly converts an int to an <see cref="IdOrKey"/>.
-    /// </summary>
-    /// <param name="value">The int value to convert.</param>
+    /// <summary>Names a record by its integer key.</summary>
     public static implicit operator IdOrKey(int value) => new(value);
 
-    /// <summary>
-    /// Implicitly converts a string to an <see cref="IdOrKey"/>.
-    /// </summary>
-    /// <param name="value">The string value to convert.</param>
+    /// <summary>Reads a route or query value as a Guid id or an integer key.</summary>
+    /// <exception cref="NotFoundException">The value is neither, so it can name no record.</exception>
     public static implicit operator IdOrKey(string value) => new(value);
 }
 
 public static class IdOrKeyExtensions
 {
     /// <summary>
-    /// Creates an expression based on the values from the IdOrKey for objects that implement HasIdAndKey.
+    /// A predicate matching the <see cref="IHasIdAndKey"/> record this names, by id or by key, translatable to SQL.
     /// </summary>
-    /// <typeparam name="T"></typeparam>
-    /// <param name="idOrKey"></param>
-    /// <returns></returns>
     public static Expression<Func<T, bool>> CreateFilter<T>(this IdOrKey idOrKey) where T : IHasIdAndKey
     {
         return idOrKey.Match<Expression<Func<T, bool>>>(
@@ -82,13 +63,9 @@ public static class IdOrKeyExtensions
     }
 
     /// <summary>
-    /// Creates a delegate based on the values from the IdOrKey for objects that implement HasIdAndKey.
-    /// 
-    /// In-Memory Execution: When used with Entity Framework Core, delegates result in in-memory filtering, which means the entire dataset must be loaded into memory before filtering. This can be inefficient for large datasets.
+    /// A delegate matching the <see cref="IHasIdAndKey"/> record this names, by id or by key, for objects already in
+    /// memory. Do not use it on an EF query: a delegate cannot be translated, so every row is loaded to be filtered.
     /// </summary>
-    /// <typeparam name="T"></typeparam>
-    /// <param name="idOrKey"></param>
-    /// <returns></returns>
     public static Func<T, bool> CreateFilterDelegate<T>(this IdOrKey idOrKey) where T : IHasIdAndKey
     {
         return idOrKey.Match<Func<T, bool>>(
@@ -98,13 +75,9 @@ public static class IdOrKeyExtensions
     }
 
     /// <summary>
-    /// Creates an expression based on the values from the IdOrKey and selectors.
+    /// A predicate matching the record this names, comparing the id through <paramref name="idSelector"/> or the key
+    /// through <paramref name="keySelector"/>, for types that do not implement <see cref="IHasIdAndKey"/>.
     /// </summary>
-    /// <typeparam name="T"></typeparam>
-    /// <param name="idOrKey"></param>
-    /// <param name="idSelector"></param>
-    /// <param name="keySelector"></param>
-    /// <returns></returns>
     public static Expression<Func<T, bool>> CreateFilter<T>(this IdOrKey idOrKey, Expression<Func<T, Guid>> idSelector, Expression<Func<T, int>> keySelector)
     {
         var parameter = Expression.Parameter(typeof(T), "f");

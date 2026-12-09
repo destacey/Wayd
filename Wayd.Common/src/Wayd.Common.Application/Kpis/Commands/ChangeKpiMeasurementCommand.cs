@@ -9,7 +9,7 @@ namespace Wayd.Common.Application.Kpis.Commands;
 /// <param name="SubjectId">The record's id.</param>
 /// <param name="KpiId">The KPI's id.</param>
 /// <param name="MeasurementId">The measurement's id.</param>
-/// <param name="Measurement">The value and the period it describes.</param>
+/// <param name="Measurement">The value and when it was taken: a period, an as-of day or a moment.</param>
 public sealed record ChangeKpiMeasurementCommand(
     string SubjectType,
     Guid SubjectId,

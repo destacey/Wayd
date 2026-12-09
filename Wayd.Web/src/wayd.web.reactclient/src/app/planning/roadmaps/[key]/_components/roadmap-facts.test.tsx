@@ -27,8 +27,7 @@ describe('RoadmapFacts', () => {
   })
 
   it('lists the owners, which the tooltip previously hid', () => {
-    // Arrange — the legacy page carried these names only inside a title
-    // attribute, so they were unreachable without hovering and unlinkable.
+    // Arrange — the names must be readable without hovering, and linked.
     render(
       <RoadmapFacts
         roadmap={{

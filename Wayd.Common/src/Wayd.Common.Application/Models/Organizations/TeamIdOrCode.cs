@@ -37,11 +37,8 @@ public sealed class TeamIdOrCode : OneOfBase<Guid, TeamCode>
 public static class TeamIdOrCodeExtensions
 {
     /// <summary>
-    /// Creates an expression based on the values from the TeamIdOrCode for objects that implement IHasTeamIdAndCode.
+    /// A predicate matching the <see cref="IHasTeamIdAndCode"/> team this names, by id or by code, translatable to SQL.
     /// </summary>
-    /// <typeparam name="T"></typeparam>
-    /// <param name="idOrCode"></param>
-    /// <returns></returns>
     public static Expression<Func<T, bool>> CreateFilter<T>(this TeamIdOrCode idOrCode)
         where T : IHasTeamIdAndCode
     {

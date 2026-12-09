@@ -24,13 +24,12 @@ export interface PresenceParticipant {
 }
 
 /**
- * Establishes a SignalR connection to the Planning Poker hub and
- * automatically invalidates RTK Query cache tags when events arrive.
- * Also tracks participant presence via hub events.
+ * Establishes a SignalR connection to the Planning Poker hub, invalidates the
+ * session's RTK Query cache when a game event arrives, and tracks participant
+ * presence.
  *
- * Falls back gracefully if the hub is not available (e.g., during local dev
- * without SignalR configured). The detail page also uses 5s polling as a
- * secondary fallback.
+ * Falls back gracefully if the hub is not available (e.g., local dev without
+ * SignalR configured); the page then shows no live updates.
  */
 export function usePokerSessionConnection(
   sessionId: string | undefined,
@@ -76,14 +75,12 @@ export function usePokerSessionConnection(
       try {
         const connection = new HubConnectionBuilder()
           .withUrl(`${API_BASE_URL}/hubs/planning-poker`, {
-            // SignalR authenticates via the Wayd JWT, same as REST. The hub's
-            // [Authorize] resolves the LocalJwt scheme off ?access_token=
-            // (see Local/ConfigureServices.cs OnMessageReceived).
-            //
-            // SignalR calls this factory on every connect and reconnect, so we
-            // must refresh-before-read to survive token expiry across long-
-            // running sessions. getFreshAuthToken shares the single-flight
-            // refresh with API requests — no duplicate refresh calls.
+            // SignalR authenticates via the Wayd JWT, same as REST: the hub's
+            // [Authorize] reads it off ?access_token= (OnMessageReceived in
+            // Auth/Local/ConfigureServices.cs). The factory runs on every
+            // connect and reconnect, so refresh-before-read to survive token
+            // expiry; getFreshAuthToken shares the single-flight refresh with
+            // API requests.
             accessTokenFactory: async () => (await getFreshAuthToken()) ?? '',
             // In prod the negotiate redirects the browser to Azure SignalR
             // Service, which does not support credentialed CORS — with the
@@ -97,7 +94,7 @@ export function usePokerSessionConnection(
           .build()
         built = connection
 
-        // Game events trigger cache invalidation so the UI refreshes
+        // Game events refetch the session.
         const events = [
           'VoteSubmitted',
           'VoteWithdrawn',
@@ -208,7 +205,7 @@ export function usePokerSessionConnection(
       } catch (error) {
         // A refused JoinSession leaves a started, auto-reconnecting connection.
         await built?.stop().catch(() => {})
-        // SignalR is optional — polling is the fallback
+        // SignalR is optional — the page still works without live updates.
         console.warn(
           'Planning Poker SignalR connection failed, falling back to polling:',
           error,

@@ -54,9 +54,6 @@ public static class KpiUtils
     /// Determines the trend of a Key Performance Indicator (KPI) by comparing the current value to the previous value,
     /// taking into account the specified target direction for improvement.
     /// </summary>
-    /// <remarks>If previousValue is null, the method returns KpiTrend.NoData to indicate that a trend cannot
-    /// be established. Use this method to evaluate KPI performance in scenarios where the direction of improvement may
-    /// vary depending on the metric.</remarks>
     /// <param name="previousValue">The previous KPI value to compare against. If null, indicates that no prior data is available and a trend cannot
     /// be determined.</param>
     /// <param name="currentValue">The current KPI value used to assess the trend relative to the previous value.</param>
@@ -85,7 +82,9 @@ public static class KpiUtils
     /// <param name="actualValue">The current actual value of the KPI.</param>
     /// <param name="targetValue">The target value that defines success for the KPI.</param>
     /// <param name="targetDirection">The desired direction of improvement for the KPI.</param>
-    /// <returns>The progress towards the KPI target as a percentage, or null if the starting value is not provided.</returns>
+    /// <returns>The progress as a fraction of the distance from baseline to target (1 means the target is reached; not
+    /// clamped, so it can be negative or exceed 1); 0 when there is no actual value; null when there is no starting
+    /// value or the starting value equals the target.</returns>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when the specified targetDirection is not a valid value of the KpiTargetDirection enumeration.</exception>
     public static double? CalculateProgress(double? startingValue, double? actualValue, double targetValue, KpiTargetDirection targetDirection)
     {

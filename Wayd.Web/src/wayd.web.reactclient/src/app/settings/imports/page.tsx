@@ -41,10 +41,8 @@ const POLLING_INTERVAL_MS = 5000
 const ImportsPage = () => {
   useDocumentTitle('Imports')
 
-  // Whether to keep polling is decided by the query's own result, which cannot be expressed in the
-  // same call. Held as state and adjusted during render — React's pattern for deriving state from a
-  // changed value, and why this is not an effect: setting state from one renders a second time, which
-  // is what the lint rule against it is for.
+  // Whether to keep polling depends on the query's own result, so it is held as state and adjusted
+  // during render; setting it from an effect would render a second time.
   const [isPolling, setIsPolling] = useState(false)
   const [openImportForm, setOpenImportForm] = useState(false)
 

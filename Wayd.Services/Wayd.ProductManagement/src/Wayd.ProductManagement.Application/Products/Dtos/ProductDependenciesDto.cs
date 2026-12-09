@@ -34,6 +34,7 @@ public sealed record ProductDependenciesDto
 /// </remarks>
 public sealed record ProductDependencyDto
 {
+    /// <summary>The dependency link's id.</summary>
     public Guid Id { get; init; }
 
     /// <summary>The product that has the dependency.</summary>
@@ -42,6 +43,7 @@ public sealed record ProductDependencyDto
     /// <summary>The product depended on.</summary>
     public NavigationDto DependsOnProduct { get; init; } = default!;
 
+    /// <summary>Whether the product stops working without the one it depends on (Hard) or only degrades (Soft).</summary>
     public DependencyStrength Strength { get; init; }
 
     /// <summary>
@@ -54,6 +56,7 @@ public sealed record ProductDependencyDto
     /// </remarks>
     public IReadOnlyCollection<InteractionStyle>? InteractionStyles { get; init; }
 
+    /// <summary>What the dependency is for, such as "validates SSO tokens". Null when none is recorded.</summary>
     public string? Description { get; init; }
 
     /// <summary>The day the dependency began.</summary>

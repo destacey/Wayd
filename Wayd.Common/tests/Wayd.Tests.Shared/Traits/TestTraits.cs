@@ -7,10 +7,10 @@ namespace Wayd.Tests.Shared.Traits;
 /// </summary>
 public static class TestTraits
 {
-    /// <summary>What kind of test it is. Applied per-assembly, not per-class — see below.</summary>
+    /// <summary>What kind of test it is. Applied per assembly, never per class.</summary>
     public const string Category = "Category";
 
-    /// <summary>Infrastructure the test cannot run without. Applied per-assembly, not per-class — see below.</summary>
+    /// <summary>Infrastructure the test cannot run without. Applied per assembly, never per class.</summary>
     public const string Requires = "Requires";
 
     /// <summary>When the test runs: a curated fast pass versus the full body of tests.</summary>
@@ -25,8 +25,7 @@ public static class TestTraits
 /// <para>
 /// These are applied at ASSEMBLY level from Directory.Build.targets: a <c>*.IntegrationTests</c> project (or
 /// one referencing Testcontainers) is Integration, everything else Unit. Do not apply them by hand to a
-/// class: a per-class copy is a second source of truth that drifts from the project, which is exactly how
-/// the previous per-class "Docker" trait ended up on six classes in one of the four Docker-dependent projects.
+/// class: a per-class copy is a second source of truth that drifts from the project.
 /// </para>
 /// </summary>
 public static class TestCategories

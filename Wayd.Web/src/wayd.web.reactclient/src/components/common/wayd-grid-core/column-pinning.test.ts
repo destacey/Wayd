@@ -77,7 +77,7 @@ describe('column-pinning', () => {
     it('orders left → center → right sections for the shared colgroup', () => {
       // Arrange — the grid builds its colgroup from the three pin-section
       // methods because getHeaderGroups/getVisibleCells render that order
-      // while plain getVisibleLeafColumns stays in def order
+      // while plain getVisibleLeafColumns ignores pinning
       const table = buildTable({ start: ['c'], end: ['a'] })
 
       // Act
@@ -89,8 +89,8 @@ describe('column-pinning', () => {
 
       // Assert
       expect(order).toEqual(['c', 'b', 'd', 'a'])
-      // Def order — reordering here would silently fix the colgroup, so pin
-      // sections must stay explicit.
+      // Unpinned order: if this ever followed pinning, the colgroup would be
+      // right by accident, so the pin sections must stay explicit.
       expect(table.getVisibleLeafColumns().map((col) => col.id)).toEqual([
         'a',
         'b',

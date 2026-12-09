@@ -35,6 +35,7 @@ public sealed class GetPlanningIntervalCalendarQueryHandler(IPlanningDbContext p
     }
 }
 
+/// <summary>A planning interval's dates with the dates of each of its iterations, for drawing it on a calendar.</summary>
 public sealed record PlanningIntervalCalendarDto
 {
     /// <summary>

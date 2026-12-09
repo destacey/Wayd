@@ -95,7 +95,7 @@ export const workspaceApi = apiSlice.injectEndpoints({
           workspacesGetWorkItem(request.idOrKey, request.workItemKey),
         ),
       providesTags: (result, error, arg) => [
-        { type: QueryTags.WorkItem, id: arg.workItemKey }, // typically arg is the key
+        { type: QueryTags.WorkItem, id: arg.workItemKey },
       ],
     }),
     getWorkItemProjectInfo: builder.query<
@@ -110,7 +110,7 @@ export const workspaceApi = apiSlice.injectEndpoints({
           ),
         ),
       providesTags: (result, error, arg) => [
-        { type: QueryTags.WorkItem, id: arg.workItemKey }, // typically arg is the key
+        { type: QueryTags.WorkItem, id: arg.workItemKey },
       ],
     }),
     releaseWorkspace: builder.mutation<void, string>({
@@ -173,7 +173,6 @@ export const workspaceApi = apiSlice.injectEndpoints({
         ),
       providesTags: (result, error, { workItemKey }) => [
         QueryTags.WorkItemDependency,
-        // Use workItemKey instead of id for cache invalidation
         ...(result?.map(() => ({
           type: QueryTags.WorkItemDependency,
           id: workItemKey,

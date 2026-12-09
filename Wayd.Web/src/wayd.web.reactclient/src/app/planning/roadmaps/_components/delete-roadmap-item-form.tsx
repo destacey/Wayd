@@ -75,7 +75,7 @@ const DeleteRoadmapItemForm = ({
       okButtonProps={{ disabled: !itemData }}
       confirmLoading={isSaving}
       onCancel={handleCancel}
-      keyboard={false} // disable esc key to close modal
+      keyboard={false}
       destroyOnHidden
     >
       {itemData?.name}

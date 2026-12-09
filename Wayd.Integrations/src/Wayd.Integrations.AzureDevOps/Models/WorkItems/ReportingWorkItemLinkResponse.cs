@@ -7,7 +7,7 @@ namespace Wayd.Integrations.AzureDevOps.Models.WorkItems;
 
 internal sealed record ReportingWorkItemLinkResponse
 {
-    // TODO: Is Rel enough or shoule we use a LinkType to verify forward or reverse?
+    // TODO: decide whether Rel alone gives the direction, or a LinkType check is needed.
     public required string Rel { get; init; }
     public int SourceId { get; init; }
     public int TargetId { get; init; }

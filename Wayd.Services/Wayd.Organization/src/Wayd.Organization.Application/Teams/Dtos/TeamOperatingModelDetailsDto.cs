@@ -77,7 +77,7 @@ public sealed record TeamOperatingModelDetailsDto : IMapFrom<TeamOperatingModel>
 
     /// <summary>
     /// The first day of one of the cadence's periods, which aligns the others; set exactly when
-    /// <see cref="CadenceWeeks"/> is.
+    /// <c>cadenceWeeks</c> is.
     /// </summary>
     public LocalDate? CadenceAnchor { get; set; }
 
@@ -89,7 +89,7 @@ public sealed record TeamOperatingModelDetailsDto : IMapFrom<TeamOperatingModel>
 
     public void ConfigureMapping(TypeAdapterConfig config)
     {
-        // Note: TeamId is set manually in query handlers after loading through Team aggregate
+        // TeamId is set by the query handlers, which load the model through its team.
         config.NewConfig<TeamOperatingModel, TeamOperatingModelDetailsDto>()
             .Map(dest => dest.Start, src => src.DateRange.Start)
             .Map(dest => dest.End, src => src.DateRange.End)

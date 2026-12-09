@@ -91,8 +91,7 @@ export interface RecordHeaderProps {
  * Distinct from `PageTitle`, which heads a list page: this one carries an
  * avatar, a key chip and a breadcrumb trail, and sizes the name to share a
  * tight bar rather than to head a page. Keeping them apart means neither
- * carries branching for the other — `PageTitle` is unchanged from what the
- * legacy pages have always used.
+ * carries branching for the other.
  *
  * Rendered by `RecordLayout`, so pages supply data rather than layout.
  */

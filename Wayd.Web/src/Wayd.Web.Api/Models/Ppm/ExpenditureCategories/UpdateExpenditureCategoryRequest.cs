@@ -2,8 +2,10 @@
 
 namespace Wayd.Web.Api.Models.Ppm.ExpenditureCategories;
 
+/// <summary>Replaces an expenditure category's details; every field is overwritten, so an omitted accounting code is cleared and an omitted flag becomes false. Once the category is Active, <c>isCapitalizable</c> and <c>requiresDepreciation</c> must be sent unchanged; an Archived category cannot be updated.</summary>
 public sealed record UpdateExpenditureCategoryRequest
 {
+    /// <summary>The expenditure category's id; must match the id in the route.</summary>
     public int Id { get; set; }
 
     /// <summary>

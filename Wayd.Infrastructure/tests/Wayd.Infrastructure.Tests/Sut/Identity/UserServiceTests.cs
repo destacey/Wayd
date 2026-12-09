@@ -37,9 +37,8 @@ public class UserServiceTests
     private readonly Mock<IOidcProviderRegistry> _mockOidcProviderRegistry;
     private readonly FakeRefreshTokenStore _refreshTokenStore = new();
 
-    // UserService depends on WaydDbContext which is hard to mock. We test methods that
-    // don't require it. UserIdentity writes go through IUserIdentityStore so they can be
-    // verified via Moq.
+    // UserService is built with no WaydDbContext, so test only methods that don't touch it.
+    // UserIdentity writes go through IUserIdentityStore, which Moq can verify.
 
     public UserServiceTests()
     {
@@ -669,7 +668,7 @@ public class UserServiceTests
     [Fact]
     public async Task CreateAsync_ShouldStillDenyASignInFromAnotherTenant_WhenEntraUserCreatedByAdmin()
     {
-        // Arrange — F3 guard: the staged link names one tenant, so a directory object in
+        // Arrange — the staged link names one tenant, so a directory object in
         // another allowed tenant presenting the same email must not claim the account.
         const string stagedTenant = "7d1b4a52-0000-4000-8000-00000000000a";
         const string otherTenant = "7d1b4a52-0000-4000-8000-00000000000b";
@@ -3188,12 +3187,9 @@ public class UserServiceTests
         _mockUserManager.Setup(x => x.UpdateAsync(user))
             .ReturnsAsync(IdentityResult.Failed(new IdentityError { Description = "Concurrency failure." }));
 
-        // Track what happened inside the transaction lambda. We can't inspect EF's
-        // Database.BeginTransactionAsync rollback directly with the mocked store, but
-        // we can verify (a) the action threw — which is what triggers rollback in the
-        // real ExecuteInTransaction — and (b) Add was called before the failing
-        // UpdateAsync, proving the rebind logic ran to the failing step rather than
-        // bailing out earlier.
+        // The mocked store cannot show a rollback, so verify (a) the action threw — which is what
+        // rolls back the real ExecuteInTransaction — and (b) Add was called before the failing
+        // UpdateAsync, proving the rebind ran to the failing step rather than bailing out earlier.
         Exception? captured = null;
         _mockUserIdentityStore
             .Setup(s => s.ExecuteInTransaction(It.IsAny<Func<CancellationToken, Task>>(), It.IsAny<CancellationToken>()))
@@ -4124,8 +4120,8 @@ public class UserServiceTests
         _mockUserIdentityStore.Setup(s => s.FindActiveByNullTenant(LoginProviders.MicrosoftEntraId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Array.Empty<UserIdentity>());
 
-        // The token's display name and UPN both resolve to the existing account —
-        // this is exactly the mutable-attribute match F3 exploited.
+        // The token's display name and UPN both resolve to the existing account: a match on
+        // mutable attributes, which must never be enough to take the account over.
         _mockUserManager.Setup(x => x.FindByNameAsync(It.IsAny<string>())).ReturnsAsync(existing);
         _mockUserManager.Setup(x => x.FindByEmailAsync(It.IsAny<string>())).ReturnsAsync(existing);
     }
@@ -4214,9 +4210,8 @@ public class UserServiceTests
     [Fact]
     public async Task GetOrCreateFromPrincipalAsync_ShouldDenyInertly_WhenAutoRegistrationIsDisabledAndAccountMatches()
     {
-        // Arrange — the policy gates now apply to the matched-account branch too, but
-        // the deny fires first either way. Previously this path linked regardless of
-        // the provider's registration policy.
+        // Arrange — the policy gates apply to the matched-account branch too, but the deny
+        // fires first either way.
         const string upn = "priya.venkat@acme.example";
         var local = CreateUser(id: "user-policy-off", userName: upn, loginProvider: LoginProviders.Wayd);
         local.NormalizedUserName = upn.ToUpperInvariant();
@@ -4319,8 +4314,7 @@ public class UserServiceTests
     [Fact]
     public async Task GetOrCreateFromPrincipalAsync_ShouldRebindStagedProviderMigration_WhenLocalUserSignsInViaEntra()
     {
-        // Arrange — the flow this bug (destacey/Wayd#741) blocked entirely: an admin
-        // staged a local (Wayd) account's migration onto Entra. No active (tid, oid)
+        // Arrange — an admin staged a local (Wayd) account's migration onto Entra. No active (tid, oid)
         // identity exists yet, and PendingMigrationTenantId is unset (this is a
         // provider migration, not a tenant migration), so resolution must fall through
         // to TryApplyPendingProviderMigration rather than denying the sign-in.
@@ -4413,10 +4407,9 @@ public class UserServiceTests
     [Fact]
     public async Task TryApplyPendingProviderMigration_ShouldSetProviderAndClearPassword_WhenStagedUserMigrates()
     {
-        // Arrange — the supported staged-migration route. It must leave no split state:
-        // the account that had to be repaired by hand carried LoginProvider = Wayd next
-        // to a live SSO identity and a still-present password hash. The hash is cleared
-        // whenever one is present, whatever the previous provider was.
+        // Arrange — the supported staged-migration route. It must leave no split state
+        // (LoginProvider = Wayd beside a live SSO identity and a password hash), so the hash
+        // is cleared whenever one is present, whatever the previous provider was.
         const string targetProvider = "Acme-Okta";
         const string email = "jordan.blake@acme.example";
 
@@ -4445,10 +4438,8 @@ public class UserServiceTests
     [Fact]
     public async Task TryApplyPendingProviderMigration_ShouldRebind_WhenStagedUserIsLocal()
     {
-        // A local (Wayd) account staged for SSO is the primary use case for this
-        // feature — StageProviderMigration accepts local users and the docs advertise
-        // Wayd→OIDC. The candidate query previously excluded LoginProvider == Wayd,
-        // which left every such migration permanently stuck (destacey/Wayd#741).
+        // A local (Wayd) account staged for SSO is the primary use case for this feature;
+        // excluding LoginProvider == Wayd from the candidates would leave every such migration stuck.
         const string targetProvider = "Acme-Okta";
         const string email = "jordan.blake@acme.example";
 
@@ -4713,7 +4704,7 @@ public class UserServiceTests
     [Fact]
     public async Task StageProviderMigration_ShouldSucceed_ForLocalUser()
     {
-        // Local (Wayd) users can now be staged to migrate to an OIDC provider.
+        // Local (Wayd) users can be staged to migrate to an OIDC provider.
         const string targetProvider = "Acme-Okta";
         var user = CreateUser(loginProvider: LoginProviders.Wayd);
 
@@ -5610,7 +5601,7 @@ public class UserServiceTests
 }
 
 /// <summary>
-/// Extension to build a mock DbSet from an IQueryable for UserManager.Users property.
+/// Builds a mock DbSet over an in-memory sequence, to stand in for <c>UserManager.Users</c>.
 /// </summary>
 internal static class MockDbSetExtensions
 {

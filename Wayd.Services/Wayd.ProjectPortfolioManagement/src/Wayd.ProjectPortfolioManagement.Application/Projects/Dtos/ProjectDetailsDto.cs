@@ -133,9 +133,10 @@ public sealed record ProjectDetailsDto
 
     /// <summary>
     /// The earlier statuses this project can be reverted to right now, in lifecycle order; empty when it is
-    /// already at the start of its lifecycle or meets no target's requirements — a project cancelled from
-    /// Proposed with no lifecycle or dates offers nothing. Each listed status is a revert the server will
-    /// accept, provided the caller can manage the project.
+    /// already at the start of its lifecycle, meets no target's requirements — a project cancelled from
+    /// Proposed with no lifecycle or dates offers nothing — or belongs to a closed program or a closed or
+    /// archived portfolio. Each listed status is a revert the server will accept, provided the caller can
+    /// manage the project.
     /// </summary>
     /// <remarks>
     /// Computed by the aggregate's own rule, so the actions offered cannot drift from the transitions that
@@ -144,10 +145,28 @@ public sealed record ProjectDetailsDto
     /// Populated by <see cref="ResolveBackwardStatusTargets"/>, not by the mapping — it is empty on a DTO
     /// straight out of the projection.
     ///
-    /// Reverting additionally requires <see cref="CanManageProject"/> and an unclosed parent program and
-    /// portfolio, neither of which this reflects.
+    /// Reverting additionally requires <see cref="CanManageProject"/>, which this does not reflect.
     /// </remarks>
     public List<LifecycleNavigationDto> BackwardStatusTargets { get; set; } = [];
+
+    /// <summary>
+    /// Whether the project can be deleted: it is Proposed and has never left Proposed. A project approved
+    /// and then reverted to Proposed keeps its status history, so it cannot be deleted.
+    /// </summary>
+    /// <remarks>
+    /// Evaluated by the aggregate's own rule (<see cref="Project.IsDeletable"/>). Deleting additionally
+    /// requires the Delete permission, <see cref="CanManageProject"/>, and a portfolio that is not archived,
+    /// none of which this reflects.
+    /// </remarks>
+    public bool CanBeDeleted { get; set; }
+
+    /// <summary>
+    /// Whether the project belongs to a closed program (Completed or Canceled) or a closed or archived
+    /// portfolio. Nothing under a closed parent may be reopened, so such a project offers no
+    /// <see cref="BackwardStatusTargets"/>.
+    /// </summary>
+    /// <remarks>Evaluated by the aggregate's own rule (<see cref="Project.HasClosedParent"/>).</remarks>
+    public bool HasClosedParent { get; set; }
 
     /// <summary>
     /// Fills <see cref="BackwardStatusTargets"/>. Call this on any <see cref="ProjectDetailsDto"/> returned
@@ -160,6 +179,12 @@ public sealed record ProjectDetailsDto
     /// </remarks>
     public void ResolveBackwardStatusTargets()
     {
+        if (HasClosedParent)
+        {
+            BackwardStatusTargets = [];
+            return;
+        }
+
         BackwardStatusTargets = [.. ProjectStatusLifecycle
             .RevertableStatuses(
                 (ProjectStatus)Status.Id,
@@ -216,6 +241,8 @@ public sealed record ProjectDetailsDto
             // collection — which EF cannot translate and throws on at runtime. ResolveBackwardStatusTargets
             // fills it after materialisation.
             .Ignore(dest => dest.BackwardStatusTargets)
+            .Map(dest => dest.CanBeDeleted, Project.IsDeletable)
+            .Map(dest => dest.HasClosedParent, Project.HasClosedParent)
             .Map(dest => dest.ExpenditureCategory, src => SimpleNavigationDto.Create(src.ExpenditureCategory!.Id, src.ExpenditureCategory.Name))
             .Map(dest => dest.Start, src => src.DateRange != null ? src.DateRange.Start : (LocalDate?)null)
             .Map(dest => dest.End, src => src.DateRange != null ? src.DateRange.End : (LocalDate?)null)

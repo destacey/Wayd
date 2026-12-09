@@ -235,19 +235,13 @@ const ProjectDetailsPage = (props: { params: Promise<{ key: string }> }) => {
         ? !missingDates && !missingLifecycle
           ? [
               ProjectAction.Edit,
-              ProjectAction.Delete,
               ProjectAction.Approve,
               ProjectAction.Activate,
               ProjectAction.Cancel,
             ]
           : missingLifecycle
-            ? [ProjectAction.Edit, ProjectAction.Delete, ProjectAction.Cancel]
-            : [
-                ProjectAction.Edit,
-                ProjectAction.Delete,
-                ProjectAction.Approve,
-                ProjectAction.Cancel,
-              ]
+            ? [ProjectAction.Edit, ProjectAction.Cancel]
+            : [ProjectAction.Edit, ProjectAction.Approve, ProjectAction.Cancel]
         : currentStatus === 'Approved'
           ? !missingDates
             ? [ProjectAction.Edit, ProjectAction.Activate, ProjectAction.Cancel]
@@ -277,7 +271,8 @@ const ProjectDetailsPage = (props: { params: Promise<{ key: string }> }) => {
         label: ProjectAction.ChangeKey,
         onClick: () => setOpenChangeKeyForm(true),
       })
-      if (currentStatus !== 'Canceled') {
+      // The domain refuses lifecycle changes on a closed project.
+      if (currentStatus !== 'Completed' && currentStatus !== 'Canceled') {
         if (!projectData?.projectLifecycle) {
           items.push({
             key: 'assign-lifecycle',
@@ -294,7 +289,8 @@ const ProjectDetailsPage = (props: { params: Promise<{ key: string }> }) => {
       }
     }
 
-    if (canDelete && availableActions.includes(ProjectAction.Delete)) {
+    // Server-decided: a project reverted to Proposed is not deletable.
+    if (canDelete && projectData?.canBeDeleted) {
       items.push({
         key: 'delete',
         label: ProjectAction.Delete,

@@ -43,5 +43,5 @@ Show the user where the task will land, then call.
 ## Deleting tasks and managing dependencies
 
 - **Delete**: `Tasks_DeleteProjectTask`. Confirm with the user first.
-- **Add a dependency** (finish-to-start): `Tasks_AddTaskDependency` with the predecessor's id as the path `id` and `{ predecessorId, successorId }` in the body.
+- **Add a dependency** (finish-to-start): `Tasks_AddTaskDependency` with the predecessor's id as the path `id` and `{ predecessorId, successorId }` in the body. A dependency on a summary task applies to every task beneath it. It is refused when it would close a loop (the successor already leads back to the predecessor) or join a task to its own summary task or subtask; moving a task is refused when it would do the same. Report the refusal rather than retrying another way round.
 - **Remove a dependency**: `Tasks_RemoveTaskDependency` with the predecessor's `id` and the `successorId`.

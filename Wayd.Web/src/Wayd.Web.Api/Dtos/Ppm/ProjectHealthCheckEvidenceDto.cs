@@ -40,10 +40,17 @@ public sealed record ProjectHealthCheckEvidenceDto
     public string? ForecastUnavailableReason { get; init; }
 
     /// <summary>
-    /// Why there is no critical-path evidence. Critical-path analysis is not implemented, so this is always
-    /// set; do not read its absence as "no critical tasks".
+    /// The tasks on the critical path, earliest first: the dated tasks with no slack, which cannot slip without
+    /// moving the plan's finish. Empty when the plan has no dated tasks, or when <c>criticalPathLoopTasks</c> holds
+    /// all of them.
     /// </summary>
-    public required string CriticalPathUnavailableReason { get; init; }
+    public List<ProjectTaskListDto> CriticalPathTasks { get; init; } = [];
+
+    /// <summary>
+    /// Dated tasks left out of the critical path because they sit in, or after, a dependency loop, which has no
+    /// schedule. When not empty, <c>criticalPathTasks</c> covers only the rest of the plan.
+    /// </summary>
+    public List<ProjectTaskListDto> CriticalPathLoopTasks { get; init; } = [];
 
     /// <summary>The most recent health check, or null for a project never checked.</summary>
     public ProjectHealthCheckDetailsDto? LatestHealthCheck { get; init; }

@@ -693,7 +693,7 @@ public sealed class McpEndpointTests(WaydSqlServerApiFactory factory)
         var schema = await JsonSchema.FromJsonAsync(Assert.NotNull(tool.OutputSchema).GetRawText(), TestContext.Current.CancellationToken);
         Assert.Empty(schema.Validate(structured.ToJsonString()));
         Assert.Equal(projectKey, structured["project"]?["key"]?.GetValue<string>());
-        Assert.False(string.IsNullOrEmpty(structured["criticalPathUnavailableReason"]?.GetValue<string>()));
+        Assert.NotNull(structured["criticalPathTasks"]);
         Assert.True(structured["forecast"] is null != structured["forecastUnavailableReason"] is null,
             "a forecast and the reason there is none are exclusive");
     }

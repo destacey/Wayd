@@ -76,14 +76,36 @@ public sealed class UpdateProjectTaskCommandHandler(
         var deliverableIds = request.DeliverableIds?.Distinct().ToList() ?? [];
         var actor = await _currentPrincipal.ResolvePpmActor(_currentUser, cancellationToken);
 
+        var placement = await _ppmDbContext.ProjectTasks
+            .Where(t => t.Id == request.Id)
+            .Select(t => new { t.ProjectId, Parent = t.ParentId ?? t.ProjectStageId })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (placement is null)
+        {
+            _logger.LogInformation("Project task {TaskId} not found.", request.Id);
+            return Result.Failure("Project task not found.");
+        }
+
+        // A parent change that would close a dependency loop is refused, which reads the whole plan with its
+        // dependencies, so such changes to one plan take turns, or two could each pass the check and together save a
+        // loop. Any other edit reads neither.
+        var parentChanging = placement.Parent != request.ParentId;
+        await using var unitOfWork = parentChanging ? await _ppmDbContext.BeginUnitOfWork(cancellationToken) : null;
+        if (parentChanging)
+            await _ppmDbContext.LockProjectPlan(placement.ProjectId, cancellationToken);
+
         // Only this task's deliverable links and the named deliverables: setting links reads no others.
-        var project = await _ppmDbContext.Projects
+        IQueryable<Project> query = _ppmDbContext.Projects
             .AsSplitQuery()
             .Include(p => p.Stages)
             .Include(p => p.Tasks)
             .ThenInclude(t => t.Roles)
             .Include(p => p.Tasks)
-            .ThenInclude(t => t.DeliverableLinks.Where(l => l.ProjectTaskId == request.Id))
+            .ThenInclude(t => t.DeliverableLinks.Where(l => l.ProjectTaskId == request.Id));
+        if (parentChanging)
+            query = query.Include(p => p.Tasks).ThenInclude(t => t.Successors.Where(d => d.RemovedOn == null));
+
+        var project = await query
             .Include(p => p.Deliverables.Where(d => deliverableIds.Contains(d.Id)))
             .Include(p => p.Roles)
             .Include(p => p.Portfolio).ThenInclude(p => p!.Roles)
@@ -96,6 +118,14 @@ public sealed class UpdateProjectTaskCommandHandler(
         }
 
         var task = project.Tasks.First(t => t.Id == request.Id);
+
+        // The parent was read before the lock; a move that landed since would make this edit move the task back
+        // without its dependencies loaded, so with no loop check.
+        if (!parentChanging && (task.ParentId ?? task.ProjectStageId) != request.ParentId)
+        {
+            _logger.LogInformation("Project task {TaskId} was moved while it was being updated.", request.Id);
+            return Result.Failure("This task was moved while you were editing it. Reload it and try again.");
+        }
 
         // Validate parent — ParentId can be a stage or task, domain handles full validation
         if (request.ParentId == request.Id)
@@ -139,6 +169,8 @@ public sealed class UpdateProjectTaskCommandHandler(
         }
 
         await _ppmDbContext.SaveChangesAsync(cancellationToken);
+        if (unitOfWork is not null)
+            await unitOfWork.CommitAsync(cancellationToken);
 
         _logger.LogInformation("Project task {TaskId} updated successfully.", task.Id);
 

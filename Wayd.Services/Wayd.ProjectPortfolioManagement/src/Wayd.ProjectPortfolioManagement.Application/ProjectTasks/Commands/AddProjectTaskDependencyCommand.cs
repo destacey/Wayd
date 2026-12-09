@@ -40,11 +40,15 @@ public sealed class AddProjectTaskDependencyCommandHandler(
     {
         var actor = await _currentPrincipal.ResolvePpmActor(_currentUser, cancellationToken);
 
-        // Only the two tasks, and the predecessor's dependencies: the domain reads no others.
+        // Every task with its active dependencies: refusing a dependency that closes a loop reads the whole plan, so
+        // changes to one plan take turns, or two could each pass the check and together save a loop.
+        await using var unitOfWork = await _ppmDbContext.BeginUnitOfWork(cancellationToken);
+        await _ppmDbContext.LockProjectPlan(request.ProjectId, cancellationToken);
+
         var project = await _ppmDbContext.Projects
             .AsSplitQuery()
-            .Include(p => p.Tasks.Where(t => t.Id == request.PredecessorId || t.Id == request.SuccessorId))
-            .ThenInclude(t => t.Successors)
+            .Include(p => p.Tasks)
+            .ThenInclude(t => t.Successors.Where(d => d.RemovedOn == null))
             .Include(p => p.Roles)
             .Include(p => p.Portfolio).ThenInclude(p => p!.Roles)
             .Include(p => p.Program).ThenInclude(p => p!.Roles)
@@ -64,6 +68,7 @@ public sealed class AddProjectTaskDependencyCommandHandler(
         }
 
         await _ppmDbContext.SaveChangesAsync(cancellationToken);
+        await unitOfWork.CommitAsync(cancellationToken);
 
         _logger.LogInformation("Successfully added dependency from {PredecessorId} to {SuccessorId}.",
             request.PredecessorId, request.SuccessorId);

@@ -488,6 +488,7 @@ graph TD
 - Milestones cannot be In Progress (only Not Started or Completed)
 - Tasks cannot be deleted if they have children or active dependencies
 - Tasks cannot be moved under their own descendants (prevents circular references)
+- Tasks cannot be moved where their [dependencies](#task-dependencies) would form a loop, or link a task to its own summary task or subtask. The Plan section does not show dependencies, so check them through the API or MCP server when a move is refused for this reason
 - **Date Rollup** — Stage and parent task date ranges automatically roll up from child dates:
   - If a stage or parent task has dated children, its range automatically expands to cover the minimum start date through the maximum end date of its descendants.
   - A stage or parent task date range cannot be manually shrunk behind its children's dates, nor can its dates be cleared while any of its descendants have dates.
@@ -537,8 +538,16 @@ Dependencies are added and removed through the API and the [MCP server](../../ge
 
 - A task cannot depend on itself, and both tasks must belong to the same project.
 - A predecessor can have only one active dependency on the same successor.
-- Chains are not checked for cycles.
+- A dependency on a summary task applies to every task beneath it.
+- A dependency cannot close a loop, where a task would end up depending on itself through other tasks, including through a summary task's dependencies. Moving a task under a summary task is refused for the same reason when the summary task's dependencies would close a loop.
+- A task cannot depend on its own summary task or subtask, and a task cannot be moved under a task it is linked to.
 - A task with an active dependency in either direction cannot be deleted until the dependency is removed.
+
+#### Critical path
+
+The critical path is the chain of tasks with no slack: if any of them slips a day, the plan's last task finishes a day later. Ask for it through the API or the `Tasks_GetCriticalPath` MCP tool, which returns the tasks earliest first; project health-check evidence lists them too.
+
+It is worked out from the plan as it stands. Each task starts on its planned start, or later if a predecessor finishes after that. Days are calendar days, and a task may start on the day of the milestone it follows. Weekends and holidays count like any other day, so any gap between a task and the one after it, even a weekend, is slack: the task before the gap drops off the path. Plan successors to start the day after their predecessor ends where the work really is back to back. Only tasks with a planned start and end, and milestones with a date, can be on it. An undated or open-ended task still carries its predecessors' finish on to the tasks after it, and canceled tasks are left out. Tasks in, or after, a dependency loop that predates the loop check have no schedule and are left out too; the health-check evidence lists them.
 
 > **Note:** These are project task dependencies within PPM. For work item dependencies across [workspaces](../work-management/work-items.mdx#workspaces), see [Work Item Dependencies](../work-management/work-items.mdx#work-item-dependencies).
 

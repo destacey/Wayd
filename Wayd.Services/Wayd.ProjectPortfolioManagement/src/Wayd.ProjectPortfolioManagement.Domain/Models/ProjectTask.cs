@@ -363,8 +363,6 @@ public sealed class ProjectTask : BaseAuditableEntity, IHasIdAndKey<ProjectTaskK
             return Result.Failure("An active dependency already exists with this task.");
         }
 
-        // TODO: reject a dependency that closes a cycle in the dependency graph.
-
         var dependency = ProjectTaskDependency.Create(Id, successor.Id, DependencyType.FinishToStart);
         _successors.Add(dependency);
 

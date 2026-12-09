@@ -117,12 +117,7 @@ public sealed class CreateProjectTaskCommandHandler(
         // previous create saved. The project loads after it for the same reason.
         await using var unitOfWork = await _ppmDbContext.BeginUnitOfWork(cancellationToken);
 
-        await _ppmDbContext.Database
-            .SqlQuery<Guid>($@"
-                SELECT [Id] AS [Value]
-                FROM [Ppm].[Projects] WITH (UPDLOCK, ROWLOCK)
-                WHERE [Id] = {request.ProjectId}")
-            .ToListAsync(cancellationToken);
+        await _ppmDbContext.LockProjectPlan(request.ProjectId, cancellationToken);
 
         var nextNumber = await _ppmDbContext.Database
             .SqlQuery<int>($@"

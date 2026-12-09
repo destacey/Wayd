@@ -4153,4 +4153,318 @@ public class ProjectTests
     }
 
     #endregion Task Authorization Tests
+
+    #region Dependency Loop Tests
+
+    /// <summary>A project with <paramref name="count"/> top-level tasks in its only stage.</summary>
+    private (Project Project, Guid StageId, List<ProjectTask> Tasks) ProjectWithPlan(int count)
+    {
+        var (project, stages) = CreateProjectWithLifecycle(("Plan", "Planning"));
+        var stageId = stages[0].Id;
+        return (project, stageId, project.WithTasks(count, stageId));
+    }
+
+    private static CSharpFunctionalExtensions.Result Depend(Project project, ProjectTask predecessor, ProjectTask successor) =>
+        project.AddTaskDependency(PpmActor.System, ProjectAncestryRoles.None, predecessor.Id, successor.Id);
+
+    private static void Nest(Project project, ProjectTask child, ProjectTask parent) =>
+        project.ChangeTaskPlacement(PpmActor.System, ProjectAncestryRoles.None, child.Id, parent.Id, null).IsSuccess.Should().BeTrue();
+
+    [Fact]
+    public void AddTaskDependency_ShouldFail_WhenItClosesADirectLoop()
+    {
+        // Arrange
+        var (project, _, tasks) = ProjectWithPlan(2);
+        Depend(project, tasks[0], tasks[1]).IsSuccess.Should().BeTrue();
+
+        // Act
+        var result = Depend(project, tasks[1], tasks[0]);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be($"{tasks[0].Key} already leads back to {tasks[1].Key}, so this dependency would create a loop.");
+        tasks[1].Successors.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AddTaskDependency_ShouldFail_WhenItClosesAnIndirectLoop()
+    {
+        // Arrange
+        var (project, _, tasks) = ProjectWithPlan(3);
+        Depend(project, tasks[0], tasks[1]).IsSuccess.Should().BeTrue();
+        Depend(project, tasks[1], tasks[2]).IsSuccess.Should().BeTrue();
+
+        // Act
+        var result = Depend(project, tasks[2], tasks[0]);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+    }
+
+    [Fact]
+    public void AddTaskDependency_ShouldSucceed_ForADiamond()
+    {
+        // Arrange
+        var (project, _, tasks) = ProjectWithPlan(4);
+        Depend(project, tasks[0], tasks[1]).IsSuccess.Should().BeTrue();
+        Depend(project, tasks[0], tasks[2]).IsSuccess.Should().BeTrue();
+        Depend(project, tasks[1], tasks[3]).IsSuccess.Should().BeTrue();
+
+        // Act
+        var result = Depend(project, tasks[2], tasks[3]);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public void AddTaskDependency_ShouldFail_WhenItClosesALoopThroughASummaryTask()
+    {
+        // Arrange
+        var (project, _, tasks) = ProjectWithPlan(3);
+        var (outside, summary, subtask) = (tasks[0], tasks[1], tasks[2]);
+        Nest(project, subtask, summary);
+        Depend(project, outside, summary).IsSuccess.Should().BeTrue();
+
+        // Act
+        var result = Depend(project, subtask, outside);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+    }
+
+    [Fact]
+    public void AddTaskDependency_ShouldFail_BetweenATaskAndItsOwnSummaryTask()
+    {
+        // Arrange
+        var (project, _, tasks) = ProjectWithPlan(3);
+        var (summary, subtask, nested) = (tasks[0], tasks[1], tasks[2]);
+        Nest(project, subtask, summary);
+        Nest(project, nested, subtask);
+
+        // Act
+        var down = Depend(project, summary, nested);
+        var up = Depend(project, nested, summary);
+
+        // Assert
+        down.IsFailure.Should().BeTrue();
+        down.Error.Should().Be("A task cannot depend on its own summary task or subtask.");
+        up.IsFailure.Should().BeTrue();
+    }
+
+    [Fact]
+    public void AddTaskDependency_ShouldSucceed_WhenThePlanAlreadyHoldsAnUnrelatedLoop()
+    {
+        // Arrange
+        var (project, _, tasks) = ProjectWithPlan(4);
+        tasks[0].AddDependency(tasks[1]).IsSuccess.Should().BeTrue();
+        tasks[1].AddDependency(tasks[0]).IsSuccess.Should().BeTrue();
+
+        // Act
+        var result = Depend(project, tasks[2], tasks[3]);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ChangeTaskPlacement_ShouldFail_WhenTheMoveClosesADependencyLoop()
+    {
+        // Arrange
+        var (project, _, tasks) = ProjectWithPlan(4);
+        var (first, second, summary, subtask) = (tasks[0], tasks[1], tasks[2], tasks[3]);
+        Nest(project, subtask, summary);
+        Depend(project, first, second).IsSuccess.Should().BeTrue();
+        Depend(project, second, summary).IsSuccess.Should().BeTrue();
+
+        // Act
+        var result = project.ChangeTaskPlacement(PpmActor.System, ProjectAncestryRoles.None, first.Id, summary.Id, null);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be($"Moving {first.Key} there would create a dependency loop.");
+        first.ParentId.Should().BeNull();
+    }
+
+    [Fact]
+    public void ChangeTaskPlacement_ShouldFail_WhenTheMovePutsATaskUnderItsOwnDependency()
+    {
+        // Arrange
+        var (project, _, tasks) = ProjectWithPlan(2);
+        Depend(project, tasks[0], tasks[1]).IsSuccess.Should().BeTrue();
+
+        // Act
+        var result = project.ChangeTaskPlacement(PpmActor.System, ProjectAncestryRoles.None, tasks[1].Id, tasks[0].Id, null);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be($"Moving {tasks[1].Key} there would leave a task depending on its own summary task or subtask.");
+    }
+
+    [Fact]
+    public void ChangeTaskPlacement_ShouldSucceed_WhenTheMovedTaskHasDependenciesButNoLoop()
+    {
+        // Arrange
+        var (project, _, tasks) = ProjectWithPlan(3);
+        Depend(project, tasks[0], tasks[1]).IsSuccess.Should().BeTrue();
+
+        // Act
+        var result = project.ChangeTaskPlacement(PpmActor.System, ProjectAncestryRoles.None, tasks[1].Id, tasks[2].Id, null);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        tasks[1].ParentId.Should().Be(tasks[2].Id);
+    }
+
+    [Fact]
+    public void AddTaskDependency_ShouldSayATaskCannotDependOnItself_ForASummaryTask()
+    {
+        // Arrange
+        var (project, _, tasks) = ProjectWithPlan(3);
+        Nest(project, tasks[1], tasks[0]);
+        Nest(project, tasks[2], tasks[0]);
+
+        // Act
+        var result = Depend(project, tasks[0], tasks[0]);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be("A task cannot depend on itself.");
+    }
+
+    [Fact]
+    public void AddTaskDependency_ShouldFail_WhenItJoinsTwoExistingLoops()
+    {
+        // Arrange
+        var (project, _, tasks) = ProjectWithPlan(4);
+        tasks[0].AddDependency(tasks[1]).IsSuccess.Should().BeTrue();
+        tasks[1].AddDependency(tasks[0]).IsSuccess.Should().BeTrue();
+        tasks[2].AddDependency(tasks[3]).IsSuccess.Should().BeTrue();
+        tasks[3].AddDependency(tasks[2]).IsSuccess.Should().BeTrue();
+        Depend(project, tasks[1], tasks[2]).IsSuccess.Should().BeTrue();
+
+        // Act
+        var result = Depend(project, tasks[3], tasks[0]);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+    }
+
+    [Fact]
+    public void UpdateTask_ShouldLeaveTheTaskUnchanged_WhenTheMoveClosesADependencyLoop()
+    {
+        // Arrange
+        var (project, _, tasks) = ProjectWithPlan(4);
+        var (first, second, summary, subtask) = (tasks[0], tasks[1], tasks[2], tasks[3]);
+        Nest(project, subtask, summary);
+        Depend(project, first, second).IsSuccess.Should().BeTrue();
+        Depend(project, second, summary).IsSuccess.Should().BeTrue();
+        var originalName = first.Name;
+
+        // Act
+        var result = project.UpdateTask(PpmActor.System, ProjectAncestryRoles.None, first.Id, "Renamed", first.Description,
+            first.Status, first.Priority, first.Progress, summary.Id, first.PlannedDateRange, first.PlannedDate,
+            first.EstimatedEffortHours, null, _dateTimeProvider.Now);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be($"Moving {first.Key} there would create a dependency loop.");
+        first.Name.Should().Be(originalName);
+        first.ParentId.Should().BeNull();
+    }
+
+    [Fact]
+    public void UpdateTask_ShouldSayATaskCannotMoveUnderItsSubtask_WhenItsSubtasksHaveDependencies()
+    {
+        // Arrange
+        var (project, _, tasks) = ProjectWithPlan(3);
+        var (summary, first, second) = (tasks[0], tasks[1], tasks[2]);
+        Nest(project, first, summary);
+        Nest(project, second, summary);
+        Depend(project, second, first).IsSuccess.Should().BeTrue();
+
+        // Act
+        var result = project.UpdateTask(PpmActor.System, ProjectAncestryRoles.None, summary.Id, summary.Name, summary.Description,
+            summary.Status, summary.Priority, summary.Progress, first.Id, summary.PlannedDateRange, summary.PlannedDate,
+            summary.EstimatedEffortHours, null, _dateTimeProvider.Now);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be("A task cannot be moved under one of its descendants.");
+    }
+
+    [Fact]
+    public void ChangeTaskPlacement_ShouldSucceed_WhenTakingTheLastSubtaskOutOfASummaryOnAnExistingLoop()
+    {
+        // Arrange
+        var (project, stageId, tasks) = ProjectWithPlan(3);
+        var (summary, subtask, other) = (tasks[0], tasks[1], tasks[2]);
+        Nest(project, subtask, summary);
+        summary.AddDependency(other).IsSuccess.Should().BeTrue();
+        other.AddDependency(summary).IsSuccess.Should().BeTrue();
+
+        // Act
+        var result = project.ChangeTaskPlacement(PpmActor.System, ProjectAncestryRoles.None, subtask.Id, stageId, null);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        subtask.ParentId.Should().BeNull();
+    }
+
+    [Fact]
+    public void ChangeTaskPlacement_ShouldFail_WhenAMovedSubtaskWouldDependOnItsNewSummaryTask()
+    {
+        // Arrange
+        var (project, _, tasks) = ProjectWithPlan(3);
+        var (moved, subtask, target) = (tasks[0], tasks[1], tasks[2]);
+        Nest(project, subtask, moved);
+        Depend(project, subtask, target).IsSuccess.Should().BeTrue();
+
+        // Act
+        var result = project.ChangeTaskPlacement(PpmActor.System, ProjectAncestryRoles.None, moved.Id, target.Id, null);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be($"Moving {moved.Key} there would leave a task depending on its own summary task or subtask.");
+        moved.ParentId.Should().BeNull();
+    }
+
+    [Fact]
+    public void ChangeTaskPlacement_ShouldFail_WhenMovingATaskOutFromUnderASummaryItDependsOnClosesALoop()
+    {
+        // Arrange
+        var (project, stageId, tasks) = ProjectWithPlan(3);
+        var (summary, linked, sibling) = (tasks[0], tasks[1], tasks[2]);
+        Nest(project, linked, summary);
+        Nest(project, sibling, summary);
+        linked.AddDependency(summary).IsSuccess.Should().BeTrue();
+        Depend(project, sibling, linked).IsSuccess.Should().BeTrue();
+
+        // Act
+        var result = project.ChangeTaskPlacement(PpmActor.System, ProjectAncestryRoles.None, linked.Id, stageId, null);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be($"Moving {linked.Key} there would create a dependency loop.");
+        linked.ParentId.Should().Be(summary.Id);
+    }
+
+    [Fact]
+    public void AddTaskDependency_ShouldBeRefusedAsUnauthorized_BeforeTheLoopCheck_ForAnActorWithoutLeadership()
+    {
+        // Arrange
+        var (project, _, tasks) = ProjectWithPlan(2);
+        Depend(project, tasks[0], tasks[1]).IsSuccess.Should().BeTrue();
+        var outsider = new PpmActor(Guid.NewGuid(), false, "outsider");
+
+        // Act
+        var result = project.AddTaskDependency(outsider, ProjectAncestryRoles.None, tasks[1].Id, tasks[0].Id);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().NotContain("loop");
+        tasks[1].Successors.Should().BeEmpty();
+    }
+
+    #endregion Dependency Loop Tests
 }

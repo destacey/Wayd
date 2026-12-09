@@ -14671,10 +14671,16 @@ export interface ProjectHealthCheckEvidenceDto {
      */
   forecastUnavailableReason?: string | null;
   /**
-     * Why there is no critical-path evidence. Critical-path analysis is not implemented, so this is always
-     * set; do not read its absence as "no critical tasks".
+     * The tasks on the critical path, earliest first: the dated tasks with no slack, which cannot slip without
+     * moving the plan's finish. Empty when the plan has no dated tasks, or when `criticalPathLoopTasks` holds
+     * all of them.
      */
-  criticalPathUnavailableReason: string;
+  criticalPathTasks: ProjectTaskListDto[];
+  /**
+     * Dated tasks left out of the critical path because they sit in, or after, a dependency loop, which has no
+     * schedule. When not empty, `criticalPathTasks` covers only the rest of the plan.
+     */
+  criticalPathLoopTasks: ProjectTaskListDto[];
   /** The most recent health check, or null for a project never checked. */
   latestHealthCheck?: ProjectHealthCheckDetailsDto | null;
   /**
@@ -21866,7 +21872,8 @@ export interface UpdateProjectTaskPlacementRequest {
   taskId: string;
   /**
      * The ID of the parent stage or task. If it matches a stage, the task becomes a root task in that stage.
-     * If it matches a task, the task becomes a child of that task.
+     * If it matches a task, the task becomes a child of that task. Refused when the task's dependencies would then
+     * form a loop or link a task to its own summary task or subtask.
      */
   parentId: string;
   /**
@@ -21910,7 +21917,10 @@ export interface UpdateProjectTaskRequest {
      * @nullable
      */
   progress?: number | null;
-  /** The ID of the parent stage or task. */
+  /**
+     * The ID of the parent stage or task. A different one moves the task, which is refused when its dependencies
+     * would then form a loop or link a task to its own summary task or subtask.
+     */
   parentId: string;
   /**
      * The planned start date for the task.

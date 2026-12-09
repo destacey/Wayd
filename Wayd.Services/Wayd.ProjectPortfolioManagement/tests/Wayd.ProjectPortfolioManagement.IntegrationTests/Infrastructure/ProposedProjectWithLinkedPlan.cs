@@ -58,4 +58,16 @@ public sealed record ProposedProjectWithLinkedPlan(
 
         return new ProposedProjectWithLinkedPlan(seed.ProjectId, project.Key.Value, seed.EmployeeId, seed.DeliverableId, reports.Id, design.Id, build.Id, test.Id);
     }
+
+    /// <summary>Saves Design → Build → Test as finish-to-start dependencies.</summary>
+    public async Task ChainDependencies(SqlServerDbContextFixture fixture, CancellationToken cancellationToken)
+    {
+        await using var context = fixture.CreateContext();
+        var project = await context.Projects
+            .Include(p => p.Tasks).ThenInclude(t => t.Successors)
+            .SingleAsync(p => p.Id == ProjectId, cancellationToken);
+        project.AddTaskDependency(PpmActor.System, ProjectAncestryRoles.None, DesignId, BuildId).IsSuccess.Should().BeTrue();
+        project.AddTaskDependency(PpmActor.System, ProjectAncestryRoles.None, BuildId, TestId).IsSuccess.Should().BeTrue();
+        await context.SaveChangesAsync(cancellationToken);
+    }
 }

@@ -1,3 +1,4 @@
+using System.Reflection;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -6,6 +7,8 @@ using Moq.AutoMock;
 using NodaTime;
 using Wayd.Common.Application.Dtos;
 using Wayd.Common.Application.Interfaces;
+using Wayd.Common.Domain.Authorization;
+using Wayd.Infrastructure.Auth.Permissions;
 using Wayd.Organization.Application.Models;
 using Wayd.Organization.Application.Teams.Queries;
 using Wayd.Web.Api.Controllers.Organizations;
@@ -111,5 +114,44 @@ public sealed class TeamsControllerTests
 
         // Assert
         result.Result.Should().BeOfType<NotFoundResult>();
+    }
+
+    [Theory]
+    [InlineData(nameof(TeamsController.AddTeamMembership))]
+    [InlineData(nameof(TeamsController.UpdateTeamMembership))]
+    [InlineData(nameof(TeamsController.RemoveTeamMembership))]
+    public void TeamMembershipEndpoints_RequireTheManageTeamMembershipsPermission(string method)
+    {
+        // Arrange — the UI and the team hierarchy import gate a team's place in the hierarchy on this permission
+        var expected = ApplicationPermission.NameFor(ApplicationAction.ManageTeamMemberships, ApplicationResource.Teams);
+
+        // Act
+        var policy = typeof(TeamsController)
+            .GetMethod(method)!
+            .GetCustomAttribute<MustHavePermissionAttribute>()!
+            .Policy;
+
+        // Assert
+        policy.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(nameof(TeamsController.AddMember))]
+    [InlineData(nameof(TeamsController.UpdateMember))]
+    [InlineData(nameof(TeamsController.RemoveMember))]
+    [InlineData(nameof(TeamsController.ImportMembers))]
+    public void TeamMemberEndpoints_RequireTheUpdateTeamsPermission(string method)
+    {
+        // Arrange
+        var expected = ApplicationPermission.NameFor(ApplicationAction.Update, ApplicationResource.Teams);
+
+        // Act
+        var policy = typeof(TeamsController)
+            .GetMethod(method)!
+            .GetCustomAttribute<MustHavePermissionAttribute>()!
+            .Policy;
+
+        // Assert
+        policy.Should().Be(expected);
     }
 }

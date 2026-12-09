@@ -1,9 +1,12 @@
+using System.Reflection;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using Moq.AutoMock;
 using Wayd.Common.Application.Interfaces;
+using Wayd.Common.Domain.Authorization;
+using Wayd.Infrastructure.Auth.Permissions;
 using Wayd.Organization.Application.Models;
 using Wayd.Organization.Application.TeamsOfTeams.Queries;
 using Wayd.Web.Api.Controllers.Organizations;
@@ -58,5 +61,43 @@ public sealed class TeamsOfTeamsControllerTests
 
         // Assert
         result.Result.Should().BeOfType<NotFoundResult>();
+    }
+
+    [Theory]
+    [InlineData(nameof(TeamsOfTeamsController.AddTeamMembership))]
+    [InlineData(nameof(TeamsOfTeamsController.UpdateTeamMembership))]
+    [InlineData(nameof(TeamsOfTeamsController.RemoveTeamMembership))]
+    public void TeamMembershipEndpoints_RequireTheManageTeamMembershipsPermission(string method)
+    {
+        // Arrange — the UI and the team hierarchy import gate a team of teams' place in the hierarchy on this permission
+        var expected = ApplicationPermission.NameFor(ApplicationAction.ManageTeamMemberships, ApplicationResource.Teams);
+
+        // Act
+        var policy = typeof(TeamsOfTeamsController)
+            .GetMethod(method)!
+            .GetCustomAttribute<MustHavePermissionAttribute>()!
+            .Policy;
+
+        // Assert
+        policy.Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(nameof(TeamsOfTeamsController.AddMember))]
+    [InlineData(nameof(TeamsOfTeamsController.UpdateMember))]
+    [InlineData(nameof(TeamsOfTeamsController.RemoveMember))]
+    public void TeamMemberEndpoints_RequireTheUpdateTeamsPermission(string method)
+    {
+        // Arrange
+        var expected = ApplicationPermission.NameFor(ApplicationAction.Update, ApplicationResource.Teams);
+
+        // Act
+        var policy = typeof(TeamsOfTeamsController)
+            .GetMethod(method)!
+            .GetCustomAttribute<MustHavePermissionAttribute>()!
+            .Policy;
+
+        // Assert
+        policy.Should().Be(expected);
     }
 }

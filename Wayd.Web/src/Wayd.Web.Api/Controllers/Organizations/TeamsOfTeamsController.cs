@@ -380,7 +380,7 @@ public class TeamsOfTeamsController : ControllerBase
     }
 
     [HttpPost("{id}/team-memberships")]
-    [MustHavePermission(ApplicationAction.Update, ApplicationResource.Teams)]
+    [MustHavePermission(ApplicationAction.ManageTeamMemberships, ApplicationResource.Teams)]
     [EndpointSummary("Nest a team of teams under another team of teams for a date range.")]
     [EndpointDescription(
         "Takes the UUID `id` of the team of teams being nested, which must match the body's `teamId`, and the parent's UUID in `parentTeamId`. `start` and optional `end` are yyyy-MM-dd; no `end` is open-ended. Both must be active, the range must not overlap its other parent memberships, and the parent cannot be one of its own descendants. To put a team (not a team of teams) under it, use Teams_AddTeamMembership.")]
@@ -401,7 +401,7 @@ public class TeamsOfTeamsController : ControllerBase
     }
 
     [HttpPut("{id}/team-memberships/{teamMembershipId}")]
-    [MustHavePermission(ApplicationAction.Update, ApplicationResource.Teams)]
+    [MustHavePermission(ApplicationAction.ManageTeamMemberships, ApplicationResource.Teams)]
     [EndpointSummary("Change the dates of a team of teams' membership in its parent.")]
     [EndpointDescription(
         "Takes the UUID `id` of the team of teams that is the child and the membership's `teamMembershipId`, each of which must match the body. **Both dates are overwritten: an omitted `end` makes the membership open-ended**, so pass the current `end` back to keep it. Both must be active, and the new range must not overlap its other parent memberships.")]
@@ -424,7 +424,7 @@ public class TeamsOfTeamsController : ControllerBase
     }
 
     [HttpDelete("{id}/team-memberships/{teamMembershipId}")]
-    [MustHavePermission(ApplicationAction.Update, ApplicationResource.Teams)]
+    [MustHavePermission(ApplicationAction.ManageTeamMemberships, ApplicationResource.Teams)]
     [EndpointSummary("Remove a team of teams' membership in its parent.")]
     [EndpointDescription(
         "Takes the UUID `id` of the team of teams that is the child and the membership's `teamMembershipId`. The membership is deleted for its whole range, so it drops out of the parent's rollups for past dates too; to record that it left, end the membership with TeamsOfTeams_UpdateTeamMembership instead. Both must be active.")]

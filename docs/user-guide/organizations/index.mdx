@@ -406,7 +406,7 @@ Each membership displays:
 - State (Past, Active, Future)
 - Start and End dates
 
-With `Permissions.Teams.ManageTeamMemberships` and `Permissions.Teams.Update`, a membership's dates are changed with **Edit Team Membership** in its row menu, and it is removed with **Delete Team Membership**. Only the record's own parent memberships have these; a child team's membership is changed from that team's page.
+With `Permissions.Teams.ManageTeamMemberships`, a membership's dates are changed with **Edit Team Membership** in its row menu, and it is removed with **Delete Team Membership**. Only the record's own parent memberships have these; a child team's membership is changed from that team's page.
 
 ### Activity
 
@@ -558,7 +558,7 @@ Removing a member does not change their [allocation](#allocations) on its own. W
 To add a team to a Team of Teams:
 1. Navigate to the team's detail page
 2. Go to the **Team Memberships** section
-3. From the **Actions menu**, click **Team Management > Add Team Membership** (needs `Permissions.Teams.ManageTeamMemberships` and `Permissions.Teams.Update`)
+3. From the **Actions menu**, click **Team Management > Add Team Membership** (needs `Permissions.Teams.ManageTeamMemberships`)
 4. Select the **Parent Team**
 5. Set the **Start** date (required) and **End** date (optional for ongoing membership), and click **Create**
 

@@ -25,6 +25,10 @@ output "sql_server_name" {
   value = azurerm_mssql_server.wayd_sql_server.name
 }
 
+output "sql_server_identity_principal_id" {
+  value = azurerm_mssql_server.wayd_sql_server.identity[0].principal_id
+}
+
 output "api_hostname" {
   value = azurerm_container_app.wayd_backend.ingress.0.fqdn
 }

@@ -41,8 +41,7 @@ export const risksApi = apiSlice.injectEndpoints({
         { type: QueryTags.Risk, id: 'LIST' },
         { type: QueryTags.MyRisk },
         { type: QueryTags.PlanningIntervalRisk },
-        // TODO: also invalidate { type: QueryTags.TeamRisk, id: 'LIST' }, as deleteRisk does, or the
-        // team and team of teams risk lists stay stale.
+        { type: QueryTags.TeamRisk, id: 'LIST' },
         ...(result ? [{ type: QueryTags.ActivityLog, id: result.id }] : []),
       ]),
     }),
@@ -57,8 +56,7 @@ export const risksApi = apiSlice.injectEndpoints({
         { type: QueryTags.Risk, id: 'LIST' },
         { type: QueryTags.MyRisk },
         { type: QueryTags.PlanningIntervalRisk },
-        // TODO: also invalidate { type: QueryTags.TeamRisk, id: 'LIST' }, as deleteRisk does, or the
-        // team and team of teams risk lists stay stale.
+        { type: QueryTags.TeamRisk, id: 'LIST' },
         { type: QueryTags.ActivityLog, id: request.riskId },
       ]),
     }),

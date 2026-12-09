@@ -41,17 +41,34 @@ An AAD group that will be set as the Azure AD administrator on the SQL Server. M
 
 The Terraform Cloud workspace needs Azure credentials to provision resources. Create a service principal with `Contributor` role on the subscription (or tighter — scope it to the resource group after first apply). Collect: client ID, client secret, subscription ID, tenant ID.
 
+That principal also calls Microsoft Graph. Grant these application roles and admin-consent them: `RoleManagement.ReadWrite.Directory` (the SQL server identity's Directory Readers assignment), `Application.Read.All` (look up the deploy service principal) and `GroupMember.ReadWrite.All` (add that principal to the SQL admin group). Group ownership of the SQL admin group can stand in for `GroupMember.ReadWrite.All`.
+
 ### Azure credential for the deploy job
 
 The workflow's **Deploy** job runs EF Core migrations from a GitHub-hosted runner, and creates the API identity as `db_owner` before that. Those runners can run on AWS as well as Azure, so the `Allow Azure Services` firewall rule does not let them in. The job signs in to Azure and adds a firewall rule for its own public IP (`gh-run-<run id>-<attempt>`). It removes the rule when the job ends, whether the job passed, failed or was cancelled.
 
-Creating an Entra database user needs an Entra token. The SQL administrator login cannot do it. After the commands above, add the deploy service principal to the SQL Entra admin group (replace the group id with `sql_ad_admin_object_id`):
-
-```bash
-az ad group member add --group "<sql_ad_admin_object_id>" --member-id "$(az ad sp show --id "$APP_ID" --query id -o tsv)"
-```
+Creating an Entra database user needs an Entra token. The SQL administrator login cannot do it. The SQL server has a system-assigned identity, and Terraform assigns that identity Entra **Directory Readers**, which is how `CREATE USER ... FROM EXTERNAL PROVIDER` resolves the API identity. The workflow passes `AZURE_CLIENT_ID` as `deploy_service_principal_client_id`, and Terraform adds that principal to the SQL Entra admin group. Leave the variable empty on an apply that runs before the principal exists.
 
 The first revision can stay unhealthy until that membership exists and the Deploy job has created the user: the API connects as the identity, and Entra can lag behind the identity's creation.
+
+Import from `.iac/wayd` on the branch that defines the resources, with the Terraform version pinned on the workspace (`wayd-dev` is 1.14.0). A newer local CLI refuses the workspace, and `-ignore-remote-version` can write state that 1.14 cannot read.
+
+A group membership created by hand has to be imported, or the apply stops on the duplicate. The member id is the deploy principal's object id, not its client id. Group object id is `sql_ad_admin_object_id`.
+
+```bash
+terraform import 'azuread_group_member.deploy_sql_admin[0]' "<group-object-id>/member/<member-object-id>"
+```
+
+Import the Directory Readers assignment only when that server principal still exists. If an apply already removed the identity, that principal is gone: importing the old assignment id records a dead principal. Leave the assignment resource alone and let the next apply create it on the new identity.
+
+```bash
+# The id field of the assignment whose principalId is the SQL server identity.
+# The filter is part of the URL: some Azure CLI versions have no --url-query.
+az rest --method GET \
+  --url "https://graph.microsoft.com/v1.0/roleManagement/directory/roleAssignments?\$filter=principalId%20eq%20'<sql_server_identity_principal_id>'"
+
+terraform import azuread_directory_role_assignment.sql_server "<assignment-id>"
+```
 
 The sign-in uses OIDC (workload identity federation), so GitHub stores no client secret. Set it up once per environment, after the first `terraform apply` has created the SQL server:
 
@@ -144,6 +161,7 @@ Override these in the TFC workspace only if the defaults don't fit:
 | `sql_auto_pause_delay_in_minutes` | `60` | Set `-1` to disable auto-pause |
 | `sql_admin_login` | `waydadmin` | SQL Server admin login name |
 | `sql_ad_admin_login_username` | `Wayd SQL Admins` | Display name for AAD admin |
+| `deploy_service_principal_client_id` | `""` | Client id of the Deploy job's service principal. The workflow passes `AZURE_CLIENT_ID`. Empty skips adding it to the SQL Entra admin group. |
 | `allow_azure_services_sql_access` | `true` | Creates a `0.0.0.0-0.0.0.0` firewall rule. Container Apps consumption has no stable outbound IP, so the app cannot reach SQL through a tighter public firewall. Turn this off only together with a private endpoint, which also removes the path the deploy job uses. |
 | `signalr_sku` | `Free_F1` | |
 | `signalr_capacity` | `1` | |
@@ -190,10 +208,10 @@ For a brand-new environment:
 
 1. Create the TFC workspace (tag `wayd`) and set the required variables above
 2. Create the AAD SQL admin group and collect its object ID
-3. Configure the Terraform service principal on the TFC workspace
+3. Configure the Terraform service principal on the TFC workspace, including the Graph application roles under [Azure service principal (for Terraform)](#azure-service-principal-for-terraform)
 4. Trigger the workflow via `workflow_dispatch` against your branch to verify auth
 5. Merge to `main` to run the first automatic apply. Its **Deploy** job fails until the deploy credential exists.
-6. Create the [deploy job's Azure credential](#azure-credential-for-the-deploy-job), including its membership of the SQL Entra admin group, and re-run the Deploy job
+6. Create the [deploy job's Azure credential](#azure-credential-for-the-deploy-job), set `AZURE_CLIENT_ID`, and re-run the workflow. That apply adds the principal to the SQL Entra admin group, then Deploy creates the database user.
 
 ## How the API runs
 

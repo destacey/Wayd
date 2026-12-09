@@ -24,7 +24,18 @@ variable "sql_admin_pass" {
 
 variable "sql_ad_admin_object_id" {
   type        = string
-  description = "The Azure AD object ID of the group or user configured as the SQL Server AD administrator."
+  description = "The Azure AD object ID of the group or user configured as the SQL Server AD administrator. A group is required when deploy_service_principal_client_id is set, because Terraform adds that principal to it."
+}
+
+variable "deploy_service_principal_client_id" {
+  type        = string
+  description = "Client id of the service principal the Deploy job uses. When set, Terraform adds it to the SQL Entra admin group. Leave empty until that principal exists."
+  default     = ""
+
+  validation {
+    condition     = var.deploy_service_principal_client_id == "" || can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", var.deploy_service_principal_client_id))
+    error_message = "deploy_service_principal_client_id must be empty or a GUID."
+  }
 }
 
 variable "local_jwt_secret" {

@@ -11,7 +11,37 @@ resource "azurerm_mssql_server" "wayd_sql_server" {
     login_username = var.sql_ad_admin_login_username
   }
 
+  # CREATE USER ... FROM EXTERNAL PROVIDER resolves the principal through this identity.
+  # That principal needs Directory Readers, assigned below. An apply that omits this block removes it.
+  identity {
+    type = "SystemAssigned"
+  }
+
   tags = local.common_tags
+}
+
+# Activates the built-in role when this tenant has not already. The assignment must use template_id:
+# the role's object id differs per tenant and forces a replacement on every plan.
+resource "azuread_directory_role" "directory_readers" {
+  display_name = "Directory Readers"
+}
+
+resource "azuread_directory_role_assignment" "sql_server" {
+  role_id             = azuread_directory_role.directory_readers.template_id
+  principal_object_id = azurerm_mssql_server.wayd_sql_server.identity[0].principal_id
+}
+
+# The deploy job's token creates the API identity's database user, which only an Entra admin can do.
+# Absent until that principal exists; the workflow passes its client id.
+data "azuread_service_principal" "deploy" {
+  count     = var.deploy_service_principal_client_id != "" ? 1 : 0
+  client_id = var.deploy_service_principal_client_id
+}
+
+resource "azuread_group_member" "deploy_sql_admin" {
+  count            = var.deploy_service_principal_client_id != "" ? 1 : 0
+  group_object_id  = var.sql_ad_admin_object_id
+  member_object_id = data.azuread_service_principal.deploy[0].object_id
 }
 
 resource "azurerm_mssql_database" "wayd_db" {

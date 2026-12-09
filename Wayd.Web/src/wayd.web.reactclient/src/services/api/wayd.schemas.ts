@@ -18793,9 +18793,6 @@ export const SyncTriggerSource = {
   Api: 'Api',
 } as const;
 
-/**
- * How much data a sync from an external system reads.
- */
 export type SyncType = typeof SyncType[keyof typeof SyncType];
 
 

@@ -3,7 +3,6 @@ using System.Text.Json;
 using Wayd.AppIntegration.Application.Interfaces;
 using Wayd.AppIntegration.Domain.Interfaces;
 using Wayd.Common.Application.Employees.Commands;
-using Wayd.Common.Application.Enums;
 using Wayd.Common.Application.Identity.Users;
 using Wayd.Common.Domain;
 using Wayd.Common.Domain.Enums.AppIntegrations;

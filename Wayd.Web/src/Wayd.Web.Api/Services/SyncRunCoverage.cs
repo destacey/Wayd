@@ -1,5 +1,5 @@
 using Hangfire.Common;
-using Wayd.Common.Application.Enums;
+using Wayd.Common.Domain.Enums.AppIntegrations;
 using Wayd.Infrastructure.BackgroundJobs;
 
 namespace Wayd.Web.Api.Services;

@@ -1,7 +1,7 @@
 using System.Linq.Expressions;
 using Wayd.AppIntegration.Domain.Models;
 using Wayd.Common.Application.BackgroundJobs;
-using Wayd.Common.Application.Enums;
+using Wayd.Common.Domain.Enums.AppIntegrations;
 using Wayd.Common.Application.Models;
 using Wayd.Web.Api.Extensions;
 using Wayd.Web.Api.Interfaces;

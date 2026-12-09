@@ -3860,7 +3860,7 @@ public class UserServiceTests
     [Theory]
     [InlineData(null)]
     [InlineData("false")]
-    public async Task ResolveFromGenericOidcPrincipalAsync_ShouldNotApplyAStagedMigration_UnlessTheEmailIsVerified(string? emailVerified)
+    public async Task GetOrCreateFromGenericOidcPrincipalAsync_ShouldNotApplyAStagedMigration_UnlessTheEmailIsVerified(string? emailVerified)
     {
         // Arrange
         const string email = "alice@example.com";
@@ -3874,7 +3874,7 @@ public class UserServiceTests
         var sut = CreateSut();
 
         // Act
-        var result = await sut.ResolveFromGenericOidcPrincipalAsync(
+        var result = await sut.GetOrCreateFromGenericOidcPrincipalAsync(
             "Acme-Okta", CreateGenericPrincipal("okta-sub", email, emailVerified), TestContext.Current.CancellationToken);
 
         // Assert
@@ -3883,7 +3883,7 @@ public class UserServiceTests
     }
 
     [Fact]
-    public async Task ResolveFromGenericOidcPrincipalAsync_ShouldApplyAStagedMigration_WhenTheEmailIsVerified()
+    public async Task GetOrCreateFromGenericOidcPrincipalAsync_ShouldApplyAStagedMigration_WhenTheEmailIsVerified()
     {
         // Arrange
         const string email = "alice@example.com";
@@ -3898,7 +3898,7 @@ public class UserServiceTests
         var sut = CreateSut();
 
         // Act
-        var result = await sut.ResolveFromGenericOidcPrincipalAsync(
+        var result = await sut.GetOrCreateFromGenericOidcPrincipalAsync(
             "Acme-Okta", CreateGenericPrincipal("okta-sub", email, "true"), TestContext.Current.CancellationToken);
 
         // Assert
@@ -4090,13 +4090,294 @@ public class UserServiceTests
         result.Should().BeNull();
     }
 
-    private static ClaimsPrincipal CreateGenericPrincipal(string subject, string email, string? emailVerified)
+    private static ClaimsPrincipal CreateGenericPrincipal(
+        string subject, string email, string? emailVerified, string? givenName = null, string? familyName = null)
     {
         var claims = new List<Claim> { new("sub", subject), new("email", email) };
         if (emailVerified is not null)
             claims.Add(new Claim("email_verified", emailVerified));
+        if (givenName is not null)
+            claims.Add(new Claim("given_name", givenName));
+        if (familyName is not null)
+            claims.Add(new Claim("family_name", familyName));
 
         return new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
+    }
+
+    #endregion
+
+    #region GetOrCreateFromGenericOidcPrincipalAsync — registration
+
+    private const string GenericProviderName = "Acme-Okta";
+    private const string GenericDefaultRoleId = "role-guid-generic";
+    private const string GenericDefaultRoleName = "Contributor";
+
+    private static OidcProvider CreateGenericProviderWithPolicy(
+        bool allowAutoRegistration = true,
+        bool requireEmployeeRecord = true)
+    {
+        var faker = new OidcProviderFaker()
+            .WithName(GenericProviderName)
+            .AsGenericOidc();
+
+        faker = allowAutoRegistration
+            ? faker.WithAutoRegistration(requireEmployeeRecord, GenericDefaultRoleId)
+            : faker.WithoutAutoRegistration();
+
+        return faker.Generate();
+    }
+
+    // Arranges a GenericOidc first sign-in: no active identity, no staged migration, no account with the token's
+    // email, and a successful create. The employee lookup returns employeeId.
+    private void ArrangeGenericNewUserPath(OidcProvider provider, Guid? employeeId = null)
+    {
+        _mockOidcProviderRegistry
+            .Setup(r => r.GetByName(GenericProviderName, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(provider);
+
+        var existing = CreateUser(id: "existing", userName: "someone-else", loginProvider: LoginProviders.MicrosoftEntraId);
+        existing.NormalizedUserName = "SOMEONE-ELSE";
+        existing.NormalizedEmail = "SOMEONE-ELSE@EXAMPLE.COM";
+        _mockUserManager.Setup(x => x.Users).Returns(new[] { existing }.AsQueryable().BuildMockDbSet().Object);
+
+        _mockUserIdentityStore.Setup(s => s.FindActive(GenericProviderName, null, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((UserIdentity?)null);
+
+        _mockUserManager.Setup(x => x.FindByNameAsync(It.IsAny<string>())).ReturnsAsync((ApplicationUser?)null);
+        _mockUserManager.Setup(x => x.FindByEmailAsync(It.IsAny<string>())).ReturnsAsync((ApplicationUser?)null);
+        _mockUserManager.Setup(x => x.CreateAsync(It.IsAny<ApplicationUser>())).ReturnsAsync(IdentityResult.Success);
+        _mockUserManager.Setup(x => x.GetRolesAsync(It.IsAny<ApplicationUser>())).ReturnsAsync([]);
+        _mockUserManager.Setup(x => x.AddToRoleAsync(It.IsAny<ApplicationUser>(), It.IsAny<string>())).ReturnsAsync(IdentityResult.Success);
+
+        _mockRoleManager.Setup(x => x.FindByIdAsync(GenericDefaultRoleId))
+            .ReturnsAsync(new ApplicationRole(GenericDefaultRoleName) { Id = GenericDefaultRoleId });
+
+        _mockDispatcher.Setup(s => s.Send(It.IsAny<GetEmployeeByEmailQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(employeeId);
+    }
+
+    private static ClaimsPrincipal CreateGenericNewUserPrincipal(string? emailVerified = "true", string email = "newuser@acme.example") =>
+        CreateGenericPrincipal("okta-sub-new", email, emailVerified, "New", "User");
+
+    [Fact]
+    public async Task GetOrCreateFromGenericOidcPrincipalAsync_ShouldReturnTheLinkedUser_WhenAnActiveIdentityMatches()
+    {
+        // Arrange
+        var user = CreateUser(id: "user-linked", loginProvider: GenericProviderName);
+        _mockUserIdentityStore.Setup(s => s.FindActive(GenericProviderName, null, "okta-sub", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new UserIdentity { Id = Guid.NewGuid(), UserId = user.Id, User = user, Provider = GenericProviderName, ProviderSubject = "okta-sub", IsActive = true });
+        var sut = CreateSut();
+
+        // Act
+        var result = await sut.GetOrCreateFromGenericOidcPrincipalAsync(
+            GenericProviderName, CreateGenericPrincipal("okta-sub", "alice@example.com", "true"), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Should().NotBeNull();
+        result!.Value.Id.Should().Be(user.Id);
+        _mockOidcProviderRegistry.Verify(r => r.GetByName(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        _mockUserManager.Verify(x => x.CreateAsync(It.IsAny<ApplicationUser>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GetOrCreateFromGenericOidcPrincipalAsync_ShouldReturnNull_WhenAutoRegistrationIsDisabled()
+    {
+        // Arrange
+        ArrangeGenericNewUserPath(CreateGenericProviderWithPolicy(allowAutoRegistration: false), employeeId: Guid.NewGuid());
+        var sut = CreateSut();
+
+        // Act
+        var result = await sut.GetOrCreateFromGenericOidcPrincipalAsync(
+            GenericProviderName, CreateGenericNewUserPrincipal(), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Should().BeNull();
+        _mockUserManager.Verify(x => x.CreateAsync(It.IsAny<ApplicationUser>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("false")]
+    public async Task GetOrCreateFromGenericOidcPrincipalAsync_ShouldDenyRegistration_UnlessTheEmailIsVerified(string? emailVerified)
+    {
+        // Arrange
+        ArrangeGenericNewUserPath(CreateGenericProviderWithPolicy(requireEmployeeRecord: false), employeeId: Guid.NewGuid());
+        var sut = CreateSut();
+
+        // Act
+        var act = () => sut.GetOrCreateFromGenericOidcPrincipalAsync(
+            GenericProviderName, CreateGenericNewUserPrincipal(emailVerified), TestContext.Current.CancellationToken);
+
+        // Assert
+        await act.Should().ThrowAsync<ForbiddenException>().WithMessage("*has not verified your email address*");
+        _mockUserManager.Verify(x => x.CreateAsync(It.IsAny<ApplicationUser>()), Times.Never);
+        _mockDispatcher.Verify(s => s.Send(It.IsAny<GetEmployeeByEmailQuery>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GetOrCreateFromGenericOidcPrincipalAsync_ShouldDenyRegistration_WhenAnAccountAlreadyHasTheEmail()
+    {
+        // Arrange — linking would let this provider take over an account another provider signs in.
+        ArrangeGenericNewUserPath(CreateGenericProviderWithPolicy(requireEmployeeRecord: false));
+        var other = CreateUser(id: "user-entra", loginProvider: LoginProviders.MicrosoftEntraId);
+        _mockUserManager.Setup(x => x.FindByEmailAsync("newuser@acme.example")).ReturnsAsync(other);
+        var sut = CreateSut();
+
+        // Act
+        var act = () => sut.GetOrCreateFromGenericOidcPrincipalAsync(
+            GenericProviderName, CreateGenericNewUserPrincipal(), TestContext.Current.CancellationToken);
+
+        // Assert
+        await act.Should().ThrowAsync<ForbiddenException>().WithMessage("*already exists*not linked to this identity provider*");
+        _mockUserManager.Verify(x => x.CreateAsync(It.IsAny<ApplicationUser>()), Times.Never);
+        _mockUserIdentityStore.Verify(s => s.Add(It.IsAny<UserIdentity>(), It.IsAny<CancellationToken>()), Times.Never);
+        _mockUserIdentityStore.Verify(s => s.DeactivateAllActive(It.IsAny<string>(), It.IsAny<NodaTime.Instant>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GetOrCreateFromGenericOidcPrincipalAsync_ShouldDenyRegistration_WhenAnAccountsUserNameIsTheEmail()
+    {
+        // Arrange — a local account whose user name is the address but whose email differs is still that person's.
+        ArrangeGenericNewUserPath(CreateGenericProviderWithPolicy(requireEmployeeRecord: false));
+        var local = CreateUser(id: "user-local", userName: "newuser@acme.example", loginProvider: LoginProviders.Wayd);
+        _mockUserManager.Setup(x => x.FindByNameAsync("newuser@acme.example")).ReturnsAsync(local);
+        var sut = CreateSut();
+
+        // Act
+        var act = () => sut.GetOrCreateFromGenericOidcPrincipalAsync(
+            GenericProviderName, CreateGenericNewUserPrincipal(), TestContext.Current.CancellationToken);
+
+        // Assert
+        await act.Should().ThrowAsync<ForbiddenException>().WithMessage("*already exists*not linked to this identity provider*");
+        _mockUserManager.Verify(x => x.CreateAsync(It.IsAny<ApplicationUser>()), Times.Never);
+    }
+
+    public static TheoryData<string> EmailsWaydDoesNotAccept => new()
+    {
+        "not-an-address",
+        new string('a', 250) + "@acme.example", // longer than the 256 characters Identity stores
+    };
+
+    [Theory]
+    [MemberData(nameof(EmailsWaydDoesNotAccept))]
+    public async Task GetOrCreateFromGenericOidcPrincipalAsync_ShouldDenyRegistration_WhenTheEmailIsNotAnAddressWaydAccepts(string email)
+    {
+        // Arrange
+        ArrangeGenericNewUserPath(CreateGenericProviderWithPolicy(requireEmployeeRecord: false));
+        var sut = CreateSut();
+
+        // Act
+        var act = () => sut.GetOrCreateFromGenericOidcPrincipalAsync(
+            GenericProviderName, CreateGenericNewUserPrincipal(email: email), TestContext.Current.CancellationToken);
+
+        // Assert
+        await act.Should().ThrowAsync<ForbiddenException>().WithMessage("*cannot be used for a Wayd account*");
+        _mockUserManager.Verify(x => x.CreateAsync(It.IsAny<ApplicationUser>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GetOrCreateFromGenericOidcPrincipalAsync_ShouldLinkTheEmployee_WhenEmployeeNotRequiredButMatches()
+    {
+        // Arrange
+        var employeeId = Guid.NewGuid();
+        ArrangeGenericNewUserPath(CreateGenericProviderWithPolicy(requireEmployeeRecord: false), employeeId);
+        var sut = CreateSut();
+
+        // Act
+        var result = await sut.GetOrCreateFromGenericOidcPrincipalAsync(
+            GenericProviderName, CreateGenericNewUserPrincipal(), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Should().NotBeNull();
+        result!.Value.EmployeeId.Should().Be(employeeId.ToString());
+        _mockUserManager.Verify(x => x.CreateAsync(It.Is<ApplicationUser>(u => u.EmployeeId == employeeId)), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetOrCreateFromGenericOidcPrincipalAsync_ShouldDenyRegistration_WhenEmployeeRequiredButNoMatch()
+    {
+        // Arrange
+        ArrangeGenericNewUserPath(CreateGenericProviderWithPolicy(requireEmployeeRecord: true), employeeId: null);
+        var sut = CreateSut();
+
+        // Act
+        var act = () => sut.GetOrCreateFromGenericOidcPrincipalAsync(
+            GenericProviderName, CreateGenericNewUserPrincipal(), TestContext.Current.CancellationToken);
+
+        // Assert
+        await act.Should().ThrowAsync<ForbiddenException>().WithMessage("*restricted to users with an employee record*");
+        _mockUserManager.Verify(x => x.CreateAsync(It.IsAny<ApplicationUser>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GetOrCreateFromGenericOidcPrincipalAsync_ShouldCreateALinkedUser_WhenEmployeeRequiredAndMatches()
+    {
+        // Arrange
+        var employeeId = Guid.NewGuid();
+        ArrangeGenericNewUserPath(CreateGenericProviderWithPolicy(requireEmployeeRecord: true), employeeId);
+        UserIdentity? added = null;
+        _mockUserIdentityStore.Setup(s => s.Add(It.IsAny<UserIdentity>(), It.IsAny<CancellationToken>()))
+            .Callback<UserIdentity, CancellationToken>((identity, _) => added = identity)
+            .Returns(Task.CompletedTask);
+        var sut = CreateSut();
+
+        // Act
+        var result = await sut.GetOrCreateFromGenericOidcPrincipalAsync(
+            GenericProviderName, CreateGenericNewUserPrincipal(), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Should().NotBeNull();
+        result!.Value.EmployeeId.Should().Be(employeeId.ToString());
+        _mockDispatcher.Verify(s => s.Send(
+            It.Is<GetEmployeeByEmailQuery>(q => q.Email == "newuser@acme.example"), It.IsAny<CancellationToken>()), Times.Once);
+        _mockUserManager.Verify(x => x.CreateAsync(It.Is<ApplicationUser>(u =>
+            u.EmployeeId == employeeId
+            && u.Email == "newuser@acme.example"
+            && u.UserName == "newuser@acme.example"
+            && u.FirstName == "New"
+            && u.LastName == "User"
+            && u.LoginProvider == GenericProviderName)), Times.Once);
+        _mockUserManager.Verify(x => x.AddToRoleAsync(It.IsAny<ApplicationUser>(), GenericDefaultRoleName), Times.Once);
+        added.Should().NotBeNull();
+        added!.Provider.Should().Be(GenericProviderName);
+        added.ProviderTenantId.Should().BeNull();
+        added.ProviderSubject.Should().Be("okta-sub-new");
+        added.IsActive.Should().BeTrue();
+        added.UserId.Should().Be(result.Value.Id);
+    }
+
+    [Fact]
+    public async Task GetOrCreateFromGenericOidcPrincipalAsync_ShouldCreateAnUnlinkedUser_WhenEmployeeNotRequiredAndNoMatch()
+    {
+        // Arrange — the loosened posture: anyone the provider authenticates with a verified email gets an account.
+        ArrangeGenericNewUserPath(CreateGenericProviderWithPolicy(requireEmployeeRecord: false), employeeId: null);
+        var sut = CreateSut();
+
+        // Act
+        var result = await sut.GetOrCreateFromGenericOidcPrincipalAsync(
+            GenericProviderName, CreateGenericNewUserPrincipal(), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Should().NotBeNull();
+        result!.Value.EmployeeId.Should().BeNull();
+        _mockUserManager.Verify(x => x.CreateAsync(It.Is<ApplicationUser>(u => u.EmployeeId == null)), Times.Once);
+        _mockUserManager.Verify(x => x.AddToRoleAsync(It.IsAny<ApplicationUser>(), GenericDefaultRoleName), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetOrCreateFromGenericOidcPrincipalAsync_ShouldDenyRegistration_WhenNoNameCanBeResolved()
+    {
+        // Arrange
+        ArrangeGenericNewUserPath(CreateGenericProviderWithPolicy(requireEmployeeRecord: false), employeeId: null);
+        var sut = CreateSut();
+
+        // Act
+        var act = () => sut.GetOrCreateFromGenericOidcPrincipalAsync(
+            GenericProviderName, CreateGenericPrincipal("okta-sub-new", "newuser@acme.example", "true"), TestContext.Current.CancellationToken);
+
+        // Assert
+        await act.Should().ThrowAsync<ForbiddenException>().WithMessage("*did not supply your first and last name*");
+        _mockUserManager.Verify(x => x.CreateAsync(It.IsAny<ApplicationUser>()), Times.Never);
     }
 
     #endregion

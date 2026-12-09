@@ -61,12 +61,12 @@ public interface IUserService : ITransientService
     Task<(string Id, string? EmployeeId)> GetOrCreateFromPrincipalAsync(ClaimsPrincipal principal);
 
     /// <summary>
-    /// Resolves a user from a validated GenericOidc token principal. Unlike the
-    /// Entra path this does not provision new users — it handles the pending
-    /// provider migration case and looks up existing identities. Returns null if
-    /// the user cannot be resolved (new user, no pending migration).
+    /// Resolves a user from a validated GenericOidc token principal: an existing identity, then a staged provider
+    /// migration, then a new account when the provider's registration policy allows one. Returns null when the user is
+    /// unknown and the provider does not register new users; throws <c>ForbiddenException</c> when the policy or the
+    /// token refuses a registration.
     /// </summary>
-    Task<(string Id, string? EmployeeId)?> ResolveFromGenericOidcPrincipalAsync(
+    Task<(string Id, string? EmployeeId)?> GetOrCreateFromGenericOidcPrincipalAsync(
         string providerName,
         ClaimsPrincipal principal,
         CancellationToken cancellationToken);

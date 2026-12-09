@@ -1174,15 +1174,15 @@ public class TokenServiceTests
     public async Task ExchangeTokenAsync_ShouldThrowUnauthorized_WhenGenericOidcValidatesButNoMatchingUser()
     {
         // GenericOidc tokens are validated and routed to
-        // ResolveFromGenericOidcPrincipalAsync. When that method returns null
-        // (no existing identity, no pending migration), TokenService rejects
+        // GetOrCreateFromGenericOidcPrincipalAsync. When that method returns null
+        // (unknown user, provider does not register new users), TokenService rejects
         // with a user-facing message rather than a generic "Invalid token."
         var principal = CreateEntraPrincipal(); // claim shape doesn't matter for this path
         _mockOidcTokenValidator
             .Setup(v => v.Validate("Acme-Google", It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(GenericToken(principal, "Acme-Google"));
         _mockUserService
-            .Setup(s => s.ResolveFromGenericOidcPrincipalAsync("Acme-Google", principal, It.IsAny<CancellationToken>()))
+            .Setup(s => s.GetOrCreateFromGenericOidcPrincipalAsync("Acme-Google", principal, It.IsAny<CancellationToken>()))
             .ReturnsAsync(((string Id, string? EmployeeId)?)null);
 
         var act = () => _sut.ExchangeTokenAsync(
@@ -1192,6 +1192,27 @@ public class TokenServiceTests
         await act.Should().ThrowAsync<UnauthorizedException>()
             .WithMessage("No account found for this identity. Contact an administrator.");
         _mockUserService.Verify(s => s.GetOrCreateFromPrincipalAsync(It.IsAny<ClaimsPrincipal>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ExchangeTokenAsync_ShouldPassThroughForbidden_WhenGenericOidcRegistrationIsRefused()
+    {
+        // Arrange — a registration refusal is a 403 with its own reason, not the 401 for an unknown user.
+        var principal = CreateEntraPrincipal(); // claim shape doesn't matter for this path
+        _mockOidcTokenValidator
+            .Setup(v => v.Validate("Acme-Google", It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(GenericToken(principal, "Acme-Google"));
+        _mockUserService
+            .Setup(s => s.GetOrCreateFromGenericOidcPrincipalAsync("Acme-Google", principal, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new ForbiddenException("Registration is restricted to users with an employee record in Wayd."));
+
+        // Act
+        var act = () => _sut.ExchangeTokenAsync(
+            new ExchangeTokenCommand("Acme-Google", "valid-google-token"),
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        await act.Should().ThrowAsync<ForbiddenException>().WithMessage("*restricted to users with an employee record*");
     }
 
     [Fact]
@@ -1276,7 +1297,7 @@ public class TokenServiceTests
 
         // Assert
         result.Token.Should().NotBeNullOrWhiteSpace();
-        _mockUserService.Verify(s => s.ResolveFromGenericOidcPrincipalAsync(
+        _mockUserService.Verify(s => s.GetOrCreateFromGenericOidcPrincipalAsync(
             It.IsAny<string>(), It.IsAny<ClaimsPrincipal>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -1289,7 +1310,7 @@ public class TokenServiceTests
             .Setup(v => v.Validate("acme-google", It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(GenericToken(principal, "Acme-Google"));
         _mockUserService
-            .Setup(s => s.ResolveFromGenericOidcPrincipalAsync(It.IsAny<string>(), principal, It.IsAny<CancellationToken>()))
+            .Setup(s => s.GetOrCreateFromGenericOidcPrincipalAsync(It.IsAny<string>(), principal, It.IsAny<CancellationToken>()))
             .ReturnsAsync(((string Id, string? EmployeeId)?)null);
 
         // Act
@@ -1299,7 +1320,7 @@ public class TokenServiceTests
 
         // Assert
         await act.Should().ThrowAsync<UnauthorizedException>();
-        _mockUserService.Verify(s => s.ResolveFromGenericOidcPrincipalAsync("Acme-Google", principal, It.IsAny<CancellationToken>()), Times.Once);
+        _mockUserService.Verify(s => s.GetOrCreateFromGenericOidcPrincipalAsync("Acme-Google", principal, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Theory]
@@ -1321,7 +1342,7 @@ public class TokenServiceTests
 
         // Assert
         await act.Should().ThrowAsync<UnauthorizedException>().WithMessage("Invalid token.");
-        _mockUserService.Verify(s => s.ResolveFromGenericOidcPrincipalAsync(
+        _mockUserService.Verify(s => s.GetOrCreateFromGenericOidcPrincipalAsync(
             It.IsAny<string>(), It.IsAny<ClaimsPrincipal>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -1343,7 +1364,7 @@ public class TokenServiceTests
         // Assert
         await act.Should().ThrowAsync<UnauthorizedException>().WithMessage("Invalid token.");
         _mockUserService.Verify(s => s.GetOrCreateFromPrincipalAsync(It.IsAny<ClaimsPrincipal>()), Times.Never);
-        _mockUserService.Verify(s => s.ResolveFromGenericOidcPrincipalAsync(
+        _mockUserService.Verify(s => s.GetOrCreateFromGenericOidcPrincipalAsync(
             It.IsAny<string>(), It.IsAny<ClaimsPrincipal>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 

@@ -358,11 +358,12 @@ internal partial class UserService
     }
 
     /// <summary>
-    /// Resolves a user from a validated GenericOidc token. Handles the pending
-    /// provider migration case and finds existing identities by (provider, sub).
-    /// Does not create users: returns null when neither matches.
+    /// Resolves a user from a validated GenericOidc token: an existing identity by (provider, sub), then a staged
+    /// provider migration, then — when the provider's registration policy allows it — a new account (see
+    /// <see cref="CreateFromGenericOidcPrincipalAsync"/>). Returns null when the user is unknown and the provider does
+    /// not register new users.
     /// </summary>
-    public async Task<(string Id, string? EmployeeId)?> ResolveFromGenericOidcPrincipalAsync(
+    public async Task<(string Id, string? EmployeeId)?> GetOrCreateFromGenericOidcPrincipalAsync(
         string providerName,
         ClaimsPrincipal principal,
         CancellationToken cancellationToken)
@@ -400,8 +401,153 @@ internal partial class UserService
             return (migrated.Id, migrated.EmployeeId?.ToString());
         }
 
-        // GenericOidc does not provision new users; the caller rejects the sign-in.
-        return null;
+        var policy = await ResolveRegistrationPolicy(providerName);
+        if (!policy.AllowAutoRegistration)
+        {
+            // The caller turns this into its "no account found" refusal.
+            _logger.LogInformation(
+                "GenericOidc sign-in through provider {Provider} matched no account, and the provider does not register new users.",
+                providerName);
+            return null;
+        }
+
+        var created = await CreateFromGenericOidcPrincipalAsync(providerName, principal, subject, email, policy, cancellationToken);
+        return (created.Id, created.EmployeeId?.ToString());
+    }
+
+    /// <summary>
+    /// Creates the account for a first sign-in through a GenericOidc provider whose policy allows auto-registration,
+    /// with an identity row keyed on (provider, null tenant, sub) and the policy's default role.
+    /// <para>
+    /// A GenericOidc token has no claim the provider vouches for as a sign-in name, so the verified email is the only
+    /// identifier: the account's email and user name, and the key its employee is matched on. A token without one is
+    /// refused. An existing account with that address is refused rather than linked, since linking would let this
+    /// provider take over an account another provider signs in; moving an account here takes an admin-staged
+    /// migration. There is no first-user bootstrap: a GenericOidc provider is created by an administrator, so users
+    /// already exist.
+    /// </para>
+    /// </summary>
+    /// <param name="verifiedEmail">
+    /// The token's email, or null when the token carries no email or does not mark it <c>email_verified=true</c>.
+    /// </param>
+    /// <exception cref="ForbiddenException">The token, an existing account or the policy refuses the registration.</exception>
+    private async Task<ApplicationUser> CreateFromGenericOidcPrincipalAsync(
+        string providerName,
+        ClaimsPrincipal principal,
+        string subject,
+        string? verifiedEmail,
+        RegistrationPolicy policy,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(verifiedEmail))
+        {
+            _logger.LogWarning(
+                "GenericOidc registration denied for provider {Provider} (subject {Subject}): the token carries no email marked email_verified=true.",
+                providerName, subject);
+            throw new ForbiddenException(
+                "This identity provider has not verified your email address, so your account cannot be created. Contact an administrator.");
+        }
+
+        var email = verifiedEmail.Trim();
+
+        // A provider may verify an address Identity will not store; refused here, as the other gates are, rather than
+        // failing the create with a 500.
+        if (!email.IsValidEmailAddressFormat() || email.Length > MaxIdentityEmailLength)
+        {
+            _logger.LogWarning(
+                "GenericOidc registration denied for provider {Provider} (subject {Subject}): the verified email is not an address Wayd accepts.",
+                providerName, subject);
+            throw new ForbiddenException(
+                "Your email address cannot be used for a Wayd account. Contact an administrator.");
+        }
+
+        var existing = await _userManager.FindByEmailAsync(email) ?? await _userManager.FindByNameAsync(email);
+        if (existing is not null)
+        {
+            _logger.LogWarning(
+                "GenericOidc registration denied for provider {Provider} (subject {Subject}): an existing account matched by email, " +
+                "but no admin-staged migration authorizes linking it. MatchedUserProvider={MatchedUserProvider}.",
+                providerName, subject, existing.LoginProvider);
+            throw new ForbiddenException(
+                "An account already exists for this identity but is not linked to this identity provider. " +
+                "Contact an administrator to have it migrated.");
+        }
+
+        var employeeId = await GetEmployeeIdByEmail(email);
+        EnsureEmployeeRecord(policy, employeeId, email, email);
+
+        var (firstName, lastName, _) = await ResolveNewUserName(principal, employeeId);
+        if (firstName is null || lastName is null)
+        {
+            _logger.LogWarning(
+                "GenericOidc registration denied for provider {Provider} (subject {Subject}): no first and last name in the token's given/family name claims, a matched employee record, or the token's name claim.",
+                providerName, subject);
+            throw new ForbiddenException(
+                "Your identity provider did not supply your first and last name, so your account cannot be created. Contact an administrator.");
+        }
+
+        var user = new ApplicationUser
+        {
+            FirstName = firstName,
+            LastName = lastName,
+            Email = email,
+            NormalizedEmail = email.ToUpperInvariant(),
+            UserName = email,
+            NormalizedUserName = email.ToUpperInvariant(),
+            EmailConfirmed = true,
+            PhoneNumberConfirmed = true,
+            IsActive = true,
+            EmployeeId = employeeId,
+            LoginProvider = providerName,
+        };
+        var now = _dateTimeProvider.Now;
+        user.RecordCreation(EventActor.System, now);
+
+        // Resolved before anything is written, so a default role that cannot be granted leaves no account behind.
+        var roleName = await ResolveDefaultRoleName(policy);
+        var roleIdsByName = await GetRoleIdsByName(cancellationToken);
+
+        // The account, its role and its identity row land together, or a user is left who cannot sign in.
+        IdentityResult result = IdentityResult.Success;
+        try
+        {
+            await _userIdentityStore.ExecuteInTransaction(async ct =>
+            {
+                result = await _userManager.CreateAsync(user);
+                if (!result.Succeeded)
+                {
+                    user.ClearDomainEvents();
+                    throw new UserCreationRollbackException();
+                }
+
+                result = await AddToRoleRecorded(user, roleName, roleIdsByName, EventActor.System);
+                if (!result.Succeeded)
+                    throw new UserCreationRollbackException();
+
+                await _userIdentityStore.Add(new UserIdentity
+                {
+                    Id = Guid.NewGuid(),
+                    UserId = user.Id,
+                    Provider = providerName,
+                    ProviderTenantId = null,
+                    ProviderSubject = subject,
+                    IsActive = true,
+                    LinkedAt = now,
+                }, ct);
+            }, cancellationToken);
+        }
+        catch (UserCreationRollbackException)
+        {
+            _logger.LogError("Error creating user from GenericOidc provider {Provider} with role {RoleName}: {Errors}",
+                providerName, roleName, result.Errors.Select(e => e.Description));
+            throw new InternalServerException("Validation Errors Occurred.");
+        }
+
+        _logger.LogInformation(
+            "User {UserId} registered through GenericOidc provider {Provider} (subject {Subject}) with role {RoleName}.",
+            user.Id, providerName, subject, roleName);
+
+        return user;
     }
 
     /// <summary>
@@ -636,7 +782,7 @@ internal partial class UserService
         if (anyUserExists)
             EnsureEmployeeRecord(policy, employeeId, username, email);
 
-        var (firstName, lastName, nameSource) = await ResolveEntraUserName(principal, employeeId);
+        var (firstName, lastName, nameSource) = await ResolveNewUserName(principal, employeeId);
         if (firstName is null || lastName is null)
         {
             _logger.LogWarning(
@@ -646,7 +792,7 @@ internal partial class UserService
                 "Your identity provider did not supply your first and last name, so your account cannot be created. Contact an administrator.");
         }
 
-        if (nameSource != EntraNameSource.Claims && _logger.IsEnabled(LogLevel.Information))
+        if (nameSource != NewUserNameSource.Claims && _logger.IsEnabled(LogLevel.Information))
         {
             _logger.LogInformation(
                 "Entra token for ObjectId {ObjectId} carries no given/family name claims; the new user's name comes from {NameSource}.",
@@ -914,6 +1060,9 @@ internal partial class UserService
     }
 
     private sealed class UserCreationRollbackException : Exception { }
+
+    /// <summary>The longest email the Identity user store holds (<c>Email</c> and <c>UserName</c> are 256 characters).</summary>
+    private const int MaxIdentityEmailLength = 256;
 
     public async Task<Result<string>> CreateFirstAdministrator(CreateUserCommand command, CancellationToken cancellationToken)
     {
@@ -1375,8 +1524,8 @@ internal partial class UserService
         return employeeId;
     }
 
-    /// <summary>Where a new Entra user's first and last name were found.</summary>
-    private enum EntraNameSource
+    /// <summary>Where a new user's first and last name were found.</summary>
+    private enum NewUserNameSource
     {
         /// <summary>The token's given/family name claims.</summary>
         Claims,
@@ -1389,35 +1538,35 @@ internal partial class UserService
     }
 
     /// <summary>
-    /// Resolves a new Entra user's first and last name: the token's <c>given_name</c>/<c>family_name</c>, then the
+    /// Resolves a new SSO user's first and last name: the token's <c>given_name</c>/<c>family_name</c>, then the
     /// linked employee's name, then the <c>name</c> claim split by <see cref="SplitDisplayName"/>. Each source is taken only when
     /// it yields both names, so a token carrying just one of the claims falls through as a whole.
     /// <para>
-    /// The token is the access token issued for the API, which carries the name claims only when the app
-    /// registration adds them as optional claims, so the later sources are the usual path, not an edge case. The
+    /// An Entra access token carries the name claims only when the app registration adds them as optional claims, and
+    /// many generic providers leave them out of access tokens too, so the later sources are the usual path. The
     /// validator keeps short JWT claim names; the mapped <see cref="ClaimTypes"/> names are read only as a fallback.
     /// </para>
     /// </summary>
     /// <returns>Both names and their source, or nulls when no source yields both.</returns>
-    private async Task<(string? FirstName, string? LastName, EntraNameSource Source)> ResolveEntraUserName(
+    private async Task<(string? FirstName, string? LastName, NewUserNameSource Source)> ResolveNewUserName(
         ClaimsPrincipal principal, Guid? employeeId)
     {
         var givenName = (principal.FindFirstValue("given_name") ?? principal.FindFirstValue(ClaimTypes.GivenName))?.Trim();
         var familyName = (principal.FindFirstValue("family_name") ?? principal.FindFirstValue(ClaimTypes.Surname))?.Trim();
         if (!string.IsNullOrEmpty(givenName) && !string.IsNullOrEmpty(familyName))
-            return (givenName, familyName, EntraNameSource.Claims);
+            return (givenName, familyName, NewUserNameSource.Claims);
 
         if (employeeId.HasValue)
         {
             var employee = await _dispatcher.Send(new GetEmployeeQuery(employeeId.Value));
             if (!string.IsNullOrWhiteSpace(employee?.FirstName) && !string.IsNullOrWhiteSpace(employee.LastName))
-                return (employee.FirstName.Trim(), employee.LastName.Trim(), EntraNameSource.Employee);
+                return (employee.FirstName.Trim(), employee.LastName.Trim(), NewUserNameSource.Employee);
         }
 
         var split = SplitDisplayName(principal.FindFirstValue("name"));
         return split is { } names
-            ? (names.FirstName, names.LastName, EntraNameSource.DisplayName)
-            : (null, null, EntraNameSource.Claims);
+            ? (names.FirstName, names.LastName, NewUserNameSource.DisplayName)
+            : (null, null, NewUserNameSource.Claims);
     }
 
     /// <summary>

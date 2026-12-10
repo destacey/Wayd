@@ -116,6 +116,8 @@ public sealed class UpdateIncidentDetailsRequestValidator : CustomValidator<Upda
         RuleFor(r => r.RootCause).MaximumLength(4096);
         RuleFor(r => r.SeverityLevelId).NotEmpty();
         RuleFor(r => r.ReportedByEmployeeId).NotEmpty();
+        // An omitted noticedAt binds to the default instant, which would date the incident to 1970.
+        RuleFor(r => r.NoticedAt).NotEqual(default(Instant)).WithMessage("When the incident was noticed is required.");
     }
 }
 

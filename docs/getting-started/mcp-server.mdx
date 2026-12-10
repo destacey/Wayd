@@ -27,6 +27,7 @@ The MCP server exposes more than 500 tools across Wayd's core modules:
 | **[Organizations](../user-guide/organizations/index.mdx)**                         | List/view teams, teams of teams, users, and employees with their managers and direct reports. Create and update teams and manage their members, capacity, and time away. Review a team's activity history. Grade a team's backlog health. Read team sprint metrics, cadence velocity, and work distribution reports. Record and manage risks. |
 | **[Product Catalog](../user-guide/product-management/products.mdx)**              | List/view products and their status and activity history. Create, retype, reparent, tag, and delete products, including free tags typed by name. Record and end dependencies between products, and link the teams that work on each product. Manage product types, tag categories, and free tags. |
 | **[Product Delivery](../user-guide/product-management/delivery.mdx)**             | Plan, cut, release, and withdraw versions, releases, and release packages. Record deployments and how they ended. Manage deployment environments. Read the rollout, delivery metrics, and delivery overview. |
+| **[Incidents](../user-guide/product-management/incidents.mdx)**                    | List, filter, and read incidents and their figures. Open and update incidents, move them through responding, recovered, closed, or canceled, keep their timeline notes and linked work items, and link or create their Teams chat. Manage severity scales. |
 | **[Work Management](../user-guide/work-management/index.mdx)**                   | Read workspaces, work items, their children, dependencies, and metrics, and search work items. Read sprints and their backlogs, and start, complete, or reopen a sprint. Read the work processes, the workflows their work types follow and those workflows' statuses, and activate or deactivate a process. Manage work types and their levels. Run planning poker sessions, and join them, voting or not. |
 | **[Delivery Forecasting](../user-guide/work-management/delivery-forecasting.mdx)** | Forecast when a work item, PI objective, or project will be done, and how many backlog work items a team finishes by a date.                                                                                                                                                                                                                                                                              |
 | **[Imports](../user-guide/settings/imports.mdx)**                                  | Check a CSV file before importing it, then import the rows it checked. Follow import runs and their row outcomes, and stop, resume, or retry a run.                                                                                                                                                                                                                                                       |
@@ -179,9 +180,10 @@ Every tool's description is loaded into the conversation before any work starts,
 | `work`         | Workspaces, work items, sprints, work processes, work types and statuses                                  |
 | `imports`      | Checking, applying and following CSV imports                                                              |
 | `intake`       | Intake requests and their review, desks, channels, tag categories, free tags; add `discussions` for their conversation |
-| `discussions`  | The conversation on an intake request, a project or an incident: threads, messages, replies, internal notes; a desk's conversation settings |
+| `discussions`  | The conversation on an intake request, a project or an incident: threads, messages, replies, internal notes, edits, deletions, locking; a desk's conversation settings |
 | `kpis`         | A record's scorecard and KPI history; adding, changing and closing KPIs; recording measurements |
-| `incidents`    | Incident severity scales                                                                                  |
+| `incidents`    | Incidents, their lifecycle, timeline, work items and Teams chat; incident severity scales                 |
+| `links`        | The web links on a team, planning interval, objective, risk, portfolio, program, project, strategic initiative, incident or sprint |
 
 Choose them on the URL, or in headers if your client sends them:
 
@@ -207,7 +209,7 @@ Hosted assistants that sign in cannot send headers, so give them the selection o
 
 Read-only mode limits which tools are offered, not what your account may do. For a guarantee, connect with read-only access: approve the assistant with **Read-only access** when you [sign in](#connecting-with-sign-in), or use a [read-only personal access token](./your-profile.mdx#creating-a-token). Wayd then refuses any change, whatever the assistant tries, and offers only the read-only tools without being asked.
 
-The skills tool, `Skills_Get`, the skill prompts and the `Me_*` tools are offered on every connection, whatever toolsets you chose; read-only mode keeps all of them except the ones that change something: `Me_Follow`, `Me_Unfollow`, the three that mark notifications read, and the four that mute and unmute.
+The skills tool, `Skills_Get`, the skill prompts, `Search_Records` and the `Me_*` tools are offered on every connection, whatever toolsets you chose; read-only mode keeps all of them except the ones that change something: `Me_Follow`, `Me_Unfollow`, the three that mark notifications read, and the four that mute and unmute.
 
 ### Large Results
 
@@ -223,7 +225,7 @@ The `@wayd/mcp` npm package is retired and receives no further updates; its last
 
 ## Agent Skills
 
-The endpoint serves sixteen pre-built skills that guide the assistant through common workflows, as prompts and through `Skills_Get`. In Claude Code you can also install them and run them as slash commands:
+The endpoint serves seventeen pre-built skills that guide the assistant through common workflows, as prompts and through `Skills_Get`. In Claude Code you can also install them and run them as slash commands:
 
 - **`/wayd-ppm`** — Portfolio, program, project, and strategic initiative operations, including scoring, health checks, status changes, and tasks
 - **`/wayd-pi`** — Planning intervals, iterations, objectives, and risks
@@ -232,14 +234,15 @@ The endpoint serves sixteen pre-built skills that guide the assistant through co
 - **`/wayd-roadmaps`** — Roadmap exploration with activities and milestones
 - **`/wayd-story-maps`** — Story map analysis and management with goals, steps, tasks, swim lanes, and personas
 - **`/wayd-teams`** — Team lookup and resolving team names to IDs, backlog health, team work distribution reports, and managing teams, members, capacity, holiday calendars and risks
-- **`/wayd-users`** — User lookup and resolving names to UUIDs for assignees and project roles
+- **`/wayd-users`** — User lookup, resolving names to UUIDs for assignees and project roles, and finding any record by name or key
 - **`/wayd-employees`** — Employees, their managers and direct reports, and time away
 - **`/wayd-work`** — Workspaces, work items, sprints, and the work processes, types and statuses behind them
 - **`/wayd-estimation`** — Planning poker sessions and estimation scales
 - **`/wayd-imports`** — Loading CSV data: writing a file, checking it with a preflight, importing it, and following import runs
-- **`/wayd-incidents`** — Incident severity scales under Product Management — list seeded and custom sets, select which scale the organization uses, and manage custom sets (requires `product-management` and `incident-management` feature flags)
+- **`/wayd-incidents`** — Incidents under Product Management — finding and reading them, opening and updating them, moving them through their lifecycle, their timeline notes, work items and Teams chat — and the severity scales they are rated on (requires `product-management` and `incident-management` feature flags)
 - **`/wayd-intake`** — Raising intake requests, following what happened to them, reviewing them on a desk, and setting up desks, channels and tag categories
-- **`/wayd-discussions`** — Holding the conversation on an intake request, a project or an incident: reading its threads, posting and replying, internal notes on requests, mentions, and a desk's conversation settings
+- **`/wayd-discussions`** — Holding the conversation on an intake request, a project or an incident: reading its threads, posting and replying, internal notes on requests, mentions, editing and deleting messages, locking a conversation, and a desk's conversation settings
+- **`/wayd-links`** — The web links on a record: listing, adding, changing, and removing them
 - **`/wayd-kpis`** — Reading a record's scorecard and a KPI's history, recording and correcting measurements for each kind of measurement window, and setting up, changing, closing and removing KPIs (requires the `kpis` feature flag)
 
 Install the skills:
@@ -433,15 +436,31 @@ The catalog is one typed tree of what your organization owns — products, platf
 | `ProductTagCategories_AddTag` / `ProductTagCategories_RenameTag`                              | Manage the tags in a category                                                            |
 | `ProductTagCategories_SetTagActive`                                                           | Take a single tag out of use, or put it back                                             |
 | `ProductTagCategories_DeleteTag`                                                              | Permanently delete a tag no product carries                                              |
-| `IncidentSeveritySets_GetSets` / `IncidentSeveritySets_GetSet`                                | List incident severity scales (seeded and custom), or get one with ordered levels        |
-| `IncidentSeveritySets_CreateSet` / `IncidentSeveritySets_UpdateSet`                           | Create a custom scale, or rename it and replace its level names (most severe first)      |
-| `IncidentSeveritySets_SetActiveStatus`                                                        | Activate or deactivate a custom scale (system scales cannot be deactivated)              |
-| `IncidentSeveritySets_SelectSet`                                                                | Choose which active scale new incidents will use                                         |
-| `IncidentSeveritySets_DeleteSet`                                                              | Permanently delete a custom scale that is not selected and not in use                    |
 
 Dependencies are **rolled up**: a product line's list includes its services' links to anything outside it. Strength has no default — hard if the product stops working without the other, soft if it only degrades — and a dependency that stopped should be **ended, not removed**, so the record of when it held survives.
 
 Three behaviours worth knowing. Tagging in a category that only allows one value **silently replaces** the existing tag rather than refusing. Deleting a product is a **hard delete**, refused while anything depends on it. And seeded system types and categories **cannot be edited or deleted, but can be deactivated** — so an organization can hide a type it doesn't use. Individual tags inside a seeded category are the exception: they can't be deactivated either, so retire the whole category instead.
+
+### Incidents
+
+In the `incidents` toolset (`product-management` and `incident-management` feature flags).
+
+| Tool | Description |
+| --- | --- |
+| `Incidents_GetIncidents` / `Incidents_GetFigures` / `Incidents_GetFilterOptions` | List incidents by status, severity or a filter; the active count, longest active incident and mean time to recover; the values each filter column holds |
+| `Incidents_GetIncident` / `Incidents_GetStatusWorkflow` | Read an incident by id or key, and the statuses its workflow moves through |
+| `Incidents_CreateIncident` / `Incidents_UpdateIncident` | Open an incident, or replace its details (every field; status changes through its lifecycle) |
+| `Incidents_GetWorkflowActions` / `Incidents_ApplyWorkflowAction` | List and apply the lifecycle moves its workflow allows: begin responding, mark recovered, close, cancel |
+| `Incidents_GetTimelineNotes` / `Incidents_AddTimelineNote` / `Incidents_GetTimelineLinkEntries` | Read and add the commander's timeline notes, and read the work item and link changes on its timeline |
+| `Incidents_GetWorkItems` / `Incidents_SetWorkItems` | Read the linked work items, or replace the whole set |
+| `Incidents_LinkTeamsChat` / `Incidents_CreateTeamsChat` | Store a pasted Teams chat link, or create the chat through the Teams connector |
+| `IncidentSeveritySets_GetSets` / `IncidentSeveritySets_GetSet` | List incident severity scales (seeded and custom), or get one with ordered levels |
+| `IncidentSeveritySets_CreateSet` / `IncidentSeveritySets_UpdateSet` | Create a custom scale, or rename it and replace its level names (most severe first) |
+| `IncidentSeveritySets_SetActiveStatus` | Activate or deactivate a custom scale (system scales cannot be deactivated) |
+| `IncidentSeveritySets_SelectSet` | Choose which active scale incidents are rated on; existing incidents are re-rated when next updated |
+| `IncidentSeveritySets_DeleteSet` | Permanently delete a custom scale that is not selected and not in use |
+
+An update replaces every detail, and checks the severity level against the selected scale: after switching scales, an older incident must be re-rated before anything else on it can change. Lifecycle moves happen only through `Incidents_ApplyWorkflowAction`, and only the moves `Incidents_GetWorkflowActions` lists are allowed.
 
 ### Product Delivery
 
@@ -547,6 +566,7 @@ Besides the tools in the tables above, these are offered:
 | Tool | Toolset | Description |
 | --- | --- | --- |
 | `Skills_Get` | (every connection) | Read one of the [agent skills](#agent-skills), or one of its reference files |
+| `Search_Records` | (every connection) | Find a record you do not know the area of — work items, workspaces, teams, employees, planning intervals, iterations, sprints, objectives, roadmaps, portfolios, programs, projects and strategic initiatives — by name, and work items, workspaces, teams and projects by key too; employees by first or last name. Grouped by kind and limited to those you may view |
 | `Me_GetProfile` | (every connection) | Who the signed-in person is: their user account and, more usefully, the employee it is linked to, whose id role and assignee fields take |
 | `Me_GetHomeContext` | (every connection) | What you are involved in, as counts: your teams and teams of teams, approved and active projects by role, intake desks by role and the open requests you raised, open risks assigned to you, the products your teams work on, and the active roadmaps you own — zeros, not an error, for an account with no linked employee |
 | `Me_GetUpcomingReleases` | (every connection) | The releases and versions due to ship on the products your teams work on within a window you choose (14 days unless you say), and those already past their target date, each marked; releases need the Releases view permission and versions the Delivery view permission (`product-management` feature flag) |
@@ -583,7 +603,8 @@ The endpoint also covers these areas:
 | `PokerSessions_*`, `EstimationScales_*` | `planning` | Run planning poker sessions — rounds, votes, reveal and consensus — set a session's facilitators, visibility and invites, read which record each round estimates, list the sessions one area of Wayd holds (`hostKind` with `hostId`; the plain list leaves them out), list an invited team's members, join and turn voting on or off, publish a round's accepted estimate to the record it estimates, and manage estimation scales, whose changed values publish a new version that existing sessions do not move to |
 | `Portfolios_*`, `Programs_*`, `Projects_*`, `Tasks_*`, `ProjectLifecycles_*`, `StrategicInitiatives_*`, `ExpenditureCategories_*`, `ScoringModels_*` | `ppm` | Delete portfolios, programs and projects; list scoring models, assign them to portfolios and move projects on the ranking board; assign and change project lifecycles and manage the lifecycles themselves; record project scores; create, update and delete strategic initiatives and their KPIs; manage expenditure categories |
 | `IntakeRequests_*`, `IntakeDesks_*`, `IntakeChannels_*`, `IntakeRequestTagCategories_*`, `IntakeRequestTags_*`, `IntakeEmployeeOptions_*` | `intake` | Submit, edit and withdraw intake requests and read where they stand and how far their delivery has got; ask the requester a question while moving the request to Waiting on Requester; review them on a desk — change status, assign, tag, score and rank, estimate, move to another desk, manage participants, record the projects and work items a request became, and the project deliverables that meet it; list the requests behind a project or work item, or what a list of requests became; set up desks, channels, tag categories and a desk's scoring model and estimation scale; start a planning poker session on a desk and add its requests to one (`planning-poker` feature flag too); move a desk and its requests onto another review workflow; rename, merge and delete free tags (`demand-management` feature flag) |
-| `Discussions_*` | `discussions` | Read the conversation on an intake request, a project or an incident — its threads and the record's changes between them, or one message a notification points to — post a message with a subject, reply in a thread, write a request's internal notes, and read or change how an intake desk's conversations work |
+| `Discussions_*` | `discussions` | Read the conversation on an intake request, a project or an incident — its threads and the record's changes between them, or one message a notification points to — post a message with a subject, reply in a thread, write a request's internal notes, edit or delete a message and read its earlier versions, lock or unlock a conversation, and read or change how an intake desk's conversations work |
+| `Links_*` | `links` | List, add, change and remove the web links on a team, planning interval, PI objective, risk, portfolio, program, project, strategic initiative, incident or sprint |
 | `Kpis_*`, `KpiCategories_*` | `kpis` | Read the scorecard of a team, team of teams, project, program, portfolio or strategic initiative — each KPI's goal, measurement window, latest reading or rolling average, health and trend — its closed KPIs, one KPI's measurement history, and the KPI categories; add, update, close, reopen, reorder and remove KPIs; record, correct and remove measurements by period, as-of day or moment; read a KPI's checkpoint plan and how each checkpoint was met, and replace the plan; list the metrics a record's KPIs can be computed from, switch a KPI to a metric or back, compute its history, correct, reset and recalculate computed values (`kpis` feature flag) |
 
 The patch tools take a JSON Patch (RFC 6902) and leave alone anything it does not name, so they avoid the [whole-record overwrite](#changes-that-ask-first) of the matching update tools.

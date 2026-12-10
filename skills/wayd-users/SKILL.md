@@ -1,6 +1,6 @@
 ---
 name: wayd-users
-description: Read before calling the Wayd MCP tools named Users_* or Me_*, and before putting a person into any role or assignee field. Guides agents working with Wayd users via the Wayd MCP server, finding out who the person asking is, and resolving a person's name to the employee id that role and assignee fields require. Use when a request is about the person asking (my tickets, my teams, projects I manage, my allocations), when looking up a user, or when a project, program, or portfolio role list (sponsorIds, ownerIds, managerIds, memberIds), a task's assigneeIds, or an activity-history payload needs a person matched to an id.
+description: Read before calling the Wayd MCP tools named Users_*, Me_* or Search_*, and before putting a person into any role or assignee field. Guides agents working with Wayd users via the Wayd MCP server, finding out who the person asking is, and resolving a person's name to the employee id that role and assignee fields require. Use when a request is about the person asking (my tickets, my teams, projects I manage, my allocations), when looking up a user, or when a project, program, or portfolio role list (sponsorIds, ownerIds, managerIds, memberIds), a task's assigneeIds, or an activity-history payload needs a person matched to an id, and when the user names a record without saying which area it is in.
 ---
 
 # Wayd Users
@@ -79,3 +79,23 @@ For anything else about yourself, take `employee.id` from `Me_GetProfile` and pa
 To go the other way (employee id in a payload to a name), match it against `employee.id` in the same `Users_GetUsers` result. Some employees have no user account, so an unmatched id is not an error — report it as an id.
 
 If `Users_GetUsers` is denied (it needs the Users view permission), take employee ids from a record the person is already on instead: the role lists on `Projects_GetProject` or the members of `Projects_GetProjectTeam`.
+
+## Finding a record by name
+
+When the user names a record — "the Atlas project", "PI 2026.1", "the checkout epic" — and you do not know which area it is in, `Search_Records` looks for `query` (2 to 256 characters) among work items, workspaces, teams and teams of teams, employees, planning intervals and their iterations, teams and objectives, sprints, roadmaps, portfolios, programs, projects and strategic initiatives. It is offered on every connection, whatever toolsets were chosen.
+
+- **What it matches.** Work items, workspaces, teams, planning interval teams and projects match on name or key (a team on its code). Every other kind matches on name only, so a planning interval's, program's or portfolio's number is never found: search its name. Employees match on first name or last name separately, so "Jane Smith" finds nobody; search "Smith" and pick from the results. Inactive teams and employees are left out.
+- **What comes back.** Results are grouped by kind, only for kinds the caller may view and that matched, each with its first `maxResultsPerCategory` matches (5 by default, up to 25) and `totalCount`. When `totalCount` is larger than the matches shown, search for something more specific rather than raising the limit.
+- **Following a match.** Each match carries `entityType`, `key` and sometimes `auxKey`:
+
+| `entityType` | Read it with |
+| --- | --- |
+| `WorkItem` | `Workspaces_GetWorkItem`: `auxKey` is the workspace key (`idOrKey`), `key` the `workItemKey` |
+| `Team`, `TeamOfTeams` | `key` is the team's code; `auxKey` is the numeric key `Teams_GetTeam` or `TeamsOfTeams_GetTeamOfTeams` takes |
+| `PlanningIntervalIteration`, `PlanningIntervalObjective` | `auxKey` is the planning interval's key, `key` the iteration's or objective's |
+| `PiTeam` | `auxKey` is `{planningIntervalKey}\|{teamCode}`, the code in lower case |
+| `Iteration` | A sprint: `key` is the `idOrKey` `Sprints_GetSprint` takes |
+| Any other | `key` is the `idOrKey` of that area's get tool |
+
+- Several matches of the same kind mean the user must choose: list them and ask. Do not pick for them.
+- Incidents, products and releases are not searched; use their own list tools. When you already know the area, that area's own search or list tool is more precise — `Workspaces_SearchWorkItems` for work items, `Users_GetUsers` for a person's employee id.

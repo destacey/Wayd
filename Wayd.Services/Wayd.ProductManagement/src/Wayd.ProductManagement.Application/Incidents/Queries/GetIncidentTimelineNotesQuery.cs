@@ -40,6 +40,7 @@ public sealed class GetIncidentTimelineNotesQueryHandler(IProductManagementDbCon
             .AsNoTracking()
             .Where(n => n.IncidentId == incidentId)
             .OrderBy(n => n.RecordedAt)
+            .ThenBy(n => n.Id)
             .Join(
                 // A deleted employee's entries stay on the timeline, under their name.
                 _context.Employees.AsNoTracking().IgnoreQueryFilters(),

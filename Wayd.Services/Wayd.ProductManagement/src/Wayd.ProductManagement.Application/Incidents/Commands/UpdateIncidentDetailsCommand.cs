@@ -30,6 +30,8 @@ public sealed class UpdateIncidentDetailsCommandValidator : AbstractValidator<Up
         RuleFor(c => c.Remediation).MaximumLength(4096);
         RuleFor(c => c.RootCause).MaximumLength(4096);
         RuleFor(c => c.SeverityLevelId).NotEmpty();
+        // An omitted noticedAt binds to the default instant, which would date the incident to 1970.
+        RuleFor(c => c.NoticedAt).NotEqual(default(Instant)).WithMessage("When the incident was noticed is required.");
         RuleFor(c => c.ProductIds).NotNull();
         RuleFor(c => c.ReportedByEmployeeId).NotEmpty();
         RuleFor(c => c.CommanderEmployeeId)

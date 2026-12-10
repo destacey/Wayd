@@ -24091,7 +24091,9 @@ export type MyNotificationsGetUnreadCountParams = {
 };
 
 export type SearchSearchParams = {
+  /** The text to find in a record's name, or for some kinds its key, 2 to 256 characters. */
   query?: string;
+  /** The most matches to return for each kind of record, 1 to 25; 5 by default. */
   maxResultsPerCategory?: number;
 };
 

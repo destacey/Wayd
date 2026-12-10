@@ -160,6 +160,7 @@ public class DiscussionsController(IDispatcher dispatcher) : ControllerBase
     [EndpointSummary("Edit your own message.")]
     [EndpointDescription(
         $"{ChannelTypeDocs} Replaces the subject and text of a message you wrote, keeping the version it replaces as a revision; nothing is recorded when nothing changed. `subject` must be blank on a reply in a thread. Returns 403 when you are not the author or may no longer write that kind of message, 404 when the record or message does not exist or you cannot read it, 400 when the message was deleted or the conversation is locked, and 409 when the message was edited or deleted at the same moment. Requires your account to be linked to an employee.")]
+    [McpTool("Discussions_EditMessage", "Edit my message")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
@@ -178,6 +179,7 @@ public class DiscussionsController(IDispatcher dispatcher) : ControllerBase
     [EndpointSummary("Delete a message, leaving a tombstone.")]
     [EndpointDescription(
         $"{ChannelTypeDocs} Deletes a message: its subject, text, earlier versions and mentions are removed, and a tombstone naming who deleted it and when stays in the conversation, so a thread is never quietly rewritten. You may delete your own message; a moderator may delete anyone's. Returns 403 when you may not delete it, 404 when the record or message does not exist or you cannot read it, 400 when it was already deleted, and 409 when it was edited at the same moment. Requires your account to be linked to an employee.")]
+    [McpTool("Discussions_DeleteMessage", "Delete a message")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
@@ -195,6 +197,7 @@ public class DiscussionsController(IDispatcher dispatcher) : ControllerBase
     [EndpointSummary("Get the earlier versions of a message.")]
     [EndpointDescription(
         $"{ChannelTypeDocs} Returns every version of the message its edits replaced, newest first, each with its `subject`, `body` and when it was `replacedOn`. Empty for a message never edited, or deleted. Returns 404 when the record or message does not exist or you cannot read it.")]
+    [McpTool("Discussions_GetRevisions", "Read a message's earlier versions")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -213,6 +216,7 @@ public class DiscussionsController(IDispatcher dispatcher) : ControllerBase
     [EndpointSummary("Lock a record's conversation.")]
     [EndpointDescription(
         $"{ChannelTypeDocs} Locks the conversation: nothing can be posted, replied or edited until it is unlocked. Locking a record nobody has posted on opens its conversation locked. Moderators only: returns 403 otherwise, 404 when the record does not exist or you cannot read it, 400 when it is already locked, and 409 when the conversation changed at the same moment. Requires your account to be linked to an employee.")]
+    [McpTool("Discussions_Lock", "Lock a conversation")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
@@ -230,6 +234,7 @@ public class DiscussionsController(IDispatcher dispatcher) : ControllerBase
     [EndpointSummary("Unlock a record's conversation.")]
     [EndpointDescription(
         $"{ChannelTypeDocs} Unlocks the conversation so people can post again. Moderators only: returns 403 otherwise, 404 when the record does not exist or you cannot read it, 400 when it is not locked, and 409 when the conversation changed at the same moment. Requires your account to be linked to an employee.")]
+    [McpTool("Discussions_Unlock", "Unlock a conversation")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]

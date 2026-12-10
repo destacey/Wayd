@@ -19,6 +19,7 @@ namespace Wayd.Web.Api.Controllers.Links;
 [Route("api/links/{ownerType}/{ownerId:guid}")]
 [ApiController]
 [Authorize]
+[McpTools(McpToolset.Links, "wayd-links")]
 public class LinksController(IDispatcher dispatcher) : ControllerBase
 {
     private const string OwnerDocs =
@@ -32,6 +33,7 @@ public class LinksController(IDispatcher dispatcher) : ControllerBase
     [HttpGet]
     [EndpointSummary("Get a record's links.")]
     [EndpointDescription($"{OwnerDocs} Returns the record's links by name, and whether you may change them (`canManage`).")]
+    [McpTool("Links_GetLinks", "List a record's links")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -49,6 +51,7 @@ public class LinksController(IDispatcher dispatcher) : ControllerBase
     [HttpGet("{linkId:guid}")]
     [EndpointSummary("Get one of a record's links.")]
     [EndpointDescription($"{OwnerDocs} Returns 404 too when the link is on another record.")]
+    [McpTool("Links_GetLink", "Get a link")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -66,6 +69,7 @@ public class LinksController(IDispatcher dispatcher) : ControllerBase
     [HttpPost]
     [EndpointSummary("Add a link to a record.")]
     [EndpointDescription($"{OwnerDocs} Returns the new link's id. The address must be a full web address. {ManageDocs}")]
+    [McpTool("Links_AddLink", "Add a link to a record", Destructive = false)]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
@@ -83,6 +87,7 @@ public class LinksController(IDispatcher dispatcher) : ControllerBase
     [HttpPut("{linkId:guid}")]
     [EndpointSummary("Change a link's name and address.")]
     [EndpointDescription($"{OwnerDocs} Send both fields, including the one that stays. A new address must be a full web address. {ManageDocs}")]
+    [McpTool("Links_UpdateLink", "Change a link")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
@@ -98,6 +103,7 @@ public class LinksController(IDispatcher dispatcher) : ControllerBase
     [HttpDelete("{linkId:guid}")]
     [EndpointSummary("Remove a link from a record.")]
     [EndpointDescription($"{OwnerDocs} {ManageDocs}")]
+    [McpTool("Links_RemoveLink", "Remove a link from a record")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]

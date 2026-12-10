@@ -26,6 +26,7 @@ namespace Wayd.Web.Api.Controllers.ProductManagement;
 [Route("api/product-management/incidents")]
 [ApiController]
 [FeatureGate(RequirementType.All, FeatureFlags.Names.ProductManagement, FeatureFlags.Names.IncidentManagement)]
+[McpTools(McpToolset.Incidents, "wayd-incidents")]
 public class IncidentsController(IDispatcher dispatcher, IWorkDbContext workDbContext, ICsvService csvService) : ControllerBase
 {
     private readonly IDispatcher _dispatcher = dispatcher;
@@ -37,6 +38,7 @@ public class IncidentsController(IDispatcher dispatcher, IWorkDbContext workDbCo
     [EndpointSummary("List incidents, filtered and sorted, highest key first by default.")]
     [EndpointDescription(
         "One page of the incidents matching the state and severity filters. `filter` and `sort` use Gridify syntax over `key`, `title`, `severity`, `state`, `products`, `releases`, `reportedBy`, `commander` and `noticedAt`: `filter=title=*checkout` (contains), `^` starts with, `$` ends with, `!=` not equal, `field=` blank, `,` and, `|` or, parentheses to group, `\\` before any other character to match it literally. `severity`, `products`, `releases`, `reportedBy` and `commander` match by id (`reportedBy=0196a8d5-…`), `state` by status name, and `noticedAt` takes ISO instants (`noticedAt>=2026-03-01T00:00:00Z`). `products` and `releases` match an incident holding any of the ids, cannot be sorted by, and cannot be compared with blank. `sort=severity asc, noticedAt desc`: severity sorts by its rank and people by name. A field outside that list fails with a 422. The values each filterable column holds come from `GET filter-options`.")]
+    [McpTool("Incidents_GetIncidents", "List incidents")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<PagedResponse<IncidentSummaryDto>>> GetIncidents(
@@ -60,6 +62,7 @@ public class IncidentsController(IDispatcher dispatcher, IWorkDbContext workDbCo
     [EndpointSummary("List the values one incidents column holds, for its filter.")]
     [EndpointDescription(
         "The distinct values `field` holds across every incident, each with the `value` to send as `field=value` in the list's `filter` and the `label` to show for it. `field` is one of `severity` (in rank order), `state`, `products`, `releases`, `reportedBy` or `commander`; the others are in label order. `search` keeps the labels containing it, ignoring case. At most `limit` values (1 to 200, 100 by default) are returned; `hasMore` is true when more match, so narrow them with `search`. An unknown field fails with a 422.")]
+    [McpTool("Incidents_GetFilterOptions", "List the values an incident filter can take")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<ListFilterOptionsDto>> GetFilterOptions(
@@ -80,6 +83,7 @@ public class IncidentsController(IDispatcher dispatcher, IWorkDbContext workDbCo
     [EndpointSummary("Figures for the filtered incidents.")]
     [EndpointDescription(
         "The active count, the longest active incident, and the mean time to recover describe every incident matching the state and severity filters, including rows on other pages.")]
+    [McpTool("Incidents_GetFigures", "Get incident figures")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     public async Task<ActionResult<IncidentFiguresDto>> GetIncidentFigures(
         [FromQuery] ProductStatusAlias[]? status = null,
@@ -96,6 +100,9 @@ public class IncidentsController(IDispatcher dispatcher, IWorkDbContext workDbCo
     [HttpGet("{idOrKey}")]
     [MustHavePermission(ApplicationAction.View, ApplicationResource.Incidents)]
     [EndpointSummary("Get one incident by id or key.")]
+    [EndpointDescription(
+        "Accepts the incident's UUID or numeric key. Returns its details, severity, status, people, products and releases, response dates and Teams chat. Its lifecycle moves come from the workflow-actions endpoint, its timeline from timeline-notes and timeline-link-entries, and its linked work items from work-items.")]
+    [McpTool("Incidents_GetIncident", "Get incident")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<IncidentDto>> GetIncident(string idOrKey, CancellationToken cancellationToken)
@@ -110,6 +117,7 @@ public class IncidentsController(IDispatcher dispatcher, IWorkDbContext workDbCo
     [EndpointSummary("Get the status workflow an incident moves through.")]
     [EndpointDescription(
         "The workflow the incident holds, with its statuses in the order that workflow lays out. Readable by anyone who can view the incident, so the record can show that order without the settings permission.")]
+    [McpTool("Incidents_GetStatusWorkflow", "Get an incident's status workflow")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<StatusWorkflowDetailsDto>> GetStatusWorkflow(
@@ -125,7 +133,8 @@ public class IncidentsController(IDispatcher dispatcher, IWorkDbContext workDbCo
     [MustHavePermission(ApplicationAction.Create, ApplicationResource.Incidents)]
     [EndpointSummary("Open an incident.")]
     [EndpointDescription(
-        "Requires a linked employee, who becomes the commander. NoticedAt defaults to now when omitted.")]
+        "Requires a linked employee, who is recorded as submitting it; the commander is `commanderEmployeeId`, or nobody. The incident opens in its workflow's open status, at the severity level `severityLevelId` names in the selected severity set. NoticedAt defaults to now when omitted. Returns the new incident's id and key.")]
+    [McpTool("Incidents_CreateIncident", "Open incident", Destructive = false)]
     [ProducesResponseType(typeof(ObjectIdAndKey), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<ObjectIdAndKey>> Create(
@@ -199,6 +208,9 @@ public class IncidentsController(IDispatcher dispatcher, IWorkDbContext workDbCo
     [HttpPut("{id:guid}")]
     [MustHavePermission(ApplicationAction.Update, ApplicationResource.Incidents)]
     [EndpointSummary("Update an incident's details.")]
+    [EndpointDescription(
+        "Overwrites every field, so read the incident first and send back each value that should stay: an omitted response date or commander is cleared. `productIds` and `releaseIds` each replace the whole set, so an omitted or empty list removes them all; only an explicit `releaseIds: null` leaves the releases as they are. `id` in the body must match the route id. Status is not changed here; apply a workflow action instead.")]
+    [McpTool("Incidents_UpdateIncident", "Update incident details")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult> UpdateDetails(
@@ -220,6 +232,7 @@ public class IncidentsController(IDispatcher dispatcher, IWorkDbContext workDbCo
     [MustHavePermission(ApplicationAction.Update, ApplicationResource.Incidents)]
     [EndpointSummary("Link a Teams chat on an incident.")]
     [EndpointDescription("Stores one pasted Teams link, or removes the stored chat when the link is empty. Wayd does not join the chat, look it up, or send it for approval. Linking again replaces the stored chat.")]
+    [McpTool("Incidents_LinkTeamsChat", "Link or unlink an incident's Teams chat")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult> LinkTeamsChat(
@@ -241,6 +254,7 @@ public class IncidentsController(IDispatcher dispatcher, IWorkDbContext workDbCo
     [MustHavePermission(ApplicationAction.Update, ApplicationResource.Incidents)]
     [EndpointSummary("Create the incident's Teams chat.")]
     [EndpointDescription("Creates one Teams group chat through the single active Teams connector whose configuration is valid, and stores that chat on the incident. The name is the incident key and the incident name. Reported by, submitted by, and the commander are added when they can be found in the tenant. Extra people are included only in this chat and are not stored. Wayd does not post a message and does not send the chat for approval. A connector that cannot create the chat leaves the incident unchanged.")]
+    [McpTool("Incidents_CreateTeamsChat", "Create an incident's Teams chat")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult> CreateTeamsChat(
@@ -261,6 +275,8 @@ public class IncidentsController(IDispatcher dispatcher, IWorkDbContext workDbCo
     [HttpGet("{idOrKey}/work-items")]
     [MustHavePermission(ApplicationAction.View, ApplicationResource.Incidents)]
     [EndpointSummary("Get work items linked to an incident.")]
+    [EndpointDescription("Accepts the incident's UUID or numeric key. The linked work items are in stack rank order.")]
+    [McpTool("Incidents_GetWorkItems", "List an incident's work items")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<WorkItemsSummaryDto>> GetIncidentWorkItems(
@@ -286,6 +302,7 @@ public class IncidentsController(IDispatcher dispatcher, IWorkDbContext workDbCo
     [EndpointSummary("Set the complete list of work items linked to an incident.")]
     [EndpointDescription(
         "Replaces the links: `workItemIds` is every work item that should be linked; a linked item left out is unlinked and an empty list unlinks them all. Read the current links with GET work-items first and pass back every one that should stay. `incidentId` in the body must match the route id.")]
+    [McpTool("Incidents_SetWorkItems", "Set an incident's work items", Idempotent = true)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -390,6 +407,8 @@ public class IncidentsController(IDispatcher dispatcher, IWorkDbContext workDbCo
     [HttpGet("{idOrKey}/timeline-notes")]
     [MustHavePermission(ApplicationAction.View, ApplicationResource.Incidents)]
     [EndpointSummary("List commander timeline notes for an incident.")]
+    [EndpointDescription("Accepts the incident's UUID or numeric key. The notes are the incident's operational log, separate from its conversation; changes to its linked work items and links are on the timeline-link-entries endpoint.")]
+    [McpTool("Incidents_GetTimelineNotes", "List an incident's timeline notes")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<IReadOnlyList<IncidentTimelineNoteDto>>> GetIncidentTimelineNotes(
@@ -410,6 +429,8 @@ public class IncidentsController(IDispatcher dispatcher, IWorkDbContext workDbCo
     [HttpGet("{idOrKey}/timeline-link-entries")]
     [MustHavePermission(ApplicationAction.View, ApplicationResource.Incidents)]
     [EndpointSummary("List link change entries on an incident timeline.")]
+    [EndpointDescription("Accepts the incident's UUID or numeric key. Each entry records a linked work item or web link added to, changed on or removed from the incident, who did it, and when.")]
+    [McpTool("Incidents_GetTimelineLinkEntries", "List an incident's link changes")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<IReadOnlyList<IncidentTimelineLinkEntryDto>>> GetIncidentTimelineLinkEntries(
@@ -430,6 +451,8 @@ public class IncidentsController(IDispatcher dispatcher, IWorkDbContext workDbCo
     [HttpPost("{id:guid}/timeline-notes")]
     [MustHavePermission(ApplicationAction.Update, ApplicationResource.Incidents)]
     [EndpointSummary("Add a note to an incident's operational timeline.")]
+    [EndpointDescription("Records what happened or what responders should know, at `recordedAt` or now. `incidentId` in the body must match the route id. Returns the new note's id. A note cannot be edited or removed afterwards.")]
+    [McpTool("Incidents_AddTimelineNote", "Add an incident timeline note", Destructive = false)]
     [ProducesResponseType(typeof(Guid), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -455,6 +478,8 @@ public class IncidentsController(IDispatcher dispatcher, IWorkDbContext workDbCo
     [HttpGet("{idOrKey}/workflow-actions")]
     [MustHavePermission(ApplicationAction.View, ApplicationResource.Incidents)]
     [EndpointSummary("List lifecycle actions allowed for an incident from its current status.")]
+    [EndpointDescription("Accepts the incident's UUID or numeric key. Each action is one its workflow allows from the status it holds now: BeginResponding, MarkRecovered, Close or Cancel. Apply one with the POST on this path.")]
+    [McpTool("Incidents_GetWorkflowActions", "List an incident's next lifecycle actions")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<IReadOnlyList<IncidentWorkflowActionDto>>> GetIncidentWorkflowActions(
@@ -471,6 +496,8 @@ public class IncidentsController(IDispatcher dispatcher, IWorkDbContext workDbCo
     [HttpPost("{id:guid}/workflow-actions")]
     [MustHavePermission(ApplicationAction.Update, ApplicationResource.Incidents)]
     [EndpointSummary("Apply a lifecycle action to an incident.")]
+    [EndpointDescription("Moves the incident's status: read the allowed actions first, since an action its workflow does not allow from the current status fails with 400. BeginResponding and MarkRecovered fill in the response start and recovery dates from `occurredAt`, or now, when they are empty. Cancel takes an optional `reason`.")]
+    [McpTool("Incidents_ApplyWorkflowAction", "Move an incident through its lifecycle")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

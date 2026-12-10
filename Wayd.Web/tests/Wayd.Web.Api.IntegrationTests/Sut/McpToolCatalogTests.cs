@@ -357,7 +357,7 @@ public sealed class McpToolCatalogTests(WaydApiFactory factory)
 
         // Assert
         Assert.Equal(Enum.GetValues<McpToolset>(), tools.Where(t => t.Toolset is not null).Select(t => t.Toolset!.Value).Distinct().Order());
-        Assert.Equal(["Me_Follow", "Me_GetAllocations", "Me_GetFollowCounts", "Me_GetFollowStatus", "Me_GetFollowedRecord", "Me_GetFollows", "Me_GetHomeContext", "Me_GetMutedRecords", "Me_GetNotifications", "Me_GetProfile", "Me_GetReasonMutes", "Me_GetRecordMuteStatus", "Me_GetTeamMemberships", "Me_GetUnreadNotificationCount", "Me_GetUpcomingReleases", "Me_GetWorkItems", "Me_MarkAllNotificationsRead", "Me_MarkNotificationRead", "Me_MarkRecordNotificationsRead", "Me_MuteReason", "Me_MuteRecord", "Me_Unfollow", "Me_UnmuteReason", "Me_UnmuteRecord", SkillTools.Name], tools.Where(t => t.Toolset is null).Select(t => t.Tool.ProtocolTool.Name));
+        Assert.Equal(["Me_Follow", "Me_GetAllocations", "Me_GetFollowCounts", "Me_GetFollowStatus", "Me_GetFollowedRecord", "Me_GetFollows", "Me_GetHomeContext", "Me_GetMutedRecords", "Me_GetNotifications", "Me_GetProfile", "Me_GetReasonMutes", "Me_GetRecordMuteStatus", "Me_GetTeamMemberships", "Me_GetUnreadNotificationCount", "Me_GetUpcomingReleases", "Me_GetWorkItems", "Me_MarkAllNotificationsRead", "Me_MarkNotificationRead", "Me_MarkRecordNotificationsRead", "Me_MuteReason", "Me_MuteRecord", "Me_Unfollow", "Me_UnmuteReason", "Me_UnmuteRecord", "Search_Records", SkillTools.Name], tools.Where(t => t.Toolset is null).Select(t => t.Tool.ProtocolTool.Name));
     }
 
     [Fact]
@@ -398,8 +398,8 @@ public sealed class McpToolCatalogTests(WaydApiFactory factory)
         // Assert
         // One toolset for the conversation on every kind of record, so a project's needs no intake tools.
         Assert.Equal(
-            ["Discussions_Get", "Discussions_GetEntries", "Discussions_GetMessage", "Discussions_GetReplies", "Discussions_GetSettings", "Discussions_Post", "Discussions_Reply",
-                "Discussions_SaveSettings"],
+            ["Discussions_DeleteMessage", "Discussions_EditMessage", "Discussions_Get", "Discussions_GetEntries", "Discussions_GetMessage", "Discussions_GetReplies",
+                "Discussions_GetRevisions", "Discussions_GetSettings", "Discussions_Lock", "Discussions_Post", "Discussions_Reply", "Discussions_SaveSettings", "Discussions_Unlock"],
             tools.Order(StringComparer.Ordinal));
         Assert.Contains("Discussions_Post", offered);
         Assert.DoesNotContain(offered, name => name.StartsWith("Intake", StringComparison.Ordinal));

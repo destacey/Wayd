@@ -5695,11 +5695,13 @@
           "Search"
         ],
         "summary": "Global search across all modules.",
+        "description": "Finds records containing `query`, ignoring case. Work items (title or key), workspaces (name or key), teams and teams of teams (name or code), planning interval teams (name or code) and projects (name or key) match on either; planning intervals, their iterations and objectives, sprints, roadmaps, portfolios, programs and strategic initiatives match on name only, so their numeric keys are never found; employees match on first name or last name, each on its own, so search one name rather than the full name. Inactive teams and employees are left out. Returns only the kinds you may view, and only kinds with a match, each as a category with its first `maxResultsPerCategory` matches and its `totalCount`. Each match gives its `title`, `entityType`, `key`, and for some kinds `auxKey`: a `WorkItem`'s `auxKey` is its workspace's key, and the work item get tool takes both; a `Team` or `TeamOfTeams` has its code as `key` and the numeric key its get tool takes as `auxKey`; a `PlanningIntervalIteration` or `PlanningIntervalObjective` has its planning interval's key as `auxKey`; a `PiTeam` has `{planningIntervalKey}|{teamCode}`, the code in lower case. Other kinds' `key` is the `idOrKey` their get tool takes; a sprint comes back as `entityType` `Iteration`. Incidents, products and releases are not searched: list them with their own tools.",
         "operationId": "Search_Search",
         "parameters": [
           {
             "name": "query",
             "in": "query",
+            "description": "The text to find in a record's name, or for some kinds its key, 2 to 256 characters.",
             "schema": {
               "type": "string"
             }
@@ -5707,6 +5709,7 @@
           {
             "name": "maxResultsPerCategory",
             "in": "query",
+            "description": "The most matches to return for each kind of record, 1 to 25; 5 by default.",
             "schema": {
               "type": "integer",
               "format": "int32",
@@ -14281,7 +14284,7 @@
           "Incidents"
         ],
         "summary": "Open an incident.",
-        "description": "Requires a linked employee, who becomes the commander. NoticedAt defaults to now when omitted.",
+        "description": "Requires a linked employee, who is recorded as submitting it; the commander is `commanderEmployeeId`, or nobody. The incident opens in its workflow's open status, at the severity level `severityLevelId` names in the selected severity set. NoticedAt defaults to now when omitted. Returns the new incident's id and key.",
         "operationId": "Incidents_Create",
         "requestBody": {
           "content": {
@@ -14452,6 +14455,7 @@
           "Incidents"
         ],
         "summary": "Get one incident by id or key.",
+        "description": "Accepts the incident's UUID or numeric key. Returns its details, severity, status, people, products and releases, response dates and Teams chat. Its lifecycle moves come from the workflow-actions endpoint, its timeline from timeline-notes and timeline-link-entries, and its linked work items from work-items.",
         "operationId": "Incidents_GetIncident",
         "parameters": [
           {
@@ -14652,6 +14656,7 @@
           "Incidents"
         ],
         "summary": "Update an incident's details.",
+        "description": "Overwrites every field, so read the incident first and send back each value that should stay: an omitted response date or commander is cleared. `productIds` and `releaseIds` each replace the whole set, so an omitted or empty list removes them all; only an explicit `releaseIds: null` leaves the releases as they are. `id` in the body must match the route id. Status is not changed here; apply a workflow action instead.",
         "operationId": "Incidents_UpdateDetails",
         "parameters": [
           {
@@ -14802,6 +14807,7 @@
           "Incidents"
         ],
         "summary": "Get work items linked to an incident.",
+        "description": "Accepts the incident's UUID or numeric key. The linked work items are in stack rank order.",
         "operationId": "Incidents_GetIncidentWorkItems",
         "parameters": [
           {
@@ -14909,6 +14915,7 @@
           "Incidents"
         ],
         "summary": "List commander timeline notes for an incident.",
+        "description": "Accepts the incident's UUID or numeric key. The notes are the incident's operational log, separate from its conversation; changes to its linked work items and links are on the timeline-link-entries endpoint.",
         "operationId": "Incidents_GetIncidentTimelineNotes",
         "parameters": [
           {
@@ -14958,6 +14965,7 @@
           "Incidents"
         ],
         "summary": "List link change entries on an incident timeline.",
+        "description": "Accepts the incident's UUID or numeric key. Each entry records a linked work item or web link added to, changed on or removed from the incident, who did it, and when.",
         "operationId": "Incidents_GetIncidentTimelineLinkEntries",
         "parameters": [
           {
@@ -15007,6 +15015,7 @@
           "Incidents"
         ],
         "summary": "Add a note to an incident's operational timeline.",
+        "description": "Records what happened or what responders should know, at `recordedAt` or now. `incidentId` in the body must match the route id. Returns the new note's id. A note cannot be edited or removed afterwards.",
         "operationId": "Incidents_AddIncidentTimelineNote",
         "parameters": [
           {
@@ -15075,6 +15084,7 @@
           "Incidents"
         ],
         "summary": "List lifecycle actions allowed for an incident from its current status.",
+        "description": "Accepts the incident's UUID or numeric key. Each action is one its workflow allows from the status it holds now: BeginResponding, MarkRecovered, Close or Cancel. Apply one with the POST on this path.",
         "operationId": "Incidents_GetIncidentWorkflowActions",
         "parameters": [
           {
@@ -15124,6 +15134,7 @@
           "Incidents"
         ],
         "summary": "Apply a lifecycle action to an incident.",
+        "description": "Moves the incident's status: read the allowed actions first, since an action its workflow does not allow from the current status fails with 400. BeginResponding and MarkRecovered fill in the response start and recovery dates from `occurredAt`, or now, when they are empty. Cancel takes an optional `reason`.",
         "operationId": "Incidents_ApplyIncidentWorkflowAction",
         "parameters": [
           {

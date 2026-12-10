@@ -107,7 +107,7 @@ export const getIncidentsCreateUrl = () => {
 }
 
 /**
- * Requires a linked employee, who becomes the commander. NoticedAt defaults to now when omitted.
+ * Requires a linked employee, who is recorded as submitting it; the commander is `commanderEmployeeId`, or nobody. The incident opens in its workflow's open status, at the severity level `severityLevelId` names in the selected severity set. NoticedAt defaults to now when omitted. Returns the new incident's id and key.
  * @summary Open an incident.
  */
 export const incidentsCreate = async (createIncidentRequest: CreateIncidentRequest, options?: Parameters<typeof apiFetch>[1]): Promise<ObjectIdAndKey> => {
@@ -197,6 +197,7 @@ export const getIncidentsGetIncidentUrl = (idOrKey: string,) => {
 }
 
 /**
+ * Accepts the incident's UUID or numeric key. Returns its details, severity, status, people, products and releases, response dates and Teams chat. Its lifecycle moves come from the workflow-actions endpoint, its timeline from timeline-notes and timeline-link-entries, and its linked work items from work-items.
  * @summary Get one incident by id or key.
  */
 export const incidentsGetIncident = async (idOrKey: string, options?: Parameters<typeof apiFetch>[1]): Promise<IncidentDto> => {
@@ -278,6 +279,7 @@ export const getIncidentsUpdateDetailsUrl = (id: string,) => {
 }
 
 /**
+ * Overwrites every field, so read the incident first and send back each value that should stay: an omitted response date or commander is cleared. `productIds` and `releaseIds` each replace the whole set, so an omitted or empty list removes them all; only an explicit `releaseIds: null` leaves the releases as they are. `id` in the body must match the route id. Status is not changed here; apply a workflow action instead.
  * @summary Update an incident's details.
  */
 export const incidentsUpdateDetails = async (id: string,
@@ -346,6 +348,7 @@ export const getIncidentsGetIncidentWorkItemsUrl = (idOrKey: string,) => {
 }
 
 /**
+ * Accepts the incident's UUID or numeric key. The linked work items are in stack rank order.
  * @summary Get work items linked to an incident.
  */
 export const incidentsGetIncidentWorkItems = async (idOrKey: string, options?: Parameters<typeof apiFetch>[1]): Promise<WorkItemsSummaryDto> => {
@@ -392,6 +395,7 @@ export const getIncidentsGetIncidentTimelineNotesUrl = (idOrKey: string,) => {
 }
 
 /**
+ * Accepts the incident's UUID or numeric key. The notes are the incident's operational log, separate from its conversation; changes to its linked work items and links are on the timeline-link-entries endpoint.
  * @summary List commander timeline notes for an incident.
  */
 export const incidentsGetIncidentTimelineNotes = async (idOrKey: string, options?: Parameters<typeof apiFetch>[1]): Promise<IncidentTimelineNoteDto[]> => {
@@ -415,6 +419,7 @@ export const getIncidentsGetIncidentTimelineLinkEntriesUrl = (idOrKey: string,) 
 }
 
 /**
+ * Accepts the incident's UUID or numeric key. Each entry records a linked work item or web link added to, changed on or removed from the incident, who did it, and when.
  * @summary List link change entries on an incident timeline.
  */
 export const incidentsGetIncidentTimelineLinkEntries = async (idOrKey: string, options?: Parameters<typeof apiFetch>[1]): Promise<IncidentTimelineLinkEntryDto[]> => {
@@ -438,6 +443,7 @@ export const getIncidentsAddIncidentTimelineNoteUrl = (id: string,) => {
 }
 
 /**
+ * Records what happened or what responders should know, at `recordedAt` or now. `incidentId` in the body must match the route id. Returns the new note's id. A note cannot be edited or removed afterwards.
  * @summary Add a note to an incident's operational timeline.
  */
 export const incidentsAddIncidentTimelineNote = async (id: string,
@@ -460,6 +466,7 @@ export const getIncidentsGetIncidentWorkflowActionsUrl = (idOrKey: string,) => {
 }
 
 /**
+ * Accepts the incident's UUID or numeric key. Each action is one its workflow allows from the status it holds now: BeginResponding, MarkRecovered, Close or Cancel. Apply one with the POST on this path.
  * @summary List lifecycle actions allowed for an incident from its current status.
  */
 export const incidentsGetIncidentWorkflowActions = async (idOrKey: string, options?: Parameters<typeof apiFetch>[1]): Promise<IncidentWorkflowActionDto[]> => {
@@ -483,6 +490,7 @@ export const getIncidentsApplyIncidentWorkflowActionUrl = (id: string,) => {
 }
 
 /**
+ * Moves the incident's status: read the allowed actions first, since an action its workflow does not allow from the current status fails with 400. BeginResponding and MarkRecovered fill in the response start and recovery dates from `occurredAt`, or now, when they are empty. Cancel takes an optional `reason`.
  * @summary Apply a lifecycle action to an incident.
  */
 export const incidentsApplyIncidentWorkflowAction = async (id: string,

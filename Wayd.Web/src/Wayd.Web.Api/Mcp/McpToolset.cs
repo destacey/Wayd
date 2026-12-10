@@ -40,9 +40,12 @@ public enum McpToolset
     /// <summary>The conversation on any record that has one: an intake request, a project.</summary>
     Discussions,
 
-    /// <summary>Incident severity scales.</summary>
+    /// <summary>Incidents: opening, updating and moving them through their lifecycle, their timeline, and the severity scales they are rated on.</summary>
     Incidents,
 
     /// <summary>The KPIs on a record — a team, a team of teams — and their measurements.</summary>
     Kpis,
+
+    /// <summary>The web links on any record that keeps them: a project, a team, an incident.</summary>
+    Links,
 }

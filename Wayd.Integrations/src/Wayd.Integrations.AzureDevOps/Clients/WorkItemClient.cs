@@ -12,6 +12,14 @@ internal sealed class WorkItemClient : BaseClient
     // The most ids the workitemsbatch API takes in one call.
     private const int MaxWorkItemsPerBatch = 200;
 
+    /// <summary>
+    /// The most revisions one page of the reporting revisions API is asked for (<c>$maxPageSize</c>).
+    /// Azure DevOps documents no maximum and may return fewer; 200 matches what it returns with the
+    /// parameter left out, so raising it is a tuning decision to be measured against a live
+    /// organization (#999).
+    /// </summary>
+    internal const int RevisionsPageSize = 200;
+
     internal WorkItemClient(HttpClient httpClient, string organizationUrl, string token, string apiVersion)
         : base(httpClient, organizationUrl, token, apiVersion)
     { }
@@ -239,6 +247,7 @@ internal sealed class WorkItemClient : BaseClient
         }
         // Without it, identity fields arrive as "Name <address>" strings, which carry no identity id to map on.
         request.AddQueryParameter("includeIdentityRef", "true");
+        request.AddQueryParameter("$maxPageSize", RevisionsPageSize);
         if (!string.IsNullOrEmpty(continuationToken))
         {
             request.AddQueryParameter("continuationToken", continuationToken);

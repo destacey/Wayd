@@ -179,6 +179,7 @@ public class WorkItemClientTests
         query.Should().Contain("fields=System.Id,System.State");
         query.Should().Contain("types=User Story,Bug");
         query.Should().Contain("includeIdentityRef=true");
+        query.Should().Contain($"$maxPageSize={WorkItemClient.RevisionsPageSize}");
         query.Should().NotContain("continuationToken");
     }
 

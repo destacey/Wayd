@@ -14,11 +14,12 @@ internal sealed class WorkItemClient : BaseClient
 
     /// <summary>
     /// The most revisions one page of the reporting revisions API is asked for (<c>$maxPageSize</c>).
-    /// Azure DevOps documents no maximum and may return fewer; 200 matches what it returns with the
-    /// parameter left out, so raising it is a tuning decision to be measured against a live
-    /// organization (#999).
+    /// 1000 is the most Azure DevOps returns: a larger request is answered with 1000, and with the
+    /// parameter left out it returns 200. Measured against a live organization (#999), a page of 1000
+    /// reads about 40% more revisions a second than a page of 200 and needs a fifth of the calls,
+    /// which leaves more of the organization's rate limit for the rest of the sync.
     /// </summary>
-    internal const int RevisionsPageSize = 200;
+    internal const int RevisionsPageSize = 1000;
 
     internal WorkItemClient(HttpClient httpClient, string organizationUrl, string token, string apiVersion)
         : base(httpClient, organizationUrl, token, apiVersion)

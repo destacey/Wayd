@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+﻿using System.Net;
+using Microsoft.Extensions.DependencyInjection;
 using Wayd.AppIntegration.Application.Connections.Managers;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Application.Models;
@@ -22,8 +23,13 @@ public sealed class AzureDevOpsConnectorModule : IConnectorModule
         // 5min total, circuit breaker. HttpClient.Timeout is disabled so the pipeline's total
         // timeout is the single outer bound; the factory's 100s default would otherwise abort
         // a slow-but-retrying request mid-pipeline.
+        //
+        // The primary handler asks for compressed responses: Azure DevOps's JSON compresses about 12x,
+        // and a page of 1000 work item revisions is 2 MB uncompressed. Replacing the primary handler
+        // leaves the resilience handlers above it in place.
         services.AddHttpClient(AzureDevOpsHttpClient.Name,
-            client => client.Timeout = Timeout.InfiniteTimeSpan);
+                client => client.Timeout = Timeout.InfiniteTimeSpan)
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All });
 
         // The personal access token is sent to this address, so only an absolute https URL is accepted.
         services.AddOptions<AzureDevOpsOptions>()

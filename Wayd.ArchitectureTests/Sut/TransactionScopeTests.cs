@@ -34,7 +34,7 @@ public class TransactionScopeTests
         var solutionRoot = AssemblyHelper.GetSolutionRoot();
 
         return Directory.GetFiles(solutionRoot, "*.cs", SearchOption.AllDirectories)
-            .Where(f => !SegmentsOf(f).Any(s =>
+            .Where(f => !SegmentsOf(solutionRoot, f).Any(s =>
                 s is "bin" or "obj" or "tests" or ".claude" or "node_modules" or ".next"
                 || s.EndsWith("Tests", StringComparison.Ordinal)
                 || s.EndsWith("TestData", StringComparison.Ordinal)));
@@ -50,11 +50,16 @@ public class TransactionScopeTests
         var solutionRoot = AssemblyHelper.GetSolutionRoot();
 
         return Directory.GetFiles(solutionRoot, "*.cs", SearchOption.AllDirectories)
-            .Where(f => !SegmentsOf(f).Any(s => s is "bin" or "obj" or ".claude" or "node_modules" or ".next"));
+            .Where(f => !SegmentsOf(solutionRoot, f).Any(s => s is "bin" or "obj" or ".claude" or "node_modules" or ".next"));
     }
 
-    private static string[] SegmentsOf(string path) =>
-        path.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
+    /// <summary>
+    /// The folders and file name of <paramref name="path"/> below <paramref name="solutionRoot"/>. Only these are
+    /// filtered on: a checkout that itself sits under an excluded name, such as a worktree in <c>.claude</c>, would
+    /// otherwise exclude every file and leave the rule checking nothing.
+    /// </summary>
+    private static string[] SegmentsOf(string solutionRoot, string path) =>
+        Path.GetRelativePath(solutionRoot, path).Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
 
     [Fact]
     public void OnlyTheContextOpensATransaction()

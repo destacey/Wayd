@@ -30,7 +30,8 @@ public class AzureDevOpsServiceTests
             NullLoggerFactory.Instance,
             _httpClientFactory,
             _memoryCache,
-            new AzureDevOpsUrlResolver(Options.Create(options)));
+            new AzureDevOpsUrlResolver(Options.Create(options)),
+            TimeProvider.System);
 
     [Fact]
     public async Task GetIterations_SecondCallWithinCacheWindow_DoesNotReissueIterationsRequest()

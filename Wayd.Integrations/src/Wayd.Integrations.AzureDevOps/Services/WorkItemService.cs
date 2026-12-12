@@ -7,9 +7,10 @@ using Wayd.Integrations.AzureDevOps.Models.WorkItems;
 
 namespace Wayd.Integrations.AzureDevOps.Services;
 
-internal sealed class WorkItemService(HttpClient httpClient, string organizationUrl, string token, string apiVersion, ILogger<WorkItemService> logger)
+internal sealed class WorkItemService(HttpClient httpClient, string organizationUrl, string token, string apiVersion, TimeProvider timeProvider, ILogger<WorkItemService> logger)
 {
-    private readonly WorkItemClient _workItemClient = new(httpClient, organizationUrl, token, apiVersion);
+    private readonly WorkItemClient _workItemClient = new(httpClient, organizationUrl, token, apiVersion, timeProvider);
+    private readonly TimeProvider _timeProvider = timeProvider;
     private readonly ILogger<WorkItemService> _logger = logger;
 
     public async Task<Result<List<WorkItemResponse>>> GetWorkItems(string projectName, DateTime lastChangedDate, string[] workItemTypes, CancellationToken cancellationToken)
@@ -152,14 +153,24 @@ internal sealed class WorkItemService(HttpClient httpClient, string organization
         "Microsoft.VSTS.Scheduling.Size",
     ];
 
+    /// <summary>
+    /// Reads one page of the project's work item revisions. When Azure DevOps reports the identity near
+    /// its rate limit, waits before returning, so the caller's next page does not push it over.
+    /// </summary>
     public async Task<Result<BatchResponse<ReportingWorkItemRevisionResponse>>> GetWorkItemRevisions(string projectName, string? continuationToken, string[] workItemTypes, CancellationToken cancellationToken)
     {
         try
         {
-            var batch = await _workItemClient.GetWorkItemRevisions(projectName, continuationToken, _revisionFields, workItemTypes, cancellationToken).ConfigureAwait(false);
+            var (batch, pause) = await _workItemClient.GetWorkItemRevisions(projectName, continuationToken, _revisionFields, workItemTypes, cancellationToken).ConfigureAwait(false);
 
             if (_logger.IsEnabled(LogLevel.Debug))
                 _logger.LogDebug("{RevisionCount} work item revisions found for project {Project}", batch.Values.Count, projectName);
+
+            if (pause > TimeSpan.Zero && !batch.IsLastBatch)
+            {
+                _logger.LogInformation("Azure DevOps reports the connection near its rate limit; pausing {PauseSeconds:0.#}s before the next page of work item revisions for project {Project}", pause.TotalSeconds, projectName);
+                await Task.Delay(pause, _timeProvider, cancellationToken).ConfigureAwait(false);
+            }
 
             return Result.Success(batch);
         }

@@ -21,9 +21,13 @@ internal sealed class WorkItemClient : BaseClient
     /// </summary>
     internal const int RevisionsPageSize = 1000;
 
-    internal WorkItemClient(HttpClient httpClient, string organizationUrl, string token, string apiVersion)
+    private readonly TimeProvider _timeProvider;
+
+    internal WorkItemClient(HttpClient httpClient, string organizationUrl, string token, string apiVersion, TimeProvider timeProvider)
         : base(httpClient, organizationUrl, token, apiVersion)
-    { }
+    {
+        _timeProvider = timeProvider;
+    }
 
     internal Task<int[]> GetWorkItemIds(string projectName, DateTime lastChangedDate, string[] workItemTypes, bool excludeWorkItemTypes, CancellationToken cancellationToken)
     {
@@ -232,9 +236,10 @@ internal sealed class WorkItemClient : BaseClient
 
     /// <summary>
     /// Reads one page of the project's work item revisions, continuing from
-    /// <paramref name="continuationToken"/>, or from the project's first revision when it is null.
+    /// <paramref name="continuationToken"/>, or from the project's first revision when it is null,
+    /// with how long to wait before reading the next page.
     /// </summary>
-    internal async Task<BatchResponse<ReportingWorkItemRevisionResponse>> GetWorkItemRevisions(string projectName, string? continuationToken, string[] fields, string[] workItemTypes, CancellationToken cancellationToken)
+    internal async Task<ReportingWorkItemRevisionsPage> GetWorkItemRevisions(string projectName, string? continuationToken, string[] fields, string[] workItemTypes, CancellationToken cancellationToken)
     {
         Guard.Against.NullOrWhiteSpace(projectName, nameof(projectName));
 
@@ -260,7 +265,12 @@ internal sealed class WorkItemClient : BaseClient
             throw new AzureDevOpsResponseException($"Error getting work item revisions for project {projectName} from Azure DevOps: {response.GetErrorText()}");
         }
 
-        return response.Data ?? throw new AzureDevOpsResponseException($"Successful response, but no work item revision data returned for project {projectName} from Azure DevOps");
+        var batch = response.Data ?? throw new AzureDevOpsResponseException($"Successful response, but no work item revision data returned for project {projectName} from Azure DevOps");
+        var pause = RateLimitPause.After(
+            name => response.Headers?.FirstOrDefault(h => string.Equals(h.Name, name, StringComparison.OrdinalIgnoreCase))?.Value?.ToString(),
+            _timeProvider.GetUtcNow());
+
+        return new ReportingWorkItemRevisionsPage(batch, pause);
     }
 
     /// <summary>

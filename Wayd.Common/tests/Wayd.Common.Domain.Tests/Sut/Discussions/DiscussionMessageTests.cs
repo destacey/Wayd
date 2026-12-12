@@ -45,7 +45,7 @@ public sealed class DiscussionMessageTests
         message.EditedOn.Should().BeNull();
         // Duplicates, the empty id and the author are dropped: mentioning yourself tells nobody anything.
         message.Mentions.Select(m => m.EmployeeId).Should().BeEquivalentTo([dana, tom]);
-        message.Mentions.Should().OnlyContain(m => m.MessageId == message.Id && m.MentionedOn == Now);
+        message.Mentions.Should().NotBeEmpty().And.OnlyContain(m => m.MessageId == message.Id && m.MentionedOn == Now);
 
         var posted = message.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<DiscussionMessagePostedEvent>().Subject;
         posted.Id.Should().Be(message.Id);

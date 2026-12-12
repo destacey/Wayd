@@ -92,7 +92,7 @@ public sealed class KpiImportDefinitionTests
         created.ExpressedAs.Should().Be(KpiExpressedAs.ChangeFromBaseline);
         created.Status.Should().Be(KpiStatus.Active);
         created.Measurements.Select(m => m.Value).Should().BeEquivalentTo([12d, 13d]);
-        created.Measurements.Should().AllSatisfy(m =>
+        created.Measurements.Should().NotBeEmpty().And.AllSatisfy(m =>
         {
             m.MeasuredById.Should().BeNull();
             m.MeasuredOn.Should().Be(m.PeriodEnd);
@@ -124,7 +124,7 @@ public sealed class KpiImportDefinitionTests
             new KpiPeriod(anchor, new LocalDate(2026, 2, 20)),
             new KpiPeriod(anchor, new LocalDate(2026, 2, 27)),
         ]);
-        created.Measurements.Should().AllSatisfy(m => m.MeasuredOn.Should().Be(m.PeriodEnd));
+        created.Measurements.Should().NotBeEmpty().And.AllSatisfy(m => m.MeasuredOn.Should().Be(m.PeriodEnd));
     }
 
     [Fact]

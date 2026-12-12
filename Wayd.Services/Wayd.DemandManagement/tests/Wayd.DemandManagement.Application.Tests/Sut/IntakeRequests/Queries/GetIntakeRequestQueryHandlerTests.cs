@@ -465,7 +465,7 @@ public sealed class GetIntakeRequestQueryHandlerTests
         var result = await CreateHandler().Handle(new GetIntakeRequestQuery(new IdOrKey(request.Id)), TestContext.Current.CancellationToken);
 
         // Assert
-        result!.Outcomes.Where(o => o.Kind == IntakeRequestOutcomeKind.ExistingProjectScope).Should().OnlyContain(o => o.IsMet == true);
+        result!.Outcomes.Where(o => o.Kind == IntakeRequestOutcomeKind.ExistingProjectScope).Should().NotBeEmpty().And.OnlyContain(o => o.IsMet == true);
         result.Outcomes.Single(o => o.Kind == IntakeRequestOutcomeKind.NewProject).IsMet.Should().BeNull();
         result.DeliverablesMet.Should().BeTrue();
     }

@@ -143,7 +143,7 @@ public class MonteCarloForecasterTests
 
         // Assert — separate runs would sometimes finish the later position first
         var (ahead, behind) = (forecasts[0], forecasts[1]);
-        Enumerable.Range(0, ahead.Trials).Should().OnlyContain(t => ahead[t] <= behind[t]);
+        Enumerable.Range(0, ahead.Trials).Should().NotBeEmpty().And.OnlyContain(t => ahead[t] <= behind[t]);
     }
 
     [Fact]

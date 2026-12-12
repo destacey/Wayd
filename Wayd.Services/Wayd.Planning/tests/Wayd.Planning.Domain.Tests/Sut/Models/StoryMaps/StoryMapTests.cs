@@ -946,7 +946,7 @@ public class StoryMapTests
         map.SwimLanes.Should().ContainSingle();
         var tasks = map.Goals.Single().Steps.Single().Tasks;
         tasks.Should().HaveCount(2);
-        tasks.Should().OnlyContain(t => t.SwimLaneId == defaultLaneId);
+        tasks.Should().NotBeEmpty().And.OnlyContain(t => t.SwimLaneId == defaultLaneId);
         tasks.Select(t => t.Id).Should().Contain([task1.Id, task2.Id]);
     }
 

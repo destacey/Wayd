@@ -151,7 +151,7 @@ public sealed class ModelBuilderExtensionsTests
 
         // Assert - only non-deleted entities should be returned
         results.Should().HaveCount(2);
-        results.Should().OnlyContain(e => !e.IsDeleted);
+        results.Should().NotBeEmpty().And.OnlyContain(e => !e.IsDeleted);
         results.Select(e => e.Name).Should().BeEquivalentTo("Active", "Also Active");
     }
 

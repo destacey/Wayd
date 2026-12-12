@@ -65,7 +65,7 @@ public sealed class PurgeExpiredImportPayloadsCommandHandlerTests : IDisposable
 
         // Assert
         result.Value.Should().Be(3);
-        process.Rows.Should().AllSatisfy(r => r.Payload.Should().BeNull());
+        process.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Payload.Should().BeNull());
     }
 
     [Fact]
@@ -123,7 +123,7 @@ public sealed class PurgeExpiredImportPayloadsCommandHandlerTests : IDisposable
 
         // Assert
         result.Value.Should().Be(501);
-        process.Rows.Should().AllSatisfy(r => r.Payload.Should().BeNull());
+        process.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Payload.Should().BeNull());
         _db.SaveChangesCallCount.Should().Be(2);
     }
 }

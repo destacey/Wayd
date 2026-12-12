@@ -70,7 +70,7 @@ public sealed class ProgramReadRuleTests
         var facts = readable!.ToList();
         facts.Should().HaveCount(3);
         facts.Where(f => f.IsClosed).Select(f => f.Id).Should().BeEquivalentTo([completed.Id, canceled.Id]);
-        facts.Should().OnlyContain(f => !f.IsUnhealthy, "programs record no health");
+        facts.Should().NotBeEmpty().And.OnlyContain(f => !f.IsUnhealthy, "programs record no health");
     }
 
     [Theory]

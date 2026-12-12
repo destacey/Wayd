@@ -85,7 +85,7 @@ public sealed class RunImportProcessCommandHandlerTests : IDisposable
 
         // Assert
         statusesDuringLink.Should().AllBeEquivalentTo(ImportRowStatus.Pending);
-        process.Rows.Should().AllSatisfy(r => r.Status.Should().Be(ImportRowStatus.Succeeded));
+        process.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Status.Should().Be(ImportRowStatus.Succeeded));
         process.Status.Should().Be(ImportProcessStatus.Succeeded);
         process.SucceededRowCount.Should().Be(2);
     }
@@ -159,8 +159,8 @@ public sealed class RunImportProcessCommandHandlerTests : IDisposable
         // applied, since the Link pass never reached them, but they keep the progress a resume carries on from
         _definition.Calls.Should().ContainSingle();
         process.Status.Should().Be(ImportProcessStatus.Cancelled);
-        process.Rows.Should().AllSatisfy(r => r.Status.Should().Be(ImportRowStatus.Cancelled));
-        process.Rows.Where(r => r.ImportId is "r1" or "r2").Should().AllSatisfy(r => r.CompletedPassCount.Should().Be(1));
+        process.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Status.Should().Be(ImportRowStatus.Cancelled));
+        process.Rows.Where(r => r.ImportId is "r1" or "r2").Should().NotBeEmpty().And.AllSatisfy(r => r.CompletedPassCount.Should().Be(1));
     }
 
     [Fact]
@@ -191,11 +191,11 @@ public sealed class RunImportProcessCommandHandlerTests : IDisposable
 
         // Assert — every row counted as failed, none as applied, and none advanced past the saved pass
         process.Status.Should().Be(ImportProcessStatus.Failed);
-        process.Rows.Should().AllSatisfy(r => r.Status.Should().Be(ImportRowStatus.Failed));
+        process.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Status.Should().Be(ImportRowStatus.Failed));
         process.Rows.Single(r => r.ImportId == "r3").Error.Should().Contain("last pass");
         process.FailedRowCount.Should().Be(4);
         process.SucceededRowCount.Should().Be(0);
-        process.Rows.Should().AllSatisfy(r => r.CompletedPassCount.Should().Be(1));
+        process.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.CompletedPassCount.Should().Be(1));
     }
 
     [Fact]
@@ -254,7 +254,7 @@ public sealed class RunImportProcessCommandHandlerTests : IDisposable
         await act.Should().ThrowAsync<InvalidOperationException>();
         process.Status.Should().Be(ImportProcessStatus.Queued);
         process.AttemptCount.Should().Be(1);
-        process.Rows.Should().AllSatisfy(r => r.Status.Should().Be(ImportRowStatus.Pending));
+        process.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Status.Should().Be(ImportRowStatus.Pending));
     }
 
     [Fact]
@@ -366,7 +366,7 @@ public sealed class RunImportProcessCommandHandlerTests : IDisposable
         process.SucceededRowCount.Should().Be(2);
         process.FailedRowCount.Should().Be(1);
         process.Rows.Single(r => r.ImportId == "r2").Error.Should().Contain("marked to fail");
-        process.Rows.Where(r => r.ImportId != "r2").Should().AllSatisfy(r =>
+        process.Rows.Where(r => r.ImportId != "r2").Should().NotBeEmpty().And.AllSatisfy(r =>
         {
             r.Status.Should().Be(ImportRowStatus.Succeeded);
             r.Payload.Should().NotBeNull();
@@ -405,7 +405,7 @@ public sealed class RunImportProcessCommandHandlerTests : IDisposable
             .Should().Equal(("Create", "r1,r2,r3,r4"), ("Link", "r1,r3,r4"));
         process.Rows.Single(r => r.ImportId == "r2").Error.Should().NotContain("last pass");
         process.Rows.Single(r => r.ImportId == "r4").Error.Should().Contain("last pass");
-        process.Rows.Where(r => r.ImportId is "r1" or "r3").Should().AllSatisfy(r => r.Status.Should().Be(ImportRowStatus.Succeeded));
+        process.Rows.Where(r => r.ImportId is "r1" or "r3").Should().NotBeEmpty().And.AllSatisfy(r => r.Status.Should().Be(ImportRowStatus.Succeeded));
         process.Status.Should().Be(ImportProcessStatus.Failed);
         process.Error.Should().Contain("none of it");
     }
@@ -423,7 +423,7 @@ public sealed class RunImportProcessCommandHandlerTests : IDisposable
         // Assert
         process.Status.Should().Be(ImportProcessStatus.Failed);
         process.Error.Should().Contain("The lookup table is missing.");
-        process.Rows.Should().AllSatisfy(r => r.Status.Should().Be(ImportRowStatus.Pending));
+        process.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Status.Should().Be(ImportRowStatus.Pending));
         _db.IsPreflightOpen.Should().BeFalse();
     }
 
@@ -444,7 +444,7 @@ public sealed class RunImportProcessCommandHandlerTests : IDisposable
         // Assert — no row got through every pass, so none is reported as passing
         _definition.Calls.Should().ContainSingle();
         process.Status.Should().Be(ImportProcessStatus.Cancelled);
-        process.Rows.Should().AllSatisfy(r => r.Status.Should().Be(ImportRowStatus.Cancelled));
+        process.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Status.Should().Be(ImportRowStatus.Cancelled));
     }
 
     [Fact]
@@ -461,7 +461,7 @@ public sealed class RunImportProcessCommandHandlerTests : IDisposable
         await act.Should().ThrowAsync<InvalidOperationException>();
         _db.IsPreflightOpen.Should().BeFalse();
         process.Status.Should().Be(ImportProcessStatus.Queued);
-        process.Rows.Should().AllSatisfy(r => r.CompletedPassCount.Should().Be(0));
+        process.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.CompletedPassCount.Should().Be(0));
     }
 
     [Fact]
@@ -584,7 +584,7 @@ public sealed class RunImportProcessCommandHandlerTests : IDisposable
         process.FailedRowCount.Should().Be(3);
         process.Rows.Single(r => r.ImportId == "b1").Status.Should().Be(ImportRowStatus.Succeeded);
         process.Rows.Single(r => r.ImportId == "a2").Error.Should().Contain("marked to fail");
-        process.Rows.Where(r => r.ImportId is "a1" or "a3").Should().AllSatisfy(r =>
+        process.Rows.Where(r => r.ImportId is "a1" or "a3").Should().NotBeEmpty().And.AllSatisfy(r =>
         {
             r.Status.Should().Be(ImportRowStatus.Failed);
             r.Error.Should().Be("Not applied: another row for the same widget was rejected (import id 'a2').");

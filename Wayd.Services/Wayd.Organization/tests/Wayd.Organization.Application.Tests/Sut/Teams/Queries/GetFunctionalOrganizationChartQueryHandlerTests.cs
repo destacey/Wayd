@@ -71,7 +71,7 @@ public class GetFunctionalOrganizationChartQueryHandlerTests
 
         artUnit.Children.Should().HaveCount(2);
         artUnit.Children!.Select(u => u.Code).Should().Equal("TEAM1", "TEAM2");
-        artUnit.Children.Should().AllSatisfy(u =>
+        artUnit.Children.Should().NotBeEmpty().And.AllSatisfy(u =>
         {
             u.Level.Should().Be(2);
             u.Path.Should().StartWith("VS -> ART -> ");
@@ -97,7 +97,7 @@ public class GetFunctionalOrganizationChartQueryHandlerTests
         result.Total.Should().Be(2);
         result.MaxDepth.Should().Be(0);
         result.Organization.Select(u => u.Code).Should().Equal("TEAM", "ART");
-        result.Organization.Should().AllSatisfy(u => u.Children.Should().BeNull());
+        result.Organization.Should().NotBeEmpty().And.AllSatisfy(u => u.Children.Should().BeNull());
     }
 
     [Fact]
@@ -185,7 +185,7 @@ public class GetFunctionalOrganizationChartQueryHandlerTests
         // Assert
         result.Total.Should().Be(2);
         result.Organization.Select(u => u.Code).Should().Equal("TEAM", "ART");
-        result.Organization.Should().AllSatisfy(u => u.Children.Should().BeNull());
+        result.Organization.Should().NotBeEmpty().And.AllSatisfy(u => u.Children.Should().BeNull());
     }
 
     [Fact]
@@ -235,7 +235,7 @@ public class GetFunctionalOrganizationChartQueryHandlerTests
 
         // Assert
         result.Organization.Select(u => u.Code).Should().Equal("TEAM", "ART");
-        result.Organization.Should().AllSatisfy(u => u.Children.Should().BeNull());
+        result.Organization.Should().NotBeEmpty().And.AllSatisfy(u => u.Children.Should().BeNull());
     }
 
     [Fact]

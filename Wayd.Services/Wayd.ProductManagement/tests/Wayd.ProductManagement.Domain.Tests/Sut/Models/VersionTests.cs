@@ -855,7 +855,7 @@ public sealed class VersionTests
         var withdrawn = sut.Withdraw(null, DeliveryWorkflowFactory.Ref(workflow, ProductStatusAlias.Withdrawn), ProductName, EventActor.System, at);
 
         // Assert
-        new[] { reverted, released, withdrawn }.Should().OnlyContain(r => r.IsSuccess);
+        new[] { reverted, released, withdrawn }.Should().NotBeEmpty().And.OnlyContain(r => r.IsSuccess);
         sut.StatusTransitions.Select(t => t.ToStatusName).Should().Equal("Planned", "Ready", "Released", "Ready", "Released", "Withdrawn");
     }
 

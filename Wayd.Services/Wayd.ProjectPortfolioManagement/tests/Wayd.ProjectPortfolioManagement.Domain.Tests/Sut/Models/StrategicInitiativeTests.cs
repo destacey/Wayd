@@ -290,7 +290,7 @@ public sealed class StrategicInitiativeTests
         // Assert
         result.IsSuccess.Should().BeTrue();
         initiative.StrategicInitiativeProjects.Should().HaveCount(5);
-        initiative.StrategicInitiativeProjects.Should().OnlyContain(p => allProjectIds.Contains(p.ProjectId));
+        initiative.StrategicInitiativeProjects.Should().NotBeEmpty().And.OnlyContain(p => allProjectIds.Contains(p.ProjectId));
     }
 
     [Fact]
@@ -310,7 +310,7 @@ public sealed class StrategicInitiativeTests
         // Assert
         result.IsSuccess.Should().BeTrue();
         initiative.StrategicInitiativeProjects.Should().HaveCount(2);
-        initiative.StrategicInitiativeProjects.Should().OnlyContain(p => remainingProjectIds.Contains(p.ProjectId));
+        initiative.StrategicInitiativeProjects.Should().NotBeEmpty().And.OnlyContain(p => remainingProjectIds.Contains(p.ProjectId));
     }
 
     [Fact]

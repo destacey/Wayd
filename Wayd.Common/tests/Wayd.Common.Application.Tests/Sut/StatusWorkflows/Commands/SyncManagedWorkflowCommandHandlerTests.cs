@@ -129,7 +129,7 @@ public sealed class SyncManagedWorkflowCommandHandlerTests : StatusWorkflowHandl
 
         // Assert
         result.IsFailure.Should().BeTrue();
-        workflow.Statuses.Should().OnlyContain(s => !s.IsRetired);
+        workflow.Statuses.Should().NotBeEmpty().And.OnlyContain(s => !s.IsRetired);
         workflow.DomainEvents.Should().BeEmpty();
         DbContext.SaveChangesCallCount.Should().Be(0);
     }

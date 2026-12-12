@@ -26,7 +26,7 @@ public sealed class McpToolFilterTests
         // Assert
         filter.IsSuccess.Should().BeTrue();
         filter.Value.Should().Be(McpToolFilter.All);
-        Enum.GetValues<McpToolset>().Should().OnlyContain(t => filter.Value.Allows(t, _write));
+        Enum.GetValues<McpToolset>().Should().NotBeEmpty().And.OnlyContain(t => filter.Value.Allows(t, _write));
     }
 
     [Fact]

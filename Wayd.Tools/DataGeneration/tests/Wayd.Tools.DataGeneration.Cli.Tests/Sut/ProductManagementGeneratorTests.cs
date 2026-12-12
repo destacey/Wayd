@@ -73,10 +73,10 @@ public class ProductManagementGeneratorTests
         var products = _default.Products;
 
         // Assert
-        products.Should().OnlyContain(p => types.Contains(p.ProductTypeName));
-        products.Should().OnlyContain(p => statuses.Contains(p.Status));
+        products.Should().NotBeEmpty().And.OnlyContain(p => types.Contains(p.ProductTypeName));
+        products.Should().NotBeEmpty().And.OnlyContain(p => statuses.Contains(p.Status));
         products.SelectMany(p => (p.Tags ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries))
-            .Should().OnlyContain(t => tags.Contains(t));
+            .Should().NotBeEmpty().And.OnlyContain(t => tags.Contains(t));
     }
 
     [Fact]
@@ -114,11 +114,11 @@ public class ProductManagementGeneratorTests
         var versions = _default.Versions;
 
         // Act & Assert
-        versions.Should().OnlyContain(v => v.ReleasedDate == null || v.CutDate == null || v.ReleasedDate >= v.CutDate);
-        versions.Should().OnlyContain(v => v.TargetDate == null || v.CutDate == null || v.TargetDate >= v.CutDate);
-        versions.Should().OnlyContain(v => v.ReleasedDate == null || v.ReleasedDate <= _asOf);
-        versions.Should().OnlyContain(v => v.CutDate == null || v.CutDate <= _asOf);
-        versions.Where(v => v.CutDate == null).Should().OnlyContain(v => v.TargetDate >= _asOf);
+        versions.Should().NotBeEmpty().And.OnlyContain(v => v.ReleasedDate == null || v.CutDate == null || v.ReleasedDate >= v.CutDate);
+        versions.Should().NotBeEmpty().And.OnlyContain(v => v.TargetDate == null || v.CutDate == null || v.TargetDate >= v.CutDate);
+        versions.Should().NotBeEmpty().And.OnlyContain(v => v.ReleasedDate == null || v.ReleasedDate <= _asOf);
+        versions.Should().NotBeEmpty().And.OnlyContain(v => v.CutDate == null || v.CutDate <= _asOf);
+        versions.Where(v => v.CutDate == null).Should().NotBeEmpty().And.OnlyContain(v => v.TargetDate >= _asOf);
     }
 
     [Fact]
@@ -128,8 +128,8 @@ public class ProductManagementGeneratorTests
         var foundedOn = Context().FoundedOn;
 
         // Act & Assert
-        _default.Versions.Should().OnlyContain(v => (v.CutDate ?? v.TargetDate) >= foundedOn);
-        _default.Deployments.Should().OnlyContain(d => DateOnly.FromDateTime(d.StartedAt.UtcDateTime) >= foundedOn);
+        _default.Versions.Should().NotBeEmpty().And.OnlyContain(v => (v.CutDate ?? v.TargetDate) >= foundedOn);
+        _default.Deployments.Should().NotBeEmpty().And.OnlyContain(d => DateOnly.FromDateTime(d.StartedAt.UtcDateTime) >= foundedOn);
     }
 
     [Fact]
@@ -142,10 +142,10 @@ public class ProductManagementGeneratorTests
 
         // Act & Assert — a package needs at least one line, and names a product at most once
         data.ReleasePackages.Select(p => p.Version).Should().OnlyHaveUniqueItems();
-        data.ReleasePackages.Should().OnlyContain(p => lines[p.Version].Any());
-        data.ReleasePackages.Should().OnlyContain(p =>
+        data.ReleasePackages.Should().NotBeEmpty().And.OnlyContain(p => lines[p.Version].Any());
+        data.ReleasePackages.Should().NotBeEmpty().And.OnlyContain(p =>
             lines[p.Version].Select(l => l.ProductName).Distinct(StringComparer.OrdinalIgnoreCase).Count() == lines[p.Version].Count());
-        data.ReleasePackageComponents.Should().OnlyContain(c => products.Contains(c.ProductName));
+        data.ReleasePackageComponents.Should().NotBeEmpty().And.OnlyContain(c => products.Contains(c.ProductName));
     }
 
     [Fact]
@@ -184,7 +184,7 @@ public class ProductManagementGeneratorTests
 
         // Assert
         premature.Should().BeEmpty();
-        data.Releases.Should().OnlyContain(r => r.ReleasedDate == null || r.ReleasedDate <= _asOf);
+        data.Releases.Should().NotBeEmpty().And.OnlyContain(r => r.ReleasedDate == null || r.ReleasedDate <= _asOf);
     }
 
     [Fact]
@@ -222,14 +222,14 @@ public class ProductManagementGeneratorTests
         var packages = data.ReleasePackages.Select(p => p.Version).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         // Act & Assert
-        data.Deployments.Should().OnlyContain(d => (d.VersionHandle == null) != (d.PackageVersion == null));
-        data.Deployments.Should().OnlyContain(d => d.VersionHandle == null || versions.Contains(d.VersionHandle));
-        data.Deployments.Should().OnlyContain(d => d.PackageVersion == null || packages.Contains(d.PackageVersion));
-        data.Deployments.Should().OnlyContain(d => environments.ContainsKey(d.EnvironmentName));
-        data.Deployments.Should().OnlyContain(d => (d.Outcome == null) == (d.CompletedAt == null));
-        data.Deployments.Should().OnlyContain(d => d.CompletedAt == null || d.CompletedAt >= d.StartedAt);
-        data.Deployments.Should().OnlyContain(d => (d.Outcome == "RolledBack") == (d.RolledBackAt != null));
-        data.Deployments.Should().OnlyContain(d => d.RolledBackAt == null || d.RolledBackAt >= d.CompletedAt);
+        data.Deployments.Should().NotBeEmpty().And.OnlyContain(d => (d.VersionHandle == null) != (d.PackageVersion == null));
+        data.Deployments.Should().NotBeEmpty().And.OnlyContain(d => d.VersionHandle == null || versions.Contains(d.VersionHandle));
+        data.Deployments.Should().NotBeEmpty().And.OnlyContain(d => d.PackageVersion == null || packages.Contains(d.PackageVersion));
+        data.Deployments.Should().NotBeEmpty().And.OnlyContain(d => environments.ContainsKey(d.EnvironmentName));
+        data.Deployments.Should().NotBeEmpty().And.OnlyContain(d => (d.Outcome == null) == (d.CompletedAt == null));
+        data.Deployments.Should().NotBeEmpty().And.OnlyContain(d => d.CompletedAt == null || d.CompletedAt >= d.StartedAt);
+        data.Deployments.Should().NotBeEmpty().And.OnlyContain(d => (d.Outcome == "RolledBack") == (d.RolledBackAt != null));
+        data.Deployments.Should().NotBeEmpty().And.OnlyContain(d => d.RolledBackAt == null || d.RolledBackAt >= d.CompletedAt);
         data.Deployments.Select(d => d.ImportId).Should().OnlyHaveUniqueItems();
     }
 
@@ -309,8 +309,8 @@ public class ProductManagementGeneratorTests
 
         // Assert
         shipped.Should().NotBeEmpty();
-        shipped.Should().OnlyContain(p => p.ReleasedAt != null && completions[p.Version].Contains(p.ReleasedAt));
-        data.ReleasePackages.Where(p => p.ReleasedDate is null).Should().OnlyContain(p => p.ReleasedAt == null);
+        shipped.Should().NotBeEmpty().And.OnlyContain(p => p.ReleasedAt != null && completions[p.Version].Contains(p.ReleasedAt));
+        data.ReleasePackages.Where(p => p.ReleasedDate is null).Should().NotBeEmpty().And.OnlyContain(p => p.ReleasedAt == null);
     }
 
     [Fact]
@@ -330,7 +330,7 @@ public class ProductManagementGeneratorTests
 
         // Assert
         deployed.Should().NotBeEmpty();
-        deployed.Should().OnlyContain(v => v.ReleasedAt == firstCompletion[v.Handle]);
+        deployed.Should().NotBeEmpty().And.OnlyContain(v => v.ReleasedAt == firstCompletion[v.Handle]);
     }
 
     [Fact]
@@ -343,10 +343,10 @@ public class ProductManagementGeneratorTests
         var versions = data.Versions;
 
         // Assert
-        versions.Should().OnlyContain(v => (v.CutDate == null) == (v.CutAt == null));
-        versions.Should().OnlyContain(v => (v.ReleasedDate == null) == (v.ReleasedAt == null));
-        versions.Should().OnlyContain(v => v.CutAt == null || DateOnly.FromDateTime(v.CutAt.Value.UtcDateTime) == v.CutDate);
-        versions.Should().OnlyContain(v => v.CutAt == null || v.ReleasedAt == null || v.ReleasedAt >= v.CutAt);
+        versions.Should().NotBeEmpty().And.OnlyContain(v => (v.CutDate == null) == (v.CutAt == null));
+        versions.Should().NotBeEmpty().And.OnlyContain(v => (v.ReleasedDate == null) == (v.ReleasedAt == null));
+        versions.Should().NotBeEmpty().And.OnlyContain(v => v.CutAt == null || DateOnly.FromDateTime(v.CutAt.Value.UtcDateTime) == v.CutDate);
+        versions.Should().NotBeEmpty().And.OnlyContain(v => v.CutAt == null || v.ReleasedAt == null || v.ReleasedAt >= v.CutAt);
     }
 
     [Fact]
@@ -394,7 +394,7 @@ public class ProductManagementGeneratorTests
 
         // Assert
         data.ReleasePackages.Should().BeEmpty();
-        data.Deployments.Should().OnlyContain(d => d.PackageVersion == null);
+        data.Deployments.Should().NotBeEmpty().And.OnlyContain(d => d.PackageVersion == null);
     }
 
     [Fact]
@@ -460,7 +460,7 @@ public class ProductManagementGeneratorTests
         // Assert — some products carry teams and some carry none; every entry is a code the teams import creates
         products.Should().Contain(p => p.Teams != null).And.Contain(p => p.Teams == null);
         products.SelectMany(p => (p.Teams ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries))
-            .Should().OnlyContain(code => codes.Contains(code));
+            .Should().NotBeEmpty().And.OnlyContain(code => codes.Contains(code));
     }
 
     [Fact]
@@ -490,10 +490,10 @@ public class ProductManagementGeneratorTests
 
         // Assert — one cell of the status-by-severity grid, on a few components rather than the whole catalog
         incidents.Should().HaveCount(statuses.Length * severities.Length);
-        incidents.Select(i => i.Status).Should().OnlyContain(status => statuses.Contains(status));
-        incidents.GroupBy(i => i.Status).Should().OnlyContain(group => group.Count() == severities.Length);
-        incidents.Select(i => i.Severity).Should().OnlyContain(severity => severities.Contains(severity));
-        incidents.GroupBy(i => i.Severity).Should().OnlyContain(group => group.Count() == statuses.Length);
+        incidents.Select(i => i.Status).Should().NotBeEmpty().And.OnlyContain(status => statuses.Contains(status));
+        incidents.GroupBy(i => i.Status).Should().NotBeEmpty().And.OnlyContain(group => group.Count() == severities.Length);
+        incidents.Select(i => i.Severity).Should().NotBeEmpty().And.OnlyContain(severity => severities.Contains(severity));
+        incidents.GroupBy(i => i.Severity).Should().NotBeEmpty().And.OnlyContain(group => group.Count() == statuses.Length);
         incidents.Select(i => i.ImportId).Should().OnlyHaveUniqueItems();
 
         var lines = data.Products.Where(p => p.ProductTypeName == "Product Line").Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -503,7 +503,7 @@ public class ProductManagementGeneratorTests
         attached.Count.Should().BeLessThanOrEqualTo(lines.Count);
         string[] componentTypes = ["Service", "Application", "Tool", "Library"];
         incidents.Select(i => i.ProductName).Select(name => data.Products.Single(p => p.Name == name).ProductTypeName)
-            .Should().OnlyContain(type => componentTypes.Contains(type));
+            .Should().NotBeEmpty().And.OnlyContain(type => componentTypes.Contains(type));
 
         var current = org.Structure.ValueStreams
             .SelectMany(stream => stream.Arts)
@@ -536,11 +536,11 @@ public class ProductManagementGeneratorTests
         }
 
         incidents.Select(i => i.NoticedAt).Should().OnlyHaveUniqueItems();
-        incidents.Should().OnlyContain(i => i.NoticedAt < new DateTimeOffset(_asOf, TimeOnly.MinValue, TimeSpan.Zero));
-        incidents.Where(i => i.Status is "Open" or "Canceled").Should().OnlyContain(i => i.StartedAt == null && i.RecoveredAt == null);
-        incidents.Where(i => i.Status == "Responding").Should().OnlyContain(i => i.StartedAt >= i.NoticedAt && i.RecoveredAt == null);
+        incidents.Should().NotBeEmpty().And.OnlyContain(i => i.NoticedAt < new DateTimeOffset(_asOf, TimeOnly.MinValue, TimeSpan.Zero));
+        incidents.Where(i => i.Status is "Open" or "Canceled").Should().NotBeEmpty().And.OnlyContain(i => i.StartedAt == null && i.RecoveredAt == null);
+        incidents.Where(i => i.Status == "Responding").Should().NotBeEmpty().And.OnlyContain(i => i.StartedAt >= i.NoticedAt && i.RecoveredAt == null);
         incidents.Where(i => i.Status is "Resolved" or "Closed")
-            .Should().OnlyContain(i => i.StartedAt >= i.NoticedAt && i.RecoveredAt >= i.StartedAt);
+            .Should().NotBeEmpty().And.OnlyContain(i => i.StartedAt >= i.NoticedAt && i.RecoveredAt >= i.StartedAt);
     }
 
     [Fact]

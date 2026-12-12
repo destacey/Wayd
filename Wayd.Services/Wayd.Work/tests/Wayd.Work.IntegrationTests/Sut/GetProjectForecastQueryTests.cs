@@ -45,6 +45,6 @@ public sealed class GetProjectForecastQueryTests(SqlServerDbContextFixture fixtu
         // Assert
         forecast.Outcome.Id.Should().Be((int)WorkItemForecastOutcome.Forecast);
         forecast.RemainingWorkItems.Should().Be(2);
-        forecast.Percentiles.Should().OnlyContain(p => p.Date == ForecastSeeder.Start.PlusDays(1));
+        forecast.Percentiles.Should().NotBeEmpty().And.OnlyContain(p => p.Date == ForecastSeeder.Start.PlusDays(1));
     }
 }

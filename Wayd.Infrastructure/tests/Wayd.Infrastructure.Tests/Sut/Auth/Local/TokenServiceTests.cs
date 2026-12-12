@@ -743,7 +743,7 @@ public class TokenServiceTests
         var withTheRecordingHasherAgain = await Record.ExceptionAsync(login);
 
         // Assert
-        new[] { withTheRecordingHasher, withTheRealHasher, withTheRecordingHasherAgain }.Should().AllSatisfy(e =>
+        new[] { withTheRecordingHasher, withTheRealHasher, withTheRecordingHasherAgain }.Should().NotBeEmpty().And.AllSatisfy(e =>
             e.Should().BeOfType<UnauthorizedException>().Which.Message.Should().Be(TokenService.SignInRefused));
         recordingHasher.VerifiedHashes.Should().Equal(RecordingPasswordHasher.Hash, RecordingPasswordHasher.Hash);
     }
@@ -1888,7 +1888,7 @@ public class TokenServiceTests
 
         // Assert
         sessions.Should().ContainSingle();
-        sessions.Should().AllSatisfy(s => s.IsCurrent.Should().BeFalse());
+        sessions.Should().NotBeEmpty().And.AllSatisfy(s => s.IsCurrent.Should().BeFalse());
     }
 
     [Fact]

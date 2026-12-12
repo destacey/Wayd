@@ -143,7 +143,7 @@ public sealed class GetTeamCapacityPlanQueryHandlerTests(SqlServerDbContextFixtu
         plan.Capacity.People.Single(p => p.Employee.Id == graceId).WorkingDayHours.Should().Be(8m);
 
         var adaRow = plan.People.Single(p => p.EmployeeId == adaId).Rows.Should().ContainSingle().Subject;
-        adaRow.Days.Should().OnlyContain(d => d.Percent == 100 && d.PersonDays == 0.5m);
+        adaRow.Days.Should().NotBeEmpty().And.OnlyContain(d => d.Percent == 100 && d.PersonDays == 0.5m);
     }
 
     [Fact]

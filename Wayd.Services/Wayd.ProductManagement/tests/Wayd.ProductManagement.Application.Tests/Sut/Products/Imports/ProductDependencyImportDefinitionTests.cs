@@ -156,7 +156,7 @@ public sealed class ProductDependencyImportDefinitionTests
             ("was", Link(checkout, payments, DependencyStrength.Soft, startsOn: Today.PlusDays(-200), endsOn: Today.PlusDays(-41))));
 
         // Assert — in file order the open link would come first and the earlier one would overlap it
-        result.Rows.Should().AllSatisfy(r => r.Failed.Should().BeFalse());
+        result.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Failed.Should().BeFalse());
         checkout.Dependencies.OrderBy(d => d.Period.Start).Select(d => d.Strength)
             .Should().Equal(DependencyStrength.Soft, DependencyStrength.Hard);
     }

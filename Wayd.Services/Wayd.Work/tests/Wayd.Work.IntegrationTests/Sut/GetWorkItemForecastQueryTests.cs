@@ -60,7 +60,7 @@ public sealed class GetWorkItemForecastQueryTests(SqlServerDbContextFixture fixt
         // Assert
         forecast.Outcome.Id.Should().Be((int)WorkItemForecastOutcome.Forecast);
         forecast.BacklogPosition.Should().Be(expectedPosition);
-        forecast.Percentiles.Should().OnlyContain(p => p.Date == _start.PlusDays(expectedPosition - 1));
+        forecast.Percentiles.Should().NotBeEmpty().And.OnlyContain(p => p.Date == _start.PlusDays(expectedPosition - 1));
         var teamDto = forecast.Teams.Should().ContainSingle().Subject;
         teamDto.Team.Id.Should().Be(team.Id);
         teamDto.ItemsCompleted.Should().Be(90);
@@ -97,7 +97,7 @@ public sealed class GetWorkItemForecastQueryTests(SqlServerDbContextFixture fixt
         // Assert
         forecast.Outcome.Id.Should().Be((int)WorkItemForecastOutcome.Forecast);
         forecast.RemainingWorkItems.Should().Be(2);
-        forecast.Percentiles.Should().OnlyContain(p => p.Date == _start.PlusDays(3));
+        forecast.Percentiles.Should().NotBeEmpty().And.OnlyContain(p => p.Date == _start.PlusDays(3));
         forecast.Teams.Select(t => t.Team.Id).Should().BeEquivalentTo([teamA.Id, teamB.Id]);
 
         var dependency = forecast.Dependencies.Should().ContainSingle().Subject;

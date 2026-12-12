@@ -70,6 +70,8 @@ The points it demonstrates:
 
 AwesomeAssertions (`.Should()…`) is preferred for **new** test files. When extending an existing file, follow that file's style — xUnit `Assert` is common in older suites (`Wayd.Web.Api.IntegrationTests` is almost entirely `Assert`). Do not convert a file's existing assertions as a side effect of adding a test.
 
+`OnlyContain` and `AllSatisfy` pass on an empty collection, so on their own they prove nothing when the code under test returns no items. Chain them after `NotBeEmpty()` or `HaveCount(n)`: `rows.Should().NotBeEmpty().And.AllSatisfy(...)`.
+
 ## The Testcontainers tripwire
 
 testing.mdx explains the two traits. What matters when writing tests:

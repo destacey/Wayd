@@ -71,7 +71,7 @@ public sealed class LinkRegistrationTests
         // Assert
         implemented.Should().BeEquivalentTo(ApplicationOwnerTypes);
         implemented.Should().OnlyHaveUniqueItems();
-        ApplicationOwnerTypes.Select(LinkOwnerTypes.Resolve).Should().AllSatisfy(r => r.IsSuccess.Should().BeTrue());
+        ApplicationOwnerTypes.Select(LinkOwnerTypes.Resolve).Should().NotBeEmpty().And.AllSatisfy(r => r.IsSuccess.Should().BeTrue());
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public sealed class LinkRegistrationTests
 
         // Assert
         types.Should().NotBeEmpty();
-        types.Should().AllSatisfy(t =>
+        types.Should().NotBeEmpty().And.AllSatisfy(t =>
         {
             t.Should().NotBeAssignableTo<IScopedService>();
             t.Should().NotBeAssignableTo<ITransientService>();

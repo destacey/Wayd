@@ -120,7 +120,7 @@ public class UserGeneratorTests
 
         // Assert
         users.Should().NotBeEmpty();
-        users.Should().OnlyContain(u => u.RoleName != SeedRoleCatalog.ReadOnly);
+        users.Should().NotBeEmpty().And.OnlyContain(u => u.RoleName != SeedRoleCatalog.ReadOnly);
     }
 
     [Fact]

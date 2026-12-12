@@ -156,7 +156,7 @@ public sealed class IntakeRequestReadRuleTests
         // Assert
         facts.Where(f => f.IsClosed).Select(f => f.Id).Should().BeEquivalentTo([done.Id, removed.Id]);
         facts.Where(f => !f.IsClosed).Select(f => f.Id).Should().BeEquivalentTo([proposed.Id, active.Id]);
-        facts.Should().AllSatisfy(f => f.IsUnhealthy.Should().BeFalse());
+        facts.Should().NotBeEmpty().And.AllSatisfy(f => f.IsUnhealthy.Should().BeFalse());
     }
 
     [Fact]

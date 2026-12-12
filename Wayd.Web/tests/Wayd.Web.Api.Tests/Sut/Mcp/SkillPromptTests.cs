@@ -57,7 +57,7 @@ public sealed class SkillPromptTests
         var prompt = new SkillPrompt(skill);
 
         // Assert
-        prompt.Result.Messages.Should().OnlyContain(m => m.Role == Role.User);
+        prompt.Result.Messages.Should().NotBeEmpty().And.OnlyContain(m => m.Role == Role.User);
         prompt.Result.Messages.Select(m => ((TextContentBlock)m.Content).Text).Should().Equal("# Demo skill\nBody\n", "# A\n", "# B\n");
     }
 }

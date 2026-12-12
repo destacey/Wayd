@@ -48,8 +48,8 @@ public sealed class GetTeamThroughputForecastQueryTests(SqlServerDbContextFixtur
         forecast.Outcome.Id.Should().Be((int)WorkItemForecastOutcome.Forecast);
         forecast.BacklogWorkItems.Should().Be(3);
         forecast.Team.ItemsCompleted.Should().Be(90);
-        forecast.Percentiles.Should().OnlyContain(p => p.WorkItems == 1);
+        forecast.Percentiles.Should().NotBeEmpty().And.OnlyContain(p => p.WorkItems == 1);
         var expected = startedWorkFirst ? active.Key : firstRanked.Key;
-        forecast.Percentiles.Should().OnlyContain(p => p.ThroughWorkItem!.Key == expected);
+        forecast.Percentiles.Should().NotBeEmpty().And.OnlyContain(p => p.ThroughWorkItem!.Key == expected);
     }
 }

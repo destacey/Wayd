@@ -75,14 +75,14 @@ public sealed class GetTeamAllocationProposalQueryHandlerTests(SqlServerDbContex
         proposal.Should().NotBeNull();
         proposal!.From.Should().Be(From);
         proposal.Rows.Should().HaveCount(4);
-        proposal.Rows.Select(r => r.Employee.Id).Should().OnlyContain(id => id == sharedId || id == freeId || id == fullId);
+        proposal.Rows.Select(r => r.Employee.Id).Should().NotBeEmpty().And.OnlyContain(id => id == sharedId || id == freeId || id == fullId);
 
         var sharedRows = proposal.Rows.Where(r => r.Employee.Id == sharedId).ToList();
         sharedRows.Select(r => (r.Role.Name, r.CountsTowardDeliveryCapacity, r.RemainingPercent, r.Percent)).Should().Equal(
             ("Engineer", true, 55, 28),
             ("Lead", false, 55, 27));
 
-        sharedRows.Should().OnlyContain(r => r.End == null);
+        sharedRows.Should().NotBeEmpty().And.OnlyContain(r => r.End == null);
 
         var freeRow = proposal.Rows.Single(r => r.Employee.Id == freeId);
         freeRow.End.Should().BeNull();

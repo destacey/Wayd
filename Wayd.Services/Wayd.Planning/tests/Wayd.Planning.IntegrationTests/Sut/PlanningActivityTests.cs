@@ -60,14 +60,14 @@ public sealed class PlanningActivityTests(SqlServerDbContextFixture fixture)
             nameof(PlanningIntervalCreatedEvent),
             nameof(PlanningIntervalTeamsChangedEvent),
             nameof(PlanningIntervalObjectivesLockedEvent));
-        intervalEntries.Should().OnlyContain(e => e.AggregateType == "PlanningInterval" && KeyOf(e.Payload) == interval.Key);
+        intervalEntries.Should().NotBeEmpty().And.OnlyContain(e => e.AggregateType == "PlanningInterval" && KeyOf(e.Payload) == interval.Key);
 
         var objectiveEntries = await Entries(verify, objective.Id, ct);
         objectiveEntries.Select(e => e.EventType).Should().Equal(
             nameof(PlanningIntervalObjectiveCreatedEvent),
             nameof(PlanningIntervalObjectiveStatusChangedEvent),
             nameof(PlanningIntervalObjectiveProgressChangedEvent));
-        objectiveEntries.Should().OnlyContain(e => e.AggregateType == "PlanningIntervalObjective" && KeyOf(e.Payload) == objective.Key);
+        objectiveEntries.Should().NotBeEmpty().And.OnlyContain(e => e.AggregateType == "PlanningIntervalObjective" && KeyOf(e.Payload) == objective.Key);
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public sealed class PlanningActivityTests(SqlServerDbContextFixture fixture)
             nameof(RiskCreatedEvent),
             nameof(RiskCategoryChangedEvent),
             nameof(RiskClosedEvent));
-        entries.Should().OnlyContain(e => e.AggregateType == "Risk" && KeyOf(e.Payload) == risk.Key);
+        entries.Should().NotBeEmpty().And.OnlyContain(e => e.AggregateType == "Risk" && KeyOf(e.Payload) == risk.Key);
 
         var created = JsonDocument.Parse(entries[0].Payload).RootElement;
         created.GetProperty("status").GetString().Should().Be("open");

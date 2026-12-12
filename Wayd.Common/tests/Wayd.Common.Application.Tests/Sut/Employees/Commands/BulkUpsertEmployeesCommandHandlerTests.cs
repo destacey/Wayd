@@ -53,7 +53,7 @@ public class BulkUpsertEmployeesCommandHandlerTests
 
         var employees = await GetEmployees();
         employees.Should().HaveCount(3, "all three payload records should have been created");
-        employees.Should().OnlyContain(e => e.IsActive,
+        employees.Should().NotBeEmpty().And.OnlyContain(e => e.IsActive,
             "employees created during the first sync are present in the payload and must stay active");
     }
 

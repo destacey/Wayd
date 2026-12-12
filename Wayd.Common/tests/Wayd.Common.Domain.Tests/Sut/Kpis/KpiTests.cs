@@ -876,7 +876,7 @@ public sealed class KpiTests
         // Assert
         result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
         kpi.CheckpointPlan.Should().Equal(Q1, Q2);
-        kpi.Checkpoints.Should().OnlyContain(c => c.KpiId == kpi.Id);
+        kpi.Checkpoints.Should().NotBeEmpty().And.OnlyContain(c => c.KpiId == kpi.Id);
         var changed = kpi.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<KpiCheckpointPlanChangedEvent>().Subject;
         changed.Plan.Should().Equal(Q1, Q2);
         changed.Added.Should().Equal(Q1, Q2);

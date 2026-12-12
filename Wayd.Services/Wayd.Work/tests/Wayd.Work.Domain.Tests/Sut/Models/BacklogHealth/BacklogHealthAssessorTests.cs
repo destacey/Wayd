@@ -288,7 +288,7 @@ public class BacklogHealthAssessorTests
         var missing = result[BacklogHealthCheck.MissingEstimate];
         missing.InScope.Should().Be(4);
         missing.Flagged.Should().Be(4);
-        backlog.Where(i => i.Rank > 4).Should().AllSatisfy(i =>
+        backlog.Where(i => i.Rank > 4).Should().NotBeEmpty().And.AllSatisfy(i =>
             result.ItemFlags[i.Id].Should().NotContain(BacklogHealthCheck.MissingEstimate));
     }
 
@@ -323,7 +323,7 @@ public class BacklogHealthAssessorTests
             result[check].Grade.Should().BeNull();
         }
         result.OversizedEstimate.Should().BeNull();
-        backlog.Should().AllSatisfy(i =>
+        backlog.Should().NotBeEmpty().And.AllSatisfy(i =>
             result.ItemFlags[i.Id].Should().NotContain(BacklogHealthCheck.MissingEstimate));
     }
 
@@ -387,7 +387,7 @@ public class BacklogHealthAssessorTests
 
         // Assert
         result[BacklogHealthCheck.NoProject].Outcome.Should().Be(BacklogHealthOutcome.NotApplicable);
-        backlog.Should().AllSatisfy(i => result.ItemFlags[i.Id].Should().NotContain(BacklogHealthCheck.NoProject));
+        backlog.Should().NotBeEmpty().And.AllSatisfy(i => result.ItemFlags[i.Id].Should().NotContain(BacklogHealthCheck.NoProject));
     }
 
     [Fact]

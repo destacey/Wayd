@@ -139,7 +139,7 @@ public sealed class StatusWorkflowSeedingTests(SqlServerDbContextFixture fixture
             .ToListAsync(TestContext.Current.CancellationToken);
 
         statuses.Should().NotBeEmpty();
-        statuses.Should().OnlyContain(s => s.IsSystem);
+        statuses.Should().NotBeEmpty().And.OnlyContain(s => s.IsSystem);
     }
 
     [Fact]
@@ -219,7 +219,7 @@ public sealed class StatusWorkflowSeedingTests(SqlServerDbContextFixture fixture
                 nameof(WorkflowPublishedEventV2),
             ],
             "the seeded workflow's history starts with its creation and holds every step of it, as one created through the API does");
-        entries.Should().OnlyContain(e => e.AggregateType == "Workflow" && e.ActorKind == EventActorKind.System);
+        entries.Should().NotBeEmpty().And.OnlyContain(e => e.AggregateType == "Workflow" && e.ActorKind == EventActorKind.System);
         entries.First().Payload.Should().Contain($"\"key\":{workflow.Key}", "the events were raised once the key was assigned");
     }
 
@@ -329,7 +329,7 @@ public sealed class StatusWorkflowSeedingTests(SqlServerDbContextFixture fixture
             .SingleAsync(w => w.Id == workflow.Id, TestContext.Current.CancellationToken);
 
         saved.Statuses.Should().HaveCount(2);
-        saved.Statuses.Should().OnlyContain(s => s.Alias == StatusWorkflow.NoAlias);
+        saved.Statuses.Should().NotBeEmpty().And.OnlyContain(s => s.Alias == StatusWorkflow.NoAlias);
     }
 
     [Fact]
@@ -374,7 +374,7 @@ public sealed class StatusWorkflowSeedingTests(SqlServerDbContextFixture fixture
         var types = await context.ProductTypes.OrderBy(t => t.Order).ToListAsync(TestContext.Current.CancellationToken);
 
         types.Should().NotBeEmpty();
-        types.Should().OnlyContain(t => t.IsSystem);
+        types.Should().NotBeEmpty().And.OnlyContain(t => t.IsSystem);
         types.Select(t => t.Name).Should().Contain(["Product Line", "Product", "Service", "Module"]);
     }
 

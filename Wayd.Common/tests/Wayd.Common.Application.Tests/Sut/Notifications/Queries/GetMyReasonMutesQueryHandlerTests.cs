@@ -64,6 +64,6 @@ public sealed class GetMyReasonMutesQueryHandlerTests
             NotificationReason.Desk,
             NotificationReason.Role,
             NotificationReason.Thread);
-        reasons.Should().OnlyContain(r => !r.IsMuted);
+        reasons.Should().NotBeEmpty().And.OnlyContain(r => !r.IsMuted);
     }
 }

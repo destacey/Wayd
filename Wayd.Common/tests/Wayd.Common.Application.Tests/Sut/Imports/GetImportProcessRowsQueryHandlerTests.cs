@@ -124,7 +124,7 @@ public sealed class GetImportProcessRowsQueryHandlerTests : IDisposable
 
         // Assert
         result.Value.TotalCount.Should().Be(3);
-        result.Value.Items.Should().AllSatisfy(r => r.Error.Should().NotBeNull());
+        result.Value.Items.Should().NotBeEmpty().And.AllSatisfy(r => r.Error.Should().NotBeNull());
     }
 
     [Fact]
@@ -216,7 +216,7 @@ public sealed class GetImportProcessRowsQueryHandlerTests : IDisposable
         var result = await Get(process.Id, ImportRowStatus.Failed);
 
         // Assert
-        result.Value.Items.Should().AllSatisfy(r => r.CreatedRecord.Should().BeNull());
+        result.Value.Items.Should().NotBeEmpty().And.AllSatisfy(r => r.CreatedRecord.Should().BeNull());
         _definition.DescribeCalls.Should().BeEmpty();
     }
 

@@ -123,7 +123,7 @@ public sealed class StoryMapPersistenceTests(SqlServerDbContextFixture fixture)
         var forAdministrator = await Listed(new(outsider.Id, true, [], false));
 
         // Assert
-        forOwner.Values.Should().AllSatisfy(v => v.Should().Be((true, true)));
+        forOwner.Values.Should().NotBeEmpty().And.AllSatisfy(v => v.Should().Be((true, true)));
         forOwner.Keys.Should().BeEquivalentTo(ours);
         forEditor[privateMap.Id].Should().Be((false, true));
         forTeammate[privateMap.Id].Should().Be((false, true));
@@ -131,8 +131,8 @@ public sealed class StoryMapPersistenceTests(SqlServerDbContextFixture fixture)
         forOutsider[openMap.Id].Should().Be((false, true));
         forOutsider[restrictedMap.Id].Should().Be((false, false));
         forNoEmployee.Keys.Should().BeEquivalentTo([openMap.Id, restrictedMap.Id]);
-        forNoEmployee.Values.Should().AllSatisfy(v => v.Should().Be((false, false)));
-        forAdministrator.Values.Should().AllSatisfy(v => v.Should().Be((true, true)));
+        forNoEmployee.Values.Should().NotBeEmpty().And.AllSatisfy(v => v.Should().Be((false, false)));
+        forAdministrator.Values.Should().NotBeEmpty().And.AllSatisfy(v => v.Should().Be((true, true)));
     }
 
     [Fact]

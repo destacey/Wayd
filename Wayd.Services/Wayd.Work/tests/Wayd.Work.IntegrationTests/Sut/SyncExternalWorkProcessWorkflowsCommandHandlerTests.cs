@@ -143,7 +143,7 @@ public sealed class SyncExternalWorkProcessWorkflowsCommandHandlerTests(SqlServe
             .SingleAsync(w => w.ExternalKey == $"work-process:{process.Id:D}:Custom.Bug", ct);
         var status = workflow.Statuses.Single(s => s.Name == triage);
         status.Description.Should().Be("Waiting to be looked at.", "the name is matched without regard to case");
-        workflow.Statuses.Where(s => s.Name != triage).Should().OnlyContain(s => s.Description == null);
+        workflow.Statuses.Where(s => s.Name != triage).Should().NotBeEmpty().And.OnlyContain(s => s.Description == null);
         // Saved with the status, so the event that brings the status in (the workflow's creation here) records it.
         var logged = await verify.Context.ActivityLogs.AsNoTracking()
             .Where(a => a.AggregateId == workflow.Id)

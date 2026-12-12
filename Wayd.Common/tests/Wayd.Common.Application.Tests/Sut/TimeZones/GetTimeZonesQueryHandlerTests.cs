@@ -22,7 +22,7 @@ public class GetTimeZonesQueryHandlerTests
         zones.Select(z => z.Id).Should().Contain(["UTC", "America/Chicago", "Europe/London"]);
         zones.Select(z => z.Id).Should().BeInAscendingOrder(StringComparer.Ordinal);
         zones.Select(z => z.Id).Should().OnlyHaveUniqueItems();
-        zones.Select(z => z.Id).Should().OnlyContain(id => DateTimeZoneProviders.Tzdb.GetZoneOrNull(id) != null);
+        zones.Select(z => z.Id).Should().NotBeEmpty().And.OnlyContain(id => DateTimeZoneProviders.Tzdb.GetZoneOrNull(id) != null);
     }
 
     [Fact]

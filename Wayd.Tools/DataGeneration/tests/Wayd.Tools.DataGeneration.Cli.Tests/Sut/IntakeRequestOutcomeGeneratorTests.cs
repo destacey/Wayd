@@ -40,7 +40,7 @@ public class IntakeRequestOutcomeGeneratorTests
         // Assert
         outcomes.Select(o => o.Kind).Distinct().Should().BeEquivalentTo(
             [IntakeRequestOutcomeGenerator.NewProject, IntakeRequestOutcomeGenerator.ExistingProjectScope]);
-        outcomes.Select(o => RequestOf(o).Status).Should().OnlyContain(s => s == "Accepted" || s == "Fulfilled");
+        outcomes.Select(o => RequestOf(o).Status).Should().NotBeEmpty().And.OnlyContain(s => s == "Accepted" || s == "Fulfilled");
         outcomes.Select(o => (o.RequestHandle, o.ProjectKey)).Should().OnlyHaveUniqueItems(
             "the import refuses a second outcome pointing at the same project");
     }
@@ -53,14 +53,14 @@ public class IntakeRequestOutcomeGeneratorTests
 
         // Assert
         scope.Should().NotBeEmpty();
-        scope.Should().AllSatisfy(o =>
+        scope.Should().NotBeEmpty().And.AllSatisfy(o =>
         {
             o.DeliverableNames.Should().HaveCountGreaterThanOrEqualTo(1).And.HaveCountLessThanOrEqualTo(3).And.OnlyHaveUniqueItems();
             DeliverablesOf(o).Should().HaveCount(o.DeliverableNames.Count, "every name is a deliverable of that project");
             o.Note.Should().NotBeNullOrWhiteSpace().And.Match(n => n.Length <= 1024);
         });
         Outcomes.Where(o => o.Kind == IntakeRequestOutcomeGenerator.NewProject)
-            .Should().AllSatisfy(o => o.DeliverableNames.Should().BeEmpty());
+            .Should().NotBeEmpty().And.AllSatisfy(o => o.DeliverableNames.Should().BeEmpty());
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public class IntakeRequestOutcomeGeneratorTests
 
         // Assert
         fulfilled.Should().NotBeEmpty();
-        fulfilled.SelectMany(DeliverablesOf).Should().OnlyContain(d => d.Status == "Accepted");
+        fulfilled.SelectMany(DeliverablesOf).Should().NotBeEmpty().And.OnlyContain(d => d.Status == "Accepted");
         waiting.Should().NotBeEmpty("the data should show requests still waiting on their deliverables");
     }
 
@@ -88,7 +88,7 @@ public class IntakeRequestOutcomeGeneratorTests
         // Assert
         started.Should().NotBeEmpty();
         started.Select(o => o.ProjectKey).Should().OnlyHaveUniqueItems();
-        started.Should().AllSatisfy(o =>
+        started.Should().NotBeEmpty().And.AllSatisfy(o =>
         {
             var project = _default.Ppm.Projects.Single(p => p.Key == o.ProjectKey);
             project.CreatedOn.Should().BeOnOrAfter(DateOnly.FromDateTime(RequestOf(o).SubmittedAt.UtcDateTime));
@@ -104,7 +104,7 @@ public class IntakeRequestOutcomeGeneratorTests
         var startOfToday = new DateTimeOffset(_asOf.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
 
         // Act & Assert
-        Outcomes.Should().AllSatisfy(o =>
+        Outcomes.Should().NotBeEmpty().And.AllSatisfy(o =>
         {
             var request = RequestOf(o);
             o.AddedOn.Should().BeAfter(request.SubmittedAt).And.BeOnOrBefore(startOfToday);

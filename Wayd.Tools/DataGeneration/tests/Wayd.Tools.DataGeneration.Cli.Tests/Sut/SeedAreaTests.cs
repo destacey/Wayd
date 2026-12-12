@@ -57,7 +57,7 @@ public class SeedAreaTests
 
         // Assert
         batches.Count.Should().BeGreaterThan(1);
-        batches.Should().AllSatisfy(b => b.Count.Should().BeLessThanOrEqualTo(ImportRowLimit));
+        batches.Should().NotBeEmpty().And.AllSatisfy(b => b.Count.Should().BeLessThanOrEqualTo(ImportRowLimit));
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public class SeedAreaTests
 
         // Assert
         batches.Count.Should().BeGreaterThan(1);
-        batches.Should().AllSatisfy(b => b.Count.Should().BeLessThanOrEqualTo(200));
+        batches.Should().NotBeEmpty().And.AllSatisfy(b => b.Count.Should().BeLessThanOrEqualTo(200));
     }
 
     [Fact]

@@ -50,7 +50,7 @@ public class GetConnectionsQueryHandlerTests
 
         // Assert
         result.Should().HaveCount(connections.Count);
-        result.Should().AllSatisfy(dto =>
+        result.Should().NotBeEmpty().And.AllSatisfy(dto =>
             dto.GetType().Should().NotBe(typeof(ConnectionListDto),
                 "the base DTO has no configuration or $type discriminator — every connection must map to its derived DTO"));
     }
@@ -126,7 +126,7 @@ public class GetConnectionsQueryHandlerTests
         // Assert
         result.Select(c => c.Connector.Id).Should().BeEquivalentTo(
             [(int)Connector.Entra, (int)Connector.Workday]);
-        result.Should().AllSatisfy(c =>
+        result.Should().NotBeEmpty().And.AllSatisfy(c =>
             c.Capabilities.Should().Contain(capability => capability.Id == (int)ConnectorCapability.People));
     }
 

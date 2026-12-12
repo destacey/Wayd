@@ -1546,7 +1546,7 @@ public class PokerSessionTests
         result.Value.Select(r => r.Subject).Should().Equal(first.Subject, second.Subject);
         result.Value.Select(r => r.Label).Should().Equal("First", "Second");
         result.Value.Select(r => r.Order).Should().Equal(1, 2);
-        result.Value.Should().AllSatisfy(r =>
+        result.Value.Should().NotBeEmpty().And.AllSatisfy(r =>
         {
             r.Description.Should().Be("Finance needs a monthly export.");
             r.Status.Should().Be(PokerRoundStatus.Voting);

@@ -147,7 +147,7 @@ public sealed class JobManagerTests
         // Assert
         jobs.Should().NotBeEmpty();
         missingRetry.Should().BeEmpty("Hangfire's default of ten retries would apply");
-        lockCounts.Should().OnlyContain(c => c.Value == 1, "each job either skips or waits for a run already going, never both");
+        lockCounts.Should().NotBeEmpty().And.OnlyContain(c => c.Value == 1, "each job either skips or waits for a run already going, never both");
     }
 
     [Theory]

@@ -141,7 +141,7 @@ public sealed class DatabaseFeatureDefinitionProviderTests : IDisposable
         var definitions = await Task.WhenAll(others.Prepend(first));
 
         // Assert
-        definitions.Should().AllSatisfy(d => d!.Name.Should().Be(FlagName));
+        definitions.Should().NotBeEmpty().And.AllSatisfy(d => d!.Name.Should().Be(FlagName));
         _loadAttempts.Should().Be(1);
     }
 

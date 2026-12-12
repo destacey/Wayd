@@ -1237,7 +1237,7 @@ public class WorkSyncRunnerTests
         // Assert
         _source.Verify(s => s.GetWorkItemHistory(It.IsAny<WorkspaceSyncTarget>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never());
         positions.Select(p => p.Watermark).Should().Equal("s1", "s2");
-        applied.Should().OnlyContain(c => c.ConnectionWide && c.Watermark == null && !c.IsLastBatch && c.ConnectionId == connection.Id);
+        applied.Should().NotBeEmpty().And.OnlyContain(c => c.ConnectionWide && c.Watermark == null && !c.IsLastBatch && c.ConnectionId == connection.Id);
         applied.Select(c => (c.WorkspaceId, string.Join(",", c.Revisions.Select(r => r.WorkItemId)))).Should().BeEquivalentTo(new[]
         {
             (target.InternalWorkspaceId, "10"),
@@ -1375,7 +1375,7 @@ public class WorkSyncRunnerTests
         _source.Verify(s => s.GetWorkItemHistory(It.IsAny<WorkspaceSyncTarget>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never());
         positions.Should().Equal(ConnectionHistoryPosition.FromStart);
         applied.Where(c => c.IsLastBatch).Select(c => c.WorkspaceId).Should().BeEquivalentTo(targets.Select(t => t.InternalWorkspaceId));
-        applied.Where(c => c.IsLastBatch).Should().OnlyContain(c => c.ConnectionWide && c.Revisions.Count == 0);
+        applied.Where(c => c.IsLastBatch).Should().NotBeEmpty().And.OnlyContain(c => c.ConnectionWide && c.Revisions.Count == 0);
         var cursor = _db.ConnectionHistoryCursors.Single();
         cursor.Watermark.Should().Be("s1");
         cursor.CoveredWorkspaceIds.Should().BeEquivalentTo(targets.Select(t => t.InternalWorkspaceId));

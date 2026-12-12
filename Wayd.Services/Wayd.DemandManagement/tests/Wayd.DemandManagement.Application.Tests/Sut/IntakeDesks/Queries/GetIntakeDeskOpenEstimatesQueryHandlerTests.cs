@@ -41,7 +41,7 @@ public sealed class GetIntakeDeskOpenEstimatesQueryHandlerTests
         result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
         result.Value.Select(c => (c.Scale.Name, c.Value, c.RequestCount))
             .Should().Equal(("Fibonacci", "M", 1), ("T-Shirt Sizes", "S", 1), ("T-Shirt Sizes", "L", 2));
-        result.Value.Should().OnlyContain(c => c.Scale.IsCurrentVersion);
+        result.Value.Should().NotBeEmpty().And.OnlyContain(c => c.Scale.IsCurrentVersion);
     }
 
     [Fact]

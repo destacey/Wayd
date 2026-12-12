@@ -121,7 +121,7 @@ public sealed class GetImportDefinitionsQueryHandlerTests
 
         // Assert
         result.Should().HaveCount(2);
-        result.Should().AllSatisfy(d => d.CanSubmit.Should().BeFalse());
+        result.Should().NotBeEmpty().And.AllSatisfy(d => d.CanSubmit.Should().BeFalse());
     }
 
     [Fact]

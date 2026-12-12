@@ -49,7 +49,7 @@ public sealed class ExternalIdentityMappingKeyingTests
         // Assert
         result.Kept.Should().BeEquivalentTo([first, second]);
         result.Merged.Should().BeEmpty();
-        result.Kept.Should().OnlyContain(m => m.DomainEvents.Count == 0);
+        result.Kept.Should().NotBeEmpty().And.OnlyContain(m => m.DomainEvents.Count == 0);
     }
 
     [Fact]
@@ -140,6 +140,6 @@ public sealed class ExternalIdentityMappingKeyingTests
 
         // Assert
         kept.Should().BeEquivalentTo([decided, other]);
-        new[] { decided, recent, other }.Should().OnlyContain(m => m.DomainEvents.Count == 0);
+        new[] { decided, recent, other }.Should().NotBeEmpty().And.OnlyContain(m => m.DomainEvents.Count == 0);
     }
 }

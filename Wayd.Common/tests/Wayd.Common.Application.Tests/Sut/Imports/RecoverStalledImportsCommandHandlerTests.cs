@@ -124,7 +124,7 @@ public sealed class RecoverStalledImportsCommandHandlerTests : IDisposable
         await Recover();
 
         // Assert
-        process.Rows.Should().AllSatisfy(r => r.Status.Should().Be(ImportRowStatus.Pending));
+        process.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Status.Should().Be(ImportRowStatus.Pending));
     }
 
     [Fact]

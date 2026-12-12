@@ -109,7 +109,7 @@ public sealed class GetProjectStatusHistoryQueryHandlerTests
 
         // Assert
         result.Should().NotBeEmpty();
-        result.Should().AllSatisfy(entry =>
+        result.Should().NotBeEmpty().And.AllSatisfy(entry =>
         {
             entry.ChangedBy.Should().NotBeNull("the acting employee must be loaded, not left null by a missing Include");
             entry.ChangedBy!.Name.Should().Be(employee.Name.DisplayName);
@@ -157,7 +157,7 @@ public sealed class GetProjectStatusHistoryQueryHandlerTests
 
         // Assert
         // The varchar/PascalCase round trip only happens under the real provider.
-        stored.Should().AllSatisfy(h => h.Source.Should().Be(ProjectStatusHistorySource.Recorded));
+        stored.Should().NotBeEmpty().And.AllSatisfy(h => h.Source.Should().Be(ProjectStatusHistorySource.Recorded));
         stored.Should().Contain(h => h.ToStatus == ProjectStatus.Active);
     }
 }

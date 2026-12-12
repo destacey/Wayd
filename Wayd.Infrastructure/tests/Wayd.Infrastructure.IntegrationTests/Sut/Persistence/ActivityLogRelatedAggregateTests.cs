@@ -90,7 +90,7 @@ public sealed class ActivityLogRelatedAggregateTests(SqlServerDbContextFixture f
             parentPage.Items.Single(i => i.EventType == nameof(ProductAddedEvent)).IsRelated.Should().BeFalse();
         }
 
-        onChild.Items.Should().OnlyContain(i => !i.IsRelated);
+        onChild.Items.Should().NotBeEmpty().And.OnlyContain(i => !i.IsRelated);
         onChild.Items.Select(i => i.EventType).Should().Contain(nameof(ProductReparentedEventV2));
     }
 

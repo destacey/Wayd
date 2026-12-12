@@ -157,7 +157,7 @@ public sealed class PpmFinalizationImportDefinitionTests : IDisposable
             ProgramRow(program.Id, FinalizePpmItemStatus.Completed));
 
         // Assert
-        result.Value.Rows.Should().AllSatisfy(r => r.Failed.Should().BeFalse());
+        result.Value.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Failed.Should().BeFalse());
         program.Status.Should().Be(ProgramStatus.Completed);
         _portfolio.Status.Should().Be(ProjectPortfolioStatus.Closed);
     }

@@ -54,7 +54,7 @@ public sealed class WorkItemForecastBuilderTests : IDisposable
         teamDto.To.Should().Be(new LocalDate(2026, 9, 21));
         teamDto.ItemsCompleted.Should().Be(90);
         forecast.Percentiles.Select(p => p.Confidence).Should().Equal(50, 70, 85, 95);
-        forecast.Percentiles.Should().OnlyContain(p => p.Date == _start.PlusDays(2));
+        forecast.Percentiles.Should().NotBeEmpty().And.OnlyContain(p => p.Date == _start.PlusDays(2));
         forecast.Histogram.Should().ContainSingle().Which.Should().Be(new ForecastHistogramBucketDto { Date = _start.PlusDays(2), Trials = forecast.Trials });
         forecast.Issues.Should().BeEmpty();
     }
@@ -79,7 +79,7 @@ public sealed class WorkItemForecastBuilderTests : IDisposable
         // Assert
         forecast.StartedWorkFirst.Should().Be(startedWorkFirst);
         forecast.BacklogPosition.Should().Be(expectedPosition);
-        forecast.Percentiles.Should().OnlyContain(p => p.Date == _start.PlusDays(expectedPosition - 1));
+        forecast.Percentiles.Should().NotBeEmpty().And.OnlyContain(p => p.Date == _start.PlusDays(expectedPosition - 1));
     }
 
     [Fact]
@@ -169,7 +169,7 @@ public sealed class WorkItemForecastBuilderTests : IDisposable
         var forecast = await Forecast(target);
 
         // Assert
-        forecast.Percentiles.Should().OnlyContain(p => p.Date == _start.PlusDays(4));
+        forecast.Percentiles.Should().NotBeEmpty().And.OnlyContain(p => p.Date == _start.PlusDays(4));
         forecast.Teams.Should().HaveCount(2);
         var dependency = forecast.Dependencies.Should().ContainSingle().Subject;
         dependency.Predecessor.Key.Should().Be(predecessor.Key.Value);
@@ -195,7 +195,7 @@ public sealed class WorkItemForecastBuilderTests : IDisposable
 
         // Assert
         forecast.IgnoreDependencies.Should().BeTrue();
-        forecast.Percentiles.Should().OnlyContain(p => p.Date == _start);
+        forecast.Percentiles.Should().NotBeEmpty().And.OnlyContain(p => p.Date == _start);
         forecast.Dependencies.Should().BeEmpty();
         forecast.Teams.Should().ContainSingle().Which.Team.Id.Should().Be(teamA);
     }
@@ -235,7 +235,7 @@ public sealed class WorkItemForecastBuilderTests : IDisposable
 
         // Assert
         Outcome(forecast).Should().Be(WorkItemForecastOutcome.Forecast);
-        forecast.Percentiles.Should().OnlyContain(p => p.Date == _start);
+        forecast.Percentiles.Should().NotBeEmpty().And.OnlyContain(p => p.Date == _start);
         forecast.Dependencies.Should().BeEmpty();
         forecast.Issues.Should().BeEmpty();
     }
@@ -444,7 +444,7 @@ public sealed class WorkItemForecastBuilderTests : IDisposable
         Outcome(forecast).Should().Be(WorkItemForecastOutcome.Forecast);
         forecast.RemainingWorkItems.Should().Be(2);
         forecast.BacklogPosition.Should().BeNull();
-        forecast.Percentiles.Should().OnlyContain(p => p.Date == _start.PlusDays(3));
+        forecast.Percentiles.Should().NotBeEmpty().And.OnlyContain(p => p.Date == _start.PlusDays(3));
         forecast.Teams.Select(t => t.Team.Id).Should().BeEquivalentTo([teamA, teamB]);
         forecast.ExcludedWorkItems.Should().BeEmpty();
     }
@@ -464,7 +464,7 @@ public sealed class WorkItemForecastBuilderTests : IDisposable
 
         // Assert
         Outcome(forecast).Should().Be(WorkItemForecastOutcome.Forecast);
-        forecast.Percentiles.Should().OnlyContain(p => p.Date == _start);
+        forecast.Percentiles.Should().NotBeEmpty().And.OnlyContain(p => p.Date == _start);
         forecast.ExcludedWorkItems.Should().ContainSingle().Which.Key.Should().Be(withoutTeam.Key.Value);
         forecast.Issues.Should().ContainSingle().Which.Type.Id.Should().Be((int)ForecastIssueType.NoTeam);
     }
@@ -520,7 +520,7 @@ public sealed class WorkItemForecastBuilderTests : IDisposable
 
         // Assert
         forecast.RemainingWorkItems.Should().Be(3);
-        forecast.Percentiles.Should().OnlyContain(p => p.Date == _start.PlusDays(4));
+        forecast.Percentiles.Should().NotBeEmpty().And.OnlyContain(p => p.Date == _start.PlusDays(4));
         forecast.Dependencies.Should().ContainSingle().Which.ShareOfTrialsSettingFinish.Should().Be(1);
     }
 
@@ -542,7 +542,7 @@ public sealed class WorkItemForecastBuilderTests : IDisposable
 
         // Assert
         forecast.RemainingWorkItems.Should().Be(3);
-        forecast.Percentiles.Should().OnlyContain(p => p.Date == _start.PlusDays(2));
+        forecast.Percentiles.Should().NotBeEmpty().And.OnlyContain(p => p.Date == _start.PlusDays(2));
     }
 
     [Fact]
@@ -595,6 +595,6 @@ public sealed class WorkItemForecastBuilderTests : IDisposable
         // Assert
         forecast.RemainingWorkItems.Should().Be(2);
         forecast.BacklogPosition.Should().BeNull();
-        forecast.Percentiles.Should().OnlyContain(p => p.Date == _start.PlusDays(1));
+        forecast.Percentiles.Should().NotBeEmpty().And.OnlyContain(p => p.Date == _start.PlusDays(1));
     }
 }

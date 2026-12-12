@@ -230,7 +230,7 @@ public class ProductDependencyGeneratorTests
         mutual.GroupBy(l => string.CompareOrdinal(l.ProductName, l.DependsOnProductName) < 0
                 ? (l.ProductName, l.DependsOnProductName)
                 : (l.DependsOnProductName, l.ProductName))
-            .Should().AllSatisfy(pair => pair.Should().Contain(l => l.Strength == "Soft"));
+            .Should().NotBeEmpty().And.AllSatisfy(pair => pair.Should().Contain(l => l.Strength == "Soft"));
     }
 
     [Fact]

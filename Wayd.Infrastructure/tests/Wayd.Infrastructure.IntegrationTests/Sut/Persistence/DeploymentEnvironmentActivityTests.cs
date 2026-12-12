@@ -47,7 +47,7 @@ public sealed class DeploymentEnvironmentActivityTests(SqlServerDbContextFixture
             nameof(EnvironmentRetiredEventV2),
             nameof(EnvironmentReinstatedEvent),
             nameof(EnvironmentDetailsUpdatedEvent));
-        entries.Should().OnlyContain(e => e.AggregateType == "DeploymentEnvironment" && e.DomainArea == "ProductManagement");
+        entries.Should().NotBeEmpty().And.OnlyContain(e => e.AggregateType == "DeploymentEnvironment" && e.DomainArea == "ProductManagement");
         entries[2].Category.Should().Be(ActivityCategory.StateChanged);
         entries[3].Category.Should().Be(ActivityCategory.Updated);
         entries[3].Payload.Should().Contain($"\"name\":\"{name}-eu\"").And.Contain($"\"previous\":{{\"name\":\"{name}\",\"ringOrder\":2}}");

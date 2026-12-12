@@ -51,10 +51,10 @@ public class PlanningGeneratorTests
 
         // Act & Assert
         intervals.Select(p => p.Name).Should().OnlyHaveUniqueItems(p => p.ToUpperInvariant());
-        intervals.Should().OnlyContain(p => p.Name.Length <= 128);
-        intervals.Should().OnlyContain(p => p.Description.Length <= 2048);
-        intervals.Should().OnlyContain(p => p.IterationPrefix.Length <= 32);
-        intervals.Should().OnlyContain(p => p.End >= p.Start && p.IterationWeeks > 0);
+        intervals.Should().NotBeEmpty().And.OnlyContain(p => p.Name.Length <= 128);
+        intervals.Should().NotBeEmpty().And.OnlyContain(p => p.Description.Length <= 2048);
+        intervals.Should().NotBeEmpty().And.OnlyContain(p => p.IterationPrefix.Length <= 32);
+        intervals.Should().NotBeEmpty().And.OnlyContain(p => p.End >= p.Start && p.IterationWeeks > 0);
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public class PlanningGeneratorTests
         var cadences = Data.PlanningIntervals.GroupBy(p => p.ArtCode).Select(art => art.Select(p => p.Start).ToList()).ToList();
 
         // Act & Assert
-        cadences.Should().AllSatisfy(c => c.Should().Equal(cadences[0]));
+        cadences.Should().NotBeEmpty().And.AllSatisfy(c => c.Should().Equal(cadences[0]));
     }
 
     [Theory]
@@ -122,7 +122,7 @@ public class PlanningGeneratorTests
         var arts = _default.Org.Structure.ValueStreams.SelectMany(v => v.Arts).ToDictionary(a => a.TeamCode!);
 
         // Act & Assert
-        Data.PlanningIntervals.Should().OnlyContain(p =>
+        Data.PlanningIntervals.Should().NotBeEmpty().And.OnlyContain(p =>
             p.TeamCodes.Split(';', StringSplitOptions.None).ToHashSet().SetEquals(
                 arts[p.ArtCode!].Teams.Select(t => t.TeamCode).Append(p.ArtCode!)));
     }
@@ -134,9 +134,9 @@ public class PlanningGeneratorTests
         var byArt = Data.PlanningIntervals.GroupBy(p => p.ArtCode).ToList();
 
         // Act & Assert
-        byArt.Should().OnlyContain(art => art.Count(p => p.Start <= _asOf && p.End >= _asOf) == 1);
-        byArt.Should().OnlyContain(art => art.Count(p => p.Start > _asOf) == 1);
-        Data.PlanningIntervals.Should().OnlyContain(p => p.Start >= Context().WindowStart || p.End >= _asOf);
+        byArt.Should().NotBeEmpty().And.OnlyContain(art => art.Count(p => p.Start <= _asOf && p.End >= _asOf) == 1);
+        byArt.Should().NotBeEmpty().And.OnlyContain(art => art.Count(p => p.Start > _asOf) == 1);
+        Data.PlanningIntervals.Should().NotBeEmpty().And.OnlyContain(p => p.Start >= Context().WindowStart || p.End >= _asOf);
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public class PlanningGeneratorTests
         var rosters = Data.PlanningIntervals.ToDictionary(p => p.Name, p => p.TeamCodes.Split(';').ToHashSet());
 
         // Act & Assert
-        Data.Objectives.Should().OnlyContain(o => rosters[o.PlanningIntervalName].Contains(o.TeamCode));
+        Data.Objectives.Should().NotBeEmpty().And.OnlyContain(o => rosters[o.PlanningIntervalName].Contains(o.TeamCode));
     }
 
     [Fact]
@@ -167,11 +167,11 @@ public class PlanningGeneratorTests
         var objectives = Data.Objectives;
 
         // Act & Assert
-        objectives.Should().OnlyContain(o => o.Name.Length > 0 && o.Name.Length <= 256);
-        objectives.Should().OnlyContain(o => o.Description.Length <= 1024);
-        objectives.Should().OnlyContain(o => o.Progress >= 0 && o.Progress <= 100);
-        objectives.Should().OnlyContain(o => o.StartDate < o.TargetDate);
-        objectives.Should().OnlyContain(o => _closedStatuses.Contains(o.Status) == (o.ClosedAt != null));
+        objectives.Should().NotBeEmpty().And.OnlyContain(o => o.Name.Length > 0 && o.Name.Length <= 256);
+        objectives.Should().NotBeEmpty().And.OnlyContain(o => o.Description.Length <= 1024);
+        objectives.Should().NotBeEmpty().And.OnlyContain(o => o.Progress >= 0 && o.Progress <= 100);
+        objectives.Should().NotBeEmpty().And.OnlyContain(o => o.StartDate < o.TargetDate);
+        objectives.Should().NotBeEmpty().And.OnlyContain(o => _closedStatuses.Contains(o.Status) == (o.ClosedAt != null));
         objectives.Select(o => o.ImportId).Should().OnlyHaveUniqueItems();
     }
 
@@ -182,9 +182,9 @@ public class PlanningGeneratorTests
         var intervals = Data.PlanningIntervals.ToDictionary(p => p.Name);
 
         // Act & Assert
-        Data.Objectives.Should().OnlyContain(o =>
+        Data.Objectives.Should().NotBeEmpty().And.OnlyContain(o =>
             o.StartDate >= intervals[o.PlanningIntervalName].Start && o.TargetDate <= intervals[o.PlanningIntervalName].End);
-        Data.Objectives.Where(o => o.ClosedAt != null).Should().OnlyContain(o =>
+        Data.Objectives.Where(o => o.ClosedAt != null).Should().NotBeEmpty().And.OnlyContain(o =>
             DateOnly.FromDateTime(o.ClosedAt!.Value.UtcDateTime) >= o.StartDate
             && DateOnly.FromDateTime(o.ClosedAt.Value.UtcDateTime) <= intervals[o.PlanningIntervalName].End);
     }
@@ -200,7 +200,7 @@ public class PlanningGeneratorTests
 
         // Assert
         past.Should().NotBeEmpty();
-        past.Should().OnlyContain(o => _closedStatuses.Contains(o.Status));
+        past.Should().NotBeEmpty().And.OnlyContain(o => _closedStatuses.Contains(o.Status));
     }
 
     [Fact]
@@ -215,7 +215,7 @@ public class PlanningGeneratorTests
 
         // Assert — nothing is closed on a day that has not happened
         inFlight.Should().Contain(o => o.Status == "In Progress");
-        inFlight.Where(o => o.ClosedAt != null).Should().OnlyContain(o => o.ClosedAt < StartOfToday);
+        inFlight.Where(o => o.ClosedAt != null).Should().NotBeEmpty().And.OnlyContain(o => o.ClosedAt < StartOfToday);
         Data.Objectives.Should().NotContain(o => upcoming.Contains(o.PlanningIntervalName));
     }
 
@@ -262,9 +262,9 @@ public class PlanningGeneratorTests
             || teams[teamCode].ProductOwnerEmployeeNumber == TodaysHolder(employeeNumber);
 
         // Act & Assert
-        Data.Risks.Should().OnlyContain(r => r.ReportedAt < StartOfToday);
-        Data.Risks.Should().OnlyContain(r => onTeam(r.TeamCode, r.ReportedByEmployeeNumber));
-        Data.Risks.Should().OnlyContain(r => r.AssigneeEmployeeNumber == null || onTeam(r.TeamCode, r.AssigneeEmployeeNumber));
+        Data.Risks.Should().NotBeEmpty().And.OnlyContain(r => r.ReportedAt < StartOfToday);
+        Data.Risks.Should().NotBeEmpty().And.OnlyContain(r => onTeam(r.TeamCode, r.ReportedByEmployeeNumber));
+        Data.Risks.Should().NotBeEmpty().And.OnlyContain(r => r.AssigneeEmployeeNumber == null || onTeam(r.TeamCode, r.AssigneeEmployeeNumber));
     }
 
     [Fact]
@@ -274,11 +274,11 @@ public class PlanningGeneratorTests
         var risks = Data.Risks;
 
         // Act & Assert
-        risks.Should().OnlyContain(r => r.Summary.Length > 0 && r.Summary.Length <= 256);
-        risks.Should().OnlyContain(r => r.Description.Length <= 1024 && (r.Response == null || r.Response.Length <= 1024));
-        risks.Should().OnlyContain(r => (r.Status == "Closed") == (r.ClosedAt != null));
-        risks.Where(r => r.ClosedAt != null).Should().OnlyContain(r => r.ClosedAt > r.ReportedAt && r.ClosedAt < StartOfToday);
-        risks.Should().OnlyContain(r => r.Status == "Closed" ? r.FollowUpDate == null : r.FollowUpDate > _asOf);
+        risks.Should().NotBeEmpty().And.OnlyContain(r => r.Summary.Length > 0 && r.Summary.Length <= 256);
+        risks.Should().NotBeEmpty().And.OnlyContain(r => r.Description.Length <= 1024 && (r.Response == null || r.Response.Length <= 1024));
+        risks.Should().NotBeEmpty().And.OnlyContain(r => (r.Status == "Closed") == (r.ClosedAt != null));
+        risks.Where(r => r.ClosedAt != null).Should().NotBeEmpty().And.OnlyContain(r => r.ClosedAt > r.ReportedAt && r.ClosedAt < StartOfToday);
+        risks.Should().NotBeEmpty().And.OnlyContain(r => r.Status == "Closed" ? r.FollowUpDate == null : r.FollowUpDate > _asOf);
         risks.Select(r => r.Handle).Should().OnlyHaveUniqueItems();
     }
 
@@ -292,7 +292,7 @@ public class PlanningGeneratorTests
         // untouched since an interval long finished
         closed.Should().BeGreaterThan(Data.Risks.Count / 2);
         Data.Risks.Should().Contain(r => r.Status == "Open");
-        Data.Risks.Where(r => r.Status == "Open").Should().OnlyContain(r => r.ReportedAt > StartOfToday.AddDays(-140));
+        Data.Risks.Where(r => r.Status == "Open").Should().NotBeEmpty().And.OnlyContain(r => r.ReportedAt > StartOfToday.AddDays(-140));
     }
 
     [Fact]

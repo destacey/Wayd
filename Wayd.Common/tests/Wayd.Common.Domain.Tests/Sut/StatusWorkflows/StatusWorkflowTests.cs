@@ -730,7 +730,7 @@ public sealed class StatusWorkflowTests
 
         // New ids, so editing the clone cannot reach records using the original.
         clone.Statuses.Select(s => s.Id).Should().NotIntersectWith(workflow.Statuses.Select(s => s.Id));
-        clone.Statuses.Should().OnlyContain(s => s.WorkflowId == clone.Id);
+        clone.Statuses.Should().NotBeEmpty().And.OnlyContain(s => s.WorkflowId == clone.Id);
     }
 
     [Fact]
@@ -760,7 +760,7 @@ public sealed class StatusWorkflowTests
         // Cloning is how an organization diverges from a seeded default, so nothing about the copy may
         // stay read-only.
         clone.IsSystem.Should().BeFalse();
-        clone.Statuses.Should().OnlyContain(s => !s.IsSystem);
+        clone.Statuses.Should().NotBeEmpty().And.OnlyContain(s => !s.IsSystem);
     }
 
     #endregion Clone
@@ -1429,7 +1429,7 @@ public sealed class StatusWorkflowTests
         // Assert
         result.IsFailure.Should().BeTrue();
         result.Error.Should().Be("The move from 'Notable' to 'Terminal' lists the same condition more than once.");
-        workflow.Transitions.Should().OnlyContain(t => t.Conditions.Count == 0);
+        workflow.Transitions.Should().NotBeEmpty().And.OnlyContain(t => t.Conditions.Count == 0);
         workflow.DomainEvents.Should().BeEmpty();
     }
 
@@ -1447,7 +1447,7 @@ public sealed class StatusWorkflowTests
         // Assert
         result.IsFailure.Should().BeTrue();
         result.Error.Should().Be("Unknown transition condition.");
-        workflow.Transitions.Should().OnlyContain(t => t.Conditions.Count == 0);
+        workflow.Transitions.Should().NotBeEmpty().And.OnlyContain(t => t.Conditions.Count == 0);
     }
 
     [Theory]
@@ -1466,7 +1466,7 @@ public sealed class StatusWorkflowTests
         // Assert
         result.IsFailure.Should().BeTrue();
         result.Error.Should().Be("Only draft workflows can be restructured.");
-        workflow.Transitions.Should().OnlyContain(t => t.Conditions.Count == 0);
+        workflow.Transitions.Should().NotBeEmpty().And.OnlyContain(t => t.Conditions.Count == 0);
     }
 
     [Fact]
@@ -1539,10 +1539,10 @@ public sealed class StatusWorkflowTests
         // Assert
         clone.TransitionMode.Should().Be(TransitionMode.Restricted);
         Moves(clone).Should().BeEquivalentTo(Moves(workflow));
-        clone.Transitions.Should().OnlyContain(t => t.WorkflowId == clone.Id);
+        clone.Transitions.Should().NotBeEmpty().And.OnlyContain(t => t.WorkflowId == clone.Id);
 
         var cloneStatusIds = clone.Statuses.Select(s => s.Id).ToList();
-        clone.Transitions.Should().OnlyContain(t => cloneStatusIds.Contains(t.FromStatusId) && cloneStatusIds.Contains(t.ToStatusId));
+        clone.Transitions.Should().NotBeEmpty().And.OnlyContain(t => cloneStatusIds.Contains(t.FromStatusId) && cloneStatusIds.Contains(t.ToStatusId));
         clone.Transitions.Select(t => t.Id).Should().NotIntersectWith(workflow.Transitions.Select(t => t.Id));
     }
 

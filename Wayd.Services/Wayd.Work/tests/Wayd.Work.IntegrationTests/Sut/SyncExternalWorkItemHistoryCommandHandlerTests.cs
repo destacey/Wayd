@@ -57,7 +57,7 @@ public sealed class SyncExternalWorkItemHistoryCommandHandlerTests(SqlServerDbCo
             (1, "New", Start, Start.Plus(Duration.FromDays(1))),
             (2, "Active", Start.Plus(Duration.FromDays(1)), Start.Plus(Duration.FromDays(3))),
             (4, "Closed", Start.Plus(Duration.FromDays(3)), (Instant?)null));
-        periods.Should().OnlyContain(p => p.WorkspaceId == workspaceId && p.WorkTypeName == "History Story");
+        periods.Should().NotBeEmpty().And.OnlyContain(p => p.WorkspaceId == workspaceId && p.WorkTypeName == "History Story");
 
         (await WatermarkOf(verify.Context, workspaceId, ct)).Should().Be("token-1");
         (await BackfilledOnOf(verify.Context, workspaceId, ct)).Should().BeNull();
@@ -233,7 +233,7 @@ public sealed class SyncExternalWorkItemHistoryCommandHandlerTests(SqlServerDbCo
             .OrderBy(h => h.ValidFrom)
             .ToListAsync(ct);
         periods.Select(p => (p.Revision, p.StatusName)).Should().Equal((1, "New"), (2, "Active"), (3, "Blocked"), (4, "Active"));
-        periods.Should().OnlyContain(p => p.WorkspaceId == workspaceId);
+        periods.Should().NotBeEmpty().And.OnlyContain(p => p.WorkspaceId == workspaceId);
         var fill = await verify.Context.WorkItemRevisionFills.AsNoTracking().SingleAsync(f => f.WorkItemId == workItemId, ct);
         fill.HighestRevision.Should().Be(4);
     }
@@ -462,7 +462,7 @@ public sealed class SyncExternalWorkItemHistoryCommandHandlerTests(SqlServerDbCo
             .Where(h => h.WorkItemId == workItemId)
             .ToListAsync(ct);
         periods.Should().HaveCount(3);
-        periods.Should().OnlyContain(p => p.WorkspaceId == formerWorkspaceId);
+        periods.Should().NotBeEmpty().And.OnlyContain(p => p.WorkspaceId == formerWorkspaceId);
     }
 
     [Fact]

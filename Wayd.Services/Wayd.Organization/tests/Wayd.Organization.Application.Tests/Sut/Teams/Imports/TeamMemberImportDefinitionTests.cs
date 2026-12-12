@@ -108,7 +108,7 @@ public sealed class TeamMemberImportDefinitionTests : IDisposable
             new ImportTeamMemberDto("PAY", "E-1001", "Tech Lead"));
 
         // Assert — both rows applied, and the domain stored one member row per role
-        result.Value.Rows.Should().AllSatisfy(r => r.Failed.Should().BeFalse());
+        result.Value.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Failed.Should().BeFalse());
 
         var activeMembers = team.Members.Where(m => !m.IsDeleted).ToList();
         activeMembers.Select(m => m.RoleId).Should().BeEquivalentTo([engineer.Id, lead.Id]);

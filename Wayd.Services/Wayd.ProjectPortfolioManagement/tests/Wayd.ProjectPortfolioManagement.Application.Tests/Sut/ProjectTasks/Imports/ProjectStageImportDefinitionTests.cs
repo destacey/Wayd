@@ -119,7 +119,7 @@ public sealed class ProjectStageImportDefinitionTests : IDisposable
             Row("Close", TaskStatus.InProgress));
 
         // Assert
-        result.Value.Rows.Should().AllSatisfy(r => r.Failed.Should().BeFalse());
+        result.Value.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Failed.Should().BeFalse());
         _project.Stages.Single(s => s.Name == "Build").Status.Should().Be(TaskStatus.Completed);
         _project.Stages.Single(s => s.Name == "Close").Status.Should().Be(TaskStatus.InProgress);
     }

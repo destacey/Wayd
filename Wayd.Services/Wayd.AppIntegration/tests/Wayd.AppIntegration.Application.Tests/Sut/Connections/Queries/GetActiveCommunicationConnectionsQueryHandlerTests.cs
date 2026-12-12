@@ -77,6 +77,6 @@ public sealed class GetActiveCommunicationConnectionsQueryHandlerTests
         // Assert
         result.Should().HaveCount(2);
         result.Select(r => r.Name).Should().BeEquivalentTo(["Teams Prod", "Teams DR"]);
-        result.Should().OnlyContain(r => r.Connector == Connector.Teams && r.IsActive && r.IsValidConfiguration);
+        result.Should().NotBeEmpty().And.OnlyContain(r => r.Connector == Connector.Teams && r.IsActive && r.IsValidConfiguration);
     }
 }

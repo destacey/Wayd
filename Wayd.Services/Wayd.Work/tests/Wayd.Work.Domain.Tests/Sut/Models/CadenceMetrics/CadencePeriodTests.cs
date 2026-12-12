@@ -26,11 +26,11 @@ public class CadencePeriodTests
 
         // Assert
         periods.Select(p => p.Start).Should().Equal(Monday.PlusDays(42), Monday.PlusDays(28), Monday.PlusDays(14), Monday);
-        periods.Should().AllSatisfy(p => p.Start.DayOfWeek.Should().Be(IsoDayOfWeek.Monday));
-        periods.Should().AllSatisfy(p => p.End.Should().Be(p.Start.PlusDays(13)));
+        periods.Should().NotBeEmpty().And.AllSatisfy(p => p.Start.DayOfWeek.Should().Be(IsoDayOfWeek.Monday));
+        periods.Should().NotBeEmpty().And.AllSatisfy(p => p.End.Should().Be(p.Start.PlusDays(13)));
         periods[0].IsCurrent.Should().BeTrue();
-        periods.Skip(1).Should().AllSatisfy(p => p.IsCurrent.Should().BeFalse());
-        periods.Should().AllSatisfy(p => p.IsPartial.Should().BeFalse());
+        periods.Skip(1).Should().NotBeEmpty().And.AllSatisfy(p => p.IsCurrent.Should().BeFalse());
+        periods.Should().NotBeEmpty().And.AllSatisfy(p => p.IsPartial.Should().BeFalse());
     }
 
     [Fact]
@@ -124,7 +124,7 @@ public class CadencePeriodTests
         periods.Select(p => (p.Start, p.End)).Should().Equal(
             (Monday.PlusDays(14), Monday.PlusDays(27)),
             (Monday, Monday.PlusDays(13)));
-        periods.Should().AllSatisfy(p => p.IsPartial.Should().BeFalse());
+        periods.Should().NotBeEmpty().And.AllSatisfy(p => p.IsPartial.Should().BeFalse());
     }
 
     [Fact]
@@ -163,7 +163,7 @@ public class CadencePeriodTests
         var periods = CadencePeriod.Recent(schedule, Noon(Monday.PlusDays(30)), window: 5);
 
         // Assert
-        periods.Zip(periods.Skip(1)).Should().AllSatisfy(pair => pair.Second.Until.Should().Be(pair.First.From));
+        periods.Zip(periods.Skip(1)).Should().NotBeEmpty().And.AllSatisfy(pair => pair.Second.Until.Should().Be(pair.First.From));
     }
 
     [Fact]

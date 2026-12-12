@@ -121,7 +121,7 @@ public sealed class WorkflowTransitionIntegrationTests(SqlServerDbContextFixture
         // Assert
         var reloaded = await Reload(workflow.Id);
         RetireConditions(reloaded).Should().Equal(TransitionConditionKind.RequiresReason);
-        reloaded.Transitions.Where(t => t.ToStatusId != StatusId(reloaded, "Retired")).Should().OnlyContain(t => t.Conditions.Count == 0);
+        reloaded.Transitions.Where(t => t.ToStatusId != StatusId(reloaded, "Retired")).Should().NotBeEmpty().And.OnlyContain(t => t.Conditions.Count == 0);
     }
 
     [Fact]

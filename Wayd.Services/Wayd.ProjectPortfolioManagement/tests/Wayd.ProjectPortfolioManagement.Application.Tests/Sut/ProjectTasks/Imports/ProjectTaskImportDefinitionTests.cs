@@ -126,7 +126,7 @@ public sealed class ProjectTaskImportDefinitionTests : IDisposable
             TaskRow("Wireframes", parentImportId: "r1"));
 
         // Assert
-        result.Value.Rows.Should().AllSatisfy(r => r.Failed.Should().BeFalse());
+        result.Value.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Failed.Should().BeFalse());
 
         var parent = _project.Tasks.Single(t => t.Name == "Design");
         _project.Tasks.Single(t => t.Name == "Wireframes").ParentId.Should().Be(parent.Id);
@@ -142,7 +142,7 @@ public sealed class ProjectTaskImportDefinitionTests : IDisposable
             TaskRow("Design"));
 
         // Assert
-        result.Value.Rows.Should().AllSatisfy(r => r.Failed.Should().BeFalse());
+        result.Value.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Failed.Should().BeFalse());
 
         var design = _project.Tasks.Single(t => t.Name == "Design");
         var wireframes = _project.Tasks.Single(t => t.Name == "Wireframes");
@@ -232,7 +232,7 @@ public sealed class ProjectTaskImportDefinitionTests : IDisposable
         var result = await Run(TaskRow("Design"), TaskRow("Build"), TaskRow("Test"));
 
         // Assert
-        result.Value.Rows.Should().AllSatisfy(r => r.Failed.Should().BeFalse());
+        result.Value.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Failed.Should().BeFalse());
         _project.Tasks.Select(t => t.Key.Value).Should().BeEquivalentTo(["APOLLO-1", "APOLLO-2", "APOLLO-3"]);
     }
 

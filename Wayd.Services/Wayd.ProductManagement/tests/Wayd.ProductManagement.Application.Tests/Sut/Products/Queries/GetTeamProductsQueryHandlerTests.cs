@@ -26,7 +26,7 @@ public sealed class GetTeamProductsQueryHandlerTests : ProductCommandTestBase
 
         // Assert
         result.Select(l => l.Product.Name).Should().Equal("Checkout", "Storefront Web");
-        result.Should().OnlyContain(l => l.Team.Id == payments.Id);
+        result.Should().NotBeEmpty().And.OnlyContain(l => l.Team.Id == payments.Id);
         result.Last().ProductPath.Select(p => p.Name).Should().Equal("Storefront");
     }
 

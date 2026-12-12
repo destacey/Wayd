@@ -93,7 +93,7 @@ public sealed class ImportMaintenanceSweepTests
             .Include(p => p.Rows)
             .ToListAsync(cancellationToken);
 
-        saved.Single(p => p.Id == expired.Id).Rows.Should().AllSatisfy(r => r.Payload.Should().BeNull());
+        saved.Single(p => p.Id == expired.Id).Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Payload.Should().BeNull());
         saved.Single(p => p.Id == recent.Id).Rows.Single().Payload.Should().NotBeNull();
 
         // Each batch is detached once saved; left tracked they would accumulate for the whole sweep, and a

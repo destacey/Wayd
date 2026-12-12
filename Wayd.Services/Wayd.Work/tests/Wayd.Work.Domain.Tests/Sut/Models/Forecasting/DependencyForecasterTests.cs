@@ -131,7 +131,7 @@ public class DependencyForecasterTests
         result.Items["s"].BlockedBy.Should().Equal("p");
         result.Items["t"].Forecast.Should().BeNull();
         result.Items["t"].BlockedBy.Should().Equal("p");
-        result.Dependencies.Should().OnlyContain(d => d.ShareOfTrialsSettingFinish == null);
+        result.Dependencies.Should().NotBeEmpty().And.OnlyContain(d => d.ShareOfTrialsSettingFinish == null);
     }
 
     [Fact]

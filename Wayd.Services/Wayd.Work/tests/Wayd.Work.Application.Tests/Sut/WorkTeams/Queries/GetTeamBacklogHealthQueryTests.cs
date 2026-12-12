@@ -205,7 +205,7 @@ public sealed class GetTeamBacklogHealthQueryTests : IDisposable
         health.TotalEstimate.Should().Be(2);
         health.Checks.Single(c => c.Check.Id == (int)BacklogHealthCheck.MissingEstimate).Outcome.Id
             .Should().Be((int)BacklogHealthOutcome.NotApplicable);
-        health.WorkItems.Should().AllSatisfy(w => w.Estimate.Should().BeNull());
+        health.WorkItems.Should().NotBeEmpty().And.AllSatisfy(w => w.Estimate.Should().BeNull());
     }
 
     [Fact]

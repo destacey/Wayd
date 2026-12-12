@@ -60,7 +60,7 @@ public sealed class DiscussionRegistrationTests
         // Assert
         implemented.Should().BeEquivalentTo(ApplicationChannelTypes);
         implemented.Should().OnlyHaveUniqueItems();
-        ApplicationChannelTypes.Select(DiscussionChannelTypes.Resolve).Should().AllSatisfy(r => r.IsSuccess.Should().BeTrue());
+        ApplicationChannelTypes.Select(DiscussionChannelTypes.Resolve).Should().NotBeEmpty().And.AllSatisfy(r => r.IsSuccess.Should().BeTrue());
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public sealed class DiscussionRegistrationTests
 
         // Assert
         types.Should().NotBeEmpty();
-        types.Should().AllSatisfy(t =>
+        types.Should().NotBeEmpty().And.AllSatisfy(t =>
         {
             t.Should().NotBeAssignableTo<IScopedService>();
             t.Should().NotBeAssignableTo<ITransientService>();

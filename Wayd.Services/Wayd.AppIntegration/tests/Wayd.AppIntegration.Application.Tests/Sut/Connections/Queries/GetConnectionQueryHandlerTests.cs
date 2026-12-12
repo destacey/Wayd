@@ -157,7 +157,7 @@ public class GetConnectionQueryHandlerTests
             .Select(c => _sut.Handle(new GetConnectionQuery(c.Id), TestContext.Current.CancellationToken)));
 
         // Assert
-        SecretsOf(dtos).Should().OnlyContain(s => s == ConnectionSecret.Mask,
+        SecretsOf(dtos).Should().NotBeEmpty().And.OnlyContain(s => s == ConnectionSecret.Mask,
             "masking belongs to the projection, so no caller can leak a secret by forgetting to mask");
     }
 

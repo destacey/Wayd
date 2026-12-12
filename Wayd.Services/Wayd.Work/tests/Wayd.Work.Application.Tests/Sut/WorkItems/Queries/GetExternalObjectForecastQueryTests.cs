@@ -37,7 +37,7 @@ public sealed class GetExternalObjectForecastQueryTests : IDisposable
         // Assert
         forecast.Outcome.Id.Should().Be((int)WorkItemForecastOutcome.Forecast);
         forecast.RemainingWorkItems.Should().Be(2);
-        forecast.Percentiles.Should().OnlyContain(p => p.Date == ForecastScenario.Start.PlusDays(2));
+        forecast.Percentiles.Should().NotBeEmpty().And.OnlyContain(p => p.Date == ForecastScenario.Start.PlusDays(2));
         forecast.TargetDate.Should().Be(targetDate);
         forecast.ChanceOfFinishingByTargetDate.Should().Be(0);
     }

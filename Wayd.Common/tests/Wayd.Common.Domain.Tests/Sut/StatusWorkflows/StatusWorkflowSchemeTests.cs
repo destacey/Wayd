@@ -726,7 +726,7 @@ public sealed class StatusWorkflowSchemeTests
         var rename = scheme.UpdateDetails("Renamed", null, EventActor.System, Now);
 
         // Assert
-        new[] { setEntry, removeEntry, changeDefault }.Should().OnlyContain(
+        new[] { setEntry, removeEntry, changeDefault }.Should().NotBeEmpty().And.OnlyContain(
             r => r.IsFailure && r.Error == "A managed scheme takes its workflows from its source, so it cannot be changed here.");
         rename.IsFailure.Should().BeTrue();
         rename.Error.Should().Be("A managed scheme takes its name from its source.");

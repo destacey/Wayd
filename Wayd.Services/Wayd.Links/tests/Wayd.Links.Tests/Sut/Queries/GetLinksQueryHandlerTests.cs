@@ -28,7 +28,7 @@ public sealed class GetLinksQueryHandlerTests
         result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
         result.Value!.CanManage.Should().Be(canManage);
         result.Value.Links.Select(l => l.Name).Should().Equal("Charter", "Wiki");
-        result.Value.Links.Should().OnlyContain(l => l.OwnerType == LinkTestHarness.Gadget.Key && l.OwnerId == _harness.OwnerId);
+        result.Value.Links.Should().NotBeEmpty().And.OnlyContain(l => l.OwnerType == LinkTestHarness.Gadget.Key && l.OwnerId == _harness.OwnerId);
     }
 
     [Fact]

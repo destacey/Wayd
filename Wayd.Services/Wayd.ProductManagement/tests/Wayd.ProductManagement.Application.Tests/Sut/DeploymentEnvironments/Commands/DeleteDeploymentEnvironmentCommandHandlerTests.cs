@@ -69,7 +69,7 @@ public sealed class DeleteDeploymentEnvironmentCommandHandlerTests : ProductComm
         // Deployments restrict on the environment, so they must go in the same save.
         result.IsSuccess.Should().BeTrue();
         DbContext.Deployments.Should().ContainSingle().Which.Id.Should().Be(elsewhere.Id);
-        DbContext.StatusTransitions.Should().OnlyContain(t => t.RecordId == elsewhere.Id);
+        DbContext.StatusTransitions.Should().NotBeEmpty().And.OnlyContain(t => t.RecordId == elsewhere.Id);
         DbContext.DeploymentEnvironments.Should().NotContain(e => e.Id == environment.Id);
         DbContext.SaveChangesCallCount.Should().Be(1);
     }

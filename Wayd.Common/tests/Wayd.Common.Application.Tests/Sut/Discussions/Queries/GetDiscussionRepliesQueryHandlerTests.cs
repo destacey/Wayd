@@ -47,7 +47,7 @@ public sealed class GetDiscussionRepliesQueryHandlerTests
 
         // Assert
         result.Value!.Select(r => r.Body).Should().Equal("First", "Second");
-        result.Value.Should().OnlyContain(r => r.ParentMessageId == parent.Id);
+        result.Value.Should().NotBeEmpty().And.OnlyContain(r => r.ParentMessageId == parent.Id);
     }
 
     [Fact]

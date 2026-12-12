@@ -103,7 +103,7 @@ public sealed class ImportRisksCommandHandlerTests : IDisposable
 
         // Assert
         captured!.Rows.Select(r => r.ImportId).Should().Equal("r1", "r2");
-        captured.Rows.Should().AllSatisfy(r => r.Payload.Should().Contain("A risk worth recording"));
+        captured.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Payload.Should().Contain("A risk worth recording"));
     }
 
     [Fact]

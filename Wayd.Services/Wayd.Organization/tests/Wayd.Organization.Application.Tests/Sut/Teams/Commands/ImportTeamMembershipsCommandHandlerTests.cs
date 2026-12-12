@@ -92,7 +92,7 @@ public sealed class ImportTeamMembershipsCommandHandlerTests : IDisposable
 
         // Assert
         captured!.Rows.Select(r => r.ImportId).Should().Equal("r1", "r2");
-        captured.Rows.Should().AllSatisfy(r => r.Payload.Should().Contain("TEAM"));
+        captured.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Payload.Should().Contain("TEAM"));
     }
 
     [Fact]

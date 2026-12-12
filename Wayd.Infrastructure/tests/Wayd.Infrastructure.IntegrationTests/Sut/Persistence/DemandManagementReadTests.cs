@@ -271,7 +271,7 @@ public sealed class DemandManagementReadTests(SqlServerDbContextFixture fixture)
 
         // Assert
         mine.Select(r => r.RequestId).Should().BeEquivalentTo([scenario.OnOpen.Id, scenario.OnPrivate.Id]);
-        mine.Should().AllSatisfy(r =>
+        mine.Should().NotBeEmpty().And.AllSatisfy(r =>
         {
             r.Outcomes.Should().ContainSingle().Which.Project!.Name.Should().Be("Atlas");
             r.DeliverablesMet.Should().BeNull();
@@ -395,7 +395,7 @@ public sealed class DemandManagementReadTests(SqlServerDbContextFixture fixture)
         asOutsider!.Items.Select(a => a.EventType).Should().BeEquivalentTo(
             [nameof(IntakeRequestCreatedEventV2), nameof(IntakeRequestRetitledEvent)]);
         asOutsider.TotalCount.Should().Be(2);
-        asOutsider.Items.Should().OnlyContain(a => a.Employee == null && a.ClientId == null && !a.Payload.Contains("\"actor\""));
+        asOutsider.Items.Should().NotBeEmpty().And.OnlyContain(a => a.Employee == null && a.ClientId == null && !a.Payload.Contains("\"actor\""));
         asRequester!.Items.Select(a => a.EventType).Should().Contain(nameof(IntakeRequestDetailsUpdatedEvent));
     }
 
@@ -818,7 +818,7 @@ public sealed class DemandManagementReadTests(SqlServerDbContextFixture fixture)
         onRequest!.Outcomes.Should().HaveCount(2);
         onRequest.Outcomes.Single(o => o.TargetId == projectId).Project!.Name.Should().Be("Atlas");
         onRequest.Outcomes.Single(o => o.TargetId == deletedProjectId).Project.Should().BeNull();
-        onRequest.Outcomes.Should().AllSatisfy(o => o.AddedBy.Id.Should().Be(scenario.Agent.Id));
+        onRequest.Outcomes.Should().NotBeEmpty().And.AllSatisfy(o => o.AddedBy.Id.Should().Be(scenario.Agent.Id));
     }
 
     [Fact]

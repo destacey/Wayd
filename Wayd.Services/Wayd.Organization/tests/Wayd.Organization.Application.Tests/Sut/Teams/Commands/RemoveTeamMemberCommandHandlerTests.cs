@@ -57,7 +57,7 @@ public class RemoveTeamMemberCommandHandlerTests : IDisposable
         // Assert
         result.IsSuccess.Should().BeTrue();
         team.Members.Should().HaveCount(2);
-        team.Members.Should().AllSatisfy(m => m.IsDeleted.Should().BeTrue());
+        team.Members.Should().NotBeEmpty().And.AllSatisfy(m => m.IsDeleted.Should().BeTrue());
         _dbContext.SaveChangesCallCount.Should().Be(1);
     }
 

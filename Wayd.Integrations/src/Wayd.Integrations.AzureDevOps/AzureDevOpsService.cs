@@ -136,21 +136,22 @@ public class AzureDevOpsService(
             : Result.Failure<List<IExternalIteration<AzdoIterationMetadata>>>(iterationsResult.Error);
     }
 
-    public async Task<Result<List<IExternalWorkItem>>> GetWorkItems(AzureDevOpsConnectionContext connection, string projectName, DateTime lastChangedDate, string[] workItemTypes, Dictionary<Guid, Guid?> teamSettings, CancellationToken cancellationToken)
+    public async Task<Result<ExternalWorkItemsRead>> GetWorkItems(AzureDevOpsConnectionContext connection, string projectName, DateTime lastChangedDate, string[] workItemTypes, Dictionary<Guid, Guid?> teamSettings, CancellationToken cancellationToken)
     {
         var iterationsResult = await GetOrFetchIterationsAsync(connection, projectName, teamSettings, cancellationToken).ConfigureAwait(false);
         if (iterationsResult.IsFailure)
-            return Result.Failure<List<IExternalWorkItem>>(iterationsResult.Error);
+            return Result.Failure<ExternalWorkItemsRead>(iterationsResult.Error);
 
         var cachedIterations = iterationsResult.Value;
 
         var workItemService = CreateWorkItemService(connection);
 
         var result = await workItemService.GetWorkItems(projectName, lastChangedDate, workItemTypes, cancellationToken).ConfigureAwait(false);
+        if (result.IsFailure)
+            return Result.Failure<ExternalWorkItemsRead>(result.Error);
 
-        return result.IsSuccess
-            ? result.Value.ToIExternalWorkItems(cachedIterations, _logger)
-            : Result.Failure<List<IExternalWorkItem>>(result.Error);
+        var asOf = result.Value.AsOf is { } value ? Instant.FromDateTimeOffset(value) : (Instant?)null;
+        return new ExternalWorkItemsRead(result.Value.WorkItems.ToIExternalWorkItems(cachedIterations, _logger), asOf);
     }
 
     public async Task<Result<List<IExternalWorkItemLink>>> GetParentLinkChanges(AzureDevOpsConnectionContext connection, string projectName, DateTime lastChangedDate, string[] workItemTypes, CancellationToken cancellationToken)

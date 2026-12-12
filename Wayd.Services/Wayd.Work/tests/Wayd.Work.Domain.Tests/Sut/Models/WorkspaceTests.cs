@@ -107,6 +107,59 @@ public class WorkspaceTests
 
     #endregion
 
+    #region WorkItemsSynced
+
+    [Fact]
+    public void WorkItemsSynced_WhenNoneRecorded_RecordsThePoint()
+    {
+        // Arrange
+        var workspace = new WorkspaceFaker().AsExternal().Generate();
+        var through = _dateTimeProvider.Now;
+
+        // Act
+        var moved = workspace.WorkItemsSynced(through);
+
+        // Assert
+        moved.Should().BeTrue();
+        workspace.WorkItemsSyncedThrough.Should().Be(through);
+        workspace.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void WorkItemsSynced_WhenLater_MovesThePoint()
+    {
+        // Arrange
+        var earlier = _dateTimeProvider.Now;
+        var workspace = new WorkspaceFaker().AsExternal().WithWorkItemsSyncedThrough(earlier).Generate();
+        var later = earlier.Plus(NodaTime.Duration.FromMinutes(5));
+
+        // Act
+        var moved = workspace.WorkItemsSynced(later);
+
+        // Assert
+        moved.Should().BeTrue();
+        workspace.WorkItemsSyncedThrough.Should().Be(later);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
+    public void WorkItemsSynced_WhenNotLater_KeepsThePoint(int minutesFromRecorded)
+    {
+        // Arrange
+        var recorded = _dateTimeProvider.Now;
+        var workspace = new WorkspaceFaker().AsExternal().WithWorkItemsSyncedThrough(recorded).Generate();
+
+        // Act
+        var moved = workspace.WorkItemsSynced(recorded.Plus(NodaTime.Duration.FromMinutes(minutesFromRecorded)));
+
+        // Assert
+        moved.Should().BeFalse();
+        workspace.WorkItemsSyncedThrough.Should().Be(recorded);
+    }
+
+    #endregion
+
     #region Release and Adopt
 
     private static readonly ExternalReference ProjectReference = new(Connector.AzureDevOps, "org-1", "6f1c2a4e-0b7d-4e38-9a51-2d8c3f7e6b90");

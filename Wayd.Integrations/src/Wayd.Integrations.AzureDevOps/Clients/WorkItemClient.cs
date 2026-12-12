@@ -29,7 +29,7 @@ internal sealed class WorkItemClient : BaseClient
         _timeProvider = timeProvider;
     }
 
-    internal Task<int[]> GetWorkItemIds(string projectName, DateTime lastChangedDate, string[] workItemTypes, bool excludeWorkItemTypes, CancellationToken cancellationToken)
+    internal Task<WorkItemIdQuery> GetWorkItemIds(string projectName, DateTime lastChangedDate, string[] workItemTypes, bool excludeWorkItemTypes, CancellationToken cancellationToken)
     {
         Guard.Against.NullOrWhiteSpace(projectName, nameof(projectName));
 
@@ -43,14 +43,16 @@ internal sealed class WorkItemClient : BaseClient
     /// The ids of the organization's work items changed after <paramref name="changedSince"/> that
     /// are in none of <paramref name="projectNames"/>.
     /// </summary>
-    internal Task<int[]> GetWorkItemIdsChangedOutsideProjects(string[] projectNames, DateTime changedSince, CancellationToken cancellationToken)
+    internal async Task<int[]> GetWorkItemIdsChangedOutsideProjects(string[] projectNames, DateTime changedSince, CancellationToken cancellationToken)
     {
         Guard.Against.NullOrEmpty(projectNames, nameof(projectNames));
 
-        return QueryWorkItemIds(
+        var query = await QueryWorkItemIds(
             startingId => CreateWiqlQueryOutsideProjects(projectNames, changedSince, startingId),
             "work items outside the synced projects",
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
+
+        return query.Ids;
     }
 
     /// <summary>
@@ -99,7 +101,8 @@ internal sealed class WorkItemClient : BaseClient
     /// Runs a WIQL id query page by page. <paramref name="buildQuery"/> receives the id the next page
     /// starts after, and must order by id and filter on <c>[System.Id] &gt; startingId</c>.
     /// </summary>
-    private async Task<int[]> QueryWorkItemIds(Func<int, WiqlRequest> buildQuery, string description, CancellationToken cancellationToken)
+    /// <returns>The ids, and when Azure DevOps ran the first page, which every page's results are at least as recent as.</returns>
+    private async Task<WorkItemIdQuery> QueryWorkItemIds(Func<int, WiqlRequest> buildQuery, string description, CancellationToken cancellationToken)
     {
         var request = new RestRequest("/_apis/wit/wiql", Method.Post);
         SetupRequest(request);
@@ -110,6 +113,7 @@ internal sealed class WorkItemClient : BaseClient
 
         int startingId = 0;
         List<int> workItemIds = [];
+        DateTimeOffset? asOf = null;
         while (true)
         {
             var wiql = buildQuery(startingId);
@@ -121,7 +125,10 @@ internal sealed class WorkItemClient : BaseClient
             {
                 throw new AzureDevOpsResponseException($"Error getting work item ids for {description} from Azure DevOps: {response.GetErrorText()}");
             }
-            else if (response.Data?.WorkItems is null || response.Data.WorkItems.Count == 0)
+
+            asOf ??= response.Data?.AsOf;
+
+            if (response.Data?.WorkItems is null || response.Data.WorkItems.Count == 0)
             {
                 break;
             }
@@ -139,7 +146,7 @@ internal sealed class WorkItemClient : BaseClient
             request.RemoveParameter(bodyParameter);
         }
 
-        return [.. workItemIds.Distinct()];
+        return new WorkItemIdQuery([.. workItemIds.Distinct()], asOf);
     }
 
     internal async Task<List<WorkItemResponse>> GetWorkItems(string projectName, int[] workItemIds, string[] fields, CancellationToken cancellationToken)

@@ -325,7 +325,7 @@ public static class WorkItemFakerExtensions
         return faker;
     }
 
-    public static WorkItemFaker WithExternalId(this WorkItemFaker faker, int externalId)
+    public static WorkItemFaker WithExternalId(this WorkItemFaker faker, int? externalId)
     {
         faker.RuleFor(x => x.ExternalId, externalId);
         return faker;

@@ -15,7 +15,7 @@ namespace Wayd.Work.Application.WorkItems.Commands;
 
 // TODO: add validation
 
-public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbContext, IStatusWorkflowDbContext statusWorkflowDbContext, IStatusResolver statusResolver, IDateTimeProvider dateTimeProvider, ILogger<SyncExternalWorkItemsCommandHandler> logger) : ICommandHandler<SyncExternalWorkItemsCommand>
+public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbContext, IStatusWorkflowDbContext statusWorkflowDbContext, IStatusResolver statusResolver, IDateTimeProvider dateTimeProvider, ILogger<SyncExternalWorkItemsCommandHandler> logger) : ICommandHandler<SyncExternalWorkItemsCommand, ExternalWorkItemsSynced>
 {
     private readonly IWorkDbContext _workDbContext = workDbContext;
     private readonly IStatusWorkflowDbContext _statusWorkflowDbContext = statusWorkflowDbContext;
@@ -23,11 +23,11 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
     private readonly IDateTimeProvider _dateTimeProvider = dateTimeProvider;
     private readonly ILogger<SyncExternalWorkItemsCommandHandler> _logger = logger;
 
-    public async Task<Result> Handle(SyncExternalWorkItemsCommand request, CancellationToken cancellationToken)
+    public async Task<Result<ExternalWorkItemsSynced>> Handle(SyncExternalWorkItemsCommand request, CancellationToken cancellationToken)
     {
         if (request.WorkItems.Count == 0)
         {
-            return Result.Success();
+            return new ExternalWorkItemsSynced(null);
         }
 
         // Read-only: work items are attached by foreign key, not through workspace.WorkItems (see
@@ -39,7 +39,7 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
         if (workspace is null)
         {
             _logger.LogWarning("Unable to sync external work items for workspace {WorkspaceId} because the workspace does not exist.", request.WorkspaceId);
-            return Result.Failure($"Unable to sync external work items for workspace {request.WorkspaceId} because the workspace does not exist.");
+            return Result.Failure<ExternalWorkItemsSynced>($"Unable to sync external work items for workspace {request.WorkspaceId} because the workspace does not exist.");
         }
 
         var syncLog = new WorkItemSyncLog(request.WorkItems.Count);
@@ -54,7 +54,7 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
             if (workProcess is null)
             {
                 _logger.LogWarning("Unable to sync external work items for workspace {WorkspaceId} because the workspace does not have a work process.", workspace.Id);
-                return Result.Failure($"Unable to sync external work items for workspace {workspace.Id} because the workspace does not have a work process.");
+                return Result.Failure<ExternalWorkItemsSynced>($"Unable to sync external work items for workspace {workspace.Id} because the workspace does not have a work process.");
             }
 
             var recordTypeIds = await _statusWorkflowDbContext.SchemeRecordTypeIds(workProcess.ExternalProcessId, cancellationToken);
@@ -75,7 +75,7 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
             if (statusesResult.IsFailure)
             {
                 _logger.LogError("Unable to sync external work items for workspace {WorkspaceId}: {Error}", workspace.Id, statusesResult.Error);
-                return Result.Failure(statusesResult.Error);
+                return Result.Failure<ExternalWorkItemsSynced>(statusesResult.Error);
             }
 
             var statuses = statusesResult.Value;
@@ -131,7 +131,7 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
                     {
                         if (_logger.IsEnabled(LogLevel.Debug))
                             _logger.LogDebug("Unknown work type {WorkType} for external work item {ExternalId} in workspace {WorkspaceId}.", externalWorkItem.WorkType, externalWorkItem.Id, workspace.Id);
-                        syncLog.ItemError();
+                        syncLog.ItemError(externalWorkItem.LastModified);
                         continue;
                     }
 
@@ -140,7 +140,7 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
                     {
                         if (_logger.IsEnabled(LogLevel.Debug))
                             _logger.LogDebug("Unknown work status {WorkStatus} for external work item {ExternalId} in workspace {WorkspaceId}.", externalWorkItem.WorkStatus, externalWorkItem.Id, workspace.Id);
-                        syncLog.ItemError();
+                        syncLog.ItemError(externalWorkItem.LastModified);
                         continue;
                     }
 
@@ -251,7 +251,7 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
                         // added once it is built.
                         _logger.LogError(ex, "Exception thrown while syncing external work item {ExternalId} in workspace {WorkspaceId} ({WorkspaceName}).", externalWorkItem.Id, workspace.Id, workspace.Name);
 
-                        syncLog.ItemError();
+                        syncLog.ItemError(externalWorkItem.LastModified);
                         continue;
                     }
                 }
@@ -295,7 +295,7 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
             _logger.LogInformation("Synced {Processed} external work items for workspace {WorkspaceId}. Requested: {Requested}, Created: {Created}, Updated: {Updated}, Errors: {Errors}, Last External Id: {LastExternalId}.", syncLog.Processed, workspace.Id, syncLog.Requested, syncLog.Created, syncLog.Updated, syncLog.Errors, syncLog.LastExternalId);
         }
 
-        return Result.Success();
+        return new ExternalWorkItemsSynced(syncLog.OldestNotSaved);
     }
 
     /// <summary>
@@ -880,10 +880,15 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
             LastExternalId = null;
         }
 
-        public void ItemError()
+        /// <summary>The oldest change among the items skipped; null while none has been.</summary>
+        public Instant? OldestNotSaved { get; private set; }
+
+        public void ItemError(Instant lastModified)
         {
             Errors++;
             LastExternalId = null;
+            if (OldestNotSaved is null || lastModified < OldestNotSaved)
+                OldestNotSaved = lastModified;
         }
     }
 }

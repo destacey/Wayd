@@ -14,7 +14,18 @@ namespace Wayd.Common.Application.Requests.WorkManagement.Commands;
 /// <param name="WorkItems">The items as the outside system reports them.</param>
 /// <param name="TeamMappings">External team id to Wayd team id; a null value leaves the item without a team.</param>
 /// <param name="IterationMappings">External iteration id to Wayd iteration id.</param>
-public sealed record SyncExternalWorkItemsCommand(Guid ConnectionId, Connector Connector, Guid WorkspaceId, List<IExternalWorkItem> WorkItems, Dictionary<Guid, Guid?> TeamMappings, Dictionary<string, Guid> IterationMappings) : ICommand, ILongRunningRequest;
+/// <remarks>
+/// An item that cannot be saved, such as one whose state is in no workflow its type follows, is skipped and logged
+/// rather than failing the rest; the result says how far back the oldest of them reaches.
+/// </remarks>
+public sealed record SyncExternalWorkItemsCommand(Guid ConnectionId, Connector Connector, Guid WorkspaceId, List<IExternalWorkItem> WorkItems, Dictionary<Guid, Guid?> TeamMappings, Dictionary<string, Guid> IterationMappings) : ICommand<ExternalWorkItemsSynced>, ILongRunningRequest;
+
+/// <summary>What a <see cref="SyncExternalWorkItemsCommand"/> left unsaved.</summary>
+/// <param name="OldestNotSaved">
+/// The oldest change among the items it skipped; null when it saved every item. A sync must read from before it
+/// again, or the skipped item stays as it was until it next changes.
+/// </param>
+public sealed record ExternalWorkItemsSynced(Instant? OldestNotSaved);
 
 public sealed class SyncExternalWorkItemsCommandValidator : CustomValidator<SyncExternalWorkItemsCommand>
 {

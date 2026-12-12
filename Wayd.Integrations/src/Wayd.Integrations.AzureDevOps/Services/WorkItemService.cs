@@ -14,18 +14,23 @@ internal sealed class WorkItemService(HttpClient httpClient, string organization
     private readonly TimeProvider _timeProvider = timeProvider;
     private readonly ILogger<WorkItemService> _logger = logger;
 
-    public async Task<Result<List<WorkItemResponse>>> GetWorkItems(string projectName, DateTime lastChangedDate, string[] workItemTypes, CancellationToken cancellationToken)
+    /// <summary>
+    /// The project's work items of <paramref name="workItemTypes"/> changed after <paramref name="lastChangedDate"/>,
+    /// with when Azure DevOps ran the query that found them.
+    /// </summary>
+    public async Task<Result<WorkItemsRead>> GetWorkItems(string projectName, DateTime lastChangedDate, string[] workItemTypes, CancellationToken cancellationToken)
     {
         try
         {
-            var workItemIds = await _workItemClient.GetWorkItemIds(projectName, lastChangedDate, workItemTypes, excludeWorkItemTypes: false, cancellationToken).ConfigureAwait(false);
+            var idQuery = await _workItemClient.GetWorkItemIds(projectName, lastChangedDate, workItemTypes, excludeWorkItemTypes: false, cancellationToken).ConfigureAwait(false);
+            var workItemIds = idQuery.Ids;
 
             if (_logger.IsEnabled(LogLevel.Debug))
                 _logger.LogDebug("{WorkItemIdCount} work item ids found for project {Project}", workItemIds.Length, projectName);
 
             if (workItemIds.Length == 0)
             {
-                return Result.Success<List<WorkItemResponse>>([]);
+                return new WorkItemsRead([], idQuery.AsOf);
             }
 
             // TODO: make this configurable
@@ -65,7 +70,7 @@ internal sealed class WorkItemService(HttpClient httpClient, string organization
             if (_logger.IsEnabled(LogLevel.Debug))
                 _logger.LogDebug("{WorkItemCount} work items found for project {Project}", workitems.Count, projectName);
 
-            return Result.Success(workitems);
+            return new WorkItemsRead(workitems, idQuery.AsOf);
         }
         catch (OperationCanceledException)
         {
@@ -77,14 +82,19 @@ internal sealed class WorkItemService(HttpClient httpClient, string organization
         catch (AzureDevOpsResponseException ex)
         {
             _logger.LogError(ex, "Exception thrown getting work items for project {Project} from Azure DevOps", projectName);
-            return Result.Failure<List<WorkItemResponse>>(ex.Message);
+            return Result.Failure<WorkItemsRead>(ex.Message);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Exception thrown getting work items for project {Project} from Azure DevOps", projectName);
-            return Result.Failure<List<WorkItemResponse>>(ErrorMessages.UnexpectedInRun);
+            return Result.Failure<WorkItemsRead>(ErrorMessages.UnexpectedInRun);
         }
     }
+
+    /// <summary>The work items a sync read, and when Azure DevOps ran the query that found them.</summary>
+    /// <param name="WorkItems">The items, their rich text already converted.</param>
+    /// <param name="AsOf">When the id query ran; null when Azure DevOps did not say.</param>
+    internal sealed record WorkItemsRead(List<WorkItemResponse> WorkItems, DateTimeOffset? AsOf);
 
     public async Task<Result<List<ReportingWorkItemLinkResponse>>> GetParentLinkChanges(string projectName, DateTime lastChangedDate, string[] workItemTypes, CancellationToken cancellationToken)
     {
@@ -344,7 +354,7 @@ internal sealed class WorkItemService(HttpClient httpClient, string organization
             // non-synced type names. With no type filter every type is synced, so only the recycle
             // bin applies.
             int[] typeChangedIds = typeChangedSince.HasValue && syncedWorkItemTypes.Length > 0
-                ? await _workItemClient.GetWorkItemIds(projectName, typeChangedSince.Value, syncedWorkItemTypes, excludeWorkItemTypes: true, cancellationToken).ConfigureAwait(false)
+                ? (await _workItemClient.GetWorkItemIds(projectName, typeChangedSince.Value, syncedWorkItemTypes, excludeWorkItemTypes: true, cancellationToken).ConfigureAwait(false)).Ids
                 : [];
 
             int[] deletedWorkItemIds = [.. recycleBinIds.Concat(typeChangedIds).Distinct()];

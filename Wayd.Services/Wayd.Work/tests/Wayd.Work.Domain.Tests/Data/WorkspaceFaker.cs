@@ -100,4 +100,10 @@ public static class WorkspaceFakerExtensions
         faker.RuleFor(x => x.WorkItemHistoryBackfilledOn, backfilledOn);
         return faker;
     }
+
+    public static WorkspaceFaker WithWorkItemsSyncedThrough(this WorkspaceFaker faker, Instant? syncedThrough)
+    {
+        faker.RuleFor(x => x.WorkItemsSyncedThrough, syncedThrough);
+        return faker;
+    }
 }

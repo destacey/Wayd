@@ -155,6 +155,21 @@ public class WorkItemServiceTests
     }
 
     [Fact]
+    public async Task GetWorkItems_ReturnsWhenTheIdQueryRan()
+    {
+        // Arrange
+        _handler.EnqueueResponse(HttpStatusCode.OK, """{"queryType":"flat","queryResultType":"workItem","asOf":"2026-11-02T14:00:00Z","workItems":[]}""");
+
+        // Act
+        var result = await _sut.GetWorkItems(ProjectName, _lastChangedDate, [], TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        result.Value.WorkItems.Should().BeEmpty();
+        result.Value.AsOf.Should().Be(new DateTimeOffset(2026, 11, 2, 14, 0, 0, TimeSpan.Zero));
+    }
+
+    [Fact]
     public async Task GetWorkItems_ReturnsTheRichTextAlreadyConverted()
     {
         // Arrange - converted as each batch arrives, so the raw HTML is not held until every batch is read
@@ -171,7 +186,7 @@ public class WorkItemServiceTests
 
         // Assert
         result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
-        result.Value.Should().ContainSingle().Which.Fields.Description.Should().Be("Hello **there**");
+        result.Value.WorkItems.Should().ContainSingle().Which.Fields.Description.Should().Be("Hello **there**");
     }
 
     [Fact]

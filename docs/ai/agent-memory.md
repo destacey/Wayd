@@ -26,6 +26,7 @@ This file captures compact repo-specific lessons that future coding agents shoul
 - New async methods should not use an `Async` suffix.
 - Use NodaTime (`Instant`, `LocalDate`) in application/domain code and in API request/response models too; the generated client types a `LocalDate` as a branded `CalendarDate` string (`"YYYY-MM-DD"`) and an `Instant` as a branded `Instant` string. Do not add `DateTime` to a new model.
 - Controllers should stay thin and delegate to commands/queries via `IDispatcher` (Wolverine). Handlers must be `public`.
+- Wolverine gives each handler type of a message its own chain. Read the handler graph with `Handlers.ChainsFor(type)`; `ChainFor(type)` throws when a message type has several handlers.
 - Business validation should use `Result<T>` and FluentValidation where appropriate, not business exceptions.
 - Types in `Wayd.Web.Api/Models` are named `*Request` / `*Response`. "Dto" means a type defined in an Application project's `Dtos/` folder.
 - Do not add `AsNoTracking()` to a query that projects to DTOs, scalars, or anonymous types holding no entity instances (`Select`, `ProjectToType`): there is nothing to track. A projection that returns an entity instance is tracked, so it, like a query returning entities read but not saved, still takes `AsNoTracking()`.

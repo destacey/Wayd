@@ -28,6 +28,9 @@ public static class WolverineConfiguration
     /// <summary>Local queue imports run on, kept separate so their parallelism can be pinned.</summary>
     internal const string ImportQueueName = "imports";
 
+    /// <summary>How long a dead letter is kept for replay or discard before Wolverine deletes it.</summary>
+    internal static readonly TimeSpan DeadLetterRetention = TimeSpan.FromDays(30);
+
     /// <summary>
     /// Marker types used only to reach each handler-bearing assembly for Wolverine discovery. Kept as
     /// <c>typeof(...)</c> references (not string names) so a moved/renamed assembly is a compile error
@@ -131,8 +134,9 @@ public static class WolverineConfiguration
     {
         // The assembly holding the pre-generated handler tree (Internal/Generated/WolverineHandlers), which
         // TypeLoadMode.Static loads the HandlerRegistry and per-handler types from. Must be Wayd.Web.Api; see
-        // the AddWaydWolverine param docs for why it cannot be inferred. A wrong value fails only at first
-        // dispatch (ExpectedTypeMissingException) or silently degrades to a runtime scan — never at build time.
+        // the AddWaydWolverine param docs for why it cannot be inferred. A wrong value is never a build
+        // error: under Static the host fails to start (MissingPreBuiltTypesException), and under Auto every
+        // handler is compiled at runtime instead.
         opts.ApplicationAssembly = applicationAssembly;
 
         // Discovery: only the assemblies we own that actually contain handlers. Wolverine already scans
@@ -143,13 +147,10 @@ public static class WolverineConfiguration
         }
 
         // Each module's handler of an event is its own chain on its own local queue, so one module's failure
-        // retries and dead-letters only that module's handler (Wolverine 7 makes this the only behaviour). A
-        // message type with several handlers can only be delivered durably: InvokeAsync runs one chain, so such
-        // an event must be in DurableEventRoutes (WolverineConfigurationValidityTests checks this). The assertion
-        // fails startup if any handlers are combined.
-        opts.MultipleHandlerBehavior = MultipleHandlerBehavior.Separated;
-        opts.AssertNoCombinedHandlers();
-        TypeNamedQueueForwarding.Apply(opts);
+        // retries and dead-letters only that module's handler. A message type with several handlers must be
+        // delivered durably: InvokeAsync runs its chains one after another, each in its own transaction, and
+        // stops at the first failure without undoing those that ran. Such an event must be in DurableEventRoutes
+        // (WolverineConfigurationValidityTests checks this).
 
         // DURABLE TRANSACTIONAL OUTBOX. BaseDbContext enlists the events DurableEventRoutes names in its
         // SaveChanges transaction (staged after the entity save, because post-persistence events carry
@@ -182,6 +183,13 @@ public static class WolverineConfiguration
             // at-least-once: durable-event handlers must stay idempotent (see DurableEventRoutes). Handled
             // envelopes stay visible for DurabilitySettings.KeepAfterMessageHandling (default 5 minutes).
             opts.Policies.UseDurableLocalQueues();
+
+            // A dead letter is a change some module never applied, and nothing alerts on one: an administrator
+            // has to open the Messaging page to see it. Wolverine's default deletes each one ten days after it
+            // was stored, which can be before anyone has looked. The user guide and the page's tooltip state
+            // this window.
+            opts.Durability.DeadLetterQueueExpirationEnabled = true;
+            opts.Durability.DeadLetterQueueExpiration = DeadLetterRetention;
 
             // Provision the envelope tables on startup. BOTH settings are required, and each is silently a no-op
             // without the other:

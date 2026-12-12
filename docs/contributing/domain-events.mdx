@@ -169,9 +169,10 @@ will catch for you.
   [An event about more than one record](#an-event-about-more-than-one-record). *Testcontainers test for the
   backfill.*
 - [ ] Add the type to `DurableEventRoutes` only when a consumer needs asynchronous delivery, or when it
-  gains a second handler: inline dispatch runs one handler per event, so an event handled in two places must
-  be durable. A second handler also moves the event off the queue named for its type, so add the type to
-  `TypeNamedQueueForwarding.EventTypes` too, which forwards envelopes still stored for that queue. A durable handler is delivered at least once and in no guaranteed order, so it follows
+  gains a second handler: inline dispatch runs an event's handlers one after another, each in its own
+  transaction, and stops at the first failure without undoing those that ran, so an event handled in two
+  places must be durable. A second handler also moves the event off the queue named for its type; Wolverine relays envelopes
+  still stored for that queue to each handler's queue. A durable handler is delivered at least once and in no guaranteed order, so it follows
   [Consuming an event](#consuming-an-event). *`WolverineConfigurationValidityTests`.*
 - [ ] A member type the serializer may not handle — a NodaTime type, a value object, a collection of records
   — gets a round-trip test in `DomainEventSerializationTests`.
@@ -228,10 +229,11 @@ break every save in the application.
 ## Consuming an event
 
 Durable events go through the outbox to durable local queues, one per handler: each module's handler of an
-event gets its own envelope (Wolverine's `MultipleHandlerBehavior.Separated`). Delivery is **at least
+event gets its own envelope. Delivery is **at least
 once**, the queues run handlers in parallel, and nothing orders one queue against another, so a consumer
 sees events late, twice, and out of order. `DurableEventFailurePolicy` retries any exception at 1s, 5s and
-15s, then dead-letters it to Settings → System → Messaging. Retry and dead-lettering are per handler: one
+15s, then dead-letters it to Settings → System → Messaging, where it is kept for 30 days
+(`WolverineConfiguration.DeadLetterRetention`) unless replayed or discarded first. Retry and dead-lettering are per handler: one
 module's failure never reruns or holds back another's, and no two handlers share a transaction, so a handler
 must not depend on what another wrote for the same event.
 

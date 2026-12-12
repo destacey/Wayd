@@ -35,7 +35,7 @@ WORKDIR "/src/Wayd.Web/src/Wayd.Web.Api"
 # The Wolverine handler tree (Internal/Generated/WolverineHandlers) is git-ignored, so a build from source
 # needs it generated (`codegen write`, see Wayd.Web.Api.csproj) in the build context first. It is compiled in by
 # the build below so the image runs TypeLoadMode.Static with no runtime Roslyn. Fail loudly if it is absent —
-# otherwise the image would build fine and only break at first message dispatch (missing handlers).
+# otherwise the image would build fine and the API would fail to start (missing handlers).
 RUN test -n "$(ls -A Internal/Generated/WolverineHandlers/*.cs 2>/dev/null)" \
     || (echo 'ERROR: Wolverine handler tree missing. It must be generated (codegen write) and present in the build context before building this image. See .github/actions/build-api/action.yml.' && exit 1)
 # Without WAYD_STATIC_HANDLERS, Wayd.Web.Api.csproj leaves the tree out of the compile, and the image would ship

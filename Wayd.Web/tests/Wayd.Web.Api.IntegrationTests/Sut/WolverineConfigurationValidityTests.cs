@@ -38,9 +38,9 @@ public sealed class WolverineConfigurationValidityTests(WaydApiFactory factory)
     [Fact]
     public void MessageTypesWithSeveralHandlers_AreAllDeliveredDurably()
     {
-        // Arrange - under MultipleHandlerBehavior.Separated each handler type is its own chain, and
-        // InvokeAsync (the inline event path) runs only one of them, so a message type with several
-        // handlers must be routed through the outbox to reach them all.
+        // Arrange - each handler type is its own chain, and InvokeAsync (the inline event path) runs them in
+        // separate transactions and stops at the first failure, so a message type with several handlers must
+        // be routed through the outbox to reach them all.
         _ = _factory.CreateClient();
         var runtime = (WolverineRuntime)_factory.Services.GetRequiredService<IWolverineRuntime>();
 
@@ -58,31 +58,10 @@ public sealed class WolverineConfigurationValidityTests(WaydApiFactory factory)
     }
 
     [Fact]
-    public void QueuesNamedForAnEventType_AreForwardedForExactlyTheEventsWithSeveralHandlers()
-    {
-        // Arrange - an event that gains a second handler stops being handled on the queue named for its type,
-        // so envelopes stored for that queue need the forwarding; an event with one handler is still handled
-        // there, and forwarding would replace its handler.
-        _ = _factory.CreateClient();
-        var runtime = (WolverineRuntime)_factory.Services.GetRequiredService<IWolverineRuntime>();
-
-        // Act
-        var sharedMessageTypes = HandledChains(runtime)
-            .GroupBy(c => c.MessageType)
-            .Where(g => g.SelectMany(c => c.Handlers).Select(h => h.HandlerType).Distinct().Count() > 1)
-            .Select(g => g.Key.FullName)
-            .Order()
-            .ToList();
-
-        // Assert
-        Assert.Equal(sharedMessageTypes, TypeNamedQueueForwarding.EventTypes.Select(t => t.FullName).Order());
-    }
-
-    [Fact]
-    public void SeparatedHandlerChains_OfDurableEvents_EachCarryTheFailurePolicy()
+    public void HandlerChains_OfDurableEvents_EachCarryTheFailurePolicy()
     {
         // Arrange - every module's handler of a durable event retries and dead-letters on its own, so the
-        // policy must reach each separated chain, not only the root chain Separated leaves empty.
+        // policy must reach the chain of each handler type.
         _ = _factory.CreateClient();
         var runtime = (WolverineRuntime)_factory.Services.GetRequiredService<IWolverineRuntime>();
 
@@ -101,11 +80,9 @@ public sealed class WolverineConfigurationValidityTests(WaydApiFactory factory)
         });
     }
 
-    /// <summary>The chains that run at least one handler, including each separated per-handler chain.</summary>
+    /// <summary>The chains that run at least one handler: one per handler type of each message type.</summary>
     private static IEnumerable<HandlerChain> HandledChains(WolverineRuntime runtime) =>
-        runtime.Handlers.Chains
-            .SelectMany(root => root.ByEndpoint.Prepend(root))
-            .Where(c => c.Handlers.Count > 0);
+        runtime.Handlers.Chains.Where(c => c.Handlers.Count > 0);
 
     [Fact]
     public void Dispatcher_ResolvesFromRequestScope()

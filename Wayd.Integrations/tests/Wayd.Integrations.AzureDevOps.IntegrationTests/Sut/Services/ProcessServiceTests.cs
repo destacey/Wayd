@@ -121,10 +121,6 @@ public class ProcessServiceTests
         // Arrange
         var organizationUrl = "https://www.test12345678.com";
         var processId = _processServiceData.GetProcessId;
-        var expectedErrorMessage1 = "Connection Error - The SSL connection could not be established, see inner exception.";
-        var expectedErrorMessage2 = "Connection Error - A connection attempt failed because the connected party did not properly respond after a period of time, or established connection failed because connected host has failed to respond. (www.test12345678.com:443)";
-        var expectedErrorMessage3 = "Connection Error - No connection could be made because the target machine actively refused it. (www.test12345678.com:443)";
-        var expectedErrorMessage4 = "Connection Error - The remote certificate is invalid according to the validation procedure: RemoteCertificateNameMismatch";
 
         var service = new ProcessService(
             new HttpClient(),
@@ -139,8 +135,9 @@ public class ProcessServiceTests
         // Assert
         result.Should().NotBeNull();
         result.IsFailure.Should().BeTrue();
-        result.Error.Should().NotBeNullOrEmpty();
-        result.Error.Should().BeOneOf(expectedErrorMessage1, expectedErrorMessage2, expectedErrorMessage3, expectedErrorMessage4);
+        // Only the prefix is the service's own. What follows is the network stack's wording for however this
+        // host failed to answer (timeout, refusal, TLS), which varies by machine, network and runtime.
+        result.Error.Should().StartWith("Connection Error - ");
 
         _mockLogger.Verify(
             x => x.Log(

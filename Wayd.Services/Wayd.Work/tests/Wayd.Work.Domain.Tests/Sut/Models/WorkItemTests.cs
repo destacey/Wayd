@@ -410,6 +410,32 @@ public class WorkItemTests
     }
 
     [Fact]
+    public void CreateExternal_WithExtendedProps_KeysThemToTheNewItemAndKeepsEveryField()
+    {
+        // Arrange - the sync builds the row before the item exists, so it carries an empty id
+        var workspace = new WorkspaceFaker().AsExternal().Generate();
+        var workType = _workTypeFaker.AsStory().Generate();
+        var now = _dateTimeProvider.Now;
+        var extended = WorkItemExtended.Create(Guid.Empty, "Team", "assignee", "author", "editor",
+            description: "Description", acceptanceCriteria: "Criteria", reproSteps: "Steps");
+
+        // Act
+        var workItem = WorkItem.CreateExternal(workspace, 1, "Title", workType, WorkItemStatuses.Create(), null, null,
+            now, null, now, null, null, null, 0, null, null, null, null, null, null, extended);
+
+        // Assert
+        workItem.ExtendedProps.Should().NotBeNull();
+        workItem.ExtendedProps!.Id.Should().Be(workItem.Id);
+        workItem.ExtendedProps.ExternalTeamIdentifier.Should().Be("Team");
+        workItem.ExtendedProps.AssignedToExternalId.Should().Be("assignee");
+        workItem.ExtendedProps.CreatedByExternalId.Should().Be("author");
+        workItem.ExtendedProps.LastModifiedByExternalId.Should().Be("editor");
+        workItem.ExtendedProps.Description.Should().Be("Description");
+        workItem.ExtendedProps.AcceptanceCriteria.Should().Be("Criteria");
+        workItem.ExtendedProps.ReproSteps.Should().Be("Steps");
+    }
+
+    [Fact]
     public void Update_WithEstimates_ReplacesEachEstimate()
     {
         // Arrange

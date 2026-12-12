@@ -185,4 +185,22 @@ public static class ExternalWorkItemFakerExtensions
         faker.RuleFor(x => x.Tags, tags);
         return faker;
     }
+
+    public static ExternalWorkItemFaker WithDescription(this ExternalWorkItemFaker faker, string? description)
+    {
+        faker.RuleFor(x => x.Description, description);
+        return faker;
+    }
+
+    public static ExternalWorkItemFaker WithAcceptanceCriteria(this ExternalWorkItemFaker faker, string? acceptanceCriteria)
+    {
+        faker.RuleFor(x => x.AcceptanceCriteria, acceptanceCriteria);
+        return faker;
+    }
+
+    public static ExternalWorkItemFaker WithReproSteps(this ExternalWorkItemFaker faker, string? reproSteps)
+    {
+        faker.RuleFor(x => x.ReproSteps, reproSteps);
+        return faker;
+    }
 }

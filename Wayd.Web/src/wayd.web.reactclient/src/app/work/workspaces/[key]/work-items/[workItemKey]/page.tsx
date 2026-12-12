@@ -18,6 +18,7 @@ import { WorkItemsGrid } from '@/src/components/common/work'
 import WorkItemDependencies from './work-item-dependencies'
 import WorkItemFacts from './_components/work-item-facts'
 import WorkItemOverview from './_components/work-item-overview'
+import WorkItemDescription from './_components/work-item-description'
 import WorkItemIntakeRequests from './_components/work-item-intake-requests'
 import useAuth from '@/src/components/contexts/auth'
 import type { ItemType } from 'antd/es/menu/interface'
@@ -28,6 +29,7 @@ import { toApiResponseError } from '@/src/utils'
 
 enum WorkItemSections {
   Overview = 'overview',
+  Description = 'description',
   WorkItems = 'work-items',
   Dependencies = 'dependencies',
   Requests = 'requests',
@@ -53,6 +55,7 @@ const getSections = (
   demandManagementEnabled: boolean,
 ): RecordSection[] => [
   { id: WorkItemSections.Overview, label: 'Overview' },
+  { id: WorkItemSections.Description, label: 'Description' },
   ...(workItem.type.tier.id === WorkTypeTier.Portfolio
     ? [{ id: WorkItemSections.WorkItems, label: 'Child Work Items' }]
     : []),
@@ -162,6 +165,8 @@ const WorkItemDetailsPage = (props: {
             persistStateKey="work-item-children"
           />
         )
+      case WorkItemSections.Description:
+        return <WorkItemDescription workItem={workItemData} />
       case WorkItemSections.Dependencies:
         return <WorkItemDependencies workItem={workItemData} />
       case WorkItemSections.Requests:

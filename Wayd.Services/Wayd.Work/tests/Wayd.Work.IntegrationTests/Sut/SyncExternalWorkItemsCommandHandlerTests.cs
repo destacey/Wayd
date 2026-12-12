@@ -78,6 +78,46 @@ public sealed class SyncExternalWorkItemsCommandHandlerTests(SqlServerDbContextF
     }
 
     [Fact]
+    public async Task Handle_RichText_IsStoredWholeAndReplacedByTheNextSync()
+    {
+        // Arrange - longer than any bounded column, so a length limit would truncate or fail the save
+        var ct = TestContext.Current.CancellationToken;
+        await _fixture.ResetWorkData(ct);
+        var (workspaceId, _) = await SeedTwoWorkspaces(ct);
+        var longDescription = string.Concat(Enumerable.Repeat("A long *description*. ", 500));
+        await Sync(workspaceId, Item(NewStatusName, Created) with
+        {
+            Description = longDescription,
+            AcceptanceCriteria = "- It works",
+            ReproSteps = "1. Open it",
+        }, ct);
+
+        await using (var stored = new WaydDbContextAccessor(_fixture))
+        {
+            var extended = await stored.Context.WorkItems.AsNoTracking()
+                .Where(w => w.ExternalId == ExternalWorkItemId)
+                .Select(w => w.ExtendedProps)
+                .SingleAsync(ct);
+            extended!.Description.Should().Be(longDescription);
+            extended.AcceptanceCriteria.Should().Be("- It works");
+            extended.ReproSteps.Should().Be("1. Open it");
+        }
+
+        // Act
+        await Sync(workspaceId, Item(NewStatusName, MovedAt) with { Description = "Shorter" }, ct);
+
+        // Assert
+        await using var verify = new WaydDbContextAccessor(_fixture);
+        var updated = await verify.Context.WorkItems.AsNoTracking()
+            .Where(w => w.ExternalId == ExternalWorkItemId)
+            .Select(w => w.ExtendedProps)
+            .SingleAsync(ct);
+        updated!.Description.Should().Be("Shorter");
+        updated.AcceptanceCriteria.Should().BeNull("the source no longer reports it");
+        updated.ReproSteps.Should().BeNull();
+    }
+
+    [Fact]
     public async Task Handle_TheOldWorkspaceSyncingAfterTheMove_LeavesTheItemInTheNewWorkspace()
     {
         // Arrange — the old project's next sync no longer returns the item, but other items it
@@ -342,6 +382,9 @@ public sealed class SyncExternalWorkItemsCommandHandlerTests(SqlServerDbContextF
         public double? Effort => null;
         public double? Size => null;
         public IReadOnlyCollection<string> Tags => [];
+        public string? Description { get; init; }
+        public string? AcceptanceCriteria { get; init; }
+        public string? ReproSteps { get; init; }
     }
 
     /// <summary>A person who reports no address, so the sync can match them to no one by it.</summary>

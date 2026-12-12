@@ -54,14 +54,7 @@ public sealed class WorkItem : ManagedStatusEntity, IHasWorkspace, IHasOptionalW
         ActivatedTimestamp = activatedTimestamp;
         DoneTimestamp = doneTimestamp;
         // Rebound to this item's id: the caller builds the row before the id exists.
-        ExtendedProps = extendedProps is null
-            ? null
-            : WorkItemExtended.Create(
-                Id,
-                extendedProps.ExternalTeamIdentifier,
-                extendedProps.AssignedToExternalId,
-                extendedProps.CreatedByExternalId,
-                extendedProps.LastModifiedByExternalId);
+        ExtendedProps = extendedProps?.For(Id);
 
         var result = UpdateParent(parentInfo, workType);
         if (result.IsFailure)

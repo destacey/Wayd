@@ -23738,6 +23738,22 @@ export interface WorkItemDetailsDto {
   size?: number | null;
   /** The work item's tags; empty when it has none. */
   tags: string[];
+  /**
+     * The work item's description as Markdown, synced from its source system; null when it has none. Images in
+     * the source appear as links to it.
+     * @nullable
+     */
+  description?: string | null;
+  /**
+     * The work item's acceptance criteria as Markdown, synced from its source system; null when it has none.
+     * @nullable
+     */
+  acceptanceCriteria?: string | null;
+  /**
+     * A bug's steps to reproduce as Markdown, synced from its source system; null when it has none.
+     * @nullable
+     */
+  reproSteps?: string | null;
 }
 
 /**

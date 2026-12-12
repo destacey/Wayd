@@ -102337,6 +102337,27 @@
               "type": "string"
             },
             "description": "The work item's tags; empty when it has none."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The work item's description as Markdown, synced from its source system; null when it has none. Images in\nthe source appear as links to it."
+          },
+          "acceptanceCriteria": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The work item's acceptance criteria as Markdown, synced from its source system; null when it has none."
+          },
+          "reproSteps": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A bug's steps to reproduce as Markdown, synced from its source system; null when it has none."
           }
         },
         "additionalProperties": false,

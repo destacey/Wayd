@@ -52,7 +52,12 @@ internal sealed class WorkItemService(HttpClient httpClient, string organization
                 "Microsoft.VSTS.Scheduling.Size",
                 "Microsoft.VSTS.Common.ActivatedDate",
                 "Microsoft.VSTS.Common.ClosedDate",
-                "System.Tags"
+                "System.Tags",
+                // Rich text, read in the same call so each value arrives with the format that says
+                // whether it is HTML or Markdown.
+                WorkItemRichTextFields.Description,
+                WorkItemRichTextFields.AcceptanceCriteria,
+                WorkItemRichTextFields.ReproSteps,
             ];
 
             var workitems = await _workItemClient.GetWorkItems(projectName, workItemIds, fields, cancellationToken).ConfigureAwait(false);

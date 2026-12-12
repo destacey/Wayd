@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Wayd.Integrations.AzureDevOps.Models.Projects;
 using Wayd.Integrations.AzureDevOps.Models.WorkItems;
+using Wayd.Integrations.AzureDevOps.Utils;
 using Wayd.Integrations.AzureDevOps.Tests.Support;
 
 namespace Wayd.Integrations.AzureDevOps.Tests.Sut.Models.WorkItems;
@@ -150,6 +151,129 @@ public class WorkItemResponseTests
         mapped.StoryPoints.Should().Be(0);
         mapped.Effort.Should().Be(0);
         mapped.Size.Should().Be(0);
+    }
+
+    [Fact]
+    public void ToIExternalWorkItems_WithRichText_ConvertsEachFieldByItsOwnFormat()
+    {
+        // Arrange - an organization can switch some fields to Markdown and leave others in HTML
+        var workItem = MakeWorkItem(id: 401, iterationId: 0);
+        // Markdown can hold raw HTML too; only the reported format keeps it from being converted
+        workItem.Fields.Description = "Already *Markdown* with <u>raw</u> HTML";
+        workItem.Fields.AcceptanceCriteria = "<div>Must <b>pass</b></div>";
+        workItem.Fields.ReproSteps = "<ol><li>Open</li><li>Crash</li></ol>";
+        workItem.MultilineFieldsFormat = new()
+        {
+            ["System.Description"] = "markdown",
+            ["Microsoft.VSTS.Common.AcceptanceCriteria"] = "html",
+            ["Microsoft.VSTS.TCM.ReproSteps"] = "html",
+        };
+
+        // Act
+        var result = new List<WorkItemResponse> { workItem }.ToIExternalWorkItems([], NullLogger.Instance);
+
+        // Assert
+        var mapped = result.Should().ContainSingle().Subject;
+        mapped.Description.Should().Be("Already *Markdown* with <u>raw</u> HTML");
+        mapped.AcceptanceCriteria.Should().Be("Must **pass**");
+        mapped.ReproSteps.Should().Be("1. Open\n2. Crash");
+    }
+
+    [Fact]
+    public void ToIExternalWorkItems_WithRichTextAlreadyConverted_DoesNotConvertItAgain()
+    {
+        // Arrange - the work item client converts each batch as it arrives; converting the Markdown again as
+        // HTML would escape its escapes
+        var workItem = MakeWorkItem(id: 403, iterationId: 0);
+        workItem.Fields.Description = "<div>[x] done</div>";
+        workItem.MultilineFieldsFormat = new() { ["System.Description"] = "html" };
+        workItem.ConvertRichTextToMarkdown();
+
+        // Act
+        var result = new List<WorkItemResponse> { workItem }.ToIExternalWorkItems([], NullLogger.Instance);
+
+        // Assert
+        result.Should().ContainSingle().Which.Description.Should().Be(@"\[x] done");
+    }
+
+    [Fact]
+    public void ToIExternalWorkItems_WithoutRichText_LeavesTheFieldsEmpty()
+    {
+        // Arrange
+        var workItem = MakeWorkItem(id: 402, iterationId: 0);
+
+        // Act
+        var result = new List<WorkItemResponse> { workItem }.ToIExternalWorkItems([], NullLogger.Instance);
+
+        // Assert
+        var mapped = result.Should().ContainSingle().Subject;
+        mapped.Description.Should().BeNull();
+        mapped.AcceptanceCriteria.Should().BeNull();
+        mapped.ReproSteps.Should().BeNull();
+    }
+
+    [Fact]
+    public void WorkItemResponse_DeserializesTheFieldFormats()
+    {
+        // Arrange
+        const string json = """
+            {"id":7,"fields":{"System.Title":"T","System.WorkItemType":"Bug","System.State":"New",
+              "System.CreatedBy":{"uniqueName":"a@b.example"},"System.ChangedBy":{"uniqueName":"a@b.example"},
+              "System.Description":"Hi"},
+             "multilineFieldsFormat":{"System.Description":"markdown"}}
+            """;
+
+        // Act
+        var response = System.Text.Json.JsonSerializer.Deserialize<WorkItemResponse>(json)!;
+
+        // Assert
+        response.Fields.Description.Should().Be("Hi");
+        response.FormatOf("System.Description").Should().Be(RichTextFormat.Markdown);
+    }
+
+    [Fact]
+    public void FormatOf_WithNoFormatsReported_IsUnknown()
+    {
+        // Arrange
+        var workItem = MakeWorkItem(id: 501, iterationId: 0);
+
+        // Act
+        var format = workItem.FormatOf("System.Description");
+
+        // Assert
+        format.Should().Be(RichTextFormat.Unknown);
+    }
+
+    [Fact]
+    public void FormatOf_WithAFieldLeftOutOfTheReportedFormats_IsHtml()
+    {
+        // Arrange - once formats are reported, a field without one has never been switched to Markdown
+        var workItem = MakeWorkItem(id: 502, iterationId: 0);
+        workItem.MultilineFieldsFormat = new() { ["Microsoft.VSTS.TCM.ReproSteps"] = "markdown" };
+
+        // Act
+        var format = workItem.FormatOf("System.Description");
+
+        // Assert
+        format.Should().Be(RichTextFormat.Html);
+    }
+
+    [Theory]
+    [InlineData("System.Description", "markdown", RichTextFormat.Markdown)]
+    [InlineData("system.description", "Markdown", RichTextFormat.Markdown)]
+    [InlineData("System.Description", "html", RichTextFormat.Html)]
+    [InlineData("System.Description", "somethingNew", RichTextFormat.Html)]
+    public void FormatOf_WithTheFieldsFormatReported_ReadsIt(string key, string value, RichTextFormat expected)
+    {
+        // Arrange
+        var workItem = MakeWorkItem(id: 503, iterationId: 0);
+        workItem.MultilineFieldsFormat = new() { [key] = value };
+
+        // Act
+        var format = workItem.FormatOf("System.Description");
+
+        // Assert
+        format.Should().Be(expected);
     }
 
     private static WorkItemResponse MakeWorkItem(int id, int iterationId)

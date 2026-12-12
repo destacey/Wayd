@@ -26,4 +26,7 @@ public sealed record AzdoWorkItem : IExternalWorkItem
     public double? Effort { get; set; }
     public double? Size { get; set; }
     public IReadOnlyCollection<string> Tags { get; set; } = [];
+    public string? Description { get; set; }
+    public string? AcceptanceCriteria { get; set; }
+    public string? ReproSteps { get; set; }
 }

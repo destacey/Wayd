@@ -356,6 +356,61 @@ public class SyncExternalWorkItemsCommandHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task Handle_WithExistingWorkItem_ReplacesItsRichText()
+    {
+        // Arrange - nothing else in the extended row is reported, so the text alone must keep the row
+        var workspaceId = Guid.NewGuid();
+        var workProcessId = Guid.NewGuid();
+
+        var workProcess = CreateWorkProcessWithSchemes("User Story", "New");
+
+        var workspace = _workspaceFaker
+            .AsExternal()
+            .WithId(workspaceId)
+            .WithWorkProcessId(workProcessId)
+            .Generate();
+
+        var existingWorkItem = new WorkItemFaker()
+            .WithWorkspace(workspace)
+            .WithType(workProcess.WorkType)
+            .WithExternalId(101)
+            .WithRichText("Old description", "Old criteria", "Old steps")
+            .Generate();
+        var extendedRow = existingWorkItem.ExtendedProps;
+
+        var externalWorkItem = _externalWorkItemFaker
+            .WithId(101)
+            .WithWorkType("User Story")
+            .WithWorkStatus("New")
+            .WithDescription("The *description*")
+            .WithAcceptanceCriteria("- It works")
+            .WithReproSteps("1. Open it")
+            .Generate();
+
+        var updatedWorkProcess = _workProcessFaker
+            .WithId(workProcessId)
+            .AsExternal(workProcess.ExternalId)
+            .Generate();
+
+        _fakeWorkDbContext.AddWorkspace(workspace);
+        _fakeWorkDbContext.AddWorkProcess(updatedWorkProcess);
+        _fakeWorkDbContext.AddWorkItems([existingWorkItem]);
+
+        var command = CreateCommand(workspaceId, [externalWorkItem]);
+
+        // Act
+        var result = await _handler.Handle(command, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        existingWorkItem.ExtendedProps.Should().BeSameAs(extendedRow, "the row is updated in place, not replaced");
+        existingWorkItem.ExtendedProps!.Description.Should().Be("The *description*");
+        existingWorkItem.ExtendedProps.AcceptanceCriteria.Should().Be("- It works");
+        existingWorkItem.ExtendedProps.ReproSteps.Should().Be("1. Open it");
+        _fakeWorkDbContext.SaveChangesCallCount.Should().BeGreaterThan(0);
+    }
+
+    [Fact]
     public async Task Handle_WhenAnItemsUpdateIsRefused_LeavesItAndSyncsTheRest()
     {
         // Arrange — the source reports item 101 finished before it was created, which the update refuses

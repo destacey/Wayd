@@ -290,9 +290,14 @@ export function refreshOnce(): Promise<TokenResponse> | null {
  *
  * A failed refresh is not fatal: the stored token is returned anyway, and the
  * request's own 401 handling decides whether the session is over.
+ *
+ * @param minValidityMs Refresh a token that expires within this long; by
+ * default the skew window, just ahead of expiry.
  */
-export async function getFreshAuthToken(): Promise<string | null> {
-  if (isAuthTokenExpiringSoon()) {
+export async function getFreshAuthToken(
+  minValidityMs?: number,
+): Promise<string | null> {
+  if (isAuthTokenExpiringSoon(minValidityMs)) {
     const refresh = refreshOnce()
     if (refresh) {
       try {
@@ -303,6 +308,21 @@ export async function getFreshAuthToken(): Promise<string | null> {
     }
   }
   return getAuthToken()
+}
+
+// Longer than the five minutes before expiry at which @microsoft/signalr's
+// authentication refresh asks for a token.
+const HUB_TOKEN_MIN_VALIDITY_MS = 6 * 60_000
+
+/**
+ * The token for a SignalR hub's `accessTokenFactory`. The connection's
+ * authentication refresh asks for it five minutes before the token it holds
+ * expires, so it is refreshed if it would not outlast that: under the usual
+ * skew the hub would be handed the same token again, and the client would keep
+ * re-sending it until the last 30 seconds.
+ */
+export async function getHubAuthToken(): Promise<string> {
+  return (await getFreshAuthToken(HUB_TOKEN_MIN_VALIDITY_MS)) ?? ''
 }
 
 /**

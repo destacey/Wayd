@@ -37,22 +37,24 @@ export function getAuthRefreshToken(): string | null {
 }
 
 /**
- * Returns true when the stored token is expired or within the skew window of
- * expiring, so `getFreshAuthToken` refreshes it proactively rather than letting
- * every concurrent call 401 first. The skew also covers small clock drift
- * between client and server.
+ * Returns true when the stored token is expired or expires within `withinMs`
+ * (by default the skew window), so `getFreshAuthToken` refreshes it
+ * proactively rather than letting every concurrent call 401 first. The skew
+ * also covers small clock drift between client and server.
  *
  * Returns false (treat as fresh) when no expiry is recorded, leaving the token
  * to the reactive 401 path rather than refreshing it on every request.
  */
 const TOKEN_REFRESH_SKEW_MS = 30_000
-export function isAuthTokenExpiringSoon(): boolean {
+export function isAuthTokenExpiringSoon(
+  withinMs: number = TOKEN_REFRESH_SKEW_MS,
+): boolean {
   if (typeof window === 'undefined') return false
   const stamp = getAuthStorage().getItem(AUTH_TOKEN_EXPIRY_KEY)
   if (!stamp) return false
   const expiresAt = Date.parse(stamp)
   if (Number.isNaN(expiresAt)) return false
-  return expiresAt - Date.now() <= TOKEN_REFRESH_SKEW_MS
+  return expiresAt - Date.now() <= withinMs
 }
 
 export function isAuthActive(): boolean {

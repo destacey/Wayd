@@ -76,4 +76,8 @@ public class StoryMapHub : PresenceHub
 
     public Task LeaveMap(Guid storyMapId) =>
         LeavePresenceGroup(storyMapId.ToString());
+
+    /// <inheritdoc />
+    protected override Task<bool> StillAdmits(Guid recordId, string userId, CancellationToken cancellationToken) =>
+        _access.CanUserAccess(recordId, userId, cancellationToken);
 }

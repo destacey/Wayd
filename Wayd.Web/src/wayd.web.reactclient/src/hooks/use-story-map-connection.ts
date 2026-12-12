@@ -6,7 +6,8 @@ import {
   HubConnection,
   LogLevel,
 } from '@microsoft/signalr'
-import { getFreshAuthToken } from '@/src/services/api-fetch'
+import { getHubAuthToken } from '@/src/services/api-fetch'
+import { isHubRefusal } from '@/src/services/hub-refusal'
 import { store } from '@/src/store/store'
 import { storyMapsApi } from '@/src/store/features/planning/story-maps-api'
 import { QueryTags } from '@/src/store/features/query-tags'
@@ -82,10 +83,9 @@ export function useStoryMapConnection(
         const connection = new HubConnectionBuilder()
           .withUrl(`${API_BASE_URL}/hubs/story-maps`, {
             // SignalR authenticates via the Wayd JWT, same as REST. The factory
-            // runs on every connect/reconnect, so refresh-before-read to survive
-            // token expiry; getFreshAuthToken shares the single-flight refresh
-            // with API requests.
-            accessTokenFactory: async () => (await getFreshAuthToken()) ?? '',
+            // runs on every connect, reconnect and authentication refresh;
+            // getHubAuthToken shares the single-flight refresh with API requests.
+            accessTokenFactory: getHubAuthToken,
             // In prod the negotiate redirects the browser to Azure SignalR
             // Service, which does not support credentialed CORS — with the
             // signalr default (withCredentials: true) its preflight response
@@ -94,6 +94,11 @@ export function useStoryMapConnection(
             withCredentials: false,
           })
           .withAutomaticReconnect()
+          // The hub closes a connection when the token it was made with expires.
+          // Five minutes before that, the client sends a fresh token
+          // (accessTokenFactory again) so the connection stays open; if a refresh
+          // fails, the close at expiry reconnects and joins again.
+          .withAuthenticationRefresh()
           .configureLogging(LogLevel.Warning)
           .build()
         built = connection
@@ -154,13 +159,14 @@ export function useStoryMapConnection(
         // The server took this connection out of the map because the user lost access. Nothing more
         // will arrive, so stop it. A refetch would fail but leave the cached map showing, so the page
         // decides what to show instead.
-        connection.on('AccessRevoked', () => {
+        const revoke = () => {
           if (connectionRef.current === connection) connectionRef.current = null
           presenceMapRef.current.clear()
           emitPresence()
           connection.stop().catch(() => {})
           onAccessRevokedRef.current?.()
-        })
+        }
+        connection.on('AccessRevoked', revoke)
 
         // Presence events
         connection.on(
@@ -205,7 +211,11 @@ export function useStoryMapConnection(
             .invoke('JoinMap', storyMapId)
             .then(invalidateMap)
             .catch((error) => {
-              console.warn('Story Map rejoin after reconnect failed:', error)
+              // The hub refused the join: access went while the connection was
+              // down, which is how an expired connection learns of it.
+              if (isHubRefusal(error)) revoke()
+              else
+                console.warn('Story Map rejoin after reconnect failed:', error)
             })
         })
 

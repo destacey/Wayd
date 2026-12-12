@@ -153,6 +153,7 @@ public static class ConfigureServices
                 // database (PermissionAuthorizationHandler → IUserService), not from claims,
                 // so the permission claims can be dropped from the service token. Everything
                 // else (NameIdentifier, name/surname, email, EmployeeId, loginProvider) stays.
+                // The SDK applies this to the token a connection's authentication refresh issues too.
                 options.ClaimsProvider = context => context.User.Claims
                     .Where(c => c.Type != ApplicationClaims.Permission);
             });
@@ -231,8 +232,8 @@ public static class ConfigureServices
     public static WebApplication MapDefaultEndpoints(this WebApplication app)
     {
         app.MapControllers().RequireAuthorization().LimitImportSubmissions();
-        app.MapHub<PlanningPokerHub>("/hubs/planning-poker");
-        app.MapHub<StoryMapHub>("/hubs/story-maps");
+        app.MapHub<PlanningPokerHub>("/hubs/planning-poker", PresenceHub.ConfigureConnections);
+        app.MapHub<StoryMapHub>("/hubs/story-maps", PresenceHub.ConfigureConnections);
 
         if (app.Environment.IsDevelopment())
         {

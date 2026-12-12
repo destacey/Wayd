@@ -161,7 +161,8 @@ internal sealed class WorkItemService(HttpClient httpClient, string organization
 
     /// <summary>
     /// Reads one page of the project's work item revisions. When Azure DevOps reports the identity near
-    /// its rate limit, waits before returning, so the caller's next page does not push it over.
+    /// its rate limit, waits before returning, the last page included, so the caller's next request,
+    /// whether the next page or another project's read, does not push it over.
     /// </summary>
     public Task<Result<BatchResponse<ReportingWorkItemRevisionResponse>>> GetWorkItemRevisions(string projectName, string? continuationToken, string[] workItemTypes, CancellationToken cancellationToken) =>
         ReadRevisionsPage(
@@ -181,6 +182,11 @@ internal sealed class WorkItemService(HttpClient httpClient, string organization
             () => _workItemClient.GetOrganizationWorkItemRevisions(continuationToken, startDateTime, _organizationRevisionFields, cancellationToken),
             cancellationToken);
 
+    /// <summary>
+    /// Reads one page through <paramref name="read"/>, waits out any rate-limit pause the response asked
+    /// for, and turns a failure into a <see cref="Result"/> naming <paramref name="scope"/>. A cancellation
+    /// is rethrown.
+    /// </summary>
     private async Task<Result<BatchResponse<ReportingWorkItemRevisionResponse>>> ReadRevisionsPage(string scope, Func<Task<ReportingWorkItemRevisionsPage>> read, CancellationToken cancellationToken)
     {
         try
@@ -190,9 +196,11 @@ internal sealed class WorkItemService(HttpClient httpClient, string organization
             if (_logger.IsEnabled(LogLevel.Debug))
                 _logger.LogDebug("{RevisionCount} work item revisions found for {Scope}", batch.Values.Count, scope);
 
-            if (pause > TimeSpan.Zero && !batch.IsLastBatch)
+            // The last page waits too: the limit is the identity's across the organization, and other
+            // requests follow it.
+            if (pause > TimeSpan.Zero)
             {
-                _logger.LogInformation("Azure DevOps reports the connection near its rate limit; pausing {PauseSeconds:0.#}s before the next page of work item revisions for {Scope}", pause.TotalSeconds, scope);
+                _logger.LogInformation("Azure DevOps reports the connection near its rate limit; pausing {PauseSeconds:0.#}s after reading work item revisions for {Scope}", pause.TotalSeconds, scope);
                 await Task.Delay(pause, _timeProvider, cancellationToken).ConfigureAwait(false);
             }
 

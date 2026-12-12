@@ -272,9 +272,9 @@ public class WorkItemServiceTests
     }
 
     [Fact]
-    public async Task GetWorkItemRevisions_OnTheLastPage_DoesNotWait()
+    public async Task GetWorkItemRevisions_OnTheLastPage_StillWaits()
     {
-        // Arrange - nothing follows the last page, so there is no next request to hold back
+        // Arrange - the limit is the identity's, and other projects' reads follow the last page
         _handler.EnqueueResponse(HttpStatusCode.OK, RevisionPageJson(isLastBatch: true), new Dictionary<string, string> { ["Retry-After"] = "12" });
 
         // Act
@@ -282,7 +282,7 @@ public class WorkItemServiceTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        _timeProvider.Waits.Should().BeEmpty();
+        _timeProvider.Waits.Should().Equal(TimeSpan.FromSeconds(12));
     }
 
     [Fact]

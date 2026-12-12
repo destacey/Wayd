@@ -254,6 +254,11 @@ internal sealed class WorkItemClient : BaseClient
     internal Task<ReportingWorkItemRevisionsPage> GetOrganizationWorkItemRevisions(string? continuationToken, DateTimeOffset? startDateTime, string[] fields, CancellationToken cancellationToken) =>
         GetReportingRevisions(projectName: null, continuationToken, startDateTime, fields, workItemTypes: [], cancellationToken);
 
+    /// <summary>
+    /// Reads one page of the reporting revisions stream: one project's when <paramref name="projectName"/>
+    /// is given, otherwise the organization's. <paramref name="startDateTime"/> is sent only on a first
+    /// page, since a continuation token already carries where the stream stands.
+    /// </summary>
     private async Task<ReportingWorkItemRevisionsPage> GetReportingRevisions(string? projectName, string? continuationToken, DateTimeOffset? startDateTime, string[] fields, string[] workItemTypes, CancellationToken cancellationToken)
     {
         var scope = projectName is null ? "the organization" : $"project {projectName}";

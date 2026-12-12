@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 
 namespace Wayd.Integrations.AzureDevOps.Clients;
 
@@ -28,7 +28,8 @@ internal static class RateLimitPause
     internal static readonly TimeSpan MaxRetryAfterPause = TimeSpan.FromMinutes(5);
 
     /// <summary>
-    /// The wait before the next request: what <c>Retry-After</c> asks for; otherwise, when less than a
+    /// The wait before the next request: what <c>Retry-After</c> asks for, when that is a wait still to come;
+    /// otherwise, when less than a
     /// tenth of the limit remains, the time for usage to fall back to a tenth, assuming it falls evenly
     /// until <c>X-RateLimit-Reset</c>; otherwise none.
     /// </summary>
@@ -36,9 +37,8 @@ internal static class RateLimitPause
     /// <param name="now">The current time, to compare with <c>X-RateLimit-Reset</c>.</param>
     public static TimeSpan After(Func<string, string?> header, DateTimeOffset now)
     {
-        var retryAfter = ParseRetryAfter(header("Retry-After"), now);
-        if (retryAfter is { } wait)
-            return wait <= TimeSpan.Zero ? TimeSpan.Zero : Min(wait, MaxRetryAfterPause);
+        if (ParseRetryAfterSeconds(header("Retry-After"), now) is { } retryAfter && retryAfter > 0)
+            return Capped(retryAfter, MaxRetryAfterPause);
 
         if (!TryParseDouble(header("X-RateLimit-Limit"), out var limit) || limit <= 0
             || !TryParseDouble(header("X-RateLimit-Remaining"), out var remaining))
@@ -56,22 +56,35 @@ internal static class RateLimitPause
 
         var used = limit - remaining;
         var seconds = (floor - remaining) * secondsToReset / used;
-        return Min(TimeSpan.FromSeconds(seconds), MaxRecoveryPause);
+        return Capped(seconds, MaxRecoveryPause);
     }
 
-    private static TimeSpan? ParseRetryAfter(string? value, DateTimeOffset now)
+    /// <summary>
+    /// The seconds <c>Retry-After</c> asks to wait, given as seconds or as a date; null when the header is
+    /// absent or unreadable. Negative when the date has passed.
+    /// </summary>
+    private static double? ParseRetryAfterSeconds(string? value, DateTimeOffset now)
     {
         if (string.IsNullOrWhiteSpace(value))
             return null;
         if (TryParseDouble(value, out var seconds))
-            return TimeSpan.FromSeconds(seconds);
+            return seconds;
         if (DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var date))
-            return date - now;
+            return (date - now).TotalSeconds;
         return null;
     }
 
+    /// <summary>
+    /// Reads a header's number. NaN and infinities are refused: they would reach
+    /// <see cref="TimeSpan.FromSeconds(double)"/>, which throws on them and fails a page that was read.
+    /// </summary>
     private static bool TryParseDouble(string? value, out double result) =>
-        double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out result);
+        double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out result) && double.IsFinite(result);
 
-    private static TimeSpan Min(TimeSpan a, TimeSpan b) => a < b ? a : b;
+    /// <summary>
+    /// A wait of <paramref name="seconds"/>, at most <paramref name="cap"/>. The cap is applied before
+    /// conversion, since a header's value can be too large for a <see cref="TimeSpan"/>.
+    /// </summary>
+    private static TimeSpan Capped(double seconds, TimeSpan cap) =>
+        seconds >= cap.TotalSeconds ? cap : TimeSpan.FromSeconds(seconds);
 }

@@ -93,6 +93,10 @@ internal static class ReportingWorkItemRevisionResponseExtensions
         return result;
     }
 
+    /// <summary>
+    /// The revision in Wayd's terms; null when it has no fields, work type or state, which leaves
+    /// nothing to record.
+    /// </summary>
     private static AzdoWorkItemRevision? ToExternalRevision(ReportingWorkItemRevisionResponse revision)
     {
         var fields = revision.Fields;

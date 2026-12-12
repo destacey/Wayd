@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Wayd.Integrations.AzureDevOps.Clients;
 
 namespace Wayd.Integrations.AzureDevOps.Tests.Sut.Clients;
@@ -10,8 +10,11 @@ public class RateLimitPauseTests
     [Fact]
     public void After_WithNoRateLimitHeaders_IsZero()
     {
+        // Arrange
+        var headers = Headers();
+
         // Act
-        var pause = RateLimitPause.After(Headers(), _now);
+        var pause = RateLimitPause.After(headers, _now);
 
         // Assert
         pause.Should().Be(TimeSpan.Zero);
@@ -20,8 +23,11 @@ public class RateLimitPauseTests
     [Fact]
     public void After_WithRetryAfterInSeconds_IsThatLong()
     {
+        // Arrange
+        var headers = Headers(("Retry-After", "12"));
+
         // Act
-        var pause = RateLimitPause.After(Headers(("Retry-After", "12")), _now);
+        var pause = RateLimitPause.After(headers, _now);
 
         // Assert
         pause.Should().Be(TimeSpan.FromSeconds(12));
@@ -30,8 +36,11 @@ public class RateLimitPauseTests
     [Fact]
     public void After_WithRetryAfterAsADate_IsTheTimeUntilThen()
     {
+        // Arrange
+        var headers = Headers(("Retry-After", _now.AddSeconds(30).ToString("R", CultureInfo.InvariantCulture)));
+
         // Act
-        var pause = RateLimitPause.After(Headers(("Retry-After", _now.AddSeconds(30).ToString("R", CultureInfo.InvariantCulture))), _now);
+        var pause = RateLimitPause.After(headers, _now);
 
         // Assert
         pause.Should().Be(TimeSpan.FromSeconds(30));
@@ -40,8 +49,11 @@ public class RateLimitPauseTests
     [Fact]
     public void After_WithRetryAfterBeyondTheWindow_IsCappedAtTheWindow()
     {
+        // Arrange
+        var headers = Headers(("Retry-After", "3600"));
+
         // Act
-        var pause = RateLimitPause.After(Headers(("Retry-After", "3600")), _now);
+        var pause = RateLimitPause.After(headers, _now);
 
         // Assert
         pause.Should().Be(RateLimitPause.MaxRetryAfterPause);
@@ -50,8 +62,11 @@ public class RateLimitPauseTests
     [Fact]
     public void After_WithRetryAfter_TakesItOverTheRemainingAllowance()
     {
+        // Arrange
+        var headers = Headers(("Retry-After", "5"), ("X-RateLimit-Limit", "200"), ("X-RateLimit-Remaining", "0"), ("X-RateLimit-Reset", Reset(300)));
+
         // Act
-        var pause = RateLimitPause.After(Headers(("Retry-After", "5"), ("X-RateLimit-Limit", "200"), ("X-RateLimit-Remaining", "0"), ("X-RateLimit-Reset", Reset(300))), _now);
+        var pause = RateLimitPause.After(headers, _now);
 
         // Assert
         pause.Should().Be(TimeSpan.FromSeconds(5));
@@ -62,8 +77,11 @@ public class RateLimitPauseTests
     [InlineData("66")]
     public void After_WithATenthOfTheLimitOrMoreRemaining_IsZero(string remaining)
     {
+        // Arrange
+        var headers = Headers(("X-RateLimit-Limit", "200"), ("X-RateLimit-Remaining", remaining), ("X-RateLimit-Reset", Reset(300)));
+
         // Act
-        var pause = RateLimitPause.After(Headers(("X-RateLimit-Limit", "200"), ("X-RateLimit-Remaining", remaining), ("X-RateLimit-Reset", Reset(300))), _now);
+        var pause = RateLimitPause.After(headers, _now);
 
         // Assert
         pause.Should().Be(TimeSpan.Zero);
@@ -85,8 +103,11 @@ public class RateLimitPauseTests
     [Fact]
     public void After_WithNothingRemainingAndALongReset_IsCapped()
     {
+        // Arrange
+        var headers = Headers(("X-RateLimit-Limit", "200"), ("X-RateLimit-Remaining", "0"), ("X-RateLimit-Reset", Reset(3000)));
+
         // Act
-        var pause = RateLimitPause.After(Headers(("X-RateLimit-Limit", "200"), ("X-RateLimit-Remaining", "0"), ("X-RateLimit-Reset", Reset(3000))), _now);
+        var pause = RateLimitPause.After(headers, _now);
 
         // Assert
         pause.Should().Be(RateLimitPause.MaxRecoveryPause);
@@ -95,8 +116,11 @@ public class RateLimitPauseTests
     [Fact]
     public void After_WithLittleRemainingAndNoReset_AssumesAFullWindow()
     {
+        // Arrange
+        var headers = Headers(("X-RateLimit-Limit", "200"), ("X-RateLimit-Remaining", "10"));
+
         // Act
-        var pause = RateLimitPause.After(Headers(("X-RateLimit-Limit", "200"), ("X-RateLimit-Remaining", "10")), _now);
+        var pause = RateLimitPause.After(headers, _now);
 
         // Assert
         pause.TotalSeconds.Should().BeApproximately(10 * 300 / 190.0, 0.001);
@@ -105,8 +129,11 @@ public class RateLimitPauseTests
     [Fact]
     public void After_WithAResetAlreadyPast_IsZero()
     {
+        // Arrange
+        var headers = Headers(("X-RateLimit-Limit", "200"), ("X-RateLimit-Remaining", "0"), ("X-RateLimit-Reset", Reset(-10)));
+
         // Act
-        var pause = RateLimitPause.After(Headers(("X-RateLimit-Limit", "200"), ("X-RateLimit-Remaining", "0"), ("X-RateLimit-Reset", Reset(-10))), _now);
+        var pause = RateLimitPause.After(headers, _now);
 
         // Assert
         pause.Should().Be(TimeSpan.Zero);
@@ -115,8 +142,52 @@ public class RateLimitPauseTests
     [Fact]
     public void After_WithAnUnreadableLimit_IsZero()
     {
+        // Arrange
+        var headers = Headers(("X-RateLimit-Limit", "lots"), ("X-RateLimit-Remaining", "0"));
+
         // Act
-        var pause = RateLimitPause.After(Headers(("X-RateLimit-Limit", "lots"), ("X-RateLimit-Remaining", "0")), _now);
+        var pause = RateLimitPause.After(headers, _now);
+
+        // Assert
+        pause.Should().Be(TimeSpan.Zero);
+    }
+
+    [Fact]
+    public void After_WithRetryAfterOfZero_FallsBackToTheRemainingAllowance()
+    {
+        // Arrange - 190 used, clearing evenly over 300s: 10 more must clear to leave 20
+        var headers = Headers(("Retry-After", "0"), ("X-RateLimit-Limit", "200"), ("X-RateLimit-Remaining", "10"), ("X-RateLimit-Reset", Reset(300)));
+
+        // Act
+        var pause = RateLimitPause.After(headers, _now);
+
+        // Assert
+        pause.TotalSeconds.Should().BeApproximately(10 * 300 / 190.0, 0.001);
+    }
+
+    [Fact]
+    public void After_WithRetryAfterTooLargeForATimeSpan_IsCappedAtTheWindow()
+    {
+        // Arrange
+        var headers = Headers(("Retry-After", "99999999999999999"));
+
+        // Act
+        var pause = RateLimitPause.After(headers, _now);
+
+        // Assert
+        pause.Should().Be(RateLimitPause.MaxRetryAfterPause);
+    }
+
+    [Theory]
+    [InlineData("NaN")]
+    [InlineData("Infinity")]
+    public void After_WithANonFiniteLimit_IsZero(string limit)
+    {
+        // Arrange
+        var headers = Headers(("X-RateLimit-Limit", limit), ("X-RateLimit-Remaining", "0"), ("X-RateLimit-Reset", Reset(300)));
+
+        // Act
+        var pause = RateLimitPause.After(headers, _now);
 
         // Assert
         pause.Should().Be(TimeSpan.Zero);

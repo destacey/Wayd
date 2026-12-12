@@ -170,6 +170,24 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
                     b.UseTphMappingStrategy();
                 });
 
+            modelBuilder.Entity("Wayd.AppIntegration.Domain.Models.ConnectionHistoryCursor", b =>
+                {
+                    b.Property<Guid>("ConnectionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("UpdatedOn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Watermark")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("nvarchar(1024)");
+
+                    b.HasKey("ConnectionId");
+
+                    b.ToTable("ConnectionHistoryCursors", "AppIntegrations");
+                });
+
             modelBuilder.Entity("Wayd.AppIntegration.Domain.Models.ExternalSystem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -10254,6 +10272,15 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
                         .WithMany()
                         .HasForeignKey("ExternalSystemId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Wayd.AppIntegration.Domain.Models.ConnectionHistoryCursor", b =>
+                {
+                    b.HasOne("Wayd.AppIntegration.Domain.Models.Connection", null)
+                        .WithOne()
+                        .HasForeignKey("Wayd.AppIntegration.Domain.Models.ConnectionHistoryCursor", "ConnectionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Wayd.Common.Domain.Activities.ActivityLogEntry", b =>

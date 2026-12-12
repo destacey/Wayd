@@ -1,4 +1,4 @@
-using Wayd.Common.Application.Interfaces.ExternalWork;
+﻿using Wayd.Common.Application.Interfaces.ExternalWork;
 using Wayd.Common.Application.Requests.WorkManagement.Commands;
 using Wayd.Common.Domain.Enums;
 using Wayd.Common.Application.StatusWorkflows;
@@ -130,7 +130,8 @@ public sealed class SyncExternalWorkItemHistoryCommandHandler(IWorkDbContext wor
 
         if (request.FilledWorkItemIds is null)
         {
-            workspace.SetWorkItemHistoryWatermark(request.Watermark);
+            if (!request.ConnectionWide)
+                workspace.SetWorkItemHistoryWatermark(request.Watermark);
             if (request.IsLastBatch)
                 workspace.WorkItemHistoryReadToEnd(_dateTimeProvider.Now);
         }

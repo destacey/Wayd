@@ -1,4 +1,4 @@
-using Wayd.Common.Application.Interfaces.ExternalWork;
+﻿using Wayd.Common.Application.Interfaces.ExternalWork;
 using Wayd.Common.Application.Validators;
 
 namespace Wayd.Common.Application.Requests.WorkManagement.Commands;
@@ -22,13 +22,20 @@ namespace Wayd.Common.Application.Requests.WorkManagement.Commands;
 /// recorded as filled so one whose gap cannot be closed is not fetched again until it changes.
 /// The source's ids, which may include items it returned no revisions for.
 /// </param>
+/// <param name="ConnectionWide">
+/// Set when the revisions come from a stream that covers every workspace of the connection, sorted by
+/// the workspace each was made in: the stream's watermark belongs to the connection, so the workspace's
+/// own watermark stays where it was. <paramref name="IsLastBatch"/> still records the workspace's
+/// history as read to the end.
+/// </param>
 public sealed record SyncExternalWorkItemHistoryCommand(
     Guid ConnectionId,
     Guid WorkspaceId,
     IReadOnlyList<IExternalWorkItemRevision> Revisions,
     string? Watermark,
     bool IsLastBatch = false,
-    IReadOnlyCollection<int>? FilledWorkItemIds = null) : ICommand<int>, ILongRunningRequest;
+    IReadOnlyCollection<int>? FilledWorkItemIds = null,
+    bool ConnectionWide = false) : ICommand<int>, ILongRunningRequest;
 
 public sealed class SyncExternalWorkItemHistoryCommandValidator : CustomValidator<SyncExternalWorkItemHistoryCommand>
 {

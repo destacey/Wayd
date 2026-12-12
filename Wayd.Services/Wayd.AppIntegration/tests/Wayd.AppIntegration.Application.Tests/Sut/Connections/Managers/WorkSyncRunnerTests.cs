@@ -54,6 +54,8 @@ public class WorkSyncRunnerTests
 
         _source = new Mock<IWorkItemSource>(MockBehavior.Strict);
         _source.SetupGet(s => s.Connector).Returns(Connector.AzureDevOps);
+        // Each workspace reads its own history unless a test opts into the connection's stream.
+        _source.SetupGet(s => s.ReadsConnectionHistory).Returns(false);
         _source.Setup(s => s.Bind(It.IsAny<SyncableConnectionDescriptor>()))
             .Returns(Result.Success());
 
@@ -122,7 +124,7 @@ public class WorkSyncRunnerTests
             .ReturnsAsync(dtos);
     }
 
-    private void StubHappyPathSource(int workspaceCount = 1, int workItemsPerWorkspace = 5)
+    private IReadOnlyList<WorkspaceSyncTarget> StubHappyPathSource(int workspaceCount = 1, int workItemsPerWorkspace = 5)
     {
         var targets = Enumerable.Range(0, workspaceCount)
             .Select(_ => new WorkspaceSyncTarget(
@@ -170,7 +172,43 @@ public class WorkSyncRunnerTests
         dispatcher
             .Setup(s => s.Send(It.IsAny<CompleteWorkspaceFullSyncCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success());
+
+        return targets;
     }
+
+    /// <summary>
+    /// Has the source read its connection's history in one stream, answering each position from
+    /// <paramref name="batches"/>, and records the positions asked for and the history commands applied.
+    /// </summary>
+    private (List<ConnectionHistoryPosition> Positions, List<SyncExternalWorkItemHistoryCommand> Applied) StubConnectionStream(
+        params (ConnectionHistoryPosition Position, Result<ConnectionHistoryBatch> Batch)[] batches)
+    {
+        var positions = new List<ConnectionHistoryPosition>();
+        _source.SetupGet(s => s.ReadsConnectionHistory).Returns(true);
+        _source.Setup(s => s.GetConnectionWorkItemHistory(It.IsAny<IReadOnlyList<WorkspaceSyncTarget>>(), It.IsAny<ConnectionHistoryPosition>(), It.IsAny<CancellationToken>()))
+            .Callback((IReadOnlyList<WorkspaceSyncTarget> _, ConnectionHistoryPosition position, CancellationToken _) => positions.Add(position))
+            .ReturnsAsync((IReadOnlyList<WorkspaceSyncTarget> _, ConnectionHistoryPosition position, CancellationToken _) =>
+                batches.First(b => b.Position == position).Batch);
+
+        var applied = new List<SyncExternalWorkItemHistoryCommand>();
+        _mocker.GetMock<IDispatcher>()
+            .Setup(s => s.Send(It.IsAny<SyncExternalWorkItemHistoryCommand>(), It.IsAny<CancellationToken>()))
+            .Callback((ICommand<int> command, CancellationToken _) => applied.Add((SyncExternalWorkItemHistoryCommand)command))
+            .ReturnsAsync((ICommand<int> command, CancellationToken _) => Result.Success(((SyncExternalWorkItemHistoryCommand)command).Revisions.Count));
+
+        return (positions, applied);
+    }
+
+    private static ConnectionWorkItemRevision StreamRevision(int workItemId, Guid? workspaceId) =>
+        new(Mock.Of<IExternalWorkItemRevision>(r => r.WorkItemId == workItemId && r.Revision == 1), workspaceId);
+
+    private static Result<ConnectionHistoryBatch> StreamBatch(string? nextWatermark, bool isLastBatch, params ConnectionWorkItemRevision[] revisions) =>
+        Result.Success(new ConnectionHistoryBatch(revisions, nextWatermark, isLastBatch));
+
+    private void StubHistoryReadToEnd(bool readToEnd) =>
+        _mocker.GetMock<IDispatcher>()
+            .Setup(s => s.Send(It.IsAny<GetWorkItemHistoryWatermarkQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(new WorkItemHistoryCursor("own", readToEnd)));
 
     private void StubNeedsFullSync() =>
         _mocker.GetMock<IDispatcher>()
@@ -1139,6 +1177,129 @@ public class WorkSyncRunnerTests
         var runs = _db.SyncRuns.ToList();
         runs.Should().HaveCount(1);
         runs.Single().Status.Should().Be(SyncRunStatus.Cancelled);
+    }
+
+    #endregion
+
+    #region Connection history stream
+
+    [Fact]
+    public async Task Run_WithoutAStreamCursor_ReadsEachWorkspacesOwnHistoryThenStartsTheStreamBeforeTheRun()
+    {
+        // Arrange
+        var connection = SeedActiveAzdoConnection();
+        SetupConnectionsQuery(connection);
+        StubHappyPathSource();
+        var start = new ConnectionHistoryPosition(null, _clock.Now - Duration.FromHours(1));
+        var (positions, _) = StubConnectionStream((start, StreamBatch("s1", isLastBatch: true)));
+
+        // Act
+        await _sut.Run(SyncType.Differential, SyncTriggerSource.Scheduled, TestContext.Current.CancellationToken);
+
+        // Assert
+        _source.Verify(s => s.GetWorkItemHistory(It.IsAny<WorkspaceSyncTarget>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.AtLeastOnce());
+        positions.Should().Equal(start);
+        var cursor = _db.ConnectionHistoryCursors.Single();
+        cursor.ConnectionId.Should().Be(connection.Id);
+        cursor.Watermark.Should().Be("s1");
+        _db.SyncRuns.Single().Status.Should().Be(SyncRunStatus.Succeeded);
+    }
+
+    [Fact]
+    public async Task Run_WithAStreamCursor_ReadsOnlyTheStream_FilingEachRevisionByWhereItWasMadeOrItsItem()
+    {
+        // Arrange
+        var connection = SeedActiveAzdoConnection();
+        SetupConnectionsQuery(connection);
+        var target = StubHappyPathSource().Single();
+        StubHistoryReadToEnd(true);
+        _db.AddConnectionHistoryCursor(ConnectionHistoryCursor.Create(connection.Id, "s1", _clock.Now));
+        var elsewhere = Guid.CreateVersion7();
+        _mocker.GetMock<IDispatcher>()
+            .Setup(s => s.Send(It.Is<GetWorkItemWorkspacesQuery>(q => q.SystemId == "system-1"), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success<IReadOnlyDictionary<int, Guid>>(new Dictionary<int, Guid> { [20] = elsewhere }));
+        var (positions, applied) = StubConnectionStream(
+            (new ConnectionHistoryPosition("s1", null), StreamBatch("s2", isLastBatch: false, StreamRevision(10, target.InternalWorkspaceId), StreamRevision(20, null))),
+            (new ConnectionHistoryPosition("s2", null), StreamBatch("s3", isLastBatch: true, StreamRevision(30, null))));
+
+        // Act
+        await _sut.Run(SyncType.Differential, SyncTriggerSource.Scheduled, TestContext.Current.CancellationToken);
+
+        // Assert
+        _source.Verify(s => s.GetWorkItemHistory(It.IsAny<WorkspaceSyncTarget>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never());
+        positions.Select(p => p.Watermark).Should().Equal("s1", "s2");
+        applied.Should().OnlyContain(c => c.ConnectionWide && c.Watermark == null && !c.IsLastBatch && c.ConnectionId == connection.Id);
+        applied.Select(c => (c.WorkspaceId, string.Join(",", c.Revisions.Select(r => r.WorkItemId)))).Should().BeEquivalentTo(new[]
+        {
+            (target.InternalWorkspaceId, "10"),
+            (elsewhere, "20"),
+        }, "item 30 is held nowhere, so its revision is dropped");
+        _db.ConnectionHistoryCursors.Single().Watermark.Should().Be("s3");
+        _db.SyncRuns.Single().DetailsJson.Should().Contain("\"workItemRevisionsProcessed\":1");
+    }
+
+    [Fact]
+    public async Task Run_WithAStreamCursor_AWorkspaceNeverReadToTheEndReadsItsOwnHistoryToo()
+    {
+        // Arrange
+        var connection = SeedActiveAzdoConnection();
+        SetupConnectionsQuery(connection);
+        StubHappyPathSource();
+        StubHistoryReadToEnd(false);
+        _db.AddConnectionHistoryCursor(ConnectionHistoryCursor.Create(connection.Id, "s1", _clock.Now));
+        StubConnectionStream((new ConnectionHistoryPosition("s1", null), StreamBatch("s1", isLastBatch: true)));
+
+        // Act
+        await _sut.Run(SyncType.Differential, SyncTriggerSource.Scheduled, TestContext.Current.CancellationToken);
+
+        // Assert
+        _source.Verify(s => s.GetWorkItemHistory(It.IsAny<WorkspaceSyncTarget>(), "own", It.IsAny<CancellationToken>()), Times.Once());
+    }
+
+    [Fact]
+    public async Task Run_Full_ReadsTheStreamFromTheStartAndRecordsEveryWorkspaceAsReadToTheEnd()
+    {
+        // Arrange
+        var connection = SeedActiveAzdoConnection();
+        SetupConnectionsQuery(connection);
+        var targets = StubHappyPathSource(workspaceCount: 2);
+        _db.AddConnectionHistoryCursor(ConnectionHistoryCursor.Create(connection.Id, "s9", _clock.Now));
+        var (positions, applied) = StubConnectionStream(
+            (ConnectionHistoryPosition.FromStart, StreamBatch("s1", isLastBatch: true, StreamRevision(10, targets[0].InternalWorkspaceId))));
+
+        // Act
+        await _sut.Run(SyncType.Full, SyncTriggerSource.Manual, TestContext.Current.CancellationToken);
+
+        // Assert
+        _source.Verify(s => s.GetWorkItemHistory(It.IsAny<WorkspaceSyncTarget>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never());
+        positions.Should().Equal(ConnectionHistoryPosition.FromStart);
+        applied.Where(c => c.IsLastBatch).Select(c => c.WorkspaceId).Should().BeEquivalentTo(targets.Select(t => t.InternalWorkspaceId));
+        applied.Where(c => c.IsLastBatch).Should().OnlyContain(c => c.ConnectionWide && c.Revisions.Count == 0);
+        _db.ConnectionHistoryCursors.Single().Watermark.Should().Be("s1");
+    }
+
+    [Fact]
+    public async Task Run_WhenTheStreamFails_KeepsTheCursorAtTheLastBatchAppliedAndRecordsTheError()
+    {
+        // Arrange
+        var connection = SeedActiveAzdoConnection();
+        SetupConnectionsQuery(connection);
+        StubHappyPathSource();
+        StubHistoryReadToEnd(true);
+        _db.AddConnectionHistoryCursor(ConnectionHistoryCursor.Create(connection.Id, "s1", _clock.Now));
+        StubConnectionStream(
+            (new ConnectionHistoryPosition("s1", null), StreamBatch("s2", isLastBatch: false)),
+            (new ConnectionHistoryPosition("s2", null), Result.Failure<ConnectionHistoryBatch>("throttled")));
+
+        // Act
+        await _sut.Run(SyncType.Differential, SyncTriggerSource.Scheduled, TestContext.Current.CancellationToken);
+
+        // Assert
+        var run = _db.SyncRuns.Single();
+        run.Status.Should().Be(SyncRunStatus.Succeeded);
+        run.ErrorsCount.Should().Be(1);
+        run.DetailsJson.Should().Contain("Work item history: throttled");
+        _db.ConnectionHistoryCursors.Single().Watermark.Should().Be("s2");
     }
 
     #endregion

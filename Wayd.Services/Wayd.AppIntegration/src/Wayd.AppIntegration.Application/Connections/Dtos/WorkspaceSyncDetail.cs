@@ -1,4 +1,4 @@
-using Wayd.Integrations.Abstractions;
+﻿using Wayd.Integrations.Abstractions;
 
 namespace Wayd.AppIntegration.Application.Connections.Dtos;
 
@@ -28,14 +28,23 @@ public sealed record WorkspaceSyncDetail(
     /// Adds what filling the workspace's missing revisions did, which runs after every workspace's
     /// own sync. A fill error makes the workspace degraded, not failed: its items are synced.
     /// </summary>
-    public WorkspaceSyncDetail WithRevisionFill(int revisionsProcessed, int periodsWritten, string? error)
+    public WorkspaceSyncDetail WithRevisionFill(int revisionsProcessed, int periodsWritten, string? error) =>
+        WithHistory(revisionsProcessed, periodsWritten, error is null ? null : $"Filling missing work item revisions: {error}");
+
+    /// <summary>
+    /// Adds what the connection's history stream did for the workspace, which runs after every
+    /// workspace's own sync. A stream error makes the workspace degraded, not failed: its items are synced.
+    /// </summary>
+    public WorkspaceSyncDetail WithConnectionHistory(int revisionsProcessed, int periodsWritten, string? error) =>
+        WithHistory(revisionsProcessed, periodsWritten, error is null ? null : $"Work item history: {error}");
+
+    private WorkspaceSyncDetail WithHistory(int revisionsProcessed, int periodsWritten, string? message)
     {
-        var message = error is null ? null : $"Filling missing work item revisions: {error}";
         return this with
         {
             WorkItemRevisionsProcessed = WorkItemRevisionsProcessed + revisionsProcessed,
             WorkItemHistoryPeriodsWritten = WorkItemHistoryPeriodsWritten + periodsWritten,
-            HadPartialFailure = HadPartialFailure || error is not null,
+            HadPartialFailure = HadPartialFailure || message is not null,
             Error = message is null ? Error : Error is null ? message : $"{Error}; {message}",
         };
     }

@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Wayd.AppIntegration.Domain.Models.AzureOpenAI;
 using Wayd.AppIntegration.Domain.Models.Entra;
@@ -153,6 +153,26 @@ public class TeamsConnectionConfig : IEntityTypeConfiguration<TeamsConnection>
         builder.Property(c => c.Configuration)
             .HasEncryptedJsonConversion()
             .HasColumnName("Configuration");
+    }
+}
+
+public class ConnectionHistoryCursorConfig : IEntityTypeConfiguration<ConnectionHistoryCursor>
+{
+    public void Configure(EntityTypeBuilder<ConnectionHistoryCursor> builder)
+    {
+        builder.ToTable("ConnectionHistoryCursors", SchemaNames.AppIntegration);
+
+        builder.HasKey(c => c.ConnectionId);
+        builder.Property(c => c.ConnectionId).ValueGeneratedNever();
+
+        builder.Property(c => c.Watermark).IsRequired().HasMaxLength(1024);
+        builder.Property(c => c.UpdatedOn).IsRequired();
+
+        // A cursor is meaningless without its connection's stream.
+        builder.HasOne<Connection>()
+            .WithOne()
+            .HasForeignKey<ConnectionHistoryCursor>(c => c.ConnectionId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
 

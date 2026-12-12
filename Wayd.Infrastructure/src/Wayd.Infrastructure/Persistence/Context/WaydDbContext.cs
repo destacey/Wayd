@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Wayd.AppIntegration.Domain.Models.AzureOpenAI;
@@ -91,6 +91,7 @@ public class WaydDbContext : BaseDbContext, IAppIntegrationDbContext, IDemandMan
     public DbSet<WorkdayConnection> WorkdayConnections => Set<WorkdayConnection>();
     public DbSet<TeamsConnection> TeamsConnections => Set<TeamsConnection>();
     public DbSet<SyncRun> SyncRuns => Set<SyncRun>();
+    public DbSet<ConnectionHistoryCursor> ConnectionHistoryCursors => Set<ConnectionHistoryCursor>();
     public DbSet<ExternalSystem> ExternalSystems => Set<ExternalSystem>();
 
     #endregion IAppIntegration

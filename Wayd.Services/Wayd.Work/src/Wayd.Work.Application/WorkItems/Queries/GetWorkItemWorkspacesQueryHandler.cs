@@ -1,0 +1,33 @@
+using Wayd.Common.Application.Requests.WorkManagement.Queries;
+using Wayd.Work.Application.Persistence;
+
+namespace Wayd.Work.Application.WorkItems.Queries;
+
+/// <summary>
+/// Finds which workspace holds each work item of an external system, so a revision read outside its
+/// item's workspace can be filed with the item.
+/// </summary>
+public sealed class GetWorkItemWorkspacesQueryHandler(IWorkDbContext workDbContext) : IQueryHandler<GetWorkItemWorkspacesQuery, Result<IReadOnlyDictionary<int, Guid>>>
+{
+    // Keeps IN lists inside SQL Server's parameter limit.
+    private const int LookupBatchSize = 1000;
+
+    private readonly IWorkDbContext _workDbContext = workDbContext;
+
+    public async Task<Result<IReadOnlyDictionary<int, Guid>>> Handle(GetWorkItemWorkspacesQuery request, CancellationToken cancellationToken)
+    {
+        var workspaces = new Dictionary<int, Guid>();
+        foreach (var batch in request.ExternalWorkItemIds.Distinct().Chunk(LookupBatchSize))
+        {
+            var rows = await _workDbContext.WorkItems
+                .Where(w => w.Workspace.OwnershipInfo.SystemId == request.SystemId && w.ExternalId != null && batch.Contains(w.ExternalId.Value))
+                .Select(w => new { ExternalId = w.ExternalId!.Value, w.WorkspaceId })
+                .ToListAsync(cancellationToken);
+
+            foreach (var row in rows)
+                workspaces[row.ExternalId] = row.WorkspaceId;
+        }
+
+        return workspaces;
+    }
+}

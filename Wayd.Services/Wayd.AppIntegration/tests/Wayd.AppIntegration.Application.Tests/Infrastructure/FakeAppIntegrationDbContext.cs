@@ -29,6 +29,7 @@ public class FakeAppIntegrationDbContext : IAppIntegrationDbContext, IDisposable
     private readonly List<WorkdayConnection> _workdayConnections = [];
     private readonly List<TeamsConnection> _teamsConnections = [];
     private readonly List<SyncRun> _syncRuns = [];
+    private readonly List<ConnectionHistoryCursor> _connectionHistoryCursors = [];
     private readonly List<ExternalSystem> _externalSystems = [];
 
     // Common domain entities
@@ -48,6 +49,7 @@ public class FakeAppIntegrationDbContext : IAppIntegrationDbContext, IDisposable
     public DbSet<WorkdayConnection> WorkdayConnections => _workdayConnections.AsDbSet();
     public DbSet<TeamsConnection> TeamsConnections => _teamsConnections.AsDbSet();
     public DbSet<SyncRun> SyncRuns => _syncRuns.AsDbSet();
+    public DbSet<ConnectionHistoryCursor> ConnectionHistoryCursors => _connectionHistoryCursors.AsDbSet();
     public DbSet<ExternalSystem> ExternalSystems => _externalSystems.AsDbSet();
     public DbSet<Employee> Employees => _employees.AsDbSet();
     public DbSet<ExternalEmployeeBlacklistItem> ExternalEmployeeBlacklistItems => _externalEmployeeBlacklistItems.AsDbSet();
@@ -136,6 +138,9 @@ public class FakeAppIntegrationDbContext : IAppIntegrationDbContext, IDisposable
     public void AddSyncRun(SyncRun syncRun) => _syncRuns.Add(syncRun);
     public void AddSyncRuns(IEnumerable<SyncRun> syncRuns) => _syncRuns.AddRange(syncRuns);
 
+    // ConnectionHistoryCursor
+    public void AddConnectionHistoryCursor(ConnectionHistoryCursor cursor) => _connectionHistoryCursors.Add(cursor);
+
     // ExternalSystem helpers
     public void AddExternalSystem(ExternalSystem system) => _externalSystems.Add(system);
 
@@ -158,6 +163,7 @@ public class FakeAppIntegrationDbContext : IAppIntegrationDbContext, IDisposable
         _workdayConnections.Clear();
         _teamsConnections.Clear();
         _syncRuns.Clear();
+        _connectionHistoryCursors.Clear();
         _externalSystems.Clear();
         _employees.Clear();
         _externalEmployeeBlacklistItems.Clear();

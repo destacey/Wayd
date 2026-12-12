@@ -175,6 +175,11 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
                     b.Property<Guid>("ConnectionId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.PrimitiveCollection<string>("CoveredWorkspaceIds")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("CoveredWorkspaceIds");
+
                     b.Property<DateTime>("UpdatedOn")
                         .HasColumnType("datetime2");
 

@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Wayd.AppIntegration.Domain.Models;
 using Wayd.Common.Domain.Events;
@@ -8,8 +8,8 @@ using Wayd.Infrastructure.IntegrationTests.Infrastructure;
 namespace Wayd.Infrastructure.IntegrationTests.Sut.Persistence;
 
 /// <summary>
-/// Proves a connection's history cursor round-trips through SQL Server, keyed by its connection, and that a
-/// token as long as the column allows is kept whole.
+/// Proves a connection's history cursor round-trips through SQL Server, keyed by its connection, that a
+/// token as long as the column allows is kept whole, and that the workspaces it covers are kept.
 /// </summary>
 [Collection(nameof(SqlServerTestCollection))]
 public sealed class ConnectionHistoryCursorTests(SqlServerDbContextFixture fixture)
@@ -48,13 +48,24 @@ public sealed class ConnectionHistoryCursorTests(SqlServerDbContextFixture fixtu
         }
 
         var longToken = new string('t', 1024);
+        var (kept, dropped, added) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
 
         // Act
         await using (var context = _fixture.CreateContext())
         {
             var cursor = await context.ConnectionHistoryCursors.SingleAsync(c => c.ConnectionId == connection.Id, ct);
             cursor.Watermark.Should().Be("token-1");
+            cursor.Cover([kept, dropped]);
+            await context.SaveChangesAsync(ct);
+        }
+
+        await using (var context = _fixture.CreateContext())
+        {
+            var cursor = await context.ConnectionHistoryCursors.SingleAsync(c => c.ConnectionId == connection.Id, ct);
+            cursor.CoveredWorkspaceIds.Should().Equal(kept, dropped);
             cursor.Advance(longToken, Now.Plus(Duration.FromMinutes(5)));
+            cursor.Uncover([dropped]);
+            cursor.Cover([added]);
             await context.SaveChangesAsync(ct);
         }
 
@@ -63,5 +74,6 @@ public sealed class ConnectionHistoryCursorTests(SqlServerDbContextFixture fixtu
         var saved = await verify.ConnectionHistoryCursors.AsNoTracking().SingleAsync(c => c.ConnectionId == connection.Id, ct);
         saved.Watermark.Should().Be(longToken);
         saved.UpdatedOn.Should().Be(Now.Plus(Duration.FromMinutes(5)));
+        saved.CoveredWorkspaceIds.Should().Equal(kept, added);
     }
 }

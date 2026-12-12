@@ -1,3 +1,4 @@
+﻿using Microsoft.EntityFrameworkCore;
 using Wayd.Common.Application.Requests.WorkManagement.Queries;
 using Wayd.Work.Application.WorkItems.Queries;
 using Wayd.Work.IntegrationTests.Infrastructure;
@@ -41,5 +42,33 @@ public sealed class GetWorkItemWorkspacesQueryHandlerTests(SqlServerDbContextFix
             [101] = workspaceId,
             [102] = siblingId,
         }, "103 belongs to another system and 104 is held nowhere");
+    }
+
+    [Fact]
+    public async Task Handle_LeavesOutItemsOfAReleasedWorkspace()
+    {
+        // Arrange - a released workspace keeps its system id and its items' ids, but no sync writes to it
+        var ct = TestContext.Current.CancellationToken;
+        await _fixture.ResetWorkData(ct);
+        var workspaceId = await WorkItemHistorySeeder.SeedWorkspace(_fixture, SystemId, "HOLD", ct);
+        var releasedId = await WorkItemHistorySeeder.SeedSiblingWorkspace(_fixture, workspaceId, "GONE", ct);
+        await WorkItemHistorySeeder.SeedWorkItem(_fixture, workspaceId, 101, ct);
+        await WorkItemHistorySeeder.SeedWorkItem(_fixture, releasedId, 102, ct);
+        await using (var context = _fixture.CreateContext())
+        {
+            // As the seeder writes workspaces: its rows carry no external reference for the domain to release.
+            await context.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE [Work].[Workspaces] SET [Ownership] = 'Owned' WHERE [Id] = {releasedId};", ct);
+        }
+
+        await using var accessor = new WaydDbContextAccessor(_fixture);
+        var handler = new GetWorkItemWorkspacesQueryHandler(accessor.Context);
+
+        // Act
+        var result = await handler.Handle(new GetWorkItemWorkspacesQuery(SystemId, [101, 102]), ct);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().BeEquivalentTo(new Dictionary<int, Guid> { [101] = workspaceId });
     }
 }

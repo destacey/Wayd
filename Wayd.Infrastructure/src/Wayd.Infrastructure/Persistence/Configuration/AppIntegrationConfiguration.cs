@@ -168,6 +168,11 @@ public class ConnectionHistoryCursorConfig : IEntityTypeConfiguration<Connection
         builder.Property(c => c.Watermark).IsRequired().HasMaxLength(1024);
         builder.Property(c => c.UpdatedOn).IsRequired();
 
+        // A small set, only ever read with its cursor, so a JSON array of ids rather than a join table.
+        builder.PrimitiveCollection(c => c.CoveredWorkspaceIds)
+            .HasColumnName("CoveredWorkspaceIds")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+
         // A cursor is meaningless without its connection's stream.
         builder.HasOne<Connection>()
             .WithOne()

@@ -1,5 +1,5 @@
 {
-  "openapi": "3.1.1",
+  "openapi": "3.1.2",
   "info": {
     "title": "Wayd API",
     "license": {
@@ -6633,8 +6633,8 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found",
+          "400": {
+            "description": "Bad Request",
             "content": {
               "application/json": {
                 "schema": {
@@ -6643,8 +6643,8 @@
               }
             }
           },
-          "400": {
-            "description": "Bad Request",
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/json": {
                 "schema": {
@@ -6708,8 +6708,8 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found",
+          "400": {
+            "description": "Bad Request",
             "content": {
               "application/json": {
                 "schema": {
@@ -6718,8 +6718,8 @@
               }
             }
           },
-          "400": {
-            "description": "Bad Request",
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/json": {
                 "schema": {
@@ -6861,8 +6861,8 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found",
+          "400": {
+            "description": "Bad Request",
             "content": {
               "application/json": {
                 "schema": {
@@ -6871,8 +6871,8 @@
               }
             }
           },
-          "400": {
-            "description": "Bad Request",
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/json": {
                 "schema": {
@@ -6968,8 +6968,8 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found",
+          "400": {
+            "description": "Bad Request",
             "content": {
               "application/json": {
                 "schema": {
@@ -6978,8 +6978,8 @@
               }
             }
           },
-          "400": {
-            "description": "Bad Request",
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/json": {
                 "schema": {
@@ -7083,8 +7083,8 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found",
+          "400": {
+            "description": "Bad Request",
             "content": {
               "application/json": {
                 "schema": {
@@ -7093,8 +7093,8 @@
               }
             }
           },
-          "400": {
-            "description": "Bad Request",
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/json": {
                 "schema": {
@@ -7148,8 +7148,8 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found",
+          "400": {
+            "description": "Bad Request",
             "content": {
               "application/json": {
                 "schema": {
@@ -7158,8 +7158,8 @@
               }
             }
           },
-          "400": {
-            "description": "Bad Request",
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/json": {
                 "schema": {
@@ -7259,8 +7259,8 @@
           "204": {
             "description": "No Content"
           },
-          "404": {
-            "description": "Not Found",
+          "400": {
+            "description": "Bad Request",
             "content": {
               "application/json": {
                 "schema": {
@@ -7269,8 +7269,8 @@
               }
             }
           },
-          "400": {
-            "description": "Bad Request",
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/json": {
                 "schema": {
@@ -7385,8 +7385,8 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found",
+          "400": {
+            "description": "Bad Request",
             "content": {
               "application/json": {
                 "schema": {
@@ -7395,8 +7395,8 @@
               }
             }
           },
-          "400": {
-            "description": "Bad Request",
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/json": {
                 "schema": {
@@ -7491,8 +7491,8 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found",
+          "400": {
+            "description": "Bad Request",
             "content": {
               "application/json": {
                 "schema": {
@@ -7501,8 +7501,8 @@
               }
             }
           },
-          "400": {
-            "description": "Bad Request",
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/json": {
                 "schema": {
@@ -8925,22 +8925,22 @@
           "204": {
             "description": "No Content"
           },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DeleteOidcProviderResult"
-                }
-              }
-            }
-          },
           "400": {
             "description": "Bad Request",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteOidcProviderResult"
                 }
               }
             }
@@ -10442,22 +10442,22 @@
               }
             }
           },
-          "422": {
-            "description": "Unprocessable Entity",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          },
           "403": {
             "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -10631,12 +10631,12 @@
               }
             }
           },
-          "422": {
-            "description": "Unprocessable Entity",
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -10651,12 +10651,12 @@
               }
             }
           },
-          "403": {
-            "description": "Forbidden",
+          "422": {
+            "description": "Unprocessable Entity",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -10849,22 +10849,22 @@
               }
             }
           },
-          "422": {
-            "description": "Unprocessable Entity",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          },
           "403": {
             "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -10908,22 +10908,22 @@
               }
             }
           },
-          "422": {
-            "description": "Unprocessable Entity",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          },
           "403": {
             "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -10977,8 +10977,8 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found",
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
@@ -10987,8 +10987,8 @@
               }
             }
           },
-          "403": {
-            "description": "Forbidden",
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/json": {
                 "schema": {
@@ -11036,8 +11036,8 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found",
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
@@ -11046,8 +11046,8 @@
               }
             }
           },
-          "403": {
-            "description": "Forbidden",
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/json": {
                 "schema": {
@@ -11095,8 +11095,8 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found",
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
@@ -11105,8 +11105,8 @@
               }
             }
           },
-          "403": {
-            "description": "Forbidden",
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/json": {
                 "schema": {
@@ -11154,8 +11154,8 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found",
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
@@ -11164,8 +11164,8 @@
               }
             }
           },
-          "403": {
-            "description": "Forbidden",
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/json": {
                 "schema": {
@@ -11213,8 +11213,8 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found",
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
@@ -11223,8 +11223,8 @@
               }
             }
           },
-          "403": {
-            "description": "Forbidden",
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/json": {
                 "schema": {
@@ -11282,8 +11282,8 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found",
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
@@ -11292,8 +11292,8 @@
               }
             }
           },
-          "403": {
-            "description": "Forbidden",
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/json": {
                 "schema": {
@@ -11351,12 +11351,12 @@
               }
             }
           },
-          "422": {
-            "description": "Unprocessable Entity",
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -11371,12 +11371,12 @@
               }
             }
           },
-          "403": {
-            "description": "Forbidden",
+          "422": {
+            "description": "Unprocessable Entity",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -11430,12 +11430,12 @@
               }
             }
           },
-          "422": {
-            "description": "Unprocessable Entity",
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -11450,12 +11450,12 @@
               }
             }
           },
-          "403": {
-            "description": "Forbidden",
+          "422": {
+            "description": "Unprocessable Entity",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -11497,8 +11497,8 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found",
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
@@ -11507,8 +11507,8 @@
               }
             }
           },
-          "403": {
-            "description": "Forbidden",
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/json": {
                 "schema": {
@@ -30310,8 +30310,8 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found",
+          "400": {
+            "description": "Bad Request",
             "content": {
               "application/json": {
                 "schema": {
@@ -30320,8 +30320,8 @@
               }
             }
           },
-          "400": {
-            "description": "Bad Request",
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/json": {
                 "schema": {
@@ -30366,8 +30366,8 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found",
+          "400": {
+            "description": "Bad Request",
             "content": {
               "application/json": {
                 "schema": {
@@ -30376,8 +30376,8 @@
               }
             }
           },
-          "400": {
-            "description": "Bad Request",
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/json": {
                 "schema": {
@@ -32587,8 +32587,8 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found",
+          "400": {
+            "description": "Bad Request",
             "content": {
               "application/json": {
                 "schema": {
@@ -32597,8 +32597,8 @@
               }
             }
           },
-          "400": {
-            "description": "Bad Request",
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/json": {
                 "schema": {
@@ -103615,94 +103615,19 @@
       "name": "Attachments"
     },
     {
-      "name": "Discussions"
-    },
-    {
-      "name": "DiscussionSettings"
-    },
-    {
-      "name": "FeatureFlags"
-    },
-    {
-      "name": "KpiCategories"
-    },
-    {
-      "name": "KpiImports"
-    },
-    {
-      "name": "Kpis"
-    },
-    {
-      "name": "Me"
-    },
-    {
-      "name": "MyFollows"
-    },
-    {
-      "name": "MyNotificationMutes"
-    },
-    {
-      "name": "MyNotifications"
-    },
-    {
-      "name": "Search"
-    },
-    {
-      "name": "TimeZones"
-    },
-    {
-      "name": "Sprints"
-    },
-    {
-      "name": "WorkProcesses"
-    },
-    {
-      "name": "Workspaces"
-    },
-    {
-      "name": "WorkStatusCategories"
-    },
-    {
-      "name": "WorkTypeLevels"
-    },
-    {
-      "name": "WorkTypes"
-    },
-    {
-      "name": "WorkTypeTiers"
-    },
-    {
       "name": "Auth"
     },
     {
-      "name": "OAuthAuthorizationRequests"
+      "name": "AzureDevOpsConnections"
     },
     {
-      "name": "OidcProviders"
+      "name": "AzureOpenAIConnections"
     },
     {
-      "name": "Permissions"
+      "name": "BackgroundJobs"
     },
     {
-      "name": "PersonalAccessTokens"
-    },
-    {
-      "name": "Profile"
-    },
-    {
-      "name": "Roles"
-    },
-    {
-      "name": "Users"
-    },
-    {
-      "name": "StrategicThemes"
-    },
-    {
-      "name": "Strategies"
-    },
-    {
-      "name": "Visions"
+      "name": "Connections"
     },
     {
       "name": "DeliveryMetrics"
@@ -103717,13 +103642,103 @@
       "name": "Deployments"
     },
     {
-      "name": "Incidents"
+      "name": "DiscussionSettings"
+    },
+    {
+      "name": "Discussions"
+    },
+    {
+      "name": "Employees"
+    },
+    {
+      "name": "EstimationScales"
+    },
+    {
+      "name": "ExpenditureCategories"
+    },
+    {
+      "name": "FeatureFlags"
+    },
+    {
+      "name": "HealthChecks"
+    },
+    {
+      "name": "HolidayCalendars"
+    },
+    {
+      "name": "Imports"
     },
     {
       "name": "IncidentSeveritySets"
     },
     {
-      "name": "Products"
+      "name": "Incidents"
+    },
+    {
+      "name": "IntakeChannels"
+    },
+    {
+      "name": "IntakeDesks"
+    },
+    {
+      "name": "IntakeEmployeeOptions"
+    },
+    {
+      "name": "IntakeRequestTagCategories"
+    },
+    {
+      "name": "IntakeRequestTags"
+    },
+    {
+      "name": "IntakeRequests"
+    },
+    {
+      "name": "KpiCategories"
+    },
+    {
+      "name": "KpiImports"
+    },
+    {
+      "name": "Kpis"
+    },
+    {
+      "name": "Links"
+    },
+    {
+      "name": "Me"
+    },
+    {
+      "name": "Messaging"
+    },
+    {
+      "name": "MyFollows"
+    },
+    {
+      "name": "MyNotificationMutes"
+    },
+    {
+      "name": "MyNotifications"
+    },
+    {
+      "name": "OAuthAuthorizationRequests"
+    },
+    {
+      "name": "OidcProviders"
+    },
+    {
+      "name": "Permissions"
+    },
+    {
+      "name": "PersonalAccessTokens"
+    },
+    {
+      "name": "PlanningIntervals"
+    },
+    {
+      "name": "PokerSessions"
+    },
+    {
+      "name": "Portfolios"
     },
     {
       "name": "ProductTagCategories"
@@ -103735,19 +103750,10 @@
       "name": "ProductTypes"
     },
     {
-      "name": "ReleasePackages"
+      "name": "Products"
     },
     {
-      "name": "Releases"
-    },
-    {
-      "name": "Versions"
-    },
-    {
-      "name": "ExpenditureCategories"
-    },
-    {
-      "name": "Portfolios"
+      "name": "Profile"
     },
     {
       "name": "Programs"
@@ -103762,25 +103768,22 @@
       "name": "ProjectLifecycles"
     },
     {
-      "name": "Projects"
-    },
-    {
       "name": "ProjectScores"
     },
     {
       "name": "ProjectTasks"
     },
     {
-      "name": "StrategicInitiatives"
+      "name": "Projects"
     },
     {
-      "name": "EstimationScales"
+      "name": "RecordTypes"
     },
     {
-      "name": "PlanningIntervals"
+      "name": "ReleasePackages"
     },
     {
-      "name": "PokerSessions"
+      "name": "Releases"
     },
     {
       "name": "Risks"
@@ -103789,16 +103792,40 @@
       "name": "Roadmaps"
     },
     {
+      "name": "Roles"
+    },
+    {
+      "name": "ScoringModels"
+    },
+    {
+      "name": "Search"
+    },
+    {
+      "name": "Sprints"
+    },
+    {
+      "name": "StatusWorkflows"
+    },
+    {
       "name": "StoryMaps"
     },
     {
-      "name": "Employees"
+      "name": "StrategicInitiatives"
     },
     {
-      "name": "HolidayCalendars"
+      "name": "StrategicThemes"
+    },
+    {
+      "name": "Strategies"
+    },
+    {
+      "name": "SystemSettings"
     },
     {
       "name": "TeamMemberRoles"
+    },
+    {
+      "name": "TeamTypes"
     },
     {
       "name": "Teams"
@@ -103807,67 +103834,40 @@
       "name": "TeamsOfTeams"
     },
     {
-      "name": "TeamTypes"
+      "name": "TimeZones"
     },
     {
-      "name": "Links"
+      "name": "Users"
     },
     {
-      "name": "Imports"
+      "name": "Versions"
     },
     {
-      "name": "HealthChecks"
+      "name": "Visions"
     },
     {
-      "name": "IntakeChannels"
+      "name": "WorkProcesses"
     },
     {
-      "name": "IntakeDesks"
+      "name": "WorkStatusCategories"
     },
     {
-      "name": "IntakeEmployeeOptions"
+      "name": "WorkTypeLevels"
     },
     {
-      "name": "IntakeRequests"
+      "name": "WorkTypeTiers"
     },
     {
-      "name": "IntakeRequestTagCategories"
-    },
-    {
-      "name": "IntakeRequestTags"
-    },
-    {
-      "name": "AzureDevOpsConnections"
-    },
-    {
-      "name": "AzureOpenAIConnections"
-    },
-    {
-      "name": "Connections"
-    },
-    {
-      "name": "BackgroundJobs"
-    },
-    {
-      "name": "Messaging"
-    },
-    {
-      "name": "RecordTypes"
-    },
-    {
-      "name": "ScoringModels"
-    },
-    {
-      "name": "StatusWorkflows"
-    },
-    {
-      "name": "SystemSettings"
+      "name": "WorkTypes"
     },
     {
       "name": "WorkflowAssignments"
     },
     {
       "name": "WorkflowSchemes"
+    },
+    {
+      "name": "Workspaces"
     }
   ]
 }

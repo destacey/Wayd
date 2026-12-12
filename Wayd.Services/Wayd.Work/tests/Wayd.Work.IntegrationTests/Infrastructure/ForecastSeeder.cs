@@ -116,7 +116,7 @@ public sealed class ForecastSeeder(SqlServerDbContextFixture fixture)
         var completedAt = completed?.ToDateTimeUtc();
 
         await using var context = _fixture.CreateContext();
-        await context.Database.ExecuteSqlInterpolatedAsync(
+        await context.Database.ExecuteSqlAsync(
             $"UPDATE [Work].[Iterations] SET [Started] = {startedAt}, [Completed] = {completedAt} WHERE [Id] = {sprintId};",
             cancellationToken);
     }
@@ -164,7 +164,7 @@ public sealed class ForecastSeeder(SqlServerDbContextFixture fixture)
         var activatedAt = activated?.ToDateTimeUtc();
 
         await using var context = _fixture.CreateContext();
-        await context.Database.ExecuteSqlInterpolatedAsync(
+        await context.Database.ExecuteSqlAsync(
             $"""
             DECLARE @TypeId int = (SELECT TOP 1 [Id] FROM [Work].[WorkTypes] WHERE [Name] = {typeName});
             DECLARE @StatusId uniqueidentifier = '00000000-0000-0000-0000-000000000000';
@@ -191,7 +191,7 @@ public sealed class ForecastSeeder(SqlServerDbContextFixture fixture)
         var writtenAt = at.ToDateTimeUtc();
 
         await using var context = _fixture.CreateContext();
-        await context.Database.ExecuteSqlInterpolatedAsync(
+        await context.Database.ExecuteSqlAsync(
             $"UPDATE [Work].[WorkItems] SET [SystemLastModified] = {writtenAt} WHERE [Id] = {workItemId};",
             cancellationToken);
     }
@@ -205,7 +205,7 @@ public sealed class ForecastSeeder(SqlServerDbContextFixture fixture)
         var category = statusCategory.ToString();
 
         await using var context = _fixture.CreateContext();
-        await context.Database.ExecuteSqlInterpolatedAsync(
+        await context.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO [Work].[WorkItemStateHistory]
                 ([WorkItemId], [WorkspaceId], [Revision], [ValidFrom], [ValidTo],
@@ -225,7 +225,7 @@ public sealed class ForecastSeeder(SqlServerDbContextFixture fixture)
     {
         var workspaceExternalId = externalId.ToString();
         await using var context = _fixture.CreateContext();
-        await context.Database.ExecuteSqlInterpolatedAsync(
+        await context.Database.ExecuteSqlAsync(
             $"UPDATE [Work].[Workspaces] SET [Connector] = 'AzureDevOps', [SystemId] = {systemId}, [ExternalId] = {workspaceExternalId} WHERE [Id] = {_workspaceId};", cancellationToken);
     }
 
@@ -233,7 +233,7 @@ public sealed class ForecastSeeder(SqlServerDbContextFixture fixture)
     public async Task MarkHistoryReadToEnd(CancellationToken cancellationToken)
     {
         await using var context = _fixture.CreateContext();
-        await context.Database.ExecuteSqlInterpolatedAsync(
+        await context.Database.ExecuteSqlAsync(
             $"UPDATE [Work].[Workspaces] SET [WorkItemHistoryBackfilledOn] = SYSUTCDATETIME() WHERE [Id] = {_workspaceId};", cancellationToken);
     }
 

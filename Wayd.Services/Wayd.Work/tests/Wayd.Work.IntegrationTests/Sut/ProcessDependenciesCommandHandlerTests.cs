@@ -112,7 +112,7 @@ public sealed class ProcessDependenciesCommandHandlerTests(SqlServerDbContextFix
     {
         await using var context = _fixture.CreateContext();
         var category = statusCategory.ToString();
-        await context.Database.ExecuteSqlInterpolatedAsync(
+        await context.Database.ExecuteSqlAsync(
             $"UPDATE [Work].[WorkItems] SET [StatusCategory] = {category} WHERE [Id] = {workItemId}",
             Ct);
     }

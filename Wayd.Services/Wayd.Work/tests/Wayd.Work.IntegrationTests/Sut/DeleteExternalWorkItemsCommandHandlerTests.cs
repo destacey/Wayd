@@ -118,7 +118,7 @@ public sealed class DeleteExternalWorkItemsCommandHandlerTests(SqlServerDbContex
     private async Task SeedDependency(Guid sourceId, Guid targetId, CancellationToken ct)
     {
         await using var context = _fixture.CreateContext();
-        await context.Database.ExecuteSqlInterpolatedAsync(
+        await context.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO [Work].[WorkItemLinks]
                 ([Id], [LinkType], [SourceId], [TargetId], [CreatedOn], [SystemCreated], [SystemLastModified])

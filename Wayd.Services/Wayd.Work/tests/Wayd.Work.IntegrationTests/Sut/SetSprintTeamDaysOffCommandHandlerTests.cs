@@ -82,7 +82,7 @@ public sealed class SetSprintTeamDaysOffCommandHandlerTests(SqlServerDbContextFi
         var sprintId = await SeedSprint(cancellationToken);
         await using (var accessor = new WaydDbContextAccessor(_fixture))
         {
-            await accessor.Context.Database.ExecuteSqlInterpolatedAsync(
+            await accessor.Context.Database.ExecuteSqlAsync(
                 $"UPDATE [Work].[Iterations] SET [TeamDaysOff] = '2026-09-18,2026-09-22' WHERE [Id] = {sprintId}",
                 cancellationToken);
         }

@@ -3,7 +3,7 @@
 # The base image listens on 8080. 5150 is unprivileged, so this user can bind it, and deployments that
 # already target 5150 do not have to move. ASPNETCORE_URLS is left unset: a host that sets it wins,
 # which is how the reference deployment listens on 8080.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra AS base
+FROM mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled-extra AS base
 WORKDIR /app
 ENV ASPNETCORE_HTTP_PORTS=5150
 EXPOSE 5150
@@ -19,14 +19,14 @@ ENTRYPOINT ["dotnet", "Wayd.Web.Api.dll"]
 # the COPY --from below is keyed on the content it copies, so the restore layer after it is reused until a
 # project file, package version or NuGet setting changes. A new kind of restore input belongs in this list and
 # in the build-source-images job's file list in .github/workflows/docker.yml.
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS restore-inputs
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS restore-inputs
 WORKDIR /src
 COPY . .
 RUN find . -type f ! \( -name '*.csproj' -o -name 'Directory.Build.props' -o -name 'Directory.Build.targets' \
         -o -name 'Directory.Packages.props' -o -name 'global.json' -o -iname 'nuget.config' \) -delete \
     && find . -type d -empty -delete
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 COPY --from=restore-inputs /src .
 RUN dotnet restore "Wayd.Web/src/Wayd.Web.Api/Wayd.Web.Api.csproj"

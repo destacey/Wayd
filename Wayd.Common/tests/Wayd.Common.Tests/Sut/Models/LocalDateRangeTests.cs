@@ -79,10 +79,7 @@ public class LocalDateRangeTests
 
         // ACT & ASSERT
         // The nullable cast throws before the constructor's guard runs.
-        var excpetion = Assert.Throws<InvalidOperationException>(() => new LocalDateRange((LocalDate)start!, end));
-
-        // ASSERT
-        excpetion.Message.Should().Be("Nullable object must have a value.");
+        Assert.Throws<InvalidOperationException>(() => new LocalDateRange((LocalDate)start!, end));
     }
 
     [Fact]
@@ -94,10 +91,7 @@ public class LocalDateRangeTests
 
         // ACT & ASSERT
         // The nullable cast throws before the constructor's guard runs.
-        var excpetion = Assert.Throws<InvalidOperationException>(() => new LocalDateRange(start, (LocalDate)end!));
-
-        // ASSERT
-        excpetion.Message.Should().Be("Nullable object must have a value.");
+        Assert.Throws<InvalidOperationException>(() => new LocalDateRange(start, (LocalDate)end!));
     }
 
     [Theory]

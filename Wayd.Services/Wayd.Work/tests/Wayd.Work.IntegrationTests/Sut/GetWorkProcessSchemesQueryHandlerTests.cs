@@ -35,7 +35,7 @@ public sealed class GetWorkProcessSchemesQueryHandlerTests(SqlServerDbContextFix
         StatusWorkflow workflow;
         await using (var context = _fixture.CreateContext())
         {
-            await context.Database.ExecuteSqlInterpolatedAsync(
+            await context.Database.ExecuteSqlAsync(
                 $"""
                 INSERT INTO [Work].[WorkProcesses]
                     ([Id], [Name], [Ownership], [ExternalId], [IsActive], [IsDeleted], [SystemCreated], [SystemLastModified])

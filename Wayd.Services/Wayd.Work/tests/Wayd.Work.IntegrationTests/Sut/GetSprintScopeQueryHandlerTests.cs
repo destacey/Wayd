@@ -130,7 +130,7 @@ public sealed class GetSprintScopeQueryHandlerTests(SqlServerDbContextFixture fi
     private async Task PutInSprint(Guid workItemId, Guid sprintId, CancellationToken ct)
     {
         await using var context = _fixture.CreateContext();
-        await context.Database.ExecuteSqlInterpolatedAsync(
+        await context.Database.ExecuteSqlAsync(
             $"UPDATE [Work].[WorkItems] SET [IterationId] = {sprintId} WHERE [Id] = {workItemId};", ct);
     }
 }

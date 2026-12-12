@@ -85,7 +85,7 @@ public sealed class RemoveWorkStatusTablesMigrationTests(SqlServerDbContextFixtu
         {
             context.StatusWorkflows.Add(workflow);
             await context.SaveChangesAsync(ct);
-            await context.Database.ExecuteSqlInterpolatedAsync(
+            await context.Database.ExecuteSqlAsync(
                 $"UPDATE [StatusWorkflows].[WorkflowStatuses] SET [FormerNames] = DEFAULT WHERE [WorkflowId] = {workflow.Id};", ct);
         }
 

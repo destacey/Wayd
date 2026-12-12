@@ -6,7 +6,7 @@ This document provides comprehensive context about Wayd's domain model, business
 
 Wayd is an intelligent delivery management platform designed to give engineering leaders and teams end-to-end visibility into software delivery. It acts as a unified hub that synchronizes data from multiple business systems and combines it with capabilities those systems lack — connecting the dots so teams can see the full picture in one place.
 
-Built with .NET 10, ASP.NET Core, Entity Framework Core, Next.js 16, React 19, and Ant Design. Follows Clean Architecture with Domain-Driven Design, organized as a modular monolith with a shared database.
+Built with .NET 11, ASP.NET Core, Entity Framework Core, Next.js 16, React 19, and Ant Design. Follows Clean Architecture with Domain-Driven Design, organized as a modular monolith with a shared database.
 
 ### Ownership Model
 

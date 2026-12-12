@@ -80,9 +80,9 @@ internal static class OpenApiSchemas
         {
             foreach (var parameter in operation.Parameters?.OfType<OpenApiParameter>() ?? [])
                 parameter.Schema = Replace(parameter.Schema);
-            foreach (var mediaType in operation.RequestBody?.Content?.Values ?? [])
+            foreach (var mediaType in operation.RequestBody?.Content?.Values.OfType<OpenApiMediaType>() ?? [])
                 mediaType.Schema = Replace(mediaType.Schema);
-            foreach (var mediaType in operation.Responses?.Values.SelectMany(r => r.Content?.Values ?? []) ?? [])
+            foreach (var mediaType in operation.Responses?.Values.SelectMany(r => r.Content?.Values.OfType<OpenApiMediaType>() ?? []) ?? [])
                 mediaType.Schema = Replace(mediaType.Schema);
         }
 

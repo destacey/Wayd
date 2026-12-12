@@ -27,7 +27,7 @@ public sealed class IdentityUserNameCharacterTests
 
         return services.BuildServiceProvider()
             .GetRequiredService<IOptions<IdentityOptions>>()
-            .Value.User.AllowedUserNameCharacters;
+            .Value.User.AllowedUserNameCharacters!;
     }
 
     [Theory]

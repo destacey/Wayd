@@ -130,7 +130,7 @@ public sealed class SyncExternalWorkProcessWorkflowsCommandHandlerTests(SqlServe
         var triage = $"Triage {Guid.NewGuid():N}"[..20];
         await using (var seed = _fixture.CreateContext())
         {
-            await seed.Database.ExecuteSqlInterpolatedAsync(
+            await seed.Database.ExecuteSqlAsync(
                 $"INSERT INTO [Work].[LegacyWorkStatusDescriptions] ([Name], [Description]) VALUES ({triage.ToUpperInvariant()}, 'Waiting to be looked at.');", ct);
         }
 
@@ -162,7 +162,7 @@ public sealed class SyncExternalWorkProcessWorkflowsCommandHandlerTests(SqlServe
         var triage = $"Triage {Guid.NewGuid():N}"[..20];
         await using (var seed = _fixture.CreateContext())
         {
-            await seed.Database.ExecuteSqlInterpolatedAsync(
+            await seed.Database.ExecuteSqlAsync(
                 $"INSERT INTO [Work].[LegacyWorkStatusDescriptions] ([Name], [Description]) VALUES ({triage}, 'Waiting to be looked at.');", ct);
         }
         var synced = process.With(bug with { WorkflowStates = [.. bug.WorkflowStates, new TestState("triage", triage, StatusCategory.Proposed, 4, true)] });

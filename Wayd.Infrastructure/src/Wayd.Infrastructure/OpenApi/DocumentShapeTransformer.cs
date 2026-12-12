@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -15,7 +16,8 @@ namespace Wayd.Infrastructure.OpenApi;
 /// the order the endpoints happen to be found in, and renumber it when they move.</item>
 /// <item>A property that refers to a component and may be null is written
 /// <c>{ "oneOf": [ { "$ref": … }, { "type": "null" } ] }</c>, the reference first, with the description the
-/// generator put on either member moved onto the wrapper.</item>
+/// generator put on either member moved onto the wrapper. A nullable scalar takes null into its own type
+/// instead (<c>{ "type": ["null", "number"] }</c>).</item>
 /// <item>A described reference keeps its description in a <c>oneOf</c> wrapper. The MCP server reads the
 /// document as OpenAPI 3.0, which ignores anything beside a <c>$ref</c>, and these descriptions are what an
 /// agent reads about a field.</item>
@@ -29,6 +31,9 @@ namespace Wayd.Infrastructure.OpenApi;
 /// <item>An endpoint outside a controller carries no tag, and a tag no operation uses is dropped.</item>
 /// <item>Each line of a description starts at its first word, and line breaks are <c>\n</c> whatever the
 /// source files use. The XML documentation support indents the first line of every <c>&lt;para&gt;</c>.</item>
+/// <item>A <c>minimum</c> or <c>maximum</c> a validator states as a <c>double</c> is written as that double's
+/// shortest form. The generator converts it through <c>decimal</c>, which from .NET 11 keeps the double's exact
+/// binary value, so a bound of 0.01 would read 0.0100000000000000002081668171.</item>
 /// </list>
 /// </remarks>
 public sealed class DocumentShapeTransformer(SwaggerSettings settings) : IOpenApiDocumentTransformer
@@ -70,13 +75,13 @@ public sealed class DocumentShapeTransformer(SwaggerSettings settings) : IOpenAp
                 parameter.Schema = Reshape(parameter.Schema, document);
             }
 
-            foreach (var mediaType in operation.RequestBody?.Content?.Values ?? [])
+            foreach (var mediaType in operation.RequestBody?.Content?.Values.OfType<OpenApiMediaType>() ?? [])
             {
                 mediaType.Schema = Reshape(mediaType.Schema, document);
                 if (mediaType.Schema is OpenApiSchema { Description: null } wrapper && OpenApiSchemas.NullableTarget(wrapper) is OpenApiSchemaReference body)
                     mediaType.Schema = body;
             }
-            foreach (var mediaType in operation.Responses?.Values.SelectMany(r => r.Content?.Values ?? []) ?? [])
+            foreach (var mediaType in operation.Responses?.Values.SelectMany(r => r.Content?.Values.OfType<OpenApiMediaType>() ?? []) ?? [])
                 mediaType.Schema = Reshape(mediaType.Schema, document);
         }
 
@@ -96,6 +101,7 @@ public sealed class DocumentShapeTransformer(SwaggerSettings settings) : IOpenAp
     private static void ReshapeComponent(OpenApiSchema schema, OpenApiDocument document)
     {
         schema.Description = Normalize(schema.Description);
+        ShortenBounds(schema);
         if (schema.Type is { } type)
             schema.Type = type & ~JsonSchemaType.Null;
         if (schema.Enum is { Count: > 0 } values)
@@ -136,12 +142,23 @@ public sealed class DocumentShapeTransformer(SwaggerSettings settings) : IOpenAp
                     ?? (target as OpenApiSchemaReference)?.Reference.Description
                     ?? (first as OpenApiSchema)?.Description
                     ?? (second as OpenApiSchema)?.Description;
+                // A scalar takes null into its own type: `{ "type": ["null", "number"] }`, not a oneOf around it.
+                // ASP.NET Core wraps a nullable scalar response body this way, already nullable inside.
+                if (target is OpenApiSchema { Type: { } scalarType, Enum: null or [] } scalar
+                    && (scalarType & (JsonSchemaType.Object | JsonSchemaType.Array)) == 0)
+                {
+                    scalar.Type = scalarType | JsonSchemaType.Null;
+                    scalar.Description = wrappedDescription;
+                    return Reshape(scalar, document);
+                }
+
                 if (target is OpenApiSchemaReference targetReference)
                     target = new OpenApiSchemaReference(targetReference.Reference.Id!, document);
                 return OpenApiSchemas.OrNull(Reshape(target, document), Normalize(wrappedDescription));
 
             case OpenApiSchema inline:
                 inline.Description = Normalize(inline.Description);
+                ShortenBounds(inline);
                 if (inline.Items is not null)
                     inline.Items = Reshape(inline.Items, document);
                 if (inline.AdditionalProperties is not null)
@@ -157,6 +174,28 @@ public sealed class DocumentShapeTransformer(SwaggerSettings settings) : IOpenAp
             default:
                 return schema;
         }
+    }
+
+    private static void ShortenBounds(OpenApiSchema schema)
+    {
+        schema.Minimum = ShortestBound(schema.Minimum);
+        schema.Maximum = ShortestBound(schema.Maximum);
+    }
+
+    /// <summary>
+    /// A bound that is exactly some double's decimal expansion, as that double's shortest form; any other bound,
+    /// such as one a <c>decimal</c> states, unchanged.
+    /// </summary>
+    private static string? ShortestBound(string? bound)
+    {
+        if (bound is null
+            || !double.TryParse(bound, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
+            || !double.IsFinite(value))
+            return bound;
+
+        return ((decimal)value).ToString(CultureInfo.InvariantCulture) == bound
+            ? value.ToString("R", CultureInfo.InvariantCulture)
+            : bound;
     }
 
     /// <summary>Allows no properties beyond those listed, unless the schema is a map.</summary>

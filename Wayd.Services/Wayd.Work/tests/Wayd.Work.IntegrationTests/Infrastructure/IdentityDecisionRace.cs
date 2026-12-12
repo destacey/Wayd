@@ -64,7 +64,7 @@ public static class IdentityDecisionRace
     public static async Task NameConnector(SqlServerDbContextFixture fixture, Guid workspaceId, CancellationToken ct)
     {
         await using var context = fixture.CreateContext();
-        await context.Database.ExecuteSqlInterpolatedAsync(
+        await context.Database.ExecuteSqlAsync(
             $"UPDATE [Work].[Workspaces] SET [Connector] = 'AzureDevOps' WHERE [Id] = {workspaceId};", ct);
     }
 

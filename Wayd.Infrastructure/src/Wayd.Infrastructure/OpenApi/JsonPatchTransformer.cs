@@ -69,7 +69,7 @@ public sealed class JsonPatchTransformer : IOpenApiDocumentTransformer
         return Task.CompletedTask;
     }
 
-    private static void SendAsJsonPatch(IDictionary<string, OpenApiMediaType>? content, IEnumerable<string> patchSchemaIds)
+    private static void SendAsJsonPatch(IDictionary<string, IOpenApiMediaType>? content, IEnumerable<string> patchSchemaIds)
     {
         if (content is null || content.Count != 1)
             return;

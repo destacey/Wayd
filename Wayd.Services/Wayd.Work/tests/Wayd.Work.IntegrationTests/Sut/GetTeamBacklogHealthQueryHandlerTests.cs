@@ -173,7 +173,7 @@ public sealed class GetTeamBacklogHealthQueryHandlerTests(SqlServerDbContextFixt
 
         var key = $"HEALTH-{number}";
 
-        await context.Database.ExecuteSqlInterpolatedAsync(
+        await context.Database.ExecuteSqlAsync(
             $"""
             DECLARE @TypeId int = (SELECT TOP 1 [Id] FROM [Work].[WorkTypes] WHERE [Name] = 'Health Story');
             DECLARE @StatusId uniqueidentifier = '00000000-0000-0000-0000-000000000000';

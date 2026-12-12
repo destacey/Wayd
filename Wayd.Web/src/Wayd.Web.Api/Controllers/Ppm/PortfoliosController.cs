@@ -28,7 +28,7 @@ using Wayd.Web.Api.Models.Ppm.Portfolios;
 
 namespace Wayd.Web.Api.Controllers.Ppm;
 
-[Route("api/ppm/[controller]")]
+[Route("api/ppm/portfolios")]
 [ApiController]
 [McpTools(McpToolset.Ppm, "wayd-ppm")]
 public class PortfoliosController(ILogger<PortfoliosController> logger, IDispatcher dispatcher, ICsvService csvService)

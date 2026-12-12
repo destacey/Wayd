@@ -137,7 +137,7 @@ public sealed class MoveRoleNotificationReasonsMigrationTests(SqlServerDbContext
     private async Task SeedParticipantMute(Guid employeeId, CancellationToken ct)
     {
         await using var context = _fixture.CreateContext();
-        await context.Database.ExecuteSqlInterpolatedAsync(
+        await context.Database.ExecuteSqlAsync(
             $"INSERT INTO [Notifications].[ReasonMutes] ([EmployeeId], [Reason], [MutedOn]) VALUES ({employeeId}, {ParticipantValue}, SYSUTCDATETIME())",
             ct);
     }

@@ -13,14 +13,13 @@ Before setting up Wayd for local development, ensure you have the following inst
 
 | Software | Version | Purpose |
 |----------|---------|---------|
-| .NET SDK | 10.0 | Backend API and services |
+| .NET SDK | 11.0 | Backend API and services |
 | Node.js | 26+ (LTS) | Frontend build and development |
 | SQL Server | 2019+ (container, or LocalDB on Windows) | Database |
 | Git | Latest | Source control |
 
-`global.json` pins the build to the newest .NET 10 SDK installed, so a machine that also has a newer
-SDK still builds with 10. An SDK from 11 on makes Aspire build the projects with MSBuild's multithreaded
-`-mt` switch, which fails here with *"MSB3202: The project file ... was not found."*
+`global.json` pins the build to the newest .NET 11 SDK installed, so a machine that also has a newer
+SDK still builds with 11.
 
 ## Restore Local Tools
 
@@ -104,7 +103,7 @@ certificate imported separately.
 | Docker Desktop | Latest | The local SQL Server container above, and the Testcontainers integration suites |
 | Aspire CLI | Latest | Optional `aspire run`; the AppHost itself needs nothing beyond the .NET SDK (its Aspire packages come from NuGet) |
 | Visual Studio Code | Latest | Recommended IDE |
-| Visual Studio | 2026+ (the first to support .NET 10) | Alternative IDE for .NET |
+| Visual Studio | 2026 v18.12+ (the first to support .NET 11) | Alternative IDE for .NET |
 
 ## VS Code Extensions
 

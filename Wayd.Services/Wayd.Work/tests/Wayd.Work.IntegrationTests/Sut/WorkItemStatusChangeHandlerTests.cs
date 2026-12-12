@@ -111,7 +111,7 @@ public sealed class WorkItemStatusChangeHandlerTests(SqlServerDbContextFixture f
         var item = await SeedItem(workspaceId, 1, resolved, ct);
         await using (var context = _fixture.CreateContext())
         {
-            await context.Database.ExecuteSqlInterpolatedAsync($"UPDATE [Work].[WorkItems] SET [StatusAliasValue] = 3 WHERE [Id] = {item};", ct);
+            await context.Database.ExecuteSqlAsync($"UPDATE [Work].[WorkItems] SET [StatusAliasValue] = 3 WHERE [Id] = {item};", ct);
         }
 
         // Act
@@ -185,7 +185,7 @@ public sealed class WorkItemStatusChangeHandlerTests(SqlServerDbContextFixture f
         await SetStatus(resolved.Id, "Resolved", "Active", ct);
         await using (var context = _fixture.CreateContext())
         {
-            await context.Database.ExecuteSqlInterpolatedAsync(
+            await context.Database.ExecuteSqlAsync(
                 $"UPDATE [StatusWorkflows].[StatusWorkflows] SET [OwnerType] = 'delivery.release' WHERE [Id] = {workflow.Id};", ct);
         }
 
@@ -232,7 +232,7 @@ public sealed class WorkItemStatusChangeHandlerTests(SqlServerDbContextFixture f
     private async Task SetStatus(Guid statusId, string name, string category, CancellationToken ct)
     {
         await using var context = _fixture.CreateContext();
-        await context.Database.ExecuteSqlInterpolatedAsync(
+        await context.Database.ExecuteSqlAsync(
             $"UPDATE [StatusWorkflows].[WorkflowStatuses] SET [Name] = {name}, [Category] = {category} WHERE [Id] = {statusId};", ct);
     }
 

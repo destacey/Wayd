@@ -29,7 +29,7 @@ using Wayd.Work.Application.WorkItems.Queries;
 
 namespace Wayd.Web.Api.Controllers.Ppm;
 
-[Route("api/ppm/[controller]")]
+[Route("api/ppm/projects")]
 [ApiController]
 [McpTools(McpToolset.Ppm, "wayd-ppm")]
 public class ProjectsController(ILogger<ProjectsController> logger, IDispatcher dispatcher, ICsvService csvService) : ControllerBase

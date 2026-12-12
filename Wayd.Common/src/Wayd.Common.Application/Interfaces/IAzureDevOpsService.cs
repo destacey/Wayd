@@ -1,4 +1,4 @@
-using Wayd.Common.Application.Interfaces.ExternalWork;
+﻿using Wayd.Common.Application.Interfaces.ExternalWork;
 using Wayd.Common.Application.Models;
 
 namespace Wayd.Common.Application.Interfaces;
@@ -44,6 +44,14 @@ public interface IAzureDevOpsService
     /// first revision when it is null.
     /// </summary>
     Task<Result<AzureDevOpsWorkItemRevisionsBatch>> GetWorkItemRevisions(AzureDevOpsConnectionContext connection, string projectName, string? continuationToken, string[] workItemTypes, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Reads one page of the organization's work item revisions, every project's and every type's,
+    /// each with the project it was made in. Continues from <paramref name="continuationToken"/>;
+    /// without one, starts at the revisions made at or after <paramref name="startAt"/>, or at the
+    /// organization's first revision when that is null too.
+    /// </summary>
+    Task<Result<AzureDevOpsOrganizationRevisionsBatch>> GetOrganizationWorkItemRevisions(AzureDevOpsConnectionContext connection, string? continuationToken, Instant? startAt, CancellationToken cancellationToken);
 
     /// <summary>
     /// Reads every revision of each given work item, whichever projects it was in and whatever its

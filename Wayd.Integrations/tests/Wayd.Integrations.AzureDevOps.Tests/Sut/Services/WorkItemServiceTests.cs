@@ -299,6 +299,21 @@ public class WorkItemServiceTests
         _timeProvider.Waits.Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task GetOrganizationWorkItemRevisions_AsksForEachRevisionsProjectAndEveryType()
+    {
+        // Arrange
+        _handler.EnqueueResponse(HttpStatusCode.OK, RevisionPageJson(isLastBatch: true));
+
+        // Act
+        var result = await _sut.GetOrganizationWorkItemRevisions(null, null, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        var query = Uri.UnescapeDataString(_handler.Requests.Should().ContainSingle().Subject.Uri!.Query);
+        query.Should().Contain("System.TeamProject").And.Contain("System.State").And.NotContain("types=");
+    }
+
     private static string RevisionPageJson(bool isLastBatch) =>
         $$$"""{"values":[{"id":101,"rev":1,"fields":{"System.Id":101,"System.Rev":1,"System.ChangedDate":"2026-01-02T10:00:00Z","System.WorkItemType":"Bug","System.State":"New"}}],"isLastBatch":{{{(isLastBatch ? "true" : "false")}}},"continuationToken":"watermark-2"}""";
 

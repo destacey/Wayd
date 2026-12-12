@@ -239,11 +239,25 @@ internal sealed class WorkItemClient : BaseClient
     /// <paramref name="continuationToken"/>, or from the project's first revision when it is null,
     /// with how long to wait before reading the next page.
     /// </summary>
-    internal async Task<ReportingWorkItemRevisionsPage> GetWorkItemRevisions(string projectName, string? continuationToken, string[] fields, string[] workItemTypes, CancellationToken cancellationToken)
+    internal Task<ReportingWorkItemRevisionsPage> GetWorkItemRevisions(string projectName, string? continuationToken, string[] fields, string[] workItemTypes, CancellationToken cancellationToken)
     {
         Guard.Against.NullOrWhiteSpace(projectName, nameof(projectName));
 
-        var request = new RestRequest($"/{projectName}/_apis/wit/reporting/workitemrevisions", Method.Get);
+        return GetReportingRevisions(projectName, continuationToken, startDateTime: null, fields, workItemTypes, cancellationToken);
+    }
+
+    /// <summary>
+    /// Reads one page of every project's work item revisions, organization-wide, continuing from
+    /// <paramref name="continuationToken"/>; without one, from the revisions made at or after
+    /// <paramref name="startDateTime"/>, or from the organization's first revision when that is null too.
+    /// </summary>
+    internal Task<ReportingWorkItemRevisionsPage> GetOrganizationWorkItemRevisions(string? continuationToken, DateTimeOffset? startDateTime, string[] fields, CancellationToken cancellationToken) =>
+        GetReportingRevisions(projectName: null, continuationToken, startDateTime, fields, workItemTypes: [], cancellationToken);
+
+    private async Task<ReportingWorkItemRevisionsPage> GetReportingRevisions(string? projectName, string? continuationToken, DateTimeOffset? startDateTime, string[] fields, string[] workItemTypes, CancellationToken cancellationToken)
+    {
+        var scope = projectName is null ? "the organization" : $"project {projectName}";
+        var request = new RestRequest(projectName is null ? "/_apis/wit/reporting/workitemrevisions" : $"/{projectName}/_apis/wit/reporting/workitemrevisions", Method.Get);
         SetupRequest(request);
 
         request.AddQueryParameter("fields", string.Join(",", fields));
@@ -258,14 +272,18 @@ internal sealed class WorkItemClient : BaseClient
         {
             request.AddQueryParameter("continuationToken", continuationToken);
         }
+        else if (startDateTime is { } start)
+        {
+            request.AddQueryParameter("startDateTime", start.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", System.Globalization.CultureInfo.InvariantCulture));
+        }
 
         var response = await ExecuteAsync<BatchResponse<ReportingWorkItemRevisionResponse>>(request, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessful)
         {
-            throw new AzureDevOpsResponseException($"Error getting work item revisions for project {projectName} from Azure DevOps: {response.GetErrorText()}");
+            throw new AzureDevOpsResponseException($"Error getting work item revisions for {scope} from Azure DevOps: {response.GetErrorText()}");
         }
 
-        var batch = response.Data ?? throw new AzureDevOpsResponseException($"Successful response, but no work item revision data returned for project {projectName} from Azure DevOps");
+        var batch = response.Data ?? throw new AzureDevOpsResponseException($"Successful response, but no work item revision data returned for {scope} from Azure DevOps");
         var pause = RateLimitPause.After(
             name => response.Headers?.FirstOrDefault(h => string.Equals(h.Name, name, StringComparison.OrdinalIgnoreCase))?.Value?.ToString(),
             _timeProvider.GetUtcNow());

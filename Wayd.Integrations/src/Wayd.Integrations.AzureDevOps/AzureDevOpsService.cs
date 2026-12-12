@@ -1,4 +1,5 @@
 ﻿using CSharpFunctionalExtensions;
+using NodaTime;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Wayd.Common.Application.Interfaces;
@@ -200,6 +201,17 @@ public class AzureDevOpsService(
         return result.IsSuccess
             ? new AzureDevOpsWorkItemRevisionsBatch(result.Value.Values.ToIExternalWorkItemRevisions(), result.Value.ContinuationToken, result.Value.IsLastBatch)
             : Result.Failure<AzureDevOpsWorkItemRevisionsBatch>(result.Error);
+    }
+
+    public async Task<Result<AzureDevOpsOrganizationRevisionsBatch>> GetOrganizationWorkItemRevisions(AzureDevOpsConnectionContext connection, string? continuationToken, Instant? startAt, CancellationToken cancellationToken)
+    {
+        var workItemService = CreateWorkItemService(connection);
+
+        var result = await workItemService.GetOrganizationWorkItemRevisions(continuationToken, startAt?.ToDateTimeOffset(), cancellationToken).ConfigureAwait(false);
+
+        return result.IsSuccess
+            ? new AzureDevOpsOrganizationRevisionsBatch(result.Value.Values.ToProjectRevisions(), result.Value.ContinuationToken, result.Value.IsLastBatch)
+            : Result.Failure<AzureDevOpsOrganizationRevisionsBatch>(result.Error);
     }
 
     public async Task<Result<List<IExternalWorkItemRevision>>> GetRevisionsOfWorkItems(AzureDevOpsConnectionContext connection, IReadOnlyCollection<int> workItemIds, CancellationToken cancellationToken)

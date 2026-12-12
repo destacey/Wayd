@@ -1,5 +1,6 @@
-using System.Text.Json.Serialization;
+﻿using System.Text.Json.Serialization;
 using Wayd.Common.Application.Interfaces.ExternalWork;
+using Wayd.Common.Application.Models;
 using Wayd.Integrations.AzureDevOps.Models.Contracts;
 using NodaTime;
 
@@ -29,6 +30,10 @@ internal sealed record ReportingWorkItemRevisionFieldsResponse
 {
     [JsonPropertyName("System.ChangedDate")]
     public DateTimeOffset ChangedDate { get; init; }
+
+    /// <summary>The name of the project the item was in at this revision; requested only by the organization-wide read.</summary>
+    [JsonPropertyName("System.TeamProject")]
+    public string? TeamProject { get; init; }
 
     [JsonPropertyName("System.WorkItemType")]
     public string? WorkItemType { get; init; }
@@ -65,25 +70,47 @@ internal static class ReportingWorkItemRevisionResponseExtensions
         var result = new List<IExternalWorkItemRevision>(revisions.Count);
         foreach (var revision in revisions)
         {
-            var fields = revision.Fields;
-            if (fields is null || string.IsNullOrWhiteSpace(fields.WorkItemType) || string.IsNullOrWhiteSpace(fields.State))
-                continue;
-
-            result.Add(new AzdoWorkItemRevision
-            {
-                WorkItemId = revision.Id,
-                Revision = revision.Rev,
-                Changed = Instant.FromDateTimeOffset(fields.ChangedDate),
-                WorkType = fields.WorkItemType,
-                WorkStatus = fields.State,
-                IterationId = fields.IterationId is > 0 ? fields.IterationId : null,
-                AssignedTo = fields.AssignedTo?.ToUserRef(),
-                StoryPoints = WorkItemResponseExtensions.ClampEstimate(fields.StoryPoints),
-                Effort = WorkItemResponseExtensions.ClampEstimate(fields.Effort),
-                Size = WorkItemResponseExtensions.ClampEstimate(fields.Size),
-            });
+            if (ToExternalRevision(revision) is { } converted)
+                result.Add(converted);
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// As <see cref="ToIExternalWorkItemRevisions"/>, keeping beside each revision the name of the
+    /// project it was made in.
+    /// </summary>
+    public static List<AzureDevOpsProjectRevision> ToProjectRevisions(this List<ReportingWorkItemRevisionResponse> revisions)
+    {
+        var result = new List<AzureDevOpsProjectRevision>(revisions.Count);
+        foreach (var revision in revisions)
+        {
+            if (ToExternalRevision(revision) is { } converted)
+                result.Add(new AzureDevOpsProjectRevision(converted, revision.Fields!.TeamProject?.Trim() is { Length: > 0 } project ? project : null));
+        }
+
+        return result;
+    }
+
+    private static AzdoWorkItemRevision? ToExternalRevision(ReportingWorkItemRevisionResponse revision)
+    {
+        var fields = revision.Fields;
+        if (fields is null || string.IsNullOrWhiteSpace(fields.WorkItemType) || string.IsNullOrWhiteSpace(fields.State))
+            return null;
+
+        return new AzdoWorkItemRevision
+        {
+            WorkItemId = revision.Id,
+            Revision = revision.Rev,
+            Changed = Instant.FromDateTimeOffset(fields.ChangedDate),
+            WorkType = fields.WorkItemType,
+            WorkStatus = fields.State,
+            IterationId = fields.IterationId is > 0 ? fields.IterationId : null,
+            AssignedTo = fields.AssignedTo?.ToUserRef(),
+            StoryPoints = WorkItemResponseExtensions.ClampEstimate(fields.StoryPoints),
+            Effort = WorkItemResponseExtensions.ClampEstimate(fields.Effort),
+            Size = WorkItemResponseExtensions.ClampEstimate(fields.Size),
+        };
     }
 }

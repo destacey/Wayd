@@ -245,6 +245,53 @@ public class WorkItemClientTests
     }
 
     [Fact]
+    public async Task GetOrganizationWorkItemRevisions_ReadsTheOrganizationStreamFromTheStartTime()
+    {
+        // Arrange
+        _handler.EnqueueResponse(HttpStatusCode.OK, RevisionBatchJson(isLastBatch: true, continuationToken: "watermark-2"));
+
+        // Act
+        await _sut.GetOrganizationWorkItemRevisions(null, new DateTimeOffset(2026, 12, 10, 4, 29, 47, TimeSpan.Zero), ["System.Id", "System.TeamProject"], TestContext.Current.CancellationToken);
+
+        // Assert
+        var request = _handler.Requests.Should().ContainSingle().Subject;
+        request.Uri!.AbsolutePath.Should().Be("/acme/_apis/wit/reporting/workitemrevisions");
+        var query = Uri.UnescapeDataString(request.Uri.Query);
+        query.Should().Contain("startDateTime=2026-12-10T04:29:47.000Z");
+        query.Should().Contain("fields=System.Id,System.TeamProject");
+        query.Should().NotContain("types=");
+        query.Should().NotContain("continuationToken=");
+    }
+
+    [Fact]
+    public async Task GetOrganizationWorkItemRevisions_WithAContinuationToken_LeavesOutTheStartTime()
+    {
+        // Arrange
+        _handler.EnqueueResponse(HttpStatusCode.OK, RevisionBatchJson(isLastBatch: true, continuationToken: "watermark-2"));
+
+        // Act
+        await _sut.GetOrganizationWorkItemRevisions("watermark-1", new DateTimeOffset(2026, 12, 10, 4, 29, 47, TimeSpan.Zero), ["System.Id"], TestContext.Current.CancellationToken);
+
+        // Assert
+        var query = _handler.Requests.Should().ContainSingle().Subject.Uri!.Query;
+        query.Should().Contain("continuationToken=watermark-1");
+        query.Should().NotContain("startDateTime=");
+    }
+
+    [Fact]
+    public async Task GetOrganizationWorkItemRevisions_ReadsTheProjectOfEachRevision()
+    {
+        // Arrange
+        _handler.EnqueueResponse(HttpStatusCode.OK, RevisionBatchJson(isLastBatch: true, continuationToken: "watermark-2").Replace("\"System.Rev\": 3,", "\"System.Rev\": 3, \"System.TeamProject\": \"Atlas\","));
+
+        // Act
+        var result = await _sut.GetOrganizationWorkItemRevisions(null, null, ["System.Id"], TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Batch.Values.Should().ContainSingle().Which.Fields!.TeamProject.Should().Be("Atlas");
+    }
+
+    [Fact]
     public async Task GetWorkItemRevisions_WithFailedResponse_ThrowsWithStatusAndBodyDetail()
     {
         // Arrange

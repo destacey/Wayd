@@ -5,6 +5,9 @@ public static class ServiceEndpoints
     public const string AlivenessEndpointPath = "/alive";
     public const string HealthEndpointPath = "/api/health";
     public const string StartupEndpointPath = "/startup";
+
+    /// <summary>The path every SignalR hub is mapped under, with its <c>negotiate</c> and <c>refresh</c> endpoints.</summary>
+    public const string HubsPathPrefix = "/hubs";
 }
 
 public static class AuthConstants

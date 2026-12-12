@@ -140,7 +140,8 @@ public abstract class PresenceHub : Hub
     /// The client refreshes shortly before the token expires, sending a fresh Wayd JWT. SignalR refuses a refresh
     /// that would change whose connection it is. A connection that is not refreshed is closed when the token
     /// expires; the client reconnects through negotiate and joins again through the hub's checks. A personal
-    /// access token carries no expiry, so a connection made with one is neither refreshed nor closed.
+    /// access token is given an expiry on hub requests, one Wayd JWT lifetime away or the token's own if sooner, so
+    /// a connection made with one is closed then too, unless the client refreshes it by sending the token again.
     /// </remarks>
     public static void ConfigureConnections(HttpConnectionDispatcherOptions options)
     {

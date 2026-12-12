@@ -232,8 +232,8 @@ public static class ConfigureServices
     public static WebApplication MapDefaultEndpoints(this WebApplication app)
     {
         app.MapControllers().RequireAuthorization().LimitImportSubmissions();
-        app.MapHub<PlanningPokerHub>("/hubs/planning-poker", PresenceHub.ConfigureConnections);
-        app.MapHub<StoryMapHub>("/hubs/story-maps", PresenceHub.ConfigureConnections);
+        app.MapHub<PlanningPokerHub>($"{ServiceEndpoints.HubsPathPrefix}/planning-poker", PresenceHub.ConfigureConnections);
+        app.MapHub<StoryMapHub>($"{ServiceEndpoints.HubsPathPrefix}/story-maps", PresenceHub.ConfigureConnections);
 
         if (app.Environment.IsDevelopment())
         {

@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+﻿using CSharpFunctionalExtensions;
 using FluentAssertions;
 using Microsoft.Extensions.Logging;
 using Moq;
@@ -1763,6 +1763,128 @@ public class AzureDevOpsWorkItemSourceTests
         // Assert
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().BeSameAs(revisions);
+    }
+
+    // -------- GetConnectionWorkItemHistory --------
+
+    [Fact]
+    public async Task GetConnectionWorkItemHistory_PlacesEachRevisionInTheWorkspaceOfItsProject()
+    {
+        // Arrange - Azure DevOps project names ignore case
+        _sut.Bind(BuildDescriptor());
+        var atlas = new WorkspaceSyncTarget(Guid.CreateVersion7(), Guid.CreateVersion7(), "Atlas", "ATL", WorkItemSyncFilters.Empty);
+        var borealis = new WorkspaceSyncTarget(Guid.CreateVersion7(), Guid.CreateVersion7(), "Borealis", "BOR", WorkItemSyncFilters.Empty);
+        var inAtlas = Mock.Of<IExternalWorkItemRevision>();
+        var inBorealis = Mock.Of<IExternalWorkItemRevision>();
+        var elsewhere = Mock.Of<IExternalWorkItemRevision>();
+        var unnamed = Mock.Of<IExternalWorkItemRevision>();
+        _mocker.GetMock<IAzureDevOpsService>()
+            .Setup(s => s.GetOrganizationWorkItemRevisions(It.IsAny<AzureDevOpsConnectionContext>(), "token-1", null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(new AzureDevOpsOrganizationRevisionsBatch(
+                [new(inAtlas, "Atlas"), new(inBorealis, "BOREALIS"), new(elsewhere, "Not Set Up"), new(unnamed, null)],
+                "token-2",
+                false)));
+
+        // Act
+        var result = await _sut.GetConnectionWorkItemHistory([atlas, borealis], new ConnectionHistoryPosition("token-1", null), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Revisions.Select(r => (r.Revision, r.WorkspaceId)).Should().Equal(
+            (inAtlas, atlas.InternalWorkspaceId),
+            (inBorealis, borealis.InternalWorkspaceId),
+            (elsewhere, (Guid?)null),
+            (unnamed, (Guid?)null));
+        result.Value.NextWatermark.Should().Be("token-2");
+        result.Value.IsLastBatch.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task GetConnectionWorkItemHistory_PlacesARevisionOfAPausedProjectInItsWorkspace()
+    {
+        // Arrange - a paused project is set up but not in the run's targets
+        var (syncedId, pausedId) = await PlanThreeProjects();
+        var synced = new WorkspaceSyncTarget(Guid.CreateVersion7(), syncedId, "Synced", "SYN", WorkItemSyncFilters.Empty);
+        var inPaused = Mock.Of<IExternalWorkItemRevision>();
+        var notSetUp = Mock.Of<IExternalWorkItemRevision>();
+        _mocker.GetMock<IAzureDevOpsService>()
+            .Setup(s => s.GetOrganizationWorkItemRevisions(It.IsAny<AzureDevOpsConnectionContext>(), "token-1", null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(new AzureDevOpsOrganizationRevisionsBatch([new(inPaused, "Paused"), new(notSetUp, "Not set up")], "token-2", true)));
+
+        // Act
+        var result = await _sut.GetConnectionWorkItemHistory([synced], new ConnectionHistoryPosition("token-1", null), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Revisions.Select(r => (r.Revision, r.WorkspaceId)).Should().Equal(
+            (inPaused, pausedId),
+            (notSetUp, (Guid?)null));
+    }
+
+    [Fact]
+    public async Task ConnectionWorkspaceIds_AreTheSetUpProjectsWorkspaces_PausedIncluded()
+    {
+        // Arrange
+        var (syncedId, pausedId) = await PlanThreeProjects();
+
+        // Act
+        var ids = _sut.ConnectionWorkspaceIds;
+
+        // Assert
+        ids.Should().BeEquivalentTo([syncedId, pausedId]);
+    }
+
+    [Fact]
+    public async Task GetConnectionWorkItemHistory_WithoutAWatermark_StartsAtTheStartTime_AndKeepsNoTokenItWasNotGiven()
+    {
+        // Arrange
+        _sut.Bind(BuildDescriptor());
+        var startAt = Instant.FromUtc(2026, 12, 10, 4, 29);
+        _mocker.GetMock<IAzureDevOpsService>()
+            .Setup(s => s.GetOrganizationWorkItemRevisions(It.IsAny<AzureDevOpsConnectionContext>(), null, startAt, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(new AzureDevOpsOrganizationRevisionsBatch([], null, true)));
+
+        // Act
+        var result = await _sut.GetConnectionWorkItemHistory([], new ConnectionHistoryPosition(null, startAt), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.NextWatermark.Should().BeNull();
+        result.Value.IsLastBatch.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task GetConnectionWorkItemHistory_WithAWatermark_IgnoresTheStartTime()
+    {
+        // Arrange
+        _sut.Bind(BuildDescriptor());
+        _mocker.GetMock<IAzureDevOpsService>()
+            .Setup(s => s.GetOrganizationWorkItemRevisions(It.IsAny<AzureDevOpsConnectionContext>(), "token-1", null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(new AzureDevOpsOrganizationRevisionsBatch([], null, true)));
+
+        // Act
+        var result = await _sut.GetConnectionWorkItemHistory([], new ConnectionHistoryPosition("token-1", Instant.FromUtc(2026, 1, 1, 0, 0)), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.NextWatermark.Should().Be("token-1", "a last page without a token leaves the stream where it was");
+    }
+
+    [Fact]
+    public async Task GetConnectionWorkItemHistory_WhenAzureDevOpsFails_ReturnsFailure()
+    {
+        // Arrange
+        _sut.Bind(BuildDescriptor());
+        _mocker.GetMock<IAzureDevOpsService>()
+            .Setup(s => s.GetOrganizationWorkItemRevisions(It.IsAny<AzureDevOpsConnectionContext>(), It.IsAny<string?>(), It.IsAny<Instant?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure<AzureDevOpsOrganizationRevisionsBatch>("AzDO returned 500"));
+
+        // Act
+        var result = await _sut.GetConnectionWorkItemHistory([], ConnectionHistoryPosition.FromStart, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be("AzDO returned 500");
     }
 
     private void StubWorkspaceWorkTypes(params string[] names)

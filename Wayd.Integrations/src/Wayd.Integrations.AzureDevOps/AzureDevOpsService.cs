@@ -1,4 +1,5 @@
-using CSharpFunctionalExtensions;
+﻿using CSharpFunctionalExtensions;
+using NodaTime;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Wayd.Common.Application.Interfaces;
@@ -16,7 +17,8 @@ public class AzureDevOpsService(
     ILoggerFactory loggerFactory,
     IHttpClientFactory httpClientFactory,
     IMemoryCache memoryCache,
-    IAzureDevOpsUrlResolver urlResolver) : IAzureDevOpsService
+    IAzureDevOpsUrlResolver urlResolver,
+    TimeProvider timeProvider) : IAzureDevOpsService
 {
     // https://learn.microsoft.com/en-us/azure/devops/integrate/concepts/rest-api-versioning?view=azure-devops#supported-versions
     // 7.1 requires Azure DevOps Services (or Server 2025+). Wayd only connects to the hosted
@@ -28,6 +30,7 @@ public class AzureDevOpsService(
     private readonly IHttpClientFactory _httpClientFactory = httpClientFactory;
     private readonly IMemoryCache _memoryCache = memoryCache;
     private readonly IAzureDevOpsUrlResolver _urlResolver = urlResolver;
+    private readonly TimeProvider _timeProvider = timeProvider;
 
     public async Task<Result> TestConnection(AzureDevOpsConnectionContext connection)
     {
@@ -200,6 +203,17 @@ public class AzureDevOpsService(
             : Result.Failure<AzureDevOpsWorkItemRevisionsBatch>(result.Error);
     }
 
+    public async Task<Result<AzureDevOpsOrganizationRevisionsBatch>> GetOrganizationWorkItemRevisions(AzureDevOpsConnectionContext connection, string? continuationToken, Instant? startAt, CancellationToken cancellationToken)
+    {
+        var workItemService = CreateWorkItemService(connection);
+
+        var result = await workItemService.GetOrganizationWorkItemRevisions(continuationToken, startAt?.ToDateTimeOffset(), cancellationToken).ConfigureAwait(false);
+
+        return result.IsSuccess
+            ? new AzureDevOpsOrganizationRevisionsBatch(result.Value.Values.ToProjectRevisions(), result.Value.ContinuationToken, result.Value.IsLastBatch)
+            : Result.Failure<AzureDevOpsOrganizationRevisionsBatch>(result.Error);
+    }
+
     public async Task<Result<List<IExternalWorkItemRevision>>> GetRevisionsOfWorkItems(AzureDevOpsConnectionContext connection, IReadOnlyCollection<int> workItemIds, CancellationToken cancellationToken)
     {
         var workItemService = CreateWorkItemService(connection);
@@ -265,5 +279,5 @@ public class AzureDevOpsService(
         new(CreateHttpClient(), OrganizationUrl(connection), connection.PersonalAccessToken, _apiVersion, _loggerFactory.CreateLogger<ProjectService>());
 
     private WorkItemService CreateWorkItemService(AzureDevOpsConnectionContext connection) =>
-        new(CreateHttpClient(), OrganizationUrl(connection), connection.PersonalAccessToken, _apiVersion, _loggerFactory.CreateLogger<WorkItemService>());
+        new(CreateHttpClient(), OrganizationUrl(connection), connection.PersonalAccessToken, _apiVersion, _timeProvider, _loggerFactory.CreateLogger<WorkItemService>());
 }

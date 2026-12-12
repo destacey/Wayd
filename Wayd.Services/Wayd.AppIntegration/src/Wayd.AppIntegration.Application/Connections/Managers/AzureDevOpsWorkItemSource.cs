@@ -499,6 +499,45 @@ public sealed class AzureDevOpsWorkItemSource(
         return new WorkItemHistoryBatch(batch.Revisions, batch.ContinuationToken ?? watermark, batch.IsLastBatch);
     }
 
+    /// <inheritdoc />
+    public bool ReadsConnectionHistory => true;
+
+    /// <summary>
+    /// Returns one page of the organization's reporting revisions, every project's and every type's,
+    /// placing each in the target workspace of the project it was made in. The watermark is Azure
+    /// DevOps' continuation token.
+    /// </summary>
+    /// <remarks>
+    /// A target's workspace name is its Azure DevOps project name, which every other call uses as well;
+    /// Azure DevOps compares project names without regard to case.
+    /// </remarks>
+    /// <inheritdoc />
+    public IReadOnlyCollection<Guid> ConnectionWorkspaceIds => [.. (_setUpProjects ?? []).Select(p => p.InternalWorkspaceId)];
+
+    public async Task<Result<ConnectionHistoryBatch>> GetConnectionWorkItemHistory(IReadOnlyList<WorkspaceSyncTarget> targets, ConnectionHistoryPosition position, CancellationToken cancellationToken)
+    {
+        var ctx = RequireBound();
+
+        var revisionsResult = await _azureDevOpsService.GetOrganizationWorkItemRevisions(ctx.Connection, position.Watermark, position.Watermark is null ? position.StartAt : null, cancellationToken);
+        if (revisionsResult.IsFailure)
+            return revisionsResult.ConvertFailure<ConnectionHistoryBatch>();
+
+        var workspaceIds = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
+        foreach (var target in targets)
+            workspaceIds.TryAdd(target.WorkspaceName, target.InternalWorkspaceId);
+        foreach (var project in _setUpProjects ?? [])
+            workspaceIds.TryAdd(project.Name, project.InternalWorkspaceId);
+
+        var batch = revisionsResult.Value;
+        var revisions = batch.Revisions
+            .Select(r => new ConnectionWorkItemRevision(
+                r.Revision,
+                r.ProjectName is not null && workspaceIds.TryGetValue(r.ProjectName, out var workspaceId) ? workspaceId : null))
+            .ToList();
+
+        return new ConnectionHistoryBatch(revisions, batch.ContinuationToken ?? position.Watermark, batch.IsLastBatch);
+    }
+
     /// <summary>
     /// Reads each item's revisions from the item itself, which Azure DevOps answers whichever
     /// projects the item was in and whatever its type was.

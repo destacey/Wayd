@@ -7,9 +7,10 @@ using Wayd.Integrations.AzureDevOps.Models.WorkItems;
 
 namespace Wayd.Integrations.AzureDevOps.Services;
 
-internal sealed class WorkItemService(HttpClient httpClient, string organizationUrl, string token, string apiVersion, ILogger<WorkItemService> logger)
+internal sealed class WorkItemService(HttpClient httpClient, string organizationUrl, string token, string apiVersion, TimeProvider timeProvider, ILogger<WorkItemService> logger)
 {
-    private readonly WorkItemClient _workItemClient = new(httpClient, organizationUrl, token, apiVersion);
+    private readonly WorkItemClient _workItemClient = new(httpClient, organizationUrl, token, apiVersion, timeProvider);
+    private readonly TimeProvider _timeProvider = timeProvider;
     private readonly ILogger<WorkItemService> _logger = logger;
 
     public async Task<Result<List<WorkItemResponse>>> GetWorkItems(string projectName, DateTime lastChangedDate, string[] workItemTypes, CancellationToken cancellationToken)
@@ -152,14 +153,56 @@ internal sealed class WorkItemService(HttpClient httpClient, string organization
         "Microsoft.VSTS.Scheduling.Size",
     ];
 
-    public async Task<Result<BatchResponse<ReportingWorkItemRevisionResponse>>> GetWorkItemRevisions(string projectName, string? continuationToken, string[] workItemTypes, CancellationToken cancellationToken)
+    /// <summary>
+    /// <see cref="_revisionFields"/> plus the project each revision was made in, which the
+    /// organization-wide read needs to tell projects apart.
+    /// </summary>
+    private static readonly string[] _organizationRevisionFields = [.. _revisionFields, "System.TeamProject"];
+
+    /// <summary>
+    /// Reads one page of the project's work item revisions. When Azure DevOps reports the identity near
+    /// its rate limit, waits before returning, the last page included, so the caller's next request,
+    /// whether the next page or another project's read, does not push it over.
+    /// </summary>
+    public Task<Result<BatchResponse<ReportingWorkItemRevisionResponse>>> GetWorkItemRevisions(string projectName, string? continuationToken, string[] workItemTypes, CancellationToken cancellationToken) =>
+        ReadRevisionsPage(
+            $"project {projectName}",
+            () => _workItemClient.GetWorkItemRevisions(projectName, continuationToken, _revisionFields, workItemTypes, cancellationToken),
+            cancellationToken);
+
+    /// <summary>
+    /// Reads one page of every project's work item revisions, of every type, with the project each was
+    /// made in. Starts from <paramref name="continuationToken"/>; without one, from the revisions made at
+    /// or after <paramref name="startDateTime"/>, or from the first when that is null too. Waits before
+    /// returning as <see cref="GetWorkItemRevisions"/> does.
+    /// </summary>
+    public Task<Result<BatchResponse<ReportingWorkItemRevisionResponse>>> GetOrganizationWorkItemRevisions(string? continuationToken, DateTimeOffset? startDateTime, CancellationToken cancellationToken) =>
+        ReadRevisionsPage(
+            "the organization",
+            () => _workItemClient.GetOrganizationWorkItemRevisions(continuationToken, startDateTime, _organizationRevisionFields, cancellationToken),
+            cancellationToken);
+
+    /// <summary>
+    /// Reads one page through <paramref name="read"/>, waits out any rate-limit pause the response asked
+    /// for, and turns a failure into a <see cref="Result"/> naming <paramref name="scope"/>. A cancellation
+    /// is rethrown.
+    /// </summary>
+    private async Task<Result<BatchResponse<ReportingWorkItemRevisionResponse>>> ReadRevisionsPage(string scope, Func<Task<ReportingWorkItemRevisionsPage>> read, CancellationToken cancellationToken)
     {
         try
         {
-            var batch = await _workItemClient.GetWorkItemRevisions(projectName, continuationToken, _revisionFields, workItemTypes, cancellationToken).ConfigureAwait(false);
+            var (batch, pause) = await read().ConfigureAwait(false);
 
             if (_logger.IsEnabled(LogLevel.Debug))
-                _logger.LogDebug("{RevisionCount} work item revisions found for project {Project}", batch.Values.Count, projectName);
+                _logger.LogDebug("{RevisionCount} work item revisions found for {Scope}", batch.Values.Count, scope);
+
+            // The last page waits too: the limit is the identity's across the organization, and other
+            // requests follow it.
+            if (pause > TimeSpan.Zero)
+            {
+                _logger.LogInformation("Azure DevOps reports the connection near its rate limit; pausing {PauseSeconds:0.#}s after reading work item revisions for {Scope}", pause.TotalSeconds, scope);
+                await Task.Delay(pause, _timeProvider, cancellationToken).ConfigureAwait(false);
+            }
 
             return Result.Success(batch);
         }
@@ -169,12 +212,12 @@ internal sealed class WorkItemService(HttpClient httpClient, string organization
         }
         catch (AzureDevOpsResponseException ex)
         {
-            _logger.LogError(ex, "Exception thrown getting work item revisions for project {Project} from Azure DevOps", projectName);
+            _logger.LogError(ex, "Exception thrown getting work item revisions for {Scope} from Azure DevOps", scope);
             return Result.Failure<BatchResponse<ReportingWorkItemRevisionResponse>>(ex.Message);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Exception thrown getting work item revisions for project {Project} from Azure DevOps", projectName);
+            _logger.LogError(ex, "Exception thrown getting work item revisions for {Scope} from Azure DevOps", scope);
             return Result.Failure<BatchResponse<ReportingWorkItemRevisionResponse>>(ErrorMessages.UnexpectedInRun);
         }
     }

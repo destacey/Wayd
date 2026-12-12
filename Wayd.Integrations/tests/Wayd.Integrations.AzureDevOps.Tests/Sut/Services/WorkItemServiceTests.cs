@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using Wayd.Integrations.AzureDevOps.Services;
@@ -15,12 +15,15 @@ public class WorkItemServiceTests
 
     private static readonly DateTime _lastChangedDate = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
+    private static readonly DateTimeOffset _now = new(2026, 12, 11, 15, 0, 0, TimeSpan.Zero);
+
     private readonly StubHttpMessageHandler _handler = new();
+    private readonly RecordingTimeProvider _timeProvider = new(_now);
     private readonly WorkItemService _sut;
 
     public WorkItemServiceTests()
     {
-        _sut = new WorkItemService(new HttpClient(_handler), OrganizationUrl, Token, ApiVersion, NullLogger<WorkItemService>.Instance);
+        _sut = new WorkItemService(new HttpClient(_handler), OrganizationUrl, Token, ApiVersion, _timeProvider, NullLogger<WorkItemService>.Instance);
     }
 
     [Fact]
@@ -253,6 +256,66 @@ public class WorkItemServiceTests
         result.Value.Should().BeEmpty();
         _handler.Requests.Should().BeEmpty();
     }
+
+    [Fact]
+    public async Task GetWorkItemRevisions_WhenNearTheRateLimit_WaitsBeforeReturningThePage()
+    {
+        // Arrange
+        _handler.EnqueueResponse(HttpStatusCode.OK, RevisionPageJson(isLastBatch: false), new Dictionary<string, string> { ["Retry-After"] = "12" });
+
+        // Act
+        var result = await _sut.GetWorkItemRevisions(ProjectName, "watermark-1", [], TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        _timeProvider.Waits.Should().Equal(TimeSpan.FromSeconds(12));
+    }
+
+    [Fact]
+    public async Task GetWorkItemRevisions_OnTheLastPage_StillWaits()
+    {
+        // Arrange - the limit is the identity's, and other projects' reads follow the last page
+        _handler.EnqueueResponse(HttpStatusCode.OK, RevisionPageJson(isLastBatch: true), new Dictionary<string, string> { ["Retry-After"] = "12" });
+
+        // Act
+        var result = await _sut.GetWorkItemRevisions(ProjectName, "watermark-1", [], TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        _timeProvider.Waits.Should().Equal(TimeSpan.FromSeconds(12));
+    }
+
+    [Fact]
+    public async Task GetWorkItemRevisions_WithoutRateLimitHeaders_DoesNotWait()
+    {
+        // Arrange
+        _handler.EnqueueResponse(HttpStatusCode.OK, RevisionPageJson(isLastBatch: false));
+
+        // Act
+        var result = await _sut.GetWorkItemRevisions(ProjectName, "watermark-1", [], TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        _timeProvider.Waits.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetOrganizationWorkItemRevisions_AsksForEachRevisionsProjectAndEveryType()
+    {
+        // Arrange
+        _handler.EnqueueResponse(HttpStatusCode.OK, RevisionPageJson(isLastBatch: true));
+
+        // Act
+        var result = await _sut.GetOrganizationWorkItemRevisions(null, null, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        var query = Uri.UnescapeDataString(_handler.Requests.Should().ContainSingle().Subject.Uri!.Query);
+        query.Should().Contain("System.TeamProject").And.Contain("System.State").And.NotContain("types=");
+    }
+
+    private static string RevisionPageJson(bool isLastBatch) =>
+        $$$"""{"values":[{"id":101,"rev":1,"fields":{"System.Id":101,"System.Rev":1,"System.ChangedDate":"2026-01-02T10:00:00Z","System.WorkItemType":"Bug","System.State":"New"}}],"isLastBatch":{{{(isLastBatch ? "true" : "false")}}},"continuationToken":"watermark-2"}""";
 
     private static string ProjectsJson(params (int Id, string Project)[] items)
     {

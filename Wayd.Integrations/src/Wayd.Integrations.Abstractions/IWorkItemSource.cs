@@ -87,6 +87,36 @@ public interface IWorkItemSource
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Whether <see cref="GetConnectionWorkItemHistory"/> is supported: the source can read the work item
+    /// history of every workspace of the connection in one stream. Without it, the runner reads each
+    /// workspace's history through <see cref="GetWorkItemHistory"/>.
+    /// </summary>
+    bool ReadsConnectionHistory => false;
+
+    /// <summary>
+    /// Every workspace the connection sets up, paused ones included, known once the sync plan is built. The
+    /// connection's history stream stores revisions only in these: never in another connection's workspace.
+    /// </summary>
+    IReadOnlyCollection<Guid> ConnectionWorkspaceIds => [];
+
+    /// <summary>
+    /// Returns the next batch of work item revisions made anywhere in the external system the connection
+    /// reads, each with the workspace of the connection it was made in, among <paramref name="targets"/> or
+    /// the connection's paused workspaces. The runner calls
+    /// it again with the returned watermark until a batch reports it is the last.
+    /// </summary>
+    /// <remarks>
+    /// Includes revisions of items Wayd does not hold and of parts of the system no workspace syncs;
+    /// the runner keeps those of items Wayd holds. The watermark rules of
+    /// <see cref="GetWorkItemHistory"/> apply.
+    /// </remarks>
+    Task<Result<ConnectionHistoryBatch>> GetConnectionWorkItemHistory(
+        IReadOnlyList<WorkspaceSyncTarget> targets,
+        ConnectionHistoryPosition position,
+        CancellationToken cancellationToken) =>
+        Task.FromResult(Result.Failure<ConnectionHistoryBatch>($"The {Connector} connector cannot read a connection's work item history in one stream."));
+
+    /// <summary>
     /// Returns every revision of the given work items, wherever each was made: in another project
     /// or workspace, or while the item was of a work type the workspace's history skips. The runner
     /// calls it for items whose stored revisions have gaps that

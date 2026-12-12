@@ -1,4 +1,4 @@
-using CSharpFunctionalExtensions;
+﻿using CSharpFunctionalExtensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -80,6 +80,30 @@ public sealed class SyncExternalWorkItemHistoryCommandHandlerTests(SqlServerDbCo
         await using var verify = new WaydDbContextAccessor(_fixture);
         (await BackfilledOnOf(verify.Context, workspaceId, ct)).Should().Be(SyncedAt);
         (await WatermarkOf(verify.Context, workspaceId, ct)).Should().Be("token-2");
+    }
+
+    [Fact]
+    public async Task Handle_AConnectionWideBatch_StoresItsRevisionsAndLeavesTheWorkspaceWatermark()
+    {
+        // Arrange — the workspace read its own history once; the connection's stream carries on from there
+        var ct = TestContext.Current.CancellationToken;
+        await _fixture.ResetWorkData(ct);
+        var (workspaceId, workItemId) = await Seed(ct);
+        await Sync(workspaceId, Revisions().Take(2).ToList(), "token-1", ct);
+
+        // Act
+        await Sync(workspaceId, Revisions().Skip(2).ToList(), null, ct, connectionWide: true);
+        await Sync(workspaceId, [], null, ct, isLastBatch: true, connectionWide: true);
+
+        // Assert
+        await using var verify = new WaydDbContextAccessor(_fixture);
+        var revisions = await verify.Context.WorkItemSourceRevisions.AsNoTracking()
+            .Where(r => r.WorkItemId == workItemId)
+            .Select(r => r.Revision)
+            .ToListAsync(ct);
+        revisions.Should().BeEquivalentTo([1, 2, 3, 4]);
+        (await WatermarkOf(verify.Context, workspaceId, ct)).Should().Be("token-1");
+        (await BackfilledOnOf(verify.Context, workspaceId, ct)).Should().Be(SyncedAt);
     }
 
     [Fact]
@@ -550,7 +574,7 @@ public sealed class SyncExternalWorkItemHistoryCommandHandlerTests(SqlServerDbCo
     ];
 
     /// <returns>The number of periods the batch opened.</returns>
-    private async Task<int> Sync(Guid workspaceId, IReadOnlyList<IExternalWorkItemRevision> revisions, string? watermark, CancellationToken ct, IReadOnlyCollection<int>? filledWorkItemIds = null, bool isLastBatch = false, Instant? now = null, Action<WaydDbContext>? beforeHandling = null)
+    private async Task<int> Sync(Guid workspaceId, IReadOnlyList<IExternalWorkItemRevision> revisions, string? watermark, CancellationToken ct, IReadOnlyCollection<int>? filledWorkItemIds = null, bool isLastBatch = false, Instant? now = null, Action<WaydDbContext>? beforeHandling = null, bool connectionWide = false)
     {
         await using var accessor = new WaydDbContextAccessor(_fixture);
         beforeHandling?.Invoke(accessor.Context);
@@ -558,7 +582,7 @@ public sealed class SyncExternalWorkItemHistoryCommandHandlerTests(SqlServerDbCo
         dateTimeProvider.SetupGet(p => p.Now).Returns(now ?? SyncedAt);
         var handler = new SyncExternalWorkItemHistoryCommandHandler(accessor.Context, accessor.Context, new StatusResolver(accessor.Context), dateTimeProvider.Object, NullLogger<SyncExternalWorkItemHistoryCommandHandler>.Instance);
 
-        var result = await handler.Handle(new SyncExternalWorkItemHistoryCommand(ConnectionId, workspaceId, revisions, watermark, isLastBatch, filledWorkItemIds), ct);
+        var result = await handler.Handle(new SyncExternalWorkItemHistoryCommand(ConnectionId, workspaceId, revisions, watermark, isLastBatch, filledWorkItemIds, connectionWide), ct);
 
         result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
         return result.Value;

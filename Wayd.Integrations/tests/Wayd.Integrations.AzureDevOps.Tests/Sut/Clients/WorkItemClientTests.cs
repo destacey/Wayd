@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text.Json;
 using Wayd.Integrations.AzureDevOps.Clients;
 using Wayd.Integrations.AzureDevOps.Tests.Support;
@@ -12,12 +12,14 @@ public class WorkItemClientTests
     private const string ApiVersion = "7.0";
     private const string ProjectName = "Atlas";
 
+    private static readonly DateTimeOffset _now = new(2026, 12, 11, 15, 0, 0, TimeSpan.Zero);
+
     private readonly StubHttpMessageHandler _handler = new();
     private readonly WorkItemClient _sut;
 
     public WorkItemClientTests()
     {
-        _sut = new WorkItemClient(new HttpClient(_handler), OrganizationUrl, Token, ApiVersion);
+        _sut = new WorkItemClient(new HttpClient(_handler), OrganizationUrl, Token, ApiVersion, new RecordingTimeProvider(_now));
     }
 
     [Fact]
@@ -179,6 +181,7 @@ public class WorkItemClientTests
         query.Should().Contain("fields=System.Id,System.State");
         query.Should().Contain("types=User Story,Bug");
         query.Should().Contain("includeIdentityRef=true");
+        query.Should().Contain($"$maxPageSize={WorkItemClient.RevisionsPageSize}");
         query.Should().NotContain("continuationToken");
     }
 
@@ -207,9 +210,10 @@ public class WorkItemClientTests
         var result = await _sut.GetWorkItemRevisions(ProjectName, "watermark-1", ["System.Id"], [], TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsLastBatch.Should().BeFalse();
-        result.ContinuationToken.Should().Be("watermark-2");
-        var revision = result.Values.Should().ContainSingle().Subject;
+        result.PauseBeforeNextPage.Should().Be(TimeSpan.Zero);
+        result.Batch.IsLastBatch.Should().BeFalse();
+        result.Batch.ContinuationToken.Should().Be("watermark-2");
+        var revision = result.Batch.Values.Should().ContainSingle().Subject;
         revision.Id.Should().Be(101);
         revision.Rev.Should().Be(3);
         revision.Fields!.ChangedDate.Should().Be(new DateTimeOffset(2026, 1, 2, 10, 0, 0, TimeSpan.Zero));
@@ -220,6 +224,71 @@ public class WorkItemClientTests
         revision.Fields.StoryPoints.Should().Be(3);
         revision.Fields.Effort.Should().BeNull();
         _handler.Requests.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task GetWorkItemRevisions_WhenNearTheRateLimit_ReportsThePauseItsHeadersCallFor()
+    {
+        // Arrange - 7 of 200 left, usage clearing in 300s: recovering to 20 takes 13 * 300 / 193 seconds
+        _handler.EnqueueResponse(HttpStatusCode.OK, RevisionBatchJson(isLastBatch: false, continuationToken: "watermark-2"), new Dictionary<string, string>
+        {
+            ["X-RateLimit-Limit"] = "200",
+            ["X-RateLimit-Remaining"] = "7",
+            ["X-RateLimit-Reset"] = (_now.ToUnixTimeSeconds() + 300).ToString(System.Globalization.CultureInfo.InvariantCulture),
+        });
+
+        // Act
+        var result = await _sut.GetWorkItemRevisions(ProjectName, "watermark-1", ["System.Id"], [], TestContext.Current.CancellationToken);
+
+        // Assert
+        result.PauseBeforeNextPage.TotalSeconds.Should().BeApproximately(13 * 300 / 193.0, 0.001);
+    }
+
+    [Fact]
+    public async Task GetOrganizationWorkItemRevisions_ReadsTheOrganizationStreamFromTheStartTime()
+    {
+        // Arrange
+        _handler.EnqueueResponse(HttpStatusCode.OK, RevisionBatchJson(isLastBatch: true, continuationToken: "watermark-2"));
+
+        // Act
+        await _sut.GetOrganizationWorkItemRevisions(null, new DateTimeOffset(2026, 12, 10, 4, 29, 47, TimeSpan.Zero), ["System.Id", "System.TeamProject"], TestContext.Current.CancellationToken);
+
+        // Assert
+        var request = _handler.Requests.Should().ContainSingle().Subject;
+        request.Uri!.AbsolutePath.Should().Be("/acme/_apis/wit/reporting/workitemrevisions");
+        var query = Uri.UnescapeDataString(request.Uri.Query);
+        query.Should().Contain("startDateTime=2026-12-10T04:29:47.000Z");
+        query.Should().Contain("fields=System.Id,System.TeamProject");
+        query.Should().NotContain("types=");
+        query.Should().NotContain("continuationToken=");
+    }
+
+    [Fact]
+    public async Task GetOrganizationWorkItemRevisions_WithAContinuationToken_LeavesOutTheStartTime()
+    {
+        // Arrange
+        _handler.EnqueueResponse(HttpStatusCode.OK, RevisionBatchJson(isLastBatch: true, continuationToken: "watermark-2"));
+
+        // Act
+        await _sut.GetOrganizationWorkItemRevisions("watermark-1", new DateTimeOffset(2026, 12, 10, 4, 29, 47, TimeSpan.Zero), ["System.Id"], TestContext.Current.CancellationToken);
+
+        // Assert
+        var query = _handler.Requests.Should().ContainSingle().Subject.Uri!.Query;
+        query.Should().Contain("continuationToken=watermark-1");
+        query.Should().NotContain("startDateTime=");
+    }
+
+    [Fact]
+    public async Task GetOrganizationWorkItemRevisions_ReadsTheProjectOfEachRevision()
+    {
+        // Arrange
+        _handler.EnqueueResponse(HttpStatusCode.OK, RevisionBatchJson(isLastBatch: true, continuationToken: "watermark-2").Replace("\"System.Rev\": 3,", "\"System.Rev\": 3, \"System.TeamProject\": \"Atlas\","));
+
+        // Act
+        var result = await _sut.GetOrganizationWorkItemRevisions(null, null, ["System.Id"], TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Batch.Values.Should().ContainSingle().Which.Fields!.TeamProject.Should().Be("Atlas");
     }
 
     [Fact]

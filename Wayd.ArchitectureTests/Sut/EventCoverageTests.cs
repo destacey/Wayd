@@ -244,6 +244,7 @@ public partial class EventCoverageTests
         [typeof(StatusTransition)] = "A transition row the owning record writes alongside its status-changed event.",
         [typeof(ImportProcess)] = "The state of an import run, advanced per chunk; it is the record of the run.",
         [typeof(SyncRun)] = "The state of a sync run; it is the record of the run.",
+        [typeof(ConnectionHistoryCursor)] = "Sync bookkeeping on where a connection's history stream stands, moved every page.",
         [typeof(WorkItemStateHistory)] = "A work item's history imported from the source's revisions; it is the record.",
         [typeof(WorkItemSourceRevision)] = "A work item's revisions as the source recorded them; it is the record.",
         [typeof(WorkItemRevisionFill)] = "Sync bookkeeping: when an item's missing revisions were last fetched.",

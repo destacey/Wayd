@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Wayd.AppIntegration.Domain.Models.AzureOpenAI;
 using Wayd.AppIntegration.Domain.Models.Entra;
@@ -153,6 +153,33 @@ public class TeamsConnectionConfig : IEntityTypeConfiguration<TeamsConnection>
         builder.Property(c => c.Configuration)
             .HasEncryptedJsonConversion()
             .HasColumnName("Configuration");
+    }
+}
+
+/// <summary>Maps a connection's work item history cursor: one row per connection, keyed by it.</summary>
+public class ConnectionHistoryCursorConfig : IEntityTypeConfiguration<ConnectionHistoryCursor>
+{
+    /// <summary>Maps the table, its key, the watermark's length, and the covered workspaces as a JSON array.</summary>
+    public void Configure(EntityTypeBuilder<ConnectionHistoryCursor> builder)
+    {
+        builder.ToTable("ConnectionHistoryCursors", SchemaNames.AppIntegration);
+
+        builder.HasKey(c => c.ConnectionId);
+        builder.Property(c => c.ConnectionId).ValueGeneratedNever();
+
+        builder.Property(c => c.Watermark).IsRequired().HasMaxLength(1024);
+        builder.Property(c => c.UpdatedOn).IsRequired();
+
+        // A small set, only ever read with its cursor, so a JSON array of ids rather than a join table.
+        builder.PrimitiveCollection(c => c.CoveredWorkspaceIds)
+            .HasColumnName("CoveredWorkspaceIds")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        // A cursor is meaningless without its connection's stream.
+        builder.HasOne<Connection>()
+            .WithOne()
+            .HasForeignKey<ConnectionHistoryCursor>(c => c.ConnectionId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }
 

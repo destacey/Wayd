@@ -384,4 +384,20 @@ public class RichTextMarkdownTests
         // Assert
         result.Should().Be(string.Concat(Enumerable.Repeat(@"\>", 100_000)) + " deep");
     }
+
+    [Fact]
+    public void ToMarkdown_WithHtmlTheConverterPassesThrough_KeepsOnlyTheSafeAttributes()
+    {
+        // Arrange - a table inside a table, as pasted from an email, comes through as HTML
+        const string html = "<table width=\"100%\"><tr><td style=\"color:red\"><table onclick=\"steal()\"><tr>"
+            + "<td colspan=\"2\" style=\"x\"><a href=\"https://e.example/\" style=\"y\" onmouseover=\"z\">go</a>"
+            + "<style>td{}</style><script>alert(1)</script></td></tr></table></td></tr></table>";
+
+        // Act
+        var result = RichTextMarkdown.ToMarkdown(html, RichTextFormat.Html);
+
+        // Assert
+        result.Should().Contain("<td colspan=\"2\"><a href=\"https://e.example/\">go</a></td>")
+            .And.NotContainAny("style", "onclick", "onmouseover", "width", "alert", "td{}");
+    }
 }

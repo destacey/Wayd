@@ -142,6 +142,20 @@ internal static partial class RichTextMarkdown
         foreach (var image in body.QuerySelectorAll("img").ToList())
             image.Replace(ImageReplacement(document, image));
 
+        foreach (var removed in body.QuerySelectorAll(RemovedElements).ToList())
+            removed.Remove();
+
+        // The converter passes what Markdown cannot hold, such as a table inside a table, through as HTML, so
+        // attributes are cut back here to those safe to serve.
+        foreach (var element in body.QuerySelectorAll("*"))
+        {
+            foreach (var attribute in element.Attributes.ToList())
+            {
+                if (!IsKeptHtmlAttribute(element.LocalName, attribute.Name))
+                    element.RemoveAttribute(attribute.Name);
+            }
+        }
+
         EscapeText(body);
 
         var converter = new Converter(new Config
@@ -157,6 +171,23 @@ internal static partial class RichTextMarkdown
 
         return converter.Convert(body.InnerHtml).Trim();
     }
+
+    /// <summary>Elements whose content is script, style or something embedded, dropped content and all.</summary>
+    private const string RemovedElements = "script, style, iframe, object, embed, template, noscript, noembed, noframes, textarea, select, title, svg, math, frame, frameset, applet, link, meta, base, form, input, button";
+
+    /// <summary>
+    /// Whether an attribute survives HTML conversion: a link's address (already checked), table spans, a list's
+    /// start, and the class that names a code block's language.
+    /// </summary>
+    private static bool IsKeptHtmlAttribute(string element, string attribute) => (element, attribute) switch
+    {
+        ("a", "href") => true,
+        ("td" or "th", "colspan" or "rowspan") => true,
+        ("col" or "colgroup", "span") => true,
+        ("ol", "start") => true,
+        ("pre" or "code", "class") => true,
+        _ => false,
+    };
 
     private static bool DepthExceeds(IElement root, int maxDepth)
     {

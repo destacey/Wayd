@@ -207,13 +207,11 @@ public sealed class DurableEventRoutingTests(WaydSqlServerApiFactory factory)
 
         // Act / Assert — every chain handling a durable event carries the failure policy: three
         // retry-with-cooldown slots (1s / 5s / 15s) plus a terminal dead-letter slot = four. An event with
-        // several handlers has one chain per handler (MultipleHandlerBehavior.Separated), under the root.
+        // several handlers has one chain per handler type.
         foreach (var durableEventType in durableEventTypes)
         {
-            var root = runtime.Handlers.ChainFor(durableEventType);
-            Assert.True(root is not null, $"No handler chain found for durable event {durableEventType.Name}");
-            var chains = root!.ByEndpoint.Prepend(root).Where(c => c.Handlers.Count > 0).ToList();
-            Assert.NotEmpty(chains);
+            var chains = runtime.Handlers.ChainsFor(durableEventType).Where(c => c.Handlers.Count > 0).ToList();
+            Assert.True(chains.Count > 0, $"No handler chain found for durable event {durableEventType.Name}");
             Assert.All(chains, chain =>
             {
                 var rule = Assert.Single(chain.Failures);
@@ -413,7 +411,7 @@ public sealed class DurableEventRoutingTests(WaydSqlServerApiFactory factory)
 
         var runtime = (WolverineRuntime)_factory.Services.GetRequiredService<IWolverineRuntime>();
         var planningChain = Assert.Single(
-            runtime.Handlers.ChainFor(typeof(TeamDetailsUpdatedEvent))!.ByEndpoint,
+            runtime.Handlers.ChainsFor(typeof(TeamDetailsUpdatedEvent)),
             c => c.Handlers.Any(h => h.HandlerType == typeof(PlanningTeamChangeEventHandler)));
         var deadLetter = Assert.Single(deadLetters);
         Assert.Equal(Assert.Single(planningChain.Endpoints).Uri, deadLetter.Envelope.Destination);
@@ -424,9 +422,10 @@ public sealed class DurableEventRoutingTests(WaydSqlServerApiFactory factory)
     [Fact]
     public async Task DurableEvent_OnTheQueueNamedForItsType_ReachesEveryHandler()
     {
-        // Arrange — a team with all four copies, then the copies removed. An event with several handlers once had
-        // one queue named after its type; an envelope stored for that queue before each handler had its own must
-        // still reach them all, here by rebuilding every copy from the source team.
+        // Arrange — a team with all four copies, then the copies removed. An event is delivered on a queue named
+        // after its type while it has one handler, and on a queue per handler once it has several. An envelope
+        // stored for the type's queue before the second handler was added must still reach them all (Wolverine
+        // relays it), here by rebuilding every copy from the source team.
         var ct = TestContext.Current.CancellationToken;
         var code = $"L{Guid.NewGuid():N}"[..8].ToUpperInvariant();
         var name = $"Legacy Queue Team {code}";
@@ -455,7 +454,7 @@ public sealed class DurableEventRoutingTests(WaydSqlServerApiFactory factory)
 
         var created = new TeamCreatedEvent(teamId, teamKey, new TeamCode(code), name, null, TeamType.Team,
             new LocalDate(2026, 1, 15), null, true, EventActor.System, Now);
-        var typeNamedQueue = new Uri($"local://{TypeNamedQueueForwarding.QueueNameFor(typeof(TeamCreatedEvent))}/");
+        var typeNamedQueue = new Uri($"local://{typeof(TeamCreatedEvent).FullName!.ToLowerInvariant()}/");
 
         // Act
         using (var scope = _factory.Services.CreateScope())

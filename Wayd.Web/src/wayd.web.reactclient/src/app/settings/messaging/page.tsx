@@ -205,7 +205,7 @@ const MessagingPage = () => {
           valueStyle={
             counts?.deadLetter ? { color: 'var(--ant-color-error)' } : undefined
           }
-          tooltip="Messages that failed every retry attempt. Unlike the other buckets, these persist until you replay or discard them below — this is the tile to watch."
+          tooltip="Messages that failed every retry attempt. Unlike the other buckets, these are kept for 30 days unless you replay or discard them below — this is the tile to watch."
         />
         <MetricCard
           cardStyle={METRIC_CARD_FLEX}

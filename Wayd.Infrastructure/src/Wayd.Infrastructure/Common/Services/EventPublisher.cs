@@ -26,7 +26,7 @@ public class EventPublisher : IEventPublisher
         // events are raised with no handler and are only recorded in the activity log, so ask the handler
         // graph first. Wolverine routes on the runtime type, so passing the event via its IEvent variable
         // still dispatches to the concrete event type's handler.
-        if (_runtime.Handlers.ChainFor(@event.GetType()) is null)
+        if (_runtime.Handlers.ChainsFor(@event.GetType()).Count == 0)
         {
             return;
         }

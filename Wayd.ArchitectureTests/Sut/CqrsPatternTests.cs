@@ -12,7 +12,7 @@ namespace Wayd.ArchitectureTests.Sut;
 ///
 /// Handlers:
 /// - Named <c>...Handler</c>, and public (Wolverine's generated code cannot invoke internal handlers)
-/// - Exactly one per command or query (Wolverine silently combines duplicates)
+/// - Exactly one per command or query (Wolverine accepts a second handler at startup; the dispatch then fails)
 /// - Never inject another handler; dispatch through <c>IDispatcher</c>
 /// - A command handler's <c>Handle</c> returns <c>Task&lt;Result&gt;</c> or <c>Task&lt;Result&lt;T&gt;&gt;</c>
 ///
@@ -301,7 +301,7 @@ public class CqrsPatternTests
     [Fact]
     public void EachCommandOrQuery_ShouldHaveExactlyOneHandler()
     {
-        // Arrange - Wolverine silently combines multiple handlers for the same message instead of rejecting them.
+        // Arrange - Wolverine accepts a second handler for a message at startup; dispatching the message then fails.
         var applicationAssemblies = AssemblyHelper.GetApplicationAssemblies();
         var infrastructureAssemblies = AssemblyHelper.GetInfrastructureAssemblies();
         var assemblies = applicationAssemblies.Concat(infrastructureAssemblies).Distinct().ToArray();
@@ -326,7 +326,7 @@ public class CqrsPatternTests
 
         // Assert
         handlersByMessage.Should().BeEmpty(
-            "Each command/query must have exactly one handler; Wolverine would otherwise silently combine them. Duplicates: {0}",
+            "Each command/query must have exactly one handler; Wolverine accepts a second at startup and the dispatch then fails. Duplicates: {0}",
             string.Join("; ", handlersByMessage));
     }
 

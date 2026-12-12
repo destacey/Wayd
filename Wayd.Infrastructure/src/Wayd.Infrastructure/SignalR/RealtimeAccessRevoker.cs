@@ -151,7 +151,12 @@ internal sealed class RealtimeAccessRevoker(
         }
     }
 
-    private static async Task<bool> CanAccess(
+    /// <summary>
+    /// Whether the record still admits the user. A check that fails keeps them and moves on to the next: the
+    /// connection's next sign-in refresh asks again, and evicts if that fails too (see
+    /// <see cref="PresenceHub.OnAuthenticationRefreshedAsync"/>). Only cancellation stops the remaining checks.
+    /// </summary>
+    private async Task<bool> CanAccess(
         Func<Guid, string, CancellationToken, Task<bool>> canUserAccess,
         Guid recordId,
         string userId,
@@ -165,6 +170,11 @@ internal sealed class RealtimeAccessRevoker(
         {
             // A deleted user holds nothing.
             return false;
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(ex, "Could not re-check record {RecordId} for user {UserId}; their connections stay until their next sign-in refresh.", recordId, userId);
+            return true;
         }
     }
 

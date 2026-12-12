@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.FeatureManagement;
 using Wayd.Common.Application.Exceptions;
 using Wayd.Common.Domain.FeatureManagement;
@@ -33,13 +34,15 @@ public class StoryMapHubTests
         bool mapAdmits = true,
         bool mapAdmitsOnceJoined = true,
         bool mapAdmitsOnRefresh = true,
-        bool userDeletedByRefresh = false)
+        bool userDeletedByRefresh = false,
+        Mock<IStoryMapAccess>? access = null)
     {
         connectionId ??= Guid.NewGuid().ToString();
 
         var mockContext = new Mock<HubCallerContext>();
         mockContext.Setup(c => c.ConnectionId).Returns(connectionId);
         mockContext.Setup(c => c.User).Returns(user);
+        mockContext.Setup(c => c.Items).Returns(new Dictionary<object, object?>());
 
         var mockGroups = new Mock<IGroupManager>();
         mockGroups
@@ -71,6 +74,24 @@ public class StoryMapHubTests
 
         // Asked before and after the group add, then on a refresh; a hub joined to several maps is asked again
         // for each.
+        access ??= AccessAnswering(mapAdmits, mapAdmitsOnceJoined, mapAdmitsOnRefresh, userDeletedByRefresh);
+
+        var hub = new StoryMapHub(featureManager.Object, access.Object, NullLogger<StoryMapHub>.Instance)
+        {
+            Context = mockContext.Object,
+            Groups = mockGroups.Object,
+            Clients = mockClients.Object,
+        };
+
+        return (hub, callerProxy, othersProxy, mockGroups);
+    }
+
+    private static Mock<IStoryMapAccess> AccessAnswering(
+        bool mapAdmits,
+        bool mapAdmitsOnceJoined,
+        bool mapAdmitsOnRefresh,
+        bool userDeletedByRefresh)
+    {
         var access = new Mock<IStoryMapAccess>();
         if (mapAdmits && mapAdmitsOnceJoined && mapAdmitsOnRefresh && !userDeletedByRefresh)
         {
@@ -90,14 +111,7 @@ public class StoryMapHubTests
                 answers.ReturnsAsync(mapAdmitsOnRefresh);
         }
 
-        var hub = new StoryMapHub(featureManager.Object, access.Object)
-        {
-            Context = mockContext.Object,
-            Groups = mockGroups.Object,
-            Clients = mockClients.Object,
-        };
-
-        return (hub, callerProxy, othersProxy, mockGroups);
+        return access;
     }
 
     private static (StoryMapHub Hub, Mock<ISingleClientProxy> CallerProxy, Mock<IClientProxy> OthersProxy) BuildHub(
@@ -531,5 +545,59 @@ public class StoryMapHubTests
             Times.Once);
         othersProxy.Verify(p => p.SendCoreAsync("ParticipantLeft", It.IsAny<object?[]>(), It.IsAny<CancellationToken>()), Times.Once);
         PresenceHub.ConnectionsOf<StoryMapHub>(TestUserId).Should().NotContain((connectionId, mapId.ToString()));
+    }
+
+    [Fact]
+    public async Task OnAuthenticationRefreshedAsync_MapCheckFails_KeepsTheConnectionUntilTheNextRefresh()
+    {
+        // Arrange
+        var mapId = Guid.NewGuid();
+        var connectionId = Guid.NewGuid().ToString();
+        var (hub, callerProxy, groups) = await JoinMapThenFailEveryCheck(mapId, connectionId);
+
+        // Act
+        await hub.OnAuthenticationRefreshedAsync();
+
+        // Assert
+        groups.Verify(g => g.RemoveFromGroupAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        callerProxy.Verify(p => p.SendCoreAsync("AccessRevoked", It.IsAny<object?[]>(), It.IsAny<CancellationToken>()), Times.Never);
+        PresenceHub.ConnectionsOf<StoryMapHub>(TestUserId).Should().Contain((connectionId, mapId.ToString()));
+    }
+
+    [Fact]
+    public async Task OnAuthenticationRefreshedAsync_MapCheckFailsTwiceInARow_EvictsTheConnection()
+    {
+        // Arrange
+        var mapId = Guid.NewGuid();
+        var connectionId = Guid.NewGuid().ToString();
+        var (hub, callerProxy, groups) = await JoinMapThenFailEveryCheck(mapId, connectionId);
+        await hub.OnAuthenticationRefreshedAsync();
+
+        // Act
+        await hub.OnAuthenticationRefreshedAsync();
+
+        // Assert
+        groups.Verify(g => g.RemoveFromGroupAsync(connectionId, mapId.ToString(), It.IsAny<CancellationToken>()), Times.Once);
+        callerProxy.Verify(
+            p => p.SendCoreAsync("AccessRevoked", It.Is<object?[]>(a => a.Length == 1 && (string?)a[0] == mapId.ToString()), It.IsAny<CancellationToken>()),
+            Times.Once);
+        PresenceHub.ConnectionsOf<StoryMapHub>(TestUserId).Should().NotContain((connectionId, mapId.ToString()));
+    }
+
+    /// <summary>Joins a map that admits the user, then fails every later check as a database fault would.</summary>
+    private static async Task<(StoryMapHub Hub, Mock<ISingleClientProxy> CallerProxy, Mock<IGroupManager> Groups)> JoinMapThenFailEveryCheck(
+        Guid mapId,
+        string connectionId)
+    {
+        var joined = false;
+        var access = new Mock<IStoryMapAccess>();
+        access
+            .Setup(a => a.CanUserAccess(mapId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(() => joined ? Task.FromException<bool>(new TimeoutException()) : Task.FromResult(true));
+        var user = Principal((ClaimTypes.NameIdentifier, TestUserId), (ClaimTypes.Email, TestEmail));
+        var (hub, callerProxy, _, groups) = BuildHubWithGroups(user, connectionId, access: access);
+        await hub.JoinMap(mapId);
+        joined = true;
+        return (hub, callerProxy, groups);
     }
 }

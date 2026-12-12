@@ -7,6 +7,7 @@ import { useMarkdownComponents } from '.'
 import rehypeRaw from 'rehype-raw'
 import rehypeSanitize from 'rehype-sanitize'
 import { sanitizeSchema } from './sanitize-schema'
+import rehypeImagesAsLinks from './rehype-images-as-links'
 import './markdown-renderer.css'
 
 const remarkPlugins: Options['remarkPlugins'] = [remarkGfm]
@@ -18,11 +19,24 @@ const rehypePlugins: Options['rehypePlugins'] = [
   [rehypeSanitize, sanitizeSchema],
 ]
 
+const rehypePluginsWithImagesAsLinks: Options['rehypePlugins'] = [
+  ...rehypePlugins,
+  rehypeImagesAsLinks,
+]
+
 interface MarkdownRendererProps {
   markdown?: string | null
+  /**
+   * Show each image as a link to it rather than loading it. For text synced
+   * from another system, whose images live there behind its own sign-in.
+   */
+  imagesAsLinks?: boolean
 }
 
-const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ markdown }) => {
+const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
+  markdown,
+  imagesAsLinks = false,
+}) => {
   const markdownComponents = useMarkdownComponents()
 
   if (!markdown) return null
@@ -31,7 +45,9 @@ const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ markdown }) => {
       <ReactMarkdown
         components={markdownComponents}
         remarkPlugins={remarkPlugins}
-        rehypePlugins={rehypePlugins}
+        rehypePlugins={
+          imagesAsLinks ? rehypePluginsWithImagesAsLinks : rehypePlugins
+        }
       >
         {markdown}
       </ReactMarkdown>

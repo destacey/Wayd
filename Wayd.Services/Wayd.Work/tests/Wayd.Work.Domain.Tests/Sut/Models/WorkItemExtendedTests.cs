@@ -63,6 +63,28 @@ public sealed class WorkItemExtendedTests
         extended.LastModifiedByExternalId.Should().Be(CreatedBy);
     }
 
+    // The rich text is often all an item reports beyond its team, so each field alone must keep the row.
+    [Theory]
+    [InlineData("Description", null, null)]
+    [InlineData(null, "Criteria", null)]
+    [InlineData(null, null, "Steps")]
+    public void Create_ReturnsARow_WhenOnlyRichTextIsPresent(string? description, string? acceptanceCriteria, string? reproSteps)
+    {
+        // Arrange & Act
+        var extended = WorkItemExtended.Create(
+            _workItemId,
+            null,
+            description: description,
+            acceptanceCriteria: acceptanceCriteria,
+            reproSteps: reproSteps);
+
+        // Assert
+        extended.Should().NotBeNull();
+        extended!.Description.Should().Be(description);
+        extended.AcceptanceCriteria.Should().Be(acceptanceCriteria);
+        extended.ReproSteps.Should().Be(reproSteps);
+    }
+
     [Fact]
     public void Update_CarriesEveryFieldFromTheIncomingRow()
     {
@@ -73,7 +95,10 @@ public sealed class WorkItemExtendedTests
             "Contoso\\Sprint 15",
             assignedToExternalId: AssignedTo,
             createdByExternalId: CreatedBy,
-            lastModifiedByExternalId: CreatedBy);
+            lastModifiedByExternalId: CreatedBy,
+            description: "New description",
+            acceptanceCriteria: "New criteria",
+            reproSteps: "New steps");
 
         // Act
         extended.Update(incoming);
@@ -83,6 +108,9 @@ public sealed class WorkItemExtendedTests
         extended.AssignedToExternalId.Should().Be(AssignedTo);
         extended.CreatedByExternalId.Should().Be(CreatedBy);
         extended.LastModifiedByExternalId.Should().Be(CreatedBy);
+        extended.Description.Should().Be("New description");
+        extended.AcceptanceCriteria.Should().Be("New criteria");
+        extended.ReproSteps.Should().Be("New steps");
     }
 
     [Fact]
@@ -92,7 +120,10 @@ public sealed class WorkItemExtendedTests
         var extended = WorkItemExtended.Create(
             _workItemId,
             IterationPath,
-            assignedToExternalId: AssignedTo)!;
+            assignedToExternalId: AssignedTo,
+            description: "Description",
+            acceptanceCriteria: "Criteria",
+            reproSteps: "Steps")!;
 
         // Act
         extended.Update(null);
@@ -100,5 +131,8 @@ public sealed class WorkItemExtendedTests
         // Assert
         extended.ExternalTeamIdentifier.Should().BeNull();
         extended.AssignedToExternalId.Should().BeNull();
+        extended.Description.Should().BeNull();
+        extended.AcceptanceCriteria.Should().BeNull();
+        extended.ReproSteps.Should().BeNull();
     }
 }

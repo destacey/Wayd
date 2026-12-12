@@ -9172,6 +9172,9 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("AcceptanceCriteria")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("AssignedToExternalId")
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)");
@@ -9180,6 +9183,9 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)");
 
+                    b.Property<string>("Description")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("ExternalTeamIdentifier")
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)");
@@ -9187,6 +9193,9 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations
                     b.Property<string>("LastModifiedByExternalId")
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("ReproSteps")
+                        .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
 

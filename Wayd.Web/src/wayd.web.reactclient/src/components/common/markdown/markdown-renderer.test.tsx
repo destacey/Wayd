@@ -43,6 +43,75 @@ describe('MarkdownRenderer', () => {
     expect(screen.getByText('overlay')).toBeInTheDocument()
   })
 
+  it('shows an image as a link to it when imagesAsLinks is set', () => {
+    // Arrange
+    const markdown =
+      '![Login page](https://dev.azure.com/o/a.png) and <img src="https://dev.azure.com/o/b.png">'
+
+    // Act
+    const { container } = render(
+      <MarkdownRenderer markdown={markdown} imagesAsLinks />,
+    )
+
+    // Assert
+    expect(container.querySelector('img')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Login page' })).toHaveAttribute(
+      'href',
+      'https://dev.azure.com/o/a.png',
+    )
+    expect(screen.getByRole('link', { name: 'Image' })).toHaveAttribute(
+      'href',
+      'https://dev.azure.com/o/b.png',
+    )
+  })
+
+  it('shows a reference-style image as a link when imagesAsLinks is set', () => {
+    // Arrange
+    const markdown = '![Diagram][d]\n\n[d]: https://dev.azure.com/o/d.png'
+
+    // Act
+    const { container } = render(
+      <MarkdownRenderer markdown={markdown} imagesAsLinks />,
+    )
+
+    // Assert
+    expect(container.querySelector('img')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Diagram' })).toHaveAttribute(
+      'href',
+      'https://dev.azure.com/o/d.png',
+    )
+  })
+
+  it('keeps only the alt text of an image inside a link when imagesAsLinks is set', () => {
+    // Arrange
+    const markdown =
+      '[![Logo](https://dev.azure.com/o/l.png)](https://example.com/)'
+
+    // Act
+    const { container } = render(
+      <MarkdownRenderer markdown={markdown} imagesAsLinks />,
+    )
+
+    // Assert
+    expect(container.querySelector('img')).toBeNull()
+    expect(container.querySelectorAll('a')).toHaveLength(1)
+    expect(screen.getByRole('link', { name: 'Logo' })).toHaveAttribute(
+      'href',
+      'https://example.com/',
+    )
+  })
+
+  it('renders images when imagesAsLinks is not set', () => {
+    // Arrange / Act
+    const { container } = render(
+      <MarkdownRenderer markdown="![Login page](https://example.com/a.png)" />,
+    )
+
+    // Assert
+    expect(container.querySelector('img')).not.toBeNull()
+    expect(screen.queryByRole('link', { name: 'Login page' })).toBeNull()
+  })
+
   it('blanks javascript: links', () => {
     // Arrange / Act
     const { container } = render(

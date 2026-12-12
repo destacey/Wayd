@@ -10,13 +10,19 @@ public sealed class WorkItemExtended
         string? iterationPath,
         string? assignedToExternalId,
         string? createdByExternalId,
-        string? lastModifiedByExternalId)
+        string? lastModifiedByExternalId,
+        string? description,
+        string? acceptanceCriteria,
+        string? reproSteps)
     {
         Id = id;
         ExternalTeamIdentifier = iterationPath;
         AssignedToExternalId = assignedToExternalId;
         CreatedByExternalId = createdByExternalId;
         LastModifiedByExternalId = lastModifiedByExternalId;
+        Description = description;
+        AcceptanceCriteria = acceptanceCriteria;
+        ReproSteps = reproSteps;
     }
 
     /// <summary>
@@ -45,13 +51,39 @@ public sealed class WorkItemExtended
     /// <summary>The external system's identity id for whoever last changed this item.</summary>
     public string? LastModifiedByExternalId { get; private set; }
 
+    /// <summary>
+    /// The item's description as Markdown, converted from the external system's rich text. Kept here rather
+    /// than on the work item so the text does not ride along on every query of the work item table.
+    /// </summary>
+    public string? Description { get; private set; }
+
+    /// <summary>The item's acceptance criteria as Markdown.</summary>
+    public string? AcceptanceCriteria { get; private set; }
+
+    /// <summary>A bug's steps to reproduce as Markdown.</summary>
+    public string? ReproSteps { get; private set; }
+
     public void Update(WorkItemExtended? workItemExtended)
     {
         ExternalTeamIdentifier = workItemExtended?.ExternalTeamIdentifier;
         AssignedToExternalId = workItemExtended?.AssignedToExternalId;
         CreatedByExternalId = workItemExtended?.CreatedByExternalId;
         LastModifiedByExternalId = workItemExtended?.LastModifiedByExternalId;
+        Description = workItemExtended?.Description;
+        AcceptanceCriteria = workItemExtended?.AcceptanceCriteria;
+        ReproSteps = workItemExtended?.ReproSteps;
     }
+
+    /// <summary>A copy of this row keyed to another work item, for a row built before its item's id existed.</summary>
+    internal WorkItemExtended For(Guid id) => new(
+        id,
+        ExternalTeamIdentifier,
+        AssignedToExternalId,
+        CreatedByExternalId,
+        LastModifiedByExternalId,
+        Description,
+        AcceptanceCriteria,
+        ReproSteps);
 
     /// <summary>
     /// Creates the row only when the sync actually reported something to keep, so an item with no
@@ -68,18 +100,27 @@ public sealed class WorkItemExtended
         string? externalTeamIdentifier,
         string? assignedToExternalId = null,
         string? createdByExternalId = null,
-        string? lastModifiedByExternalId = null)
+        string? lastModifiedByExternalId = null,
+        string? description = null,
+        string? acceptanceCriteria = null,
+        string? reproSteps = null)
     {
         return string.IsNullOrWhiteSpace(externalTeamIdentifier)
             && string.IsNullOrWhiteSpace(assignedToExternalId)
             && string.IsNullOrWhiteSpace(createdByExternalId)
             && string.IsNullOrWhiteSpace(lastModifiedByExternalId)
+            && string.IsNullOrWhiteSpace(description)
+            && string.IsNullOrWhiteSpace(acceptanceCriteria)
+            && string.IsNullOrWhiteSpace(reproSteps)
             ? null
             : new WorkItemExtended(
                 id,
                 externalTeamIdentifier,
                 assignedToExternalId,
                 createdByExternalId,
-                lastModifiedByExternalId);
+                lastModifiedByExternalId,
+                description,
+                acceptanceCriteria,
+                reproSteps);
     }
 }

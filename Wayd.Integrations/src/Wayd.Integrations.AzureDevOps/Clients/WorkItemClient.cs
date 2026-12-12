@@ -169,6 +169,10 @@ internal sealed class WorkItemClient : BaseClient
 
             // An empty batch is legitimate under errorPolicy=omit: every id in it was deleted
             // between the WIQL query and this fetch.
+            // Converted now, so the raw HTML of this batch is released before the next one is read.
+            foreach (var workItem in response.Data.Value)
+                workItem.ConvertRichTextToMarkdown();
+
             workItems.AddRange(response.Data.Value);
 
             var bodyParameter = request.Parameters.OfType<BodyParameter>().Single();

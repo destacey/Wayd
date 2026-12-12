@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Wayd.Common.Application.Interfaces.ExternalWork;
 using Wayd.Integrations.AzureDevOps.Models.Contracts;
 using Wayd.Integrations.AzureDevOps.Models.Projects;
+using Wayd.Integrations.AzureDevOps.Utils;
 using NodaTime;
 
 namespace Wayd.Integrations.AzureDevOps.Models.WorkItems;
@@ -17,6 +18,60 @@ internal class WorkItemResponse
 
     [JsonPropertyName("fields")]
     public required WorkItemFieldsResponse Fields { get; set; }
+
+    /// <summary>
+    /// Each multi-line text field's format, keyed by field reference name: <c>markdown</c> for one an
+    /// organization has switched to Markdown, otherwise <c>html</c>. Null when Azure DevOps leaves it out.
+    /// </summary>
+    [JsonPropertyName("multilineFieldsFormat")]
+    public Dictionary<string, string>? MultilineFieldsFormat { get; set; }
+
+    /// <summary>
+    /// How a rich-text field holds its value. Once Azure DevOps reports formats at all, a field it leaves out is
+    /// HTML, the format every field has until an organization switches it; only a response with no formats at all
+    /// leaves the format unknown.
+    /// </summary>
+    internal RichTextFormat FormatOf(string fieldReferenceName)
+    {
+        if (MultilineFieldsFormat is null)
+            return RichTextFormat.Unknown;
+
+        foreach (var (field, format) in MultilineFieldsFormat)
+        {
+            if (string.Equals(field, fieldReferenceName, StringComparison.OrdinalIgnoreCase))
+                return string.Equals(format, "markdown", StringComparison.OrdinalIgnoreCase)
+                    ? RichTextFormat.Markdown
+                    : RichTextFormat.Html;
+        }
+
+        return RichTextFormat.Html;
+    }
+
+    private bool _richTextConverted;
+
+    /// <summary>
+    /// Replaces the rich-text fields with their Markdown, once. The work item client calls it as each batch
+    /// arrives, so a sync holds the project's Markdown rather than its raw HTML, inline images and all, until
+    /// every batch is read.
+    /// </summary>
+    internal void ConvertRichTextToMarkdown()
+    {
+        if (_richTextConverted)
+            return;
+
+        Fields.Description = RichTextMarkdown.ToMarkdown(Fields.Description, FormatOf(WorkItemRichTextFields.Description));
+        Fields.AcceptanceCriteria = RichTextMarkdown.ToMarkdown(Fields.AcceptanceCriteria, FormatOf(WorkItemRichTextFields.AcceptanceCriteria));
+        Fields.ReproSteps = RichTextMarkdown.ToMarkdown(Fields.ReproSteps, FormatOf(WorkItemRichTextFields.ReproSteps));
+        _richTextConverted = true;
+    }
+}
+
+/// <summary>The reference names of the rich-text fields the item sync reads.</summary>
+internal static class WorkItemRichTextFields
+{
+    public const string Description = "System.Description";
+    public const string AcceptanceCriteria = "Microsoft.VSTS.Common.AcceptanceCriteria";
+    public const string ReproSteps = "Microsoft.VSTS.TCM.ReproSteps";
 }
 
 internal static class WorkItemResponseExtensions
@@ -28,6 +83,7 @@ internal static class WorkItemResponseExtensions
         var created = Instant.FromDateTimeOffset(workItem.Fields.CreatedDate);
         Instant? activated = workItem.Fields.ActivatedDate.HasValue ? Instant.FromDateTimeUtc(workItem.Fields.ActivatedDate.Value) : null;
         Instant? closed = workItem.Fields.ClosedDate.HasValue ? Instant.FromDateTimeUtc(workItem.Fields.ClosedDate.Value) : null;
+        workItem.ConvertRichTextToMarkdown();
 
 
         return new AzdoWorkItem()
@@ -59,6 +115,9 @@ internal static class WorkItemResponseExtensions
             Tags = string.IsNullOrWhiteSpace(workItem.Fields.Tags)
                 ? []
                 : [.. workItem.Fields.Tags.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)],
+            Description = workItem.Fields.Description,
+            AcceptanceCriteria = workItem.Fields.AcceptanceCriteria,
+            ReproSteps = workItem.Fields.ReproSteps,
         };
     }
 

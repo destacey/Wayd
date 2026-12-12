@@ -107,6 +107,14 @@ public static class WorkItemFakerExtensions
         return faker;
     }
 
+    /// <summary>An item whose extended row holds the given rich text, keyed to the item's own id.</summary>
+    public static WorkItemFaker WithRichText(this WorkItemFaker faker, string? description, string? acceptanceCriteria, string? reproSteps)
+    {
+        faker.RuleFor(x => x.ExtendedProps, (_, item) => WorkItemExtended.Create(
+            item.Id, null, description: description, acceptanceCriteria: acceptanceCriteria, reproSteps: reproSteps));
+        return faker;
+    }
+
     public static WorkItemFaker WithTitle(this WorkItemFaker faker, string? title)
     {
         faker.RuleFor(x => x.Title, title);

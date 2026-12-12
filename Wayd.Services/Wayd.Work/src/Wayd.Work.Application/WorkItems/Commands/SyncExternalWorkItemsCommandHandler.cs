@@ -660,7 +660,10 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
             externalWorkItem.ExternalTeamIdentifier,
             externalWorkItem.AssignedTo?.ExternalId,
             externalWorkItem.CreatedBy?.ExternalId,
-            externalWorkItem.LastModifiedBy?.ExternalId);
+            externalWorkItem.LastModifiedBy?.ExternalId,
+            externalWorkItem.Description,
+            externalWorkItem.AcceptanceCriteria,
+            externalWorkItem.ReproSteps);
     }
 
     private async Task MapMissingParents(Workspace workspace, Dictionary<int, int> missingParents, CancellationToken cancellationToken)

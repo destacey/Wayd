@@ -109,6 +109,18 @@ public sealed record WorkItemDetailsDto : IMapFrom<WorkItem>
     /// <summary>The work item's tags; empty when it has none.</summary>
     public List<string> Tags { get; set; } = [];
 
+    /// <summary>
+    /// The work item's description as Markdown, synced from its source system; null when it has none. Images in
+    /// the source appear as links to it.
+    /// </summary>
+    public string? Description { get; set; }
+
+    /// <summary>The work item's acceptance criteria as Markdown, synced from its source system; null when it has none.</summary>
+    public string? AcceptanceCriteria { get; set; }
+
+    /// <summary>A bug's steps to reproduce as Markdown, synced from its source system; null when it has none.</summary>
+    public string? ReproSteps { get; set; }
+
     public void ConfigureMapping(TypeAdapterConfig config)
     {
         config.NewConfig<WorkItem, WorkItemDetailsDto>()
@@ -131,6 +143,9 @@ public sealed record WorkItemDetailsDto : IMapFrom<WorkItem>
                     ? WorkItemProjectSource.Parent
                     : WorkItemProjectSource.None)
             .Map(dest => dest.SourceLink, src => src.Workspace.SourceSystem == null ? null : SourceLinkDto.Create(src.Workspace.SourceSystem.WorkItemUrlTemplate, src.Workspace.SourceSystem.SystemName, src.ExternalId))
-            .Map(dest => dest.Tags, src => src.Tags.Select(t => t.Value).ToList());
+            .Map(dest => dest.Tags, src => src.Tags.Select(t => t.Value).ToList())
+            .Map(dest => dest.Description, src => src.ExtendedProps == null ? null : src.ExtendedProps.Description)
+            .Map(dest => dest.AcceptanceCriteria, src => src.ExtendedProps == null ? null : src.ExtendedProps.AcceptanceCriteria)
+            .Map(dest => dest.ReproSteps, src => src.ExtendedProps == null ? null : src.ExtendedProps.ReproSteps);
     }
 }

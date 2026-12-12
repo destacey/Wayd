@@ -471,6 +471,11 @@ public class WorkItemExtendedConfig : IEntityTypeConfiguration<WorkItemExtended>
         builder.Property(w => w.AssignedToExternalId).HasMaxLength(128);
         builder.Property(w => w.CreatedByExternalId).HasMaxLength(128);
         builder.Property(w => w.LastModifiedByExternalId).HasMaxLength(128);
+
+        // Unbounded: rich text synced from another system has no length limit of its own.
+        builder.Property(w => w.Description);
+        builder.Property(w => w.AcceptanceCriteria);
+        builder.Property(w => w.ReproSteps);
     }
 }
 

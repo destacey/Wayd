@@ -37,7 +37,7 @@ public class WorkItemServiceTests
         var result = await _sut.GetDeletedWorkItemIds(ProjectName, _lastChangedDate, ["Epic", "Feature"], TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
         result.Value.Should().BeEquivalentTo(new[] { 10, 11, 12 });
     }
 
@@ -67,7 +67,7 @@ public class WorkItemServiceTests
         var result = await _sut.GetDeletedWorkItemIds(ProjectName, _lastChangedDate, [], TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
         result.Value.Should().BeEquivalentTo(new[] { 10 });
         _handler.Requests.Should().ContainSingle();
     }
@@ -82,7 +82,7 @@ public class WorkItemServiceTests
         var result = await _sut.GetDeletedWorkItemIds(ProjectName, null, ["Epic", "Feature"], TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
         result.Value.Should().BeEquivalentTo(new[] { 10 });
         _handler.Requests.Should().ContainSingle();
     }
@@ -136,6 +136,45 @@ public class WorkItemServiceTests
     }
 
     [Fact]
+    public async Task GetWorkItems_RequestsTheRichTextFields()
+    {
+        // Arrange - done in the item read itself, so each value arrives with the format that says how to read it
+        _handler.EnqueueResponse(HttpStatusCode.OK, WiqlIdsJson(101));
+        _handler.EnqueueResponse(HttpStatusCode.OK, """{"count":0,"value":[]}""");
+
+        // Act
+        await _sut.GetWorkItems(ProjectName, _lastChangedDate, [], TestContext.Current.CancellationToken);
+
+        // Assert
+        using var document = JsonDocument.Parse(_handler.Requests[1].Body!);
+        var fields = document.RootElement.GetProperty("fields").EnumerateArray().Select(f => f.GetString()).ToList();
+        fields.Should().Contain([
+            "System.Description",
+            "Microsoft.VSTS.Common.AcceptanceCriteria",
+            "Microsoft.VSTS.TCM.ReproSteps"]);
+    }
+
+    [Fact]
+    public async Task GetWorkItems_ReturnsTheRichTextAlreadyConverted()
+    {
+        // Arrange - converted as each batch arrives, so the raw HTML is not held until every batch is read
+        _handler.EnqueueResponse(HttpStatusCode.OK, WiqlIdsJson(101));
+        _handler.EnqueueResponse(HttpStatusCode.OK, """
+            {"count":1,"value":[{"id":101,"fields":{"System.Title":"T","System.WorkItemType":"Bug","System.State":"New",
+              "System.CreatedBy":{"uniqueName":"a@b.example"},"System.ChangedBy":{"uniqueName":"a@b.example"},
+              "System.Description":"<div>Hello <b>there</b><img src=\"data:image/png;base64,AAAA\" alt=\"\"></div>"},
+             "multilineFieldsFormat":{"System.Description":"html"}}]}
+            """);
+
+        // Act
+        var result = await _sut.GetWorkItems(ProjectName, _lastChangedDate, [], TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        result.Value.Should().ContainSingle().Which.Fields.Description.Should().Be("Hello **there**");
+    }
+
+    [Fact]
     public async Task GetRevisionsOfWorkItems_WithAnItemThatFails_SkipsItAndReturnsTheRest()
     {
         // Arrange - the first item is forbidden; the second reads normally
@@ -148,7 +187,7 @@ public class WorkItemServiceTests
         var result = await _sut.GetRevisionsOfWorkItems([101, 102], TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
         result.Value.Should().ContainSingle().Which.Id.Should().Be(102);
     }
 
@@ -163,7 +202,7 @@ public class WorkItemServiceTests
         var result = await _sut.GetIdsOfWorkItemsChangedOutsideProjects(["Atlas", "O'Brien Labs"], changedSince, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
         result.Value.Should().Equal(7, 9);
         var request = _handler.Requests.Should().ContainSingle().Subject;
         request.Uri!.AbsolutePath.Should().Be("/acme/_apis/wit/wiql");
@@ -210,7 +249,7 @@ public class WorkItemServiceTests
         var result = await _sut.CheckWorkItemProjects([1, 2, 3], ["Atlas"], TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
         result.Value.OutsideProjects.Should().Equal(2);
         result.Value.NotReturned.Should().Equal(3);
         var request = _handler.Requests.Should().ContainSingle().Subject;
@@ -243,7 +282,7 @@ public class WorkItemServiceTests
         var result = await _sut.CheckWorkItemProjects([1, 2], ["Atlas"], TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
         result.Value.NotReturned.Should().BeEmpty();
     }
 
@@ -257,7 +296,7 @@ public class WorkItemServiceTests
         var result = await _sut.CheckWorkItemProjects([3, 1, 3, 2], ["Atlas"], TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
         result.Value.NotReturned.Should().Equal(1, 3);
     }
 
@@ -325,7 +364,7 @@ public class WorkItemServiceTests
         var result = await _sut.GetWorkItemRevisions(ProjectName, "watermark-1", [], TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
         _timeProvider.Waits.Should().Equal(TimeSpan.FromSeconds(12));
     }
 
@@ -339,7 +378,7 @@ public class WorkItemServiceTests
         var result = await _sut.GetWorkItemRevisions(ProjectName, "watermark-1", [], TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
         _timeProvider.Waits.Should().Equal(TimeSpan.FromSeconds(12));
     }
 
@@ -353,7 +392,7 @@ public class WorkItemServiceTests
         var result = await _sut.GetWorkItemRevisions(ProjectName, "watermark-1", [], TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
         _timeProvider.Waits.Should().BeEmpty();
     }
 
@@ -367,7 +406,7 @@ public class WorkItemServiceTests
         var result = await _sut.GetOrganizationWorkItemRevisions(null, null, TestContext.Current.CancellationToken);
 
         // Assert
-        result.IsSuccess.Should().BeTrue();
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
         var query = Uri.UnescapeDataString(_handler.Requests.Should().ContainSingle().Subject.Uri!.Query);
         query.Should().Contain("System.TeamProject").And.Contain("System.State").And.NotContain("types=");
     }

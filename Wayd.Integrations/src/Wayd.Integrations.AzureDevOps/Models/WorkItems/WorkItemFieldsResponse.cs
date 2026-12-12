@@ -57,4 +57,16 @@ internal class WorkItemFieldsResponse
 
     [JsonPropertyName("System.Tags")]
     public string? Tags { get; set; }
+
+    /// <summary>The item's description, as HTML or Markdown; <see cref="WorkItemResponse.MultilineFieldsFormat"/> says which.</summary>
+    [JsonPropertyName(WorkItemRichTextFields.Description)]
+    public string? Description { get; set; }
+
+    /// <summary>The item's acceptance criteria, as HTML or Markdown.</summary>
+    [JsonPropertyName(WorkItemRichTextFields.AcceptanceCriteria)]
+    public string? AcceptanceCriteria { get; set; }
+
+    /// <summary>A bug's steps to reproduce, as HTML or Markdown; only the Bug type carries it.</summary>
+    [JsonPropertyName(WorkItemRichTextFields.ReproSteps)]
+    public string? ReproSteps { get; set; }
 }

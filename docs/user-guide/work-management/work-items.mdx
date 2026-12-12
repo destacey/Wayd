@@ -99,7 +99,7 @@ Work items support:
 
 ### Work Item Detail Page
 
-The page header shows the work item's title (linking to the item in the external system), its key, its type, and its status as a tag. The breadcrumb leads to the workspace and, when the item has one, its parent. The page has **Overview**, **Child Work Items** ([Portfolio tier](./work-configuration.mdx#work-type-tiers) only), **Dependencies** and, when Demand Management is on, **Requests** sections, and a **Forecast** report under **Reports** for Requirement and Portfolio tier items when [Delivery Forecasting](./delivery-forecasting.mdx) is on.
+The page header shows the work item's title (linking to the item in the external system), its key, its type, and its status as a tag. The breadcrumb leads to the workspace and, when the item has one, its parent. The page has **Overview**, **Description**, **Child Work Items** ([Portfolio tier](./work-configuration.mdx#work-type-tiers) only), **Dependencies** and, when Demand Management is on, **Requests** sections, and a **Forecast** report under **Reports** for Requirement and Portfolio tier items when [Delivery Forecasting](./delivery-forecasting.mdx) is on.
 
 **Details panel:**
 - Type, Priority, Story Points, Effort, Size and Tags (each shown only when set)
@@ -123,6 +123,12 @@ The page header shows the work item's title (linking to the item in the external
   - **Cross-Team Dependencies by Health** — the cross-team dependencies by [health](#work-item-dependencies). Intra-team dependencies are left out, since they need no coordination between teams
 - **Dependency Map** (when the item has dependencies) — what the item waits on to its left and what waits on it to its right, grouped in boxes by team, with arrows from predecessor to successor colored by health. **All** or **Open only** (dependencies whose predecessor is not done) filters it, **+** on a work item follows the chain further out, selecting a work item opens it in a drawer, and **View all** opens the Dependencies section
 - **Cumulative Flow** ([Portfolio tier](./work-configuration.mdx#work-type-tiers) only) — the daily count of the same descendant work items in each status category over time
+
+**Description:**
+- **Description** and **Acceptance Criteria**, as written in the system the item syncs from, or "Not provided" when empty
+- **Repro Steps**, for bugs that have them
+- Formatting, lists, tables and links come across. An image shows as a link to it in the source system, opened there, where you sign in to see it. A mention of a person shows as their name; a mention of a work item stays a link to it. Changes made in the source system appear after the next sync.
+- An item synced before Wayd read these fields shows "Not provided" until it is read again: when it next changes in the source system, or at the next **Work Full Sync**, which an admin can run or schedule from [Background Jobs](../settings/index.mdx#background-jobs).
 
 **Child Work Items** ([Portfolio tier](./work-configuration.mdx#work-type-tiers) only):
 - Grid of the direct child work items of this parent

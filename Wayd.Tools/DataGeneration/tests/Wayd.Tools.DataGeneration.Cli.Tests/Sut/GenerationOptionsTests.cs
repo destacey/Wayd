@@ -1,7 +1,7 @@
 ﻿using System.CommandLine;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Tools.DataGeneration.Cli;
 using Wayd.Tools.DataGeneration.Cli.Recipes;
 

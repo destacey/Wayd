@@ -1,6 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Wayd.Infrastructure.OpenApi;
 using Wayd.Web.Api.IntegrationTests.Infrastructure;

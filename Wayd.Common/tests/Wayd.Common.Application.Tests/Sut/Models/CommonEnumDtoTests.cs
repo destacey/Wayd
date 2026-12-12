@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Application.Models;
 
 namespace Wayd.Common.Application.Tests.Sut.Models;

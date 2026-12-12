@@ -1,5 +1,5 @@
 using CSharpFunctionalExtensions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Application.Links;
 using Wayd.Common.Domain.Events;
 using Wayd.Common.Domain.Links;

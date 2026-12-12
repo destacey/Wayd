@@ -1,6 +1,6 @@
 ﻿using System.Text.Json;
 using System.Text.Json.Nodes;
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Tools.DataGeneration.Cli.Recipes;
 
 namespace Wayd.Tools.DataGeneration.Cli.Tests.Sut;

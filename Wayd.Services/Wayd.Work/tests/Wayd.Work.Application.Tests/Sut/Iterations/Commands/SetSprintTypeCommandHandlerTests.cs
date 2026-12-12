@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Xunit;
 using Moq;
 using Wayd.Common.Domain.Enums.Planning;

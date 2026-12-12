@@ -1,6 +1,6 @@
 ---
 name: wayd-testing
-description: Writes, reviews, and verifies tests in the Wayd repository — .NET handlers and domain models (xUnit, FluentAssertions, Moq.AutoMock, fake DbContexts, Testcontainers) and the React client (Vitest, React Testing Library) — and proves each test is worth keeping with a mutation gate that shows it fails when the production code is wrong. Use when adding, reviewing, or strengthening tests; when asked whether tests are any good, would catch a bug, or are too weak or shallow; when a change lands without tests; or when choosing where to add tests next.
+description: Writes, reviews, and verifies tests in the Wayd repository — .NET handlers and domain models (xUnit, AwesomeAssertions, Moq.AutoMock, fake DbContexts, Testcontainers) and the React client (Vitest, React Testing Library) — and proves each test is worth keeping with a mutation gate that shows it fails when the production code is wrong. Use when adding, reviewing, or strengthening tests; when asked whether tests are any good, would catch a bug, or are too weak or shallow; when a change lands without tests; or when choosing where to add tests next.
 ---
 
 # Wayd Testing
@@ -67,7 +67,7 @@ Every rule this skill enforces, in one place. Run it on every change.
 - [ ] Time comes from `TestingDateTimeProvider` over a `FakeClock`, never `DateTime.UtcNow`?
 - [ ] `TestContext.Current.CancellationToken` on every cancellable call, `// Arrange` / `// Act` / `// Assert` on every test, one SUT per file?
 - [ ] Fakers in the domain test project's `Data/` folder (or the documented shared homes), extended with per-property `With{Property}`?
-- [ ] New test files use FluentAssertions; additions to an existing file follow that file's style?
+- [ ] New test files use AwesomeAssertions; additions to an existing file follow that file's style?
 - [ ] No new `Testcontainers*` reference in a project that did not already need Docker?
 - [ ] Integration tests join the project's existing collection (`[Collection(...)]`), never an `IClassFixture<T>` database of their own (the migration fixture aside), assert only on data they created, and change no process-wide state another collection reads?
 - [ ] An API test that needs a setting of its own takes a shared host (`HostWith`, `AddressLimited`) rather than `WithWebHostBuilder`, and uses a user or client address of its own so it does not depend on arriving first?

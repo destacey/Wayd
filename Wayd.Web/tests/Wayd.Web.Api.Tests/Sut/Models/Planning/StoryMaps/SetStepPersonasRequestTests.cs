@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Planning.Application.StoryMaps.Dtos;
 using Wayd.Web.Api.Models.Planning.StoryMaps;
 using Wayd.Web.Api.Tests.Infrastructure;

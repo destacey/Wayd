@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using NodaTime;
 using Wayd.Common.Application.FeatureManagement;
 using Wayd.Common.Application.Imports;

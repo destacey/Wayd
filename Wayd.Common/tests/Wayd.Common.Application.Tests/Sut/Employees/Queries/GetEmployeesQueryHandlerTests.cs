@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Application.Employees.Queries;
 using Wayd.Common.Application.Tests.Infrastructure;
 using Wayd.Common.Domain.Tests.Data;

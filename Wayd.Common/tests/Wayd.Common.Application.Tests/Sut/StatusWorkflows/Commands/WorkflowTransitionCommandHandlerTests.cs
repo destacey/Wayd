@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Application.StatusWorkflows.Commands;
 using Wayd.Common.Application.StatusWorkflows.Conditions;
 using Wayd.Common.Application.Tests.Sut.StatusWorkflows.Conditions;

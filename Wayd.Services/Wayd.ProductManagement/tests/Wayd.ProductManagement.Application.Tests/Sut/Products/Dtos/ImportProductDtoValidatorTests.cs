@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.ProductManagement.Application.Products.Dtos;
 
 namespace Wayd.ProductManagement.Application.Tests.Sut.Products.Dtos;

@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+﻿using AwesomeAssertions;
 using NodaTime;
 using Wayd.AppIntegration.Application.Connections;
 using Wayd.AppIntegration.Application.Connections.Dtos;

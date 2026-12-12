@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Application.Models;
 using Wayd.Common.Domain.Enums.Work;
 using Wayd.Work.Application.WorkItems.Queries;

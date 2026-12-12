@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Application.SystemSettings.KpiMetrics;
 using Wayd.Common.Domain.Settings;
 

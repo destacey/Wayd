@@ -1,5 +1,5 @@
 using CSharpFunctionalExtensions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using Wayd.AppIntegration.Application.Connections.Commands;
 using Wayd.AppIntegration.Application.Connections.Commands.AzureDevOps;

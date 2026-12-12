@@ -1,6 +1,6 @@
 ﻿using System.Reflection;
 using CSharpFunctionalExtensions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.AppIntegration.Application.Interfaces;
 using Wayd.AppIntegration.Domain.Models;
 using Hangfire;

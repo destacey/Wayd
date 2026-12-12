@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Application.Exceptions;
 using Wayd.Common.Application.Models.Organizations;
 using Wayd.Common.Domain.Models.Organizations;

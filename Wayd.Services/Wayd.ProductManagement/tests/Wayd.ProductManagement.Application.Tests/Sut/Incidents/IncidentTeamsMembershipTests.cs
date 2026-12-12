@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.ProductManagement.Application.Incidents;
 
 namespace Wayd.ProductManagement.Application.Tests.Sut.Incidents;

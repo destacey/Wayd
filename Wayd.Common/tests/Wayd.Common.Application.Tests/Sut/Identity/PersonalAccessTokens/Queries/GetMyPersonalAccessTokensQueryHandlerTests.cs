@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+﻿using AwesomeAssertions;
 using NodaTime;
 using Wayd.Common.Application.Identity.PersonalAccessTokens.Queries;
 using Wayd.Common.Application.Interfaces;

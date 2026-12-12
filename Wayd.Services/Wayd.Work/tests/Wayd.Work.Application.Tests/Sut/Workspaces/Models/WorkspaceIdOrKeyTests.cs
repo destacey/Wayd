@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Application.Exceptions;
 using Wayd.Common.Models;
 using Wayd.Work.Application.Workspaces.Models;

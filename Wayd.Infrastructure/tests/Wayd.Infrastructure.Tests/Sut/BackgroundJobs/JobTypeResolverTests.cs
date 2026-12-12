@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Hangfire.Common;
 using Wayd.Common.Domain.Enums.AppIntegrations;
 using Wayd.Infrastructure.BackgroundJobs;

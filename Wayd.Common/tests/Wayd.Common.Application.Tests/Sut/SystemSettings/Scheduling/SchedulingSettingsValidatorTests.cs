@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Application.SystemSettings.Scheduling;
 using Wayd.Common.Domain.Settings;
 

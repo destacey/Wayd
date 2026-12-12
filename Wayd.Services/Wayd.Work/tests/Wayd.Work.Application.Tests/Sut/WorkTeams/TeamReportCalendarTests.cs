@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using NodaTime;
 using Wayd.Common.Application.Requests.Organization;
 using Wayd.Work.Application.WorkTeams;

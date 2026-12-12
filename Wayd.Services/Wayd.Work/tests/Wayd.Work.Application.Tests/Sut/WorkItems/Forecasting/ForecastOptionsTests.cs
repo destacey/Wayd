@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+﻿using AwesomeAssertions;
 using Wayd.Work.Application.WorkItems.Forecasting;
 using Xunit;
 

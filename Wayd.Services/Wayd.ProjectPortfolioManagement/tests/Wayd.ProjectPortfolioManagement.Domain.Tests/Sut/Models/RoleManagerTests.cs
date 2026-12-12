@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Domain.Events.ProjectPortfolioManagement;
 using Wayd.ProjectPortfolioManagement.Domain.Models;
 

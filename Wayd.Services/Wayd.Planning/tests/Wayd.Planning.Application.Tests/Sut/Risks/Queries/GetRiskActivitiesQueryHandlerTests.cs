@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Moq;
 using Wayd.Common.Application.Activities;
 using Wayd.Common.Application.Activities.Dtos;

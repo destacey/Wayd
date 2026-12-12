@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Application.Kpis;
 using Wayd.Common.Domain.Kpis;

@@ -1,5 +1,5 @@
 using Wayd.Tests.Shared.Extensions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Moq;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Application.StatusWorkflows;

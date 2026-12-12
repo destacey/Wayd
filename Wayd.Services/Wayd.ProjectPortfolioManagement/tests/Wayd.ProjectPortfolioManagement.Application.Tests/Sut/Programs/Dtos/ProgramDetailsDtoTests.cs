@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Mapster;
 using Wayd.Common.Domain.Tests.Data;
 using Wayd.ProjectPortfolioManagement.Application.Programs.Dtos;

@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+﻿using AwesomeAssertions;
 using Mapster;
 using NodaTime;
 using Wayd.Common.Application.Dtos;

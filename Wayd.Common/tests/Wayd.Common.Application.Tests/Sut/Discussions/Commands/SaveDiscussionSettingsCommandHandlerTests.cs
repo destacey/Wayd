@@ -1,5 +1,5 @@
 using CSharpFunctionalExtensions;
-using FluentAssertions;
+using AwesomeAssertions;
 using NodaTime;
 using NodaTime.Testing;
 using Wayd.Common.Application.Discussions;

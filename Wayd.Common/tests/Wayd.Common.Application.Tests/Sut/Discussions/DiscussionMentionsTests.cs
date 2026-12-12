@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Application.Discussions;
 
 namespace Wayd.Common.Application.Tests.Sut.Discussions;

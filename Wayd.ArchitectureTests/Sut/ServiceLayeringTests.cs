@@ -1,5 +1,5 @@
 ﻿using System.Reflection;
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.ArchitectureTests.Helpers;
 using Wayd.Common.Application.Dispatching;
 using Wayd.Common.Application.Identity.Users;

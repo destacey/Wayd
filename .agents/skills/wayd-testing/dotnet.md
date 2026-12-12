@@ -68,7 +68,7 @@ The points it demonstrates:
 
 ## Assertion style
 
-FluentAssertions (`.Should()…`) is preferred for **new** test files. When extending an existing file, follow that file's style — xUnit `Assert` is common in older suites (`Wayd.Web.Api.IntegrationTests` is almost entirely `Assert`). Do not convert a file's existing assertions as a side effect of adding a test.
+AwesomeAssertions (`.Should()…`) is preferred for **new** test files. When extending an existing file, follow that file's style — xUnit `Assert` is common in older suites (`Wayd.Web.Api.IntegrationTests` is almost entirely `Assert`). Do not convert a file's existing assertions as a side effect of adding a test.
 
 ## The Testcontainers tripwire
 

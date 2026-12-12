@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Moq.AutoMock;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Application.Search;

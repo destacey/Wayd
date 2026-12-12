@@ -1,5 +1,5 @@
 using System.Reflection;
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Domain.Authorization;
 using Wayd.Infrastructure.Auth.Permissions;
 using Wayd.Web.Api.Controllers.Organizations;

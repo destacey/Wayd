@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Wayd.Common.Application.StatusWorkflows.Commands;
 using Wayd.Common.Domain.Events;

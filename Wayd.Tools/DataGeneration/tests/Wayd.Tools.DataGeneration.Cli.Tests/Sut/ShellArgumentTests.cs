@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Tools.DataGeneration.Cli;
 using Wayd.Tools.DataGeneration.Cli.Ui;
 

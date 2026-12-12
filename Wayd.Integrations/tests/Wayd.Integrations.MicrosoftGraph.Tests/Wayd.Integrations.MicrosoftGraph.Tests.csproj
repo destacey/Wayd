@@ -8,7 +8,7 @@
 
     <ItemGroup>
         <PackageReference Include="Bogus" />
-        <PackageReference Include="FluentAssertions" />
+        <PackageReference Include="AwesomeAssertions" />
         <PackageReference Include="Microsoft.Graph" />
         <PackageReference Include="xunit.v3" />
     </ItemGroup>

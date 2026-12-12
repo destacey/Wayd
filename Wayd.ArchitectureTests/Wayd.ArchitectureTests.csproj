@@ -7,7 +7,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="FluentAssertions" />
+        <PackageReference Include="AwesomeAssertions" />
         <PackageReference Include="Mono.Cecil" />
         <PackageReference Include="NetArchTest.Rules" />
         <PackageReference Include="NodaTime.Testing" />

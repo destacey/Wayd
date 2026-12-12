@@ -1,5 +1,5 @@
 ﻿using Bogus;
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Integrations.MicrosoftGraph.Model;
 using Wayd.Integrations.MicrosoftGraph.Tests.Data;
 using Xunit;

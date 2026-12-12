@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using NodaTime;
 using Wayd.Common.Application.Models.Organizations;
 using Wayd.Common.Domain.StatusWorkflows.Enums;

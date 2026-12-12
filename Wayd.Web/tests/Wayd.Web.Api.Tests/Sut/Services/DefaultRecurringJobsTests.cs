@@ -1,5 +1,5 @@
 using System.Linq.Expressions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Hangfire;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;

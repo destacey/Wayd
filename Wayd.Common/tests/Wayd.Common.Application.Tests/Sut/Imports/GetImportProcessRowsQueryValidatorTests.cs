@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Application.Imports.Queries;
 using Wayd.Common.Application.Models;
 

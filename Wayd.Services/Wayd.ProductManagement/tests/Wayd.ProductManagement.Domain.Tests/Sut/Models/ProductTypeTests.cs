@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.ProductManagement.Domain.Models;
 
 namespace Wayd.ProductManagement.Domain.Tests.Sut.Models;

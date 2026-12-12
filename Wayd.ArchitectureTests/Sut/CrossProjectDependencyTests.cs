@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+﻿using AwesomeAssertions;
 using Wayd.ArchitectureTests.Helpers;
 using NetArchTest.Rules;
 

@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+﻿using AwesomeAssertions;
 using Wayd.Common.Application.Exceptions;
 using Microsoft.Extensions.Logging;
 using Wayd.Common.Application.Attachments;

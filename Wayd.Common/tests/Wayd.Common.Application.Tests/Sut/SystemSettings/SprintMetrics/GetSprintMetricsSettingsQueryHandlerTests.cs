@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Moq;
 using Wayd.Common.Application.SystemSettings;
 using Wayd.Common.Application.SystemSettings.SprintMetrics.Queries;

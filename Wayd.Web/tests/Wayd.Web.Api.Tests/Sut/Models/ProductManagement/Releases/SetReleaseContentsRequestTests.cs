@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Application.Dtos;
 using Wayd.ProductManagement.Application.Releases.Dtos;
 using Wayd.Web.Api.Models.ProductManagement.Releases;

@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Hangfire;
 using Hangfire.InMemory;
 using Wayd.Infrastructure.BackgroundJobs;

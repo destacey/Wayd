@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Web.Api.Models.ProductManagement.Incidents;
 
 namespace Wayd.Web.Api.Tests.Sut.Models.ProductManagement.Incidents;

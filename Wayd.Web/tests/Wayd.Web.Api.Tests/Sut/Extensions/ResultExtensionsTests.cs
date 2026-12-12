@@ -1,7 +1,7 @@
 ﻿using System.Diagnostics;
 using System.Net;
 using CSharpFunctionalExtensions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Wayd.Web.Api.Extensions;

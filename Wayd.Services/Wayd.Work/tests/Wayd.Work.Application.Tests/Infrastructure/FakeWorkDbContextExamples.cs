@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+﻿using AwesomeAssertions;
 using Wayd.Work.Domain.Tests.Data;
 using Xunit;
 

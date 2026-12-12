@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using ModelContextProtocol.Protocol;
 using Wayd.Web.Api.Mcp;

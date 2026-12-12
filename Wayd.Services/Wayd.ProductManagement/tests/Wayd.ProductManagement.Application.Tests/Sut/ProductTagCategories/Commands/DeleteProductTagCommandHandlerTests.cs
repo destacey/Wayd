@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Domain.Events;
 using Wayd.ProductManagement.Application.ProductTagCategories.Commands;
 using Wayd.ProductManagement.Application.Tests.Infrastructure;

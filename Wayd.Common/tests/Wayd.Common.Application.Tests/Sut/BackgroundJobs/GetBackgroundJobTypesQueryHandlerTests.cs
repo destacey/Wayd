@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Application.BackgroundJobs;
 
 namespace Wayd.Common.Application.Tests.Sut.BackgroundJobs;

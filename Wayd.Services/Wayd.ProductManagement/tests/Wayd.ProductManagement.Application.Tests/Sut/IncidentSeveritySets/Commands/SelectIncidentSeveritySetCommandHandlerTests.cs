@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.ProductManagement.Application.IncidentSeveritySets.Commands;
 using Wayd.ProductManagement.Application.Tests.Infrastructure;
 

@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.AspNetCore.JsonPatch.SystemTextJson;
 using NodaTime;
 using Wayd.Common.Application.Dtos;

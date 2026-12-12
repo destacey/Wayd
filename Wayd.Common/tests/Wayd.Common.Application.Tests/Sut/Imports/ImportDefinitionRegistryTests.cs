@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Application.Imports;
 using Wayd.Common.Application.Tests.Infrastructure;
 using Wayd.Common.Domain.Enums.Imports;

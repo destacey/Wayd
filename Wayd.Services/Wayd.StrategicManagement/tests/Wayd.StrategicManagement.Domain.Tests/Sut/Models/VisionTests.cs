@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+﻿using AwesomeAssertions;
 using Wayd.Common.Models;
 using Wayd.StrategicManagement.Domain.Enums;
 using Wayd.StrategicManagement.Domain.Models;

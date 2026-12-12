@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Hangfire.Storage.Monitoring;
 using NodaTime;
 using Wayd.Common.Application.Models;

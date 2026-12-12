@@ -1,6 +1,6 @@
 using Wayd.Common.Application.Requests.Organization;
 using Moq;
-using FluentAssertions;
+using AwesomeAssertions;
 using NodaTime;
 using Xunit;
 using Wayd.Common.Application.Models;

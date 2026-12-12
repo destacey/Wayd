@@ -1,7 +1,7 @@
 using System.Reflection;
 using System.Text;
 using CsvHelper;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.AspNetCore.Mvc;
 using Wayd.Common.Application.Exceptions;
 using Wayd.Infrastructure.OpenApi;

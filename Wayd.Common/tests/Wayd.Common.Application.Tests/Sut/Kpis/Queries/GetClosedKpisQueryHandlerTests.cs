@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using NodaTime;
 using Wayd.Common.Application.Kpis.Queries;
 using Wayd.Common.Application.Tests.Infrastructure;

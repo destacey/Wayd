@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Moq;
 using NodaTime;
 using Wayd.AppIntegration.Application.Connections.Queries;

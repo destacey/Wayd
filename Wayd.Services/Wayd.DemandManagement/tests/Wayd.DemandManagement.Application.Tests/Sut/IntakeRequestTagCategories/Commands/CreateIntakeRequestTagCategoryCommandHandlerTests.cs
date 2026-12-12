@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Domain.Events.DemandManagement;
 using Wayd.DemandManagement.Application.IntakeRequestTagCategories;
 using Wayd.DemandManagement.Application.IntakeRequestTagCategories.Commands;

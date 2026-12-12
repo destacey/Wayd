@@ -1,6 +1,7 @@
 ﻿using System.Text.Json;
 using Wayd.AppIntegration.Application.Connections.Queries;
 using Wayd.AppIntegration.Application.Interfaces;
+using Wayd.Common.Application.Interfaces.ExternalWork;
 using Wayd.Common.Application.Logging;
 using Wayd.Common.Application.Requests.WorkManagement.Commands;
 using Wayd.Common.Application.Requests.WorkManagement.Queries;
@@ -223,13 +224,15 @@ public sealed class WorkSyncRunner(
             // stores each revision on its item wherever Wayd now holds it.
             if (historyRead != HistoryRead.PerWorkspace)
             {
-                var stream = await SyncConnectionHistory(source, planResult.Value, workspaceDetails, connectionId, descriptorResult.Value.SystemId!, historyRead, historyCursor, historyCaughtUp, run.StartedAt, cancellationToken);
+                var stream = await SyncConnectionHistory(source, planResult.Value, workspaceDetails, connectionId, historyRead, historyCursor, historyCaughtUp, run.StartedAt, cancellationToken);
                 if (stream.Error is not null)
                 {
                     _logger.LogError("The work item history stream failed for connection {ConnectionId}: {Error}", connectionId, stream.Error);
                     run.RecordError();
                 }
-                else if (stream.WorkspaceErrors.Count > 0)
+                // Counted only where a workspace's row can say why: a paused workspace's failure is logged, and it
+                // reads its own history when it resumes whatever happened here.
+                else if (stream.WorkspaceErrors.Keys.Any(id => workspaceDetails.Any(d => d.InternalWorkspaceId == id)))
                 {
                     run.RecordError();
                 }
@@ -632,24 +635,28 @@ public sealed class WorkSyncRunner(
     /// <summary>
     /// Reads the connection's history stream from where it left off until the source reports its last batch,
     /// storing each revision under the workspace of the project it was made in, and saving the stream's
-    /// watermark after each batch. A revision made outside every workspace of the plan, such as in an Azure
-    /// DevOps project not set up, is stored under the workspace that holds its item; one of an item Wayd does
-    /// not hold is dropped.
+    /// watermark after each batch. A revision made outside every workspace of the connection, such as in an
+    /// Azure DevOps project not set up, is stored under the connection's workspace that holds its item; one of
+    /// an item none of them holds is dropped.
     /// </summary>
     /// <remarks>
     /// Revisions already stored are skipped, so a batch read again after a failure changes nothing it applied.
     /// A workspace whose revisions cannot be stored is left out of the rest of the run and of the stream's
-    /// coverage, so it reads its own history again next time; the other workspaces carry on. Coverage is saved
-    /// with each move of the watermark, so the stream never passes revisions a workspace failed to store while
-    /// still covering it. A full sync reads from the start and then covers, and records as read to the end,
-    /// every workspace of the plan.
+    /// coverage, so it reads its own history again next time; the other workspaces carry on. So is a workspace
+    /// whose own sync failed in this run, since the stream skips revisions of items it has not synced yet.
+    /// Coverage is saved with each move of the watermark, so the stream never passes revisions a workspace
+    /// failed to store while still covering it.
+    /// <para>
+    /// A full sync replays the stream from the start without moving the cursor, then sets it to where the
+    /// replay ended and covers, and records as read to the end, every workspace that synced. One that fails
+    /// part way leaves the cursor where it was, so the next sync resumes from there and nothing is lost.
+    /// </para>
     /// </remarks>
     private async Task<ConnectionHistoryOutcome> SyncConnectionHistory(
         IWorkItemSource source,
         IReadOnlyList<WorkspaceSyncTarget> targets,
         IReadOnlyList<WorkspaceSyncDetail> details,
         Guid connectionId,
-        string systemId,
         HistoryRead historyRead,
         ConnectionHistoryCursor? cursor,
         IReadOnlySet<Guid> caughtUp,
@@ -659,14 +666,17 @@ public sealed class WorkSyncRunner(
         var byWorkspace = new Dictionary<Guid, (int Revisions, int Periods)>();
         var workspaceErrors = new Dictionary<Guid, string>();
         var planned = targets.Select(t => t.InternalWorkspaceId).ToHashSet();
+        var failedThisRun = details.Where(d => !d.Succeeded).Select(d => d.InternalWorkspaceId).ToHashSet();
+        var connectionWorkspaceIds = source.ConnectionWorkspaceIds;
         var covering = new HashSet<Guid>(caughtUp);
+        var replaying = historyRead == HistoryRead.ConnectionFromStart;
 
         // A workspace left out of this run, such as a paused one, misses what the stream reads for items it
         // does not hold yet, so it reads its own history once it is back.
         void UpdateCoverage(ConnectionHistoryCursor c)
         {
-            c.Cover(covering.Where(id => !workspaceErrors.ContainsKey(id)));
-            c.Uncover([.. workspaceErrors.Keys, .. c.CoveredWorkspaceIds.Where(id => !planned.Contains(id))]);
+            c.Cover(covering.Where(id => !workspaceErrors.ContainsKey(id) && !failedThisRun.Contains(id)));
+            c.Uncover([.. workspaceErrors.Keys, .. failedThisRun, .. c.CoveredWorkspaceIds.Where(id => !planned.Contains(id))]);
         }
 
         var position = historyRead switch
@@ -696,7 +706,7 @@ public sealed class WorkSyncRunner(
                 IReadOnlyDictionary<int, Guid> holders = new Dictionary<int, Guid>();
                 if (unplaced.Count > 0)
                 {
-                    var holdersResult = await _dispatcher.Send(new GetWorkItemWorkspacesQuery(systemId, unplaced), cancellationToken);
+                    var holdersResult = await _dispatcher.Send(new GetWorkItemWorkspacesQuery(connectionWorkspaceIds, unplaced), cancellationToken);
                     if (holdersResult.IsFailure)
                     {
                         error = holdersResult.Error;
@@ -713,9 +723,7 @@ public sealed class WorkSyncRunner(
                 foreach (var group in groups)
                 {
                     var revisions = group.Select(r => r.Revision).ToList();
-                    var applied = await _dispatcher.Send(
-                        new SyncExternalWorkItemHistoryCommand(connectionId, group.Key, revisions, null, ConnectionWide: true),
-                        cancellationToken);
+                    var applied = await ApplyStreamRevisions(connectionId, group.Key, revisions, cancellationToken);
                     if (applied.IsFailure)
                     {
                         _logger.LogError("The work item history stream could not store revisions for workspace {WorkspaceId}; it will read its own history next sync: {Error}", group.Key, applied.Error);
@@ -730,19 +738,13 @@ public sealed class WorkSyncRunner(
                 var advanced = batch.NextWatermark is not null && batch.NextWatermark != position.Watermark;
                 if (advanced)
                 {
-                    if (cursor is null)
-                    {
-                        cursor = ConnectionHistoryCursor.Create(connectionId, batch.NextWatermark!, _clock.Now);
-                        _db.ConnectionHistoryCursors.Add(cursor);
-                    }
-                    else
-                    {
-                        cursor.Advance(batch.NextWatermark!, _clock.Now);
-                    }
-
-                    UpdateCoverage(cursor);
-                    await _db.SaveChangesAsync(cancellationToken);
                     position = new ConnectionHistoryPosition(batch.NextWatermark, null);
+                    if (!replaying)
+                    {
+                        cursor = MoveCursor(cursor, connectionId, batch.NextWatermark!);
+                        UpdateCoverage(cursor);
+                        await _db.SaveChangesAsync(cancellationToken);
+                    }
                 }
 
                 if (batch.IsLastBatch)
@@ -756,20 +758,24 @@ public sealed class WorkSyncRunner(
                 }
             }
 
-            if (error is null && historyRead == HistoryRead.ConnectionFromStart)
+            if (error is null && replaying)
             {
-                covering.UnionWith(planned);
-                foreach (var detail in details.Where(d => d.Succeeded && !workspaceErrors.ContainsKey(d.InternalWorkspaceId)))
+                var synced = details.Where(d => d.Succeeded && !workspaceErrors.ContainsKey(d.InternalWorkspaceId)).Select(d => d.InternalWorkspaceId).ToList();
+                covering.UnionWith(synced);
+                foreach (var workspaceId in synced)
                 {
                     var readToEnd = await _dispatcher.Send(
-                        new SyncExternalWorkItemHistoryCommand(connectionId, detail.InternalWorkspaceId, [], null, IsLastBatch: true, ConnectionWide: true),
+                        new SyncExternalWorkItemHistoryCommand(connectionId, workspaceId, [], null, IsLastBatch: true, ConnectionWide: true),
                         cancellationToken);
                     if (readToEnd.IsFailure)
                     {
-                        _logger.LogError("Unable to record the work item history of workspace {WorkspaceId} as read to the end: {Error}", detail.InternalWorkspaceId, readToEnd.Error);
-                        error ??= readToEnd.Error;
+                        _logger.LogError("Unable to record the work item history of workspace {WorkspaceId} as read to the end: {Error}", workspaceId, readToEnd.Error);
+                        workspaceErrors[workspaceId] = readToEnd.Error;
                     }
                 }
+
+                if (position.Watermark is { } end)
+                    cursor = MoveCursor(cursor, connectionId, end);
             }
 
             if (cursor is not null)
@@ -786,6 +792,42 @@ public sealed class WorkSyncRunner(
         }
 
         return new ConnectionHistoryOutcome(byWorkspace, error, workspaceErrors);
+    }
+
+    /// <summary>
+    /// Stores one workspace's revisions from a stream batch. An exception is returned as a failure, so it is
+    /// contained to that workspace like any other: the handler runs in its own scope, so it leaves nothing
+    /// pending in the runner's.
+    /// </summary>
+    private async Task<Result<int>> ApplyStreamRevisions(Guid connectionId, Guid workspaceId, List<IExternalWorkItemRevision> revisions, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await _dispatcher.Send(
+                new SyncExternalWorkItemHistoryCommand(connectionId, workspaceId, revisions, null, ConnectionWide: true),
+                cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogError(ex, "Unhandled exception while storing work item history stream revisions for workspace {WorkspaceId}.", workspaceId);
+            return Result.Failure<int>(ErrorMessages.UnexpectedInRun);
+        }
+    }
+
+    /// <summary>Moves the connection's cursor to <paramref name="watermark"/>, starting it when there is none.</summary>
+    private ConnectionHistoryCursor MoveCursor(ConnectionHistoryCursor? cursor, Guid connectionId, string watermark)
+    {
+        if (cursor is null)
+        {
+            cursor = ConnectionHistoryCursor.Create(connectionId, watermark, _clock.Now);
+            _db.ConnectionHistoryCursors.Add(cursor);
+        }
+        else
+        {
+            cursor.Advance(watermark, _clock.Now);
+        }
+
+        return cursor;
     }
 
     private Task<Result<SyncableConnectionDescriptor>> BuildDescriptor(Guid connectionId, Connector connector, CancellationToken cancellationToken)

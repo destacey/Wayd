@@ -94,8 +94,15 @@ public interface IWorkItemSource
     bool ReadsConnectionHistory => false;
 
     /// <summary>
+    /// Every workspace the connection sets up, paused ones included, known once the sync plan is built. The
+    /// connection's history stream stores revisions only in these: never in another connection's workspace.
+    /// </summary>
+    IReadOnlyCollection<Guid> ConnectionWorkspaceIds => [];
+
+    /// <summary>
     /// Returns the next batch of work item revisions made anywhere in the external system the connection
-    /// reads, each with the workspace among <paramref name="targets"/> it was made in. The runner calls
+    /// reads, each with the workspace of the connection it was made in, among <paramref name="targets"/> or
+    /// the connection's paused workspaces. The runner calls
     /// it again with the returned watermark until a batch reports it is the last.
     /// </summary>
     /// <remarks>

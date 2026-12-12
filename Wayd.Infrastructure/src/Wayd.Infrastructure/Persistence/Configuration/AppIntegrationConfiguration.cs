@@ -156,8 +156,10 @@ public class TeamsConnectionConfig : IEntityTypeConfiguration<TeamsConnection>
     }
 }
 
+/// <summary>Maps a connection's work item history cursor: one row per connection, keyed by it.</summary>
 public class ConnectionHistoryCursorConfig : IEntityTypeConfiguration<ConnectionHistoryCursor>
 {
+    /// <summary>Maps the table, its key, the watermark's length, and the covered workspaces as a JSON array.</summary>
     public void Configure(EntityTypeBuilder<ConnectionHistoryCursor> builder)
     {
         builder.ToTable("ConnectionHistoryCursors", SchemaNames.AppIntegration);

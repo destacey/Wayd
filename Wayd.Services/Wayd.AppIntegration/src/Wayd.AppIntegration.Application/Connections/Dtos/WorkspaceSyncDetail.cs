@@ -38,6 +38,10 @@ public sealed record WorkspaceSyncDetail(
     public WorkspaceSyncDetail WithConnectionHistory(int revisionsProcessed, int periodsWritten, string? error) =>
         WithHistory(revisionsProcessed, periodsWritten, error is null ? null : $"Work item history: {error}");
 
+    /// <summary>
+    /// Adds revisions and periods to the workspace's history counts and, when <paramref name="message"/> is
+    /// given, marks it degraded with that message, after any it already has.
+    /// </summary>
     private WorkspaceSyncDetail WithHistory(int revisionsProcessed, int periodsWritten, string? message)
     {
         return this with

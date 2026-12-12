@@ -20,13 +20,18 @@ public sealed class GetWorkItemWorkspacesQueryHandler(IWorkDbContext workDbConte
 
     private readonly IWorkDbContext _workDbContext = workDbContext;
 
+    /// <summary>Looks the items up in batches, among the given workspaces that are still managed.</summary>
     public async Task<Result<IReadOnlyDictionary<int, Guid>>> Handle(GetWorkItemWorkspacesQuery request, CancellationToken cancellationToken)
     {
         var workspaces = new Dictionary<int, Guid>();
+        if (request.WorkspaceIds.Count == 0)
+            return workspaces;
+
+        var workspaceIds = request.WorkspaceIds.Distinct().ToArray();
         foreach (var batch in request.ExternalWorkItemIds.Distinct().Chunk(LookupBatchSize))
         {
             var rows = await _workDbContext.WorkItems
-                .Where(w => w.Workspace.OwnershipInfo.SystemId == request.SystemId
+                .Where(w => workspaceIds.Contains(w.WorkspaceId)
                     && w.Workspace.OwnershipInfo.Ownership == Ownership.Managed
                     && w.ExternalId != null
                     && batch.Contains(w.ExternalId.Value))

@@ -511,6 +511,9 @@ public sealed class AzureDevOpsWorkItemSource(
     /// A target's workspace name is its Azure DevOps project name, which every other call uses as well;
     /// Azure DevOps compares project names without regard to case.
     /// </remarks>
+    /// <inheritdoc />
+    public IReadOnlyCollection<Guid> ConnectionWorkspaceIds => [.. (_setUpProjects ?? []).Select(p => p.InternalWorkspaceId)];
+
     public async Task<Result<ConnectionHistoryBatch>> GetConnectionWorkItemHistory(IReadOnlyList<WorkspaceSyncTarget> targets, ConnectionHistoryPosition position, CancellationToken cancellationToken)
     {
         var ctx = RequireBound();
@@ -522,6 +525,8 @@ public sealed class AzureDevOpsWorkItemSource(
         var workspaceIds = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
         foreach (var target in targets)
             workspaceIds.TryAdd(target.WorkspaceName, target.InternalWorkspaceId);
+        foreach (var project in _setUpProjects ?? [])
+            workspaceIds.TryAdd(project.Name, project.InternalWorkspaceId);
 
         var batch = revisionsResult.Value;
         var revisions = batch.Revisions

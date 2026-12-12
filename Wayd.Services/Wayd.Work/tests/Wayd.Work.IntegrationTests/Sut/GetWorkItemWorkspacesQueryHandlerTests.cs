@@ -6,7 +6,7 @@ using Wayd.Work.IntegrationTests.Infrastructure;
 namespace Wayd.Work.IntegrationTests.Sut;
 
 /// <summary>
-/// Runs against real SQL Server because the query filters on the workspace's owning system through a
+/// Runs against real SQL Server because the query filters on the workspace's ownership through a
 /// navigation, which an in-memory fake would not follow.
 /// </summary>
 [Collection(SqlServerTestCollection.Name)]
@@ -17,23 +17,23 @@ public sealed class GetWorkItemWorkspacesQueryHandlerTests(SqlServerDbContextFix
     private readonly SqlServerDbContextFixture _fixture = fixture;
 
     [Fact]
-    public async Task Handle_ReturnsTheWorkspaceHoldingEachItemOfTheSystem_AndLeavesOutTheRest()
+    public async Task Handle_ReturnsTheWorkspaceHoldingEachItem_AmongTheWorkspacesGiven()
     {
         // Arrange
         var ct = TestContext.Current.CancellationToken;
         await _fixture.ResetWorkData(ct);
         var workspaceId = await WorkItemHistorySeeder.SeedWorkspace(_fixture, SystemId, "HOLD", ct);
         var siblingId = await WorkItemHistorySeeder.SeedSiblingWorkspace(_fixture, workspaceId, "HOLD2", ct);
-        var otherSystemId = await WorkItemHistorySeeder.SeedWorkspace(_fixture, "another-system", "OTHER", ct);
+        var otherConnectionsId = await WorkItemHistorySeeder.SeedSiblingWorkspace(_fixture, workspaceId, "OTHER", ct);
         await WorkItemHistorySeeder.SeedWorkItem(_fixture, workspaceId, 101, ct);
         await WorkItemHistorySeeder.SeedWorkItem(_fixture, siblingId, 102, ct);
-        await WorkItemHistorySeeder.SeedWorkItem(_fixture, otherSystemId, 103, ct);
+        await WorkItemHistorySeeder.SeedWorkItem(_fixture, otherConnectionsId, 103, ct);
 
         await using var accessor = new WaydDbContextAccessor(_fixture);
         var handler = new GetWorkItemWorkspacesQueryHandler(accessor.Context);
 
         // Act
-        var result = await handler.Handle(new GetWorkItemWorkspacesQuery(SystemId, [101, 102, 103, 104]), ct);
+        var result = await handler.Handle(new GetWorkItemWorkspacesQuery([workspaceId, siblingId], [101, 102, 103, 104]), ct);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
@@ -41,7 +41,7 @@ public sealed class GetWorkItemWorkspacesQueryHandlerTests(SqlServerDbContextFix
         {
             [101] = workspaceId,
             [102] = siblingId,
-        }, "103 belongs to another system and 104 is held nowhere");
+        }, "103 is held by a workspace not asked about, such as another connection's, and 104 is held nowhere");
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public sealed class GetWorkItemWorkspacesQueryHandlerTests(SqlServerDbContextFix
         var handler = new GetWorkItemWorkspacesQueryHandler(accessor.Context);
 
         // Act
-        var result = await handler.Handle(new GetWorkItemWorkspacesQuery(SystemId, [101, 102]), ct);
+        var result = await handler.Handle(new GetWorkItemWorkspacesQuery([workspaceId, releasedId], [101, 102]), ct);
 
         // Assert
         result.IsSuccess.Should().BeTrue();

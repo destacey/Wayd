@@ -192,16 +192,13 @@ Every comment must be valuable, never narrative. Full rules and examples:
   invariant, why a surprising line must stay, the bug it prevents, an external quirk it works around.
 - No history (what the code used to do, how the fix was found, alternatives rejected — git keeps that),
   no restating the line beneath, no references to a property, flag, or branch that is not in the code.
-- **.NET: classes, records, interfaces, enums, methods, and properties carry `///` XML documentation**
-  — it is how readers discover what a member is for. Write the summary for someone who sees the name and
-  signature but not the body; never `Gets or sets the X`.
-- `///` on `Wayd.Web.Api` request/response models is published: it becomes the OpenAPI `description` and
-  the generated TypeScript client's JSDoc. Endpoint summaries come from `[EndpointSummary]` and
-  `[EndpointDescription]`.
+- **.NET: classes, records, interfaces, enums, methods, and properties carry `///` XML documentation**,
+  written for someone who sees the name and signature but not the body; never `Gets or sets the X`. On
+  `Wayd.Web.Api` models it is published as the OpenAPI `description` and the client's JSDoc.
 
 ### .NET Backend
 
-- **Time handling**: NodaTime (`Instant`, `LocalDate`). Never use `DateTime.UtcNow` — always inject `IDateTimeProvider`. A calendar day comes from `ISystemCalendar` (the system time zone) or a team's zone, never UTC: `Instant.InUtc()` is banned in production code (`RS0030`), and tests use `TestingSystemCalendar` at a moment where the UTC day differs. Migrations are the sole exception (no DI); there, format timestamps interpolated into `migrationBuilder.Sql(...)` with `CultureInfo.InvariantCulture` and `"yyyy-MM-ddTHH:mm:ss.fff"` — the current culture's default format is not parseable by SQL Server on non-Windows hosts (ICU 72+ emits `U+202F` before AM/PM, failing with error 241).
+- **Time handling**: NodaTime (`Instant`, `LocalDate`) through an injected `IDateTimeProvider`, never `DateTime.UtcNow`. A calendar day comes from `ISystemCalendar` or a team's zone, never UTC (`Instant.InUtc()` is banned, `RS0030`). See [Time Handling](docs/contributing/coding-standards.mdx#time-handling); for timestamps in migration SQL, [database.mdx](docs/contributing/database.mdx#timestamps-in-raw-sql).
 - **Async naming**: Do NOT use `Async` suffix for new async methods.
 - **Validation**: FluentValidation, run by the Wolverine handler pipeline (`WolverineFx.FluentValidation`).
 - **Mapping**: Mapster for DTOs.
@@ -216,7 +213,7 @@ Every comment must be valuable, never narrative. Full rules and examples:
 - **Dates**: branded strings: a `LocalDate` is a `CalendarDate` (`"YYYY-MM-DD"`), an `Instant` an `Instant`. Use the `to*`/`as*` helpers, never a cast. Never `new Date(calendarDate)` or `dayjs.utc(calendarDate)`, which shift the day west of UTC. See [Dates and instants](docs/contributing/frontend.mdx#dates-and-instants).
 - **State**: Redux Toolkit + RTK Query for API data. React Context for auth/theme. `useState` for local UI state.
 - **PWA**: Serwist builds the service worker, but nothing registers it. See [frontend.mdx](docs/contributing/frontend.mdx#pwa-progressive-web-app).
-- **Ant Design reference**: For component APIs, usage examples, and design tokens, fetch the machine-readable docs — per-component `https://ant.design/components/<name>.md` (e.g. `Table.md`), the full index at <https://ant.design/llms-full.txt>, and the design-token spec at <https://ant.design/design.md>. See <https://ant.design/docs/react/for-agents> for the full agent toolset (CLI + MCP server).
+- **Ant Design reference**: fetch `https://ant.design/components/<name>.md` (e.g. `Table.md`), the index at <https://ant.design/llms-full.txt> or the token spec at <https://ant.design/design.md>; agent tooling at <https://ant.design/docs/react/for-agents>.
 
 ## Development Notes
 
@@ -226,28 +223,12 @@ OIDC identity providers (database-managed, created only through **Settings → A
 
 ### Authorization
 
-Most of the app authorizes on the permission claim alone — `[MustHavePermission(action, resource)]` on the controller, producing `Permissions.{Resource}.{Action}`.
+Most of the app authorizes on the permission claim alone: `[MustHavePermission(action, resource)]` on the controller. Some areas also need a relationship to the record; read [Permission-based vs membership-based authorization](docs/contributing/architecture.mdx#permission-based-vs-membership-based-authorization) before changing a handler in one:
 
-**PPM is the exception: a permission claim alone cannot change a record.** Mutating a project, program, or portfolio also requires **delivery leadership** — Owner or Manager on the record or on an ancestor (project ← program ← portfolio, inheriting downward). Sponsors and project Members are excluded. This is enforced in the domain, since only the record can answer it.
-
-When writing or editing a PPM handler that mutates one of those aggregates:
-
-1. Mark the command `IRequireLinkedEmployee`.
-2. Inject `ICurrentPrincipal` and `ICurrentUser`; call `ResolvePpmActor(currentUser, cancellationToken)`. Both are needed: the actor carries the user id alongside the employee id, because records that freeze attribution (project status history) need the account as well as the employee.
-3. **Load ancestor roles in the query** — `.Include(p => p.Portfolio).ThenInclude(p => p!.Roles)`, plus `.Include(p => p.Program).ThenInclude(p => p!.Roles)` for projects.
-4. Pass `actor` and `project.AncestryRoles()` into the aggregate method.
-
-Every mutating method on these aggregates requires a `PpmActor`, so the compiler catches a missing actor. **It does not catch a missing `.Include`** — that silently empties the ancestry and denies a legitimately authorized user, and in-memory test fakes can't detect it because `.Include` is a no-op there.
-
-`PpmActor.System` is the deliberate bypass for importers and creation paths (`grep PpmActor.System` audits every one). `Permissions.ProjectPortfolioManagement.Administer` grants domain-wide leadership but never substitutes for the permission claim.
-
-The read side mirrors the rule as `canManageProject` / `canManageProgram` / `canManagePortfolio` DTO fields; the UI gates on permission **and** flag. Those projections and the aggregate predicates must stay in agreement.
-
-**Time away is relationship-gated, with no permission claim.** Recording, changing or removing an employee's time away is allowed for the employee, anyone above them in the manager chain, or a holder of `Permissions.EmployeeTimeAway.Administer` (`TimeAwayAuthorization.CanManageTimeAway` → `ManagerChain.IsAbove`). The endpoints carry `[Authorize]` only, so the handler's check is the whole gate. The same call decides the read DTO's `canManage` and whether each stretch's `reason` is returned. **The reason must never leave through any other door**: it is in no domain event, no team capacity DTO and no log line.
-
-**Sprint lifecycle is membership-gated too**, but in the handler rather than the aggregate: start/complete/reopen need `Permissions.Iterations.Update` plus membership of the sprint's team or its direct team of teams (`SprintAuthorization.CanManageTeamSprints` → `IsTeamMemberQuery`), waived by `Permissions.Iterations.Administer`. The lifecycle rules themselves live in `TeamSprintTimeline`, which `GetSprintQuery` reuses for the DTO's `CanStart`/`CanComplete`/`CanReopen`.
-
-See [docs/contributing/architecture.mdx](docs/contributing/architecture.mdx#permission-based-vs-membership-based-authorization) and [docs/user-guide/settings/permissions.mdx](docs/user-guide/settings/permissions.mdx).
+- **PPM** (project, program, portfolio): a change also needs delivery leadership (Owner or Manager on the record or an ancestor), enforced in the domain. The command is `IRequireLinkedEmployee`; the handler passes `ResolvePpmActor(...)` and `AncestryRoles()`, and its query **must `.Include` the ancestors' `Roles`**: a missing include silently denies, and fakes cannot catch it. `PpmActor.System` is the audited bypass.
+- **Time away**: the employee, their manager chain, or `Permissions.EmployeeTimeAway.Administer`; the handler's check is the whole gate. The `reason` never leaves through an event, a capacity DTO or a log line.
+- **Sprint lifecycle**: `Permissions.Iterations.Update` plus membership of the sprint's team, checked in the handler.
+- **Poker sessions, story maps, roadmaps, intake requests**: each record decides, through its own actor and reader.
 
 ### Feature Flags
 
@@ -292,10 +273,9 @@ One shared `WaydDbContext`; the `IXxxDbContext` interfaces are views over it, no
 
 ### Testing
 
-- Test naming: `{ProjectName}.Tests`
-- Domain fakers live in the domain test project they belong to (each `{ServiceName}.Domain.Tests/Data/` folder) — only the `PrivateConstructorFaker<T>` base lives centrally, in `Wayd.TestData.Core` (reached transitively via `Wayd.Tests.Shared`). One deliberate exception: cross-cutting fakers (`FeatureFlagFaker`, `OidcProviderFaker`, `PersonalAccessTokenFaker`, `UserFaker`) live in `Wayd.Tests.Shared/Data/`. Reuse them rather than duplicating them. Use per-property `With{Property}` builder extensions.
-- One test class per system-under-test, named after its file; mark every test with `// Arrange` / `// Act` / `// Assert`
-- Pass `TestContext.Current.CancellationToken` to every cancellable call (handler `Handle(...)` and EF queries) — not `CancellationToken.None`
-- Fake DbContext implementations for each application area (e.g. `FakeWaydDbContext`); assert on `SaveChangesCallCount`
-- Moq.AutoMock for automatic dependency mocking
-- See [docs/contributing/testing.mdx](docs/contributing/testing.mdx) for the full conventions
+Full conventions: [testing.mdx](docs/contributing/testing.mdx).
+
+- Test projects are `{ProjectName}.Tests`. Domain fakers live in their domain test project's `Data/` folder, cross-cutting ones in `Wayd.Tests.Shared/Data/`; reuse them, with `With{Property}` builders.
+- One test class per system-under-test, named after its file; mark every test `// Arrange` / `// Act` / `// Assert`.
+- Pass `TestContext.Current.CancellationToken` to every cancellable call, never `CancellationToken.None`.
+- Handlers test against the area's fake DbContext (asserting on `SaveChangesCallCount`), with Moq.AutoMock.

@@ -147,7 +147,7 @@ public sealed class RebuildWorkItemHistoryCommandHandlerTests(SqlServerDbContext
         await SyncHistory(currentWorkspaceId, [new ExternalRevision(ExternalWorkItemId, 2, Start.Plus(Duration.FromDays(1)), WorkItemHistorySeeder.WorkTypeName, "Active")], ct);
         await using (var context = _fixture.CreateContext())
         {
-            await context.Database.ExecuteSqlInterpolatedAsync($"UPDATE [Work].[Workspaces] SET [IsDeleted] = 1 WHERE [Id] = {formerWorkspaceId};", ct);
+            await context.Database.ExecuteSqlAsync($"UPDATE [Work].[Workspaces] SET [IsDeleted] = 1 WHERE [Id] = {formerWorkspaceId};", ct);
         }
 
         // Act

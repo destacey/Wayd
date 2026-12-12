@@ -54,7 +54,7 @@ public sealed class ParameterTransformerTests
 
             if (source == BindingSource.Body)
             {
-                operation.RequestBody = new OpenApiRequestBody { Content = new Dictionary<string, OpenApiMediaType>() };
+                operation.RequestBody = new OpenApiRequestBody { Content = new Dictionary<string, IOpenApiMediaType>() };
             }
             else
             {

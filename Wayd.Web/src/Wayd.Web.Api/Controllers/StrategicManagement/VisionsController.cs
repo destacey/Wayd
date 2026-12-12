@@ -8,7 +8,7 @@ using Wayd.Web.Api.Models.StrategicManagement.Visions;
 
 namespace Wayd.Web.Api.Controllers.StrategicManagement;
 
-[Route("api/strategic-management/[controller]")]
+[Route("api/strategic-management/visions")]
 [ApiController]
 public class VisionsController(ILogger<VisionsController> logger, IDispatcher dispatcher) : ControllerBase
 {

@@ -75,10 +75,7 @@ public class MembershipDateRangeTests
 
         // ACT & ASSERT
         // The cast to LocalDate throws before the constructor runs, so its guard is never reached.
-        var excpetion = Assert.Throws<InvalidOperationException>(() => new MembershipDateRange((LocalDate)start!, end));
-
-        // ASSERT
-        excpetion.Message.Should().Be("Nullable object must have a value.");
+        Assert.Throws<InvalidOperationException>(() => new MembershipDateRange((LocalDate)start!, end));
     }
 
     #endregion New

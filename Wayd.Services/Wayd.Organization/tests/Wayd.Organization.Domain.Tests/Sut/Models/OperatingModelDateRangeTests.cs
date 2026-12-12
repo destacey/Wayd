@@ -93,10 +93,7 @@ public class OperatingModelDateRangeTests
         LocalDate? end = new(2020, 1, 1);
 
         // ACT & ASSERT
-        var exception = Assert.Throws<InvalidOperationException>(() => new OperatingModelDateRange((LocalDate)start!, end));
-
-        // ASSERT
-        exception.Message.Should().Be("Nullable object must have a value.");
+        Assert.Throws<InvalidOperationException>(() => new OperatingModelDateRange((LocalDate)start!, end));
     }
 
     #endregion Constructor

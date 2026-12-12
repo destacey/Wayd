@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Security.Claims;
+using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR;
 
 namespace Wayd.Infrastructure.SignalR;
@@ -24,7 +25,7 @@ public abstract class PresenceHub : Hub
     // qualifiedKey → (userId → PresenceEntry)
     private static readonly ConcurrentDictionary<string, ConcurrentDictionary<string, PresenceEntry>> _groups = new();
 
-    // connectionId → qualifiedKey (for cleanup on disconnect)
+    // connectionId → the qualifiedKey it last joined, which leaveOtherGroups moves it out of
     private static readonly ConcurrentDictionary<string, string> _connections = new();
 
     private string Qualify(string groupKey) => $"{GetType().Name}:{groupKey}";
@@ -130,12 +131,108 @@ public abstract class PresenceHub : Hub
         await RemovePresence(connectionId, Qualify(groupKey));
     }
 
+    /// <summary>
+    /// The connection options every presence hub is mapped with: a connection's sign-in lapses with the token it
+    /// was made with unless the client refreshes it, so a person who can no longer sign in stops receiving
+    /// broadcasts within one token lifetime.
+    /// </summary>
+    /// <remarks>
+    /// The client refreshes shortly before the token expires, sending a fresh Wayd JWT. SignalR refuses a refresh
+    /// that would change whose connection it is. A connection that is not refreshed is closed when the token
+    /// expires; the client reconnects through negotiate and joins again through the hub's checks. A personal
+    /// access token carries no expiry, so a connection made with one is neither refreshed nor closed.
+    /// </remarks>
+    public static void ConfigureConnections(HttpConnectionDispatcherOptions options)
+    {
+        options.EnableAuthenticationRefresh = true;
+        options.CloseOnAuthenticationExpiration = true;
+    }
+
+    /// <summary>
+    /// Whether the record a group broadcasts still admits the user, asked again each time the connection's
+    /// sign-in is refreshed.
+    /// </summary>
+    protected abstract Task<bool> StillAdmits(Guid recordId, string userId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Takes the connection out of every group whose record no longer admits its user, as
+    /// <see cref="Evict{THub}"/> does.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="RealtimeAccessRevoker"/> evicts on the events that take access away, but only the connections
+    /// held by the instance that handles the event. Asking again here reaches every connection, on whichever
+    /// instance holds it, within one token lifetime.
+    /// </remarks>
+    public override async Task OnAuthenticationRefreshedAsync()
+    {
+        var connectionId = Context.ConnectionId;
+        var userId = Context.User?.GetUserId();
+
+        foreach (var presenceKey in PresenceKeysOf(connectionId))
+        {
+            var groupKey = Unqualify(presenceKey);
+            if (!string.IsNullOrEmpty(userId)
+                && Guid.TryParse(groupKey, out var recordId)
+                && await Admits(recordId, userId))
+                continue;
+
+            await Groups.RemoveFromGroupAsync(connectionId, groupKey);
+            await RemovePresence(connectionId, presenceKey);
+            await Clients.Caller.SendAsync("AccessRevoked", groupKey);
+        }
+
+        await base.OnAuthenticationRefreshedAsync();
+    }
+
+    private async Task<bool> Admits(Guid recordId, string userId)
+    {
+        try
+        {
+            return await StillAdmits(recordId, userId, Context.ConnectionAborted);
+        }
+        catch (NotFoundException)
+        {
+            // A deleted user holds nothing.
+            return false;
+        }
+    }
+
+    /// <summary>The groups of this hub the connection is present in.</summary>
+    private List<string> PresenceKeysOf(string connectionId)
+    {
+        var prefix = Qualify(string.Empty);
+        var result = new List<string>();
+
+        foreach (var (presenceKey, participants) in _groups)
+        {
+            if (!presenceKey.StartsWith(prefix, StringComparison.Ordinal))
+                continue;
+
+            foreach (var entry in participants.Values)
+            {
+                lock (entry.ConnectionIds)
+                {
+                    if (!entry.ConnectionIds.Contains(connectionId))
+                        continue;
+                }
+
+                result.Add(presenceKey);
+                break;
+            }
+        }
+
+        return result;
+    }
+
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
-        if (_connections.TryRemove(Context.ConnectionId, out var presenceKey))
+        // Every group, not only the last joined: a connection may be in several.
+        foreach (var presenceKey in PresenceKeysOf(Context.ConnectionId))
         {
             await RemovePresence(Context.ConnectionId, presenceKey);
         }
+
+        _connections.TryRemove(Context.ConnectionId, out _);
 
         await base.OnDisconnectedAsync(exception);
     }

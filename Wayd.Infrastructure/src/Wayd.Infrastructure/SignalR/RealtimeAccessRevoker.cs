@@ -6,12 +6,14 @@ using Wayd.Planning.Application.StoryMaps;
 namespace Wayd.Infrastructure.SignalR;
 
 /// <summary>
-/// Takes people out of the real-time groups they may no longer read. A hub checks access only when a connection
-/// joins, so without this a connection keeps receiving a record's broadcasts after its user loses access.
+/// Takes people out of the real-time groups they may no longer read, as soon as the change that removes their
+/// access is saved. A hub otherwise checks access only when a connection joins and when its sign-in is refreshed,
+/// so without this a connection keeps receiving a record's broadcasts for up to a token lifetime.
 /// </summary>
 /// <remarks>
 /// Works from presence, which is per instance: on a scaled-out deployment it evicts only the connections this
-/// instance holds. A reconnect always joins again through the hub's check.
+/// instance holds, and the others are caught at their next refresh. A reconnect always joins again through the
+/// hub's check.
 /// </remarks>
 public interface IRealtimeAccessRevoker
 {

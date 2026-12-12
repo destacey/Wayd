@@ -85,7 +85,7 @@ public sealed class SyncAzureDevOpsIterationsCommandHandlerTests(SqlServerDbCont
                 .SingleAsync(ct);
             var workspaceId = await SeedWorkspace(seed.Context);
             var workItemId = await InsertWorkItem(seed.Context, workspaceId, removedSprintId);
-            await seed.Context.Database.ExecuteSqlInterpolatedAsync(
+            await seed.Context.Database.ExecuteSqlAsync(
                 $"""
                 INSERT INTO [Work].[WorkItemStateHistory]
                     ([WorkItemId], [WorkspaceId], [Revision], [ValidFrom], [IterationId], [ExternalIterationId],
@@ -332,7 +332,7 @@ public sealed class SyncAzureDevOpsIterationsCommandHandlerTests(SqlServerDbCont
     {
         var id = Guid.CreateVersion7();
 
-        await context.Database.ExecuteSqlInterpolatedAsync(
+        await context.Database.ExecuteSqlAsync(
             $"""
             DECLARE @TypeId int = (SELECT TOP 1 [Id] FROM [Work].[WorkTypes] WHERE [Name] = 'Sync Story');
             DECLARE @StatusId uniqueidentifier = '00000000-0000-0000-0000-000000000000';

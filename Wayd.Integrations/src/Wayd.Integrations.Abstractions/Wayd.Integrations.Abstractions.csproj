@@ -2,8 +2,6 @@
 
     <ItemGroup>
         <PackageReference Include="CSharpFunctionalExtensions" />
-        <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
-        <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
         <PackageReference Include="NodaTime" />
     </ItemGroup>
 

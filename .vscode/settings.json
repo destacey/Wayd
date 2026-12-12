@@ -1,4 +1,5 @@
 {
   "dotnet.defaultSolution": "Wayd.slnx",
-  "json.schemaDownload.enable": false
+  "json.schemaDownload.enable": false,
+  "azureTerraform.checkTerraformCmd": false
 }

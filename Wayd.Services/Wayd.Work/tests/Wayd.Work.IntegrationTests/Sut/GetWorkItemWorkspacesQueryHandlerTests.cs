@@ -57,7 +57,7 @@ public sealed class GetWorkItemWorkspacesQueryHandlerTests(SqlServerDbContextFix
         await using (var context = _fixture.CreateContext())
         {
             // As the seeder writes workspaces: its rows carry no external reference for the domain to release.
-            await context.Database.ExecuteSqlInterpolatedAsync(
+            await context.Database.ExecuteSqlAsync(
                 $"UPDATE [Work].[Workspaces] SET [Ownership] = 'Owned' WHERE [Id] = {releasedId};", ct);
         }
 

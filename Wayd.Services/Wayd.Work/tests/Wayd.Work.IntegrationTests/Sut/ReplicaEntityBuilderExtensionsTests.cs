@@ -50,7 +50,7 @@ public sealed class ReplicaEntityBuilderExtensionsTests(SqlServerDbContextFixtur
         var team = await SeedTeam();
         await using (var context = new WaydDbContextAccessor(_fixture))
         {
-            await context.Context.Database.ExecuteSqlInterpolatedAsync(
+            await context.Context.Database.ExecuteSqlAsync(
                 $"UPDATE [Work].[WorkTeams] SET [Watermarks] = '{{}}' WHERE [Id] = {team.Id}",
                 TestContext.Current.CancellationToken);
         }

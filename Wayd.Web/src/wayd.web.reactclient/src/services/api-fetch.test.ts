@@ -539,3 +539,30 @@ describe('getFreshAuthToken after a rate-limited refresh', () => {
     expect(whilePaused).toBe('old-token')
   })
 })
+
+/**
+ * The SignalR client asks for a token five minutes before the connection's
+ * expires; handing back the same token would keep the connection on it.
+ */
+describe('getHubAuthToken', () => {
+  const NOW = Date.parse('2030-01-01T00:00:00.000Z')
+
+  it.each([
+    ['refreshes a token five minutes from expiry', 5 * 60_000, 'new-token', 1],
+    ['keeps a token with longer to live', 7 * 60_000, 'old-token', 0],
+  ])('%s', async (_, msToExpiry, expectedToken, expectedRefreshes) => {
+    // Arrange — a fresh copy of the module, so no refresh pause carries over.
+    vi.resetModules()
+    const { getHubAuthToken } = await import('./api-fetch')
+    vi.spyOn(Date, 'now').mockReturnValue(NOW)
+    storeSession(new Date(NOW + msToExpiry).toISOString())
+    fetchSpy.mockImplementation(async () => json(refreshed))
+
+    // Act
+    const token = await getHubAuthToken()
+
+    // Assert
+    expect(token).toBe(expectedToken)
+    expect(fetchSpy).toHaveBeenCalledTimes(expectedRefreshes)
+  })
+})

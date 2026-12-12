@@ -26,7 +26,7 @@ public static class WorkItemHistorySeeder
     public static async Task EnsureWorkType(SqlServerDbContextFixture fixture, CancellationToken ct)
     {
         await using var context = fixture.CreateContext();
-        await context.Database.ExecuteSqlInterpolatedAsync(
+        await context.Database.ExecuteSqlAsync(
             $"""
             IF NOT EXISTS (SELECT 1 FROM [Work].[WorkTypeLevels] WHERE [Name] = 'History Level')
                 INSERT INTO [Work].[WorkTypeLevels]
@@ -52,7 +52,7 @@ public static class WorkItemHistorySeeder
         var workspaceId = Guid.CreateVersion7();
 
         await using var context = fixture.CreateContext();
-        await context.Database.ExecuteSqlInterpolatedAsync(
+        await context.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO [Work].[WorkProcesses]
                 ([Id], [Name], [Ownership], [IsActive], [IsDeleted], [SystemCreated], [SystemLastModified])
@@ -75,7 +75,7 @@ public static class WorkItemHistorySeeder
         var workspaceId = Guid.CreateVersion7();
 
         await using var context = fixture.CreateContext();
-        await context.Database.ExecuteSqlInterpolatedAsync(
+        await context.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO [Work].[Workspaces]
                 ([Id], [Key], [Name], [Ownership], [SystemId], [WorkProcessId], [IsActive], [IsDeleted],
@@ -102,7 +102,7 @@ public static class WorkItemHistorySeeder
         var workItemId = Guid.CreateVersion7();
 
         await using var context = fixture.CreateContext();
-        await context.Database.ExecuteSqlInterpolatedAsync(
+        await context.Database.ExecuteSqlAsync(
             $"""
             DECLARE @TypeId int = (SELECT TOP 1 [Id] FROM [Work].[WorkTypes] WHERE [Name] = {WorkTypeName});
             DECLARE @StatusId uniqueidentifier = '00000000-0000-0000-0000-000000000000';
@@ -132,7 +132,7 @@ public static class WorkItemHistorySeeder
         var doneOn = done?.ToDateTimeUtc();
 
         await using var context = fixture.CreateContext();
-        await context.Database.ExecuteSqlInterpolatedAsync(
+        await context.Database.ExecuteSqlAsync(
             $"""
             DECLARE @TypeId int = (SELECT TOP 1 [Id] FROM [Work].[WorkTypes] WHERE [Name] = {WorkTypeName});
 
@@ -169,7 +169,7 @@ public static class WorkItemHistorySeeder
     public static async Task MarkHistoryReadToEnd(SqlServerDbContextFixture fixture, Guid workspaceId, CancellationToken ct)
     {
         await using var context = fixture.CreateContext();
-        await context.Database.ExecuteSqlInterpolatedAsync(
+        await context.Database.ExecuteSqlAsync(
             $"UPDATE [Work].[Workspaces] SET [WorkItemHistoryBackfilledOn] = SYSUTCDATETIME() WHERE [Id] = {workspaceId};", ct);
     }
 
@@ -185,7 +185,7 @@ public static class WorkItemHistorySeeder
         var validTo = to?.ToDateTimeUtc();
 
         await using var context = fixture.CreateContext();
-        await context.Database.ExecuteSqlInterpolatedAsync(
+        await context.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO [Work].[WorkItemStateHistory]
                 ([WorkItemId], [WorkspaceId], [Revision], [ValidFrom], [ValidTo], [IterationId],

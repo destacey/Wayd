@@ -30,7 +30,7 @@ public sealed class GetWorkItemQueryHandlerTests(SqlServerDbContextFixture fixtu
         var workItemId = await WorkItemHistorySeeder.SeedWorkItem(_fixture, workspaceId, 101, ct);
         await using (var seed = _fixture.CreateContext())
         {
-            await seed.Database.ExecuteSqlInterpolatedAsync(
+            await seed.Database.ExecuteSqlAsync(
                 $"""
                 INSERT INTO [Work].[WorkItemsExtended] ([Id], [Description], [AcceptanceCriteria], [ReproSteps])
                 VALUES ({workItemId}, 'The description', 'The criteria', 'The steps');

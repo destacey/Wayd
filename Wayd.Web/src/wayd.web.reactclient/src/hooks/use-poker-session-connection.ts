@@ -6,7 +6,8 @@ import {
   HubConnection,
   LogLevel,
 } from '@microsoft/signalr'
-import { getFreshAuthToken } from '@/src/services/api-fetch'
+import { getHubAuthToken } from '@/src/services/api-fetch'
+import { isHubRefusal } from '@/src/services/hub-refusal'
 import { store } from '@/src/store/store'
 import {
   pokerSessionsApi,
@@ -78,10 +79,9 @@ export function usePokerSessionConnection(
             // SignalR authenticates via the Wayd JWT, same as REST: the hub's
             // [Authorize] reads it off ?access_token= (OnMessageReceived in
             // Auth/Local/ConfigureServices.cs). The factory runs on every
-            // connect and reconnect, so refresh-before-read to survive token
-            // expiry; getFreshAuthToken shares the single-flight refresh with
-            // API requests.
-            accessTokenFactory: async () => (await getFreshAuthToken()) ?? '',
+            // connect, reconnect and authentication refresh; getHubAuthToken
+            // shares the single-flight refresh with API requests.
+            accessTokenFactory: getHubAuthToken,
             // In prod the negotiate redirects the browser to Azure SignalR
             // Service, which does not support credentialed CORS — with the
             // signalr default (withCredentials: true) its preflight response
@@ -90,6 +90,11 @@ export function usePokerSessionConnection(
             withCredentials: false,
           })
           .withAutomaticReconnect()
+          // The hub closes a connection when the token it was made with expires.
+          // Five minutes before that, the client sends a fresh token
+          // (accessTokenFactory again) so the connection stays open; if a refresh
+          // fails, the close at expiry reconnects and joins again.
+          .withAuthenticationRefresh()
           .configureLogging(LogLevel.Warning)
           .build()
         built = connection
@@ -134,13 +139,14 @@ export function usePokerSessionConnection(
         // The server took this connection out of the session because the user lost access. Nothing
         // more will arrive, so stop it. A refetch would fail but leave the cached session showing,
         // so the page decides what to show instead.
-        connection.on('AccessRevoked', () => {
+        const revoke = () => {
           if (connectionRef.current === connection) connectionRef.current = null
           presenceMapRef.current.clear()
           emitPresence()
           connection.stop().catch(() => {})
           onAccessRevokedRef.current?.()
-        })
+        }
+        connection.on('AccessRevoked', revoke)
 
         // Presence events
         connection.on(
@@ -185,10 +191,14 @@ export function usePokerSessionConnection(
             .invoke('JoinSession', sessionId)
             .then(invalidateSession)
             .catch((error) => {
-              console.warn(
-                'Planning Poker rejoin after reconnect failed:',
-                error,
-              )
+              // The hub refused the join: access went while the connection was
+              // down, which is how an expired connection learns of it.
+              if (isHubRefusal(error)) revoke()
+              else
+                console.warn(
+                  'Planning Poker rejoin after reconnect failed:',
+                  error,
+                )
             })
         })
 

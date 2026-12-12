@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.FeatureManagement;
+using Wayd.Common.Application.Exceptions;
 using Wayd.Common.Domain.FeatureManagement;
 using Wayd.Infrastructure.Auth.Permissions;
 using Wayd.Infrastructure.SignalR;
@@ -30,7 +31,9 @@ public class StoryMapHubTests
         string? connectionId = null,
         bool featureEnabled = true,
         bool mapAdmits = true,
-        bool mapAdmitsOnceJoined = true)
+        bool mapAdmitsOnceJoined = true,
+        bool mapAdmitsOnRefresh = true,
+        bool userDeletedByRefresh = false)
     {
         connectionId ??= Guid.NewGuid().ToString();
 
@@ -66,17 +69,26 @@ public class StoryMapHubTests
             .Setup(f => f.IsEnabledAsync(FeatureFlags.Names.StoryMaps))
             .ReturnsAsync(featureEnabled);
 
-        // Asked before and after the group add; a hub joined to several maps is asked again for each.
+        // Asked before and after the group add, then on a refresh; a hub joined to several maps is asked again
+        // for each.
         var access = new Mock<IStoryMapAccess>();
-        if (mapAdmits && mapAdmitsOnceJoined)
+        if (mapAdmits && mapAdmitsOnceJoined && mapAdmitsOnRefresh && !userDeletedByRefresh)
+        {
             access
                 .Setup(a => a.CanUserAccess(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(true);
+        }
         else
-            access
+        {
+            var answers = access
                 .SetupSequence(a => a.CanUserAccess(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(mapAdmits)
                 .ReturnsAsync(mapAdmitsOnceJoined);
+            if (userDeletedByRefresh)
+                answers.ThrowsAsync(new NotFoundException("The user was not found."));
+            else
+                answers.ReturnsAsync(mapAdmitsOnRefresh);
+        }
 
         var hub = new StoryMapHub(featureManager.Object, access.Object)
         {
@@ -475,5 +487,49 @@ public class StoryMapHubTests
         others2.Verify(
             p => p.SendCoreAsync("ParticipantJoined", It.IsAny<object?[]>(), It.IsAny<CancellationToken>()),
             Times.Never);
+    }
+
+    [Fact]
+    public async Task OnAuthenticationRefreshedAsync_MapStillAdmits_KeepsTheConnection()
+    {
+        // Arrange
+        var mapId = Guid.NewGuid();
+        var connectionId = Guid.NewGuid().ToString();
+        var user = Principal((ClaimTypes.NameIdentifier, TestUserId), (ClaimTypes.Email, TestEmail));
+        var (hub, callerProxy, _, groups) = BuildHubWithGroups(user, connectionId);
+        await hub.JoinMap(mapId);
+
+        // Act
+        await hub.OnAuthenticationRefreshedAsync();
+
+        // Assert
+        groups.Verify(g => g.RemoveFromGroupAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        callerProxy.Verify(p => p.SendCoreAsync("AccessRevoked", It.IsAny<object?[]>(), It.IsAny<CancellationToken>()), Times.Never);
+        PresenceHub.ConnectionsOf<StoryMapHub>(TestUserId).Should().Contain((connectionId, mapId.ToString()));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OnAuthenticationRefreshedAsync_MapNoLongerAdmits_EvictsTheConnection(bool userDeleted)
+    {
+        // Arrange — a deleted user is asked about and found missing, which admits them nowhere
+        var mapId = Guid.NewGuid();
+        var connectionId = Guid.NewGuid().ToString();
+        var user = Principal((ClaimTypes.NameIdentifier, TestUserId), (ClaimTypes.Email, TestEmail));
+        var (hub, callerProxy, othersProxy, groups) = BuildHubWithGroups(
+            user, connectionId, mapAdmitsOnRefresh: false, userDeletedByRefresh: userDeleted);
+        await hub.JoinMap(mapId);
+
+        // Act
+        await hub.OnAuthenticationRefreshedAsync();
+
+        // Assert
+        groups.Verify(g => g.RemoveFromGroupAsync(connectionId, mapId.ToString(), It.IsAny<CancellationToken>()), Times.Once);
+        callerProxy.Verify(
+            p => p.SendCoreAsync("AccessRevoked", It.Is<object?[]>(a => a.Length == 1 && (string?)a[0] == mapId.ToString()), It.IsAny<CancellationToken>()),
+            Times.Once);
+        othersProxy.Verify(p => p.SendCoreAsync("ParticipantLeft", It.IsAny<object?[]>(), It.IsAny<CancellationToken>()), Times.Once);
+        PresenceHub.ConnectionsOf<StoryMapHub>(TestUserId).Should().NotContain((connectionId, mapId.ToString()));
     }
 }

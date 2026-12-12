@@ -29,7 +29,7 @@ When delivery spans multiple teams, projects, and systems, visibility breaks dow
 
 **Backend:**
 
-- .NET 10.0 with Clean Architecture
+- .NET 11.0 with Clean Architecture
 - ASP.NET Core Web API
 - Entity Framework Core + SQL Server
 - Wolverine (CQRS), FluentValidation
@@ -49,7 +49,7 @@ The [developer documentation](https://wayd.dev/docs/contributing/prerequisites) 
 
 ### Prerequisites
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
 - [Node.js 26+](https://nodejs.org/) and npm
 - SQL Server 2019+ — a container on `localhost:1433` (needs [Docker](https://www.docker.com/)), or LocalDB on Windows, or another instance
 - [Git](https://git-scm.com/)

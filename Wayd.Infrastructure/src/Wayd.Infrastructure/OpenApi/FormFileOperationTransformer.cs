@@ -54,7 +54,7 @@ public sealed class FormFileOperationTransformer : IOpenApiOperationTransformer
         {
             // An endpoint whose every file is optional can be called with an empty body.
             Required = files.Any(f => f.Required),
-            Content = new Dictionary<string, OpenApiMediaType> { [MultipartFormData] = new() { Schema = schema } },
+            Content = new Dictionary<string, IOpenApiMediaType> { [MultipartFormData] = new OpenApiMediaType { Schema = schema } },
         };
 
         return Task.CompletedTask;

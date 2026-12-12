@@ -151,7 +151,7 @@ public sealed class WorkItemStatusRecordMigratorTests(SqlServerDbContextFixture 
     {
         await using (var context = _fixture.CreateContext())
         {
-            await context.Database.ExecuteSqlInterpolatedAsync(
+            await context.Database.ExecuteSqlAsync(
                 $"""
                 IF NOT EXISTS (SELECT 1 FROM [Work].[WorkTypes] WHERE [Name] = 'Unlinked Story')
                     INSERT INTO [Work].[WorkTypes] ([Name], [IsActive], [IsDeleted], [LevelId], [SystemCreated], [SystemLastModified])
@@ -165,7 +165,7 @@ public sealed class WorkItemStatusRecordMigratorTests(SqlServerDbContextFixture 
 
         await using (var context = _fixture.CreateContext())
         {
-            await context.Database.ExecuteSqlInterpolatedAsync(
+            await context.Database.ExecuteSqlAsync(
                 $"UPDATE [Work].[WorkItems] SET [TypeId] = (SELECT [Id] FROM [Work].[WorkTypes] WHERE [Name] = 'Unlinked Story') WHERE [Id] = {id};", ct);
         }
 

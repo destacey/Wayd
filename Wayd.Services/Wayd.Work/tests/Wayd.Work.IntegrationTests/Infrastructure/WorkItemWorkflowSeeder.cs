@@ -95,7 +95,7 @@ public static class WorkItemWorkflowSeeder
     {
         var processId = await context.Workspaces.IgnoreQueryFilters().Where(w => w.Id == workspaceId).Select(w => w.WorkProcessId).SingleAsync(ct);
         var newExternalId = WorkProcess.ToExternalId(Guid.NewGuid());
-        await context.Database.ExecuteSqlInterpolatedAsync(
+        await context.Database.ExecuteSqlAsync(
             $"UPDATE [Work].[WorkProcesses] SET [Ownership] = 'Managed', [Connector] = 'AzureDevOps', [ExternalId] = {newExternalId} WHERE [Id] = {processId} AND [ExternalId] IS NULL;", ct);
         var externalId = await context.WorkProcesses.IgnoreQueryFilters().Where(p => p.Id == processId).Select(p => p.OwnershipInfo.ExternalId).SingleAsync(ct);
         return Guid.Parse(externalId!);

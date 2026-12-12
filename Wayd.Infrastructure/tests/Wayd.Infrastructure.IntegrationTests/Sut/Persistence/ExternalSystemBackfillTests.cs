@@ -159,7 +159,7 @@ public sealed class ExternalSystemBackfillTests(SqlServerDbContextFixture fixtur
             await context.SaveChangesAsync(ct);
 
             // A row saved before systems held templates.
-            await context.Database.ExecuteSqlInterpolatedAsync(
+            await context.Database.ExecuteSqlAsync(
                 $"UPDATE AppIntegrations.ExternalSystems SET WorkItemUrlTemplate = NULL, WorkspaceUrlTemplate = NULL, SprintUrlTemplate = NULL WHERE Id = {system.Id}", ct);
         }
 

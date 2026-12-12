@@ -33,7 +33,8 @@ public class PlanningPokerHubTests
         string? connectionId = null,
         bool featureEnabled = true,
         bool sessionAdmits = true,
-        bool sessionAdmitsOnceJoined = true)
+        bool sessionAdmitsOnceJoined = true,
+        bool sessionAdmitsOnRefresh = true)
     {
         connectionId ??= Guid.NewGuid().ToString();
 
@@ -72,11 +73,12 @@ public class PlanningPokerHubTests
             .Setup(f => f.IsEnabledAsync(FeatureFlags.Names.PlanningPoker))
             .ReturnsAsync(featureEnabled);
 
+        // In the order the hub asks; any later question is admitted.
+        var answers = new Queue<bool>([sessionAdmits, sessionAdmitsOnceJoined, sessionAdmitsOnRefresh]);
         var access = new Mock<IPokerSessionAccess>();
         access
-            .SetupSequence(a => a.CanUserAccess(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(sessionAdmits)
-            .ReturnsAsync(sessionAdmitsOnceJoined);
+            .Setup(a => a.CanUserAccess(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => answers.Count > 0 ? answers.Dequeue() : true);
 
         var hub = new PlanningPokerHub(featureManager.Object, access.Object)
         {
@@ -399,5 +401,65 @@ public class PlanningPokerHubTests
         callerProxy.Verify(
             p => p.SendCoreAsync("ParticipantList", It.IsAny<object?[]>(), It.IsAny<CancellationToken>()),
             Times.Never);
+    }
+
+    [Fact]
+    public async Task OnAuthenticationRefreshedAsync_SessionStillAdmits_KeepsTheConnection()
+    {
+        // Arrange
+        var sessionId = Guid.NewGuid();
+        var connectionId = Guid.NewGuid().ToString();
+        var user = Principal((ClaimTypes.NameIdentifier, TestUserId), (ClaimTypes.Email, TestEmail));
+        var (hub, callerProxy, groups) = BuildHub(user, connectionId);
+        await hub.JoinSession(sessionId);
+
+        // Act
+        await hub.OnAuthenticationRefreshedAsync();
+
+        // Assert
+        groups.Verify(g => g.RemoveFromGroupAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        callerProxy.Verify(p => p.SendCoreAsync("AccessRevoked", It.IsAny<object?[]>(), It.IsAny<CancellationToken>()), Times.Never);
+        PresenceHub.ConnectionsOf<PlanningPokerHub>(TestUserId).Should().Contain((connectionId, sessionId.ToString()));
+    }
+
+    [Fact]
+    public async Task OnAuthenticationRefreshedAsync_SessionNoLongerAdmits_EvictsTheConnection()
+    {
+        // Arrange
+        var sessionId = Guid.NewGuid();
+        var connectionId = Guid.NewGuid().ToString();
+        var user = Principal((ClaimTypes.NameIdentifier, TestUserId), (ClaimTypes.Email, TestEmail));
+        var (hub, callerProxy, groups) = BuildHub(user, connectionId, sessionAdmitsOnRefresh: false);
+        await hub.JoinSession(sessionId);
+
+        // Act
+        await hub.OnAuthenticationRefreshedAsync();
+
+        // Assert
+        groups.Verify(g => g.RemoveFromGroupAsync(connectionId, sessionId.ToString(), It.IsAny<CancellationToken>()), Times.Once);
+        callerProxy.Verify(
+            p => p.SendCoreAsync("AccessRevoked", It.Is<object?[]>(a => a.Length == 1 && (string?)a[0] == sessionId.ToString()), It.IsAny<CancellationToken>()),
+            Times.Once);
+        PresenceHub.ConnectionsOf<PlanningPokerHub>(TestUserId).Should().NotContain((connectionId, sessionId.ToString()));
+    }
+
+    [Fact]
+    public async Task OnDisconnectedAsync_AfterLeavingAnEarlierSession_ReleasesTheSessionStillJoined()
+    {
+        // Arrange — one connection in two sessions; leaving the first must not lose track of the second.
+        var firstSessionId = Guid.NewGuid();
+        var secondSessionId = Guid.NewGuid();
+        var connectionId = Guid.NewGuid().ToString();
+        var user = Principal((ClaimTypes.NameIdentifier, TestUserId), (ClaimTypes.Email, TestEmail));
+        var (hub, _, _) = BuildHub(user, connectionId);
+        await hub.JoinSession(firstSessionId);
+        await hub.JoinSession(secondSessionId);
+        await hub.LeaveSession(firstSessionId);
+
+        // Act
+        await hub.OnDisconnectedAsync(null);
+
+        // Assert
+        PresenceHub.ConnectionsOf<PlanningPokerHub>(TestUserId).Should().NotContain(c => c.ConnectionId == connectionId);
     }
 }

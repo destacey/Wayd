@@ -73,4 +73,8 @@ public class PlanningPokerHub : PresenceHub
 
     public Task LeaveSession(Guid sessionId) =>
         LeavePresenceGroup(sessionId.ToString());
+
+    /// <inheritdoc />
+    protected override Task<bool> StillAdmits(Guid recordId, string userId, CancellationToken cancellationToken) =>
+        _access.CanUserAccess(recordId, userId, cancellationToken);
 }

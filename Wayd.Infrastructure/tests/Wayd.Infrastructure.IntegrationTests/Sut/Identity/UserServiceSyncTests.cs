@@ -194,14 +194,14 @@ public sealed class UserServiceSyncTests(SqlServerDbContextFixture fixture)
         {
             context.Users.AddRange(NewUser(FirstAdministratorId, "first.admin@acme.example", "Ash", firstEmployee), NewUser(SecondAdministratorId, "second.admin@acme.example", "Blair", secondEmployee));
             await context.SaveChangesAsync(ct);
-            await context.Database.ExecuteSqlInterpolatedAsync(
+            await context.Database.ExecuteSqlAsync(
                 $"INSERT INTO [Identity].[Roles] ([Id], [Name], [NormalizedName]) VALUES ({roleId}, {roleId}, {roleId.ToUpperInvariant()});", ct);
             foreach (var permission in ApplicationPermissions.Admin.Select(p => p.Name))
             {
-                await context.Database.ExecuteSqlInterpolatedAsync(
+                await context.Database.ExecuteSqlAsync(
                     $"INSERT INTO [Identity].[RoleClaims] ([RoleId], [ClaimType], [ClaimValue], [Created]) VALUES ({roleId}, 'permission', {permission}, SYSUTCDATETIME());", ct);
             }
-            await context.Database.ExecuteSqlInterpolatedAsync(
+            await context.Database.ExecuteSqlAsync(
                 $"INSERT INTO [Identity].[UserRoles] ([UserId], [RoleId]) VALUES ({FirstAdministratorId}, {roleId}), ({SecondAdministratorId}, {roleId});", ct);
         }
         await using var provider = BuildProvider();

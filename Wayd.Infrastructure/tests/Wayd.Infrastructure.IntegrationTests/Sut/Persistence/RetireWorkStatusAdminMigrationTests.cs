@@ -25,7 +25,7 @@ public sealed class RetireWorkStatusAdminMigrationTests(SqlServerDbContextFixtur
         var roleId = Guid.NewGuid().ToString();
         await using (var context = _fixture.CreateContext())
         {
-            await context.Database.ExecuteSqlInterpolatedAsync(
+            await context.Database.ExecuteSqlAsync(
                 $"""
                 INSERT INTO [Identity].[Roles] ([Id], [Name], [NormalizedName]) VALUES ({roleId}, {roleId}, {roleId.ToUpperInvariant()});
                 INSERT INTO [Identity].[RoleClaims] ([RoleId], [ClaimType], [ClaimValue], [Created])

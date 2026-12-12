@@ -33,6 +33,7 @@
     <!-- Not referenced directly: Microsoft.Identity.Web would otherwise bring in the 10.0 copy on .NET 11. -->
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="11.0.1" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.AspNetCore.SignalR.Client" Version="11.0.1" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Azure.SignalR" Version="1.34.0" />
     <PackageVersion Include="Microsoft.AspNetCore.Components.Authorization" Version="11.0.1" />

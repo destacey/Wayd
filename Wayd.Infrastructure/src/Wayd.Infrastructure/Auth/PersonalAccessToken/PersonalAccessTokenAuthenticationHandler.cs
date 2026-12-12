@@ -2,8 +2,11 @@
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using NodaTime;
+using Wayd.Infrastructure.Auth.Local;
 using Wayd.Infrastructure.Auth.Permissions;
 using Wayd.Infrastructure.Identity;
 
@@ -19,6 +22,7 @@ public class PersonalAccessTokenAuthenticationHandler : AuthenticationHandler<Au
     private readonly ITokenHashingService _tokenHashingService;
     private readonly IDateTimeProvider _dateTimeProvider;
     private readonly LastSeenWriter _lastSeenWriter;
+    private readonly IConfiguration _configuration;
     private readonly ILogger<PersonalAccessTokenAuthenticationHandler> _logger;
 
     public PersonalAccessTokenAuthenticationHandler(
@@ -28,13 +32,15 @@ public class PersonalAccessTokenAuthenticationHandler : AuthenticationHandler<Au
         WaydDbContext dbContext,
         ITokenHashingService tokenHashingService,
         IDateTimeProvider dateTimeProvider,
-        LastSeenWriter lastSeenWriter)
+        LastSeenWriter lastSeenWriter,
+        IConfiguration configuration)
         : base(options, loggerFactory, encoder)
     {
         _dbContext = dbContext;
         _tokenHashingService = tokenHashingService;
         _dateTimeProvider = dateTimeProvider;
         _lastSeenWriter = lastSeenWriter;
+        _configuration = configuration;
         _logger = loggerFactory.CreateLogger<PersonalAccessTokenAuthenticationHandler>();
     }
 
@@ -129,7 +135,7 @@ public class PersonalAccessTokenAuthenticationHandler : AuthenticationHandler<Au
 
             var identity = new ClaimsIdentity(claims, Scheme.Name);
             var principal = new ClaimsPrincipal(identity);
-            var ticket = new AuthenticationTicket(principal, Scheme.Name);
+            var ticket = new AuthenticationTicket(principal, HubTicketProperties(now, matchingToken.ExpiresAt), Scheme.Name);
 
             if (_logger.IsEnabled(LogLevel.Debug))
             {
@@ -145,5 +151,30 @@ public class PersonalAccessTokenAuthenticationHandler : AuthenticationHandler<Au
             _logger.LogError(ex, "Exception during personal access token authentication");
             return AuthenticateResult.Fail("Authentication failed.");
         }
+    }
+
+    /// <summary>
+    /// The ticket properties for a request: on a hub request, an expiry one Wayd JWT lifetime away, or the token's
+    /// own expiry if that is sooner; elsewhere none.
+    /// </summary>
+    /// <remarks>
+    /// A hub connection lasts as long as its ticket (<c>PresenceHub.ConfigureConnections</c>), and a token's ticket
+    /// otherwise never expires, so a connection made with one would never be closed or asked again whether its
+    /// records still admit the user. With an expiry it is closed then, unless the client refreshes it with the
+    /// token, which authenticates the token again and re-checks the connection. A REST request is authorized on
+    /// its own each time and needs none.
+    /// </remarks>
+    private AuthenticationProperties? HubTicketProperties(Instant now, Instant tokenExpiresAt)
+    {
+        if (!Request.Path.StartsWithSegments(ServiceEndpoints.HubsPathPrefix))
+            return null;
+
+        var minutes = _configuration.GetSection(LocalJwtSettings.SectionName).Get<LocalJwtSettings>()?.TokenExpirationInMinutes
+            ?? new LocalJwtSettings().TokenExpirationInMinutes;
+
+        return new AuthenticationProperties
+        {
+            ExpiresUtc = Instant.Min(now.Plus(Duration.FromMinutes(minutes)), tokenExpiresAt).ToDateTimeOffset(),
+        };
     }
 }

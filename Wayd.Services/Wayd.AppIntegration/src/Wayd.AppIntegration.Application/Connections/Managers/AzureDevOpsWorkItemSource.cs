@@ -54,6 +54,9 @@ public sealed class AzureDevOpsWorkItemSource(
     private List<Guid> _setUpProcessIds = [];
     private bool _setUpProcessesSynced;
     private readonly Dictionary<Guid, string[]> _workTypeNames = [];
+    // The workspaces whose project gave this bind a full read that returned items, which shows the
+    // token reads the project's work items; cleared on Bind().
+    private readonly HashSet<Guid> _workspacesReadInFull = [];
 
     public Connector Connector => Connector.AzureDevOps;
 
@@ -74,6 +77,7 @@ public sealed class AzureDevOpsWorkItemSource(
         _setUpProcessIds = [];
         _setUpProcessesSynced = false;
         _workTypeNames.Clear();
+        _workspacesReadInFull.Clear();
         return Result.Success();
     }
 
@@ -259,6 +263,9 @@ public sealed class AzureDevOpsWorkItemSource(
         }
         else if (workItemsResult.Value.Count > 0)
         {
+            if (syncType == SyncType.Full)
+                _workspacesReadInFull.Add(target.InternalWorkspaceId);
+
             var iterationMappings = await _dispatcher.Send(new GetIterationMappingsQuery(Connector.AzureDevOps, ctx.SystemId), cancellationToken);
             var syncResult = await RunItemStep("work-items-sync", target, () => _dispatcher.Send(new SyncExternalWorkItemsCommand(RequireDescriptor().ConnectionId, Connector.AzureDevOps, target.InternalWorkspaceId, workItemsResult.Value, teamMappings, iterationMappings), cancellationToken));
             if (syncResult.IsFailure)
@@ -390,13 +397,15 @@ public sealed class AzureDevOpsWorkItemSource(
 
     /// <summary>
     /// Removes the items Wayd holds in a set-up project that are now in a project no connection to
-    /// the organization sets up. An item moved between two set-up projects is not touched: the new
-    /// project's sync moves it to its workspace, and that sync may belong to another connection.
+    /// the organization sets up, and those Azure DevOps no longer returns, such as a destroyed one.
+    /// An item moved between two set-up projects is not touched: the new project's sync moves it to
+    /// its workspace, and that sync may belong to another connection.
     /// </summary>
     /// <remarks>
     /// With a window, one organization-wide query returns the items changed since then outside the
     /// set-up projects, cut to those Wayd holds. Without one, each item Wayd holds is looked up: an
-    /// unbounded window would return every item of every project nobody syncs.
+    /// unbounded window would return every item of every project nobody syncs. Only that lookup
+    /// finds an item Azure DevOps no longer returns, which never changes again.
     /// </remarks>
     public async Task<Result<int>> RemoveWorkItemsMovedOut(Instant? changedSince, Guid syncId, CancellationToken cancellationToken)
     {
@@ -420,6 +429,7 @@ public sealed class AzureDevOpsWorkItemSource(
         var projectNames = projectNamesResult.Value;
 
         int[] movedOut;
+        int[] notReturned = [];
         if (changedSince.HasValue)
         {
             var changedResult = await ExternalCallMeasure.MeasureAsync(_logger, "Azdo_Sync_GetWorkItemsChangedOutsideProjects",
@@ -431,18 +441,82 @@ public sealed class AzureDevOpsWorkItemSource(
         }
         else
         {
-            var outsideResult = await ExternalCallMeasure.MeasureAsync(_logger, "Azdo_Sync_GetWorkItemsOutsideProjects",
-                () => _azureDevOpsService.GetIdsOfWorkItemsOutsideProjects(ctx.Connection, heldResult.Value, projectNames, cancellationToken), syncId);
-            if (outsideResult.IsFailure)
-                return outsideResult.ConvertFailure<int>();
+            var checkResult = await ExternalCallMeasure.MeasureAsync(_logger, "Azdo_Sync_CheckWorkItemProjects",
+                () => _azureDevOpsService.CheckWorkItemProjects(ctx.Connection, heldResult.Value, projectNames, cancellationToken), syncId);
+            if (checkResult.IsFailure)
+                return checkResult.ConvertFailure<int>();
 
-            movedOut = outsideResult.Value;
+            movedOut = checkResult.Value.OutsideProjects;
+            notReturned = checkResult.Value.NotReturned;
         }
 
-        if (movedOut.Length == 0)
-            return 0;
+        var removed = 0;
+        if (movedOut.Length > 0)
+        {
+            var movedOutResult = await _dispatcher.Send(new DeleteExternalWorkItemsCommand(workspaceIds, movedOut), cancellationToken);
+            if (movedOutResult.IsFailure)
+                return movedOutResult;
 
-        return await _dispatcher.Send(new DeleteExternalWorkItemsCommand(workspaceIds, movedOut), cancellationToken);
+            removed += movedOutResult.Value;
+        }
+
+        if (notReturned.Length > 0)
+        {
+            var ownProjectNames = new HashSet<string>(_setUpProjects.Select(p => p.Name), StringComparer.OrdinalIgnoreCase);
+            var anotherConnectionSetsUpOtherProjects = projectNames.Any(n => !ownProjectNames.Contains(n));
+            var notReturnedResult = await RemoveWorkItemsNotReturned(notReturned, anotherConnectionSetsUpOtherProjects, cancellationToken);
+            if (notReturnedResult.IsFailure)
+                return notReturnedResult;
+
+            removed += notReturnedResult.Value;
+        }
+
+        return removed;
+    }
+
+    /// <summary>
+    /// Removes the held items Azure DevOps returned nothing for: each was destroyed, is in a recycle
+    /// bin, or is where the token cannot read it, and Azure DevOps answers the same for all three.
+    /// One that becomes readable again is synced as a new item, with its history, by the next full
+    /// read of its project.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Only from a workspace read in full this run with items returned. A token that lost all its
+    /// access to a project is answered the same way for every item of it, and would otherwise empty
+    /// the project's workspace.
+    /// </para>
+    /// <para>
+    /// Not at all when another connection to the organization sets up a project this one does not:
+    /// an item moved there, where this connection's token may not read, waits for that connection's
+    /// sync to move it to its workspace.
+    /// </para>
+    /// </remarks>
+    private async Task<Result<int>> RemoveWorkItemsNotReturned(int[] notReturned, bool anotherConnectionSetsUpOtherProjects, CancellationToken cancellationToken)
+    {
+        var connectionId = RequireDescriptor().ConnectionId;
+        if (anotherConnectionSetsUpOtherProjects)
+        {
+            _logger.LogWarning("Azure DevOps returned nothing for {WorkItemCount} work items held for connection {ConnectionId}. They are kept: another connection to the organization sets up projects this one does not, and may hold them.", notReturned.Length, connectionId);
+            return 0;
+        }
+
+        if (_workspacesReadInFull.Count == 0)
+        {
+            _logger.LogWarning("Azure DevOps returned nothing for {WorkItemCount} work items held for connection {ConnectionId}. They are kept: no workspace was read in full this run.", notReturned.Length, connectionId);
+            return 0;
+        }
+
+        var result = await _dispatcher.Send(new DeleteExternalWorkItemsCommand([.. _workspacesReadInFull], notReturned), cancellationToken);
+        if (result.IsFailure)
+            return result;
+
+        if (result.Value > 0)
+            _logger.LogInformation("Removed {WorkItemCount} work items Azure DevOps no longer returns for connection {ConnectionId}: destroyed, or moved where the connection cannot read them.", result.Value, connectionId);
+        if (result.Value < notReturned.Length)
+            _logger.LogWarning("Azure DevOps returned nothing for {WorkItemCount} work items held for connection {ConnectionId}, and {RemovedCount} were removed. The rest are kept: their workspaces were not read in full this run.", notReturned.Length, connectionId, result.Value);
+
+        return result;
     }
 
     /// <summary>

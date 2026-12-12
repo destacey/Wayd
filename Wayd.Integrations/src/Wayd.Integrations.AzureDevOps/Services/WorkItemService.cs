@@ -1,5 +1,6 @@
 ﻿using CSharpFunctionalExtensions;
 using Microsoft.Extensions.Logging;
+using Wayd.Common.Application.Models;
 using Wayd.Common.Domain;
 using Wayd.Integrations.AzureDevOps.Clients;
 using Wayd.Integrations.AzureDevOps.Models;
@@ -284,26 +285,27 @@ internal sealed class WorkItemService(HttpClient httpClient, string organization
     }
 
     /// <summary>
-    /// Those of <paramref name="workItemIds"/> that are now in none of <paramref name="projectNames"/>.
-    /// An item that no longer exists is left out: deletions are found through the recycle bin.
+    /// Looks up each of <paramref name="workItemIds"/> across the organization: which are now in none
+    /// of <paramref name="projectNames"/>, and which Azure DevOps returned nothing for.
     /// </summary>
-    public async Task<Result<int[]>> GetIdsOfWorkItemsOutsideProjects(int[] workItemIds, string[] projectNames, CancellationToken cancellationToken)
+    public async Task<Result<AzureDevOpsWorkItemProjectCheck>> CheckWorkItemProjects(int[] workItemIds, string[] projectNames, CancellationToken cancellationToken)
     {
         try
         {
             if (workItemIds.Length == 0)
-                return Result.Success<int[]>([]);
+                return new AzureDevOpsWorkItemProjectCheck([], []);
 
             var projects = await _workItemClient.GetWorkItemProjects(workItemIds, cancellationToken).ConfigureAwait(false);
 
             // Azure DevOps project names are case-insensitive.
             var synced = new HashSet<string>(projectNames, StringComparer.OrdinalIgnoreCase);
             int[] outside = [.. projects.Where(p => !synced.Contains(p.Value)).Select(p => p.Key).Order()];
+            int[] notReturned = [.. workItemIds.Distinct().Where(id => !projects.ContainsKey(id)).Order()];
 
             if (_logger.IsEnabled(LogLevel.Debug))
-                _logger.LogDebug("{OutsideCount} of {WorkItemCount} work items are outside the synced projects", outside.Length, workItemIds.Length);
+                _logger.LogDebug("{OutsideCount} of {WorkItemCount} work items are outside the synced projects, and {NotReturnedCount} were not returned", outside.Length, workItemIds.Length, notReturned.Length);
 
-            return Result.Success(outside);
+            return new AzureDevOpsWorkItemProjectCheck(outside, notReturned);
         }
         catch (OperationCanceledException)
         {
@@ -312,12 +314,12 @@ internal sealed class WorkItemService(HttpClient httpClient, string organization
         catch (AzureDevOpsResponseException ex)
         {
             _logger.LogError(ex, "Exception thrown getting the projects of work items from Azure DevOps");
-            return Result.Failure<int[]>(ex.Message);
+            return Result.Failure<AzureDevOpsWorkItemProjectCheck>(ex.Message);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Exception thrown getting the projects of work items from Azure DevOps");
-            return Result.Failure<int[]>(ErrorMessages.UnexpectedInRun);
+            return Result.Failure<AzureDevOpsWorkItemProjectCheck>(ErrorMessages.UnexpectedInRun);
         }
     }
 

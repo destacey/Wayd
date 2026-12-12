@@ -1406,6 +1406,29 @@ public class AzureDevOpsWorkItemSourceTests
             .Setup(s => s.Send(It.IsAny<DeleteExternalWorkItemsCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(result);
 
+    private void StubProjectCheck(int[] outsideProjects, int[] notReturned) =>
+        _mocker.GetMock<IAzureDevOpsService>()
+            .Setup(s => s.CheckWorkItemProjects(It.IsAny<AzureDevOpsConnectionContext>(), It.IsAny<int[]>(), It.IsAny<string[]>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(new AzureDevOpsWorkItemProjectCheck(outsideProjects, notReturned)));
+
+    /// <summary>Syncs the workspace's work items, with Azure DevOps returning <paramref name="itemsReturned"/> of them.</summary>
+    private async Task ReadWorkspace(Guid workspaceId, SyncType syncType, int itemsReturned)
+    {
+        StubWorkItemSubSteps();
+        _mocker.GetMock<IAzureDevOpsService>()
+            .Setup(s => s.GetWorkItems(It.IsAny<AzureDevOpsConnectionContext>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<string[]>(), It.IsAny<Dictionary<Guid, Guid?>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(Enumerable.Range(0, itemsReturned).Select(_ => Mock.Of<IExternalWorkItem>()).ToList()));
+        _mocker.GetMock<IDispatcher>()
+            .Setup(s => s.Send(It.IsAny<GetIterationMappingsQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<string, Guid>());
+        _mocker.GetMock<IDispatcher>()
+            .Setup(s => s.Send(It.IsAny<SyncExternalWorkItemsCommand>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success());
+
+        var target = new WorkspaceSyncTarget(Guid.CreateVersion7(), workspaceId, "Synced", "key", WorkItemSyncFilters.Empty);
+        (await _sut.SyncWorkItems(target, syncType, Guid.CreateVersion7(), TestContext.Current.CancellationToken)).IsSuccess.Should().BeTrue();
+    }
+
     private static readonly Instant _changedSince = Instant.FromUtc(2026, 10, 31, 9, 0);
 
     [Fact]
@@ -1497,9 +1520,7 @@ public class AzureDevOpsWorkItemSourceTests
         // Arrange
         await PlanThreeProjects();
         StubHeldWorkItems(1, 2, 3);
-        _mocker.GetMock<IAzureDevOpsService>()
-            .Setup(s => s.GetIdsOfWorkItemsOutsideProjects(It.IsAny<AzureDevOpsConnectionContext>(), It.IsAny<int[]>(), It.IsAny<string[]>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success(new[] { 2 }));
+        StubProjectCheck(outsideProjects: [2], notReturned: []);
         StubDelete(Result.Success(1));
 
         // Act
@@ -1508,10 +1529,142 @@ public class AzureDevOpsWorkItemSourceTests
         // Assert
         result.Value.Should().Be(1);
         _mocker.GetMock<IAzureDevOpsService>()
-            .Verify(s => s.GetIdsOfWorkItemsOutsideProjects(It.IsAny<AzureDevOpsConnectionContext>(), new[] { 1, 2, 3 },
+            .Verify(s => s.CheckWorkItemProjects(It.IsAny<AzureDevOpsConnectionContext>(), new[] { 1, 2, 3 },
                 It.Is<string[]>(n => n.Length == 2), It.IsAny<CancellationToken>()), Times.Once);
         _mocker.GetMock<IAzureDevOpsService>()
             .Verify(s => s.GetIdsOfWorkItemsChangedOutsideProjects(It.IsAny<AzureDevOpsConnectionContext>(), It.IsAny<string[]>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task RemoveWorkItemsMovedOut_RemovesAnItemAzureDevOpsNoLongerReturns_FromAWorkspaceReadInFull()
+    {
+        // Arrange — item 3 was destroyed; the paused workspace was not read, so nothing is removed from it
+        var (syncedId, pausedId) = await PlanThreeProjects();
+        await ReadWorkspace(syncedId, SyncType.Full, itemsReturned: 1);
+        StubHeldWorkItems(1, 2, 3);
+        StubProjectCheck(outsideProjects: [2], notReturned: [3]);
+        StubDelete(Result.Success(1));
+
+        // Act
+        var result = await _sut.RemoveWorkItemsMovedOut(null, Guid.CreateVersion7(), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Value.Should().Be(2);
+        _mocker.GetMock<IDispatcher>()
+            .Verify(s => s.Send(It.Is<DeleteExternalWorkItemsCommand>(c =>
+                c.WorkspaceIds.SequenceEqual(new[] { syncedId }) && c.WorkItemIds.SequenceEqual(new[] { 3 })), It.IsAny<CancellationToken>()), Times.Once);
+        _mocker.GetMock<IDispatcher>()
+            .Verify(s => s.Send(It.Is<DeleteExternalWorkItemsCommand>(c =>
+                c.WorkspaceIds.Count == 2 && c.WorkspaceIds.Contains(syncedId) && c.WorkspaceIds.Contains(pausedId)
+                && c.WorkItemIds.SequenceEqual(new[] { 2 })), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData("Elsewhere", 0)]
+    [InlineData("Synced", 1)]
+    public async Task RemoveWorkItemsMovedOut_RemovesAnItemAzureDevOpsNoLongerReturns_OnlyWhenNoOtherConnectionSetsUpAnotherProject(string siblingProject, int expectedRemoved)
+    {
+        // Arrange — the item may have moved to the other connection's project, which this token may not read
+        var descriptor = BuildDescriptor(systemId: "org-1");
+        var (syncedId, _) = await PlanThreeProjects(descriptor);
+        var siblingId = Guid.CreateVersion7();
+        _mocker.GetMock<IDispatcher>()
+            .Setup(s => s.Send(It.IsAny<GetConnectionsQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<ConnectionListDto> { ConnectionListItem(siblingId, "org-1") }.AsReadOnly());
+        var processId = Guid.CreateVersion7();
+        _mocker.GetMock<IDispatcher>()
+            .Setup(s => s.Send(It.Is<GetAzureDevOpsConnectionQuery>(q => q.ConnectionId == siblingId), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BuildConnectionDetails(siblingId, [Process(externalId: processId)], [Workspace(processId, name: siblingProject)], systemId: "org-1"));
+        await ReadWorkspace(syncedId, SyncType.Full, itemsReturned: 1);
+        StubHeldWorkItems(3);
+        StubProjectCheck(outsideProjects: [], notReturned: [3]);
+        StubDelete(Result.Success(1));
+
+        // Act
+        var result = await _sut.RemoveWorkItemsMovedOut(null, Guid.CreateVersion7(), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Value.Should().Be(expectedRemoved);
+        _mocker.GetMock<IDispatcher>()
+            .Verify(s => s.Send(It.IsAny<DeleteExternalWorkItemsCommand>(), It.IsAny<CancellationToken>()), Times.Exactly(expectedRemoved));
+    }
+
+    [Fact]
+    public async Task RemoveWorkItemsMovedOut_WhenRemovingTheItemsNoLongerReturnedFails_ReturnsTheFailure()
+    {
+        // Arrange
+        var (syncedId, _) = await PlanThreeProjects();
+        await ReadWorkspace(syncedId, SyncType.Full, itemsReturned: 1);
+        StubHeldWorkItems(3);
+        StubProjectCheck(outsideProjects: [], notReturned: [3]);
+        StubDelete(Result.Failure<int>("delete failed"));
+
+        // Act
+        var result = await _sut.RemoveWorkItemsMovedOut(null, Guid.CreateVersion7(), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Contain("delete failed");
+    }
+
+    [Fact]
+    public async Task RemoveWorkItemsMovedOut_WhenTheLookupOfEveryHeldItemFails_ReturnsTheFailureAndDeletesNothing()
+    {
+        // Arrange
+        var (syncedId, _) = await PlanThreeProjects();
+        await ReadWorkspace(syncedId, SyncType.Full, itemsReturned: 1);
+        StubHeldWorkItems(1);
+        _mocker.GetMock<IAzureDevOpsService>()
+            .Setup(s => s.CheckWorkItemProjects(It.IsAny<AzureDevOpsConnectionContext>(), It.IsAny<int[]>(), It.IsAny<string[]>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure<AzureDevOpsWorkItemProjectCheck>("AzDO returned 500"));
+
+        // Act
+        var result = await _sut.RemoveWorkItemsMovedOut(null, Guid.CreateVersion7(), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Contain("AzDO returned 500");
+        _mocker.GetMock<IDispatcher>()
+            .Verify(s => s.Send(It.IsAny<DeleteExternalWorkItemsCommand>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(SyncType.Differential, 1)]
+    [InlineData(SyncType.Full, 0)]
+    public async Task RemoveWorkItemsMovedOut_KeepsAnItemAzureDevOpsNoLongerReturns_WhenItsWorkspaceWasNotReadInFullWithItems(SyncType syncType, int itemsReturned)
+    {
+        // Arrange — a token that lost its access to a project is answered the same way for every item of it
+        var (syncedId, _) = await PlanThreeProjects();
+        await ReadWorkspace(syncedId, syncType, itemsReturned);
+        StubHeldWorkItems(1, 2, 3);
+        StubProjectCheck(outsideProjects: [], notReturned: [1, 2, 3]);
+
+        // Act
+        var result = await _sut.RemoveWorkItemsMovedOut(null, Guid.CreateVersion7(), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Value.Should().Be(0);
+        _mocker.GetMock<IDispatcher>()
+            .Verify(s => s.Send(It.IsAny<DeleteExternalWorkItemsCommand>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task RemoveWorkItemsMovedOut_AfterRebinding_ForgetsTheWorkspacesReadInFull()
+    {
+        // Arrange
+        var (syncedId, _) = await PlanThreeProjects();
+        await ReadWorkspace(syncedId, SyncType.Full, itemsReturned: 1);
+        await PlanThreeProjects();
+        StubHeldWorkItems(3);
+        StubProjectCheck(outsideProjects: [], notReturned: [3]);
+
+        // Act
+        var result = await _sut.RemoveWorkItemsMovedOut(null, Guid.CreateVersion7(), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Value.Should().Be(0);
+        _mocker.GetMock<IDispatcher>()
+            .Verify(s => s.Send(It.IsAny<DeleteExternalWorkItemsCommand>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -1544,7 +1697,7 @@ public class AzureDevOpsWorkItemSourceTests
         // Assert
         result.Value.Should().Be(0);
         _mocker.GetMock<IAzureDevOpsService>()
-            .Verify(s => s.GetIdsOfWorkItemsOutsideProjects(It.IsAny<AzureDevOpsConnectionContext>(), It.IsAny<int[]>(), It.IsAny<string[]>(), It.IsAny<CancellationToken>()), Times.Never);
+            .Verify(s => s.CheckWorkItemProjects(It.IsAny<AzureDevOpsConnectionContext>(), It.IsAny<int[]>(), It.IsAny<string[]>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

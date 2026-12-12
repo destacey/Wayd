@@ -61,12 +61,14 @@ public interface IWorkItemSource
 
     /// <summary>
     /// Removes the connection's work items that have moved to a part of the external system the
-    /// connection does not sync, such as an Azure DevOps project that is not set up. Called once per
-    /// run, after <see cref="GetSyncPlan"/>.
+    /// connection does not sync, such as an Azure DevOps project that is not set up, and those the
+    /// external system no longer returns, such as a destroyed item. Called once per run, after
+    /// <see cref="GetSyncPlan"/> and every workspace's <see cref="SyncWorkItems"/>.
     /// </summary>
     /// <param name="changedSince">
     /// Checks only items changed since then, which a move always is. Null checks every item Wayd
-    /// holds: a full sync, or a connection whose earlier runs never completed this check.
+    /// holds: a full sync, or a connection whose earlier runs never completed this check. Only that
+    /// finds an item the external system no longer returns, which never changes again.
     /// </param>
     /// <returns>How many work items were removed.</returns>
     Task<Result<int>> RemoveWorkItemsMovedOut(Instant? changedSince, Guid syncId, CancellationToken cancellationToken);

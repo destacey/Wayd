@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Logging;
 
 namespace Wayd.Infrastructure.SignalR;
 
@@ -17,8 +18,10 @@ namespace Wayd.Infrastructure.SignalR;
 /// record — a scaled-out deployment needs a backplane for it to be complete.
 /// </para>
 /// </remarks>
-public abstract class PresenceHub : Hub
+public abstract class PresenceHub(ILogger logger) : Hub
 {
+    private readonly ILogger _logger = logger;
+
     // Qualified by hub type: the dictionaries are static and shared by every derived hub, so an
     // unqualified key would let a poker session and a story map with the same Guid collide, and
     // would let one hub's disconnect evict the other's presence.
@@ -78,6 +81,8 @@ public abstract class PresenceHub : Hub
 
         await Groups.AddToGroupAsync(connectionId, groupKey);
 
+        // A failed re-check from an earlier stay in this group must not count against a join that was just allowed.
+        Context.Items.Remove(RecheckFailedKey(presenceKey));
         _connections[connectionId] = presenceKey;
 
         var participants = _groups.GetOrAdd(presenceKey, _ => new ConcurrentDictionary<string, PresenceEntry>());
@@ -162,7 +167,7 @@ public abstract class PresenceHub : Hub
     /// <remarks>
     /// <see cref="RealtimeAccessRevoker"/> evicts on the events that take access away, but only the connections
     /// held by the instance that handles the event. Asking again here reaches every connection, on whichever
-    /// instance holds it, within one token lifetime.
+    /// instance holds it, within one token lifetime, or two when a check fails once (see <see cref="Admits"/>).
     /// </remarks>
     public override async Task OnAuthenticationRefreshedAsync()
     {
@@ -174,7 +179,7 @@ public abstract class PresenceHub : Hub
             var groupKey = Unqualify(presenceKey);
             if (!string.IsNullOrEmpty(userId)
                 && Guid.TryParse(groupKey, out var recordId)
-                && await Admits(recordId, userId))
+                && await Admits(presenceKey, recordId, userId))
                 continue;
 
             await Groups.RemoveFromGroupAsync(connectionId, groupKey);
@@ -185,18 +190,47 @@ public abstract class PresenceHub : Hub
         await base.OnAuthenticationRefreshedAsync();
     }
 
-    private async Task<bool> Admits(Guid recordId, string userId)
+    /// <summary>
+    /// Whether the record still admits the user, failing open once: a check that fails keeps the connection in the
+    /// group until the next refresh, so a transient fault does not close a live session, and a second consecutive
+    /// failure for the same group evicts it, so a fault that never clears cannot keep the record's broadcasts
+    /// flowing. Failures are not sorted into transient and lasting, because a database fault does not say which it
+    /// is. A failure goes no further than its own group unless the connection has closed.
+    /// </summary>
+    private async Task<bool> Admits(string presenceKey, Guid recordId, string userId)
     {
+        var failuresKey = RecheckFailedKey(presenceKey);
+
         try
         {
-            return await StillAdmits(recordId, userId, Context.ConnectionAborted);
+            var admits = await StillAdmits(recordId, userId, Context.ConnectionAborted);
+            Context.Items.Remove(failuresKey);
+            return admits;
         }
         catch (NotFoundException)
         {
             // A deleted user holds nothing.
             return false;
         }
+        catch (Exception ex) when (!Context.ConnectionAborted.IsCancellationRequested)
+        {
+            if (Context.Items.Remove(failuresKey))
+            {
+                _logger.LogError(ex, "{Hub} could not re-check record {RecordId} for user {UserId} on connection {ConnectionId} twice in a row; evicting the connection from it.", GetType().Name, recordId, userId, Context.ConnectionId);
+                return false;
+            }
+
+            Context.Items[failuresKey] = true;
+            _logger.LogWarning(ex, "{Hub} could not re-check record {RecordId} for user {UserId} on connection {ConnectionId}; it stays in the group until the next refresh, which evicts it if the check fails again.", GetType().Name, recordId, userId, Context.ConnectionId);
+            return true;
+        }
     }
+
+    /// <summary>
+    /// The <see cref="HubCallerContext.Items"/> key marking that the last re-check of a group failed. Kept on the
+    /// connection, so it goes when the connection does.
+    /// </summary>
+    private static string RecheckFailedKey(string presenceKey) => $"{nameof(PresenceHub)}.RecheckFailed:{presenceKey}";
 
     /// <summary>The groups of this hub the connection is present in.</summary>
     private List<string> PresenceKeysOf(string connectionId)

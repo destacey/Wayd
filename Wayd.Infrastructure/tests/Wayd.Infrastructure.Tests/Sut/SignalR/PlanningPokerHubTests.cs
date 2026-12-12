@@ -1,6 +1,7 @@
 ﻿using System.Reflection;
 using System.Security.Claims;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.FeatureManagement;
 using Wayd.Common.Domain.FeatureManagement;
 using Wayd.Infrastructure.Auth.Permissions;
@@ -34,13 +35,17 @@ public class PlanningPokerHubTests
         bool featureEnabled = true,
         bool sessionAdmits = true,
         bool sessionAdmitsOnceJoined = true,
-        bool sessionAdmitsOnRefresh = true)
+        bool sessionAdmitsOnRefresh = true,
+        Mock<IPokerSessionAccess>? access = null,
+        CancellationToken connectionAborted = default)
     {
         connectionId ??= Guid.NewGuid().ToString();
 
         var mockContext = new Mock<HubCallerContext>();
         mockContext.Setup(c => c.ConnectionId).Returns(connectionId);
         mockContext.Setup(c => c.User).Returns(user);
+        mockContext.Setup(c => c.Items).Returns(new Dictionary<object, object?>());
+        mockContext.Setup(c => c.ConnectionAborted).Returns(connectionAborted);
 
         var mockGroups = new Mock<IGroupManager>();
         mockGroups
@@ -73,14 +78,17 @@ public class PlanningPokerHubTests
             .Setup(f => f.IsEnabledAsync(FeatureFlags.Names.PlanningPoker))
             .ReturnsAsync(featureEnabled);
 
-        // In the order the hub asks; any later question is admitted.
-        var answers = new Queue<bool>([sessionAdmits, sessionAdmitsOnceJoined, sessionAdmitsOnRefresh]);
-        var access = new Mock<IPokerSessionAccess>();
-        access
-            .Setup(a => a.CanUserAccess(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() => answers.Count > 0 ? answers.Dequeue() : true);
+        if (access is null)
+        {
+            // In the order the hub asks; any later question is admitted.
+            var answers = new Queue<bool>([sessionAdmits, sessionAdmitsOnceJoined, sessionAdmitsOnRefresh]);
+            access = new Mock<IPokerSessionAccess>();
+            access
+                .Setup(a => a.CanUserAccess(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(() => answers.Count > 0 ? answers.Dequeue() : true);
+        }
 
-        var hub = new PlanningPokerHub(featureManager.Object, access.Object)
+        var hub = new PlanningPokerHub(featureManager.Object, access.Object, NullLogger<PlanningPokerHub>.Instance)
         {
             Context = mockContext.Object,
             Groups = mockGroups.Object,
@@ -441,6 +449,132 @@ public class PlanningPokerHubTests
             p => p.SendCoreAsync("AccessRevoked", It.Is<object?[]>(a => a.Length == 1 && (string?)a[0] == sessionId.ToString()), It.IsAny<CancellationToken>()),
             Times.Once);
         PresenceHub.ConnectionsOf<PlanningPokerHub>(TestUserId).Should().NotContain((connectionId, sessionId.ToString()));
+    }
+
+    [Fact]
+    public async Task OnAuthenticationRefreshedAsync_OneSessionCheckFails_KeepsThatSessionAndStillChecksTheOther()
+    {
+        // Arrange
+        var failingSessionId = Guid.NewGuid();
+        var revokedSessionId = Guid.NewGuid();
+        var connectionId = Guid.NewGuid().ToString();
+        var refreshing = false;
+        var access = new Mock<IPokerSessionAccess>();
+        access
+            .Setup(a => a.CanUserAccess(failingSessionId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(() => refreshing ? Task.FromException<bool>(new TimeoutException()) : Task.FromResult(true));
+        access
+            .Setup(a => a.CanUserAccess(revokedSessionId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => !refreshing);
+        var user = Principal((ClaimTypes.NameIdentifier, TestUserId), (ClaimTypes.Email, TestEmail));
+        var (hub, callerProxy, groups) = BuildHub(user, connectionId, access: access);
+        await hub.JoinSession(failingSessionId);
+        await hub.JoinSession(revokedSessionId);
+        refreshing = true;
+
+        // Act
+        await hub.OnAuthenticationRefreshedAsync();
+
+        // Assert
+        access.Verify(a => a.CanUserAccess(revokedSessionId, TestUserId, It.IsAny<CancellationToken>()), Times.Exactly(3));
+        groups.Verify(g => g.RemoveFromGroupAsync(connectionId, failingSessionId.ToString(), It.IsAny<CancellationToken>()), Times.Never);
+        groups.Verify(g => g.RemoveFromGroupAsync(connectionId, revokedSessionId.ToString(), It.IsAny<CancellationToken>()), Times.Once);
+        callerProxy.Verify(
+            p => p.SendCoreAsync("AccessRevoked", It.Is<object?[]>(a => a.Length == 1 && (string?)a[0] == revokedSessionId.ToString()), It.IsAny<CancellationToken>()),
+            Times.Once);
+        PresenceHub.ConnectionsOf<PlanningPokerHub>(TestUserId).Should().Contain((connectionId, failingSessionId.ToString()))
+            .And.NotContain((connectionId, revokedSessionId.ToString()));
+    }
+
+    [Fact]
+    public async Task OnAuthenticationRefreshedAsync_SessionCheckFailsTwiceInARow_EvictsTheConnection()
+    {
+        // Arrange
+        var sessionId = Guid.NewGuid();
+        var connectionId = Guid.NewGuid().ToString();
+        var (hub, callerProxy, groups, _) = await JoinWithRefreshAnswers(sessionId, connectionId, null, null);
+        await hub.OnAuthenticationRefreshedAsync();
+
+        // Act
+        await hub.OnAuthenticationRefreshedAsync();
+
+        // Assert
+        groups.Verify(g => g.RemoveFromGroupAsync(connectionId, sessionId.ToString(), It.IsAny<CancellationToken>()), Times.Once);
+        callerProxy.Verify(
+            p => p.SendCoreAsync("AccessRevoked", It.Is<object?[]>(a => a.Length == 1 && (string?)a[0] == sessionId.ToString()), It.IsAny<CancellationToken>()),
+            Times.Once);
+        PresenceHub.ConnectionsOf<PlanningPokerHub>(TestUserId).Should().NotContain((connectionId, sessionId.ToString()));
+    }
+
+    [Fact]
+    public async Task OnAuthenticationRefreshedAsync_SessionCheckFailsAgainAfterASuccess_KeepsTheConnection()
+    {
+        // Arrange — only consecutive failures count
+        var sessionId = Guid.NewGuid();
+        var connectionId = Guid.NewGuid().ToString();
+        var (hub, callerProxy, groups, _) = await JoinWithRefreshAnswers(sessionId, connectionId, null, true, null);
+        await hub.OnAuthenticationRefreshedAsync();
+        await hub.OnAuthenticationRefreshedAsync();
+
+        // Act
+        await hub.OnAuthenticationRefreshedAsync();
+
+        // Assert
+        groups.Verify(g => g.RemoveFromGroupAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        callerProxy.Verify(p => p.SendCoreAsync("AccessRevoked", It.IsAny<object?[]>(), It.IsAny<CancellationToken>()), Times.Never);
+        PresenceHub.ConnectionsOf<PlanningPokerHub>(TestUserId).Should().Contain((connectionId, sessionId.ToString()));
+    }
+
+    /// <summary>
+    /// Joins a session that admits the user, then answers each refresh's check in turn: <c>null</c> throws, as a
+    /// database fault would.
+    /// </summary>
+    private static async Task<(PlanningPokerHub Hub, Mock<ISingleClientProxy> CallerProxy, Mock<IGroupManager> Groups, Mock<IPokerSessionAccess> Access)> JoinWithRefreshAnswers(
+        Guid sessionId,
+        string connectionId,
+        params bool?[] refreshAnswers)
+    {
+        var answers = new Queue<bool?>([true, true, .. refreshAnswers]);
+        var access = new Mock<IPokerSessionAccess>();
+        access
+            .Setup(a => a.CanUserAccess(sessionId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(() => answers.Dequeue() is { } admits ? Task.FromResult(admits) : Task.FromException<bool>(new TimeoutException()));
+        var user = Principal((ClaimTypes.NameIdentifier, TestUserId), (ClaimTypes.Email, TestEmail));
+        var (hub, callerProxy, groups) = BuildHub(user, connectionId, access: access);
+        await hub.JoinSession(sessionId);
+        return (hub, callerProxy, groups, access);
+    }
+
+    [Fact]
+    public async Task OnAuthenticationRefreshedAsync_ConnectionClosedDuringACheck_RethrowsAndEvictsNothing()
+    {
+        // Arrange
+        var sessionId = Guid.NewGuid();
+        var connectionId = Guid.NewGuid().ToString();
+        using var connectionAborted = new CancellationTokenSource();
+        var refreshing = false;
+        var access = new Mock<IPokerSessionAccess>();
+        access
+            .Setup(a => a.CanUserAccess(sessionId, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(() =>
+            {
+                if (!refreshing)
+                    return Task.FromResult(true);
+                connectionAborted.Cancel();
+                return Task.FromCanceled<bool>(connectionAborted.Token);
+            });
+        var user = Principal((ClaimTypes.NameIdentifier, TestUserId), (ClaimTypes.Email, TestEmail));
+        var (hub, callerProxy, groups) = BuildHub(user, connectionId, access: access, connectionAborted: connectionAborted.Token);
+        await hub.JoinSession(sessionId);
+        refreshing = true;
+
+        // Act
+        var act = () => hub.OnAuthenticationRefreshedAsync();
+
+        // Assert
+        await act.Should().ThrowAsync<OperationCanceledException>();
+        groups.Verify(g => g.RemoveFromGroupAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        callerProxy.Verify(p => p.SendCoreAsync("AccessRevoked", It.IsAny<object?[]>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

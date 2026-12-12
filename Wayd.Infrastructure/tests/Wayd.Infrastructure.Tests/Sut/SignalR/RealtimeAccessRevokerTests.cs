@@ -61,6 +61,7 @@ public class RealtimeAccessRevokerTests
 
         var context = new Mock<HubCallerContext>();
         context.Setup(c => c.ConnectionId).Returns(connectionId);
+        context.Setup(c => c.Items).Returns(new Dictionary<object, object?>());
         context.Setup(c => c.User).Returns(new ClaimsPrincipal(new ClaimsIdentity(
             [new Claim(ClaimTypes.NameIdentifier, userId), new Claim(ClaimTypes.Name, "Jane")], "TestAuth")));
 
@@ -74,7 +75,7 @@ public class RealtimeAccessRevokerTests
         var access = new Mock<IStoryMapAccess>();
         access.Setup(a => a.CanUserAccess(storyMapId, userId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
-        var hub = new StoryMapHub(featureManager.Object, access.Object)
+        var hub = new StoryMapHub(featureManager.Object, access.Object, NullLogger<StoryMapHub>.Instance)
         {
             Context = context.Object,
             Groups = new Mock<IGroupManager>().Object,
@@ -91,6 +92,7 @@ public class RealtimeAccessRevokerTests
 
         var context = new Mock<HubCallerContext>();
         context.Setup(c => c.ConnectionId).Returns(connectionId);
+        context.Setup(c => c.Items).Returns(new Dictionary<object, object?>());
         context.Setup(c => c.User).Returns(new ClaimsPrincipal(new ClaimsIdentity(
             [new Claim(ClaimTypes.NameIdentifier, userId), new Claim(ClaimTypes.Name, "Jane")], "TestAuth")));
 
@@ -104,7 +106,7 @@ public class RealtimeAccessRevokerTests
         var access = new Mock<IPokerSessionAccess>();
         access.Setup(a => a.CanUserAccess(sessionId, userId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
-        var hub = new PlanningPokerHub(featureManager.Object, access.Object)
+        var hub = new PlanningPokerHub(featureManager.Object, access.Object, NullLogger<PlanningPokerHub>.Instance)
         {
             Context = context.Object,
             Groups = new Mock<IGroupManager>().Object,
@@ -300,6 +302,51 @@ public class RealtimeAccessRevokerTests
         VerifyEvicted(removedConnection, sessionId, Times.Once());
         _pokerGroups.Verify(g => g.RemoveFromGroupAsync(keptConnection, It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         PresenceHub.PresentIn<PlanningPokerHub>(sessionId.ToString()).Select(p => p.UserId).Should().Equal(kept);
+    }
+
+    [Fact]
+    public async Task RecheckPokerSession_WhenOneUsersCheckFails_KeepsThemAndStillEvictsTheOthers()
+    {
+        // Arrange
+        var sessionId = Guid.NewGuid();
+        var failing = Guid.NewGuid().ToString();
+        var removed = Guid.NewGuid().ToString();
+        var failingConnection = await JoinPokerSession(failing, sessionId);
+        var removedConnection = await JoinPokerSession(removed, sessionId);
+        _pokerSessionAccess.Setup(a => a.CanUserAccess(sessionId, failing, It.IsAny<CancellationToken>())).ThrowsAsync(new TimeoutException());
+        _pokerSessionAccess.Setup(a => a.CanUserAccess(sessionId, removed, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+
+        // Act
+        await CreateSut().RecheckPokerSession(sessionId, TestContext.Current.CancellationToken);
+
+        // Assert
+        VerifyEvicted(removedConnection, sessionId, Times.Once());
+        _pokerGroups.Verify(g => g.RemoveFromGroupAsync(failingConnection, It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        PresenceHub.PresentIn<PlanningPokerHub>(sessionId.ToString()).Select(p => p.UserId).Should().Equal(failing);
+    }
+
+    [Fact]
+    public async Task RecheckPokerSession_WhenCancelledDuringACheck_StopsAndEvictsNothing()
+    {
+        // Arrange
+        var sessionId = Guid.NewGuid();
+        var userId = Guid.NewGuid().ToString();
+        await JoinPokerSession(userId, sessionId);
+        using var cancellation = new CancellationTokenSource();
+        _pokerSessionAccess
+            .Setup(a => a.CanUserAccess(sessionId, userId, It.IsAny<CancellationToken>()))
+            .Returns(() =>
+            {
+                cancellation.Cancel();
+                return Task.FromCanceled<bool>(cancellation.Token);
+            });
+
+        // Act
+        var act = () => CreateSut().RecheckPokerSession(sessionId, cancellation.Token);
+
+        // Assert
+        await act.Should().ThrowAsync<OperationCanceledException>();
+        _pokerGroups.Verify(g => g.RemoveFromGroupAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

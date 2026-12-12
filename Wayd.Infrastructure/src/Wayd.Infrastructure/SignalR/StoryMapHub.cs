@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Logging;
 using Microsoft.FeatureManagement;
 using Wayd.Common.Domain.Authorization;
 using Wayd.Common.Domain.FeatureManagement;
@@ -31,7 +32,8 @@ public class StoryMapHub : PresenceHub
     private readonly IFeatureManager _featureManager;
     private readonly IStoryMapAccess _access;
 
-    public StoryMapHub(IFeatureManager featureManager, IStoryMapAccess access)
+    public StoryMapHub(IFeatureManager featureManager, IStoryMapAccess access, ILogger<StoryMapHub> logger)
+        : base(logger)
     {
         _featureManager = featureManager;
         _access = access;

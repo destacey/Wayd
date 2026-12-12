@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Domain.Authorization;
 using Moq;
 using NodaTime;

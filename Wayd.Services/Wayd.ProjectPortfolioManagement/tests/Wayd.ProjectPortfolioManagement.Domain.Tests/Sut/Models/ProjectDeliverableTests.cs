@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using NodaTime;
 using NodaTime.Extensions;
 using NodaTime.Testing;
@@ -612,7 +612,7 @@ public sealed class ProjectDeliverableTests
 
         var descoped = project.DomainEvents.OfType<ProjectDeliverableStatusChangedEvent>().ToList();
         descoped.Select(e => e.DeliverableId).Should().BeEquivalentTo([notStarted.Id, inProgress.Id]);
-        descoped.Should().OnlyContain(e => e.ToAlias == ProjectDeliverableStatusAlias.Descoped
+        descoped.Should().NotBeEmpty().And.OnlyContain(e => e.ToAlias == ProjectDeliverableStatusAlias.Descoped
             && e.Reason == Project.CanceledDeliverableReason
             && e.Actor.EmployeeId == _ownerId);
         project.Revision.Should().Be(revision + 3);

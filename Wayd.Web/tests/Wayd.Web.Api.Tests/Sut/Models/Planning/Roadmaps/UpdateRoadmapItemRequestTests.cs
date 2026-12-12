@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using NodaTime;
 using Wayd.Common.Application.Dtos;
 using Wayd.Planning.Application.Roadmaps.Dtos;

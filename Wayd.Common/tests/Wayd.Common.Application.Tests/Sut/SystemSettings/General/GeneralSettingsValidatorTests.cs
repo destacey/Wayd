@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Application.SystemSettings.General;
 using Wayd.Common.Domain.Settings;
 

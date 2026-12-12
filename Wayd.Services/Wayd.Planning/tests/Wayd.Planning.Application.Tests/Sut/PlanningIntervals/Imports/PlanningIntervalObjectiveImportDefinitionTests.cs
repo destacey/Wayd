@@ -1,5 +1,5 @@
 using CSharpFunctionalExtensions;
-using FluentAssertions;
+using AwesomeAssertions;
 using NodaTime;
 using Wayd.Common.Application.Imports;
 using Wayd.Common.Application.Links;
@@ -145,7 +145,7 @@ public sealed class PlanningIntervalObjectiveImportDefinitionTests : IDisposable
         var result = await Run(Row(), Row(intervalId: other.Id));
 
         // Assert
-        result.Value.Rows.Should().OnlyContain(r => !r.Failed);
+        result.Value.Rows.Should().NotBeEmpty().And.OnlyContain(r => !r.Failed);
         result.Value.Rows.Single(r => r.ImportId == "r1").CreatedEntityId
             .Should().Be(_interval.Objectives.Should().ContainSingle().Subject.Id);
         result.Value.Rows.Single(r => r.ImportId == "r2").CreatedEntityId

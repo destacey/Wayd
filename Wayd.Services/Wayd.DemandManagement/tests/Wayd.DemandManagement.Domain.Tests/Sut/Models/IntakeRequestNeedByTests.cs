@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using NodaTime;
 using Wayd.Common.Domain.Enums.DemandManagement;
 using Wayd.DemandManagement.Domain.Models;

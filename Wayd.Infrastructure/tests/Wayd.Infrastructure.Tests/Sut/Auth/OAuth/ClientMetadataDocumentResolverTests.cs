@@ -156,7 +156,7 @@ public sealed class ClientMetadataDocumentResolverTests
         var results = await Task.WhenAll(first, second);
 
         // Assert
-        results.Should().AllSatisfy(r => r.IsSuccess.Should().BeTrue());
+        results.Should().NotBeEmpty().And.AllSatisfy(r => r.IsSuccess.Should().BeTrue());
         handler.Requests.Should().ContainSingle();
     }
 

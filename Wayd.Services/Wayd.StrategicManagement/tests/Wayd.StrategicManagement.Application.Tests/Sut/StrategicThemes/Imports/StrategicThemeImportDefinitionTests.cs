@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Moq;
 using NodaTime;
 using NodaTime.Testing;
@@ -91,7 +91,7 @@ public sealed class StrategicThemeImportDefinitionTests : IDisposable
             new ImportStrategicThemeDto("Growth", "Reach new markets", StrategicThemeState.Proposed));
 
         // Assert
-        result.Value.Rows.Should().AllSatisfy(r => r.Failed.Should().BeFalse());
+        result.Value.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Failed.Should().BeFalse());
         _dbContext.StrategicThemes.Should().HaveCount(3);
     }
 

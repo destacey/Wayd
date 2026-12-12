@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Domain.StatusWorkflows.Enums;
 using Wayd.Work.Application.WorkStatusCategories.Queries;
 using Xunit;

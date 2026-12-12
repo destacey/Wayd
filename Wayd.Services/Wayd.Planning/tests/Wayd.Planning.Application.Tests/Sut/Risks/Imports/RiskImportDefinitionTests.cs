@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using NodaTime;
 using Wayd.Common.Application.Imports;
 using Wayd.Common.Application.Links;
@@ -89,7 +89,7 @@ public sealed class RiskImportDefinitionTests : IDisposable
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        result.Value.Rows.Should().AllSatisfy(r => r.Failed.Should().BeFalse());
+        result.Value.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Failed.Should().BeFalse());
         _dbContext.Risks.Should().HaveCount(2);
     }
 

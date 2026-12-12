@@ -1,5 +1,5 @@
 ﻿using CSharpFunctionalExtensions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using Moq;
 using Moq.AutoMock;
@@ -990,7 +990,7 @@ public class AzureDevOpsWorkItemSourceTests
             results.Add(await _sut.PrepareWorkspaceForItemSync(target, syncId, CancellationToken.None));
 
         // Assert
-        results.Should().OnlyContain(r => r.IsSuccess);
+        results.Should().NotBeEmpty().And.OnlyContain(r => r.IsSuccess);
         _mocker.GetMock<IAzureDevOpsInitManager>()
             .Verify(m => m.EnsureWorkProcessIntegration(descriptor.ConnectionId, processId, It.IsAny<CancellationToken>()), Times.Once);
         // Setting the process up just read it, so the run does not sync it again.

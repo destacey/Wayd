@@ -1,5 +1,5 @@
 using CSharpFunctionalExtensions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using Moq;
 using NodaTime;
@@ -153,7 +153,7 @@ public sealed class ReleasePackageImportDefinitionTests
         var result = await Run(Row(product.Id, "WAYD-2026.09"), Row(product.Id, "WAYD-2026.10"));
 
         // Assert
-        result.Value.Rows.Should().AllSatisfy(r => r.Failed.Should().BeFalse());
+        result.Value.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Failed.Should().BeFalse());
         _dbContext.ReleasePackages.Should().HaveCount(2);
     }
 

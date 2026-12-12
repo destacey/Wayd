@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Tools.DataGeneration.Cli.Seeding;
 using Wayd.Tools.DataGeneration.Cli.Seeding.Areas;
 

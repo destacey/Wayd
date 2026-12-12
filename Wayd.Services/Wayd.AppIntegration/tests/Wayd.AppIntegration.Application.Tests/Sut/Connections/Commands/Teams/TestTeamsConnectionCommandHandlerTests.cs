@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using CSharpFunctionalExtensions;
 using Moq;
 using Moq.AutoMock;

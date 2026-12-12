@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+﻿using AwesomeAssertions;
 using NodaTime;
 using Wayd.Common.Domain.Events;
 using Wayd.Common.Domain.Events.Scoring;
@@ -72,7 +72,7 @@ public class ScoringModelTests
         var model = CreateWsjfModel();
 
         var impact = model.Scales.Single(s => s.Name == "Impact");
-        model.Criteria.Should().OnlyContain(c => c.ScaleId == impact.Id);
+        model.Criteria.Should().NotBeEmpty().And.OnlyContain(c => c.ScaleId == impact.Id);
         impact.Levels.Should().HaveCount(3);
     }
 
@@ -366,7 +366,7 @@ public class ScoringModelTests
         var created = (ScoringModelCreatedEvent)model.DomainEvents.First();
         created.Name.Should().Be("WSJF");
         created.Scales.Should().BeEmpty("the scale was added after the model was created");
-        model.DomainEvents.Cast<IAggregateEvent>().Should().OnlyContain(e => e.AggregateId == model.Id);
+        model.DomainEvents.Cast<IAggregateEvent>().Should().NotBeEmpty().And.OnlyContain(e => e.AggregateId == model.Id);
         model.DomainEvents.OfType<ScoringModelScaleAddedEvent>().Single().Key.Should().Be(7);
     }
 

@@ -71,7 +71,7 @@ Wayd supports:
 - [Architecture](docs/contributing/architecture.mdx): Clean Architecture, DDD, CQRS, vertical slices
 - [Domain Events](docs/contributing/domain-events.mdx): Designing, wiring, and versioning events; activity log
 - [Coding Standards](docs/contributing/coding-standards.mdx): Naming, NodaTime, Result pattern, theming
-- [Testing](docs/contributing/testing.mdx): xUnit, FluentAssertions, Moq, architecture tests
+- [Testing](docs/contributing/testing.mdx): xUnit, AwesomeAssertions, Moq, architecture tests
 - [Adding a Feature](docs/contributing/adding-a-feature.mdx): Step-by-step feature implementation guide
 - [Database & Migrations](docs/contributing/database.mdx): EF Core, shared DbContext, migrations
 - [Frontend Development](docs/contributing/frontend.mdx): Next.js, React, Ant Design, RTK Query

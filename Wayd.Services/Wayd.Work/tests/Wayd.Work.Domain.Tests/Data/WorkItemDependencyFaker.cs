@@ -1,4 +1,4 @@
-using FluentAssertions.Extensions;
+using AwesomeAssertions.Extensions;
 using NodaTime;
 using NodaTime.Extensions;
 using Wayd.Tests.Shared.Data;

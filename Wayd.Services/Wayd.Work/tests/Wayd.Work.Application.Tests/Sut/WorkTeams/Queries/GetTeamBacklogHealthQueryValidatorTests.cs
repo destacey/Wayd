@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+﻿using AwesomeAssertions;
 using Wayd.Work.Application.WorkTeams.Queries;
 using Wayd.Work.Domain.Models.BacklogHealth;
 using Xunit;

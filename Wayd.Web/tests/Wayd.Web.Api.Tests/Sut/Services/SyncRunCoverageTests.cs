@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Hangfire.Common;
 using Wayd.AppIntegration.Domain.Models;
 using Wayd.Common.Domain.Enums.AppIntegrations;

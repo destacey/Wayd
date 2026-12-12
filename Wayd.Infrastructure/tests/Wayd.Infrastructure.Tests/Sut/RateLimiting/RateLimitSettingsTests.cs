@@ -24,7 +24,7 @@ public sealed class RateLimitSettingsTests
         // Assert
         declared.Should().HaveCount(9);
         listed.Should().HaveCount(declared.Count);
-        declared.Should().OnlyContain(limit => listed.Any(l => ReferenceEquals(l, limit)));
+        declared.Should().NotBeEmpty().And.OnlyContain(limit => listed.Any(l => ReferenceEquals(l, limit)));
     }
 
     [Fact]

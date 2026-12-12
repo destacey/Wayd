@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Application.Models;
 using Wayd.Common.Domain.Enums.Organization;
 using Wayd.ProductManagement.Application.Products.Queries;

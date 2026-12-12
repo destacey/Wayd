@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Wayd.Common.Application.Employees.Queries;
 using Wayd.Common.Application.Tests.Infrastructure;

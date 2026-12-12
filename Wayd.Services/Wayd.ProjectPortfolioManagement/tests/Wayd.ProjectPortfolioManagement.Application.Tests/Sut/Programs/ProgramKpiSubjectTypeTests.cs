@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Moq;
 using Wayd.Common.Application.Imports;
 using Wayd.Common.Application.Interfaces;

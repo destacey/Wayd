@@ -117,7 +117,7 @@ public class GetPokerSessionQueryHandlerTests : IDisposable
 
         // Assert
         result.Should().NotBeNull();
-        result!.Rounds.Single().Votes.Should().OnlyContain(v => v.Value == string.Empty);
+        result!.Rounds.Single().Votes.Should().NotBeEmpty().And.OnlyContain(v => v.Value == string.Empty);
     }
 
     [Fact]

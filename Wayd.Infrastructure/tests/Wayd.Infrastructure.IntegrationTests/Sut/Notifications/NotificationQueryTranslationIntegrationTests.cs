@@ -248,7 +248,7 @@ public sealed class NotificationQueryTranslationIntegrationTests(SqlServerDbCont
         }
 
         // Assert
-        pages.Should().AllSatisfy(p => p.TotalCount.Should().Be(3));
+        pages.Should().NotBeEmpty().And.AllSatisfy(p => p.TotalCount.Should().Be(3));
         pages.Select(p => p.Items.Single())
             .Select(i => (i.OwnerType, i.Id, i.IsFollowing))
             .Should().Equal(

@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Tools.DataGeneration.Cli.Seeding;
 
 namespace Wayd.Tools.DataGeneration.Cli.Tests.Sut;

@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Domain.Events;
 using Wayd.Common.Domain.Identity;
 using Wayd.ProjectPortfolioManagement.Domain.Models.Authorization;

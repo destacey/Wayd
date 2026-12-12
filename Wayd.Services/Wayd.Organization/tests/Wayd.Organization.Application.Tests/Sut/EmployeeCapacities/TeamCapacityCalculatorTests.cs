@@ -412,7 +412,7 @@ public class TeamCapacityCalculatorTests
         var days = TeamCapacityCalculator.DailyAllocation(TeamDays, Employee, [allocation], availability);
 
         // Assert
-        days.Should().AllSatisfy(d =>
+        days.Should().NotBeEmpty().And.AllSatisfy(d =>
         {
             d.Percent.Should().Be(100);
             d.PersonDays.Should().Be(0.75m);

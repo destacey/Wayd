@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using FluentValidation.TestHelper;
 using NodaTime;
 using Wayd.ProductManagement.Application.Deployments.Dtos;

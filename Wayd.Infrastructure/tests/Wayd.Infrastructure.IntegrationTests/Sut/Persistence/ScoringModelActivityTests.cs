@@ -46,7 +46,7 @@ public sealed class ScoringModelActivityTests(SqlServerDbContextFixture fixture)
             .ToListAsync(ct);
 
         entries.Select(e => e.EventType).Should().Equal(nameof(ScoringModelCreatedEvent), nameof(ScoringModelDeletedEvent));
-        entries.Should().OnlyContain(e => e.AggregateType == "ScoringModel" && e.DomainArea == "Scoring");
+        entries.Should().NotBeEmpty().And.OnlyContain(e => e.AggregateType == "ScoringModel" && e.DomainArea == "Scoring");
         entries[0].Payload.Should().Contain($"\"key\":{model.Key}", "the creation event was raised once the key was assigned");
         (await context.ScoringModels.AnyAsync(m => m.Id == model.Id, ct)).Should().BeFalse();
     }

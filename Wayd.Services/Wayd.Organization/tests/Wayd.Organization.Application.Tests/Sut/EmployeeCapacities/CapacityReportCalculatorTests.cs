@@ -43,7 +43,7 @@ public class CapacityReportCalculatorTests
         report.Lines.Single(l => l.EmployeeId == Ada).Total.Should().Be(new CapacityMeasures(5m, 0.5m, 0.5m, 4m, 4m));
         report.Lines.Single(l => l.EmployeeId == Grace).Total.Should().Be(new CapacityMeasures(4m, 0.4m, 0m, 3.6m, 0m));
         report.Buckets.Should().BeEmpty();
-        report.Lines.Should().OnlyContain(l => l.Buckets.Count == 0);
+        report.Lines.Should().NotBeEmpty().And.OnlyContain(l => l.Buckets.Count == 0);
     }
 
     [Fact]

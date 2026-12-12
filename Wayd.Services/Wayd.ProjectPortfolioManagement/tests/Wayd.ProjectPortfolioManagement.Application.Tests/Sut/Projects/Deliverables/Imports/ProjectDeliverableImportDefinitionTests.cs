@@ -1,5 +1,5 @@
 using CSharpFunctionalExtensions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Moq;
 using NodaTime;
 using NodaTime.Testing;
@@ -88,9 +88,9 @@ public sealed class ProjectDeliverableImportDefinitionTests : IDisposable
         var result = await Run(Row("APOLLO", "Portal", owner: "E100"), Row("apollo", "Reports"));
 
         // Assert
-        result.Value.Rows.Should().AllSatisfy(r => r.Failed.Should().BeFalse());
+        result.Value.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Failed.Should().BeFalse());
         _active.Deliverables.OrderBy(d => d.Order).Select(d => d.Name).Should().Equal("Portal", "Reports");
-        _active.Deliverables.Should().AllSatisfy(d => d.StatusAlias.Should().Be(ProjectDeliverableStatusAlias.NotStarted));
+        _active.Deliverables.Should().NotBeEmpty().And.AllSatisfy(d => d.StatusAlias.Should().Be(ProjectDeliverableStatusAlias.NotStarted));
         _active.Deliverables.Single(d => d.Name == "Portal").OwnerId.Should().Be(owner.Id);
     }
 

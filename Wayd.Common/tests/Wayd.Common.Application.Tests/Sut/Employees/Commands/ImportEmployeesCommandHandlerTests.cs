@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using NodaTime;
 using NodaTime.Testing;
 using Wayd.Common.Application.Employees.Commands;
@@ -92,7 +92,7 @@ public sealed class ImportEmployeesCommandHandlerTests
 
         // Assert
         captured!.Rows.Select(r => r.ImportId).Should().Equal("r1", "r2");
-        captured.Rows.Should().AllSatisfy(r => r.Payload.Should().Contain("E-1001"));
+        captured.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Payload.Should().Contain("E-1001"));
     }
 
     [Fact]

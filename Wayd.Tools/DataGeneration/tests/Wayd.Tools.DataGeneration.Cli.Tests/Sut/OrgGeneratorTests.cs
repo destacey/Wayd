@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+﻿using AwesomeAssertions;
 using Wayd.Common.Models;
 using Wayd.Tools.DataGeneration.Cli.Csv;
 using Wayd.Tools.DataGeneration.Cli.Generation;
@@ -97,7 +97,7 @@ public class OrgGeneratorTests
         var org = Generate();
 
         // Act / Assert
-        org.Employees.Should().OnlyContain(e => !string.IsNullOrWhiteSpace(e.EmployeeType));
+        org.Employees.Should().NotBeEmpty().And.OnlyContain(e => !string.IsNullOrWhiteSpace(e.EmployeeType));
     }
 
     [Fact]
@@ -112,7 +112,7 @@ public class OrgGeneratorTests
 
         // Assert — the daily access check must not deactivate a freshly seeded database.
         current.Should().NotBeEmpty();
-        current.Should().OnlyContain(e => e.AccessEndDate > context.AsOf.AddYears(5));
+        current.Should().NotBeEmpty().And.OnlyContain(e => e.AccessEndDate > context.AsOf.AddYears(5));
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public class OrgGeneratorTests
 
         // Assert
         leavers.Should().NotBeEmpty();
-        leavers.Should().OnlyContain(e => e.AccessEndDate <= context.AsOf);
+        leavers.Should().NotBeEmpty().And.OnlyContain(e => e.AccessEndDate <= context.AsOf);
     }
 
     // ---- Hierarchy validity -------------------------------------------------------------------
@@ -213,7 +213,7 @@ public class OrgGeneratorTests
         var roleNames = org.RoleNames.ToHashSet();
 
         // Act / Assert
-        org.Members.Should().OnlyContain(m =>
+        org.Members.Should().NotBeEmpty().And.OnlyContain(m =>
             teamCodes.Contains(m.TeamCode) &&
             employeeNumbers.Contains(m.EmployeeNumber) &&
             roleNames.Contains(m.RoleName));
@@ -346,9 +346,9 @@ public class OrgGeneratorTests
         var org = new OrgGenerator(new OrgOptions { ValueStreams = 3, Teams = 20 }, context).Generate();
 
         // Assert — nobody was hired after the run's today, and nobody before the company existed
-        org.Employees.Should().OnlyContain(e => e.HireDate <= asOf.ToDateTime(TimeOnly.MinValue)
+        org.Employees.Should().NotBeEmpty().And.OnlyContain(e => e.HireDate <= asOf.ToDateTime(TimeOnly.MinValue)
             && e.HireDate >= context.FoundedOn.ToDateTime(TimeOnly.MinValue));
-        org.Teams.Should().OnlyContain(t => t.ActiveDate <= asOf && t.ActiveDate >= context.FoundedOn);
+        org.Teams.Should().NotBeEmpty().And.OnlyContain(t => t.ActiveDate <= asOf && t.ActiveDate >= context.FoundedOn);
     }
 
     [Fact]
@@ -395,8 +395,8 @@ public class OrgGeneratorTests
         var org = Generate(context: context);
 
         // Assert
-        org.Employees.Should().OnlyContain(e => e.HireDate >= context.FoundedOn.ToDateTime(TimeOnly.MinValue));
-        org.Teams.Should().OnlyContain(t => t.ActiveDate >= context.FoundedOn);
+        org.Employees.Should().NotBeEmpty().And.OnlyContain(e => e.HireDate >= context.FoundedOn.ToDateTime(TimeOnly.MinValue));
+        org.Teams.Should().NotBeEmpty().And.OnlyContain(t => t.ActiveDate >= context.FoundedOn);
     }
 
     [Fact]
@@ -432,8 +432,8 @@ public class OrgGeneratorTests
         // Assert
         org.Teams.Count(t => t.Type == "TeamOfTeams").Should().Be(3);
         parents.Should().BeSubsetOf(valueStreamCodes!);
-        org.TeamMemberships.Should().OnlyContain(m => teamsByCode[m.ChildCode].Type == "Team");
-        org.Structure.ValueStreams.Should().OnlyContain(v => v.Arts.Count == 1 && v.Arts[0].TeamCode == null);
+        org.TeamMemberships.Should().NotBeEmpty().And.OnlyContain(m => teamsByCode[m.ChildCode].Type == "Team");
+        org.Structure.ValueStreams.Should().NotBeEmpty().And.OnlyContain(v => v.Arts.Count == 1 && v.Arts[0].TeamCode == null);
         org.Members.Should().NotContain(m => m.RoleName == "RTE");
     }
 
@@ -449,7 +449,7 @@ public class OrgGeneratorTests
             .ToHashSet();
 
         // Assert
-        org.Teams.Should().OnlyContain(t => t.Type == "Team");
+        org.Teams.Should().NotBeEmpty().And.OnlyContain(t => t.Type == "Team");
         org.TeamMemberships.Should().BeEmpty();
         managersOfEms.Should().BeEquivalentTo([org.Structure.ChiefTechnologyEmployeeNumber]);
     }
@@ -500,7 +500,7 @@ public class OrgGeneratorTests
 
         // Assert
         Serialize(b).Should().Be(Serialize(a));
-        a.Structure.ValueStreams.Should().OnlyContain(v => v.TeamCode != null && v.Arts.All(art => art.TeamCode != null));
+        a.Structure.ValueStreams.Should().NotBeEmpty().And.OnlyContain(v => v.TeamCode != null && v.Arts.All(art => art.TeamCode != null));
     }
 
     // ---- Attrition ----------------------------------------------------------------------------
@@ -528,7 +528,7 @@ public class OrgGeneratorTests
         var org = Generate(new OrgOptions { ValueStreams = 3, Teams = 20, AttritionRate = 0 });
 
         // Assert
-        org.Employees.Should().OnlyContain(e => e.IsActive);
+        org.Employees.Should().NotBeEmpty().And.OnlyContain(e => e.IsActive);
     }
 
     [Fact]
@@ -599,7 +599,7 @@ public class OrgGeneratorTests
                 (successor.HiredOn.DayNumber - leaver.LeftOn!.Value.DayNumber).Should().BeLessThanOrEqualTo(45);
             }
 
-            holders.Should().OnlyContain(h => h.HiredOn >= context.FoundedOn && h.HiredOn <= context.AsOf);
+            holders.Should().NotBeEmpty().And.OnlyContain(h => h.HiredOn >= context.FoundedOn && h.HiredOn <= context.AsOf);
         }
     }
 
@@ -611,7 +611,7 @@ public class OrgGeneratorTests
         var tenures = org.Structure.Positions!;
 
         // Act & Assert
-        org.Employees.Should().OnlyContain(e => e.IsActive == (tenures[e.EmployeeNumber].Single(t => t.EmployeeNumber == e.EmployeeNumber).LeftOn == null));
+        org.Employees.Should().NotBeEmpty().And.OnlyContain(e => e.IsActive == (tenures[e.EmployeeNumber].Single(t => t.EmployeeNumber == e.EmployeeNumber).LeftOn == null));
     }
 
     [Fact]

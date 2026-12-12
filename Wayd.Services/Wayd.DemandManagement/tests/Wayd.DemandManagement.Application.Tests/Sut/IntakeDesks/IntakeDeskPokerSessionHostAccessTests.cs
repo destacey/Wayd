@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Domain.Enums.DemandManagement;
 using Wayd.Common.Domain.Enums.Planning;
 using Wayd.Common.Domain.Events.DemandManagement;

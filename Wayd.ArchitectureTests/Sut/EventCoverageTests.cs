@@ -1,5 +1,5 @@
 ﻿using System.Text.RegularExpressions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Domain.Attachments;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;

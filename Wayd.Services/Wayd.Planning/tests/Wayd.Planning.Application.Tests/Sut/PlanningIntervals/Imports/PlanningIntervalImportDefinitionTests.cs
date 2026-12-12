@@ -1,5 +1,5 @@
 using CSharpFunctionalExtensions;
-using FluentAssertions;
+using AwesomeAssertions;
 using NodaTime;
 using Wayd.Common.Application.Imports;
 using Wayd.Common.Application.Links;
@@ -119,7 +119,7 @@ public sealed class PlanningIntervalImportDefinitionTests : IDisposable
         var result = await Run(Row("PI 2026.1"), Row("PI 2026.2"), Row("PI 2026.3"));
 
         // Assert
-        result.Value.Rows.Should().AllSatisfy(r => r.Failed.Should().BeFalse());
+        result.Value.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Failed.Should().BeFalse());
         _dbContext.PlanningIntervals.Should().HaveCount(3);
     }
 
@@ -156,7 +156,7 @@ public sealed class PlanningIntervalImportDefinitionTests : IDisposable
             new LocalDate(2026, 1, 5), new LocalDate(2026, 1, 19), new LocalDate(2026, 2, 2));
         iterations[^1].DateRange.End.Should().Be(End);
         iterations[^1].Category.Should().Be(IterationCategory.InnovationAndPlanning);
-        iterations.Take(2).Should().AllSatisfy(i => i.Category.Should().Be(IterationCategory.Development));
+        iterations.Take(2).Should().NotBeEmpty().And.AllSatisfy(i => i.Category.Should().Be(IterationCategory.Development));
     }
 
     [Fact]

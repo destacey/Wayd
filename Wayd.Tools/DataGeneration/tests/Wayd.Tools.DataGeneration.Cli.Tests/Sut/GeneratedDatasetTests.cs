@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Tools.DataGeneration.Cli.Generation;
 using Wayd.Tools.DataGeneration.Cli.Recipes;
 
@@ -235,10 +235,10 @@ public class GeneratedDatasetTests : IDisposable
 
         // Assert
         dataset.Ppm!.Programs.Should().BeEmpty();
-        dataset.Ppm.Projects.Should().OnlyContain(p => p.ProgramName == null);
-        dataset.Ppm.Portfolios.Should().OnlyContain(p => p.Owners != null && p.Sponsors != null);
+        dataset.Ppm.Projects.Should().NotBeEmpty().And.OnlyContain(p => p.ProgramName == null);
+        dataset.Ppm.Portfolios.Should().NotBeEmpty().And.OnlyContain(p => p.Owners != null && p.Sponsors != null);
         dataset.Ppm.Projects.Count.Should().BeGreaterThan(withArts.Ppm!.Projects.Count / 2, "a value stream's teams carry the load of the ARTs they replaced");
-        dataset.Planning!.PlanningIntervals.Should().OnlyContain(p => p.ArtCode == null);
+        dataset.Planning!.PlanningIntervals.Should().NotBeEmpty().And.OnlyContain(p => p.ArtCode == null);
         dataset.Planning.PlanningIntervals.Select(p => p.Name).Should().OnlyHaveUniqueItems();
         dataset.ProductManagement!.ReleasePackages.Select(p => p.Version).Should().OnlyHaveUniqueItems();
     }

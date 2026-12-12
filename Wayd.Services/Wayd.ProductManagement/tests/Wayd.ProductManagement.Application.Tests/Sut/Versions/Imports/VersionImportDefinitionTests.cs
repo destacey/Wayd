@@ -1,5 +1,5 @@
 ﻿using CSharpFunctionalExtensions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using Moq;
 using NodaTime;
@@ -148,7 +148,7 @@ public sealed class VersionImportDefinitionTests
         var result = await Run(Row(product.Id, "1.0.0"), Row(product.Id, "1.1.0"));
 
         // Assert
-        result.Value.Rows.Should().AllSatisfy(r => r.Failed.Should().BeFalse());
+        result.Value.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Failed.Should().BeFalse());
         _dbContext.Versions.Should().HaveCount(2);
     }
 
@@ -290,7 +290,7 @@ public sealed class VersionImportDefinitionTests
         var result = await Run(Row(alpha.Id, "1.0.0"), Row(beta.Id, "1.0.0"));
 
         // Assert
-        result.Value.Rows.Should().AllSatisfy(r => r.Failed.Should().BeFalse());
+        result.Value.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Failed.Should().BeFalse());
         _dbContext.Versions.Should().HaveCount(2);
         _dbContext.Versions.Select(v => v.ProductId).Should().OnlyHaveUniqueItems();
     }

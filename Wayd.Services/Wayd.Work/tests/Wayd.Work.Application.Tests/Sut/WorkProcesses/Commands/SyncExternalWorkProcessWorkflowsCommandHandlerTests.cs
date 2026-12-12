@@ -1,5 +1,5 @@
 using CSharpFunctionalExtensions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Wayd.Common.Application.Interfaces;
@@ -393,7 +393,7 @@ public sealed class SyncExternalWorkProcessWorkflowsCommandHandlerTests : IDispo
         // Its statuses retire rather than stay as they were, and records holding them still resolve.
         result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
         var bugWorkflowKey = $"work-process:{process.Id:D}:Custom.Bug";
-        SentOf<SyncManagedWorkflowCommand>().Single(c => c.ExternalKey == bugWorkflowKey).Statuses.Should().OnlyContain(s => s.IsHidden);
+        SentOf<SyncManagedWorkflowCommand>().Single(c => c.ExternalKey == bugWorkflowKey).Statuses.Should().NotBeEmpty().And.OnlyContain(s => s.IsHidden);
         var scheme = SentOf<SyncManagedWorkflowSchemeCommand>().Should().ContainSingle().Subject;
         scheme.Entries.Should().HaveCount(2);
         // Bug sorts first, but no record could be given a status in its workflow.
@@ -557,7 +557,7 @@ public sealed class SyncExternalWorkProcessWorkflowsCommandHandlerTests : IDispo
 
         // Assert
         result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
-        SentOf<SyncManagedWorkflowCommand>().Single().Statuses.Should().OnlyContain(s => s.Description == null);
+        SentOf<SyncManagedWorkflowCommand>().Single().Statuses.Should().NotBeEmpty().And.OnlyContain(s => s.Description == null);
     }
 
     [Fact]

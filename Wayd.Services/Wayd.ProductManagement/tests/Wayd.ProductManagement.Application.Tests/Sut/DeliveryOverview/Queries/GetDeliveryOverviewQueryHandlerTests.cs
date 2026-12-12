@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+﻿using AwesomeAssertions;
 using NodaTime;
 using Wayd.Common.Domain.Events;
 using Wayd.Common.Domain.Enums.ProductManagement;
@@ -267,7 +267,7 @@ public sealed class GetDeliveryOverviewQueryHandlerTests : ProductCommandTestBas
         // Assert
         result.Activity.Select(a => a.Product.Name).Should().Equal("Checkout API", "Quiet Service");
         result.Activity.Single(a => a.Product.Name == "Quiet Service").Days.Should().BeEmpty();
-        result.Activity.Should().OnlyContain(a => a.Depth == 0);
+        result.Activity.Should().NotBeEmpty().And.OnlyContain(a => a.Depth == 0);
     }
 
     [Fact]

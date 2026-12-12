@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.ProjectPortfolioManagement.Domain.Enums;
 using Wayd.ProjectPortfolioManagement.Domain.Models;
 using NodaTime;
@@ -351,7 +351,7 @@ public sealed class CriticalPathCalculatorTests
 
         // Assert: the longest design leaves feed the longest build leaves, which finish last.
         result.TaskIds.Should().HaveCount(60);
-        result.TaskIds.Should().OnlyContain(id =>
+        result.TaskIds.Should().NotBeEmpty().And.OnlyContain(id =>
             designLeaves.Any(t => t.Id == id && t.PlannedEnd == new LocalDate(2026, 3, 10))
             || buildLeaves.Any(t => t.Id == id && t.PlannedEnd == new LocalDate(2026, 3, 20)));
     }

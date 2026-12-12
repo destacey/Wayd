@@ -1,5 +1,5 @@
 using System.Text.Json;
-using FluentAssertions;
+using AwesomeAssertions;
 
 namespace Wayd.Web.Api.Tests.Sut.OpenApi;
 

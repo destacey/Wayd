@@ -7,7 +7,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="FluentAssertions" />
+        <PackageReference Include="AwesomeAssertions" />
         <PackageReference Include="Moq" />
         <PackageReference Include="Moq.AutoMock" />
         <PackageReference Include="System.Security.Cryptography.Xml" />

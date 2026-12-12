@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using NodaTime;
 using Wayd.Common.Application.Employees.Dtos;
 using Wayd.Common.Application.Employees.Imports;
@@ -56,7 +56,7 @@ public sealed class EmployeeImportDefinitionTests
 
         // Assert — the ordering constraint sits between passes, not inside one
         passes.Select(p => p.Name).Should().Equal("CreateEmployees", "LinkManagers", "DeactivateLeavers");
-        passes.Should().AllSatisfy(p => p.Scope.Should().Be(ImportPassScope.Chunked));
+        passes.Should().NotBeEmpty().And.AllSatisfy(p => p.Scope.Should().Be(ImportPassScope.Chunked));
     }
 
     [Fact]

@@ -59,7 +59,7 @@ public sealed class StrategicInitiativeActivityTests(SqlServerDbContextFixture f
             nameof(StrategicInitiativeCreatedEvent),
             nameof(StrategicInitiativeStatusChangedEvent),
             nameof(StrategicInitiativeStatusChangedEvent));
-        entries.Should().OnlyContain(e => e.AggregateType == "StrategicInitiative");
-        entries.Should().OnlyContain(e => JsonDocument.Parse(e.Payload).RootElement.GetProperty("key").GetInt32() == initiative.Key);
+        entries.Should().NotBeEmpty().And.OnlyContain(e => e.AggregateType == "StrategicInitiative");
+        entries.Should().NotBeEmpty().And.OnlyContain(e => JsonDocument.Parse(e.Payload).RootElement.GetProperty("key").GetInt32() == initiative.Key);
     }
 }

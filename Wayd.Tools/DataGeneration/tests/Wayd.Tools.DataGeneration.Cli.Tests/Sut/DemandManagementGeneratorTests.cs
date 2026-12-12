@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Tools.DataGeneration.Cli.Generation;
 
 namespace Wayd.Tools.DataGeneration.Cli.Tests.Sut;
@@ -64,8 +64,8 @@ public class DemandManagementGeneratorTests
 
         // Assert
         desks.Select(d => d.Name).Should().OnlyHaveUniqueItems(n => n.ToUpperInvariant());
-        desks.Should().OnlyContain(d => d.Name.Length <= 128 && d.Description.Length <= 1024);
-        desks.Should().OnlyContain(d => d.Visibility == "Open" || d.Visibility == "SummaryOnly" || d.Visibility == "Private");
+        desks.Should().NotBeEmpty().And.OnlyContain(d => d.Name.Length <= 128 && d.Description.Length <= 1024);
+        desks.Should().NotBeEmpty().And.OnlyContain(d => d.Visibility == "Open" || d.Visibility == "SummaryOnly" || d.Visibility == "Private");
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public class DemandManagementGeneratorTests
         foreach (var desk in Data.Desks)
         {
             desk.Members.Should().Contain(m => m.Role == "Admin");
-            desk.Members.Should().OnlyContain(m => active.Contains(m.EmployeeNumber));
+            desk.Members.Should().NotBeEmpty().And.OnlyContain(m => active.Contains(m.EmployeeNumber));
             desk.Members.Select(m => m.EmployeeNumber).Should().OnlyHaveUniqueItems();
         }
     }
@@ -120,11 +120,11 @@ public class DemandManagementGeneratorTests
         var requests = Data.Requests;
 
         // Assert — the import refuses a submission or a status change in the future, or one out of order
-        requests.Should().OnlyContain(r => r.SubmittedAt < StartOfToday);
+        requests.Should().NotBeEmpty().And.OnlyContain(r => r.SubmittedAt < StartOfToday);
         requests.Where(r => r.StatusChangedAt is not null)
-            .Should().OnlyContain(r => r.StatusChangedAt >= r.SubmittedAt && r.StatusChangedAt < StartOfToday);
-        requests.Where(r => r.Status == "Submitted").Should().OnlyContain(r => r.StatusChangedAt == null);
-        requests.Where(r => r.Status != "Submitted").Should().OnlyContain(r => r.StatusChangedAt != null);
+            .Should().NotBeEmpty().And.OnlyContain(r => r.StatusChangedAt >= r.SubmittedAt && r.StatusChangedAt < StartOfToday);
+        requests.Where(r => r.Status == "Submitted").Should().NotBeEmpty().And.OnlyContain(r => r.StatusChangedAt == null);
+        requests.Where(r => r.Status != "Submitted").Should().NotBeEmpty().And.OnlyContain(r => r.StatusChangedAt != null);
     }
 
     [Fact]
@@ -134,8 +134,8 @@ public class DemandManagementGeneratorTests
         var requests = Data.Requests;
 
         // Assert — declining, and finishing with no outcome, need a reason the requester can read
-        requests.Should().OnlyContain(r => _statuses.Contains(r.Status));
-        requests.Where(r => r.Status is "Declined" or "Fulfilled").Should().OnlyContain(r => !string.IsNullOrWhiteSpace(r.StatusReason));
+        requests.Should().NotBeEmpty().And.OnlyContain(r => _statuses.Contains(r.Status));
+        requests.Where(r => r.Status is "Declined" or "Fulfilled").Should().NotBeEmpty().And.OnlyContain(r => !string.IsNullOrWhiteSpace(r.StatusReason));
         requests.Select(r => r.Status).Distinct().Should().HaveCountGreaterThan(4);
     }
 
@@ -162,12 +162,12 @@ public class DemandManagementGeneratorTests
 
         // Assert — a commitment records who made it and when; any other basis carries neither
         withNeedBy.Should().NotBeEmpty();
-        withNeedBy.Should().OnlyContain(r => r.NeedByBasis != null && !string.IsNullOrWhiteSpace(r.NeedByReference));
+        withNeedBy.Should().NotBeEmpty().And.OnlyContain(r => r.NeedByBasis != null && !string.IsNullOrWhiteSpace(r.NeedByReference));
         withNeedBy.Where(r => r.NeedByBasis == "Commitment")
-            .Should().OnlyContain(r => r.NeedByCommittedByEmployeeNumber != null && r.NeedByCommittedOn != null);
+            .Should().NotBeEmpty().And.OnlyContain(r => r.NeedByCommittedByEmployeeNumber != null && r.NeedByCommittedOn != null);
         withNeedBy.Where(r => r.NeedByBasis != "Commitment")
-            .Should().OnlyContain(r => r.NeedByCommittedByEmployeeNumber == null && r.NeedByCommittedOn == null);
-        Data.Requests.Where(r => r.ChannelName == "Regulatory and compliance").Should().OnlyContain(r => r.NeedByBasis == "Regulatory");
+            .Should().NotBeEmpty().And.OnlyContain(r => r.NeedByCommittedByEmployeeNumber == null && r.NeedByCommittedOn == null);
+        Data.Requests.Where(r => r.ChannelName == "Regulatory and compliance").Should().NotBeEmpty().And.OnlyContain(r => r.NeedByBasis == "Regulatory");
     }
 
     [Fact]
@@ -181,9 +181,9 @@ public class DemandManagementGeneratorTests
 
         // Assert
         tagged.Should().NotBeEmpty();
-        tagged.SelectMany(r => r.Tags).Should().OnlyContain(t => known.Contains(t));
-        tagged.Should().OnlyContain(r => r.Tags.Count(t => t.StartsWith("Size|")) == 1);
-        Data.Requests.Where(r => r.Status == "Submitted").Should().OnlyContain(r => r.Tags.Count == 0);
+        tagged.SelectMany(r => r.Tags).Should().NotBeEmpty().And.OnlyContain(t => known.Contains(t));
+        tagged.Should().NotBeEmpty().And.OnlyContain(r => r.Tags.Count(t => t.StartsWith("Size|")) == 1);
+        Data.Requests.Where(r => r.Status == "Submitted").Should().NotBeEmpty().And.OnlyContain(r => r.Tags.Count == 0);
     }
 
     [Fact]
@@ -194,7 +194,8 @@ public class DemandManagementGeneratorTests
 
         // Assert
         desks.Values.Where(d => d.Name.EndsWith(" Product Desk")).Should()
-            .OnlyContain(d => d.EstimationScaleName == DemandManagementGenerator.EstimationScaleName);
+            .NotBeEmpty()
+            .And.OnlyContain(d => d.EstimationScaleName == DemandManagementGenerator.EstimationScaleName);
         if (desks.TryGetValue("IT Desk", out var it))
             it.EstimationScaleName.Should().Be(DemandManagementGenerator.EstimationScaleName);
         if (desks.TryGetValue("Security and Compliance Desk", out var security))
@@ -212,9 +213,9 @@ public class DemandManagementGeneratorTests
 
         // Assert — the import records the estimate as the assignee's, and refuses one on a desk with no scale
         estimated.Should().NotBeEmpty();
-        estimated.Should().OnlyContain(r => r.Status != "Submitted" && r.AssigneeEmployeeNumber != null);
-        estimated.Should().OnlyContain(r => desks[r.DeskName].EstimationScaleName != null);
-        estimated.Should().OnlyContain(r => r.EstimateSize >= 0 && r.EstimateSize < 1);
+        estimated.Should().NotBeEmpty().And.OnlyContain(r => r.Status != "Submitted" && r.AssigneeEmployeeNumber != null);
+        estimated.Should().NotBeEmpty().And.OnlyContain(r => desks[r.DeskName].EstimationScaleName != null);
+        estimated.Should().NotBeEmpty().And.OnlyContain(r => r.EstimateSize >= 0 && r.EstimateSize < 1);
         Data.Requests.Count(r => r.EstimateSize is null && r.AssigneeEmployeeNumber != null && r.Status != "Submitted"
             && desks[r.DeskName].EstimationScaleName != null).Should().BeGreaterThan(0, "some owned requests are still to size");
     }
@@ -238,9 +239,9 @@ public class DemandManagementGeneratorTests
 
         // Assert
         requests.Select(r => r.Handle).Should().OnlyHaveUniqueItems();
-        requests.Should().OnlyContain(r => r.Title.Length <= 256 && !string.IsNullOrWhiteSpace(r.Description));
-        requests.Should().OnlyContain(r => r.StatusReason == null || r.StatusReason.Length <= 1024);
-        requests.Should().OnlyContain(r => r.NeedByReference == null || r.NeedByReference.Length <= 1024);
+        requests.Should().NotBeEmpty().And.OnlyContain(r => r.Title.Length <= 256 && !string.IsNullOrWhiteSpace(r.Description));
+        requests.Should().NotBeEmpty().And.OnlyContain(r => r.StatusReason == null || r.StatusReason.Length <= 1024);
+        requests.Should().NotBeEmpty().And.OnlyContain(r => r.NeedByReference == null || r.NeedByReference.Length <= 1024);
     }
 
     /// <summary>

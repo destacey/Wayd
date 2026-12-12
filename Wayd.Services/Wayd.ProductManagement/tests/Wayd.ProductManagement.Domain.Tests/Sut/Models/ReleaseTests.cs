@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+﻿using AwesomeAssertions;
 using NodaTime;
 using NodaTime.Extensions;
 using NodaTime.Testing;
@@ -634,7 +634,7 @@ public sealed class ReleaseTests
         var withdrawn = sut.Withdraw(null, DeliveryWorkflowFactory.Ref(workflow, ProductStatusAlias.Withdrawn), EventActor.System, at);
 
         // Assert
-        new[] { reverted, released, withdrawn }.Should().OnlyContain(r => r.IsSuccess);
+        new[] { reverted, released, withdrawn }.Should().NotBeEmpty().And.OnlyContain(r => r.IsSuccess);
         sut.StatusTransitions.Select(t => t.ToStatusName).Should().Equal("Planned", "Released", "Ready", "Released", "Withdrawn");
     }
 

@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Moq.AutoMock;
 using NodaTime;
 using Wayd.AppIntegration.Application.Connections.Commands.AzureOpenAI;

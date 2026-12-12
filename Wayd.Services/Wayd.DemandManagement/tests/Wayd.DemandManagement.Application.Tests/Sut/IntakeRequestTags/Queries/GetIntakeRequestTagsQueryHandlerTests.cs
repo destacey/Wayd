@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Domain.Enums.DemandManagement;
 using Wayd.DemandManagement.Application.IntakeRequestTags.Dtos;
 using Wayd.DemandManagement.Application.IntakeRequestTags.Queries;

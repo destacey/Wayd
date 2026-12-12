@@ -1,6 +1,6 @@
 using CSharpFunctionalExtensions;
 using Wayd.Tests.Shared.Data;
-using FluentAssertions;
+using AwesomeAssertions;
 using Moq;
 using Wayd.Common.Application.StatusWorkflows;
 using Wayd.Common.Application.StatusWorkflows.Queries;

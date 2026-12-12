@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+﻿using AwesomeAssertions;
 using NodaTime;
 using Wayd.Common.Domain.Enums.ProductManagement;
 using Wayd.Common.Domain.Events;
@@ -290,7 +290,7 @@ public sealed class GetDeliveryMetricsQueryHandlerTests : ProductCommandTestBase
         metrics.Unavailable.Should().HaveCount(2);
         metrics.Unavailable.Select(u => u.Metric)
             .Should().BeEquivalentTo(["Lead time for changes", "Time to restore service"]);
-        metrics.Unavailable.Should().AllSatisfy(u => u.Reason.Should().NotBeNullOrWhiteSpace());
+        metrics.Unavailable.Should().NotBeEmpty().And.AllSatisfy(u => u.Reason.Should().NotBeNullOrWhiteSpace());
     }
 
     #endregion Unavailable measures

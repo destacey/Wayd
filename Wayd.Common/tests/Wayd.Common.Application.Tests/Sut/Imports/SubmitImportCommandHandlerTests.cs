@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NodaTime;
 using Wayd.Common.Application.Imports;
@@ -272,7 +272,7 @@ public sealed class SubmitImportCommandHandlerTests : IDisposable
         await Submit(Rows(2));
 
         // Assert
-        _db.ImportProcesses.Single().Rows.Should().AllSatisfy(r => r.GroupKey.Should().BeNull());
+        _db.ImportProcesses.Single().Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.GroupKey.Should().BeNull());
     }
 
     [Fact]

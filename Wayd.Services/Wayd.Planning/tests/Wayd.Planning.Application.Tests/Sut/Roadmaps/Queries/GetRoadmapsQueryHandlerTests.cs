@@ -136,7 +136,7 @@ public class GetRoadmapsQueryHandlerTests
 
         // Assert
         result.Select(r => r.Name).Should().BeEquivalentTo(["Public one", "Someone else's"]);
-        result.Should().OnlyContain(r => r.CanManage);
+        result.Should().NotBeEmpty().And.OnlyContain(r => r.CanManage);
     }
 
     [Fact]

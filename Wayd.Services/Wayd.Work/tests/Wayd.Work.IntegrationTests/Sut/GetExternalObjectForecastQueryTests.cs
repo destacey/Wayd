@@ -50,7 +50,7 @@ public sealed class GetExternalObjectForecastQueryTests(SqlServerDbContextFixtur
         // Assert
         forecast.Outcome.Id.Should().Be((int)WorkItemForecastOutcome.Forecast);
         forecast.RemainingWorkItems.Should().Be(2);
-        forecast.Percentiles.Should().OnlyContain(p => p.Date == ForecastSeeder.Start.PlusDays(2));
+        forecast.Percentiles.Should().NotBeEmpty().And.OnlyContain(p => p.Date == ForecastSeeder.Start.PlusDays(2));
         forecast.ChanceOfFinishingByTargetDate.Should().Be(0);
     }
 }

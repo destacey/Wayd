@@ -1,5 +1,5 @@
 using System.Reflection;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
@@ -1073,7 +1073,7 @@ public sealed class MeControllerTests
 
         // Assert
         summary.TeamsOfTeams.Should().HaveCount(2);
-        summary.TeamsOfTeams.Should().AllSatisfy(r =>
+        summary.TeamsOfTeams.Should().NotBeEmpty().And.AllSatisfy(r =>
         {
             r.Rows.Single().Sprint.Should().Be(leftOpen);
             r.Rows.Single().Status.Should().Be(AttentionStatus.NeedsAttention);

@@ -62,7 +62,7 @@ public sealed class ReportingCadenceTests
 
         // Assert
         periods.Select(p => p.Start).Should().Equal(new LocalDate(2026, 9, 21), new LocalDate(2026, 10, 5), new LocalDate(2026, 10, 19));
-        periods.Should().AllSatisfy(p => p.Start.DayOfWeek.Should().Be(IsoDayOfWeek.Monday));
+        periods.Should().NotBeEmpty().And.AllSatisfy(p => p.Start.DayOfWeek.Should().Be(IsoDayOfWeek.Monday));
     }
 
     [Fact]

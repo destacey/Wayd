@@ -118,7 +118,7 @@ public sealed class FollowStoreIntegrationTests(SqlServerDbContextFixture fixtur
         };
 
         // Assert
-        outcomes.Should().AllSatisfy(added => added.Should().BeTrue());
+        outcomes.Should().NotBeEmpty().And.AllSatisfy(added => added.Should().BeTrue());
         await using var reader = fixture.CreateContext();
         (await reader.Follows.CountAsync(f => f.OwnerId == gadgetA || f.OwnerId == gadgetB, cancellationToken)).Should().Be(3);
     }

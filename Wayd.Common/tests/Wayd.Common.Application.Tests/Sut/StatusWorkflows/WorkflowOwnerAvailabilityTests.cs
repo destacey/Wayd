@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 
 namespace Wayd.Common.Application.Tests.Sut.StatusWorkflows;
 

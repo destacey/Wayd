@@ -1,5 +1,5 @@
 using CSharpFunctionalExtensions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Application.Dispatching;
 using Wayd.Common.Application.Interfaces;
 using Wolverine;

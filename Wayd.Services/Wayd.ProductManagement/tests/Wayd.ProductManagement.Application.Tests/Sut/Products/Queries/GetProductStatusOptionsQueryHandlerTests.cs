@@ -1,5 +1,5 @@
 using CSharpFunctionalExtensions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Moq;
 using NodaTime;
 using Wayd.Common.Application.StatusWorkflows;
@@ -112,7 +112,7 @@ public sealed class GetProductStatusOptionsQueryHandlerTests : ProductCommandTes
         var result = await CreateSut().Handle(new GetProductStatusOptionsQuery(), TestContext.Current.CancellationToken);
 
         // Assert
-        result!.Should().OnlyContain(s => s.Conditions.Count == 0);
+        result!.Should().NotBeEmpty().And.OnlyContain(s => s.Conditions.Count == 0);
     }
 
     [Fact]

@@ -178,7 +178,7 @@ public sealed class CreateProjectTaskCommandHandlerTests
         }));
 
         // Assert
-        results.Should().AllSatisfy(r => r.IsSuccess.Should().BeTrue(r.IsFailure ? r.Error : null));
+        results.Should().NotBeEmpty().And.AllSatisfy(r => r.IsSuccess.Should().BeTrue(r.IsFailure ? r.Error : null));
         await using var verify = _fixture.CreateContext();
         var numbers = await verify.ProjectTasks
             .Where(t => t.ProjectId == projectId)

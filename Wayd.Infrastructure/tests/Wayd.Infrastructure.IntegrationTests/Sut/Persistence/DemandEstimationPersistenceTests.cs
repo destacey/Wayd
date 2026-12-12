@@ -209,7 +209,7 @@ public sealed class DemandEstimationPersistenceTests(SqlServerDbContextFixture f
         // Assert
         result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
         result.Value.Select(c => (c.Value, c.RequestCount)).Should().Equal(("S", 1), ("L", 2));
-        result.Value.Should().OnlyContain(c => c.Scale.VersionId == scale.CurrentVersion.Id && c.Scale.IsCurrentVersion);
+        result.Value.Should().NotBeEmpty().And.OnlyContain(c => c.Scale.VersionId == scale.CurrentVersion.Id && c.Scale.IsCurrentVersion);
     }
 
     [Fact]

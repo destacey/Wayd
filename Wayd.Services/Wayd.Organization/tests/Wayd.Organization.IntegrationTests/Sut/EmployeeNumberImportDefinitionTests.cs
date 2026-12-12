@@ -110,7 +110,7 @@ public sealed class EmployeeNumberImportDefinitionTests
             Change("W-1002", email: "Blake.Moreno@ACME.example"));
 
         // Assert
-        result.Rows.Should().AllSatisfy(r => r.Failed.Should().BeFalse(r.Error));
+        result.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Failed.Should().BeFalse(r.Error));
 
         await using var assertContext = _fixture.CreateContext();
         var employees = await assertContext.Employees.ToDictionaryAsync(e => e.Id, cancellationToken);
@@ -163,7 +163,7 @@ public sealed class EmployeeNumberImportDefinitionTests
             cancellationToken,
             Change("W-1001", email: "avery.chen@acme.example"),
             Change("W-1002", email: "blake.moreno@acme.example"));
-        imported.Rows.Should().AllSatisfy(r => r.Failed.Should().BeFalse(r.Error));
+        imported.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Failed.Should().BeFalse(r.Error));
 
         // The HR system knows Blake by an address Wayd has never seen, so only the number can find Blake.
         IExternalEmployee[] payload =
@@ -183,7 +183,7 @@ public sealed class EmployeeNumberImportDefinitionTests
         await using var assertContext = _fixture.CreateContext();
         var employees = await assertContext.Employees.ToListAsync(cancellationToken);
         employees.Select(e => e.Id).Should().BeEquivalentTo([avery.Id, blake.Id]);
-        employees.Should().AllSatisfy(e =>
+        employees.Should().NotBeEmpty().And.AllSatisfy(e =>
         {
             e.IsActive.Should().BeTrue();
             e.IsManagedBy(Connector.Workday, "acme").Should().BeTrue();

@@ -1,5 +1,5 @@
 using System.Text.RegularExpressions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Graph;
 using Microsoft.Graph.Models;
@@ -63,7 +63,7 @@ public sealed class TeamsCommunicationGraphClientTests
             .Select(match => match.Groups[1].Value)
             .ToArray();
         dateTimes.Should().BeEquivalentTo("2026-03-15T00:00:00", "2026-03-16T00:00:00");
-        dateTimes.Should().OnlyContain(value =>
+        dateTimes.Should().NotBeEmpty().And.OnlyContain(value =>
             Regex.IsMatch(value, @"^\d{4}-\d{2}-\d{2}T00:00:00$"));
         body.Should().NotContain("05:30:00");
     }

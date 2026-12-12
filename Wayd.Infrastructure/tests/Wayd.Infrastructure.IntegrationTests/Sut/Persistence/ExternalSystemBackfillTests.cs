@@ -198,7 +198,7 @@ public sealed class ExternalSystemBackfillTests(SqlServerDbContextFixture fixtur
             .Where(m => m.Id == decided.Id || m.Id == recent.Id || m.Id == other.Id)
             .ToListAsync(ct);
         mappings.Select(m => m.Id).Should().BeEquivalentTo([decided.Id, other.Id]);
-        mappings.Should().OnlyContain(m => m.SystemId == organizationId);
+        mappings.Should().NotBeEmpty().And.OnlyContain(m => m.SystemId == organizationId);
         mappings.Single(m => m.Id == decided.Id).Status.Should().Be(ExternalIdentityMappingStatus.Ignored);
 
         (await verify.ActivityLogs.AnyAsync(a => a.AggregateId == decided.Id && a.EventType == nameof(ExternalIdentityMappingSystemAssignedEvent), ct)).Should().BeTrue();

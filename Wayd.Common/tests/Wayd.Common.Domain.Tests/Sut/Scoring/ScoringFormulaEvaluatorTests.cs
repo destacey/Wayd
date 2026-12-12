@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+﻿using AwesomeAssertions;
 using Wayd.Common.Domain.Scoring;
 
 namespace Wayd.Common.Domain.Tests.Sut.Scoring;

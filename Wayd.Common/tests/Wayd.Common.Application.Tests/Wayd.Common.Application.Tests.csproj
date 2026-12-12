@@ -7,7 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-      <PackageReference Include="FluentAssertions" />
+      <PackageReference Include="AwesomeAssertions" />
       <!-- Backs the empty ChangeTracker the import fake exposes; nothing is queried through it. -->
       <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
       <PackageReference Include="Moq.AutoMock" />

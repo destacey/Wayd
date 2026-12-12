@@ -119,7 +119,7 @@ public class GetEmployeeTimeAwayQueryHandlerTests : IDisposable
         timeAway.Entries.Select(e => (e.Start, e.End, e.PercentAway)).Should().Equal(
             (Feb1, Feb1, 50),
             (Mar1, Mar1.PlusDays(4), 100));
-        timeAway.Entries.Should().OnlyContain(e => e.Reason == null);
+        timeAway.Entries.Should().NotBeEmpty().And.OnlyContain(e => e.Reason == null);
     }
 
     [Fact]

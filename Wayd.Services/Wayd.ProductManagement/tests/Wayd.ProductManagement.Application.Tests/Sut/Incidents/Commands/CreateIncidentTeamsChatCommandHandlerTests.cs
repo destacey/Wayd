@@ -1,6 +1,6 @@
 using System.Reflection;
 using CSharpFunctionalExtensions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Moq;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Application.Interfaces.Communication;

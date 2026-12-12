@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Moq;
 using NodaTime;
 using NodaTime.Testing;
@@ -68,7 +68,7 @@ public sealed class TeamMembershipImportDefinitionTests : IDisposable
         // Assert — half an imported hierarchy is worse than none, and the cycle check needs the whole file
         _definition.Atomicity.Should().Be(ImportAtomicity.Atomic);
         passes.Select(p => p.Name).Should().Equal("AddMemberships");
-        passes.Should().AllSatisfy(p => p.Scope.Should().Be(ImportPassScope.WholeSet));
+        passes.Should().NotBeEmpty().And.AllSatisfy(p => p.Scope.Should().Be(ImportPassScope.WholeSet));
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public sealed class TeamMembershipImportDefinitionTests : IDisposable
         var result = await RunPass(AddPass, rows);
 
         // Assert
-        result.Value.Rows.Should().AllSatisfy(r => r.Failed.Should().BeFalse());
+        result.Value.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Failed.Should().BeFalse());
     }
 
     [Fact]

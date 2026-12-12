@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.StrategicManagement.Application.StrategicThemes.Commands;
 
 namespace Wayd.StrategicManagement.Application.Tests.Sut.StrategicThemes.Commands;

@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Moq;
 using NodaTime;
 using Wayd.Common.Application.FeatureManagement;
@@ -113,7 +113,7 @@ public sealed class IntakeRequestImportDefinitionTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        result.Value.Rows.Should().AllSatisfy(r => r.Failed.Should().BeFalse());
+        result.Value.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Failed.Should().BeFalse());
         _scenario.DbContext.IntakeRequests.Should().HaveCount(2)
             .And.AllSatisfy(r => r.StatusName.Should().Be("Submitted"));
     }

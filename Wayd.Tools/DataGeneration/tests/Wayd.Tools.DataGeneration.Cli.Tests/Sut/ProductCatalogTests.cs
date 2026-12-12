@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Tools.DataGeneration.Cli.Generation;
 
 namespace Wayd.Tools.DataGeneration.Cli.Tests.Sut;
@@ -93,7 +93,7 @@ public class ProductCatalogTests
         var catalog = ProductCatalog.From(Org(), _context, new ProductCatalogShape(4, NamesHubs: true, null));
 
         // Assert
-        catalog.Lines.Where(l => !l.IsPlatform).Should().AllSatisfy(line =>
+        catalog.Lines.Where(l => !l.IsPlatform).Should().NotBeEmpty().And.AllSatisfy(line =>
             line.Products.SelectMany(p => p.Components).Count(c => c.Hub == HubRole.Domain).Should().Be(1));
     }
 
@@ -104,7 +104,7 @@ public class ProductCatalogTests
         var catalog = ProductCatalog.From(Org(), _context, new ProductCatalogShape(4, NamesHubs: true, null));
 
         // Assert — a sunset or retired hub would end most of the catalog's links with it
-        Components(catalog).Where(c => c.Hub != HubRole.None).Should().AllSatisfy(c =>
+        Components(catalog).Where(c => c.Hub != HubRole.None).Should().NotBeEmpty().And.AllSatisfy(c =>
         {
             c.Kind.Should().Be(ComponentKind.Service);
             c.Status.Should().Be("Active");

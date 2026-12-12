@@ -1,5 +1,5 @@
 using System.Text.Json.Nodes;
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Web.Api.Mcp;
 
 namespace Wayd.Web.Api.Tests.Sut.Mcp;

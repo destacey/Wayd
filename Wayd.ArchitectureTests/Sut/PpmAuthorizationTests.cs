@@ -1,5 +1,5 @@
 using System.Reflection;
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Application.Interfaces;
 using Wayd.ProjectPortfolioManagement.Application;
 

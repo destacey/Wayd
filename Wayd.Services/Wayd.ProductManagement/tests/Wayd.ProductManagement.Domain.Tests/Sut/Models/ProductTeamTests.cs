@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using NodaTime;
 using Wayd.Common.Domain.Models.Organizations;
 using Wayd.ProductManagement.Domain.Models;

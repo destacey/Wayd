@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NodaTime;
 using Wayd.Common.Application.Imports;
@@ -65,7 +65,7 @@ public sealed class CancelImportProcessCommandHandlerTests : IDisposable
         // Assert
         result.IsSuccess.Should().BeTrue();
         process.Status.Should().Be(ImportProcessStatus.Cancelled);
-        process.Rows.Should().AllSatisfy(r => r.Status.Should().Be(ImportRowStatus.Cancelled));
+        process.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Status.Should().Be(ImportRowStatus.Cancelled));
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public sealed class CancelImportProcessCommandHandlerTests : IDisposable
         // Assert
         result.IsSuccess.Should().BeTrue();
         process.Status.Should().Be(ImportProcessStatus.Cancelling);
-        process.Rows.Should().AllSatisfy(r => r.Status.Should().Be(ImportRowStatus.Pending));
+        process.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Status.Should().Be(ImportRowStatus.Pending));
     }
 
     [Fact]

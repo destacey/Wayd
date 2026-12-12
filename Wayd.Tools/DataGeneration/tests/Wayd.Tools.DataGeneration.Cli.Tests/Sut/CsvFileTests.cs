@@ -1,6 +1,6 @@
 using System.Text;
 using CsvHelper;
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Tools.DataGeneration.Cli.Csv;
 
 namespace Wayd.Tools.DataGeneration.Cli.Tests.Sut;

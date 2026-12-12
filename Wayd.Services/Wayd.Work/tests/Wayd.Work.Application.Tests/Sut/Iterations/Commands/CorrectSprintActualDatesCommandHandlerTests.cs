@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using NodaTime;
 using Xunit;
 using Microsoft.Extensions.Logging;

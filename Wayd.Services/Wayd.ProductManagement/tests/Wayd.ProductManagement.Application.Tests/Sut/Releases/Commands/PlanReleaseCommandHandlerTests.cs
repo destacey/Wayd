@@ -1,5 +1,5 @@
 using CSharpFunctionalExtensions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Moq;
 using Wayd.Common.Application.StatusWorkflows;
 using Wayd.Common.Domain.Enums.ProductManagement;

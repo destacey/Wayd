@@ -94,7 +94,7 @@ public sealed class DeleteRiskCommandHandlerTests(SqlServerDbContextFixture fixt
         entries.Select(e => e.EventType).Should().Equal(
             nameof(RiskCreatedEvent),
             nameof(RiskDeletedEvent));
-        entries.Should().OnlyContain(e => e.AggregateType == "Risk"
+        entries.Should().NotBeEmpty().And.OnlyContain(e => e.AggregateType == "Risk"
             && JsonDocument.Parse(e.Payload).RootElement.GetProperty("key").GetInt32() == riskKey);
         entries[^1].Category.Should().Be(ActivityCategory.Removed);
         JsonDocument.Parse(entries[^1].Payload).RootElement.GetProperty("summary").GetString().Should().Be("Vendor slip");

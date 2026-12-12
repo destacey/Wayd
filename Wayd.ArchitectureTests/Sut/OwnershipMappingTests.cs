@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Wayd.ArchitectureTests.Helpers;
 using Wayd.Common.Domain.Interfaces;

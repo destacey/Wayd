@@ -71,7 +71,7 @@ public sealed class GetTeamSprintMetricsQueryHandlerTests(SqlServerDbContextFixt
         result.SizingMethod.Should().Be(SizingMethod.StoryPoints);
 
         result.Sprints.Select(s => s.Id).Should().Equal(sprint4, sprint2, sprint1);
-        result.Sprints.Should().OnlyContain(s => s.InEstimateAverages);
+        result.Sprints.Should().NotBeEmpty().And.OnlyContain(s => s.InEstimateAverages);
         result.Sprints[0].ByCount.Should().Be(new SprintMetricFiguresDto(2, 1, 1));
         result.Sprints[0].ByEstimate.Should().Be(new SprintMetricFiguresDto(10, 1, 1));
         result.Sprints[1].ByCount.Should().Be(new SprintMetricFiguresDto(1, 0.5, 0.5));

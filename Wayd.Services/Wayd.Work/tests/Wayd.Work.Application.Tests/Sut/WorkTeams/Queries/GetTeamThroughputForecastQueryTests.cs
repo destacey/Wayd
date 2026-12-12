@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+﻿using AwesomeAssertions;
 using NodaTime;
 using Wayd.Common.Domain.StatusWorkflows.Enums;
 using Wayd.Work.Application.Tests.Infrastructure;
@@ -38,7 +38,7 @@ public sealed class GetTeamThroughputForecastQueryTests : IDisposable
         // Assert
         result.Value!.StartedWorkFirst.Should().Be(startedWorkFirst);
         var reached = expected == "active" ? active : proposed;
-        result.Value.Percentiles.Should().OnlyContain(p => p.ThroughWorkItem!.Key == reached.Key.Value);
+        result.Value.Percentiles.Should().NotBeEmpty().And.OnlyContain(p => p.ThroughWorkItem!.Key == reached.Key.Value);
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public sealed class GetTeamThroughputForecastQueryTests : IDisposable
         forecast.Team.Team.Id.Should().Be(team);
         forecast.Team.ItemsCompleted.Should().Be(90);
         forecast.Percentiles.Select(p => p.Confidence).Should().Equal(50, 70, 85, 95);
-        forecast.Percentiles.Should().OnlyContain(p => p.WorkItems == 5 && p.ThroughWorkItem!.Key == backlog[4].Key.Value);
+        forecast.Percentiles.Should().NotBeEmpty().And.OnlyContain(p => p.WorkItems == 5 && p.ThroughWorkItem!.Key == backlog[4].Key.Value);
         forecast.Histogram.Should().ContainSingle().Which.WorkItems.Should().Be(5);
     }
 
@@ -76,7 +76,7 @@ public sealed class GetTeamThroughputForecastQueryTests : IDisposable
         var result = await Handler().Handle(new GetTeamThroughputForecastQuery(team, _start.PlusDays(4)), TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value!.Percentiles.Should().OnlyContain(p => p.WorkItems == 5 && p.ThroughWorkItem == null);
+        result.Value!.Percentiles.Should().NotBeEmpty().And.OnlyContain(p => p.WorkItems == 5 && p.ThroughWorkItem == null);
     }
 
     [Fact]

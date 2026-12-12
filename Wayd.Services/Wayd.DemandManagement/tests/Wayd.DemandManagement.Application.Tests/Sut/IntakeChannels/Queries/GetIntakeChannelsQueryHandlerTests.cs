@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Domain.Events;
 using Wayd.DemandManagement.Application.IntakeChannels.Queries;
 using Wayd.DemandManagement.Application.Tests.Infrastructure;

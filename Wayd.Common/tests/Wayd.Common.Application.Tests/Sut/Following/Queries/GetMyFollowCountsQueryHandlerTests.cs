@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using NodaTime;
 using NodaTime.Testing;
 using Wayd.Common.Application.Following;
@@ -103,7 +103,7 @@ public sealed class GetMyFollowCountsQueryHandlerTests
         // Assert
         counts.Total.Should().Be(0);
         counts.Types.Should().ContainSingle().Which.Should().Match<Wayd.Common.Application.Following.Dtos.FollowTypeCountDto>(t => t.OwnerType == GadgetType && t.Count == 0);
-        counts.Views.Should().OnlyContain(v => v.Count == 0);
+        counts.Views.Should().NotBeEmpty().And.OnlyContain(v => v.Count == 0);
         counts.Views.Select(v => v.View).Should().BeEquivalentTo(Enum.GetValues<FollowView>());
     }
 }

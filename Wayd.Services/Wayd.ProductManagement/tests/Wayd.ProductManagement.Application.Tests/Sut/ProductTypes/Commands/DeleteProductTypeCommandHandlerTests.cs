@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+﻿using AwesomeAssertions;
 using Wayd.ProductManagement.Application.ProductTypes.Commands;
 using Wayd.ProductManagement.Application.Tests.Infrastructure;
 using Wayd.ProductManagement.Domain.Models;

@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using NodaTime;
 using Wayd.Common.Domain.Enums.ProductManagement;
 using Wayd.Common.Domain.Events;
@@ -341,7 +341,7 @@ public sealed class GetEnvironmentRolloutQueryHandlerTests : ProductCommandTestB
         var running = result.Single().Running;
         running.Select(i => i.Product.Name).Should().Equal("Billing Portal", "Catalog API");
         running.Select(i => i.VersionLabel).Should().Equal("3.11.0", "4.1.0");
-        running.Should().OnlyContain(i => i.Package!.Name == "OFT-2026.07");
+        running.Should().NotBeEmpty().And.OnlyContain(i => i.Package!.Name == "OFT-2026.07");
     }
 
     [Fact]

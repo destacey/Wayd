@@ -1,6 +1,6 @@
 using Wayd.Common.Domain.Models.Organizations;
 using CSharpFunctionalExtensions;
-using FluentAssertions;
+using AwesomeAssertions;
 using NodaTime;
 using Wayd.Common.Application.Dtos;
 using Wayd.Common.Application.Interfaces;

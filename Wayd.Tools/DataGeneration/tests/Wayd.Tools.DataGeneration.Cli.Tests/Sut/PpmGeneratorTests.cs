@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+﻿using AwesomeAssertions;
 using Wayd.Tools.DataGeneration.Cli.Generation;
 
 namespace Wayd.Tools.DataGeneration.Cli.Tests.Sut;
@@ -76,7 +76,7 @@ public class PpmGeneratorTests
 
         // Assert
         descoped.Should().NotBeEmpty().And.AllSatisfy(d => d.StatusReason.Should().NotBeNullOrWhiteSpace());
-        others.Should().AllSatisfy(d => d.StatusReason.Should().BeNull());
+        others.Should().NotBeEmpty().And.AllSatisfy(d => d.StatusReason.Should().BeNull());
     }
 
     [Fact]
@@ -103,7 +103,7 @@ public class PpmGeneratorTests
         var byProject = ppm.ProjectDeliverables.GroupBy(d => d.ProjectKey).ToList();
 
         // Assert
-        byProject.Should().AllSatisfy(g =>
+        byProject.Should().NotBeEmpty().And.AllSatisfy(g =>
         {
             g.Select(d => d.Name).Should().OnlyHaveUniqueItems();
             g.Select(d => d.TargetDate).Should().BeInAscendingOrder();
@@ -123,7 +123,7 @@ public class PpmGeneratorTests
         var counts = ppm.Projects.Select(p => ppm.ProjectDeliverables.Count(d => d.ProjectKey == p.Key)).ToList();
 
         // Assert
-        counts.Should().AllSatisfy(c => c.Should().BeInRange(min, max));
+        counts.Should().NotBeEmpty().And.AllSatisfy(c => c.Should().BeInRange(min, max));
     }
 
     [Fact]
@@ -152,7 +152,7 @@ public class PpmGeneratorTests
 
         // Assert
         topLevel.Should().NotBeEmpty();
-        servedBy.Should().OnlyContain(n => n <= 2);
+        servedBy.Should().NotBeEmpty().And.OnlyContain(n => n <= 2);
         servedBy.Count(n => n == 1).Should().BeGreaterThan(servedBy.Count / 2, "most top-level tasks serve one deliverable");
         servedBy.Should().Contain(2, "a few serve two");
         servedBy.Should().Contain(0, "some serve none");
@@ -189,7 +189,7 @@ public class PpmGeneratorTests
         var with = Generate(new PpmOptions { DeliverablesPerProject = 4 });
 
         // Assert
-        without.ProjectTasks.Should().OnlyContain(t => t.Deliverables == null);
+        without.ProjectTasks.Should().NotBeEmpty().And.OnlyContain(t => t.Deliverables == null);
         with.ProjectTasks.Select(t => (t.ProjectKey, t.Name, t.Status, t.Progress))
             .Should().Equal(without.ProjectTasks.Select(t => (t.ProjectKey, t.Name, t.Status, t.Progress)));
     }
@@ -389,7 +389,7 @@ public class PpmGeneratorTests
             .ToDictionary(name => name, name => ppm.Programs.Count(pr => string.Equals(pr.PortfolioName, name, StringComparison.OrdinalIgnoreCase)));
 
         // Assert — every value-stream portfolio has more than one program.
-        programCounts.Values.Should().OnlyContain(c => c > 1);
+        programCounts.Values.Should().NotBeEmpty().And.OnlyContain(c => c > 1);
     }
 
     [Fact]
@@ -400,7 +400,7 @@ public class PpmGeneratorTests
         var themeWords = PpmVocabulary.ProgramThemes.Select(t => t.Name);
 
         // Act / Assert — every program name contains one of the theme names.
-        ppm.Programs.Should().OnlyContain(p => themeWords.Any(t => p.Name.Contains(t)));
+        ppm.Programs.Should().NotBeEmpty().And.OnlyContain(p => themeWords.Any(t => p.Name.Contains(t)));
     }
 
     [Fact]
@@ -470,7 +470,7 @@ public class PpmGeneratorTests
         var ppm = Generate();
 
         // Act / Assert
-        ppm.Projects.Select(p => p.Key).Should().OnlyContain(k => System.Text.RegularExpressions.Regex.IsMatch(k, "^[A-Z0-9]{2,20}$"));
+        ppm.Projects.Select(p => p.Key).Should().NotBeEmpty().And.OnlyContain(k => System.Text.RegularExpressions.Regex.IsMatch(k, "^[A-Z0-9]{2,20}$"));
     }
 
     [Fact]
@@ -497,7 +497,7 @@ public class PpmGeneratorTests
         var ppm = Generate();
 
         // Act / Assert
-        ppm.StrategicThemes.Should().OnlyContain(t => t.State == "Active");
+        ppm.StrategicThemes.Should().NotBeEmpty().And.OnlyContain(t => t.State == "Active");
     }
 
     [Fact]
@@ -572,7 +572,7 @@ public class PpmGeneratorTests
         var milestones = ppm.ProjectTasks.Where(t => t.Type == "Milestone").ToList();
 
         // Assert
-        milestones.Should().OnlyContain(m => m.PlannedDate != null && m.PlannedStart == null && m.PlannedEnd == null && m.Progress == null);
+        milestones.Should().NotBeEmpty().And.OnlyContain(m => m.PlannedDate != null && m.PlannedStart == null && m.PlannedEnd == null && m.Progress == null);
     }
 
     [Fact]
@@ -585,7 +585,7 @@ public class PpmGeneratorTests
         var tasks = ppm.ProjectTasks.Where(t => t.Type == "Task").ToList();
 
         // Assert
-        tasks.Should().OnlyContain(t => t.Progress != null && t.PlannedDate == null);
+        tasks.Should().NotBeEmpty().And.OnlyContain(t => t.Progress != null && t.PlannedDate == null);
     }
 
     [Fact]
@@ -731,7 +731,7 @@ public class PpmGeneratorTests
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         // Assert
-        referenced.Should().OnlyContain(n => employeeNumbers.Contains(n));
+        referenced.Should().NotBeEmpty().And.OnlyContain(n => employeeNumbers.Contains(n));
     }
 
     [Fact]

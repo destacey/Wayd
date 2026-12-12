@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using NodaTime;
 using Wayd.Common.Application.Requests.ProjectPortfolioManagement;
 using Wayd.ProjectPortfolioManagement.Application.Projects.Queries;

@@ -88,7 +88,7 @@ public sealed class FollowQueryTranslationIntegrationTests(SqlServerDbContextFix
         secondPage.Value.Items.Should().ContainSingle().Which.Id.Should().Be(middle.Id);
         unhealthy.Value.Items.Select(i => i.Id).Should().Equal(middle.Id);
         byLastChanged.Value.TotalCount.Should().Be(2, "each seeded employee's creation is recorded in the activity log");
-        byLastChanged.Value.Items.Should().OnlyContain(i => i.LastChangedOn != null);
+        byLastChanged.Value.Items.Should().NotBeEmpty().And.OnlyContain(i => i.LastChangedOn != null);
         searched.Value.TotalCount.Should().Be(0);
     }
 
@@ -163,7 +163,7 @@ public sealed class FollowQueryTranslationIntegrationTests(SqlServerDbContextFix
         // Assert
         counts.Total.Should().Be(1);
         counts.Types.Should().Contain(t => t.OwnerType == EmployeeOwner.Key && t.Count == 1);
-        counts.Types.Where(t => t.OwnerType != EmployeeOwner.Key).Should().OnlyContain(t => t.Count == 0);
+        counts.Types.Where(t => t.OwnerType != EmployeeOwner.Key).Should().NotBeEmpty().And.OnlyContain(t => t.Count == 0);
         counts.Views.Should().ContainSingle(v => v.View == FollowView.Unhealthy).Which.Count.Should().Be(1);
         counts.Views.Should().ContainSingle(v => v.View == FollowView.Closed).Which.Count.Should().Be(0);
     }

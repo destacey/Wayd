@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using NodaTime;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Application.Notifications.Dtos;
@@ -64,6 +64,6 @@ public sealed class GetMyReasonMutesQueryHandlerTests
             NotificationReason.Desk,
             NotificationReason.Role,
             NotificationReason.Thread);
-        reasons.Should().OnlyContain(r => !r.IsMuted);
+        reasons.Should().NotBeEmpty().And.OnlyContain(r => !r.IsMuted);
     }
 }

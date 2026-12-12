@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+﻿using AwesomeAssertions;
 using Wayd.AppIntegration.Domain.Models.Workday;
 using Xunit;
 

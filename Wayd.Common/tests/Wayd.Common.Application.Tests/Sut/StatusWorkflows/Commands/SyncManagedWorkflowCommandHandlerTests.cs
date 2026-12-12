@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Wayd.Common.Application.StatusWorkflows.Commands;
 using Wayd.Common.Domain.Events;
@@ -129,7 +129,7 @@ public sealed class SyncManagedWorkflowCommandHandlerTests : StatusWorkflowHandl
 
         // Assert
         result.IsFailure.Should().BeTrue();
-        workflow.Statuses.Should().OnlyContain(s => !s.IsRetired);
+        workflow.Statuses.Should().NotBeEmpty().And.OnlyContain(s => !s.IsRetired);
         workflow.DomainEvents.Should().BeEmpty();
         DbContext.SaveChangesCallCount.Should().Be(0);
     }

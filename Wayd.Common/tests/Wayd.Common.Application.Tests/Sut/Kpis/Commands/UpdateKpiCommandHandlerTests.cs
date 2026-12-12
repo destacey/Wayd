@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Application.Kpis;
 using Wayd.Common.Application.Kpis.Commands;
 using Wayd.Common.Application.Tests.Infrastructure;

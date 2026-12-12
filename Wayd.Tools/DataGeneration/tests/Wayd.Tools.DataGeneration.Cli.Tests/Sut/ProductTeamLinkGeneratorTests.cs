@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Tools.DataGeneration.Cli.Generation;
 using static Wayd.Tools.DataGeneration.Cli.Generation.ProductManagementVocabulary;
 
@@ -45,7 +45,7 @@ public class ProductTeamLinkGeneratorTests
 
         // Assert
         named.Should().NotBeEmpty();
-        named.Should().OnlyContain(code => active.Contains(code));
+        named.Should().NotBeEmpty().And.OnlyContain(code => active.Contains(code));
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public class ProductTeamLinkGeneratorTests
 
         // Assert
         components.Where(c => c.Component.Status != RetiredStatus)
-            .Should().OnlyContain(c => TeamsOn(_default, c.Component.Name).Contains(c.Component.TeamCode));
+            .Should().NotBeEmpty().And.OnlyContain(c => TeamsOn(_default, c.Component.Name).Contains(c.Component.TeamCode));
         components.Where(c => c.Component.Status == RetiredStatus)
             .Should().NotBeEmpty()
             .And.OnlyContain(c => TeamsOn(_default, c.Component.Name).Count == 0);
@@ -71,7 +71,7 @@ public class ProductTeamLinkGeneratorTests
         // Assert
         counts.Should().Contain(2);
         counts.Should().Contain(3);
-        counts.Should().OnlyContain(n => n <= 3);
+        counts.Should().NotBeEmpty().And.OnlyContain(n => n <= 3);
         counts.Count(n => n == 1).Should().BeGreaterThan(counts.Count(n => n > 1), "most products are one team's");
     }
 
@@ -87,11 +87,11 @@ public class ProductTeamLinkGeneratorTests
         var onLines = _default.Links.Where(l => lines.Contains(l.Key)).ToList();
 
         // Assert
-        artProducts.Should().OnlyContain(name => TeamsOn(_default, name).Count == 0);
+        artProducts.Should().NotBeEmpty().And.OnlyContain(name => TeamsOn(_default, name).Count == 0);
         onLines.Should().NotBeEmpty();
-        onLines.Should().OnlyContain(l => l.Value.Count == 1 && teamsOfTeams.Contains(l.Value[0]));
+        onLines.Should().NotBeEmpty().And.OnlyContain(l => l.Value.Count == 1 && teamsOfTeams.Contains(l.Value[0]));
         _default.Links.Where(l => !lines.Contains(l.Key)).SelectMany(l => l.Value)
-            .Should().OnlyContain(code => !teamsOfTeams.Contains(code));
+            .Should().NotBeEmpty().And.OnlyContain(code => !teamsOfTeams.Contains(code));
     }
 
     [Theory]
@@ -112,7 +112,7 @@ public class ProductTeamLinkGeneratorTests
             .ToDictionary(g => g.Key, g => g.Select(x => x.Product).ToList(), StringComparer.OrdinalIgnoreCase);
 
         // Assert
-        deliveryTeams.Should().OnlyContain(t => byTeam.ContainsKey(t), "every delivery team works on something");
+        deliveryTeams.Should().NotBeEmpty().And.OnlyContain(t => byTeam.ContainsKey(t), "every delivery team works on something");
         byTeam.Values.Average(p => p.Count).Should().BeInRange(fewest, most);
         byTeam.Values.Count(p => p.Select(x => lineByProduct[x]).Distinct().Count() == 1)
             .Should().BeGreaterThan(byTeam.Count * 3 / 4, "a team's products are usually in its own line");

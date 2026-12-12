@@ -109,9 +109,9 @@
     <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="7.0.1" />
     <PackageVersion Include="WolverineFx.SqlServer" Version="7.0.1" />
     <!-- Test packages -->
+    <PackageVersion Include="AwesomeAssertions" Version="9.6.0" />
     <PackageVersion Include="Bogus" Version="35.6.5" />
     <PackageVersion Include="coverlet.MTP" Version="10.1.1" />
-    <PackageVersion Include="FluentAssertions" Version="[7.1.0]" />
     <!-- Keep on the Microsoft.Testing.Platform version xunit.v3 depends on (2.5.2 for xunit.v3 4.0.3). -->
     <PackageVersion Include="Microsoft.Testing.Extensions.HangDump" Version="2.5.3" />
     <!-- Referenced directly by Wayd.ArchitectureTests; NetArchTest.Rules needs 0.11.3 or later, and this one version serves both. -->

@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+﻿using AwesomeAssertions;
 using Wayd.Common.Domain.Enums.ProductManagement;
 using Wayd.Web.Api.Models.ProductManagement.ReleasePackages;
 

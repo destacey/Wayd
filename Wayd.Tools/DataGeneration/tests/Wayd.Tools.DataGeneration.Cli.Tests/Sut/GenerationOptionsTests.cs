@@ -1,7 +1,7 @@
 ﻿using System.CommandLine;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Tools.DataGeneration.Cli;
 using Wayd.Tools.DataGeneration.Cli.Recipes;
 
@@ -64,7 +64,7 @@ public class GenerationOptionsTests
         // Assert — organization.enabled is the only one: it cannot be false, so a flag would express
         // nothing. A second exemption appearing here is a field that quietly left the command line.
         exempt.Should().ContainSingle().Which.Item1.Should().Be("organization.enabled");
-        exempt.Should().OnlyContain(e => e.Item2.Length > 0);
+        exempt.Should().NotBeEmpty().And.OnlyContain(e => e.Item2.Length > 0);
     }
 
     [Fact]

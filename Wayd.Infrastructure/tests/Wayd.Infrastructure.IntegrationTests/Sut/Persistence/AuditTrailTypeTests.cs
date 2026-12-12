@@ -57,7 +57,7 @@ public sealed class AuditTrailTypeTests(SqlServerDbContextFixture fixture)
             .ToListAsync(TestContext.Current.CancellationToken);
 
         roleTrails.Should().NotBeEmpty("the role assignment is audited, so its insert has a trail row");
-        roleTrails.Should().OnlyContain(t => t.Type == nameof(TrailType.Create));
+        roleTrails.Should().NotBeEmpty().And.OnlyContain(t => t.Type == nameof(TrailType.Create));
     }
 
     [Fact]

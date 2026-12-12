@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Xunit;
 using Wayd.Common.Domain.Enums.Planning;
 using Wayd.Work.Application.Iterations.Queries;

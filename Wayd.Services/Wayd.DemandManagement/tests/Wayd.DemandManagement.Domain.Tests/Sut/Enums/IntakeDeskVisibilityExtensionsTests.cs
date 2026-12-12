@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Domain.Enums.DemandManagement;
 
 namespace Wayd.DemandManagement.Domain.Tests.Sut.Enums;

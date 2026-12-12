@@ -285,7 +285,7 @@ public class ProjectServiceTests : CommonResponseOptions
 
         // Assert
         result.Should().HaveCount(3);
-        result.Should().OnlyContain(i => i.TeamId == teamId);
+        result.Should().NotBeEmpty().And.OnlyContain(i => i.TeamId == teamId);
     }
 
     [Fact]
@@ -493,7 +493,7 @@ public class ProjectServiceTests : CommonResponseOptions
 
         // Assert
         result.Should().HaveCount(2);
-        result.Should().OnlyContain(i => i.TeamId == null);
+        result.Should().NotBeEmpty().And.OnlyContain(i => i.TeamId == null);
     }
 
     [Fact]

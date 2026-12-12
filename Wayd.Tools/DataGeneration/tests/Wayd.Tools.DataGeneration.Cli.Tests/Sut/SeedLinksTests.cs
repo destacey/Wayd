@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Tools.DataGeneration.Cli.Generation;
 
 namespace Wayd.Tools.DataGeneration.Cli.Tests.Sut;
@@ -54,7 +54,7 @@ public class SeedLinksTests
         var entries = cell!.Split(';', StringSplitOptions.TrimEntries);
 
         // Assert — Name|URL, split on the first |, with an absolute https address that holds neither separator
-        entries.Should().AllSatisfy(entry =>
+        entries.Should().NotBeEmpty().And.AllSatisfy(entry =>
         {
             var separator = entry.IndexOf('|');
             separator.Should().BePositive();

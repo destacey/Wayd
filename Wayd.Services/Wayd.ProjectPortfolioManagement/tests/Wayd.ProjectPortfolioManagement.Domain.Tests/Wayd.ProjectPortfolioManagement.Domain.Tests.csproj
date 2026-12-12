@@ -8,7 +8,7 @@
 
     <ItemGroup>
         <PackageReference Include="Bogus" />
-        <PackageReference Include="FluentAssertions" />
+        <PackageReference Include="AwesomeAssertions" />
         <PackageReference Include="NodaTime" />
         <PackageReference Include="NodaTime.Testing" />
         <PackageReference Include="xunit.v3" />

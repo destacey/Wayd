@@ -63,7 +63,7 @@ public sealed class FollowRegistrationTests
         // Assert
         readRules.Should().BeEquivalentTo(ApplicationOwnerTypes);
         readRules.Should().OnlyHaveUniqueItems();
-        ApplicationOwnerTypes.Select(FollowOwners.Resolve).Should().AllSatisfy(r => r.IsSuccess.Should().BeTrue());
+        ApplicationOwnerTypes.Select(FollowOwners.Resolve).Should().NotBeEmpty().And.AllSatisfy(r => r.IsSuccess.Should().BeTrue());
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public sealed class FollowRegistrationTests
 
         // Assert
         targetTypes.Should().NotBeEmpty();
-        targetTypes.Should().AllSatisfy(t =>
+        targetTypes.Should().NotBeEmpty().And.AllSatisfy(t =>
         {
             t.Should().NotBeAssignableTo<IScopedService>();
             t.Should().NotBeAssignableTo<ITransientService>();

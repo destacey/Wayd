@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Application.Models;
 using Wayd.Common.Application.StatusWorkflows.Conditions;
 using Wayd.Common.Domain.Events;

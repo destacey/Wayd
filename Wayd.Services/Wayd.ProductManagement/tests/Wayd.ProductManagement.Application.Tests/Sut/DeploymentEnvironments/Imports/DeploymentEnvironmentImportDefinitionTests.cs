@@ -1,5 +1,5 @@
 using CSharpFunctionalExtensions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Moq;
 using NodaTime;
 using Wayd.Common.Application.Imports;
@@ -89,7 +89,7 @@ public sealed class DeploymentEnvironmentImportDefinitionTests
             Row("Production", EnvironmentCategory.Production, 2));
 
         // Assert
-        result.Value.Rows.Should().AllSatisfy(r => r.Failed.Should().BeFalse());
+        result.Value.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Failed.Should().BeFalse());
         _dbContext.DeploymentEnvironments.Should().HaveCount(3);
     }
 

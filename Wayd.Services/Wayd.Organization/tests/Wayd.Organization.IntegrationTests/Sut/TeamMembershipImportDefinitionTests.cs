@@ -176,7 +176,7 @@ public sealed class TeamMembershipImportDefinitionTests
         var result = await RunPass(context, definition, AddPass, rows, cancellationToken);
 
         // Assert
-        result.Rows.Should().AllSatisfy(r => r.Failed.Should().BeFalse());
+        result.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Failed.Should().BeFalse());
 
         await using var assertContext = _fixture.CreateContext();
         var art = await assertContext.BaseTeams
@@ -311,6 +311,6 @@ public sealed class TeamMembershipImportDefinitionTests
         process.Status.Should().Be(ImportProcessStatus.Succeeded);
         context.ChangeTracker.Entries()
             .Select(e => e.Entity)
-            .Should().AllSatisfy(e => e.Should().Match(x => x is ImportProcess || x is ImportProcessRow));
+            .Should().NotBeEmpty().And.AllSatisfy(e => e.Should().Match(x => x is ImportProcess || x is ImportProcessRow));
     }
 }

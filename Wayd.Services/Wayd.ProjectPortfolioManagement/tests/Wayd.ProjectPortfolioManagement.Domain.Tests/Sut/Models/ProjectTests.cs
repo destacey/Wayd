@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+﻿using AwesomeAssertions;
 using NodaTime;
 using NodaTime.Extensions;
 using NodaTime.Testing;
@@ -2626,7 +2626,7 @@ public class ProjectTests
         project.Stages.Should().HaveCount(3);
         project.Stages.Select(p => p.Name).Should().ContainInOrder("Plan", "Execute", "Deliver");
         project.Stages.Select(p => p.Order).Should().ContainInOrder(1, 2, 3);
-        project.Stages.Should().AllSatisfy(p =>
+        project.Stages.Should().NotBeEmpty().And.AllSatisfy(p =>
         {
             p.ProjectId.Should().Be(project.Id);
             p.Status.Should().Be(Enums.TaskStatus.NotStarted);
@@ -3183,7 +3183,7 @@ public class ProjectTests
         project.Stages.Should().HaveCount(1);
 
         var singleStage = project.Stages.First();
-        project.Tasks.Should().OnlyContain(t => t.ProjectStageId == singleStage.Id);
+        project.Tasks.Should().NotBeEmpty().And.OnlyContain(t => t.ProjectStageId == singleStage.Id);
     }
 
     #endregion ChangeLifecycle Tests
@@ -3296,9 +3296,9 @@ public class ProjectTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        result.Value.Ratings.Should().OnlyContain(r => r.RatingLevelId == high.Id);
-        result.Value.Ratings.Should().OnlyContain(r => r.RatingLevelLabel == "High");
-        result.Value.Ratings.Should().OnlyContain(r => r.RatingValue == 8m);
+        result.Value.Ratings.Should().NotBeEmpty().And.OnlyContain(r => r.RatingLevelId == high.Id);
+        result.Value.Ratings.Should().NotBeEmpty().And.OnlyContain(r => r.RatingLevelLabel == "High");
+        result.Value.Ratings.Should().NotBeEmpty().And.OnlyContain(r => r.RatingValue == 8m);
         // CoD = BV+TC+RR = 24; WSJF = CoD / JS = 24 / 8 = 3.
         result.Value.PrimaryValue.Should().Be(3m);
         result.Value.Outputs.Should().HaveCount(2);

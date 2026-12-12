@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+﻿using AwesomeAssertions;
 using NodaTime;
 using NodaTime.Testing;
 using NodaTime.Extensions;
@@ -196,7 +196,7 @@ public sealed class ProjectImportDefinitionTests : IDisposable
             Row("MERCURY", ProjectStatus.Proposed, start: null));
 
         // Assert
-        result.Value.Rows.Should().AllSatisfy(r => r.Failed.Should().BeFalse());
+        result.Value.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Failed.Should().BeFalse());
         _portfolio.Projects.Select(p => p.Rank).Should().OnlyHaveUniqueItems();
     }
 
@@ -388,7 +388,7 @@ public sealed class ProjectImportDefinitionTests : IDisposable
 
         var history = _portfolio.Projects.Single().StatusHistory.OrderBy(h => h.Sequence).ToList();
         history.Select(h => h.ToStatus).Should().Equal(ProjectStatus.Proposed, ProjectStatus.Approved);
-        history.Should().AllSatisfy(h => h.ChangedOn.Should().Be(At(_created)));
+        history.Should().NotBeEmpty().And.AllSatisfy(h => h.ChangedOn.Should().Be(At(_created)));
     }
 
     [Fact]

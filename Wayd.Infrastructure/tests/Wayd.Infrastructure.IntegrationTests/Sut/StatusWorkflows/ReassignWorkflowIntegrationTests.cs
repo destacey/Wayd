@@ -251,7 +251,7 @@ public sealed class ReassignWorkflowIntegrationTests(SqlServerDbContextFixture f
             .Where(p => products.Select(x => x.Id).Contains(p.Id))
             .ToListAsync(TestContext.Current.CancellationToken);
 
-        reloaded.Should().OnlyContain(p => p.StatusWorkflowId == replacement.Id);
+        reloaded.Should().NotBeEmpty().And.OnlyContain(p => p.StatusWorkflowId == replacement.Id);
 
         var reassigned = await reader.WorkflowAssignments
             .Where(a => a.Id == assignment.Id)

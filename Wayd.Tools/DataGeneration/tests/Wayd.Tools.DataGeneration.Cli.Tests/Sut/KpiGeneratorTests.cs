@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Tools.DataGeneration.Cli.Generation;
 
 namespace Wayd.Tools.DataGeneration.Cli.Tests.Sut;
@@ -45,8 +45,8 @@ public class KpiGeneratorTests
         // Assert
         teams.Should().NotBeEmpty();
         arts.Should().NotBeEmpty();
-        teams.Should().AllSatisfy(code => byTeam.GetValueOrDefault(code).Should().BeInRange(2, 3));
-        arts.Should().AllSatisfy(code => byTeam.GetValueOrDefault(code).Should().Be(1));
+        teams.Should().NotBeEmpty().And.AllSatisfy(code => byTeam.GetValueOrDefault(code).Should().BeInRange(2, 3));
+        arts.Should().NotBeEmpty().And.AllSatisfy(code => byTeam.GetValueOrDefault(code).Should().Be(1));
         byTeam.Keys.Should().BeSubsetOf(teams.Concat(arts));
     }
 
@@ -58,7 +58,7 @@ public class KpiGeneratorTests
 
         // Assert
         handles.Should().OnlyHaveUniqueItems();
-        Data.Kpis.GroupBy(k => (k.Subject, k.SubjectHandle)).Should().AllSatisfy(g => g.Select(k => k.Name).Should().OnlyHaveUniqueItems());
+        Data.Kpis.GroupBy(k => (k.Subject, k.SubjectHandle)).Should().NotBeEmpty().And.AllSatisfy(g => g.Select(k => k.Name).Should().OnlyHaveUniqueItems());
     }
 
     [Fact]
@@ -68,7 +68,7 @@ public class KpiGeneratorTests
         var kpis = Data.Kpis;
 
         // Assert — the baseline short of the target in the KPI's direction, and an at-risk line between them
-        kpis.Should().AllSatisfy(k =>
+        kpis.Should().NotBeEmpty().And.AllSatisfy(k =>
         {
             var target = Resolved(k);
             if (k.Direction == "Increase")
@@ -121,10 +121,10 @@ public class KpiGeneratorTests
 
         // Assert
         perPeriod.Should().NotBeEmpty();
-        byKpi.Should().AllSatisfy(history =>
+        byKpi.Should().NotBeEmpty().And.AllSatisfy(history =>
         {
             var ordered = history.OrderBy(m => m.PeriodStart).ToList();
-            ordered.Should().AllSatisfy(m =>
+            ordered.Should().NotBeEmpty().And.AllSatisfy(m =>
             {
                 m.AsOf.Should().BeNull();
                 m.MeasuredAt.Should().BeNull();
@@ -132,7 +132,7 @@ public class KpiGeneratorTests
                 m.PeriodEnd.Should().Be(m.PeriodStart.Value.AddMonths(1).AddDays(-1));
                 m.PeriodEnd!.Value.Should().BeBefore(thisMonth);
             });
-            ordered.Zip(ordered.Skip(1)).Should().AllSatisfy(pair => pair.Second.PeriodStart!.Value.Should().BeAfter(pair.First.PeriodEnd!.Value));
+            ordered.Zip(ordered.Skip(1)).Should().NotBeEmpty().And.AllSatisfy(pair => pair.Second.PeriodStart!.Value.Should().BeAfter(pair.First.PeriodEnd!.Value));
         });
     }
 
@@ -145,7 +145,7 @@ public class KpiGeneratorTests
         // Assert
         kinds.Should().BeEquivalentTo([KpiVocabulary.PerPeriod, KpiVocabulary.Cumulative, KpiVocabulary.Rolling, KpiVocabulary.PointInTime]);
         Data.Kpis.Should().Contain(k => k.RollingAverageOf != null);
-        Data.Kpis.Where(k => k.RollingAverageOf != null).Should().AllSatisfy(k => k.WindowKind.Should().Be(KpiVocabulary.PerPeriod));
+        Data.Kpis.Where(k => k.RollingAverageOf != null).Should().NotBeEmpty().And.AllSatisfy(k => k.WindowKind.Should().Be(KpiVocabulary.PerPeriod));
     }
 
     [Fact]
@@ -156,7 +156,7 @@ public class KpiGeneratorTests
 
         // Assert
         metricKpis.Should().NotBeEmpty();
-        metricKpis.Should().AllSatisfy(k =>
+        metricKpis.Should().NotBeEmpty().And.AllSatisfy(k =>
         {
             k.Name.Should().Be("Cycle Time");
             k.Subject.Should().Be(KpiSubject.Team);
@@ -164,7 +164,7 @@ public class KpiGeneratorTests
             k.SnapshotFrequency.Should().Be("Monthly");
             k.WindowKind.Should().Be(KpiVocabulary.Rolling);
         });
-        Data.Kpis.Where(k => k.MetricCode is null).Should().AllSatisfy(k => k.SnapshotFrequency.Should().BeNull());
+        Data.Kpis.Where(k => k.MetricCode is null).Should().NotBeEmpty().And.AllSatisfy(k => k.SnapshotFrequency.Should().BeNull());
         Data.Measurements.Select(m => m.KpiHandle).Should().Contain(metricKpis.Select(k => k.Handle));
     }
 
@@ -176,10 +176,10 @@ public class KpiGeneratorTests
 
         // Act & Assert
         windowed.Should().NotBeEmpty();
-        windowed.Should().AllSatisfy(k =>
+        windowed.Should().NotBeEmpty().And.AllSatisfy(k =>
         {
             var history = Data.Measurements.Where(m => m.KpiHandle == k.Handle).ToList();
-            history.Should().AllSatisfy(m =>
+            history.Should().NotBeEmpty().And.AllSatisfy(m =>
             {
                 m.PeriodStart.Should().BeNull();
                 m.MeasuredAt.Should().BeNull();
@@ -190,7 +190,7 @@ public class KpiGeneratorTests
             if (k.WindowKind == KpiVocabulary.Cumulative)
             {
                 k.WindowAnchorDate.Should().NotBeNull();
-                history.Should().AllSatisfy(m => m.AsOf!.Value.Should().BeOnOrAfter(k.WindowAnchorDate!.Value));
+                history.Should().NotBeEmpty().And.AllSatisfy(m => m.AsOf!.Value.Should().BeOnOrAfter(k.WindowAnchorDate!.Value));
             }
             else
             {
@@ -216,7 +216,7 @@ public class KpiGeneratorTests
             m.AsOf.Should().BeNull();
             m.MeasuredAt.Should().NotBeNull();
         });
-        readings.GroupBy(m => m.KpiHandle).Should().AllSatisfy(g => g.Select(m => m.MeasuredAt).Should().OnlyHaveUniqueItems());
+        readings.GroupBy(m => m.KpiHandle).Should().NotBeEmpty().And.AllSatisfy(g => g.Select(m => m.MeasuredAt).Should().OnlyHaveUniqueItems());
     }
 
     [Fact]
@@ -244,7 +244,7 @@ public class KpiGeneratorTests
         // Assert — a dropped KPI's history stops before the last month the open ones reach
         closed.Should().NotBeEmpty();
         closed.Count.Should().BeLessThan(Data.Kpis.Count / 3);
-        closed.Should().AllSatisfy(k =>
+        closed.Should().NotBeEmpty().And.AllSatisfy(k =>
         {
             var history = Data.Measurements.Where(m => m.KpiHandle == k.Handle).ToList();
             history.Should().HaveCountGreaterThanOrEqualTo(3);
@@ -276,11 +276,11 @@ public class KpiGeneratorTests
         // Assert
         plans.Should().NotBeEmpty();
         plans.Count.Should().BeLessThan(Data.Kpis.Count);
-        plans.Should().AllSatisfy(plan =>
+        plans.Should().NotBeEmpty().And.AllSatisfy(plan =>
         {
             var kpi = byHandle[plan.Key];
             plan.Select(c => c.Date).Should().OnlyHaveUniqueItems();
-            plan.Should().AllSatisfy(c =>
+            plan.Should().NotBeEmpty().And.AllSatisfy(c =>
             {
                 c.Date.AddDays(1).Day.Should().Be(1);
                 (c.Date.Month % 3).Should().Be(0);
@@ -363,7 +363,7 @@ public class KpiGeneratorTests
         bySubject.Keys.Should().Contain(k => k.Item1 == KpiSubject.Portfolio);
         bySubject.Keys.Should().Contain(k => k.Item1 == KpiSubject.StrategicInitiative);
         bySubject.Keys.Should().BeSubsetOf(expected);
-        bySubject.Values.Should().AllSatisfy(kpis =>
+        bySubject.Values.Should().NotBeEmpty().And.AllSatisfy(kpis =>
         {
             kpis.Should().HaveCount(KpiGenerator.KpisPerPpmRecord);
             kpis.Select(k => k.Name).Should().OnlyHaveUniqueItems();
@@ -386,7 +386,7 @@ public class KpiGeneratorTests
 
         // Assert
         measured.Should().NotBeEmpty();
-        measured.Should().AllSatisfy(x =>
+        measured.Should().NotBeEmpty().And.AllSatisfy(x =>
         {
             x.Measurement.LastDay.Should().BeAfter(x.Project.ActivatedOn!.Value);
             if (x.Project.Status == "Completed" && (x.Project.ClosedOn ?? x.Project.End) is { } closed)
@@ -409,7 +409,7 @@ public class KpiGeneratorTests
 
         // Assert
         measured.Should().NotBeEmpty();
-        measured.Should().AllSatisfy(x =>
+        measured.Should().NotBeEmpty().And.AllSatisfy(x =>
         {
             x.Measurement.LastDay.Should().BeAfter(x.Initiative.Start);
             if (x.Initiative.Status == "Completed")

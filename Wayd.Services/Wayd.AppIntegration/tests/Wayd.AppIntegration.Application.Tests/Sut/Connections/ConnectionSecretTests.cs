@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+﻿using AwesomeAssertions;
 using Wayd.AppIntegration.Application.Connections;
 
 namespace Wayd.AppIntegration.Application.Tests.Sut.Connections;

@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Tests.Shared.Data;
 using Moq;
 using Wayd.Common.Application.Interfaces;

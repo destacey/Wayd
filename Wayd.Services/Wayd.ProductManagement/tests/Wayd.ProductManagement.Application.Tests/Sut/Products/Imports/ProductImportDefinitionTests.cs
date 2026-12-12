@@ -1,5 +1,5 @@
 using CSharpFunctionalExtensions;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using Moq;
 using NodaTime;
@@ -250,7 +250,7 @@ public sealed class ProductImportDefinitionTests
         var result = await Run(Row("1", "Wayd"), Row("2", "Wayd API"));
 
         // Assert
-        result.Value.Rows.Should().AllSatisfy(r => r.Failed.Should().BeFalse());
+        result.Value.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Failed.Should().BeFalse());
         _dbContext.Products.Should().HaveCount(2);
     }
 
@@ -281,7 +281,7 @@ public sealed class ProductImportDefinitionTests
             Row("1", "Wayd"));
 
         // Assert
-        result.Value.Rows.Should().AllSatisfy(r => r.Failed.Should().BeFalse());
+        result.Value.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Failed.Should().BeFalse());
 
         var parent = _dbContext.Products.Single(p => p.Name == "Wayd");
         _dbContext.Products.Single(p => p.Name == "Wayd API").ParentId.Should().Be(parent.Id);
@@ -301,7 +301,7 @@ public sealed class ProductImportDefinitionTests
             Row("1", "Wayd"));
 
         // Assert
-        result.Value.Rows.Should().AllSatisfy(r => r.Failed.Should().BeFalse());
+        result.Value.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Failed.Should().BeFalse());
 
         var root = _dbContext.Products.Single(p => p.Name == "Wayd");
         var middle = _dbContext.Products.Single(p => p.Name == "Wayd API");
@@ -323,7 +323,7 @@ public sealed class ProductImportDefinitionTests
             Row("4", "API", parentImportId: "2"));
 
         // Assert
-        result.Value.Rows.Should().AllSatisfy(r => r.Failed.Should().BeFalse());
+        result.Value.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Failed.Should().BeFalse());
 
         var apis = _dbContext.Products.Where(p => p.Name == "API").ToList();
         apis.Should().HaveCount(2);
@@ -418,7 +418,7 @@ public sealed class ProductImportDefinitionTests
             Row("2", "Two", parentImportId: "1"));
 
         // Assert
-        result.Value.Rows.Should().AllSatisfy(r =>
+        result.Value.Rows.Should().NotBeEmpty().And.AllSatisfy(r =>
         {
             r.Failed.Should().BeTrue();
             r.Error.Should().Contain("circular");
@@ -484,7 +484,7 @@ public sealed class ProductImportDefinitionTests
             Row("2", "Wayd API", productTypeName: "APPLICATION", parentImportId: " 1 "));
 
         // Assert
-        result.Value.Rows.Should().AllSatisfy(r => r.Failed.Should().BeFalse());
+        result.Value.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Failed.Should().BeFalse());
 
         var parent = _dbContext.Products.Single(p => p.Name == "Wayd");
         _dbContext.Products.Single(p => p.Name == "Wayd API").ParentId.Should().Be(parent.Id);
@@ -521,7 +521,7 @@ public sealed class ProductImportDefinitionTests
             Row("2", "Beta", tags: [("Tier", "gold")]));
 
         // Assert
-        result.Value.Rows.Should().AllSatisfy(r => r.Failed.Should().BeFalse());
+        result.Value.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Failed.Should().BeFalse());
         _dbContext.Products.Single(p => p.Name == "Alpha").Tags.Single().TagId.Should().Be(supportGold.Id);
         _dbContext.Products.Single(p => p.Name == "Beta").Tags.Single().TagId.Should().Be(tierGold.Id);
     }
@@ -627,7 +627,7 @@ public sealed class ProductImportDefinitionTests
             Row("app", "Wayd Mobile", parentImportId: "line", teams: ["MOB"]));
 
         // Assert
-        result.Value.Rows.Should().OnlyContain(r => !r.Failed);
+        result.Value.Rows.Should().NotBeEmpty().And.OnlyContain(r => !r.Failed);
         _dbContext.Products.Single(p => p.Name == "Wayd").TeamLinks.Should().ContainSingle().Which.TeamId.Should().Be(payments.Id);
         _dbContext.Products.Single(p => p.Name == "Wayd Mobile").TeamLinks.Should().ContainSingle().Which.TeamId.Should().Be(mobile.Id);
     }

@@ -1,5 +1,5 @@
 using System.Text.Json.Nodes;
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Web.Api.Mcp;
 
 namespace Wayd.Web.Api.Tests.Sut.Mcp;
@@ -19,7 +19,7 @@ public sealed class ImportFormatsTests
         // Assert
         formats.All.Should().NotBeEmpty();
         formats.All.Keys.Should().BeInAscendingOrder(StringComparer.Ordinal);
-        formats.All.Values.Should().OnlyContain(f => f.Files.Count > 0 && f.Files.All(file => file.Columns.Count > 0));
+        formats.All.Values.Should().NotBeEmpty().And.OnlyContain(f => f.Files.Count > 0 && f.Files.All(file => file.Columns.Count > 0));
     }
 
     [Fact]

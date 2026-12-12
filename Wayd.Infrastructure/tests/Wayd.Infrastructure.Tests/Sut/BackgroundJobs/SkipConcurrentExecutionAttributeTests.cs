@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using FluentAssertions;
+using AwesomeAssertions;
 using Hangfire;
 using Hangfire.InMemory;
 using Hangfire.States;

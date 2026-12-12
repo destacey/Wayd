@@ -114,7 +114,7 @@ public sealed class IntakeRequestFollowingIntegrationTests(SqlServerDbContextFix
             var unshared = await new RemoveIntakeRequestParticipantCommandHandler(act, Principal(agent.Id), User(), Clock())
                 .Handle(new RemoveIntakeRequestParticipantCommand(sharedId, follower.Id), ct);
 
-            new[] { moved, removed, unshared }.Should().AllSatisfy(r => r.IsSuccess.Should().BeTrue(r.IsFailure ? r.Error : null));
+            new[] { moved, removed, unshared }.Should().NotBeEmpty().And.AllSatisfy(r => r.IsSuccess.Should().BeTrue(r.IsFailure ? r.Error : null));
         }
 
         // Assert
@@ -209,7 +209,7 @@ public sealed class IntakeRequestFollowingIntegrationTests(SqlServerDbContextFix
         change.EventType.Should().Be(nameof(IntakeRequestAssigneeChangedEvent));
         change.Employee.Should().BeNull();
         asFollower.ChangesSinceFollowed.Should().NotContain(c => c.EventType == nameof(IntakeRequestDetailsUpdatedEvent));
-        asFollower.ChangesSinceFollowed.Should().AllSatisfy(c => c.Payload.Should().NotContain("budget"));
+        asFollower.ChangesSinceFollowed.Should().NotBeEmpty().And.AllSatisfy(c => c.Payload.Should().NotContain("budget"));
 
         // The desk's agent holds the substance, so nothing is withheld from them.
         asAgent.Record.LastChangedOn.Should().Be(editedOn);

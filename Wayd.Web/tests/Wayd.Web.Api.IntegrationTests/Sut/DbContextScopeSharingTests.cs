@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Wayd.Common.Application.Persistence;
 using Wayd.DemandManagement.Application;

@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+﻿using AwesomeAssertions;
 using Moq;
 using NodaTime;
 using NodaTime.Extensions;
@@ -217,7 +217,7 @@ public sealed class ProjectPortfolioImportDefinitionTests : IDisposable
             Row("Platform", ProjectPortfolioStatus.OnHold, _start));
 
         // Assert
-        result.Value.Rows.Should().AllSatisfy(r => r.Failed.Should().BeFalse());
+        result.Value.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Failed.Should().BeFalse());
         _dbContext.Portfolios.Should().HaveCount(3);
     }
 

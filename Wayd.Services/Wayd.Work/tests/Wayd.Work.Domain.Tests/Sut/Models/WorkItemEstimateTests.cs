@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Domain.Enums.Organization;
 using Wayd.Work.Domain.Models;
 using Wayd.Work.Domain.Tests.Data;

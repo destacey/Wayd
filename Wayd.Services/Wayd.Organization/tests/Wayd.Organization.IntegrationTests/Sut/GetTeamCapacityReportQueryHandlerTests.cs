@@ -104,7 +104,7 @@ public sealed class GetTeamCapacityReportQueryHandlerTests(SqlServerDbContextFix
         report.Lines.Sum(l => l.Total.AvailablePersonDays).Should().Be(report.Total.AvailablePersonDays);
         report.Roles.Sum(r => r.Total.AvailablePersonDays).Should().Be(report.Total.AvailablePersonDays);
         report.Buckets.Should().HaveCount(2);
-        report.Lines.Should().OnlyContain(l => l.Buckets.Sum(b => b.AllocatedPersonDays) == l.Total.AllocatedPersonDays);
+        report.Lines.Should().NotBeEmpty().And.OnlyContain(l => l.Buckets.Sum(b => b.AllocatedPersonDays) == l.Total.AllocatedPersonDays);
 
         // Ada's Cards time on the six weekdays Cards was out counts outside; Hopper's time outside and on
         // Lending's first week count outside, and the rest of Hopper's time is unallocated

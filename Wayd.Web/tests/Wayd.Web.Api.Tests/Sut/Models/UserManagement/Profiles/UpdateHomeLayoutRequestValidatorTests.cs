@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using FluentValidation.TestHelper;
 using Wayd.Common.Application.Identity.Users;
 using Wayd.Web.Api.Models.UserManagement.Profiles;

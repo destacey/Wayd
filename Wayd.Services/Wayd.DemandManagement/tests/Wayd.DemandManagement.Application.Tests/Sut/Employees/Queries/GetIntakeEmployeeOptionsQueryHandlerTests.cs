@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.DemandManagement.Application.Employees.Queries;
 using Wayd.DemandManagement.Application.Tests.Infrastructure;
 

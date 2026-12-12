@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Moq;
 using NodaTime;
@@ -92,7 +92,7 @@ public sealed class TeamImportDefinitionTests : IDisposable
         var result = await Run(CreatePass, rows);
 
         // Assert
-        result.Value.Rows.Should().AllSatisfy(r => r.Failed.Should().BeFalse());
+        result.Value.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Failed.Should().BeFalse());
 
         var teams = await _dbContext.Teams.ToListAsync(TestContext.Current.CancellationToken);
         var teamsOfTeams = await _dbContext.TeamOfTeams.ToListAsync(TestContext.Current.CancellationToken);

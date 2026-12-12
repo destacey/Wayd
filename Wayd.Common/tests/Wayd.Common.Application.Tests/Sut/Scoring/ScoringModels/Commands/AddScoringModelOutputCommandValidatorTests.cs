@@ -1,4 +1,4 @@
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Application.Scoring.ScoringModels.Commands;
 using Wayd.Common.Domain.Scoring;
 

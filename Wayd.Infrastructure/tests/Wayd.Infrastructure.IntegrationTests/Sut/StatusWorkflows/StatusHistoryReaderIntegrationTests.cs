@@ -171,7 +171,7 @@ public sealed class StatusHistoryReaderIntegrationTests(SqlServerDbContextFixtur
 
         // Assert
         result.Value.Should().ContainSingle();
-        result.Value.Should().OnlyContain(t => t.Sequence == 0);
+        result.Value.Should().NotBeEmpty().And.OnlyContain(t => t.Sequence == 0);
         other.Id.Should().NotBe(product.Id);
     }
 

@@ -77,7 +77,7 @@ public sealed class DeletePlanningIntervalObjectiveCommandHandlerTests(SqlServer
         entries.Select(e => e.EventType).Should().Equal(
             nameof(PlanningIntervalObjectiveCreatedEvent),
             nameof(PlanningIntervalObjectiveDeletedEvent));
-        entries.Should().OnlyContain(e => e.AggregateType == "PlanningIntervalObjective");
-        entries.Should().OnlyContain(e => JsonDocument.Parse(e.Payload).RootElement.GetProperty("key").GetInt32() == objectiveKey);
+        entries.Should().NotBeEmpty().And.OnlyContain(e => e.AggregateType == "PlanningIntervalObjective");
+        entries.Should().NotBeEmpty().And.OnlyContain(e => JsonDocument.Parse(e.Payload).RootElement.GetProperty("key").GetInt32() == objectiveKey);
     }
 }

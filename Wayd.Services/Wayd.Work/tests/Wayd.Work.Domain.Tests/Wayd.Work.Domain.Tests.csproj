@@ -7,7 +7,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="FluentAssertions" />
+        <PackageReference Include="AwesomeAssertions" />
         <PackageReference Include="NodaTime.Testing" />
         <PackageReference Include="xunit.v3" />
     </ItemGroup>

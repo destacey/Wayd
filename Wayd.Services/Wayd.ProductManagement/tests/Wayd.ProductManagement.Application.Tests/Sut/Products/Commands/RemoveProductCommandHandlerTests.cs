@@ -1,5 +1,5 @@
 ﻿using Wayd.Common.Domain.Events;
-using FluentAssertions;
+using AwesomeAssertions;
 using Wayd.Common.Domain.Enums.ProductManagement;
 using Wayd.Common.Domain.StatusWorkflows.Enums;
 using Wayd.ProductManagement.Domain.Models;

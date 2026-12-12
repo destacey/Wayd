@@ -201,59 +201,117 @@ public class WorkItemServiceTests
     }
 
     [Fact]
-    public async Task GetIdsOfWorkItemsOutsideProjects_ReturnsTheItemsInAnUnsyncedProject()
+    public async Task CheckWorkItemProjects_ReturnsTheItemsInAnUnsyncedProject()
     {
         // Arrange - project names compare case-insensitively; id 3 no longer exists
-        _handler.EnqueueResponse(HttpStatusCode.OK, ProjectsJson((1, "atlas"), (2, "Elsewhere")));
+        _handler.EnqueueResponse(HttpStatusCode.OK, ProjectsJson((1, "atlas"), (2, "Elsewhere"), (3, null)));
 
         // Act
-        var result = await _sut.GetIdsOfWorkItemsOutsideProjects([1, 2, 3], ["Atlas"], TestContext.Current.CancellationToken);
+        var result = await _sut.CheckWorkItemProjects([1, 2, 3], ["Atlas"], TestContext.Current.CancellationToken);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        result.Value.Should().Equal(2);
+        result.Value.OutsideProjects.Should().Equal(2);
+        result.Value.NotReturned.Should().Equal(3);
         var request = _handler.Requests.Should().ContainSingle().Subject;
         request.Uri!.AbsolutePath.Should().Be("/acme/_apis/wit/workitemsbatch");
         request.Body.Should().Contain("System.TeamProject").And.Contain("\"omit\"");
     }
 
     [Fact]
-    public async Task GetIdsOfWorkItemsOutsideProjects_SkipsTheNullEntriesOfOmittedItems()
+    public async Task CheckWorkItemProjects_ReportsTheNullEntriesOfOmittedItemsAsNotReturned()
     {
         // Arrange - under errorPolicy=omit an item Azure DevOps cannot return arrives as null
         _handler.EnqueueResponse(HttpStatusCode.OK, """{"count":2,"value":[null,{"id":2,"fields":{"System.TeamProject":"Elsewhere"}}]}""");
 
         // Act
-        var result = await _sut.GetIdsOfWorkItemsOutsideProjects([1, 2], ["Atlas"], TestContext.Current.CancellationToken);
+        var result = await _sut.CheckWorkItemProjects([1, 2], ["Atlas"], TestContext.Current.CancellationToken);
 
         // Assert
         result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
-        result.Value.Should().Equal(2);
+        result.Value.OutsideProjects.Should().Equal(2);
+        result.Value.NotReturned.Should().Equal(1);
     }
 
     [Fact]
-    public async Task GetIdsOfWorkItemsOutsideProjects_Reads200ItemsPerCall()
+    public async Task CheckWorkItemProjects_WhenEveryItemIsReturned_ReportsNoneAsNotReturned()
     {
         // Arrange
-        _handler.EnqueueResponse(HttpStatusCode.OK, ProjectsJson());
+        _handler.EnqueueResponse(HttpStatusCode.OK, ProjectsJson((1, "Atlas"), (2, "Elsewhere")));
+
+        // Act
+        var result = await _sut.CheckWorkItemProjects([1, 2], ["Atlas"], TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.NotReturned.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CheckWorkItemProjects_ReportsEachNotReturnedIdOnce_InAscendingOrder()
+    {
+        // Arrange - ids 3 and 1 are asked for out of order, and 3 twice; each distinct id is sent once
+        _handler.EnqueueResponse(HttpStatusCode.OK, ProjectsJson((3, null), (1, null), (2, "Atlas")));
+
+        // Act
+        var result = await _sut.CheckWorkItemProjects([3, 1, 3, 2], ["Atlas"], TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.NotReturned.Should().Equal(1, 3);
+    }
+
+    [Fact]
+    public async Task CheckWorkItemProjects_WhenFewerEntriesReturnThanIdsAsked_Fails()
+    {
+        // Arrange - a body without an entry per id says nothing about the ids it leaves out
+        _handler.EnqueueResponse(HttpStatusCode.OK, """{"count":0,"value":[]}""");
+
+        // Act
+        var result = await _sut.CheckWorkItemProjects([1, 2], ["Atlas"], TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task CheckWorkItemProjects_WhenAnItemIsReturnedWithoutItsProject_Fails()
+    {
+        // Arrange
+        _handler.EnqueueResponse(HttpStatusCode.OK, """{"count":1,"value":[{"id":1,"fields":{}}]}""");
+
+        // Act
+        var result = await _sut.CheckWorkItemProjects([1], ["Atlas"], TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task CheckWorkItemProjects_Reads200ItemsPerCall()
+    {
+        // Arrange
+        _handler.EnqueueResponse(HttpStatusCode.OK, ProjectsJson([.. Enumerable.Range(1, 200).Select(id => (id, (string?)null))]));
         _handler.EnqueueResponse(HttpStatusCode.OK, ProjectsJson((201, "Elsewhere")));
 
         // Act
-        var result = await _sut.GetIdsOfWorkItemsOutsideProjects([.. Enumerable.Range(1, 201)], ["Atlas"], TestContext.Current.CancellationToken);
+        var result = await _sut.CheckWorkItemProjects([.. Enumerable.Range(1, 201)], ["Atlas"], TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().Equal(201);
+        result.Value.OutsideProjects.Should().Equal(201);
+        result.Value.NotReturned.Should().Equal(Enumerable.Range(1, 200));
         _handler.Requests.Should().HaveCount(2);
     }
 
     [Fact]
-    public async Task GetIdsOfWorkItemsOutsideProjects_WithNoIds_CallsNothing()
+    public async Task CheckWorkItemProjects_WithNoIds_CallsNothing()
     {
         // Act
-        var result = await _sut.GetIdsOfWorkItemsOutsideProjects([], ["Atlas"], TestContext.Current.CancellationToken);
+        var result = await _sut.CheckWorkItemProjects([], ["Atlas"], TestContext.Current.CancellationToken);
 
         // Assert
-        result.Value.Should().BeEmpty();
+        result.Value.OutsideProjects.Should().BeEmpty();
+        result.Value.NotReturned.Should().BeEmpty();
         _handler.Requests.Should().BeEmpty();
     }
 
@@ -317,9 +375,12 @@ public class WorkItemServiceTests
     private static string RevisionPageJson(bool isLastBatch) =>
         $$$"""{"values":[{"id":101,"rev":1,"fields":{"System.Id":101,"System.Rev":1,"System.ChangedDate":"2026-01-02T10:00:00Z","System.WorkItemType":"Bug","System.State":"New"}}],"isLastBatch":{{{(isLastBatch ? "true" : "false")}}},"continuationToken":"watermark-2"}""";
 
-    private static string ProjectsJson(params (int Id, string Project)[] items)
+    /// <summary>A work items batch response; an item with a null project is one Azure DevOps cannot return, a null entry.</summary>
+    private static string ProjectsJson(params (int Id, string? Project)[] items)
     {
-        var values = string.Join(",", items.Select(i => $$$"""{"id":{{{i.Id}}},"fields":{"System.Id":{{{i.Id}}},"System.TeamProject":"{{{i.Project}}}"}}"""));
+        var values = string.Join(",", items.Select(i => i.Project is null
+            ? "null"
+            : $$$"""{"id":{{{i.Id}}},"fields":{"System.Id":{{{i.Id}}},"System.TeamProject":"{{{i.Project}}}"}}"""));
         return $$"""{"count":{{items.Length}},"value":[{{values}}]}""";
     }
 

@@ -538,9 +538,9 @@ public sealed class WorkSyncRunner(
     }
 
     /// <summary>
-    /// Removes the connection's items that moved out of every synced workspace. A differential checks
-    /// what changed since the last run that completed the check; a full sync, or a connection with
-    /// no such run, checks every item.
+    /// Removes the connection's items that moved out of every synced workspace, or that the external
+    /// system no longer returns. A differential checks what changed since the last run that completed
+    /// the check; a full sync, or a connection with no such run, checks every item.
     /// </summary>
     /// <remarks>
     /// The window starts at the last completed check, not at the newest item a workspace holds: a quiet
@@ -583,7 +583,7 @@ public sealed class WorkSyncRunner(
 
         run.RecordMovedOutWorkItemsRemoved(result.Value);
         if (result.Value > 0)
-            _logger.LogInformation("Removed {WorkItemCount} work items that moved out of the synced workspaces for connection {ConnectionId}.", result.Value, connectionId);
+            _logger.LogInformation("Removed {WorkItemCount} work items that moved out of the synced workspaces, or that the external system no longer returns, for connection {ConnectionId}.", result.Value, connectionId);
     }
 
     /// <summary>What one workspace's history sync applied, and why it stopped early if it did.</summary>

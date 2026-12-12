@@ -54,8 +54,8 @@ internal sealed class WorkItemClient : BaseClient
     }
 
     /// <summary>
-    /// Each work item's current project, read across the organization. An id that no longer exists
-    /// is left out.
+    /// Each work item's current project, read across the organization. An id Azure DevOps returns
+    /// nothing for is left out: the item was destroyed, is in a recycle bin, or the token cannot read it.
     /// </summary>
     internal async Task<Dictionary<int, string>> GetWorkItemProjects(int[] workItemIds, CancellationToken cancellationToken)
     {
@@ -75,11 +75,20 @@ internal sealed class WorkItemClient : BaseClient
             if (response.Data is null)
                 throw new AzureDevOpsResponseException("Successful response, but no work item data returned when getting the projects of work items from Azure DevOps");
 
-            // Under errorPolicy=omit an id Azure DevOps cannot return arrives as a null entry.
+            // Under errorPolicy=omit Azure DevOps answers one entry per id asked for, null for an id it
+            // cannot return. Callers remove the items left out, so anything else is refused, not read
+            // as items that are gone.
+            if (response.Data.Value.Count != batch.Count)
+                throw new AzureDevOpsResponseException($"Error getting the projects of work items from Azure DevOps: {batch.Count} work items were asked for and {response.Data.Value.Count} entries returned");
+
             foreach (var workItem in response.Data.Value)
             {
-                if (workItem is not null && !string.IsNullOrEmpty(workItem.Fields?.TeamProject))
-                    projects[workItem.Id] = workItem.Fields.TeamProject;
+                if (workItem is null)
+                    continue;
+                if (string.IsNullOrEmpty(workItem.Fields?.TeamProject))
+                    throw new AzureDevOpsResponseException($"Error getting the projects of work items from Azure DevOps: work item {workItem.Id} was returned without its project");
+
+                projects[workItem.Id] = workItem.Fields.TeamProject;
             }
         }
 

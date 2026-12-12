@@ -43,8 +43,9 @@ public sealed class SyncRun : BaseEntity
 
     /// <summary>
     /// How many work items the run removed because they had moved to a part of the external system
-    /// the connection does not sync; null when the run did not complete that check. The next run
-    /// checks from the start of the last run that did.
+    /// the connection does not sync, or the external system no longer returned them, as for a
+    /// destroyed item; null when the run did not complete that check. The next run checks from the
+    /// start of the last run that did.
     /// </summary>
     public int? MovedOutWorkItemsRemoved { get; private set; }
 

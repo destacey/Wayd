@@ -23,10 +23,10 @@ public interface IAzureDevOpsService
     Task<Result<int[]>> GetIdsOfWorkItemsChangedOutsideProjects(AzureDevOpsConnectionContext connection, string[] projectNames, DateTime changedSince, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Those of <paramref name="workItemIds"/> now in none of <paramref name="projectNames"/>, read
-    /// item by item. An item that no longer exists is left out.
+    /// Looks up each of <paramref name="workItemIds"/> across the organization: which are now in none
+    /// of <paramref name="projectNames"/>, and which Azure DevOps returned nothing for.
     /// </summary>
-    Task<Result<int[]>> GetIdsOfWorkItemsOutsideProjects(AzureDevOpsConnectionContext connection, int[] workItemIds, string[] projectNames, CancellationToken cancellationToken);
+    Task<Result<AzureDevOpsWorkItemProjectCheck>> CheckWorkItemProjects(AzureDevOpsConnectionContext connection, int[] workItemIds, string[] projectNames, CancellationToken cancellationToken);
 
     /// <summary>
     /// The ids of the project's work items in its recycle bin and, when <paramref name="typeChangedSince"/>

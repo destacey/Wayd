@@ -8,8 +8,15 @@ import {
 const testMenuItems: Item[] = [
   menuItem('Home', 'home', '/'),
   menuItem('Organizations', 'org', undefined, undefined, [
-    menuItem('Teams', 'org.teams', '/organizations/teams'),
     menuItem('Employees', 'org.employees', '/organizations/employees'),
+    {
+      ...menuItem('Teams', 'org.teams', '/organizations/teams'),
+      alsoMatches: ['/organizations/team-of-teams'],
+    },
+  ]),
+  menuItem('Planning', 'plan', undefined, undefined, [
+    menuItem('Planning Intervals', 'plan.planning-intervals', '/planning/planning-intervals'),
+    menuItem('Roadmaps', 'plan.roadmaps', '/planning/roadmaps'),
   ]),
   menuItem('PPM', 'ppm', undefined, undefined, [
     menuItem('Projects Dashboard', 'ppm.dashboards.projects', '/ppm/dashboards/projects'),
@@ -34,6 +41,14 @@ describe('buildRouteKeyMap', () => {
 
     expect(map.get('/ppm/dashboards/projects')).toBe('ppm.dashboards.projects')
     expect(map.get('/organizations/employees')).toBe('org.employees')
+  })
+
+  it('should map the routes an item also matches to its key', () => {
+    // Act
+    const map = buildRouteKeyMap(testMenuItems)
+
+    // Assert
+    expect(map.get('/organizations/team-of-teams')).toBe('org.teams')
   })
 
   it('should skip items without routes', () => {
@@ -85,12 +100,30 @@ describe('findMenuKeysByPathname', () => {
     expect(result.openKeys).toEqual(['ppm'])
   })
 
-  it('should match by shared segments when no exact prefix match exists', () => {
-    // /organizations/team-of-teams/5 shares the /organizations segment
-    // with org.teams, so it selects Teams and opens the org submenu
+  it('should select an item for a route it also matches, over an item listed before it', () => {
+    // Act — Employees is listed first and shares the /organizations segment
     const result = findMenuKeysByPathname('/organizations/team-of-teams/5', routeKeyMap)
 
+    // Assert
     expect(result.selectedKeys).toEqual(['org.teams'])
+    expect(result.openKeys).toEqual(['org'])
+  })
+
+  it('should break a shared-segment tie by the item listed first', () => {
+    // Act — risks share only /planning, and more letters with roadmaps than planning intervals
+    const result = findMenuKeysByPathname('/planning/risks/5', routeKeyMap)
+
+    // Assert
+    expect(result.selectedKeys).toEqual(['plan.planning-intervals'])
+    expect(result.openKeys).toEqual(['plan'])
+  })
+
+  it('should select Employees for an employee detail page', () => {
+    // Act
+    const result = findMenuKeysByPathname('/organizations/employees/42', routeKeyMap)
+
+    // Assert
+    expect(result.selectedKeys).toEqual(['org.employees'])
     expect(result.openKeys).toEqual(['org'])
   })
 

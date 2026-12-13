@@ -247,14 +247,21 @@ public static class ApplicationPermissions
         new("Administer KPIs", ApplicationAction.Administer, ApplicationResource.Kpis, KpisCategory),
     ];
 
+    // Employees are part of the platform, not of Organization: every module refers to them.
+    private const string EmployeesCategory = "Employees";
+    private static readonly ApplicationPermission[] _employees =
+    [
+        new("View Employees", ApplicationAction.View, ApplicationResource.Employees, EmployeesCategory),
+        new("Create Employees", ApplicationAction.Create, ApplicationResource.Employees, EmployeesCategory),
+        new("Update Employees", ApplicationAction.Update, ApplicationResource.Employees, EmployeesCategory),
+        new("Delete Employees", ApplicationAction.Delete, ApplicationResource.Employees, EmployeesCategory),
+        new("Import Employees", ApplicationAction.Import, ApplicationResource.Employees, EmployeesCategory),
+    ];
+
     private const string OrganizationCategory = "Organization";
     private static readonly ApplicationPermission[] _organization =
     [
-        new("View Employees", ApplicationAction.View, ApplicationResource.Employees, OrganizationCategory),
-        new("Create Employees", ApplicationAction.Create, ApplicationResource.Employees, OrganizationCategory),
-        new("Update Employees", ApplicationAction.Update, ApplicationResource.Employees, OrganizationCategory),
-        new("Delete Employees", ApplicationAction.Delete, ApplicationResource.Employees, OrganizationCategory),
-        new("Import Employees", ApplicationAction.Import, ApplicationResource.Employees, OrganizationCategory),
+        // Time away is availability, which feeds team capacity, so it stays here rather than with Employees.
         // An employee records their own time away, and so does anyone they report up to, with no permission.
         // This one is for everyone else: people with no manager here, and time away recorded on someone's behalf.
         new("Administer Employee Time Away", ApplicationAction.Administer, ApplicationResource.EmployeeTimeAway, OrganizationCategory),
@@ -490,6 +497,7 @@ public static class ApplicationPermissions
         .Union(_messaging)
         .Union(_imports)
         .Union(_identity)
+        .Union(_employees)
         .Union(_appIntegration)
         .Union(_demandManagement)
         .Union(_kpis)

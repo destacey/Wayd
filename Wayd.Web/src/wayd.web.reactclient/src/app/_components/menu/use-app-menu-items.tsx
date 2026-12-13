@@ -51,9 +51,15 @@ interface MenuOptions {
 
 const buildMenuItems = (options: MenuOptions): (Item | MenuItem)[] => [
   menuItem('Home', 'home', '/', menuIcons.home),
+  // Employees lead Organizations, apart from the team pages: they belong to the platform, which
+  // every area refers to, rather than to teams.
   menuItem('Organizations', 'org', undefined, menuIcons.org, [
-    menuItem('Teams', 'org.teams', '/organizations/teams'),
     menuItem('Employees', 'org.employees', '/organizations/employees'),
+    { key: 'org-settings-divider-0', type: 'divider' },
+    {
+      ...menuItem('Teams', 'org.teams', '/organizations/teams'),
+      alsoMatches: ['/organizations/team-of-teams'],
+    },
     { key: 'org-settings-divider-1', type: 'divider' },
     menuItem(
       'Functional Org Chart',

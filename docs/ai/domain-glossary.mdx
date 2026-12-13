@@ -9,6 +9,15 @@ audience: [agent]
 
 This glossary defines the key terms and concepts used throughout Wayd. It is designed to help AI agents and developers understand the domain language.
 
+## Employees
+
+Part of the platform: present whichever modules are on.
+
+| Term | Definition |
+|------|-----------|
+| **Employee** | A person every module refers to — as a project role holder, work item assignee, request requester, incident commander, roadmap owner or team member. Part of the platform, not of Organization: teams, memberships, allocations and capacity are what Organization adds. **Managed** by a people connector (Microsoft Entra ID via Graph, or Workday) or **Owned** by Wayd with an access end date. Listed first under Organizations in the menu; its API routes stay under `/api/organization/employees`. |
+| **Work Email** | One of the email addresses an employee is known by. Exactly one is the primary (mirroring `Employee.Email`); the rest are other work addresses the same person uses or used to use — typically ones left behind by a tenant or domain migration. Only work addresses are recorded; home and personal addresses are filtered out at the connector. Owned by the active people connector and fully replaced on each sync. Used to match people against systems that still reference an older address, such as Azure DevOps work items. |
+
 ## Organization
 
 | Term | Definition |
@@ -28,8 +37,6 @@ This glossary defines the key terms and concepts used throughout Wayd. It is des
 | **Person-day** | The unit of capacity: one person allocated in full, and there, for one system working day. Hours are a display of it. |
 | **Capacity Plan** | A team's capacity over a fixed range such as a sprint, shown as its people against the range's weeks, each expandable to days. Not stored: it is a view of the people's allocations, and editing a week or day changes their allocation for those days only. Behind the Team Capacity Management feature flag. |
 | **Holiday Calendar** | A shared, named set of dated holidays, such as a country's. A team's operating model points at one, or the system default applies, for the days the whole team is off. An employee follows one too: the one assigned to them for where they work, otherwise the system default, the same on every team. Not a person's individual days off, which are Time Away. |
-| **Employee** | An individual in the organization. Can be a member of multiple teams. May be synced from a people connector (Microsoft Entra ID via Graph, or Workday). |
-| **Work Email** | One of the email addresses an employee is known by. Exactly one is the primary (mirroring `Employee.Email`); the rest are other work addresses the same person uses or used to use — typically ones left behind by a tenant or domain migration. Only work addresses are recorded; home and personal addresses are filtered out at the connector. Owned by the active people connector and fully replaced on each sync. Used to match people against systems that still reference an older address, such as Azure DevOps work items. |
 | **Functional Organization Chart** | A visualization of the complete team hierarchy as of a specific date. |
 | **KPI** | A key performance indicator on a record — a team or team of teams, project, program, portfolio or strategic initiative — with a direction, a baseline (a value and the dates it was taken over), a target stated as a value or a percentage change from the baseline, an optional at-risk threshold, and measurements over time. Active or Closed; a closed KPI keeps its measurements. Measured by hand or computed by Wayd from a metric on a weekly or monthly schedule. Optionally a checkpoint plan of dated planned values, read in place of the target for the periods they cover. Who changes it is the record's rule: on a team, members of the team or of any team of teams above it; on a project, program or portfolio, its delivery leaders; on a strategic initiative, anyone who may edit it; a KPI administrator on any. Behind the `kpis` feature flag. |
 | **KPI Measurement** | The raw value of a KPI for one period (a date range, optionally naming the sprint, planning interval or release it covers), with an optional sample size. Its period follows the KPI's measurement window (per period, cumulative, rolling, or point in time); per-period measurements never overlap. Change from baseline and progress to target are worked out from it and never stored. |

@@ -14,6 +14,11 @@ export interface Item {
   authClaimValue?: string
   authClaimType?: string
   restrictedSection?: boolean
+  /**
+   * Other routes that select this item, with their detail pages, for pages the menu has no entry of
+   * their own for (team of teams pages select Teams).
+   */
+  alsoMatches?: string[]
 }
 
 export const menuItem = (
@@ -102,6 +107,7 @@ export const buildRouteKeyMap = (items: Item[]): Map<string, string> => {
     if (item.route) {
       map.set(item.route, item.key)
     }
+    item.alsoMatches?.forEach((route) => map.set(route, item.key))
     if (item.children) {
       const childItems = item.children.filter(
         (child): child is Item => child != null && 'display' in child,
@@ -152,7 +158,8 @@ export const findMenuKeysByPathname = (
         exactMatch = true
       }
     } else if (!exactMatch) {
-      // Segment-based match (e.g. /organizations/team-of-teams → /organizations/teams)
+      // Segment-based match (e.g. /planning/risks → /planning/planning-intervals): on a tie the
+      // first item listed wins.
       const shared = countSharedSegments(pathname, route)
       if (shared > 0 && shared > bestScore) {
         bestScore = shared

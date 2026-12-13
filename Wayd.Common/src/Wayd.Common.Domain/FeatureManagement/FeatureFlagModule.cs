@@ -15,7 +15,7 @@ public enum FeatureFlagModule
     [Display(Name = "Planning", Description = "Planning intervals, estimation and forecasting.", Order = 2)]
     Planning = 2,
 
-    [Display(Name = "Organization", Description = "Teams, employees and capacity.", Order = 3)]
+    [Display(Name = "Organization", Description = "Teams and capacity.", Order = 3)]
     Organization = 3,
 
     [Display(Name = "Product Management", Description = "Product catalog, releases and incidents.", Order = 4)]

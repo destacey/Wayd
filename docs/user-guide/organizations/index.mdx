@@ -7,7 +7,7 @@ audience: [user, agent]
 
 # Organizations
 
-The Organization domain defines how people are grouped into teams and how those teams relate to each other through a hierarchical structure of teams and teams of teams. Teams are the central organizing concept in Wayd — they own work, participate in planning, manage risks, and track delivery metrics.
+The Organization domain defines how [employees](../employees.mdx) are grouped into teams and how those teams relate to each other through a hierarchical structure of teams and teams of teams. Teams are the central organizing concept in Wayd — they own work, participate in planning, manage risks, and track delivery metrics.
 
 ## How Teams Connect Across Wayd
 
@@ -221,7 +221,7 @@ A person's allocation and time away are shares of their own working day, and a [
 
 Changing a person's working day changes every figure that counts their time, past sprints included, since capacity is worked out when it is read and never stored. The same goes for changing the system's length: a person with their own working day is then a different share of it.
 
-The working day is set from the **Working day** line on the employee page's [Capacity](#capacity-1) tab, and needs `Permissions.Employees.Update`. Clearing it gives the person the system's again. Each change is recorded in the person's [activity log](../activity-log.mdx).
+The working day is set from the **Working day** line on the employee page's [Capacity](../employees.mdx#capacity) section, and needs `Permissions.Employees.Update`. Clearing it gives the person the system's again. Each change is recorded in the person's [activity log](../activity-log.mdx).
 
 ### Team Memberships
 
@@ -290,7 +290,7 @@ Members are managed with `Permissions.Teams.Update`:
 
 With **Team Capacity Management** turned on, team and team of teams pages have a **Capacity** section. It shows whose time the team has over a date range, from their [allocations](#allocations), and what that comes to in person-days once the [holidays each person takes and their time away](#time-away-and-holiday-calendars) are left out. One person-day is one person allocated in full, and there, for one of the team's working days, as long as the system's [working day](#working-day). A person with a shorter working day of their own is worth that share of a person-day: half for a 4-hour day against an 8-hour one.
 
-The section keeps no plan of its own: it is a view of people's allocations, and every edit made here changes the same allocations the [employee page](#employee-detail-page) shows.
+The section keeps no plan of its own: it is a view of people's allocations, and every edit made here changes the same allocations the [employee page](../employees.mdx#employee-detail-page) shows.
 
 - **Date range** — Any range of up to two years, starting on the current month, or on the current period for a Kanban team with a [cadence](#operating-model), both as of today in the team's time zone. The **This period** and **This month** shortcuts in the picker go back to either
 - **Working days**, **People**, **Allocated person-days** and **Delivery person-days** — Totals for the range. Working days are the days of the team's working week that are not holidays in its own calendar; each person's person-days follow the calendar they follow, so they may be there on more or fewer of them. Delivery person-days leave out time in roles that do not count toward delivery capacity
@@ -326,7 +326,7 @@ A sprint's [Capacity section](../work-management/sprints.mdx#sprint-capacity), a
 - A **cell** shows the percent of the person's time the team has in that role, or the range of percents when the days differ. Hover over it for the person-days it is worth and any holidays, time away or time on other teams. A day shows **Holiday** or how long the person is away, such as **Away 2 h**, beneath its figure; a week with any is marked
 - A sprint's **team days off** take their share of everyone's time: the day keeps its percent, since the allocation runs on, but a full day off is worth no person-days and reads **Team day off**, and a part day is worth the share the team works and reads how much it is off, such as **Team off half day**
 - **% | Hours** switches the cells between percents and hours of each working day. A cell's hours are of that person's [working day](#working-day): 50% reads **4 h/day** for someone with an 8-hour day and **2 h/day** for a part-timer with a 4-hour one, and time away beneath a day reads in their hours too. The totals are person-days in hours of the system's working day, so they add up across people with different working days. A team day off reads in hours of the system's working day. Edits can be entered in either, and are kept as percents of the person's day. Your choice is remembered
-- The calendar button beside a person's name records **time away** for them, with the same form as the [employee's page](#employee-detail-page). It is offered to those who may manage their time away. Time away is not an allocation, so it is never entered in the cells
+- The calendar button beside a person's name records **time away** for them, with the same form as the [employee's page](../employees.mdx#employee-detail-page). It is offered to those who may manage their time away. Time away is not an allocation, so it is never entered in the cells
 - **Edit Plan** turns the cells into inputs. A week sets the person's allocation on all seven of its days, a day on that day alone, and the days before and after them keep what they have. **Save** makes each person's changes together; anyone whose changes are refused keeps their edits, with the reason, and everyone else is saved
 - **Allocate Person** works as it does here, with the plan's dates as the range: a member's allocation has no end, so they are in the next sprint's plan too, and a non-member's ends with the sprint
 
@@ -450,7 +450,7 @@ A team of teams has no cadence. A [planning interval](../planning/planning-inter
 
 ### Cycle Time Report (Report)
 
-Listed as **Cycle Time** under **Reports** in the section rail, the **Cycle Time Report** analyzes how long it takes the team's work items to complete. It uses the same report available on employee detail pages, but scoped to work items owned by the team.
+Listed as **Cycle Time** under **Reports** in the section rail, the **Cycle Time Report** analyzes how long it takes the team's work items to complete. It uses the same report available on [employee detail pages](../employees.mdx#employee-detail-page), but scoped to work items owned by the team.
 
 See [Cycle Time Report](../work-management/cycle-time-report.mdx) for calculation rules, report controls, chart behavior, and usage guidance.
 
@@ -601,52 +601,6 @@ Deactivating a team or team of teams also ends people's [allocations](#allocatio
 2. Under **Reports** in the section rail, open **Cycle Time**
 3. Configure the date range and filters to analyze delivery performance
 
-### Viewing Employee Cycle Time
-
-1. Navigate to the employee's detail page
-2. Under **Reports** in the section rail, open **Cycle Time**
-3. Configure the date range and filters to analyze completed work assigned to that employee
-
-## Employee Detail Page
-
-Each employee's detail page has a section rail like a team's, and a details panel with the person's Email, Additional Emails, Employee Number, Employee Type, Hire Date (with their tenure), Office Location and [Ownership](#synced-and-wayd-owned-employees) (with the people system that manages a synced employee, or the **Access End Date** of one Wayd owns), and under **Relationships** their **Manager** and **Direct Reports**. Their job title and department appear beneath the name.
-
-- **Overview** — Tiles for **Teams**, **Assigned Work Items**, their average **Cycle Time** over the last 90 days and **Direct Reports**, each left out when it would read zero except Teams, then a list of their teams with their roles and a list of their direct reports
-- **Teams** — Every team the employee is a member of, with columns for Team, Type and Roles, and with **Team Capacity Management** turned on an **Allocation** column with the share of their time that team has today. Team names link to their respective detail pages
-- **Capacity** — Their [allocations and time away](#capacity-1), with **Team Capacity Management** turned on
-- **Assigned Work Items** — The open work items assigned to them: those not yet done or removed
-- **Activity** — The employee's recorded history: what changed, who changed it, and when. It records the record being created, its details, work addresses and manager changing, its [employee number being changed by import](./bulk-import.mdx#employee-numbers-import), activation and deactivation, a [people sync](#synced-and-wayd-owned-employees) taking over the record or Wayd adopting it, and changes to allocations, time away, holiday calendar and working day. Time away entries show the dates and share of the day, never the reason. See [Activity Log](../activity-log.mdx)
-
-Listed as **Cycle Time** under **Reports** in the section rail, the same [Cycle Time Report](../work-management/cycle-time-report.mdx) used on team pages, scoped to Requirement-tier work items assigned to the employee.
-
-With `Permissions.Employees.Delete`, the page actions menu offers **Delete**, which removes the employee after a confirmation.
-
-### Capacity
-
-With **Team Capacity Management** turned on, the employee detail page has a **Capacity** section showing how the person's time is [allocated](#allocations) to teams:
-
-- **Allocated today** and **Unallocated today** — The share of their time that is and is not allocated today
-- A timeline with a **Total** lane, a **Time away** lane when the person has any, and a lane for each team. A team's lane shows each allocation as a bar with its percent and role, and one with no end runs to the edge. The Total lane adds every team up, starting a new bar wherever the total changes and marking the stretches where all of the person's time is allocated; a gap is time with nothing allocated. The Time away lane shows each stretch as **Away**, with the share of the day when it is not the whole day. This is where you see whether someone has time free in a given period
-- A grid of every allocation, past and future, with its Team, Type, Role, Start, End and Percent
-
-For teams whose allocations you can change:
-
-- **Allocate** gives a team a share of the person's time over a date range. On a team and role the person already has time on, it sets the percent for just the dates you enter: days outside them keep what they had, so one week of a longer allocation at a different percent splits it
-- **Change** on a row, or clicking an allocation on the timeline, edits that allocation: its start, end and percent. The team and role are fixed; entering 0 removes it
-- **Move** takes a share from one team and role and gives it to another over a date range in one step. Use it for someone who is fully allocated, where raising one team first would exceed 100%
-
-Below the allocations, **Time away** shows the person's [time away, holiday calendar and working day](#time-away-and-holiday-calendars):
-
-- **Holiday calendar** — The calendar the person follows, or **System default** when they follow none. **Change** sets it, and needs `Permissions.Employees.Update`
-- **Working day** — The hours of the person's own [working day](#working-day), or **System default** with the system's hours when they have none. **Change** sets it, from 1 to 24 hours; leave it empty for the system default. It needs `Permissions.Employees.Update`
-- A grid of every stretch of time away, past and future, with its First day, Last day and how long each day: **Full day**, **Half day** or hours of the person's working day
-
-If you are the person, someone they report up to, or a time away administrator, the grid also shows each stretch's **Reason**, and:
-
-- **Record Time Away** adds a stretch
-- **Change** on a row edits its days, how long each day or reason
-- **Remove** on a row deletes it, so the person counts as there on those days again
-
 ## Teams List Page
 
 The **Teams** page (**Organizations > Teams**) shows all teams in a grid with columns:
@@ -657,30 +611,6 @@ Features:
 - **Include Inactive**, in the grid's control menu, to show/hide inactive teams
 - Click a team name to navigate to its detail page
 - **Create Team**, with `Permissions.Teams.Create`, creates a team or a team of teams
-
-## Employees List Page
-
-The **Employees** page (**Organizations > Employees**) shows every active employee in a grid with columns:
-- Key, Name, Email, Employee Number, Employee Type, Job Title, Department, Manager, Office Location, Active
-
-Turn on **Include Inactive** in the grid's control menu to list former employees too. Click a name, or a manager, to open that employee's detail page. The grid sorts, filters and exports to CSV like the teams list.
-
-## Synced and Wayd-owned employees
-
-Every employee is either **managed** by a people sync or **owned** by Wayd:
-
-- **Managed** — The active [people connection](../settings/index.mdx#connections) (Microsoft Entra ID or Workday) brought the employee in and keeps it up to date. It is read-only in Wayd: change it in the people system, and the next sync brings the change across. The one exception is the employee number, which the [employee numbers import](./bulk-import.mdx#employee-numbers-import) can correct before moving to a people system that matches on it. When the people system stops sending the person, a full sync deactivates them.
-- **Owned** — Created in Wayd, through the API, the MCP server or the [employee import](./bulk-import.mdx#employees-import), for someone the people system does not hold, such as an outside advisor. A people sync never changes or deactivates an owned employee. Each one has an **access end date**, the last day it keeps access: once that day has passed in the system time zone, Wayd deactivates the employee, and any user linked to it, within the hour. An owned employee can be edited, and editing one requires an access end date. Moving an access end date that has passed to today or later gives access back: the employee is reactivated at once, and its linked user within the hour.
-
-If the people system later sends someone who matches an owned employee on the key its connection matches on (**Match Employees By**: employee number or email), the sync takes that employee over: it becomes managed, keeps its history, and its access end date is cleared, since the people system now decides when access ends. A match on the other key alone is never enough; the sync skips the record and reports it on the run, so the employee can be given the matching key first.
-
-### Releasing and activating employees
-
-A managed employee can be **released** to Wayd, for someone the people system will stop sending who should keep access for a while. Open the employee and choose **Release to Wayd** from its actions (`Permissions.Employees.Update`), then pick the access end date, today or later. The employee becomes owned, so a people sync no longer changes or deactivates it, and its access ends on that date. Releasing does not change whether the employee is active. If the people system still sends the person, its next sync takes the employee back, as it would any owned employee that matches.
-
-An inactive owned employee can be given access again with **Activate**, from the same actions menu (`Permissions.Employees.Update`). Activating asks for the access end date, today or later in the system time zone: the current one is offered while it is still ahead, and most inactive owned employees need a later one, since their access ended when it passed. A managed employee has no Activate action: its people system decides whether it is active. A linked user follows within the hour, through the **Employee Access End** job.
-
-The employee's **Activity** records who released or activated it.
 
 ## Business Rules
 

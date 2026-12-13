@@ -262,7 +262,7 @@ public sealed class SyncExternalWorkProcessWorkflowsCommandHandlerTests(SqlServe
         dateTimeProvider.SetupGet(p => p.Now).Returns(Changed);
         var handler = new SyncExternalWorkItemsCommandHandler(accessor.Context, accessor.Context, new StatusResolver(accessor.Context), dateTimeProvider.Object, NullLogger<SyncExternalWorkItemsCommandHandler>.Instance);
 
-        var result = await handler.Handle(new SyncExternalWorkItemsCommand(ConnectionId, Connector.AzureDevOps, workspaceId, [workItem], [], []), ct);
+        var result = await handler.Handle(new SyncExternalWorkItemsCommand(ConnectionId, Connector.AzureDevOps, workspaceId, ExternalWorkItemBatches.OneBatch(workItem), [], []), ct);
 
         result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
     }

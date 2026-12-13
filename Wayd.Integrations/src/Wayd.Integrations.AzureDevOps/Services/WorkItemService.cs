@@ -1,4 +1,5 @@
-﻿using CSharpFunctionalExtensions;
+﻿using System.Runtime.CompilerServices;
+using CSharpFunctionalExtensions;
 using Microsoft.Extensions.Logging;
 using Wayd.Common.Application.Models;
 using Wayd.Common.Domain;
@@ -14,63 +15,57 @@ internal sealed class WorkItemService(HttpClient httpClient, string organization
     private readonly TimeProvider _timeProvider = timeProvider;
     private readonly ILogger<WorkItemService> _logger = logger;
 
+    /// <summary>The fields the item sync reads.</summary>
+    // TODO: make this configurable
+    private static readonly string[] _workItemFields =
+    [
+        "System.CreatedDate",
+        "System.CreatedBy",
+        "System.ChangedDate",
+        "System.ChangedBy",
+        "System.State",
+        "System.Title",
+        "System.WorkItemType",
+
+        "System.Parent",
+        "System.AreaId",
+        "System.AssignedTo",
+        "System.IterationId",
+        "Microsoft.VSTS.Common.Priority",
+        "Microsoft.VSTS.Common.StackRank",
+        // Each process uses its own estimate field (Agile StoryPoints, Scrum Effort, CMMI Size),
+        // and an item can hold several. A field the type doesn't carry is simply absent.
+        "Microsoft.VSTS.Scheduling.StoryPoints",
+        "Microsoft.VSTS.Scheduling.Effort",
+        "Microsoft.VSTS.Scheduling.Size",
+        "Microsoft.VSTS.Common.ActivatedDate",
+        "Microsoft.VSTS.Common.ClosedDate",
+        "System.Tags",
+        // Rich text, read in the same call so each value arrives with the format that says
+        // whether it is HTML or Markdown.
+        WorkItemRichTextFields.Description,
+        WorkItemRichTextFields.AcceptanceCriteria,
+        WorkItemRichTextFields.ReproSteps,
+    ];
+
     /// <summary>
     /// The project's work items of <paramref name="workItemTypes"/> changed after <paramref name="lastChangedDate"/>,
     /// with when Azure DevOps ran the query that found them.
     /// </summary>
+    /// <remarks>
+    /// Only the id query runs here, so its failure is this result's. The items are read a batch at a time as the
+    /// caller takes them; a batch Azure DevOps refuses throws from the enumeration.
+    /// </remarks>
     public async Task<Result<WorkItemsRead>> GetWorkItems(string projectName, DateTime lastChangedDate, string[] workItemTypes, CancellationToken cancellationToken)
     {
         try
         {
             var idQuery = await _workItemClient.GetWorkItemIds(projectName, lastChangedDate, workItemTypes, excludeWorkItemTypes: false, cancellationToken).ConfigureAwait(false);
-            var workItemIds = idQuery.Ids;
 
             if (_logger.IsEnabled(LogLevel.Debug))
-                _logger.LogDebug("{WorkItemIdCount} work item ids found for project {Project}", workItemIds.Length, projectName);
+                _logger.LogDebug("{WorkItemIdCount} work item ids found for project {Project}", idQuery.Ids.Length, projectName);
 
-            if (workItemIds.Length == 0)
-            {
-                return new WorkItemsRead([], idQuery.AsOf);
-            }
-
-            // TODO: make this configurable
-            string[] fields =
-            [
-                "System.CreatedDate",
-                "System.CreatedBy",
-                "System.ChangedDate",
-                "System.ChangedBy",
-                "System.State",
-                "System.Title",
-                "System.WorkItemType",
-
-                "System.Parent",
-                "System.AreaId",
-                "System.AssignedTo",
-                "System.IterationId",
-                "Microsoft.VSTS.Common.Priority",
-                "Microsoft.VSTS.Common.StackRank",
-                // Each process uses its own estimate field (Agile StoryPoints, Scrum Effort, CMMI Size),
-                // and an item can hold several. A field the type doesn't carry is simply absent.
-                "Microsoft.VSTS.Scheduling.StoryPoints",
-                "Microsoft.VSTS.Scheduling.Effort",
-                "Microsoft.VSTS.Scheduling.Size",
-                "Microsoft.VSTS.Common.ActivatedDate",
-                "Microsoft.VSTS.Common.ClosedDate",
-                "System.Tags",
-                // Rich text, read in the same call so each value arrives with the format that says
-                // whether it is HTML or Markdown.
-                WorkItemRichTextFields.Description,
-                WorkItemRichTextFields.AcceptanceCriteria,
-                WorkItemRichTextFields.ReproSteps,
-            ];
-
-            var workitems = await _workItemClient.GetWorkItems(projectName, workItemIds, fields, cancellationToken).ConfigureAwait(false);
-
-            if (_logger.IsEnabled(LogLevel.Debug))
-                _logger.LogDebug("{WorkItemCount} work items found for project {Project}", workitems.Count, projectName);
-
-            return new WorkItemsRead(workitems, idQuery.AsOf);
+            return new WorkItemsRead(idQuery.Ids.Length, idQuery.AsOf, ReadBatches(projectName, idQuery.Ids, cancellationToken));
         }
         catch (OperationCanceledException)
         {
@@ -91,10 +86,30 @@ internal sealed class WorkItemService(HttpClient httpClient, string organization
         }
     }
 
-    /// <summary>The work items a sync read, and when Azure DevOps ran the query that found them.</summary>
-    /// <param name="WorkItems">The items, their rich text already converted.</param>
+    /// <summary>
+    /// Reads the items a batch at a time, converting each batch's rich text to Markdown before handing it on, so
+    /// no more than one batch's raw HTML is held.
+    /// </summary>
+    private async IAsyncEnumerable<List<WorkItemResponse>> ReadBatches(string projectName, int[] workItemIds, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        await foreach (var batch in _workItemClient.GetWorkItems(projectName, workItemIds, _workItemFields, cancellationToken).ConfigureAwait(false))
+        {
+            foreach (var workItem in batch)
+            {
+                workItem.ConvertRichTextToMarkdown((field, cause) => _logger.LogWarning(
+                    "The {Field} of work item {WorkItemId} in project {Project} could not be converted to Markdown and was kept as plain text ({Reason}).",
+                    field, workItem.Id, projectName, cause.GetType().Name));
+            }
+
+            yield return batch;
+        }
+    }
+
+    /// <summary>The work items a sync reads, and when Azure DevOps ran the query that found them.</summary>
+    /// <param name="Count">How many items the query found. A batch leaves out any deleted since.</param>
     /// <param name="AsOf">When the id query ran; null when Azure DevOps did not say.</param>
-    internal sealed record WorkItemsRead(List<WorkItemResponse> WorkItems, DateTimeOffset? AsOf);
+    /// <param name="Batches">The items, a batch at a time, their rich text already converted.</param>
+    internal sealed record WorkItemsRead(int Count, DateTimeOffset? AsOf, IAsyncEnumerable<List<WorkItemResponse>> Batches);
 
     public async Task<Result<List<ReportingWorkItemLinkResponse>>> GetParentLinkChanges(string projectName, DateTime lastChangedDate, string[] workItemTypes, CancellationToken cancellationToken)
     {

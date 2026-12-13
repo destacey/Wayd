@@ -156,7 +156,7 @@ public class AzureDevOpsWorkItemSourceTests
 
         _mocker.GetMock<IAzureDevOpsService>()
             .Setup(s => s.GetWorkItems(It.IsAny<AzureDevOpsConnectionContext>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<string[]>(), It.IsAny<Dictionary<Guid, Guid?>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success(new ExternalWorkItemsRead([], null)));
+            .ReturnsAsync(Result.Success(new ExternalWorkItemsRead(0, null, Batches())));
 
         _mocker.GetMock<IAzureDevOpsService>()
             .Setup(s => s.GetParentLinkChanges(It.IsAny<AzureDevOpsConnectionContext>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<string[]>(), It.IsAny<CancellationToken>()))
@@ -1234,13 +1234,13 @@ public class AzureDevOpsWorkItemSourceTests
         var items = changes.Select(c => Mock.Of<IExternalWorkItem>(w => w.LastModified == c)).ToList();
         _mocker.GetMock<IAzureDevOpsService>()
             .Setup(s => s.GetWorkItems(It.IsAny<AzureDevOpsConnectionContext>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<string[]>(), It.IsAny<Dictionary<Guid, Guid?>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success(new ExternalWorkItemsRead(items, asOf)));
+            .ReturnsAsync(Result.Success(new ExternalWorkItemsRead(items.Count, asOf, Batches(items))));
         _mocker.GetMock<IDispatcher>()
             .Setup(s => s.Send(It.IsAny<GetIterationMappingsQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Dictionary<string, Guid>());
         _mocker.GetMock<IDispatcher>()
             .Setup(s => s.Send(It.IsAny<SyncExternalWorkItemsCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success(new ExternalWorkItemsSynced(oldestNotSaved)));
+            .ReturnsAsync(Result.Success(new ExternalWorkItemsSynced(items.Count, changes.Length > 0 ? changes.Max() : null, oldestNotSaved)));
         _mocker.GetMock<IDispatcher>()
             .Setup(s => s.Send(It.IsAny<RecordWorkItemsSyncedCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success());
@@ -1535,7 +1535,7 @@ public class AzureDevOpsWorkItemSourceTests
 
         _mocker.GetMock<IAzureDevOpsService>()
             .Setup(s => s.GetWorkItems(It.IsAny<AzureDevOpsConnectionContext>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<string[]>(), It.IsAny<Dictionary<Guid, Guid?>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success(new ExternalWorkItemsRead(threeItems, null)));
+            .ReturnsAsync(Result.Success(new ExternalWorkItemsRead(threeItems.Count, null, Batches(threeItems))));
         _mocker.GetMock<IAzureDevOpsService>()
             .Setup(s => s.GetParentLinkChanges(It.IsAny<AzureDevOpsConnectionContext>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<string[]>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(twoParentChanges));
@@ -1551,7 +1551,7 @@ public class AzureDevOpsWorkItemSourceTests
             .ReturnsAsync(new Dictionary<string, Guid>());
         _mocker.GetMock<IDispatcher>()
             .Setup(s => s.Send(It.IsAny<SyncExternalWorkItemsCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success(new ExternalWorkItemsSynced(null)));
+            .ReturnsAsync(Result.Success(new ExternalWorkItemsSynced(threeItems.Count, null, null)));
         _mocker.GetMock<IDispatcher>()
             .Setup(s => s.Send(It.IsAny<SyncExternalWorkItemParentChangesCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success());
@@ -1618,23 +1618,32 @@ public class AzureDevOpsWorkItemSourceTests
             .Setup(s => s.CheckWorkItemProjects(It.IsAny<AzureDevOpsConnectionContext>(), It.IsAny<int[]>(), It.IsAny<string[]>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(new AzureDevOpsWorkItemProjectCheck(outsideProjects, notReturned)));
 
-    /// <summary>Syncs the workspace's work items, with Azure DevOps returning <paramref name="itemsReturned"/> of them.</summary>
-    private async Task ReadWorkspace(Guid workspaceId, SyncType syncType, int itemsReturned)
+    /// <summary>
+    /// Syncs the workspace's work items, with Azure DevOps finding <paramref name="itemsReturned"/> of them, and refusing a
+    /// batch part way through when <paramref name="readPartWay"/>.
+    /// </summary>
+    private async Task ReadWorkspace(Guid workspaceId, SyncType syncType, int itemsReturned, bool readPartWay = false)
     {
         StubWorkItemSubSteps();
         _mocker.GetMock<IAzureDevOpsService>()
             .Setup(s => s.GetWorkItems(It.IsAny<AzureDevOpsConnectionContext>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<string[]>(), It.IsAny<Dictionary<Guid, Guid?>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success(new ExternalWorkItemsRead(Enumerable.Range(0, itemsReturned).Select(_ => Mock.Of<IExternalWorkItem>()).ToList(), null)));
+            .ReturnsAsync(Result.Success(new ExternalWorkItemsRead(itemsReturned, null, Batches())));
         _mocker.GetMock<IDispatcher>()
             .Setup(s => s.Send(It.IsAny<GetIterationMappingsQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Dictionary<string, Guid>());
         _mocker.GetMock<IDispatcher>()
             .Setup(s => s.Send(It.IsAny<SyncExternalWorkItemsCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success(new ExternalWorkItemsSynced(null)));
+            .ReturnsAsync(readPartWay ? Result.Failure<ExternalWorkItemsSynced>("Azure DevOps refused a batch") : Result.Success(new ExternalWorkItemsSynced(itemsReturned, null, null)));
 
         var target = new WorkspaceSyncTarget(Guid.CreateVersion7(), workspaceId, "Synced", "key", WorkItemSyncFilters.Empty);
-        (await _sut.SyncWorkItems(target, syncType, Guid.CreateVersion7(), TestContext.Current.CancellationToken)).IsSuccess.Should().BeTrue();
+        var result = await _sut.SyncWorkItems(target, syncType, Guid.CreateVersion7(), TestContext.Current.CancellationToken);
+        if (!readPartWay)
+            result.IsSuccess.Should().BeTrue();
     }
+
+    /// <summary>The items as Azure DevOps returns them, in one batch; none at all when there are no items.</summary>
+    private static IAsyncEnumerable<IReadOnlyList<IExternalWorkItem>> Batches(List<IExternalWorkItem>? items = null) =>
+        (items is { Count: > 0 } ? new IReadOnlyList<IExternalWorkItem>[] { items } : []).ToAsyncEnumerable();
 
     private static readonly Instant _changedSince = Instant.FromUtc(2026, 10, 31, 9, 0);
 
@@ -1845,6 +1854,24 @@ public class AzureDevOpsWorkItemSourceTests
         await ReadWorkspace(syncedId, syncType, itemsReturned);
         StubHeldWorkItems(1, 2, 3);
         StubProjectCheck(outsideProjects: [], notReturned: [1, 2, 3]);
+
+        // Act
+        var result = await _sut.RemoveWorkItemsMovedOut(null, Guid.CreateVersion7(), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Value.Should().Be(0);
+        _mocker.GetMock<IDispatcher>()
+            .Verify(s => s.Send(It.IsAny<DeleteExternalWorkItemsCommand>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task RemoveWorkItemsMovedOut_KeepsAnItemAzureDevOpsNoLongerReturns_WhenTheFullReadStoppedPartWay()
+    {
+        // Arrange — the query found the items, but a batch was refused before every one was read
+        var (syncedId, _) = await PlanThreeProjects();
+        await ReadWorkspace(syncedId, SyncType.Full, itemsReturned: 3, readPartWay: true);
+        StubHeldWorkItems(1, 2, 3);
+        StubProjectCheck(outsideProjects: [], notReturned: [3]);
 
         // Act
         var result = await _sut.RemoveWorkItemsMovedOut(null, Guid.CreateVersion7(), TestContext.Current.CancellationToken);

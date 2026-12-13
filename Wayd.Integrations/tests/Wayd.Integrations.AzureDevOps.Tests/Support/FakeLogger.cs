@@ -6,7 +6,7 @@ namespace Wayd.Integrations.AzureDevOps.Tests.Support;
 /// Minimal <see cref="ILogger"/> double that records each logged entry's level and rendered
 /// message, for tests that assert on whether (and at what level) something was logged.
 /// </summary>
-public sealed class FakeLogger : ILogger
+public class FakeLogger : ILogger
 {
     public List<(LogLevel Level, string Message)> Entries { get; } = [];
 
@@ -19,3 +19,6 @@ public sealed class FakeLogger : ILogger
         Entries.Add((logLevel, formatter(state, exception)));
     }
 }
+
+/// <summary>A <see cref="FakeLogger"/> for a type that asks for an <see cref="ILogger{TCategoryName}"/>.</summary>
+public sealed class FakeLogger<T> : FakeLogger, ILogger<T>;

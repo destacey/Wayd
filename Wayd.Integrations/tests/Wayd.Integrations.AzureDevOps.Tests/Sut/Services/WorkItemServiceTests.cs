@@ -1,6 +1,8 @@
 ﻿using System.Net;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Wayd.Integrations.AzureDevOps.Models.WorkItems;
 using Wayd.Integrations.AzureDevOps.Services;
 using Wayd.Integrations.AzureDevOps.Tests.Support;
 
@@ -124,7 +126,7 @@ public class WorkItemServiceTests
         _handler.EnqueueResponse(HttpStatusCode.OK, """{"count":0,"value":[]}""");
 
         // Act
-        await _sut.GetWorkItems(ProjectName, _lastChangedDate, [], TestContext.Current.CancellationToken);
+        await ReadAll(_sut);
 
         // Assert
         using var document = JsonDocument.Parse(_handler.Requests[1].Body!);
@@ -143,7 +145,7 @@ public class WorkItemServiceTests
         _handler.EnqueueResponse(HttpStatusCode.OK, """{"count":0,"value":[]}""");
 
         // Act
-        await _sut.GetWorkItems(ProjectName, _lastChangedDate, [], TestContext.Current.CancellationToken);
+        await ReadAll(_sut);
 
         // Assert
         using var document = JsonDocument.Parse(_handler.Requests[1].Body!);
@@ -165,7 +167,8 @@ public class WorkItemServiceTests
 
         // Assert
         result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
-        result.Value.WorkItems.Should().BeEmpty();
+        result.Value.Count.Should().Be(0);
+        (await result.Value.Batches.ToListAsync(TestContext.Current.CancellationToken)).Should().BeEmpty();
         result.Value.AsOf.Should().Be(new DateTimeOffset(2026, 11, 2, 14, 0, 0, TimeSpan.Zero));
     }
 
@@ -182,11 +185,73 @@ public class WorkItemServiceTests
             """);
 
         // Act
-        var result = await _sut.GetWorkItems(ProjectName, _lastChangedDate, [], TestContext.Current.CancellationToken);
+        var workItems = await ReadAll(_sut);
 
         // Assert
+        workItems.Should().ContainSingle().Which.Fields.Description.Should().Be("Hello **there**");
+    }
+
+    [Fact]
+    public async Task GetWorkItems_WhenRichTextIsKeptAsPlainText_LogsTheItemAndField()
+    {
+        // Arrange - the Markdown parser throws on nesting this deep, so the field keeps its text
+        var logger = new FakeLogger<WorkItemService>();
+        var sut = new WorkItemService(new HttpClient(_handler), OrganizationUrl, Token, ApiVersion, _timeProvider, logger);
+        var markdown = new string('>', 100_000) + " deep";
+        _handler.EnqueueResponse(HttpStatusCode.OK, WiqlIdsJson(101));
+        _handler.EnqueueResponse(HttpStatusCode.OK, $$$"""
+            {"count":1,"value":[{"id":101,"fields":{"System.Title":"T","System.WorkItemType":"Bug","System.State":"New",
+              "System.CreatedBy":{"uniqueName":"a@b.example"},"System.ChangedBy":{"uniqueName":"a@b.example"},
+              "Microsoft.VSTS.Common.AcceptanceCriteria":"{{{markdown}}}"},
+             "multilineFieldsFormat":{"Microsoft.VSTS.Common.AcceptanceCriteria":"markdown"}}]}
+            """);
+
+        // Act
+        await ReadAll(sut);
+
+        // Assert
+        logger.Entries.Should().ContainSingle(e => e.Level == LogLevel.Warning)
+            .Which.Message.Should().Contain("Microsoft.VSTS.Common.AcceptanceCriteria").And.Contain("101");
+    }
+
+    [Fact]
+    public async Task GetWorkItems_ReturnsHowManyItemsTheIdQueryFound()
+    {
+        // Arrange
+        _handler.EnqueueResponse(HttpStatusCode.OK, WiqlIdsJson(101, 102, 103));
+
+        // Act
+        var result = await _sut.GetWorkItems(ProjectName, _lastChangedDate, [], TestContext.Current.CancellationToken);
+
+        // Assert - no item is read until the batches are
         result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
-        result.Value.WorkItems.Should().ContainSingle().Which.Fields.Description.Should().Be("Hello **there**");
+        result.Value.Count.Should().Be(3);
+        _handler.Requests.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task GetWorkItems_WhenABatchIsRefused_ThrowsFromTheBatches()
+    {
+        // Arrange - the id query succeeded, so the failure can only surface where the batch is read
+        _handler.EnqueueResponse(HttpStatusCode.OK, WiqlIdsJson(101));
+        _handler.EnqueueResponse(HttpStatusCode.Unauthorized, """{"message":"access denied"}""");
+        var result = await _sut.GetWorkItems(ProjectName, _lastChangedDate, [], TestContext.Current.CancellationToken);
+
+        // Act
+        var act = async () => await result.Value.Batches.ToListAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        await act.Should().ThrowAsync<Exception>().WithMessage("*401*");
+    }
+
+    /// <summary>Reads every item <paramref name="sut"/> returns, failing the test if the id query fails.</summary>
+    private static async Task<List<WorkItemResponse>> ReadAll(WorkItemService sut)
+    {
+        var result = await sut.GetWorkItems(ProjectName, _lastChangedDate, [], TestContext.Current.CancellationToken);
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+
+        var batches = await result.Value.Batches.ToListAsync(TestContext.Current.CancellationToken);
+        return [.. batches.SelectMany(b => b)];
     }
 
     [Fact]

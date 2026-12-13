@@ -1,5 +1,7 @@
-﻿using Wayd.Common.Application.Interfaces.ExternalWork;
+﻿using System.Runtime.CompilerServices;
+using Wayd.Common.Application.Interfaces.ExternalWork;
 using Wayd.Common.Application.Requests.WorkManagement.Commands;
+using Wayd.Common.Application.Validators;
 using Wayd.Common.Domain.AppIntegrations;
 using Wayd.Common.Domain.Employees;
 using Wayd.Common.Domain.Enums;
@@ -13,8 +15,6 @@ using Wayd.Work.Domain.Models;
 
 namespace Wayd.Work.Application.WorkItems.Commands;
 
-// TODO: add validation
-
 public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbContext, IStatusWorkflowDbContext statusWorkflowDbContext, IStatusResolver statusResolver, IDateTimeProvider dateTimeProvider, ILogger<SyncExternalWorkItemsCommandHandler> logger) : ICommandHandler<SyncExternalWorkItemsCommand, ExternalWorkItemsSynced>
 {
     private readonly IWorkDbContext _workDbContext = workDbContext;
@@ -23,16 +23,49 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
     private readonly IDateTimeProvider _dateTimeProvider = dateTimeProvider;
     private readonly ILogger<SyncExternalWorkItemsCommandHandler> _logger = logger;
 
-    public async Task<Result<ExternalWorkItemsSynced>> Handle(SyncExternalWorkItemsCommand request, CancellationToken cancellationToken)
+    private static readonly IExternalWorkItemValidator _itemValidator = new();
+
+    /// <summary>
+    /// How many items the handler gathers before saving them. Each save costs the same round trips whatever its size
+    /// (identities, workspace moves, parents, existing items, the save itself), so saving every batch a source reads
+    /// (200 from Azure DevOps) multiplies them; gathering more holds more items in memory at once.
+    /// </summary>
+    internal const int SaveBatchSize = 1000;
+
+    /// <summary>
+    /// Gathers the source's batches into batches of at least <paramref name="size"/> items, the last holding what is
+    /// left. A source batch is never split, so a save can hold up to <paramref name="size"/> less one plus the largest
+    /// batch the source sends.
+    /// </summary>
+    /// <remarks>
+    /// Items gathered but not yet handed on are lost if the source fails before the batch fills. Nothing is lost for
+    /// good: a failed read fails the sync's step, so the sync's point does not move and the next sync reads them again.
+    /// </remarks>
+    internal static async IAsyncEnumerable<IReadOnlyList<IExternalWorkItem>> InSaveBatches(
+        IAsyncEnumerable<IReadOnlyList<IExternalWorkItem>> source,
+        int size,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        if (request.WorkItems.Count == 0)
+        List<IExternalWorkItem> gathered = [];
+        await foreach (var batch in source.WithCancellation(cancellationToken))
         {
-            return new ExternalWorkItemsSynced(null);
+            gathered.AddRange(batch);
+            if (gathered.Count >= size)
+            {
+                yield return gathered;
+                gathered = [];
+            }
         }
 
+        if (gathered.Count > 0)
+            yield return gathered;
+    }
+
+    public async Task<Result<ExternalWorkItemsSynced>> Handle(SyncExternalWorkItemsCommand request, CancellationToken cancellationToken)
+    {
         // Read-only: work items are attached by foreign key, not through workspace.WorkItems (see
         // WorkItem.CreateExternal). Tracked, EF flags the OwnershipInfo complex property as modified and
-        // writes the workspace on every per-chunk SaveChanges below.
+        // writes the workspace on every per-batch SaveChanges below.
         var workspace = await _workDbContext.Workspaces
             .AsNoTracking()
             .FirstOrDefaultAsync(w => w.Id == request.WorkspaceId && w.OwnershipInfo.Ownership == Ownership.Managed, cancellationToken);
@@ -42,12 +75,14 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
             return Result.Failure<ExternalWorkItemsSynced>($"Unable to sync external work items for workspace {request.WorkspaceId} because the workspace does not exist.");
         }
 
-        var syncLog = new WorkItemSyncLog(request.WorkItems.Count);
+        var syncLog = new WorkItemSyncLog();
         var identityScope = new ExternalIdentityScope(request.Connector, workspace.OwnershipInfo.SystemId, request.ConnectionId);
-        Dictionary<string, Guid?>? identityMap = null;
+        var identities = new ResolvedIdentities();
 
         try
         {
+            // Everything the items need is looked up before the first is read, so a workspace that cannot take them
+            // fails without reading any from the source.
             var workProcess = await _workDbContext.WorkProcesses
                 .AsNoTracking()
                 .FirstOrDefaultAsync(wp => wp.Id == workspace.WorkProcessId, cancellationToken);
@@ -80,232 +115,315 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
 
             var statuses = statusesResult.Value;
 
-            // Resolve every person referenced by this batch to an employee, recording any identity
-            // that cannot be resolved so an admin can map it. See ResolveExternalIdentities.
-            identityMap = await ResolveExternalIdentities(request, identityScope, cancellationToken);
+            await using var batches = InSaveBatches(request.WorkItemBatches, SaveBatchSize, cancellationToken).GetAsyncEnumerator(cancellationToken);
+            if (!await batches.MoveNextAsync())
+                return new ExternalWorkItemsSynced(0, null, null);
 
-            await ProcessWorkspaceChanges(workspace, request.WorkItems, workTypeByName, statuses, cancellationToken);
-
-            // Load parents after workspace changes to ensure we have the current state
-            var referencedParentIds = request.WorkItems
-                .Where(w => w.ParentId.HasValue)
-                .Select(w => w.ParentId!.Value)
-                .Distinct()
-                .ToArray();
-
-            var potentialParents = await LoadPortfolioParentsByExternalIds(
-                workspace.OwnershipInfo.SystemId!,
-                referencedParentIds,
-                cancellationToken);
-
-            var hasIterationMappings = request.IterationMappings != null && request.IterationMappings.Count > 0;
-
-            int chunkSize = 2000;
-            var chunks = request.WorkItems.OrderBy(w => w.LastModified).Chunk(chunkSize).ToList();
-
+            // The items whose parent was not in Wayd when their batch was saved, by external id; most are parents
+            // a later batch brings, linked once every batch is in.
             var missingParents = new Dictionary<int, int>();
-            int c = 1;
-            foreach (var chunk in chunks)
+            var batchNumber = 0;
+
+            do
             {
-                // Query existing work items for this chunk directly instead of loading the workspace navigation collection
-                var chunkExternalIds = chunk.Select(x => x.Id).ToArray();
-                var existingWorkItems = await _workDbContext.WorkItems
-                    .Include(wi => wi.ExtendedProps)
-                    .Include(wi => wi.Type)
-                        .ThenInclude(t => t.Level)
-                    .Where(w => w.Workspace.OwnershipInfo.SystemId == workspace.OwnershipInfo.SystemId)
-                    .Where(wi => wi.ExternalId != null && chunkExternalIds.Contains(wi.ExternalId.Value))
-                    .ToListAsync(cancellationToken);
+                var batch = ValidItems(batches.Current, workspace, syncLog);
+                if (batch.Count == 0)
+                    continue;
 
-                var existingByExternalId = existingWorkItems
-                    .Where(wi => wi.ExternalId.HasValue)
-                    .ToDictionary(wi => wi.ExternalId!.Value, wi => wi);
+                batchNumber++;
 
-                List<WorkItem> newWorkItems = new(chunkSize);
+                // Resolve every person referenced by this batch to an employee, recording any identity
+                // that cannot be resolved so an admin can map it. See ResolveExternalIdentities.
+                var batchIdentities = await ResolveExternalIdentities(batch, identityScope, request.ConnectionId, cancellationToken);
+                identities.Add(batchIdentities);
 
-                foreach (var externalWorkItem in chunk)
-                {
-                    syncLog.ItemRequested(externalWorkItem.Id);
+                await SyncBatch(request, workspace, batch, batchIdentities.Resolved, workTypeByName, statuses, missingParents, syncLog, cancellationToken);
 
-                    if (!workTypeByName.TryGetValue(externalWorkItem.WorkType, out var workType))
-                    {
-                        if (_logger.IsEnabled(LogLevel.Debug))
-                            _logger.LogDebug("Unknown work type {WorkType} for external work item {ExternalId} in workspace {WorkspaceId}.", externalWorkItem.WorkType, externalWorkItem.Id, workspace.Id);
-                        syncLog.ItemError(externalWorkItem.LastModified);
-                        continue;
-                    }
-
-                    var status = statuses.Find(workType.Id, externalWorkItem.WorkStatus);
-                    if (status is null)
-                    {
-                        if (_logger.IsEnabled(LogLevel.Debug))
-                            _logger.LogDebug("Unknown work status {WorkStatus} for external work item {ExternalId} in workspace {WorkspaceId}.", externalWorkItem.WorkStatus, externalWorkItem.Id, workspace.Id);
-                        syncLog.ItemError(externalWorkItem.LastModified);
-                        continue;
-                    }
-
-                    IWorkItemParentInfo? parentWorkItemInfo = null;
-                    if (externalWorkItem.ParentId.HasValue)
-                    {
-                        if (!potentialParents.TryGetValue(externalWorkItem.ParentId.Value, out parentWorkItemInfo))
-                        {
-                            missingParents.TryAdd(externalWorkItem.Id, externalWorkItem.ParentId.Value);
-                        }
-                        else if (workType.Level is null || (workType.Level.Tier == WorkTypeTier.Portfolio && workType.Level.Order <= parentWorkItemInfo.LevelOrder))
-                        {
-                            if (_logger.IsEnabled(LogLevel.Debug))
-                                _logger.LogDebug("The parent must be a higher level than the work item {ExternalId} in workspace {WorkspaceId}.", externalWorkItem.Id, workspace.Id);
-                            parentWorkItemInfo = null;
-                        }
-                    }
-
-                    existingByExternalId.TryGetValue(externalWorkItem.Id, out var workItem);
-                    try
-                    {
-                        Guid? teamId = null;
-                        if (externalWorkItem.TeamId.HasValue)
-                        {
-                            request.TeamMappings.TryGetValue(externalWorkItem.TeamId.Value, out teamId);
-                        }
-
-                        Guid? iterationId = null;
-                        if (hasIterationMappings && externalWorkItem.IterationId.HasValue)
-                        {
-                            if (request.IterationMappings!.TryGetValue(externalWorkItem.IterationId.Value.ToString(), out var mappedIterationId))
-                            {
-                                iterationId = mappedIterationId;
-                            }
-                            else
-                            {
-                                if (_logger.IsEnabled(LogLevel.Debug))
-                                    _logger.LogDebug("Unknown iteration mapping for external iteration id {ExternalIterationId} for work item {ExternalId} in workspace {WorkspaceId}.", externalWorkItem.IterationId.Value, externalWorkItem.Id, workspace.Id);
-                            }
-                        }
-
-                        if (workItem is null)
-                        {
-                            var employeeIds = ResolveEmployeeIds(externalWorkItem, identityMap);
-
-                            workItem = WorkItem.CreateExternal(
-                                workspace,
-                                externalWorkItem.Id,
-                                externalWorkItem.Title,
-                                workType,
-                                status,
-                                parentWorkItemInfo,
-                                teamId,
-                                externalWorkItem.Created,
-                                employeeIds.CreatedById,
-                                externalWorkItem.LastModified,
-                                employeeIds.LastModifiedById,
-                                employeeIds.AssignedToId,
-                                externalWorkItem.Priority,
-                                externalWorkItem.StackRank,
-                                externalWorkItem.StoryPoints,
-                                externalWorkItem.Effort,
-                                externalWorkItem.Size,
-                                iterationId,
-                                externalWorkItem.ActivatedTimestamp,
-                                externalWorkItem.DoneTimestamp,
-                                // Guid.Empty: the item has no id until the ctor runs, which
-                                // rebinds this row to the real one.
-                                CreateExtendedPropsIfNeeded(Guid.Empty, externalWorkItem),
-                                [.. externalWorkItem.Tags.Select(t => new WorkItemTag(t))]
-                            );
-                            newWorkItems.Add(workItem);
-
-                            syncLog.ItemCreated();
-                        }
-                        else
-                        {
-                            var employeeIds = ResolveEmployeeIds(externalWorkItem, identityMap);
-
-                            workItem.Update(
-                                externalWorkItem.Title,
-                                workType,
-                                status,
-                                parentWorkItemInfo,
-                                teamId,
-                                externalWorkItem.LastModified,
-                                employeeIds.LastModifiedById,
-                                employeeIds.AssignedToId,
-                                externalWorkItem.Priority,
-                                externalWorkItem.StackRank,
-                                externalWorkItem.StoryPoints,
-                                externalWorkItem.Effort,
-                                externalWorkItem.Size,
-                                iterationId,
-                                externalWorkItem.ActivatedTimestamp,
-                                externalWorkItem.DoneTimestamp,
-                                CreateExtendedPropsIfNeeded(workItem.Id, externalWorkItem),
-                                [.. externalWorkItem.Tags.Select(t => new WorkItemTag(t))]
-                            );
-
-                            syncLog.ItemUpdated();
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        // One item's failure must not stop the rest of the workspace; it counts as an error. Nothing
-                        // needs undoing: WorkItem.Update refuses before it changes anything, and a new item is only
-                        // added once it is built.
-                        _logger.LogError(ex, "Exception thrown while syncing external work item {ExternalId} in workspace {WorkspaceId} ({WorkspaceName}).", externalWorkItem.Id, workspace.Id, workspace.Name);
-
-                        syncLog.ItemError(externalWorkItem.LastModified);
-                        continue;
-                    }
-                }
-
-                if (newWorkItems.Count > 0)
-                {
-                    await _workDbContext.WorkItems.AddRangeAsync(newWorkItems, cancellationToken);
-                }
-
-                await _workDbContext.SaveChangesAsync(cancellationToken);
-
-                // Release the chunk now it is saved, or a large workspace holds every item it synced.
-                //
-                // Clear() empties the tracker for the whole message scope — every module interface resolves to
-                // the one WaydDbContext. It is safe only while this handler is its scope's sole consumer
-                // (dispatched with Send, so Wolverine gives it a fresh scope). If a caller ever shares the scope
-                // or stages work before this runs, this silently discards its changes: filter by entity type
-                // instead, as the import runner's DetachAppliedEntities does.
-                //
-                // The null check is for tests, whose fake supplies no tracker.
-                _workDbContext.ChangeTracker?.Clear();
-
-                _logger.LogInformation("Synced {ChunkCount} of {TotalChunks} for workspace {WorkspaceId} ({WorkspaceName}).", c++, chunks.Count, workspace.Id, workspace.Name);
+                _logger.LogInformation("Synced batch {BatchNumber} of {BatchItemCount} work items for workspace {WorkspaceId} ({WorkspaceName}).", batchNumber, batch.Count, workspace.Id, workspace.Name);
             }
+            while (await batches.MoveNextAsync());
 
             await MapMissingParents(workspace, missingParents, cancellationToken);
             await SyncParentProjectIds(workspace, workTypes, cancellationToken);
 
             // Last, after every write: a decision made since the identities were resolved has been saved over.
-            await ExternalIdentityAttribution.CatchUp(_workDbContext, identityScope, identityMap, _logger, cancellationToken);
+            await CatchUp(identityScope, identities, cancellationToken);
         }
-        catch (Exception ex) when (identityMap is not null && ex is not OperationCanceledException)
+        catch (ExternalWorkItemsReadException ex)
         {
-            // Each chunk commits on its own, so the chunks saved before the failure keep what was resolved; a decision
-            // made since would stay overwritten until a later sync happened to carry the same people.
-            await CatchUpAfterFailure(workspace, identityScope, identityMap, cancellationToken);
+            // The source refused a read part way through. The batches saved before it stand; the sync's step fails
+            // with the source's own reason, so its point does not move and the next sync reads the rest again.
+            _logger.LogError(ex, "Unable to read the external work items of workspace {WorkspaceId} part way through the sync.", workspace.Id);
+            await CatchUpAfterFailure(workspace, identityScope, identities, cancellationToken);
+            return Result.Failure<ExternalWorkItemsSynced>(ex.Message);
+        }
+        catch (Exception ex) when (identities.Any && ex is not OperationCanceledException)
+        {
+            // Each batch commits on its own, so the batches saved before the failure keep what was resolved; a
+            // decision made since would stay overwritten until a later sync happened to carry the same people.
+            await CatchUpAfterFailure(workspace, identityScope, identities, cancellationToken);
             throw;
         }
         finally
         {
-            _logger.LogInformation("Synced {Processed} external work items for workspace {WorkspaceId}. Requested: {Requested}, Created: {Created}, Updated: {Updated}, Errors: {Errors}, Last External Id: {LastExternalId}.", syncLog.Processed, workspace.Id, syncLog.Requested, syncLog.Created, syncLog.Updated, syncLog.Errors, syncLog.LastExternalId);
+            if (identities.UnmappedCount > 0)
+            {
+                _logger.LogInformation(
+                    "{UnmappedCount} of {TotalCount} external identities on connection {ConnectionId} could not be resolved to an employee and are awaiting mapping.",
+                    identities.UnmappedCount, identities.Count, request.ConnectionId);
+            }
+
+            _logger.LogInformation("Synced {Processed} external work items for workspace {WorkspaceId}. Read: {Read}, Created: {Created}, Updated: {Updated}, Errors: {Errors}, Last External Id: {LastExternalId}.", syncLog.Processed, workspace.Id, syncLog.Read, syncLog.Created, syncLog.Updated, syncLog.Errors, syncLog.LastExternalId);
         }
 
-        return new ExternalWorkItemsSynced(syncLog.OldestNotSaved);
+        return new ExternalWorkItemsSynced(syncLog.Read, syncLog.NewestRead, syncLog.OldestNotSaved);
+    }
+
+    /// <summary>
+    /// The batch's items that pass <see cref="IExternalWorkItemValidator"/>. Each one that does not is logged and
+    /// counted as an item the sync could not save, so it holds the sync's point back rather than failing the rest.
+    /// </summary>
+    private List<IExternalWorkItem> ValidItems(IReadOnlyList<IExternalWorkItem> batch, Workspace workspace, WorkItemSyncLog syncLog)
+    {
+        var valid = new List<IExternalWorkItem>(batch.Count);
+        foreach (var item in batch)
+        {
+            syncLog.ItemRead(item);
+
+            var validation = _itemValidator.Validate(item);
+            if (validation.IsValid)
+            {
+                valid.Add(item);
+                continue;
+            }
+
+            _logger.LogWarning("External work item {ExternalId} in workspace {WorkspaceId} is not valid and was skipped: {Errors}", item.Id, workspace.Id, validation.ToString("; "));
+            syncLog.ItemError(item.LastModified);
+        }
+
+        return valid;
+    }
+
+    /// <summary>
+    /// Brings attribution up to date with every identity mapping changed since the sync resolved it, once the sync's
+    /// writes are committed. Each distinct employee an identity was resolved to gets its own pass: an identity
+    /// resolved one way for an early batch and another for a later one would otherwise be checked against only the
+    /// later, which can already match the mapping while the early batch's rows still name the first.
+    /// </summary>
+    private async Task CatchUp(ExternalIdentityScope identityScope, ResolvedIdentities identities, CancellationToken cancellationToken)
+    {
+        foreach (var round in identities.Rounds())
+            await ExternalIdentityAttribution.CatchUp(_workDbContext, identityScope, round, _logger, cancellationToken);
+    }
+
+    /// <summary>
+    /// Creates or updates one batch's items and saves them, then empties the change tracker so the batch is not held
+    /// while the next is read.
+    /// </summary>
+    private async Task SyncBatch(
+        SyncExternalWorkItemsCommand request,
+        Workspace workspace,
+        List<IExternalWorkItem> batch,
+        Dictionary<string, Guid?> identityMap,
+        Dictionary<string, WorkType> workTypeByName,
+        WorkTypeStatuses statuses,
+        Dictionary<int, int> missingParents,
+        WorkItemSyncLog syncLog,
+        CancellationToken cancellationToken)
+    {
+        await ProcessWorkspaceChanges(workspace, batch, workTypeByName, statuses, cancellationToken);
+
+        // Load parents after workspace changes to ensure we have the current state. A parent saved by an earlier
+        // batch is found here.
+        var referencedParentIds = batch
+            .Where(w => w.ParentId.HasValue)
+            .Select(w => w.ParentId!.Value)
+            .Distinct()
+            .ToArray();
+
+        var potentialParents = await LoadPortfolioParentsByExternalIds(
+            workspace.OwnershipInfo.SystemId!,
+            referencedParentIds,
+            cancellationToken);
+
+        var hasIterationMappings = request.IterationMappings != null && request.IterationMappings.Count > 0;
+
+        // Query existing work items for this batch directly instead of loading the workspace navigation collection
+        var batchExternalIds = batch.Select(x => x.Id).ToArray();
+        var existingWorkItems = await _workDbContext.WorkItems
+            .Include(wi => wi.ExtendedProps)
+            .Include(wi => wi.Type)
+                .ThenInclude(t => t.Level)
+            .Where(w => w.Workspace.OwnershipInfo.SystemId == workspace.OwnershipInfo.SystemId)
+            .Where(wi => wi.ExternalId != null && batchExternalIds.Contains(wi.ExternalId.Value))
+            .ToListAsync(cancellationToken);
+
+        var existingByExternalId = existingWorkItems
+            .Where(wi => wi.ExternalId.HasValue)
+            .ToDictionary(wi => wi.ExternalId!.Value, wi => wi);
+
+        List<WorkItem> newWorkItems = new(batch.Count);
+
+        foreach (var externalWorkItem in batch)
+        {
+            syncLog.ItemStarted(externalWorkItem.Id);
+
+            if (!workTypeByName.TryGetValue(externalWorkItem.WorkType, out var workType))
+            {
+                if (_logger.IsEnabled(LogLevel.Debug))
+                    _logger.LogDebug("Unknown work type {WorkType} for external work item {ExternalId} in workspace {WorkspaceId}.", externalWorkItem.WorkType, externalWorkItem.Id, workspace.Id);
+                syncLog.ItemError(externalWorkItem.LastModified);
+                continue;
+            }
+
+            var status = statuses.Find(workType.Id, externalWorkItem.WorkStatus);
+            if (status is null)
+            {
+                if (_logger.IsEnabled(LogLevel.Debug))
+                    _logger.LogDebug("Unknown work status {WorkStatus} for external work item {ExternalId} in workspace {WorkspaceId}.", externalWorkItem.WorkStatus, externalWorkItem.Id, workspace.Id);
+                syncLog.ItemError(externalWorkItem.LastModified);
+                continue;
+            }
+
+            IWorkItemParentInfo? parentWorkItemInfo = null;
+            if (externalWorkItem.ParentId.HasValue)
+            {
+                if (!potentialParents.TryGetValue(externalWorkItem.ParentId.Value, out parentWorkItemInfo))
+                {
+                    missingParents.TryAdd(externalWorkItem.Id, externalWorkItem.ParentId.Value);
+                }
+                else if (workType.Level is null || (workType.Level.Tier == WorkTypeTier.Portfolio && workType.Level.Order <= parentWorkItemInfo.LevelOrder))
+                {
+                    if (_logger.IsEnabled(LogLevel.Debug))
+                        _logger.LogDebug("The parent must be a higher level than the work item {ExternalId} in workspace {WorkspaceId}.", externalWorkItem.Id, workspace.Id);
+                    parentWorkItemInfo = null;
+                }
+            }
+
+            existingByExternalId.TryGetValue(externalWorkItem.Id, out var workItem);
+            try
+            {
+                Guid? teamId = null;
+                if (externalWorkItem.TeamId.HasValue)
+                {
+                    request.TeamMappings.TryGetValue(externalWorkItem.TeamId.Value, out teamId);
+                }
+
+                Guid? iterationId = null;
+                if (hasIterationMappings && externalWorkItem.IterationId.HasValue)
+                {
+                    if (request.IterationMappings!.TryGetValue(externalWorkItem.IterationId.Value.ToString(), out var mappedIterationId))
+                    {
+                        iterationId = mappedIterationId;
+                    }
+                    else
+                    {
+                        if (_logger.IsEnabled(LogLevel.Debug))
+                            _logger.LogDebug("Unknown iteration mapping for external iteration id {ExternalIterationId} for work item {ExternalId} in workspace {WorkspaceId}.", externalWorkItem.IterationId.Value, externalWorkItem.Id, workspace.Id);
+                    }
+                }
+
+                if (workItem is null)
+                {
+                    var employeeIds = ResolveEmployeeIds(externalWorkItem, identityMap);
+
+                    workItem = WorkItem.CreateExternal(
+                        workspace,
+                        externalWorkItem.Id,
+                        externalWorkItem.Title,
+                        workType,
+                        status,
+                        parentWorkItemInfo,
+                        teamId,
+                        externalWorkItem.Created,
+                        employeeIds.CreatedById,
+                        externalWorkItem.LastModified,
+                        employeeIds.LastModifiedById,
+                        employeeIds.AssignedToId,
+                        externalWorkItem.Priority,
+                        externalWorkItem.StackRank,
+                        externalWorkItem.StoryPoints,
+                        externalWorkItem.Effort,
+                        externalWorkItem.Size,
+                        iterationId,
+                        externalWorkItem.ActivatedTimestamp,
+                        externalWorkItem.DoneTimestamp,
+                        // Guid.Empty: the item has no id until the ctor runs, which
+                        // rebinds this row to the real one.
+                        CreateExtendedPropsIfNeeded(Guid.Empty, externalWorkItem),
+                        [.. externalWorkItem.Tags.Select(t => new WorkItemTag(t))]
+                    );
+                    newWorkItems.Add(workItem);
+
+                    syncLog.ItemCreated();
+                }
+                else
+                {
+                    var employeeIds = ResolveEmployeeIds(externalWorkItem, identityMap);
+
+                    workItem.Update(
+                        externalWorkItem.Title,
+                        workType,
+                        status,
+                        parentWorkItemInfo,
+                        teamId,
+                        externalWorkItem.LastModified,
+                        employeeIds.LastModifiedById,
+                        employeeIds.AssignedToId,
+                        externalWorkItem.Priority,
+                        externalWorkItem.StackRank,
+                        externalWorkItem.StoryPoints,
+                        externalWorkItem.Effort,
+                        externalWorkItem.Size,
+                        iterationId,
+                        externalWorkItem.ActivatedTimestamp,
+                        externalWorkItem.DoneTimestamp,
+                        CreateExtendedPropsIfNeeded(workItem.Id, externalWorkItem),
+                        [.. externalWorkItem.Tags.Select(t => new WorkItemTag(t))]
+                    );
+
+                    syncLog.ItemUpdated();
+                }
+            }
+            catch (Exception ex)
+            {
+                // One item's failure must not stop the rest of the workspace; it counts as an error. Nothing
+                // needs undoing: WorkItem.Update refuses before it changes anything, and a new item is only
+                // added once it is built.
+                _logger.LogError(ex, "Exception thrown while syncing external work item {ExternalId} in workspace {WorkspaceId} ({WorkspaceName}).", externalWorkItem.Id, workspace.Id, workspace.Name);
+
+                syncLog.ItemError(externalWorkItem.LastModified);
+                continue;
+            }
+        }
+
+        if (newWorkItems.Count > 0)
+        {
+            await _workDbContext.WorkItems.AddRangeAsync(newWorkItems, cancellationToken);
+        }
+
+        await _workDbContext.SaveChangesAsync(cancellationToken);
+
+        // Release the batch now it is saved, or a large workspace holds every item it synced.
+        //
+        // Clear() empties the tracker for the whole message scope — every module interface resolves to
+        // the one WaydDbContext. It is safe only while this handler is its scope's sole consumer
+        // (dispatched with Send, so Wolverine gives it a fresh scope). If a caller ever shares the scope
+        // or stages work before this runs, this silently discards its changes: filter by entity type
+        // instead, as the import runner's DetachAppliedEntities does.
+        //
+        // The null check is for tests, whose fake supplies no tracker.
+        _workDbContext.ChangeTracker?.Clear();
     }
 
     /// <summary>
     /// Runs the attribution catch-up for a sync that failed part way, never letting its own failure hide the sync's.
     /// </summary>
-    private async Task CatchUpAfterFailure(Workspace workspace, ExternalIdentityScope identityScope, Dictionary<string, Guid?> identityMap, CancellationToken cancellationToken)
+    private async Task CatchUpAfterFailure(Workspace workspace, ExternalIdentityScope identityScope, ResolvedIdentities identities, CancellationToken cancellationToken)
     {
         try
         {
-            await ExternalIdentityAttribution.CatchUp(_workDbContext, identityScope, identityMap, _logger, cancellationToken);
+            await CatchUp(identityScope, identities, cancellationToken);
         }
         catch (Exception ex)
         {
@@ -346,7 +464,7 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
 
     private async Task ProcessWorkspaceChanges(
         Workspace targetWorkspace,
-        List<IExternalWorkItem> externalWorkItems,
+        IReadOnlyList<IExternalWorkItem> externalWorkItems,
         Dictionary<string, WorkType> workTypeByName,
         WorkTypeStatuses statuses,
         CancellationToken cancellationToken)
@@ -445,9 +563,10 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
     /// the decision then wins.
     /// </para>
     /// </remarks>
-    private async Task<Dictionary<string, Guid?>> ResolveExternalIdentities(
-        SyncExternalWorkItemsCommand request,
+    private async Task<IdentityResolution> ResolveExternalIdentities(
+        IReadOnlyList<IExternalWorkItem> batch,
         ExternalIdentityScope scope,
+        Guid connectionId,
         CancellationToken cancellationToken)
     {
         const int maxAttempts = 3;
@@ -456,13 +575,13 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
         {
             try
             {
-                return await ResolveExternalIdentitiesOnce(request, scope, cancellationToken);
+                return await ResolveExternalIdentitiesOnce(batch, scope, cancellationToken);
             }
             catch (DbUpdateConcurrencyException) when (attempt < maxAttempts)
             {
                 _logger.LogInformation(
                     "External identity mappings on connection {ConnectionId} changed while a work sync resolved them; resolving again (attempt {Attempt} of {MaxAttempts}).",
-                    request.ConnectionId, attempt + 1, maxAttempts);
+                    connectionId, attempt + 1, maxAttempts);
 
                 // The failed save leaves the stale mappings tracked, with the events and audit rows it staged, and
                 // the next read would return them unchanged. Clearing the whole tracker is safe because this handler
@@ -477,15 +596,15 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
     /// One attempt at <see cref="ResolveExternalIdentities"/>: loads, merges and refreshes the batch's mappings and
     /// saves them in one unit of work, which a concurrent change to any of them fails whole.
     /// </summary>
-    private async Task<Dictionary<string, Guid?>> ResolveExternalIdentitiesOnce(
-        SyncExternalWorkItemsCommand request,
+    private async Task<IdentityResolution> ResolveExternalIdentitiesOnce(
+        IReadOnlyList<IExternalWorkItem> batch,
         ExternalIdentityScope scope,
         CancellationToken cancellationToken)
     {
         // One entry per distinct identity. A person appears on many items in a batch; keep the
         // first reference, since every reference to one identity carries the same fields.
         var referenced = new Dictionary<string, IExternalUserRef>(StringComparer.Ordinal);
-        foreach (var item in request.WorkItems)
+        foreach (var item in batch)
         {
             foreach (var user in new[] { item.CreatedBy, item.LastModifiedBy, item.AssignedTo })
             {
@@ -496,7 +615,7 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
 
         var resolved = new Dictionary<string, Guid?>(referenced.Count, StringComparer.Ordinal);
         if (referenced.Count == 0)
-            return resolved;
+            return new IdentityResolution(resolved, []);
 
         // Batched to avoid very large IN lists (SQL parameter limits).
         const int batchSize = 1000;
@@ -506,11 +625,11 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
         async Task<List<ExternalIdentityMapping>> LoadMappings(IEnumerable<string> externalIds)
         {
             var rows = new List<ExternalIdentityMapping>();
-            foreach (var batch in externalIds.Chunk(batchSize))
+            foreach (var chunk in externalIds.Chunk(batchSize))
             {
                 rows.AddRange(await _workDbContext.ExternalIdentityMappings
                     .Where(inScope)
-                    .Where(m => batch.Contains(m.ExternalId))
+                    .Where(m => chunk.Contains(m.ExternalId))
                     .ToListAsync(cancellationToken));
             }
 
@@ -584,7 +703,7 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
             .ToArray();
 
         var employeesByEmail = new Dictionary<string, Guid>(candidateEmails.Length, StringComparer.OrdinalIgnoreCase);
-        foreach (var batch in candidateEmails.Chunk(batchSize))
+        foreach (var chunk in candidateEmails.Chunk(batchSize))
         {
             // Matched against every work address, not just the current one: Azure DevOps stamps
             // work items with whatever address the person had at the time, so items predating a
@@ -592,7 +711,7 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
             // Employee.Email is always present in this collection, so it covers both cases.
             var rows = await _workDbContext.Employees
                 .SelectMany(e => e.Emails)
-                .Where(e => batch.Contains(e.Email))
+                .Where(e => chunk.Contains(e.Email))
                 .Select(e => new { e.EmployeeId, e.Email })
                 .ToListAsync(cancellationToken);
 
@@ -604,7 +723,7 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
 
         var now = _dateTimeProvider.Now;
         var newMappings = new List<ExternalIdentityMapping>();
-        var unmappedCount = 0;
+        var unmapped = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (var (externalId, user) in referenced)
         {
@@ -618,7 +737,7 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
                 resolved[externalId] = mapping.EmployeeId;
 
                 if (mapping.Status == ExternalIdentityMappingStatus.Unmapped)
-                    unmappedCount++;
+                    unmapped.Add(externalId);
             }
             else if (autoMatched.HasValue)
             {
@@ -633,7 +752,7 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
                     scope, externalId,
                     user.Email, user.DisplayName, user.Handle, EventActor.Sync(null), now));
                 resolved[externalId] = null;
-                unmappedCount++;
+                unmapped.Add(externalId);
             }
         }
 
@@ -643,14 +762,7 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
         await _workDbContext.SaveChangesAsync(cancellationToken);
         await unitOfWork.CommitAsync(cancellationToken);
 
-        if (unmappedCount > 0)
-        {
-            _logger.LogInformation(
-                "{UnmappedCount} of {TotalCount} external identities on connection {ConnectionId} could not be resolved to an employee and are awaiting mapping.",
-                unmappedCount, referenced.Count, request.ConnectionId);
-        }
-
-        return resolved;
+        return new IdentityResolution(resolved, unmapped);
     }
 
     private static WorkItemExtended? CreateExtendedPropsIfNeeded(Guid workItemId, IExternalWorkItem externalWorkItem)
@@ -849,40 +961,122 @@ public sealed class SyncExternalWorkItemsCommandHandler(IWorkDbContext workDbCon
 
     private sealed record EmployeeIds(Guid? CreatedById, Guid? LastModifiedById, Guid? AssignedToId);
 
-    private sealed record WorkItemSyncLog
+    /// <summary>What resolving one batch's people found.</summary>
+    /// <param name="Resolved">Each external identity the batch referenced, with the employee it resolved to.</param>
+    /// <param name="Unmapped">The identities among them still awaiting an admin's mapping.</param>
+    private sealed record IdentityResolution(Dictionary<string, Guid?> Resolved, HashSet<string> Unmapped);
+
+    /// <summary>Every employee each external identity was resolved to over one sync's save batches.</summary>
+    private sealed class ResolvedIdentities
     {
-        public WorkItemSyncLog(int requested)
+        private readonly Dictionary<string, List<Guid?>> _resolved = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _unmapped = new(StringComparer.Ordinal);
+
+        /// <summary>Whether any identity has been resolved.</summary>
+        public bool Any => _resolved.Count > 0;
+
+        /// <summary>How many distinct identities have been resolved.</summary>
+        public int Count => _resolved.Count;
+
+        /// <summary>How many of them were awaiting a mapping when last resolved.</summary>
+        public int UnmappedCount => _unmapped.Count;
+
+        /// <summary>Records what one batch's resolution found.</summary>
+        public void Add(IdentityResolution batch)
         {
-            Requested = requested;
+            foreach (var (externalId, employeeId) in batch.Resolved)
+            {
+                if (!_resolved.TryGetValue(externalId, out var employeeIds))
+                    _resolved[externalId] = employeeIds = [];
+
+                if (!employeeIds.Contains(employeeId))
+                    employeeIds.Add(employeeId);
+
+                if (batch.Unmapped.Contains(externalId))
+                    _unmapped.Add(externalId);
+                else
+                    _unmapped.Remove(externalId);
+            }
         }
 
-        public int Requested { get; init; }
+        /// <summary>
+        /// The resolutions to catch up from: the first holds every identity with the first employee it resolved to,
+        /// each later one only the identities resolved to more than that many, with the next.
+        /// </summary>
+        public IEnumerable<Dictionary<string, Guid?>> Rounds()
+        {
+            for (var round = 0; ; round++)
+            {
+                var resolutions = _resolved
+                    .Where(r => r.Value.Count > round)
+                    .ToDictionary(r => r.Key, r => r.Value[round], StringComparer.Ordinal);
+                if (resolutions.Count == 0)
+                    yield break;
+
+                yield return resolutions;
+            }
+        }
+    }
+
+    /// <summary>Counts what one sync did with the items it read, for its summary log line and its result.</summary>
+    private sealed record WorkItemSyncLog
+    {
+        /// <summary>Items read from the source, valid or not.</summary>
+        public int Read { get; private set; }
+
+        /// <summary>Items created in Wayd.</summary>
         public int Created { get; private set; }
+
+        /// <summary>Items already in Wayd that were updated.</summary>
         public int Updated { get; private set; }
+
+        /// <summary>Items skipped: invalid, of an unknown type or status, or refused by the update.</summary>
         public int Errors { get; private set; }
+
+        /// <summary>Items saved, created or updated.</summary>
         public int Processed => Created + Updated;
+
+        /// <summary>
+        /// The external id of the item being synced when nothing has yet been recorded for it; set while an unexpected
+        /// exception escapes, so the summary names the item it stopped on.
+        /// </summary>
         public int? LastExternalId { get; private set; }
 
-        public void ItemRequested(int externalId)
+        /// <summary>The newest change among the items read; null while none has been.</summary>
+        public Instant? NewestRead { get; private set; }
+
+        /// <summary>The oldest change among the items skipped; null while none has been.</summary>
+        public Instant? OldestNotSaved { get; private set; }
+
+        /// <summary>Counts an item read from the source, valid or not.</summary>
+        public void ItemRead(IExternalWorkItem item)
+        {
+            Read++;
+            if (NewestRead is null || item.LastModified > NewestRead)
+                NewestRead = item.LastModified;
+        }
+
+        /// <summary>Marks the item now being synced.</summary>
+        public void ItemStarted(int externalId)
         {
             LastExternalId = externalId;
         }
 
+        /// <summary>Counts the current item as created.</summary>
         public void ItemCreated()
         {
             Created++;
             LastExternalId = null;
         }
 
+        /// <summary>Counts the current item as updated.</summary>
         public void ItemUpdated()
         {
             Updated++;
             LastExternalId = null;
         }
 
-        /// <summary>The oldest change among the items skipped; null while none has been.</summary>
-        public Instant? OldestNotSaved { get; private set; }
-
+        /// <summary>Counts an item skipped, changed at <paramref name="lastModified"/>.</summary>
         public void ItemError(Instant lastModified)
         {
             Errors++;

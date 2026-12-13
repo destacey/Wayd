@@ -50,19 +50,30 @@ internal class WorkItemResponse
     private bool _richTextConverted;
 
     /// <summary>
-    /// Replaces the rich-text fields with their Markdown, once. The work item client calls it as each batch
-    /// arrives, so a sync holds the project's Markdown rather than its raw HTML, inline images and all, until
-    /// every batch is read.
+    /// Replaces the rich-text fields with their Markdown, once. The work item service calls it on each batch as it
+    /// arrives, so a sync never holds the raw HTML, inline images and all, of more than one batch.
     /// </summary>
-    internal void ConvertRichTextToMarkdown()
+    /// <param name="keptAsPlainText">
+    /// Told of each field that could not be converted and was kept as its plain text: its reference name and why.
+    /// </param>
+    internal void ConvertRichTextToMarkdown(Action<string, Exception>? keptAsPlainText = null)
     {
         if (_richTextConverted)
             return;
 
-        Fields.Description = RichTextMarkdown.ToMarkdown(Fields.Description, FormatOf(WorkItemRichTextFields.Description));
-        Fields.AcceptanceCriteria = RichTextMarkdown.ToMarkdown(Fields.AcceptanceCriteria, FormatOf(WorkItemRichTextFields.AcceptanceCriteria));
-        Fields.ReproSteps = RichTextMarkdown.ToMarkdown(Fields.ReproSteps, FormatOf(WorkItemRichTextFields.ReproSteps));
+        Fields.Description = Convert(Fields.Description, WorkItemRichTextFields.Description);
+        Fields.AcceptanceCriteria = Convert(Fields.AcceptanceCriteria, WorkItemRichTextFields.AcceptanceCriteria);
+        Fields.ReproSteps = Convert(Fields.ReproSteps, WorkItemRichTextFields.ReproSteps);
         _richTextConverted = true;
+
+        string? Convert(string? value, string field)
+        {
+            var markdown = RichTextMarkdown.ToMarkdown(value, FormatOf(field), out var cause);
+            if (cause is not null)
+                keptAsPlainText?.Invoke(field, cause);
+
+            return markdown;
+        }
     }
 }
 

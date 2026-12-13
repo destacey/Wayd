@@ -106,6 +106,14 @@ public sealed class Workspace : BaseSoftDeletableEntity, IActivatable<WorkspaceA
     public bool NeedsFullSync { get; private set; }
 
     /// <summary>
+    /// The newest change the source reported among the work items read by the last item sync whose every step
+    /// succeeded; null before one has. A differential sync reads what changed after it. Kept apart from the items'
+    /// own change times because a sync that fails part way has saved some of the items it read, and the newest of
+    /// those can be later than one it never reached.
+    /// </summary>
+    public Instant? WorkItemsSyncedThrough { get; private set; }
+
+    /// <summary>
     /// A collection of work items in the workspace.
     /// </summary>
     public IReadOnlyCollection<WorkItem> WorkItems => _workItems.AsReadOnly();
@@ -185,6 +193,21 @@ public sealed class Workspace : BaseSoftDeletableEntity, IActivatable<WorkspaceA
     public void WorkItemHistoryReadToEnd(Instant now)
     {
         WorkItemHistoryBackfilledOn ??= now;
+    }
+
+    /// <summary>
+    /// Records that an item sync completed every step, having read items changed up to <paramref name="through"/>.
+    /// Only moves forward: a sync that read nothing newer, such as a full sync after the newest item was deleted,
+    /// leaves the point already reached.
+    /// </summary>
+    /// <returns>Whether the point moved.</returns>
+    public bool WorkItemsSynced(Instant through)
+    {
+        if (WorkItemsSyncedThrough >= through)
+            return false;
+
+        WorkItemsSyncedThrough = through;
+        return true;
     }
 
     /// <summary>Records that a full sync read the workspace's items and rebuilt its history.</summary>

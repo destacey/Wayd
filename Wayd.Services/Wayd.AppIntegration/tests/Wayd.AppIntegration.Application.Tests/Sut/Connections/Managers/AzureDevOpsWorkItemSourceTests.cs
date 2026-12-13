@@ -151,12 +151,12 @@ public class AzureDevOpsWorkItemSourceTests
         StubWorkspaceWorkTypes("User Story");
 
         _mocker.GetMock<IDispatcher>()
-            .Setup(s => s.Send(It.IsAny<GetWorkspaceMostRecentChangeDateQuery>(), It.IsAny<CancellationToken>()))
+            .Setup(s => s.Send(It.IsAny<GetWorkItemsSyncWatermarkQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success<Instant?>(null));
 
         _mocker.GetMock<IAzureDevOpsService>()
             .Setup(s => s.GetWorkItems(It.IsAny<AzureDevOpsConnectionContext>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<string[]>(), It.IsAny<Dictionary<Guid, Guid?>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success(new List<IExternalWorkItem>()));
+            .ReturnsAsync(Result.Success(new ExternalWorkItemsRead([], null)));
 
         _mocker.GetMock<IAzureDevOpsService>()
             .Setup(s => s.GetParentLinkChanges(It.IsAny<AzureDevOpsConnectionContext>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<string[]>(), It.IsAny<CancellationToken>()))
@@ -1122,7 +1122,7 @@ public class AzureDevOpsWorkItemSourceTests
         StubWorkItemSubSteps();
         var watermark = Instant.FromUtc(2026, 10, 1, 8, 30);
         _mocker.GetMock<IDispatcher>()
-            .Setup(s => s.Send(It.IsAny<GetWorkspaceMostRecentChangeDateQuery>(), It.IsAny<CancellationToken>()))
+            .Setup(s => s.Send(It.IsAny<GetWorkItemsSyncWatermarkQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success<Instant?>(watermark));
         var target = new WorkspaceSyncTarget(Guid.CreateVersion7(), Guid.CreateVersion7(), "Project", "key", WorkItemSyncFilters.Empty);
 
@@ -1223,6 +1223,213 @@ public class AzureDevOpsWorkItemSourceTests
         result.Value.PartialFailureMessage.Should().Contain("deleted").And.Contain("AzDO returned 500");
     }
 
+    /// <summary>
+    /// Stubs the item steps to read items changed at <paramref name="changes"/> from a query run at
+    /// <paramref name="asOf"/>, and save all but those reaching back to <paramref name="oldestNotSaved"/>.
+    /// </summary>
+    private void StubItemsRead(Instant[] changes, Instant? asOf = null, Instant? oldestNotSaved = null)
+    {
+        StubWorkItemSubSteps();
+
+        var items = changes.Select(c => Mock.Of<IExternalWorkItem>(w => w.LastModified == c)).ToList();
+        _mocker.GetMock<IAzureDevOpsService>()
+            .Setup(s => s.GetWorkItems(It.IsAny<AzureDevOpsConnectionContext>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<string[]>(), It.IsAny<Dictionary<Guid, Guid?>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(new ExternalWorkItemsRead(items, asOf)));
+        _mocker.GetMock<IDispatcher>()
+            .Setup(s => s.Send(It.IsAny<GetIterationMappingsQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<string, Guid>());
+        _mocker.GetMock<IDispatcher>()
+            .Setup(s => s.Send(It.IsAny<SyncExternalWorkItemsCommand>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(new ExternalWorkItemsSynced(oldestNotSaved)));
+        _mocker.GetMock<IDispatcher>()
+            .Setup(s => s.Send(It.IsAny<RecordWorkItemsSyncedCommand>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success());
+    }
+
+    [Theory]
+    [InlineData(SyncType.Differential)]
+    [InlineData(SyncType.Full)]
+    public async Task SyncWorkItems_WhenEveryStepSucceeds_RecordsWhenTheQueryRan(SyncType syncType)
+    {
+        // Arrange
+        _sut.Bind(BuildDescriptor());
+        var queryRan = Instant.FromUtc(2026, 11, 2, 14, 0);
+        StubItemsRead([queryRan.Minus(Duration.FromDays(3)), queryRan.Plus(Duration.FromMinutes(2))], asOf: queryRan);
+        var target = new WorkspaceSyncTarget(Guid.CreateVersion7(), Guid.CreateVersion7(), "Project", "key", WorkItemSyncFilters.Empty);
+
+        // Act
+        var result = await _sut.SyncWorkItems(target, syncType, Guid.CreateVersion7(), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        _mocker.GetMock<IDispatcher>().Verify(d => d.Send(
+            It.Is<RecordWorkItemsSyncedCommand>(c => c.WorkspaceId == target.InternalWorkspaceId && c.SyncedThrough == queryRan),
+            It.IsAny<CancellationToken>()), Times.Once,
+            "an item fetched after the query can carry a change later than one the query missed");
+    }
+
+    [Fact]
+    public async Task SyncWorkItems_WhenNoItemsChanged_RecordsWhenTheQueryRan()
+    {
+        // Arrange
+        _sut.Bind(BuildDescriptor());
+        var queryRan = Instant.FromUtc(2026, 11, 2, 14, 0);
+        StubItemsRead([], asOf: queryRan);
+        var target = new WorkspaceSyncTarget(Guid.CreateVersion7(), Guid.CreateVersion7(), "Project", "key", WorkItemSyncFilters.Empty);
+
+        // Act
+        await _sut.SyncWorkItems(target, SyncType.Differential, Guid.CreateVersion7(), TestContext.Current.CancellationToken);
+
+        // Assert
+        _mocker.GetMock<IDispatcher>().Verify(d => d.Send(
+            It.Is<RecordWorkItemsSyncedCommand>(c => c.SyncedThrough == queryRan), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task SyncWorkItems_WhenAnItemWasNotSaved_RecordsJustBeforeIt()
+    {
+        // Arrange
+        _sut.Bind(BuildDescriptor());
+        var queryRan = Instant.FromUtc(2026, 11, 2, 14, 0);
+        var notSaved = queryRan.Minus(Duration.FromHours(2));
+        StubItemsRead([notSaved, queryRan.Minus(Duration.FromHours(1))], asOf: queryRan, oldestNotSaved: notSaved);
+        var target = new WorkspaceSyncTarget(Guid.CreateVersion7(), Guid.CreateVersion7(), "Project", "key", WorkItemSyncFilters.Empty);
+
+        // Act
+        await _sut.SyncWorkItems(target, SyncType.Differential, Guid.CreateVersion7(), TestContext.Current.CancellationToken);
+
+        // Assert
+        _mocker.GetMock<IDispatcher>().Verify(d => d.Send(
+            It.Is<RecordWorkItemsSyncedCommand>(c => c.SyncedThrough < notSaved && c.SyncedThrough > notSaved.Minus(Duration.FromMilliseconds(1))),
+            It.IsAny<CancellationToken>()), Times.Once,
+            "the next sync must read the unsaved item again");
+    }
+
+    [Theory]
+    [InlineData(SyncType.Differential)]
+    [InlineData(SyncType.Full)]
+    public async Task SyncWorkItems_WhenAzureDevOpsDoesNotSayWhenTheQueryRan_RecordsTheNewestChangeRead(SyncType syncType)
+    {
+        // Arrange
+        _sut.Bind(BuildDescriptor());
+        var newest = Instant.FromUtc(2026, 11, 2, 14, 5);
+        StubItemsRead([newest.Minus(Duration.FromDays(3)), newest, newest.Minus(Duration.FromHours(1))]);
+        var target = new WorkspaceSyncTarget(Guid.CreateVersion7(), Guid.CreateVersion7(), "Project", "key", WorkItemSyncFilters.Empty);
+
+        // Act
+        var result = await _sut.SyncWorkItems(target, syncType, Guid.CreateVersion7(), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        _mocker.GetMock<IDispatcher>().Verify(d => d.Send(
+            It.Is<RecordWorkItemsSyncedCommand>(c => c.WorkspaceId == target.InternalWorkspaceId && c.SyncedThrough == newest),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task SyncWorkItems_WhenAStepFails_RecordsNothing()
+    {
+        // Arrange
+        _sut.Bind(BuildDescriptor());
+        StubItemsRead([Instant.FromUtc(2026, 11, 2, 14, 5)]);
+        _mocker.GetMock<IAzureDevOpsService>()
+            .Setup(s => s.GetDependencyLinkChanges(It.IsAny<AzureDevOpsConnectionContext>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<string[]>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure<List<IExternalWorkItemLink>>("AzDO returned 500"));
+        var target = new WorkspaceSyncTarget(Guid.CreateVersion7(), Guid.CreateVersion7(), "Project", "key", WorkItemSyncFilters.Empty);
+
+        // Act
+        var result = await _sut.SyncWorkItems(target, SyncType.Differential, Guid.CreateVersion7(), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Value.HadPartialFailure.Should().BeTrue();
+        _mocker.GetMock<IDispatcher>().Verify(d => d.Send(It.IsAny<RecordWorkItemsSyncedCommand>(), It.IsAny<CancellationToken>()), Times.Never,
+            "the dependency links changed since the same point would be skipped by a sync reading after a later one");
+    }
+
+    [Fact]
+    public async Task SyncWorkItems_WhenTheItemsFailToSave_RecordsNothing()
+    {
+        // Arrange
+        _sut.Bind(BuildDescriptor());
+        StubItemsRead([Instant.FromUtc(2026, 11, 2, 14, 5)]);
+        _mocker.GetMock<IDispatcher>()
+            .Setup(s => s.Send(It.IsAny<SyncExternalWorkItemsCommand>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure<ExternalWorkItemsSynced>("save failed"));
+        var target = new WorkspaceSyncTarget(Guid.CreateVersion7(), Guid.CreateVersion7(), "Project", "key", WorkItemSyncFilters.Empty);
+
+        // Act
+        var result = await _sut.SyncWorkItems(target, SyncType.Differential, Guid.CreateVersion7(), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Value.HadPartialFailure.Should().BeTrue();
+        _mocker.GetMock<IDispatcher>().Verify(d => d.Send(It.IsAny<RecordWorkItemsSyncedCommand>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task SyncWorkItems_WhenNoItemsChangedAndAzureDevOpsDoesNotSayWhenTheQueryRan_RecordsNothing()
+    {
+        // Arrange
+        _sut.Bind(BuildDescriptor());
+        StubItemsRead([]);
+        var target = new WorkspaceSyncTarget(Guid.CreateVersion7(), Guid.CreateVersion7(), "Project", "key", WorkItemSyncFilters.Empty);
+
+        // Act
+        var result = await _sut.SyncWorkItems(target, SyncType.Differential, Guid.CreateVersion7(), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        _mocker.GetMock<IDispatcher>().Verify(d => d.Send(It.IsAny<RecordWorkItemsSyncedCommand>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    public static TheoryData<string> RecordingFailures => ["returns a failure", "throws"];
+
+    [Theory]
+    [MemberData(nameof(RecordingFailures))]
+    public async Task SyncWorkItems_WhenRecordingFails_LeavesTheSyncSuccessful(string failure)
+    {
+        // Arrange
+        _sut.Bind(BuildDescriptor());
+        StubItemsRead([Instant.FromUtc(2026, 11, 2, 14, 5)]);
+        var record = _mocker.GetMock<IDispatcher>()
+            .Setup(s => s.Send(It.IsAny<RecordWorkItemsSyncedCommand>(), It.IsAny<CancellationToken>()));
+        if (failure == "throws")
+            record.ThrowsAsync(new InvalidOperationException("database unavailable"));
+        else
+            record.ReturnsAsync(Result.Failure("workspace not found"));
+        var target = new WorkspaceSyncTarget(Guid.CreateVersion7(), Guid.CreateVersion7(), "Project", "key", WorkItemSyncFilters.Empty);
+
+        // Act
+        var result = await _sut.SyncWorkItems(target, SyncType.Differential, Guid.CreateVersion7(), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.HadPartialFailure.Should().BeFalse("the items are synced, and the next sync reads again from the point already recorded");
+        result.Value.WorkItemsProcessed.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task SyncWorkItems_Differential_WhenTheWatermarkCannotBeRead_FailsWithoutQueryingAzureDevOps()
+    {
+        // Arrange
+        _sut.Bind(BuildDescriptor());
+        StubItemsRead([]);
+        _mocker.GetMock<IDispatcher>()
+            .Setup(s => s.Send(It.IsAny<GetWorkItemsSyncWatermarkQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure<Instant?>("unavailable"));
+        var target = new WorkspaceSyncTarget(Guid.CreateVersion7(), Guid.CreateVersion7(), "Project", "key", WorkItemSyncFilters.Empty);
+
+        // Act
+        var result = await _sut.SyncWorkItems(target, SyncType.Differential, Guid.CreateVersion7(), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        _mocker.GetMock<IAzureDevOpsService>().Verify(s => s.GetWorkItems(It.IsAny<AzureDevOpsConnectionContext>(), It.IsAny<string>(),
+            It.IsAny<DateTime>(), It.IsAny<string[]>(), It.IsAny<Dictionary<Guid, Guid?>>(), It.IsAny<CancellationToken>()), Times.Never,
+            "reading from the start would also ask for every item ever retyped out of the synced set");
+        _mocker.GetMock<IAzureDevOpsService>().Verify(s => s.GetDeletedWorkItemIds(It.IsAny<AzureDevOpsConnectionContext>(), It.IsAny<string>(),
+            It.IsAny<DateTime?>(), It.IsAny<string[]>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     [Fact]
     public async Task SyncWorkItems_WhenAStepThrows_DegradesTheWorkspaceAndRunsTheRest()
     {
@@ -1313,7 +1520,7 @@ public class AzureDevOpsWorkItemSourceTests
 
         StubWorkspaceWorkTypes("User Story");
         _mocker.GetMock<IDispatcher>()
-            .Setup(s => s.Send(It.IsAny<GetWorkspaceMostRecentChangeDateQuery>(), It.IsAny<CancellationToken>()))
+            .Setup(s => s.Send(It.IsAny<GetWorkItemsSyncWatermarkQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success<Instant?>(null));
 
         var threeItems = new List<IExternalWorkItem>
@@ -1328,7 +1535,7 @@ public class AzureDevOpsWorkItemSourceTests
 
         _mocker.GetMock<IAzureDevOpsService>()
             .Setup(s => s.GetWorkItems(It.IsAny<AzureDevOpsConnectionContext>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<string[]>(), It.IsAny<Dictionary<Guid, Guid?>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success(threeItems));
+            .ReturnsAsync(Result.Success(new ExternalWorkItemsRead(threeItems, null)));
         _mocker.GetMock<IAzureDevOpsService>()
             .Setup(s => s.GetParentLinkChanges(It.IsAny<AzureDevOpsConnectionContext>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<string[]>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(twoParentChanges));
@@ -1344,7 +1551,7 @@ public class AzureDevOpsWorkItemSourceTests
             .ReturnsAsync(new Dictionary<string, Guid>());
         _mocker.GetMock<IDispatcher>()
             .Setup(s => s.Send(It.IsAny<SyncExternalWorkItemsCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success());
+            .ReturnsAsync(Result.Success(new ExternalWorkItemsSynced(null)));
         _mocker.GetMock<IDispatcher>()
             .Setup(s => s.Send(It.IsAny<SyncExternalWorkItemParentChangesCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success());
@@ -1417,13 +1624,13 @@ public class AzureDevOpsWorkItemSourceTests
         StubWorkItemSubSteps();
         _mocker.GetMock<IAzureDevOpsService>()
             .Setup(s => s.GetWorkItems(It.IsAny<AzureDevOpsConnectionContext>(), It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<string[]>(), It.IsAny<Dictionary<Guid, Guid?>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success(Enumerable.Range(0, itemsReturned).Select(_ => Mock.Of<IExternalWorkItem>()).ToList()));
+            .ReturnsAsync(Result.Success(new ExternalWorkItemsRead(Enumerable.Range(0, itemsReturned).Select(_ => Mock.Of<IExternalWorkItem>()).ToList(), null)));
         _mocker.GetMock<IDispatcher>()
             .Setup(s => s.Send(It.IsAny<GetIterationMappingsQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Dictionary<string, Guid>());
         _mocker.GetMock<IDispatcher>()
             .Setup(s => s.Send(It.IsAny<SyncExternalWorkItemsCommand>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Result.Success());
+            .ReturnsAsync(Result.Success(new ExternalWorkItemsSynced(null)));
 
         var target = new WorkspaceSyncTarget(Guid.CreateVersion7(), workspaceId, "Synced", "key", WorkItemSyncFilters.Empty);
         (await _sut.SyncWorkItems(target, syncType, Guid.CreateVersion7(), TestContext.Current.CancellationToken)).IsSuccess.Should().BeTrue();

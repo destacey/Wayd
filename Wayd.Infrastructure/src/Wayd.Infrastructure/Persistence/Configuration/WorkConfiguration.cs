@@ -850,6 +850,7 @@ public class WorkspaceConfig : IEntityTypeConfiguration<Workspace>
         builder.Property(w => w.IsActive);
         builder.Property(w => w.WorkItemHistoryWatermark).HasMaxLength(1024);
         builder.Property(w => w.NeedsFullSync).IsRequired();
+        builder.Property(w => w.WorkItemsSyncedThrough);
 
         // Value Objects
         builder.ConfigureOwnershipInfo();

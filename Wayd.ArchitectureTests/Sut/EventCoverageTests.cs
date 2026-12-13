@@ -196,6 +196,7 @@ public partial class EventCoverageTests
         ["Workspace.SetWorkItemHistoryWatermark(String)"] = "Sync bookkeeping on where the workspace's sync stands, not a fact about the workspace.",
         ["Workspace.WorkItemHistoryReadToEnd(Instant)"] = "Sync bookkeeping on where the workspace's sync stands, not a fact about the workspace.",
         ["Workspace.FullSyncCompleted()"] = "Sync bookkeeping on where the workspace's sync stands, not a fact about the workspace.",
+        ["Workspace.WorkItemsSynced(Instant)"] = "Sync bookkeeping on where the workspace's sync stands, not a fact about the workspace.",
         ["AzureDevOpsBoardsConnection.SetSystemId(String)"] = "#956.",
         ["AzureDevOpsBoardsConnection.SyncWorkspaces(IEnumerable<AzureDevOpsBoardsWorkspace>, Instant)"] = "#956.",
         ["AzureDevOpsBoardsConnection.SyncProcesses(IEnumerable<AzureDevOpsBoardsWorkProcess>, Instant)"] = "#956.",

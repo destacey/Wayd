@@ -17,7 +17,7 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212031326_Add-WorkItemRichText";
+    public override string LastMigrationId => "20261212215600_Add-WorkspaceWorkItemsSyncedThrough";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -9907,6 +9907,9 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("WorkItemHistoryWatermark")
                     .HasMaxLength(1024)
                     .HasColumnType("nvarchar(1024)");
+
+                b.Property<DateTime?>("WorkItemsSyncedThrough")
+                    .HasColumnType("datetime2");
 
                 b.Property<Guid>("WorkProcessId")
                     .HasColumnType("uniqueidentifier");

@@ -156,6 +156,7 @@ public class SyncExternalWorkItemsCommandHandlerTests : IDisposable
 
         // Assert
         result.IsSuccess.Should().BeTrue();
+        result.Value.OldestNotSaved.Should().Be(externalWorkItem.LastModified);
         _fakeWorkDbContext.SaveChangesCallCount.Should().BeGreaterThan(0); // SaveChanges called even though item skipped
     }
 
@@ -194,6 +195,7 @@ public class SyncExternalWorkItemsCommandHandlerTests : IDisposable
 
         // Assert
         result.IsSuccess.Should().BeTrue();
+        result.Value.OldestNotSaved.Should().Be(externalWorkItem.LastModified);
         _fakeWorkDbContext.SaveChangesCallCount.Should().BeGreaterThan(0);
     }
 
@@ -301,6 +303,7 @@ public class SyncExternalWorkItemsCommandHandlerTests : IDisposable
 
         // Assert
         result.IsSuccess.Should().BeTrue();
+        result.Value.OldestNotSaved.Should().BeNull();
         _fakeWorkDbContext.SaveChangesCallCount.Should().BeGreaterThan(0);
     }
 
@@ -439,6 +442,7 @@ public class SyncExternalWorkItemsCommandHandlerTests : IDisposable
 
         // Assert
         result.IsSuccess.Should().BeTrue();
+        result.Value.OldestNotSaved.Should().Be(badItem.LastModified, "a sync must read the refused item again");
         refused.Title.Should().Be(refusedTitle);
         synced.Effort.Should().Be(8);
         _fakeWorkDbContext.SaveChangesCallCount.Should().Be(1);

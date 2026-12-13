@@ -127,10 +127,38 @@ public class WorkItemClientTests
         var result = await _sut.GetWorkItemIds(ProjectName, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), [], excludeWorkItemTypes: false, TestContext.Current.CancellationToken);
 
         // Assert
-        result.Should().HaveCount(10_002);
+        result.Ids.Should().HaveCount(10_002);
         _handler.Requests.Should().HaveCount(2);
         GetWiqlQuery(_handler.Requests[0].Body!).Should().Contain("[System.Id] > 0");
         GetWiqlQuery(_handler.Requests[1].Body!).Should().Contain("[System.Id] > 10000");
+    }
+
+    [Fact]
+    public async Task GetWorkItemIds_ReturnsWhenTheFirstPageRan()
+    {
+        // Arrange - the first page is the earliest, so every page's results reach at least that far
+        _handler.EnqueueResponse(HttpStatusCode.OK, WiqlIdsJson([.. Enumerable.Range(1, 10_000)], "2026-11-02T14:00:00.123Z"));
+        _handler.EnqueueResponse(HttpStatusCode.OK, WiqlIdsJson([10_001], "2026-11-02T14:00:05.456Z"));
+
+        // Act
+        var result = await _sut.GetWorkItemIds(ProjectName, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), [], excludeWorkItemTypes: false, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.AsOf.Should().Be(new DateTimeOffset(2026, 11, 2, 14, 0, 0, 123, TimeSpan.Zero));
+    }
+
+    [Fact]
+    public async Task GetWorkItemIds_WithNoResults_StillReturnsWhenTheQueryRan()
+    {
+        // Arrange
+        _handler.EnqueueResponse(HttpStatusCode.OK, WiqlIdsJson([], "2026-11-02T14:00:00Z"));
+
+        // Act
+        var result = await _sut.GetWorkItemIds(ProjectName, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), [], excludeWorkItemTypes: false, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Ids.Should().BeEmpty();
+        result.AsOf.Should().Be(new DateTimeOffset(2026, 11, 2, 14, 0, 0, TimeSpan.Zero));
     }
 
     [Fact]
@@ -356,10 +384,11 @@ public class WorkItemClientTests
         return document.RootElement.GetProperty("query").GetString()!;
     }
 
-    private static string WiqlIdsJson(int[] ids)
+    private static string WiqlIdsJson(int[] ids, string? asOf = null)
     {
         var items = string.Join(",", ids.Select(id => $$"""{"id":{{id}}}"""));
-        return $$"""{"queryType":"flat","queryResultType":"workItem","workItems":[{{items}}]}""";
+        var asOfProperty = asOf is null ? "" : $$""","asOf":"{{asOf}}" """;
+        return $$"""{"queryType":"flat","queryResultType":"workItem"{{asOfProperty}},"workItems":[{{items}}]}""";
     }
 
     private static string LinkBatchJson(int sourceId, bool isLastBatch, string continuationToken)

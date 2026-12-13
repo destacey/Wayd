@@ -245,6 +245,20 @@ public class WorkItemResponseTests
     }
 
     [Fact]
+    public void FormatOf_WithAnEmptyFormatMap_IsUnknown()
+    {
+        // Arrange - what workitemsbatch returns when the request names its fields, whatever the format
+        var workItem = MakeWorkItem(id: 503, iterationId: 0);
+        workItem.MultilineFieldsFormat = [];
+
+        // Act
+        var format = workItem.FormatOf("System.Description");
+
+        // Assert
+        format.Should().Be(RichTextFormat.Unknown);
+    }
+
+    [Fact]
     public void FormatOf_WithAFieldLeftOutOfTheReportedFormats_IsHtml()
     {
         // Arrange - once formats are reported, a field without one has never been switched to Markdown

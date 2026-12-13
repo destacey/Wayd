@@ -192,6 +192,25 @@ public class WorkItemServiceTests
     }
 
     [Fact]
+    public async Task GetWorkItems_WithAnEmptyFormatMap_KeepsMarkdownAsMarkdown()
+    {
+        // Arrange - workitemsbatch returns an empty map when the request names its fields, Markdown fields included
+        _handler.EnqueueResponse(HttpStatusCode.OK, WiqlIdsJson(101));
+        _handler.EnqueueResponse(HttpStatusCode.OK, """
+            {"count":1,"value":[{"id":101,"fields":{"System.Title":"T","System.WorkItemType":"Bug","System.State":"New",
+              "System.CreatedBy":{"uniqueName":"a@b.example"},"System.ChangedBy":{"uniqueName":"a@b.example"},
+              "System.Description":"1.  First\n2.  Second"},
+             "multilineFieldsFormat":{}}]}
+            """);
+
+        // Act
+        var workItems = await ReadAll(_sut);
+
+        // Assert
+        workItems.Should().ContainSingle().Which.Fields.Description.Should().Be("1.  First\n2.  Second");
+    }
+
+    [Fact]
     public async Task GetWorkItems_WhenRichTextIsKeptAsPlainText_LogsTheItemAndField()
     {
         // Arrange - the Markdown parser throws on nesting this deep, so the field keeps its text

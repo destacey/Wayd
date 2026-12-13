@@ -14,7 +14,7 @@ namespace Wayd.Integrations.AzureDevOps.Utils;
 /// <remarks>Public only so the tests can take it as a theory parameter; nothing outside this assembly uses it.</remarks>
 public enum RichTextFormat
 {
-    /// <summary>Azure DevOps did not say: the response carried no <c>multilineFieldsFormat</c> at all.</summary>
+    /// <summary>Azure DevOps did not say: the response's <c>multilineFieldsFormat</c> was missing or empty.</summary>
     Unknown,
 
     /// <summary>HTML, the format of every rich-text field an organization has not switched to Markdown.</summary>

@@ -21,19 +21,21 @@ internal class WorkItemResponse
 
     /// <summary>
     /// Each multi-line text field's format, keyed by field reference name: <c>markdown</c> for one an
-    /// organization has switched to Markdown, otherwise <c>html</c>. Null when Azure DevOps leaves it out.
+    /// organization has switched to Markdown, otherwise <c>html</c>. Null when Azure DevOps leaves it out, and
+    /// empty when the request names its <c>fields</c>: <c>workitemsbatch</c> reports no formats then, at 7.1 and
+    /// 7.2-preview alike.
     /// </summary>
     [JsonPropertyName("multilineFieldsFormat")]
     public Dictionary<string, string>? MultilineFieldsFormat { get; set; }
 
     /// <summary>
     /// How a rich-text field holds its value. Once Azure DevOps reports formats at all, a field it leaves out is
-    /// HTML, the format every field has until an organization switches it; only a response with no formats at all
-    /// leaves the format unknown.
+    /// HTML, the format every field has until an organization switches it; a response with no formats, the property
+    /// missing or empty, leaves the format unknown.
     /// </summary>
     internal RichTextFormat FormatOf(string fieldReferenceName)
     {
-        if (MultilineFieldsFormat is null)
+        if (MultilineFieldsFormat is null or { Count: 0 })
             return RichTextFormat.Unknown;
 
         foreach (var (field, format) in MultilineFieldsFormat)

@@ -58,7 +58,7 @@ internal class WorkItemFieldsResponse
     [JsonPropertyName("System.Tags")]
     public string? Tags { get; set; }
 
-    /// <summary>The item's description, as HTML or Markdown; <see cref="WorkItemResponse.MultilineFieldsFormat"/> says which.</summary>
+    /// <summary>The item's description, as HTML or Markdown; <see cref="WorkItemResponse.FormatOf"/> tells which.</summary>
     [JsonPropertyName(WorkItemRichTextFields.Description)]
     public string? Description { get; set; }
 

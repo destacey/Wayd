@@ -1,3 +1,4 @@
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Common.Application.Discussions;
 using Wayd.Common.Application.FeatureManagement;
 using Wayd.Common.Application.Persistence;
@@ -53,7 +54,7 @@ public sealed class IntakeRequestDiscussionChannelType(
     /// <inheritdoc/>
     public async Task<DiscussionAccess?> Resolve(Guid ownerId, CancellationToken cancellationToken)
     {
-        if (!await _featureFlags.IsEnabled(FeatureFlags.Names.DemandManagement, cancellationToken))
+        if (!await _featureFlags.IsEnabled(Modules.Names.DemandManagement, cancellationToken))
             return null;
 
         var reader = await Reader(cancellationToken);
@@ -133,7 +134,7 @@ public sealed class IntakeRequestDiscussionChannelType(
     /// </remarks>
     public async Task<DiscussionSettingsAccess?> ResolveSettings(Guid? scopeId, CancellationToken cancellationToken)
     {
-        if (!await _featureFlags.IsEnabled(FeatureFlags.Names.DemandManagement, cancellationToken))
+        if (!await _featureFlags.IsEnabled(Modules.Names.DemandManagement, cancellationToken))
             return null;
 
         if (scopeId is { } deskId && !await _dbContext.IntakeDesks.AnyAsync(d => d.Id == deskId, cancellationToken))

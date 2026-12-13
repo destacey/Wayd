@@ -8,19 +8,14 @@ const modules = [
   moduleDto(FeatureFlagModule.Platform, 'Platform', 1),
 ]
 
-const productSwitch = flagDto({
-  id: 1,
-  name: 'product-management',
-  displayName: 'Product Management',
-  module: FeatureFlagModule.ProductManagement,
-  isModuleSwitch: true,
-})
 const incidents = flagDto({
   id: 2,
   name: 'incident-management',
   displayName: 'Incident Management',
   description: 'Severity scales and incident records.',
   module: FeatureFlagModule.ProductManagement,
+  moduleName: 'product-management',
+  isModuleEnabled: false,
 })
 const storyMaps = flagDto({
   id: 3,
@@ -33,7 +28,7 @@ const poker = flagDto({
   displayName: 'planning Poker',
 })
 
-const flags = [productSwitch, incidents, storyMaps, poker]
+const flags = [incidents, storyMaps, poker]
 
 describe('groupFeatureFlags', () => {
   it('orders modules, leaves out empty ones, and sorts flags by display name', () => {
@@ -48,22 +43,21 @@ describe('groupFeatureFlags', () => {
     expect(groups[0].flags.map((f) => f.id)).toEqual([4, 3])
   })
 
-  it('separates the module switch from the module flags', () => {
+  it('marks a group whose module is off', () => {
     // Arrange / Act
-    const product = groupFeatureFlags(modules, flags)[1]
+    const [planning, product] = groupFeatureFlags(modules, flags)
 
     // Assert
-    expect(product.moduleSwitch).toBe(productSwitch)
-    expect(product.flags).toEqual([incidents])
+    expect(planning.moduleOff).toBe(false)
+    expect(product.moduleOff).toBe(true)
   })
 
-  it('keeps flags whose description matches, with their module switch', () => {
+  it('keeps flags whose description matches', () => {
     // Arrange / Act
     const groups = groupFeatureFlags(modules, flags, '  SEVERITY ')
 
     // Assert
     expect(groups).toHaveLength(1)
-    expect(groups[0].moduleSwitch).toBe(productSwitch)
     expect(groups[0].flags).toEqual([incidents])
   })
 
@@ -81,19 +75,6 @@ describe('groupFeatureFlags', () => {
 
     // Assert
     expect(groups.flatMap((g) => g.flags)).toEqual([storyMaps])
-  })
-
-  it('keeps a module switch that matches on its own', () => {
-    // Arrange
-    const onlySwitch = [productSwitch, storyMaps]
-
-    // Act
-    const groups = groupFeatureFlags(modules, onlySwitch, 'product-man')
-
-    // Assert
-    expect(groups).toHaveLength(1)
-    expect(groups[0].moduleSwitch).toBe(productSwitch)
-    expect(groups[0].flags).toEqual([])
   })
 
   it('keeps every flag of a module whose name matches', () => {

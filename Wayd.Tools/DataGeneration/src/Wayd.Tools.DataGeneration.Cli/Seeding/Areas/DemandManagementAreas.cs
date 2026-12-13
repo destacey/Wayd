@@ -18,8 +18,8 @@ public static class DemandManagementArea
     /// <summary>The key the settings area publishes channel ids under, keyed by name.</summary>
     public const string Channels = "demand-management.channels";
 
-    /// <summary>The feature flag every Demand Management endpoint is gated on.</summary>
-    public const string FeatureFlagName = "demand-management";
+    /// <summary>The module every Demand Management endpoint is gated on.</summary>
+    public const string ModuleName = "demand-management";
 }
 
 /// <summary>A Request Desk area, which has nothing to do when the seed was asked to skip it.</summary>
@@ -30,8 +30,8 @@ public abstract class DemandManagementSeedArea(string name, params string[] depe
 }
 
 /// <summary>
-/// Switches the module on. Every Demand Management endpoint answers 404 while its flag is off, and the flag is
-/// seeded off.
+/// Switches the module on. Every Demand Management endpoint answers 404 while the module is off, and an existing
+/// instance has it off until an administrator turns it on.
 /// </summary>
 public sealed class DemandManagementFeatureFlagArea() : DemandManagementSeedArea(DemandManagementArea.FeatureFlag)
 {
@@ -39,11 +39,11 @@ public sealed class DemandManagementFeatureFlagArea() : DemandManagementSeedArea
 
     public override async Task Run(SeedContext context, CancellationToken cancellationToken)
     {
-        var enabled = await context.Client.EnsureFeatureFlagEnabled(DemandManagementArea.FeatureFlagName, cancellationToken);
+        var enabled = await context.Client.EnsureModuleEnabled(DemandManagementArea.ModuleName, cancellationToken);
 
         context.Log(enabled
-            ? $"Enabled the '{DemandManagementArea.FeatureFlagName}' feature flag."
-            : $"The '{DemandManagementArea.FeatureFlagName}' feature flag is already enabled.");
+            ? $"Turned the '{DemandManagementArea.ModuleName}' module on."
+            : $"The '{DemandManagementArea.ModuleName}' module is already on.");
     }
 }
 

@@ -19,4 +19,7 @@ public enum FirstRunSetupFailure
 
     /// <summary>The token was accepted but the account could not be created, such as for a weak password.</summary>
     InvalidAccount,
+
+    /// <summary>The modules chosen cannot be on together, or one of them does not exist.</summary>
+    InvalidModules,
 }

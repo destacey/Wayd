@@ -1,3 +1,4 @@
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Common.Domain.Enums.DemandManagement;
 using Wayd.Common.Domain.FeatureManagement;
 using Wayd.Common.Domain.StatusWorkflows;
@@ -55,7 +56,7 @@ public static class DemandManagementWorkflowOwners
             (int)IntakeRequestStatusAlias.Withdrawn,
         ],
         [StatusCategory.Proposed, StatusCategory.Active, StatusCategory.Done, StatusCategory.Removed],
-        featureFlag: FeatureFlags.Names.DemandManagement);
+        featureFlag: Modules.Names.DemandManagement);
 
     /// <summary>Every owner type this module contributes, for registration at startup.</summary>
     public static WorkflowOwnerDescriptor[] All => [IntakeRequest];

@@ -13,13 +13,12 @@ public sealed class FeatureFlag : BaseAuditableEntity<int>
 {
     private FeatureFlag() { }
 
-    private FeatureFlag(string name, string displayName, string? description, FeatureFlagModule module, bool isModuleSwitch, bool isEnabled)
+    private FeatureFlag(string name, string displayName, string? description, FeatureFlagModule module, bool isEnabled)
     {
         Name = name;
         DisplayName = displayName;
         Description = description;
         Module = module;
-        IsModuleSwitch = isModuleSwitch;
         IsEnabled = isEnabled;
         IsArchived = false;
     }
@@ -49,11 +48,6 @@ public sealed class FeatureFlag : BaseAuditableEntity<int>
     /// The area of the app the flag belongs to, copied from the code's definition.
     /// </summary>
     public FeatureFlagModule Module { get; private set; }
-
-    /// <summary>
-    /// Whether the flag turns its whole module on or off, copied from the code's definition.
-    /// </summary>
-    public bool IsModuleSwitch { get; private set; }
 
     /// <summary>
     /// Whether this feature is globally enabled.
@@ -94,13 +88,11 @@ public sealed class FeatureFlag : BaseAuditableEntity<int>
         var changed = DisplayName != displayName
             || Description != description
             || Module != definition.Module
-            || IsModuleSwitch != definition.IsModuleSwitch
             || IsArchived;
 
         DisplayName = displayName;
         Description = description;
         Module = definition.Module;
-        IsModuleSwitch = definition.IsModuleSwitch;
         IsArchived = false;
 
         return changed;
@@ -139,7 +131,6 @@ public sealed class FeatureFlag : BaseAuditableEntity<int>
             definition.DisplayName.Trim(),
             definition.Description.Trim(),
             definition.Module,
-            definition.IsModuleSwitch,
             definition.DefaultEnabled));
     }
 

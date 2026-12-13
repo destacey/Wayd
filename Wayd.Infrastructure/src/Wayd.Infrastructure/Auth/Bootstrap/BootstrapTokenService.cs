@@ -5,7 +5,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NodaTime;
+using Wayd.Common.Application.FeatureManagement;
 using Wayd.Common.Application.Identity.Bootstrap;
+using Wayd.Common.Domain.ModuleManagement;
 
 namespace Wayd.Infrastructure.Auth.Bootstrap;
 
@@ -24,12 +26,14 @@ internal sealed class BootstrapTokenService(
     IUserService userService,
     IOptions<BootstrapSettings> settings,
     IDateTimeProvider dateTimeProvider,
+    IFeatureFlagCacheInvalidator featureFlagCache,
     ILogger<BootstrapTokenService> logger) : IBootstrapTokenService
 {
     private readonly WaydDbContext _db = db;
     private readonly IUserService _userService = userService;
     private readonly BootstrapSettings _settings = settings.Value;
     private readonly IDateTimeProvider _dateTimeProvider = dateTimeProvider;
+    private readonly IFeatureFlagCacheInvalidator _featureFlagCache = featureFlagCache;
     private readonly ILogger<BootstrapTokenService> _logger = logger;
 
     private static readonly FirstRunSetupError AlreadyCompleted =
@@ -41,12 +45,20 @@ internal sealed class BootstrapTokenService(
     private static readonly FirstRunSetupError TokenReissued =
         new(FirstRunSetupFailure.TokenReissued, "The setup token has expired. A new one has been written to the server log.");
 
-    public async Task<Result<string, FirstRunSetupError>> CompleteSetup(string token, CreateUserCommand command, CancellationToken cancellationToken)
+    public async Task<Result<string, FirstRunSetupError>> CompleteSetup(string token, CreateUserCommand command, IReadOnlyCollection<string>? modules, CancellationToken cancellationToken)
     {
         // Answered without the lock once setup is over, which is every request after the first administrator.
         // Before that, the check is repeated under the lock, where it decides.
         if (await _db.Users.AnyAsync(cancellationToken))
             return AlreadyCompleted;
+
+        if (modules is not null)
+        {
+            var together = ModuleRequirements.CanBeOnTogether(modules);
+            if (together.IsFailure)
+                return new FirstRunSetupError(FirstRunSetupFailure.InvalidModules, together.Error);
+        }
+
 
         var submittedHash = Hash((token ?? string.Empty).Trim());
 
@@ -85,6 +97,9 @@ internal sealed class BootstrapTokenService(
                 if (created.IsFailure)
                     return new FirstRunSetupError(FirstRunSetupFailure.InvalidAccount, created.Error);
 
+                if (modules is not null)
+                    await ApplyModuleChoice(modules, EventActor.User(created.Value), cancellationToken);
+
                 if (stored is not null)
                 {
                     _db.BootstrapTokens.Remove(stored);
@@ -92,6 +107,9 @@ internal sealed class BootstrapTokenService(
                 }
 
                 await unitOfWork.CommitAsync(cancellationToken);
+                if (modules is not null)
+                    _featureFlagCache.InvalidateCache();
+
                 return created.Value;
             }
         }
@@ -198,6 +216,32 @@ internal sealed class BootstrapTokenService(
             ============================================================
             """,
             token, expiresAt);
+    }
+
+    /// <summary>
+    /// Turns on exactly the modules in <paramref name="modules"/>, already checked to be possible together, and turns
+    /// every other module off, seeding a switch the startup seeder has not stored yet. Saved with the first
+    /// administrator, so a refused setup changes no module.
+    /// </summary>
+    private async Task ApplyModuleChoice(IReadOnlyCollection<string> modules, EventActor actor, CancellationToken cancellationToken)
+    {
+        var chosen = modules.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var switches = await _db.ModuleSwitches.ToListAsync(cancellationToken);
+        var timestamp = _dateTimeProvider.Now;
+
+        foreach (var module in Modules.All)
+        {
+            var isEnabled = chosen.Contains(module.Name);
+            var moduleSwitch = switches.FirstOrDefault(s => string.Equals(s.Name, module.Name, StringComparison.OrdinalIgnoreCase));
+            if (moduleSwitch is null)
+                _db.ModuleSwitches.Add(ModuleSwitch.Seed(module, isEnabled, actor, timestamp));
+            else if (isEnabled)
+                moduleSwitch.TurnOn(actor, timestamp);
+            else
+                moduleSwitch.TurnOff(actor, timestamp);
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>The stored token as the database holds it now.</summary>

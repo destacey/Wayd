@@ -1,6 +1,7 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Wayd.Common.Domain.FeatureManagement;
+using Wayd.Common.Domain.ModuleManagement;
 
 namespace Wayd.Infrastructure.Persistence.Configuration;
 
@@ -38,10 +39,34 @@ public class FeatureFlagConfiguration : IEntityTypeConfiguration<FeatureFlag>
             .HasConversion<string>()
             .HasMaxLength(32);
 
-        builder.Property(f => f.IsModuleSwitch)
-            .IsRequired();
-
         builder.Property(f => f.FiltersJson)
             .HasColumnType("nvarchar(max)");
+    }
+}
+
+/// <summary>
+/// Maps <see cref="ModuleSwitch"/> to <c>FeatureManagement.ModuleSwitches</c>, unique by name. The id is derived
+/// from the name, never generated.
+/// </summary>
+public class ModuleSwitchConfiguration : IEntityTypeConfiguration<ModuleSwitch>
+{
+    public void Configure(EntityTypeBuilder<ModuleSwitch> builder)
+    {
+        builder.ToTable(name: "ModuleSwitches", SchemaNames.FeatureManagement);
+
+        builder.HasKey(m => m.Id);
+
+        builder.Property(m => m.Id)
+            .ValueGeneratedNever();
+
+        builder.HasIndex(m => m.Name)
+            .IsUnique();
+
+        builder.Property(m => m.Name)
+            .IsRequired()
+            .HasMaxLength(ModuleSwitch.NameMaxLength);
+
+        builder.Property(m => m.IsEnabled)
+            .IsRequired();
     }
 }

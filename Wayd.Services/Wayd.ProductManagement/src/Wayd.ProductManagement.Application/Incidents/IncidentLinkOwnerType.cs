@@ -1,3 +1,4 @@
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Common.Application.FeatureManagement;
 using Wayd.Common.Application.Links;
 using Wayd.Common.Domain.Authorization;
@@ -47,7 +48,7 @@ public sealed class IncidentLinkOwnerType(
     /// <inheritdoc/>
     public async Task<LinkOwnerAccess?> Resolve(Guid ownerId, CancellationToken cancellationToken)
     {
-        if (!await _featureFlags.IsEnabled(FeatureFlags.Names.ProductManagement, cancellationToken)
+        if (!await _featureFlags.IsEnabled(Modules.Names.ProductManagement, cancellationToken)
             || !await _featureFlags.IsEnabled(FeatureFlags.Names.IncidentManagement, cancellationToken))
             return null;
 

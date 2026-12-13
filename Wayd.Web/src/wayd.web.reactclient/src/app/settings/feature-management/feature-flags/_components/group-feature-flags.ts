@@ -7,9 +7,12 @@ import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
 /** One module's card on the Feature Flags page. */
 export interface FeatureFlagModuleGroup {
   module: FeatureFlagModuleDto
-  /** The flag that turns the whole module on or off, if the module has one. */
-  moduleSwitch?: FeatureFlagDto
-  /** The module's other flags, by display name. */
+  /**
+   * Whether the module the flags belong to is off, on the Modules page. Its
+   * flags then read as off whatever their own state.
+   */
+  moduleOff: boolean
+  /** The module's flags, by display name. */
   flags: FeatureFlagDto[]
 }
 
@@ -19,9 +22,7 @@ const contains = (text: string | undefined | null, term: string) =>
 /**
  * Groups flags into their modules, in module order, leaving out modules with
  * no flags. A search term keeps a flag whose name, key or description holds
- * it; a term in the module's name keeps all of the module's flags. A module's
- * switch stays beside any of its flags that match, because those flags do
- * nothing while it is off.
+ * it; a term in the module's name keeps all of the module's flags.
  */
 export const groupFeatureFlags = (
   modules: FeatureFlagModuleDto[],
@@ -37,24 +38,19 @@ export const groupFeatureFlags = (
   return [...modules]
     .sort((a, b) => a.order - b.order)
     .map((module): FeatureFlagModuleGroup => {
-      const inModule = flags.filter((f) => f.module === module.code)
-      const moduleSwitch = inModule.find((f) => f.isModuleSwitch)
-      const others = inModule
-        .filter((f) => !f.isModuleSwitch)
+      const inModule = flags
+        .filter((f) => f.module === module.code)
         .sort((a, b) => caseInsensitiveCompare(a.displayName, b.displayName))
+      const moduleOff = inModule.some((f) => !f.isModuleEnabled)
 
-      if (!term || contains(module.name, term)) {
-        return { module, moduleSwitch, flags: others }
-      }
-
-      const matching = others.filter(flagMatches)
-      const keepSwitch =
-        !!moduleSwitch && (matching.length > 0 || flagMatches(moduleSwitch))
       return {
         module,
-        moduleSwitch: keepSwitch ? moduleSwitch : undefined,
-        flags: matching,
+        moduleOff,
+        flags:
+          !term || contains(module.name, term)
+            ? inModule
+            : inModule.filter(flagMatches),
       }
     })
-    .filter((group) => group.moduleSwitch || group.flags.length > 0)
+    .filter((group) => group.flags.length > 0)
 }

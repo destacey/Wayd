@@ -7,6 +7,7 @@ using System.IO;
 using System.Threading.Tasks;
 using System;
 using Wayd.Tools.DataGeneration.Cli.Client.Api.Admin.FeatureFlags;
+using Wayd.Tools.DataGeneration.Cli.Client.Api.Admin.Modules;
 namespace Wayd.Tools.DataGeneration.Cli.Client.Api.Admin
 {
     /// <summary>
@@ -19,6 +20,11 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Api.Admin
         public global::Wayd.Tools.DataGeneration.Cli.Client.Api.Admin.FeatureFlags.FeatureFlagsRequestBuilder FeatureFlags
         {
             get => new global::Wayd.Tools.DataGeneration.Cli.Client.Api.Admin.FeatureFlags.FeatureFlagsRequestBuilder(PathParameters, RequestAdapter);
+        }
+        /// <summary>The modules property</summary>
+        public global::Wayd.Tools.DataGeneration.Cli.Client.Api.Admin.Modules.ModulesRequestBuilder Modules
+        {
+            get => new global::Wayd.Tools.DataGeneration.Cli.Client.Api.Admin.Modules.ModulesRequestBuilder(PathParameters, RequestAdapter);
         }
         /// <summary>
         /// Instantiates a new <see cref="global::Wayd.Tools.DataGeneration.Cli.Client.Api.Admin.AdminRequestBuilder"/> and sets the default values.

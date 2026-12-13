@@ -1,3 +1,4 @@
+using Wayd.Common.Domain.ModuleManagement;
 using Microsoft.AspNetCore.JsonPatch.SystemTextJson;
 using Wayd.Common.Application.Exceptions;
 using Wayd.Common.Application.SystemSettings;
@@ -31,7 +32,7 @@ namespace Wayd.Web.Api.Controllers.ProductManagement;
 /// </remarks>
 [Route("api/product-management/release-packages")]
 [ApiController]
-[FeatureGate(FeatureFlags.Names.ProductManagement)]
+[FeatureGate(Modules.Names.ProductManagement)]
 [McpTools(McpToolset.Delivery, "wayd-delivery")]
 public class ReleasePackagesController(IDispatcher dispatcher, ICsvService csvService, ISettings<GeneralSettings> generalSettings, ILogger<ReleasePackagesController> logger) : ControllerBase
 {

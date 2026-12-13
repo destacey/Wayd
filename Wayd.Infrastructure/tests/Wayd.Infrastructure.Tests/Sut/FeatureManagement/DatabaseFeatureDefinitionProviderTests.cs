@@ -3,7 +3,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Internal;
 using Microsoft.Extensions.Logging.Abstractions;
 using Wayd.Common.Application.FeatureManagement;
+using NodaTime;
+using Wayd.Common.Domain.Events;
 using Wayd.Common.Domain.FeatureManagement;
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Infrastructure.FeatureManagement;
 using Wayd.Tests.Shared.Data;
 using Wayd.Tests.Shared.Infrastructure;
@@ -21,7 +24,8 @@ public sealed class DatabaseFeatureDefinitionProviderTests : IDisposable
     private readonly FakeClock _clock = new();
     private readonly MemoryCache _cache;
     private readonly ServiceProvider _services;
-    private readonly List<FeatureFlag> _flags = [new FeatureFlagFaker().WithName(FlagName).AsEnabled().Generate()];
+    private readonly List<FeatureFlag> _flags = [new FeatureFlagFaker().WithName(FlagName).WithModule(FeatureFlagModule.Platform).AsEnabled().Generate()];
+    private readonly List<ModuleSwitch> _modules = [];
     private bool _databaseUnavailable;
     private int _loadAttempts;
     private ManualResetEventSlim? _loadGate;
@@ -33,6 +37,7 @@ public sealed class DatabaseFeatureDefinitionProviderTests : IDisposable
 
         var db = new Mock<IFeatureManagementDbContext>();
         db.Setup(d => d.FeatureFlags).Returns(() => _flags.AsDbSet());
+        db.Setup(d => d.ModuleSwitches).Returns(() => _modules.AsDbSet());
 
         _services = new ServiceCollection()
             .AddScoped(_ =>
@@ -143,6 +148,39 @@ public sealed class DatabaseFeatureDefinitionProviderTests : IDisposable
         // Assert
         definitions.Should().NotBeEmpty().And.AllSatisfy(d => d!.Name.Should().Be(FlagName));
         _loadAttempts.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task GetFeatureDefinitionAsync_ServesAModuleUnderItsKey_OffWithoutAStoredSwitch()
+    {
+        // Arrange
+        _modules.Add(ModuleSwitch.Seed(Modules.ProductManagement, true, EventActor.System, Instant.FromUtc(2026, 1, 1, 0, 0)));
+        var provider = CreateProvider();
+
+        // Act
+        var product = await provider.GetFeatureDefinitionAsync(Modules.Names.ProductManagement);
+        var demand = await provider.GetFeatureDefinitionAsync(Modules.Names.DemandManagement);
+
+        // Assert
+        product!.EnabledFor.Should().ContainSingle(f => f.Name == "AlwaysOn");
+        demand!.EnabledFor.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetFeatureDefinitionAsync_ServesAFlagAsOff_WhileItsModuleIsOff()
+    {
+        // Arrange
+        _flags.Add(new FeatureFlagFaker().WithName("incident-management").WithModule(FeatureFlagModule.ProductManagement).AsEnabled().Generate());
+        _modules.Add(ModuleSwitch.Seed(Modules.ProductManagement, false, EventActor.System, Instant.FromUtc(2026, 1, 1, 0, 0)));
+        var provider = CreateProvider();
+
+        // Act
+        var incidents = await provider.GetFeatureDefinitionAsync("incident-management");
+        var platformFlag = await provider.GetFeatureDefinitionAsync(FlagName);
+
+        // Assert
+        incidents!.EnabledFor.Should().BeEmpty();
+        platformFlag!.EnabledFor.Should().ContainSingle(f => f.Name == "AlwaysOn");
     }
 
     public void Dispose()

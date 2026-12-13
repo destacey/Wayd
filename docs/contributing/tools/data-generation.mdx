@@ -684,10 +684,10 @@ description says so, and the teams that work on each product are linked to it.
 What that is for is the [delivery metrics](../../user-guide/product-management/delivery.mdx#delivery-metrics)
 page: deployment frequency climbs toward today and change failure rate falls, rather than both sitting flat.
 
-:::note[The feature flag]
-Product Management is seeded **disabled**, and every one of its endpoints — the imports included — answers
-404 until it is enabled. When the area runs, `seed` switches the `product-management` flag on first and
-says so in the log. Incidents are gated on `incident-management` as well, which is also seeded disabled,
+:::note[The module]
+Product Management is a [module](../../reference/feature-flags.mdx#modules), and while it is off every one of its
+endpoints — the imports included — answers 404. When the area runs, `seed` turns the `product-management`
+module on first and says so in the log. Incidents are gated on `incident-management` as well, which is also seeded disabled,
 so the same run switches that flag on before it posts the incident file.
 :::
 

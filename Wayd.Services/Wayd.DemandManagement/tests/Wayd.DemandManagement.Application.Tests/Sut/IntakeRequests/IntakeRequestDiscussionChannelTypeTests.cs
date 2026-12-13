@@ -1,3 +1,4 @@
+using Wayd.Common.Domain.ModuleManagement;
 using AwesomeAssertions;
 using Moq;
 using NodaTime;
@@ -42,7 +43,7 @@ public sealed class IntakeRequestDiscussionChannelTypeTests
 
     private void TurnDemandManagement(bool on) =>
         _featureFlags
-            .Setup(f => f.IsEnabled(FeatureFlags.Names.DemandManagement, It.IsAny<CancellationToken>()))
+            .Setup(f => f.IsEnabled(Modules.Names.DemandManagement, It.IsAny<CancellationToken>()))
             .ReturnsAsync(on);
 
     private Task<DiscussionAccess?> Resolve(IntakeRequest request) =>

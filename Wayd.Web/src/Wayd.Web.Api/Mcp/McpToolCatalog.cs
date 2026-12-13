@@ -4,6 +4,8 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc.ApiExplorer;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.OpenApi;
+using Microsoft.FeatureManagement;
+using Microsoft.FeatureManagement.Mvc;
 using Microsoft.OpenApi;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -26,12 +28,98 @@ public sealed partial class McpToolCatalog(
 {
     private readonly Lazy<Task<IReadOnlyList<(McpServerTool Tool, McpToolset? Toolset)>>> _tools = new(() => Build(apiDescriptions, documentProvider));
 
+    /// <summary>
+    /// The features each tool's endpoint is gated on, by tool name: its controller's and action's <c>[FeatureGate]</c>s,
+    /// every one of which must pass. A module is a feature here too (<see cref="Wayd.Common.Domain.ModuleManagement.Modules"/>).
+    /// </summary>
+    private readonly Lazy<IReadOnlyDictionary<string, IReadOnlyList<FeatureGateAttribute>>> _gates = new(() => GatesOf(apiDescriptions));
+
     /// <summary>Every tool, in a stable order.</summary>
     public Task<IReadOnlyList<McpServerTool>> GetTools() => GetTools(McpToolFilter.All);
 
     /// <summary>The tools <paramref name="filter"/> allows, in a stable order.</summary>
     public async Task<IReadOnlyList<McpServerTool>> GetTools(McpToolFilter filter) =>
         [.. (await _tools.Value).Where(t => filter.Allows(t.Toolset, t.Tool.ProtocolTool.Annotations)).Select(t => t.Tool)];
+
+    /// <summary>
+    /// The tools <paramref name="filter"/> allows whose endpoints' feature gates pass, with the skill tool offering only
+    /// the skills they leave: a skill every one of whose tools is gated off is not offered. A module or flag that is off
+    /// so takes its tools and its skill with it.
+    /// </summary>
+    public async Task<(IReadOnlyList<McpServerTool> Tools, IReadOnlyList<Skill> Skills)> GetOffered(McpToolFilter filter, IFeatureManager features)
+    {
+        var all = await _tools.Value;
+        var gates = _gates.Value;
+        var passed = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+
+        async Task<bool> Passes(McpServerTool tool)
+        {
+            if (!gates.TryGetValue(tool.ProtocolTool.Name, out var toolGates))
+                return true;
+
+            foreach (var gate in toolGates)
+            {
+                var results = new List<bool>();
+                foreach (var feature in gate.Features)
+                {
+                    if (!passed.TryGetValue(feature, out var on))
+                        passed[feature] = on = await features.IsEnabledAsync(feature);
+                    results.Add(on);
+                }
+
+                var gatePasses = gate.RequirementType == RequirementType.All ? results.All(r => r) : results.Any(r => r);
+                if (gate.Negate ? gatePasses : !gatePasses)
+                    return false;
+            }
+
+            return true;
+        }
+
+        var available = new List<(McpServerTool Tool, McpToolset? Toolset)>();
+        var hiddenSkills = new HashSet<string>(StringComparer.Ordinal);
+        var shownSkills = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var entry in all)
+        {
+            var skill = (entry.Tool as ApiEndpointTool)?.Skill;
+            if (await Passes(entry.Tool))
+            {
+                available.Add(entry);
+                if (skill is not null)
+                    shownSkills.Add(skill);
+            }
+            else if (skill is not null)
+            {
+                hiddenSkills.Add(skill);
+            }
+        }
+
+        hiddenSkills.ExceptWith(shownSkills);
+        var skills = Skills.All.Where(s => !hiddenSkills.Contains(s.Name)).ToList();
+
+        var tools = available
+            .Where(t => t.Tool.ProtocolTool.Name != SkillTools.Name)
+            .Where(t => filter.Allows(t.Toolset, t.Tool.ProtocolTool.Annotations))
+            .Select(t => t.Tool)
+            .ToList();
+        if (filter.Allows(null, McpToolAnnotationDefaults.For("GET", "Get a skill")))
+            tools.Add(hiddenSkills.Count == 0 ? all.Single(t => t.Tool.ProtocolTool.Name == SkillTools.Name).Tool : SkillTools.Create(skills));
+
+        return ([.. tools.OrderBy(t => t.ProtocolTool.Name, StringComparer.Ordinal)], skills);
+    }
+
+    private static IReadOnlyDictionary<string, IReadOnlyList<FeatureGateAttribute>> GatesOf(IApiDescriptionGroupCollectionProvider apiDescriptions) =>
+        apiDescriptions.ApiDescriptionGroups.Items
+            .SelectMany(g => g.Items)
+            .Select(d => d.ActionDescriptor as ControllerActionDescriptor)
+            .OfType<ControllerActionDescriptor>()
+            .Select(a => (Attribute: a.MethodInfo.GetCustomAttributes(typeof(McpToolAttribute), false).OfType<McpToolAttribute>().SingleOrDefault(), Action: a))
+            .Where(a => a.Attribute is not null)
+            .ToDictionary(
+                a => a.Attribute!.Name,
+                a => (IReadOnlyList<FeatureGateAttribute>)[
+                    .. a.Action.ControllerTypeInfo.GetCustomAttributes(typeof(FeatureGateAttribute), true).OfType<FeatureGateAttribute>(),
+                    .. a.Action.MethodInfo.GetCustomAttributes(typeof(FeatureGateAttribute), true).OfType<FeatureGateAttribute>()],
+                StringComparer.Ordinal);
 
     /// <summary>
     /// Every tool with the toolset it belongs to, in a stable order; null for a tool every connection is

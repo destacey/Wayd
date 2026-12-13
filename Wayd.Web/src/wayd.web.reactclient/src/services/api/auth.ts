@@ -9,6 +9,7 @@ import type {
   ExchangeTokenCommand,
   LoginCommand,
   LogoutRequest,
+  ModuleDto,
   RefreshTokenCommand,
   SetupRequest,
   TokenResponse,
@@ -211,6 +212,30 @@ export const getAuthGetProvidersUrl = () => {
 export const authGetProviders = async ( options?: Parameters<typeof anonymousApiFetch>[1]): Promise<AuthProvidersResponse> => {
 
   return anonymousApiFetch<AuthProvidersResponse>(getAuthGetProvidersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+export const getAuthGetSetupModulesUrl = () => {
+
+
+
+
+  return `/api/auth/setup/modules`
+}
+
+/**
+ * Each module declared in code with what it requires; isEnabled is the state it is offered in. Reads nothing stored, so it answers the same before and after setup.
+ * @summary List the modules first-run setup offers.
+ */
+export const authGetSetupModules = async ( options?: Parameters<typeof anonymousApiFetch>[1]): Promise<ModuleDto[]> => {
+
+  return anonymousApiFetch<ModuleDto[]>(getAuthGetSetupModulesUrl(),
   {
     ...options,
     method: 'GET'

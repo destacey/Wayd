@@ -22,7 +22,7 @@ export const flagDto = (
   displayName: overrides.name,
   description: undefined,
   module: FeatureFlagModule.Planning,
-  isModuleSwitch: false,
+  isModuleEnabled: true,
   isEnabled: false,
   ...overrides,
 })

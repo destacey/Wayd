@@ -50,7 +50,7 @@ public sealed class UserServiceFirstSignInTests(SqlServerDbContextFixture fixtur
         await FirstRunSetupLock.Acquire(holder.Database, ct);
 
         // Act
-        var setup = setupInstance.Setup.CompleteSetup(SetupToken, Administrator("setup@acme.example"), ct);
+        var setup = setupInstance.Setup.CompleteSetup(SetupToken, Administrator("setup@acme.example"), null, ct);
         var signIn = Attempt(() => signInInstance.Users.GetOrCreateFromPrincipalAsync(EntraPrincipal("founder@acme.example")));
         await WaitForLockWaiters(2, ct);
         var finishedWhileHeld = setup.IsCompleted || signIn.IsCompleted;
@@ -106,7 +106,7 @@ public sealed class UserServiceFirstSignInTests(SqlServerDbContextFixture fixtur
         await ResetToEmptyInstall(ct);
         await using var instance = Instance();
         await instance.Setup.PrepareFirstRunSetup(ct);
-        (await instance.Setup.CompleteSetup(SetupToken, Administrator("setup@acme.example"), ct)).IsSuccess.Should().BeTrue();
+        (await instance.Setup.CompleteSetup(SetupToken, Administrator("setup@acme.example"), null, ct)).IsSuccess.Should().BeTrue();
 
         // Act
         await using var other = Instance();
@@ -218,6 +218,7 @@ public sealed class UserServiceFirstSignInTests(SqlServerDbContextFixture fixtur
             users,
             Options.Create(new BootstrapSettings { Token = SetupToken }),
             _clock,
+            new Mock<Wayd.Common.Application.FeatureManagement.IFeatureFlagCacheInvalidator>().Object,
             NullLogger<BootstrapTokenService>.Instance);
 
         return new ApiInstance(setup, users, provider, scope);

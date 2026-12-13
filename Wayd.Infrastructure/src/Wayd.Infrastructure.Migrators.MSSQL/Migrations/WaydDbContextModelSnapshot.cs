@@ -17,7 +17,7 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213160029_Add-Kpi-Sampling";
+    public override string LastMigrationId => "20261213204001_Add-ModuleSwitches";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1008,9 +1008,6 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsEnabled")
                     .HasColumnType("bit");
 
-                b.Property<bool>("IsModuleSwitch")
-                    .HasColumnType("bit");
-
                 b.Property<string>("Module")
                     .IsRequired()
                     .HasMaxLength(32)
@@ -1796,6 +1793,41 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
                 SqlServerIndexBuilderExtensions.IncludeProperties(index, new[] { "Name", "Value" });
 
                 b.ToTable("IterationExternalMetadata", "Work");
+            });
+
+        modelBuilder.Entity("Wayd.Common.Domain.ModuleManagement.ModuleSwitch", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<bool>("IsEnabled")
+                    .HasColumnType("bit");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)");
+
+                b.Property<DateTime>("SystemCreated")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("SystemCreatedBy")
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)");
+
+                b.Property<DateTime>("SystemLastModified")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("SystemLastModifiedBy")
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Name")
+                    .IsUnique();
+
+                b.ToTable("ModuleSwitches", "FeatureManagement");
             });
 
         modelBuilder.Entity("Wayd.Common.Domain.Notifications.Notification", b =>

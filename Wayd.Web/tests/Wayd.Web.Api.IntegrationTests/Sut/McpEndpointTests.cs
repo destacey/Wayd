@@ -226,7 +226,7 @@ public sealed class McpEndpointTests(WaydSqlServerApiFactory factory)
     }
 
     [Fact]
-    public async Task Connect_WithAPersonalAccessToken_ReceivesTheInstructionsAndEveryTool()
+    public async Task Connect_WithAPersonalAccessToken_ReceivesTheInstructionsAndEveryToolOnOffer()
     {
         // Arrange
         await SetFlag(true);
@@ -238,8 +238,8 @@ public sealed class McpEndpointTests(WaydSqlServerApiFactory factory)
 
         // Assert
         Assert.Equal(McpServerInstructions.Text, mcp.ServerInstructions);
-        var expected = await _factory.Services.GetRequiredService<McpToolCatalog>().GetTools();
-        Assert.Equal(expected.Count, tools.Count);
+        var (expected, _) = await Offered(McpToolFilter.All);
+        Assert.Equal(expected.Select(t => t.ProtocolTool.Name).Order(StringComparer.Ordinal), tools.Select(t => t.Name).Order(StringComparer.Ordinal));
         var getProject = Assert.Single(tools, t => t.Name == "Projects_GetProject");
         Assert.True(getProject.ProtocolTool.Annotations?.ReadOnlyHint);
         Assert.False(getProject.ProtocolTool.Annotations?.OpenWorldHint);
@@ -258,9 +258,9 @@ public sealed class McpEndpointTests(WaydSqlServerApiFactory factory)
         var tools = await mcp.ListToolsAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
-        var expected = await _factory.Services.GetRequiredService<McpToolCatalog>().GetTools(filter);
+        var (expected, _) = await Offered(filter);
         Assert.NotEmpty(expected);
-        Assert.Equal(expected.Select(t => t.ProtocolTool.Name), tools.Select(t => t.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(expected.Select(t => t.ProtocolTool.Name).Order(StringComparer.Ordinal), tools.Select(t => t.Name).Order(StringComparer.Ordinal));
         Assert.All(tools, t => Assert.True(t.ProtocolTool.Annotations?.ReadOnlyHint));
     }
 
@@ -277,12 +277,12 @@ public sealed class McpEndpointTests(WaydSqlServerApiFactory factory)
         var tools = await mcp.ListToolsAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
-        var expected = await _factory.Services.GetRequiredService<McpToolCatalog>().GetTools(filter);
-        Assert.Equal(expected.Select(t => t.ProtocolTool.Name), tools.Select(t => t.Name).Order(StringComparer.Ordinal));
+        var (expected, _) = await Offered(filter);
+        Assert.Equal(expected.Select(t => t.ProtocolTool.Name).Order(StringComparer.Ordinal), tools.Select(t => t.Name).Order(StringComparer.Ordinal));
     }
 
     [Fact]
-    public async Task Prompts_OfferEverySkill_WhateverToolsetsTheConnectionChose()
+    public async Task Prompts_OfferEverySkillOnOffer_WhateverToolsetsTheConnectionChose()
     {
         // Arrange
         await SetFlag(true);
@@ -295,7 +295,8 @@ public sealed class McpEndpointTests(WaydSqlServerApiFactory factory)
 
         // Assert
         Assert.NotNull(mcp.ServerCapabilities.Prompts);
-        Assert.Equal(SkillPrompt.All.Select(p => p.ProtocolPrompt.Name), prompts.Select(p => p.Name).Order(StringComparer.Ordinal));
+        var (_, skills) = await Offered(McpToolFilter.All);
+        Assert.Equal(skills.Select(s => s.Name).Order(StringComparer.Ordinal), prompts.Select(p => p.Name).Order(StringComparer.Ordinal));
         var listed = Assert.Single(prompts, p => p.Name == "wayd-ppm");
         var expected = SkillPrompt.All.Single(p => p.ProtocolPrompt.Name == "wayd-ppm");
         Assert.Equal(expected.ProtocolPrompt.Title, listed.ProtocolPrompt.Title);
@@ -975,6 +976,14 @@ public sealed class McpEndpointTests(WaydSqlServerApiFactory factory)
             new CreateTeamCommand($"MCP {Guid.NewGuid():N}"[..20], new TeamCode($"M{Guid.NewGuid():N}"[..8].ToUpperInvariant()), null, new LocalDate(2026, 1, 1)),
             TestContext.Current.CancellationToken);
         Assert.True(created.IsSuccess, created.IsFailure ? created.Error : null);
+    }
+
+    /// <summary>What a connection with <paramref name="filter"/> is offered while the harness's modules and flags stand as they do.</summary>
+    private async Task<(IReadOnlyList<ModelContextProtocol.Server.McpServerTool> Tools, IReadOnlyList<Skill> Skills)> Offered(McpToolFilter filter)
+    {
+        using var scope = _factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<McpToolCatalog>()
+            .GetOffered(filter, scope.ServiceProvider.GetRequiredService<Microsoft.FeatureManagement.IFeatureManager>());
     }
 
     private async Task SetFlag(bool enabled)

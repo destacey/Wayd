@@ -13,6 +13,7 @@ using Wayd.Common.Domain.Employees;
 using Wayd.Common.Domain.Kpis;
 using Wayd.Common.Domain.Enums.Work;
 using Wayd.Common.Domain.FeatureManagement;
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Common.Domain.Following;
 using Wayd.Common.Domain.Notifications;
 using Wayd.Common.Domain.Settings;
@@ -79,6 +80,7 @@ public class WaydDbContext : BaseDbContext, IAppIntegrationDbContext, IDemandMan
     #region IFeatureManagement
 
     public DbSet<FeatureFlag> FeatureFlags => Set<FeatureFlag>();
+    public DbSet<ModuleSwitch> ModuleSwitches => Set<ModuleSwitch>();
 
     #endregion IFeatureManagement
 

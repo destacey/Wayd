@@ -1,3 +1,4 @@
+using Wayd.Common.Domain.ModuleManagement;
 using Microsoft.FeatureManagement;
 using Microsoft.FeatureManagement.Mvc;
 using Wayd.Common.Domain.FeatureManagement;
@@ -14,7 +15,7 @@ namespace Wayd.Web.Api.Controllers.ProductManagement;
 /// </summary>
 [Route("api/product-management/incident-severity-sets")]
 [ApiController]
-[FeatureGate(RequirementType.All, FeatureFlags.Names.ProductManagement, FeatureFlags.Names.IncidentManagement)]
+[FeatureGate(RequirementType.All, Modules.Names.ProductManagement, FeatureFlags.Names.IncidentManagement)]
 [McpTools(McpToolset.Incidents, "wayd-incidents")]
 public class IncidentSeveritySetsController(IDispatcher dispatcher) : ControllerBase
 {

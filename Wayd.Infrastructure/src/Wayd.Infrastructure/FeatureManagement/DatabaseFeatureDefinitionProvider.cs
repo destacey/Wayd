@@ -4,12 +4,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.FeatureManagement;
 using Wayd.Common.Application.FeatureManagement;
-using Wayd.Common.Domain.FeatureManagement;
+using Wayd.Common.Domain.ModuleManagement;
 
 namespace Wayd.Infrastructure.FeatureManagement;
 
 /// <summary>
-/// Supplies feature flag definitions from the database to Microsoft.FeatureManagement, cached in memory so a flag
+/// Supplies feature flag and module definitions from the database to Microsoft.FeatureManagement, cached in memory so a flag
 /// check does not query the database.
 /// </summary>
 internal sealed class DatabaseFeatureDefinitionProvider(
@@ -106,13 +106,30 @@ internal sealed class DatabaseFeatureDefinitionProvider(
                 .Where(f => !f.IsArchived)
                 .ToListAsync();
 
+            var modules = await dbContext.ModuleSwitches
+                .AsNoTracking()
+                .ToListAsync();
+            var enabledModules = modules
+                .Where(m => m.IsEnabled)
+                .Select(m => m.Name)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
             var definitions = new Dictionary<string, FeatureDefinition>(StringComparer.OrdinalIgnoreCase);
             foreach (var flag in flags)
             {
-                definitions[flag.Name] = ToFeatureDefinition(flag);
+                // A flag reads as off while the module it belongs to is off, so every gate on it agrees with the page.
+                var moduleIsOn = Modules.For(flag.Module) is not { } module || enabledModules.Contains(module.Name);
+                definitions[flag.Name] = ToFeatureDefinition(flag.Name, flag.IsEnabled && moduleIsOn);
             }
 
-            _logger.LogDebug("Loaded {Count} feature flag definitions from database.", definitions.Count);
+            // Served under each module's own key, so a module is gated exactly as a flag is. Only declared modules:
+            // a switch the code no longer declares gates nothing.
+            foreach (var module in Modules.All)
+            {
+                definitions[module.Name] = ToFeatureDefinition(module.Name, enabledModules.Contains(module.Name));
+            }
+
+            _logger.LogDebug("Loaded {Count} feature flag and module definitions from database.", definitions.Count);
             return definitions;
         }
         catch (Exception ex)
@@ -122,15 +139,15 @@ internal sealed class DatabaseFeatureDefinitionProvider(
         }
     }
 
-    private static FeatureDefinition ToFeatureDefinition(FeatureFlag flag)
+    private static FeatureDefinition ToFeatureDefinition(string name, bool isEnabled)
     {
         var definition = new FeatureDefinition
         {
-            Name = flag.Name,
+            Name = name,
             Telemetry = new TelemetryConfiguration { Enabled = true }
         };
 
-        if (flag.IsEnabled)
+        if (isEnabled)
         {
             definition.EnabledFor =
             [

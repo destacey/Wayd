@@ -1,3 +1,4 @@
+using Wayd.Common.Domain.ModuleManagement;
 using AwesomeAssertions;
 using NodaTime;
 using Wayd.Common.Domain.Enums.DemandManagement;
@@ -158,7 +159,7 @@ public sealed class DemandManagementWorkflowOwnersTests
 
         // Assert
         // Settings hides intake workflows while the module is switched off.
-        flag.Should().Be(FeatureFlags.Names.DemandManagement);
+        flag.Should().Be(Modules.Names.DemandManagement);
     }
 
     [Fact]

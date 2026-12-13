@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.RateLimiting;
 using Wayd.Common.Application.Identity;
 using Wayd.Common.Application.Identity.Bootstrap;
 using Wayd.Common.Application.Identity.Tokens;
+using Wayd.Common.Application.ModuleManagement.Dtos;
+using Wayd.Common.Application.ModuleManagement.Queries;
 using Wayd.Infrastructure.RateLimiting;
 using Wayd.Web.Api.Extensions;
 using Wayd.Web.Api.Models.UserManagement.Users;
@@ -17,8 +19,10 @@ namespace Wayd.Web.Api.Controllers.UserManagement;
 public class AuthController(
     ITokenService tokenService,
     IBootstrapTokenService bootstrapTokenService,
-    ICurrentUser currentUser) : ControllerBase
+    ICurrentUser currentUser,
+    IDispatcher dispatcher) : ControllerBase
 {
+    private readonly IDispatcher _dispatcher = dispatcher;
     private readonly ITokenService _tokenService = tokenService;
     private readonly IBootstrapTokenService _bootstrapTokenService = bootstrapTokenService;
     private readonly ICurrentUser _currentUser = currentUser;
@@ -132,6 +136,18 @@ public class AuthController(
     }
 
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.AuthProviders)]
+    [HttpGet("setup/modules")]
+    [EndpointSummary("List the modules first-run setup offers.")]
+    [EndpointDescription("Each module declared in code with what it requires; isEnabled is the state it is offered in. Reads nothing stored, so it answers the same before and after setup.")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<ActionResult<IEnumerable<ModuleDto>>> GetSetupModules(CancellationToken cancellationToken)
+    {
+        var modules = await _dispatcher.Send(new GetModuleDefinitionsQuery(), cancellationToken);
+        return Ok(modules);
+    }
+
+    [AllowAnonymous]
     [EnableRateLimiting(RateLimitPolicies.AuthSetup)]
     [HttpPost("setup")]
     [EndpointSummary("Create the first admin user using the one-time bootstrap token.")]
@@ -149,7 +165,7 @@ public class AuthController(
             LoginProvider = LoginProviders.Wayd,
             Password = request.Password,
             MustChangePassword = false,
-        }, cancellationToken);
+        }, request.Modules, cancellationToken);
 
         // The setup page probes with an empty token: 409 tells it setup is over, 400 that it is still open.
         if (setup.IsFailure)

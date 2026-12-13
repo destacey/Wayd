@@ -1,4 +1,5 @@
 ﻿using Microsoft.FeatureManagement.Mvc;
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Common.Domain.FeatureManagement;
 using Wayd.ProductManagement.Application.DeliveryMetrics.Dtos;
 using Wayd.ProductManagement.Application.DeliveryMetrics.Queries;
@@ -19,7 +20,7 @@ namespace Wayd.Web.Api.Controllers.ProductManagement;
 /// </remarks>
 [Route("api/product-management/delivery-metrics")]
 [ApiController]
-[FeatureGate(FeatureFlags.Names.ProductManagement)]
+[FeatureGate(Modules.Names.ProductManagement)]
 [McpTools(McpToolset.Delivery, "wayd-products")]
 public class DeliveryMetricsController(IDispatcher dispatcher) : ControllerBase
 {

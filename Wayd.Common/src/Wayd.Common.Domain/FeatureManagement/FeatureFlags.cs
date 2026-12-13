@@ -4,7 +4,8 @@
 /// Every feature flag the application knows, and the only source of each flag's display name,
 /// description and module. Add an entry here when introducing a flag: on startup the seeder creates
 /// missing flags, brings existing ones in line with these definitions, and archives flags no longer
-/// listed here.
+/// listed here. A module is not a flag: it is declared in <see cref="ModuleManagement.Modules"/>, and its key is
+/// never reused here.
 /// </summary>
 public static class FeatureFlags
 {
@@ -22,12 +23,8 @@ public static class FeatureFlags
     public static readonly FeatureFlagDefinition DeliveryForecasting = new(Names.DeliveryForecasting, "Delivery Forecasting", "Monte Carlo forecasts of when work will finish, from team throughput.", FeatureFlagModule.Planning);
     /// <summary>Employee allocation to teams and team capacity planning.</summary>
     public static readonly FeatureFlagDefinition TeamCapacityManagement = new(Names.TeamCapacityManagement, "Team Capacity Management", "Allocate employees to teams and plan team capacity, including time away and working days.", FeatureFlagModule.Organization);
-    /// <summary>The Product Management module; its switch.</summary>
-    public static readonly FeatureFlagDefinition ProductManagement = new(Names.ProductManagement, "Product Management", "The Product Management module: product catalog, versions, releases and deployments.", FeatureFlagModule.ProductManagement, IsModuleSwitch: true);
-    /// <summary>Incident severity scales and records; needs <see cref="ProductManagement"/> too.</summary>
+    /// <summary>Incident severity scales and records.</summary>
     public static readonly FeatureFlagDefinition IncidentManagement = new(Names.IncidentManagement, "Incident Management", "Severity scales and incident records for products.", FeatureFlagModule.ProductManagement);
-    /// <summary>The Demand Management module; its switch.</summary>
-    public static readonly FeatureFlagDefinition DemandManagement = new(Names.DemandManagement, "Demand Management", "The Demand Management module: intake requests and the desks that review them.", FeatureFlagModule.DemandManagement, IsModuleSwitch: true);
 
     private static readonly Lazy<IReadOnlyList<FeatureFlagDefinition>> _all = new(() => typeof(FeatureFlags)
         .GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
@@ -45,11 +42,9 @@ public static class FeatureFlags
     {
         public const string PlanningPoker = "planning-poker";
         public const string StoryMaps = "story-maps";
-        public const string ProductManagement = "product-management";
         public const string DeliveryForecasting = "delivery-forecasting";
         public const string McpServer = "mcp-server";
         public const string TeamCapacityManagement = "team-capacity-management";
-        public const string DemandManagement = "demand-management";
         public const string Following = "following";
         public const string IncidentManagement = "incident-management";
         public const string Kpis = "kpis";
@@ -62,10 +57,9 @@ public static class FeatureFlags
 /// <param name="Name">The kebab-case key the code gates on. Never rename it: a renamed key is a new flag.</param>
 /// <param name="DisplayName">The name shown on the Feature Flags page.</param>
 /// <param name="Description">What turning the flag on makes available, shown beneath its name.</param>
-/// <param name="Module">The area of the app the flag belongs to.</param>
-/// <param name="IsModuleSwitch">
-/// Whether the flag turns its whole module on or off. The page shows it in the module's header and
-/// disables the module's other flags while it is off. At most one flag per module.
+/// <param name="Module">
+/// The area of the app the flag belongs to. When a module in <see cref="ModuleManagement.Modules"/> claims the
+/// area, the flag reads as off while that module is off.
 /// </param>
 /// <param name="DefaultEnabled">
 /// The flag's state when the seeder first creates it. Admins toggle it afterwards; the seeder never
@@ -76,5 +70,4 @@ public sealed record FeatureFlagDefinition(
     string DisplayName,
     string Description,
     FeatureFlagModule Module,
-    bool IsModuleSwitch = false,
     bool DefaultEnabled = false);

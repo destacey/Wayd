@@ -14,7 +14,6 @@ public sealed class FeatureFlagFaker : PrivateConstructorFaker<FeatureFlag>
         RuleFor(x => x.IsEnabled, f => f.Random.Bool());
         RuleFor(x => x.IsArchived, false);
         RuleFor(x => x.Module, f => f.PickRandom<FeatureFlagModule>());
-        RuleFor(x => x.IsModuleSwitch, false);
         RuleFor(x => x.FiltersJson, (string?)null);
     }
 }
@@ -67,12 +66,6 @@ public static class FeatureFlagFakerExtensions
     public static FeatureFlagFaker WithModule(this FeatureFlagFaker faker, FeatureFlagModule module)
     {
         faker.RuleFor(x => x.Module, module);
-        return faker;
-    }
-
-    public static FeatureFlagFaker AsModuleSwitch(this FeatureFlagFaker faker)
-    {
-        faker.RuleFor(x => x.IsModuleSwitch, true);
         return faker;
     }
 }

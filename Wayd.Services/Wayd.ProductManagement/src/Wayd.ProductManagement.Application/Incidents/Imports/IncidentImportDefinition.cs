@@ -1,3 +1,4 @@
+using Wayd.Common.Domain.ModuleManagement;
 using System.Globalization;
 using Wayd.Common.Application.FeatureManagement;
 using Wayd.Common.Application.Imports;
@@ -66,7 +67,7 @@ public sealed class IncidentImportDefinition(
 
     /// <inheritdoc />
     public override async Task<bool> IsEnabled(CancellationToken cancellationToken) =>
-        await _featureFlags.IsEnabled(FeatureFlags.Names.ProductManagement, cancellationToken)
+        await _featureFlags.IsEnabled(Modules.Names.ProductManagement, cancellationToken)
         && await _featureFlags.IsEnabled(FeatureFlags.Names.IncidentManagement, cancellationToken);
 
     protected override IReadOnlyList<ImportPass<ImportIncidentDto>> Steps =>

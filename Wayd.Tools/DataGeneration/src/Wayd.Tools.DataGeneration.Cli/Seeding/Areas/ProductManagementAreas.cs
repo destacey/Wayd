@@ -17,10 +17,10 @@ public static class ProductManagementArea
     public const string IncidentFeatureFlag = "incident-management.feature-flag";
     public const string Incidents = "product-management.incidents";
 
-    /// <summary>The feature flag every Product Management endpoint is gated on.</summary>
-    public const string FeatureFlagName = "product-management";
+    /// <summary>The module every Product Management endpoint is gated on.</summary>
+    public const string ModuleName = "product-management";
 
-    /// <summary>The feature flag the incident endpoints are gated on, together with <see cref="FeatureFlagName"/>.</summary>
+    /// <summary>The feature flag the incident endpoints are gated on, together with the <see cref="ModuleName"/> module.</summary>
     public const string IncidentFeatureFlagName = "incident-management";
 }
 
@@ -32,8 +32,8 @@ public abstract class ProductManagementSeedArea(string name, params string[] dep
 }
 
 /// <summary>
-/// Switches the module on. Every Product Management endpoint answers 404 while its flag is off, and the
-/// flag is seeded off.
+/// Switches the module on. Every Product Management endpoint answers 404 while the module is off, and an
+/// existing instance has it off until an administrator turns it on.
 /// </summary>
 public sealed class ProductManagementFeatureFlagArea() : ProductManagementSeedArea(ProductManagementArea.FeatureFlag)
 {
@@ -41,11 +41,11 @@ public sealed class ProductManagementFeatureFlagArea() : ProductManagementSeedAr
 
     public override async Task Run(SeedContext context, CancellationToken cancellationToken)
     {
-        var enabled = await context.Client.EnsureFeatureFlagEnabled(ProductManagementArea.FeatureFlagName, cancellationToken);
+        var enabled = await context.Client.EnsureModuleEnabled(ProductManagementArea.ModuleName, cancellationToken);
 
         context.Log(enabled
-            ? $"Enabled the '{ProductManagementArea.FeatureFlagName}' feature flag."
-            : $"The '{ProductManagementArea.FeatureFlagName}' feature flag is already enabled.");
+            ? $"Turned the '{ProductManagementArea.ModuleName}' module on."
+            : $"The '{ProductManagementArea.ModuleName}' module is already on.");
     }
 }
 

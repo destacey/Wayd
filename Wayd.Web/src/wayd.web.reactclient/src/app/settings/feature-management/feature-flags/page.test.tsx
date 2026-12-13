@@ -31,7 +31,7 @@ const flag = {
   name: 'roadmaps',
   displayName: 'Roadmaps',
   module: 'Planning',
-  isModuleSwitch: false,
+  isModuleEnabled: true,
   isEnabled: false,
 } as FeatureFlagDto
 

@@ -1,3 +1,4 @@
+using Wayd.Common.Domain.ModuleManagement;
 using System.Reflection;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
@@ -360,7 +361,7 @@ public sealed class MeControllerTests
         var employeeId = Guid.NewGuid();
         var teamIds = new[] { Guid.NewGuid(), Guid.NewGuid() };
         LinkedTo(employeeId);
-        FlagsOn(FeatureFlags.Names.DemandManagement, FeatureFlags.Names.ProductManagement);
+        FlagsOn(Modules.Names.DemandManagement, Modules.Names.ProductManagement);
         TeamsAre(teamIds);
         var dispatcher = _mocker.GetMock<IDispatcher>();
         dispatcher

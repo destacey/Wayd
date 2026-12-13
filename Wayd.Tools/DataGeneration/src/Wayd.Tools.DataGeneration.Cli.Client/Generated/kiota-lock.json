@@ -1,5 +1,5 @@
 {
-  "descriptionHash": "0F1A26DC2A86571C0BEDB723565F8CC17F6BF98480AB1E6328613164CD53C6E42D96E8E1B8D708A6B78404967B7E70FAC667AD8A5C4306C8779FCD1E15BE447C",
+  "descriptionHash": "A216E18E5171F3BD7C5BA5D06E3A4791C76B2E343A75B0900575F7AEDBA287EC24946A87743231C0FC175FA403765D04DB4AE3BED1C726F82B7B42CBA1661E6F",
   "descriptionLocation": "../../../../../Wayd.Web/src/Wayd.Web.Api/wwwroot/api/v1/specification.json",
   "lockFileVersion": "1.0.0",
   "kiotaVersion": "1.38.0",
@@ -31,6 +31,8 @@
   "includePatterns": [
     "/api/admin/feature-flags#GET",
     "/api/admin/feature-flags/{id}/toggle#PUT",
+    "/api/admin/modules#GET",
+    "/api/admin/modules/{name}#PUT",
     "/api/demand-management/intake-channels#GET",
     "/api/demand-management/intake-desks#GET,POST",
     "/api/demand-management/intake-desks/estimation-scale-choices#GET",

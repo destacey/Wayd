@@ -513,7 +513,7 @@ Cross-domain usage: Tags on Projects and Programs for alignment tracking (a them
 
 ## Demand Management Domain
 
-Asks for delivery capacity before anyone has decided to do them: upstream of PPM and Work, and never required by either. Behind the `demand-management` feature flag. Its context (`IDemandManagementDbContext`) does not extend `IWaydDbContext` and the module references no other module (`DemandManagementBoundaryTests`).
+Asks for delivery capacity before anyone has decided to do them: upstream of PPM and Work, and never required by either. A module (`demand-management`), switched on Settings → System → Modules. Its context (`IDemandManagementDbContext`) does not extend `IWaydDbContext` and the module references no other module (`DemandManagementBoundaryTests`).
 
 ### Intake Requests
 
@@ -528,7 +528,7 @@ Rules: edit lock by status category — Proposed: the requester or an agent on t
 
 ### Intake Request Status
 
-`IntakeRequest` is a `StatusTrackedEntity` under the owner type `demand.intake-request` (`DemandManagementWorkflowOwners`, released behind the `demand-management` flag, so workflow administration hides it while the flag is off). Required categories: Proposed, Active, Done and Removed. Aliases (`IntakeRequestStatusAlias`), each tied to one category: Submitted and Waiting on Requester (Proposed), Duplicate and Withdrawn (Removed) are required; Accepted (Active) and Fulfilled (Done) are optional. Values 5 and 6 are never reused. No restricted transitions. The seeded default (`DemandManagementWorkflowSeeder`, assigned organization-wide): Submitted, In Review, Waiting on Requester (Proposed); Accepted (Active); Fulfilled (Done); Declined, Duplicate, Withdrawn (Removed). In Review and Declined carry no alias.
+`IntakeRequest` is a `StatusTrackedEntity` under the owner type `demand.intake-request` (`DemandManagementWorkflowOwners`, released behind the `demand-management` module, so workflow administration hides it while the module is off). Required categories: Proposed, Active, Done and Removed. Aliases (`IntakeRequestStatusAlias`), each tied to one category: Submitted and Waiting on Requester (Proposed), Duplicate and Withdrawn (Removed) are required; Accepted (Active) and Fulfilled (Done) are optional. Values 5 and 6 are never reused. No restricted transitions. The seeded default (`DemandManagementWorkflowSeeder`, assigned organization-wide): Submitted, In Review, Waiting on Requester (Proposed); Accepted (Active); Fulfilled (Done); Declined, Duplicate, Withdrawn (Removed). In Review and Declined carry no alias.
 - The desk is the assignment scope: `IStatusResolver.ForScope(owner, deskId)` falls back to the organization's assignment. A request starts in the desk workflow's Submitted.
 - `POST intake-requests/{id}/status` (an agent on the desk): any status of the desk's workflow but Withdrawn. Any Removed status but Withdrawn, and any Done status while the request has no outcome, need a reason (`IntakeRequest.NeedsReason`); Duplicate needs `duplicateOfId`, a request the agent can see that is not itself a duplicate. `IntakeRequestStatusChangedEvent` (summary) carries both statuses and both surviving-request ids.
 - `POST intake-requests/{id}/withdraw` (the requester only, while open; never the submitter): to the Withdrawn status, with an optional note. `IntakeRequestWithdrawnEvent` (summary).
@@ -668,7 +668,7 @@ In the client, a record is muted from a notification about it — record pages c
 
 ## Product Management Domain
 
-Gated by the `product-management` feature flag (disabled on first deploy). Authorization is permission-claim only — unlike PPM, no membership or leadership requirement on a record.
+A module (`product-management`), switched on Settings → System → Modules; while it is off its data is kept and hidden. Authorization is permission-claim only — unlike PPM, no membership or leadership requirement on a record.
 
 ### Products
 

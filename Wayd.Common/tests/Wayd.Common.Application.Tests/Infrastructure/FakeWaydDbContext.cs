@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Wayd.Common.Domain.ModuleManagement;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Wayd.Common.Application.FeatureManagement;
@@ -32,6 +33,7 @@ public class FakeWaydDbContext : IWaydDbContext, IStatusWorkflowDbContext, INoti
     private readonly List<ScoringModel> _scoringModels = [];
     private readonly List<ActivityLogEntry> _activityLogs = [];
     private readonly List<FeatureFlag> _featureFlags = [];
+    private readonly List<ModuleSwitch> _moduleSwitches = [];
 
     // The workflow engine's tables, for handlers that reach IStatusWorkflowDbContext.
     private readonly List<StatusWorkflow> _statusWorkflows = [];
@@ -61,6 +63,7 @@ public class FakeWaydDbContext : IWaydDbContext, IStatusWorkflowDbContext, INoti
     public DbSet<User> WaydUsers => _waydUsers.AsDbSet();
     public DbSet<ScoringModel> ScoringModels => _scoringModels.AsDbSet();
     public DbSet<FeatureFlag> FeatureFlags => _featureFlags.AsDbSet();
+    public DbSet<ModuleSwitch> ModuleSwitches => _moduleSwitches.AsDbSet();
     public DbSet<ActivityLogEntry> ActivityLogs => _activityLogs.AsDbSet();
 
     public DbSet<StatusWorkflow> StatusWorkflows => _statusWorkflows.AsDbSet();
@@ -147,6 +150,7 @@ public class FakeWaydDbContext : IWaydDbContext, IStatusWorkflowDbContext, INoti
     public void AddEmployee(Employee employee) => _employees.Add(employee);
     public void AddExternalEmployeeBlacklistItem(ExternalEmployeeBlacklistItem item) => _externalEmployeeBlacklistItems.Add(item);
     public void AddFeatureFlag(FeatureFlag flag) => _featureFlags.Add(flag);
+    public void AddModuleSwitch(ModuleSwitch moduleSwitch) => _moduleSwitches.Add(moduleSwitch);
     public void AddFollow(Follow follow) => _follows.Add(follow);
     public void AddNotification(Notification notification) => _notifications.Add(notification);
     public void AddRecordMute(RecordMute mute) => _recordMutes.Add(mute);

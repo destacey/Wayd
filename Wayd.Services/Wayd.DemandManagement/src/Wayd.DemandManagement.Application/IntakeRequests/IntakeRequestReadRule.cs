@@ -1,3 +1,4 @@
+using Wayd.Common.Domain.ModuleManagement;
 using System.Globalization;
 using Wayd.Common.Application.Activities;
 using Wayd.Common.Application.Activities.Dtos;
@@ -55,7 +56,7 @@ public sealed class IntakeRequestReadRule(
     /// </remarks>
     public async Task<IQueryable<RecordFacts>?> Readable(string? search, CancellationToken cancellationToken)
     {
-        if (!await _featureFlags.IsEnabled(FeatureFlags.Names.DemandManagement, cancellationToken))
+        if (!await _featureFlags.IsEnabled(Modules.Names.DemandManagement, cancellationToken))
         {
             return null;
         }

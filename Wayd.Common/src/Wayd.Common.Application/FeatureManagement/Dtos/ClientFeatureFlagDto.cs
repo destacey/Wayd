@@ -1,16 +1,14 @@
-﻿using Mapster;
-using Wayd.Common.Domain.FeatureManagement;
-
 namespace Wayd.Common.Application.FeatureManagement.Dtos;
 
 /// <summary>
-/// A feature flag as the client needs it to show or hide gated features. Only enabled, non-archived flags are returned.
+/// A feature flag or module that is on, as the client needs it to show or hide what it gates. Only names that
+/// are on are returned.
 /// </summary>
-public sealed record ClientFeatureFlagDto : IMapFrom<FeatureFlag>
+public sealed record ClientFeatureFlagDto
 {
-    /// <summary>The flag's name, as used to gate features in code.</summary>
+    /// <summary>The flag's or module's name, as used to gate features in code.</summary>
     public string Name { get; set; } = default!;
 
-    /// <summary>Whether the flag is on; true for every flag returned, since only enabled flags are listed.</summary>
+    /// <summary>Whether the flag or module is on; true for every one returned, since only those that are on are listed.</summary>
     public bool IsEnabled { get; set; }
 }

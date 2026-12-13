@@ -1,3 +1,4 @@
+using Wayd.Common.Domain.ModuleManagement;
 using Moq;
 using Wayd.Common.Application.Activities;
 using Wayd.Common.Application.Discussions;
@@ -314,7 +315,7 @@ public sealed class IntakeRequestFollowingIntegrationTests(SqlServerDbContextFix
     private static IntakeRequestReadRule[] ReadRules(WaydDbContext context, ICurrentPrincipal principal, bool demandManagementEnabled = true)
     {
         var featureFlags = new Mock<IFeatureFlags>();
-        featureFlags.Setup(f => f.IsEnabled(FeatureFlags.Names.DemandManagement, It.IsAny<CancellationToken>()))
+        featureFlags.Setup(f => f.IsEnabled(Modules.Names.DemandManagement, It.IsAny<CancellationToken>()))
             .ReturnsAsync(demandManagementEnabled);
         return [new IntakeRequestReadRule(context, principal, featureFlags.Object)];
     }

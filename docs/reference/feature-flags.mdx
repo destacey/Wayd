@@ -23,9 +23,54 @@ Wayd uses Microsoft.FeatureManagement to control feature visibility. Feature fla
 
 ## Modules
 
-Every flag belongs to a `FeatureFlagModule` (Platform, Planning, Organization, Product Management, Demand Management). The enum's `[Display]` attributes give each module its name, description and order on the page. Modules are stored by name: reorder them freely, but never rename a value.
+A **module** is a part of Wayd an organization chooses to run or not, such as Product Management or Demand Management. Modules are declared in code (`Wayd.Common.Domain/ModuleManagement/Modules.cs`), each with:
 
-A flag that turns a whole module on or off sets `IsModuleSwitch: true` — at most one per module (`FeatureFlagsTests` checks). The page shows it in the module's header and disables the module's other switches while it is off. That dependency is presentation only: a feature inside the module still has to check the module's flag itself, as Incident Management checks Product Management.
+- its key (`product-management`), display name and description;
+- `Code`, the assembly prefix its code lives under (`Wayd.ProductManagement`);
+- `FlagGroup`, the `FeatureFlagModule` whose flags belong to it;
+- `RequiredModules` and `RequiredPlatform`, what it cannot run without;
+- `StateForExistingInstance` and `StateForNewInstance`, the state it is seeded in.
+
+Whether a module is on is stored in `FeatureManagement.ModuleSwitches`, one row per module, and served by the same `DatabaseFeatureDefinitionProvider` under the module's key. So `[FeatureGate(Modules.Names.ProductManagement)]` and `IFeatureFlags.IsEnabled(Modules.Names.ProductManagement)` check the module exactly as they check a flag.
+
+Admins turn modules on and off on **Settings → System → Modules** (`PUT /api/admin/modules/{name}`). Each change is recorded in the activity log against the module's switch (`ModuleTurnedOnEvent`, `ModuleTurnedOffEvent`).
+
+### What "off" means
+
+While a module is off:
+
+- its pages, menu items and API endpoints are gone, and its endpoints answer 404;
+- its MCP tools are not offered, and a skill whose tools are all hidden is not offered either;
+- every flag in its group is off, whatever its own switch says;
+- whatever runs on its own (sync, jobs, notifications) checks the module and does nothing;
+- its data is kept, untouched and hidden. Turning the module back on shows it again.
+
+### Requirements
+
+`ModuleRequirements` decides what may change, and the server refuses anything else with a reason that names the module in the way:
+
+- a module turns on only when every module it requires is on;
+- a module turns off only when no module that is on requires it;
+- first-run setup accepts a set of modules only when each one's requirements are in the set.
+
+Requirements are held to the code by `ModuleRequirementTests` in `Wayd.ArchitectureTests`: a module's assemblies may reference another module's assemblies only if it declares that module in `RequiredModules`. Platform code (`Wayd.Common`, `Wayd.AppIntegration`, `Wayd.Links`) is always on, so referencing it needs no declaration; `RequiredPlatform` records which platform capability, such as employees, a module relies on.
+
+### Seeding
+
+On startup the seeder creates the switch for any declared module that has none. It takes, in order: the state of a stored feature flag with the module's key (Product Management and Demand Management were flags before they were modules, and keep the state they had); otherwise `StateForExistingInstance` if the instance already has users; otherwise `StateForNewInstance`. It never changes a stored switch. First-run setup then lets the first administrator choose which modules to start with.
+
+### Flags inside a module
+
+Every flag belongs to a `FeatureFlagModule` (Platform, Planning, Organization, Product Management, Demand Management). The enum's `[Display]` attributes give each group its name, description and order on the Feature Flags page. Groups are stored by name: reorder them freely, but never rename a value. A group a module claims through `FlagGroup` is that module's: the Feature Flags page shows the module as off and disables its flags while it is off, and the provider serves those flags as off. A flag's key may not reuse a module's key (`FeatureFlagsTests` checks).
+
+## Current Modules
+
+| Key | Display name | Requires | Existing instance | New instance |
+| --- | --- | --- | --- | --- |
+| `product-management` | Product Management | — | off | on |
+| `demand-management` | Demand Management | Employees (platform) | off | on |
+
+An existing instance keeps the state its former flag held.
 
 ## Current Flags
 
@@ -38,11 +83,9 @@ A flag that turns a whole module on or off sets `IsModuleSwitch: true` — at mo
 | `story-maps` | Story Maps | Planning | The Story Maps feature |
 | `delivery-forecasting` | Delivery Forecasting | Planning | Monte Carlo delivery forecasts |
 | `team-capacity-management` | Team Capacity Management | Organization | Employee allocation to teams and team capacity planning |
-| `product-management` | Product Management | Product Management (switch) | The Product Management module |
 | `incident-management` | Incident Management | Product Management | Incident severity scales and records |
-| `demand-management` | Demand Management | Demand Management (switch) | The Demand Management module |
 
-All of them are seeded disabled.
+All of them are seeded disabled. A flag in a module's group also needs the module on.
 
 ## Adding a New Feature Flag
 
@@ -112,7 +155,9 @@ Pass flag state into menu builder functions to conditionally show navigation ite
 | File | Purpose |
 |------|---------|
 | `Wayd.Common.Domain/FeatureManagement/FeatureFlags.cs` | Flag definitions |
-| `Wayd.Common.Domain/FeatureManagement/FeatureFlagModule.cs` | The modules flags are grouped under |
+| `Wayd.Common.Domain/ModuleManagement/Modules.cs` | Module declarations |
+| `Wayd.Common.Domain/ModuleManagement/ModuleRequirements.cs` | Which module changes are allowed |
+| `Wayd.Common.Domain/FeatureManagement/FeatureFlagModule.cs` | The groups flags belong to |
 | `Wayd.Infrastructure/Persistence/Initialization/FeatureFlagSeeder.cs` | Syncs stored flags with the definitions |
 | `Wayd.Infrastructure/FeatureManagement/DatabaseFeatureDefinitionProvider.cs` | Database provider |
 | `Wayd.Common.Application/FeatureManagement/IFeatureFlags.cs` | Flag checks in handlers |

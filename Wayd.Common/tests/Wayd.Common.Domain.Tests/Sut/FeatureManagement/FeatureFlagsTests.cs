@@ -1,4 +1,5 @@
 using Wayd.Common.Domain.FeatureManagement;
+using Wayd.Common.Domain.ModuleManagement;
 
 namespace Wayd.Common.Domain.Tests.Sut.FeatureManagement;
 
@@ -18,16 +19,16 @@ public sealed class FeatureFlagsTests
     }
 
     [Fact]
-    public void All_ShouldHaveAtMostOneModuleSwitchPerModule()
+    public void All_ShouldNotReuseAModuleKey()
     {
         // Arrange
-        var switches = FeatureFlags.All.Where(d => d.IsModuleSwitch);
+        var moduleNames = Modules.All.Select(m => m.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         // Act
-        var modulesWithSeveral = switches.GroupBy(d => d.Module).Where(g => g.Count() > 1).Select(g => g.Key);
+        var reused = FeatureFlags.All.Where(d => moduleNames.Contains(d.Name)).Select(d => d.Name);
 
         // Assert
-        modulesWithSeveral.Should().BeEmpty();
+        reused.Should().BeEmpty("a module and a flag of the same key would both be served under it, one hiding the other");
     }
 
     [Fact]

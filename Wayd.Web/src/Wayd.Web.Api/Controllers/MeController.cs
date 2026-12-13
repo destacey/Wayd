@@ -1,3 +1,4 @@
+using Wayd.Common.Domain.ModuleManagement;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.FeatureManagement;
 using Microsoft.FeatureManagement.Mvc;
@@ -159,7 +160,7 @@ public class MeController(IDispatcher dispatcher, IUserService userService, ICur
     }
 
     [HttpGet("incidents")]
-    [FeatureGate(RequirementType.All, FeatureFlags.Names.ProductManagement, FeatureFlags.Names.IncidentManagement)]
+    [FeatureGate(RequirementType.All, Modules.Names.ProductManagement, FeatureFlags.Names.IncidentManagement)]
     [MustHavePermission(ApplicationAction.View, ApplicationResource.Incidents)]
     [EndpointSummary("Get the active incidents on the products your teams work on.")]
     [EndpointDescription(
@@ -177,7 +178,7 @@ public class MeController(IDispatcher dispatcher, IUserService userService, ICur
     }
 
     [HttpGet("upcoming-releases")]
-    [FeatureGate(FeatureFlags.Names.ProductManagement)]
+    [FeatureGate(Modules.Names.ProductManagement)]
     [EndpointSummary("Get the releases and versions due to ship on the products your teams work on, and those past their target date.")]
     [EndpointDescription(
         "Releases and versions in a Proposed or Active status (not yet released or withdrawn) whose target date is no later than `days` days from today, those already past it included, earliest target first, on any proposed or active product linked to an active team or team of teams you are a member of. `isPastTarget` marks those whose target date is before today in the system time zone. A version counts when it is cut against one of those products. A release counts when it is announced under one of them or under a product line above one, or when it carries a version of one directly or as a changed line of a package; its `teamProducts` lists which, and `product` is what it is announced under (null for a release spanning product lines). `days` is 1 to 90 and defaults to 14; outside that range returns 422. `releases` is null without the Releases view permission, and `versions` null without the Delivery view permission. Returns empty lists when your teams are linked to no proposed or active product, and 404 when your account is not linked to an employee.")]
@@ -220,11 +221,11 @@ public class MeController(IDispatcher dispatcher, IUserService userService, ICur
         var projects = await _dispatcher.Send(new GetMyProjectsSummaryQuery(StatusFilter: [ProjectStatus.Approved, ProjectStatus.Active]), cancellationToken);
         var riskCount = await _dispatcher.Send(new GetEmployeeOpenRiskCountQuery(employeeId), cancellationToken);
 
-        var intake = await _featureFlags.IsEnabled(FeatureFlags.Names.DemandManagement, cancellationToken)
+        var intake = await _featureFlags.IsEnabled(Modules.Names.DemandManagement, cancellationToken)
             ? await _dispatcher.Send(new GetEmployeeIntakeInvolvementQuery(employeeId), cancellationToken)
             : new EmployeeIntakeInvolvementDto();
 
-        var productCount = await _featureFlags.IsEnabled(FeatureFlags.Names.ProductManagement, cancellationToken)
+        var productCount = await _featureFlags.IsEnabled(Modules.Names.ProductManagement, cancellationToken)
             ? await _dispatcher.Send(new GetTeamsProductCountQuery(teams.TeamIds), cancellationToken)
             : 0;
 

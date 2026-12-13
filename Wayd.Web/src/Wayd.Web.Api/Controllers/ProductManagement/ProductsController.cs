@@ -1,3 +1,4 @@
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Common.Application.Activities.Dtos;
 using Wayd.Common.Application.Exceptions;
 using Wayd.Common.Application.Imports.Commands;
@@ -29,7 +30,7 @@ namespace Wayd.Web.Api.Controllers.ProductManagement;
 /// </remarks>
 [Route("api/product-management/products")]
 [ApiController]
-[FeatureGate(FeatureFlags.Names.ProductManagement)]
+[FeatureGate(Modules.Names.ProductManagement)]
 [McpTools(McpToolset.Products, "wayd-products")]
 public class ProductsController(IDispatcher dispatcher, ICsvService csvService) : ControllerBase
 {

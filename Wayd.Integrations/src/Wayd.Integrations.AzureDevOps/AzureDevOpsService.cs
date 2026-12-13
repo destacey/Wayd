@@ -1,10 +1,12 @@
-﻿using CSharpFunctionalExtensions;
+﻿using System.Runtime.CompilerServices;
+using CSharpFunctionalExtensions;
 using NodaTime;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Application.Interfaces.ExternalWork;
 using Wayd.Common.Application.Models;
+using Wayd.Integrations.AzureDevOps.Clients;
 using Wayd.Integrations.AzureDevOps.Models.Projects;
 using Wayd.Integrations.AzureDevOps.Models.WorkItems;
 using Wayd.Integrations.AzureDevOps.Services;
@@ -151,7 +153,34 @@ public class AzureDevOpsService(
             return Result.Failure<ExternalWorkItemsRead>(result.Error);
 
         var asOf = result.Value.AsOf is { } value ? Instant.FromDateTimeOffset(value) : (Instant?)null;
-        return new ExternalWorkItemsRead(result.Value.WorkItems.ToIExternalWorkItems(cachedIterations, _logger), asOf);
+        return new ExternalWorkItemsRead(result.Value.Count, asOf, ToExternalBatches(result.Value.Batches, cachedIterations, cancellationToken));
+    }
+
+    /// <summary>
+    /// Maps each batch Azure DevOps returns to the external work items the sync takes. A batch Azure DevOps refuses
+    /// throws <see cref="ExternalWorkItemsReadException"/> carrying its reason, which the sync reports as its step's
+    /// failure.
+    /// </summary>
+    private async IAsyncEnumerable<IReadOnlyList<IExternalWorkItem>> ToExternalBatches(IAsyncEnumerable<List<WorkItemResponse>> batches, List<IterationDto> iterations, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        await using var enumerator = batches.GetAsyncEnumerator(cancellationToken);
+        while (true)
+        {
+            bool hasBatch;
+            try
+            {
+                hasBatch = await enumerator.MoveNextAsync().ConfigureAwait(false);
+            }
+            catch (AzureDevOpsResponseException ex)
+            {
+                throw new ExternalWorkItemsReadException(ex.Message, ex);
+            }
+
+            if (!hasBatch)
+                yield break;
+
+            yield return enumerator.Current.ToIExternalWorkItems(iterations, _logger);
+        }
     }
 
     public async Task<Result<List<IExternalWorkItemLink>>> GetParentLinkChanges(AzureDevOpsConnectionContext connection, string projectName, DateTime lastChangedDate, string[] workItemTypes, CancellationToken cancellationToken)

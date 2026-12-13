@@ -259,10 +259,10 @@ public sealed class AzureDevOpsWorkItemSource(
         int workItems = 0, parents = 0, deps = 0, deleted = 0;
         var hadPartialFailure = false;
         var failureMessages = new List<string>();
-        Instant? oldestNotSaved = null;
+        Instant? newestRead = null, oldestNotSaved = null;
 
         // Work items
-        var workItemsResult = await ExternalCallMeasure.MeasureAsync(_logger, "Azdo_Sync_GetWorkItems",
+        var workItemsResult = await ExternalCallMeasure.MeasureAsync(_logger, "Azdo_Sync_GetWorkItemIds",
             () => _azureDevOpsService.GetWorkItems(ctx.Connection, target.WorkspaceName, lastChangedDate, workTypeNames, teamSettings, cancellationToken), syncId);
         if (workItemsResult.IsFailure)
         {
@@ -270,13 +270,10 @@ public sealed class AzureDevOpsWorkItemSource(
             hadPartialFailure = true;
             failureMessages.Add($"work-items: {workItemsResult.Error}");
         }
-        else if (workItemsResult.Value.WorkItems.Count > 0)
+        else if (workItemsResult.Value.Count > 0)
         {
-            if (syncType == SyncType.Full)
-                _workspacesReadInFull.Add(target.InternalWorkspaceId);
-
             var iterationMappings = await _dispatcher.Send(new GetIterationMappingsQuery(Connector.AzureDevOps, ctx.SystemId), cancellationToken);
-            var syncResult = await RunItemStep("work-items-sync", target, () => _dispatcher.Send(new SyncExternalWorkItemsCommand(RequireDescriptor().ConnectionId, Connector.AzureDevOps, target.InternalWorkspaceId, workItemsResult.Value.WorkItems, teamMappings, iterationMappings), cancellationToken));
+            var syncResult = await RunItemStep("work-items-sync", target, () => _dispatcher.Send(new SyncExternalWorkItemsCommand(RequireDescriptor().ConnectionId, Connector.AzureDevOps, target.InternalWorkspaceId, workItemsResult.Value.Batches, teamMappings, iterationMappings), cancellationToken));
             if (syncResult.IsFailure)
             {
                 hadPartialFailure = true;
@@ -284,8 +281,14 @@ public sealed class AzureDevOpsWorkItemSource(
             }
             else
             {
-                workItems = workItemsResult.Value.WorkItems.Count;
+                workItems = syncResult.Value.Read;
+                newestRead = syncResult.Value.NewestRead;
                 oldestNotSaved = syncResult.Value.OldestNotSaved;
+
+                // Items read in full show the token reads the project's work items, which deleting the ones it no longer
+                // returns relies on. Counted only once every batch arrived: one refused part way says nothing of the rest.
+                if (syncType == SyncType.Full && workItems > 0)
+                    _workspacesReadInFull.Add(target.InternalWorkspaceId);
             }
         }
 
@@ -368,7 +371,7 @@ public sealed class AzureDevOpsWorkItemSource(
         // Every step reads changes since the same point, so it moves only when all of them succeeded: one that
         // failed reads that window again next time.
         if (!hadPartialFailure && workItemsResult.IsSuccess)
-            await RecordWorkItemsSynced(target, workItemsResult.Value, oldestNotSaved, cancellationToken);
+            await RecordWorkItemsSynced(target, workItemsResult.Value.AsOf, newestRead, oldestNotSaved, cancellationToken);
 
         return Result.Success(new WorkspaceItemsSyncResult(
             WorkItemsProcessed: workItems,
@@ -828,9 +831,9 @@ public sealed class AzureDevOpsWorkItemSource(
     /// query and is in no result. Only when Azure DevOps does not say when the query ran does the newest change stand
     /// in. It stops before the oldest item the sync could not save, so the next sync reads that item again.
     /// </remarks>
-    private static Instant? SyncedThrough(ExternalWorkItemsRead read, Instant? oldestNotSaved)
+    private static Instant? SyncedThrough(Instant? asOf, Instant? newestRead, Instant? oldestNotSaved)
     {
-        var through = read.AsOf ?? (read.WorkItems.Count > 0 ? read.WorkItems.Max(w => w.LastModified) : null);
+        var through = asOf ?? newestRead;
         if (through is null || oldestNotSaved is null)
             return through;
 
@@ -843,12 +846,12 @@ public sealed class AzureDevOpsWorkItemSource(
     /// <see cref="SyncedThrough"/>. A failure is only logged: the items are synced, and the next sync reads again
     /// from the point already recorded.
     /// </summary>
-    private async Task RecordWorkItemsSynced(WorkspaceSyncTarget target, ExternalWorkItemsRead read, Instant? oldestNotSaved, CancellationToken cancellationToken)
+    private async Task RecordWorkItemsSynced(WorkspaceSyncTarget target, Instant? asOf, Instant? newestRead, Instant? oldestNotSaved, CancellationToken cancellationToken)
     {
         if (oldestNotSaved is not null)
             _logger.LogWarning("Some work items of workspace {WorkspaceId} could not be saved; the next sync reads again from the oldest of them, changed {OldestNotSaved}.", target.InternalWorkspaceId, oldestNotSaved);
 
-        if (SyncedThrough(read, oldestNotSaved) is not { } syncedThrough)
+        if (SyncedThrough(asOf, newestRead, oldestNotSaved) is not { } syncedThrough)
             return;
 
         try

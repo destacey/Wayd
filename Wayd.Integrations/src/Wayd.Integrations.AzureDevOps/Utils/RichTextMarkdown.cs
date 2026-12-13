@@ -93,8 +93,17 @@ internal static partial class RichTextMarkdown
     /// </summary>
     /// <param name="value">The field's value as Azure DevOps returned it.</param>
     /// <param name="format">How the field holds its value, from the item's <c>multilineFieldsFormat</c>.</param>
-    internal static string? ToMarkdown(string? value, RichTextFormat format)
+    internal static string? ToMarkdown(string? value, RichTextFormat format) => ToMarkdown(value, format, out _);
+
+    /// <inheritdoc cref="ToMarkdown(string?, RichTextFormat)"/>
+    /// <param name="value">The field's value as Azure DevOps returned it.</param>
+    /// <param name="format">How the field holds its value, from the item's <c>multilineFieldsFormat</c>.</param>
+    /// <param name="keptAsPlainText">
+    /// Why the field could not be converted and was kept as its plain text; null when it was converted.
+    /// </param>
+    internal static string? ToMarkdown(string? value, RichTextFormat format, out Exception? keptAsPlainText)
     {
+        keptAsPlainText = null;
         if (string.IsNullOrWhiteSpace(value))
             return null;
 
@@ -107,10 +116,11 @@ internal static partial class RichTextMarkdown
         {
             return NullIfBlank(isMarkdown ? CleanMarkdown(value) : ConvertHtml(value));
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             // Markdig refuses deeply nested Markdown with an ArgumentException; anything else a pathological value
             // provokes lands here too.
+            keptAsPlainText = ex;
             return NullIfBlank(PlainText(isMarkdown ? value : WebUtility.HtmlDecode(AnyHtmlTag().Replace(value, " "))));
         }
     }

@@ -65,19 +65,19 @@ public class SyncExternalWorkItemsCommandHandlerTests : IDisposable
     public async Task Handle_WithEmptyWorkItems_ReturnsSuccess()
     {
         // Arrange
-        var command = new SyncExternalWorkItemsCommand(
-            _connectionId,
-            Connector.AzureDevOps,
-            Guid.NewGuid(),
-            [],
-            [],
-            []);
+        var workspaceId = Guid.NewGuid();
+        var workProcessId = Guid.NewGuid();
+        var workProcess = CreateWorkProcessWithSchemes("User Story", "New");
+        _fakeWorkDbContext.AddWorkspace(_workspaceFaker.AsExternal().WithId(workspaceId).WithWorkProcessId(workProcessId).Generate());
+        _fakeWorkDbContext.AddWorkProcess(_workProcessFaker.WithId(workProcessId).AsExternal(workProcess.ExternalId).Generate());
+        var command = CreateCommand(workspaceId, Batches());
 
         // Act
         var result = await _handler.Handle(command, TestContext.Current.CancellationToken);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
+        result.Value.Read.Should().Be(0);
         _fakeWorkDbContext.SaveChangesCallCount.Should().Be(0); // No changes when empty
     }
 
@@ -113,6 +113,22 @@ public class SyncExternalWorkItemsCommandHandlerTests : IDisposable
 
         _fakeWorkDbContext.AddWorkspace(workspace);
         // No work process added - simulates workspace without work process
+
+        // Act
+        var result = await _handler.Handle(command, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Contain("does not have a work process");
+    }
+
+    [Fact]
+    public async Task Handle_WithWorkspaceWithoutWorkProcess_ReadsNothingFromTheSource()
+    {
+        // Arrange - a read costs calls to the source, which a workspace that cannot take the items should not make
+        var workspaceId = Guid.NewGuid();
+        _fakeWorkDbContext.AddWorkspace(_workspaceFaker.AsExternal().WithId(workspaceId).Generate());
+        var command = CreateCommand(workspaceId, RefusedAfter([], new InvalidOperationException("read")));
 
         // Act
         var result = await _handler.Handle(command, TestContext.Current.CancellationToken);
@@ -550,6 +566,182 @@ public class SyncExternalWorkItemsCommandHandlerTests : IDisposable
         _fakeWorkDbContext.SaveChangesCallCount.Should().BeGreaterThan(0);
     }
 
+    [Fact]
+    public async Task Handle_WithBatchesSmallerThanASave_SavesThemTogether()
+    {
+        // Arrange
+        var workspaceId = Guid.NewGuid();
+        var workProcessId = Guid.NewGuid();
+        var workProcess = CreateWorkProcessWithSchemes("User Story", "New");
+        var workspace = _workspaceFaker.AsExternal().WithId(workspaceId).WithWorkProcessId(workProcessId).Generate();
+        var first = new WorkItemFaker().WithWorkspace(workspace).WithType(workProcess.WorkType).WithExternalId(101).Generate();
+        var second = new WorkItemFaker().WithWorkspace(workspace).WithType(workProcess.WorkType).WithExternalId(102).Generate();
+        var older = new ExternalWorkItemFaker(_clock.GetCurrentInstant(), _clock.GetCurrentInstant())
+            .WithId(101).WithTitle("Renamed 101").WithWorkType("User Story").WithWorkStatus("New").Generate();
+        var newer = new ExternalWorkItemFaker(_clock.GetCurrentInstant(), _clock.GetCurrentInstant() + Duration.FromHours(1))
+            .WithId(102).WithTitle("Renamed 102").WithWorkType("User Story").WithWorkStatus("New").Generate();
+
+        _fakeWorkDbContext.AddWorkspace(workspace);
+        _fakeWorkDbContext.AddWorkProcess(_workProcessFaker.WithId(workProcessId).AsExternal(workProcess.ExternalId).Generate());
+        _fakeWorkDbContext.AddWorkItems([first, second]);
+
+        // Act
+        var result = await _handler.Handle(CreateCommand(workspaceId, Batches([newer], [older])), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        result.Value.Read.Should().Be(2);
+        result.Value.NewestRead.Should().Be(newer.LastModified);
+        result.Value.OldestNotSaved.Should().BeNull();
+        first.Title.Should().Be("Renamed 101");
+        second.Title.Should().Be("Renamed 102");
+        _fakeWorkDbContext.SaveChangesCallCount.Should().Be(1, "two batches of one fill no more than one save");
+    }
+
+    [Fact]
+    public async Task Handle_WithMoreItemsThanASave_SavesEachSaveBatchAsItFills()
+    {
+        // Arrange - Azure DevOps sends 200 at a time
+        var workspaceId = Guid.NewGuid();
+        var workProcessId = Guid.NewGuid();
+        var workProcess = CreateWorkProcessWithSchemes("User Story", "New");
+        var workspace = _workspaceFaker.AsExternal().WithId(workspaceId).WithWorkProcessId(workProcessId).Generate();
+        var items = ExternalItems(SyncExternalWorkItemsCommandHandler.SaveBatchSize + 1);
+
+        _fakeWorkDbContext.AddWorkspace(workspace);
+        _fakeWorkDbContext.AddWorkProcess(_workProcessFaker.WithId(workProcessId).AsExternal(workProcess.ExternalId).Generate());
+
+        // Act
+        var result = await _handler.Handle(CreateCommand(workspaceId, Batches([.. items.Chunk(200).Select(c => c.ToList())])), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        result.Value.Read.Should().Be(items.Count);
+        _fakeWorkDbContext.SaveChangesCallCount.Should().Be(2, "a full save batch, then the one item left");
+    }
+
+    [Fact]
+    public async Task Handle_WithAnInvalidItem_SkipsItAndSyncsTheRest()
+    {
+        // Arrange - a title is required, so the item can never be saved
+        var workspaceId = Guid.NewGuid();
+        var workProcessId = Guid.NewGuid();
+        var workProcess = CreateWorkProcessWithSchemes("User Story", "New");
+        var workspace = _workspaceFaker.AsExternal().WithId(workspaceId).WithWorkProcessId(workProcessId).Generate();
+        var skipped = new WorkItemFaker().WithWorkspace(workspace).WithType(workProcess.WorkType).WithExternalId(101).Generate();
+        var synced = new WorkItemFaker().WithWorkspace(workspace).WithType(workProcess.WorkType).WithExternalId(102).Generate();
+        var skippedTitle = skipped.Title;
+        var invalid = new ExternalWorkItemFaker(_clock.GetCurrentInstant(), _clock.GetCurrentInstant())
+            .WithId(101).WithTitle("").WithWorkType("User Story").WithWorkStatus("New").Generate();
+        var valid = new ExternalWorkItemFaker(_clock.GetCurrentInstant(), _clock.GetCurrentInstant() + Duration.FromHours(1))
+            .WithId(102).WithTitle("Renamed 102").WithWorkType("User Story").WithWorkStatus("New").Generate();
+
+        _fakeWorkDbContext.AddWorkspace(workspace);
+        _fakeWorkDbContext.AddWorkProcess(_workProcessFaker.WithId(workProcessId).AsExternal(workProcess.ExternalId).Generate());
+        _fakeWorkDbContext.AddWorkItems([skipped, synced]);
+
+        // Act
+        var result = await _handler.Handle(CreateCommand(workspaceId, [invalid, valid]), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        result.Value.Read.Should().Be(2);
+        result.Value.OldestNotSaved.Should().Be(invalid.LastModified, "a sync must read the invalid item again");
+        skipped.Title.Should().Be(skippedTitle);
+        synced.Title.Should().Be("Renamed 102");
+        _mockLogger.Verify(
+            x => x.Log(
+                LogLevel.Warning,
+                It.IsAny<EventId>(),
+                It.Is<It.IsAnyType>((v, t) => v!.ToString()!.Contains("External work item 101")),
+                It.IsAny<Exception?>(),
+                It.Is<Func<It.IsAnyType, Exception?, string>>((v, t) => true)),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheSourceRefusesARead_KeepsTheBatchesSavedBeforeItAndFailsWithItsReason()
+    {
+        // Arrange - the source refuses a read after a full save batch
+        var workspaceId = Guid.NewGuid();
+        var workProcessId = Guid.NewGuid();
+        var workProcess = CreateWorkProcessWithSchemes("User Story", "New");
+        var workspace = _workspaceFaker.AsExternal().WithId(workspaceId).WithWorkProcessId(workProcessId).Generate();
+        var items = ExternalItems(SyncExternalWorkItemsCommandHandler.SaveBatchSize);
+        var refused = new ExternalWorkItemsReadException("401 Unauthorized: access denied", new InvalidOperationException());
+
+        _fakeWorkDbContext.AddWorkspace(workspace);
+        _fakeWorkDbContext.AddWorkProcess(_workProcessFaker.WithId(workProcessId).AsExternal(workProcess.ExternalId).Generate());
+
+        // Act
+        var result = await _handler.Handle(CreateCommand(workspaceId, RefusedAfter(items, refused)), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be("401 Unauthorized: access denied");
+        _fakeWorkDbContext.SaveChangesCallCount.Should().Be(1, "the full save batch was saved before the next read");
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheSourceThrowsUnexpectedly_KeepsTheBatchesSavedBeforeItAndThrows()
+    {
+        // Arrange
+        var workspaceId = Guid.NewGuid();
+        var workProcessId = Guid.NewGuid();
+        var workProcess = CreateWorkProcessWithSchemes("User Story", "New");
+        var workspace = _workspaceFaker.AsExternal().WithId(workspaceId).WithWorkProcessId(workProcessId).Generate();
+        var items = ExternalItems(SyncExternalWorkItemsCommandHandler.SaveBatchSize);
+
+        _fakeWorkDbContext.AddWorkspace(workspace);
+        _fakeWorkDbContext.AddWorkProcess(_workProcessFaker.WithId(workProcessId).AsExternal(workProcess.ExternalId).Generate());
+
+        // Act
+        var act = () => _handler.Handle(CreateCommand(workspaceId, RefusedAfter(items, new InvalidOperationException("broken"))), TestContext.Current.CancellationToken);
+
+        // Assert
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("broken");
+        _fakeWorkDbContext.SaveChangesCallCount.Should().Be(1, "the full save batch was saved before the next read");
+    }
+
+    [Fact]
+    public async Task InSaveBatches_GathersBatchesUntilASaveIsFull()
+    {
+        // Arrange
+        var source = Batches([.. ExternalItems(1200).Chunk(200).Select(c => c.ToList())]);
+
+        // Act
+        var saves = await SyncExternalWorkItemsCommandHandler.InSaveBatches(source, 1000).ToListAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        saves.Select(s => s.Count).Should().Equal(1000, 200);
+    }
+
+    [Fact]
+    public async Task InSaveBatches_PassesALargerBatchThroughWhole()
+    {
+        // Arrange
+        var source = Batches(ExternalItems(1500));
+
+        // Act
+        var saves = await SyncExternalWorkItemsCommandHandler.InSaveBatches(source, 1000).ToListAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        saves.Select(s => s.Count).Should().Equal(1500);
+    }
+
+    [Fact]
+    public async Task InSaveBatches_WithNoBatches_GivesNoSave()
+    {
+        // Arrange
+        var source = Batches();
+
+        // Act
+        var saves = await SyncExternalWorkItemsCommandHandler.InSaveBatches(source, 1000).ToListAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        saves.Should().BeEmpty();
+    }
+
     #region Helper Methods
 
     private SyncExternalWorkItemsCommand CreateCommand(
@@ -559,14 +751,45 @@ public class SyncExternalWorkItemsCommandHandlerTests : IDisposable
         Dictionary<string, Guid>? iterationMappings = null,
         Guid? connectionId = null)
     {
+        // No items is no batch at all, as the source sends it.
+        var batches = workItems.Count == 0 ? Batches() : Batches(workItems);
+        return CreateCommand(workspaceId, batches, teamMappings, iterationMappings, connectionId);
+    }
+
+    private SyncExternalWorkItemsCommand CreateCommand(
+        Guid workspaceId,
+        IAsyncEnumerable<IReadOnlyList<IExternalWorkItem>> batches,
+        Dictionary<Guid, Guid?>? teamMappings = null,
+        Dictionary<string, Guid>? iterationMappings = null,
+        Guid? connectionId = null)
+    {
         return new SyncExternalWorkItemsCommand(
             connectionId ?? _connectionId,
             Connector.AzureDevOps,
             workspaceId,
-            workItems,
+            batches,
             teamMappings ?? [],
             iterationMappings ?? []);
     }
+
+    /// <summary>The items as the source sends them, one batch per list.</summary>
+    private static IAsyncEnumerable<IReadOnlyList<IExternalWorkItem>> Batches(params List<IExternalWorkItem>[] batches) =>
+        batches.Select(b => (IReadOnlyList<IExternalWorkItem>)b).ToAsyncEnumerable();
+
+    /// <summary>The items in one batch, when there are any, then a read that throws <paramref name="refusal"/>.</summary>
+    private static async IAsyncEnumerable<IReadOnlyList<IExternalWorkItem>> RefusedAfter(List<IExternalWorkItem> items, Exception refusal)
+    {
+        if (items.Count > 0)
+            yield return items;
+
+        await Task.Yield();
+        throw refusal;
+    }
+
+    /// <summary><paramref name="count"/> valid User Story items, external ids from 1.</summary>
+    private List<IExternalWorkItem> ExternalItems(int count) =>
+        [.. Enumerable.Range(1, count).Select(id => (IExternalWorkItem)new ExternalWorkItemFaker(_clock.GetCurrentInstant(), _clock.GetCurrentInstant())
+            .WithId(id).WithWorkType("User Story").WithWorkStatus("New").Generate())];
 
     /// <summary>
     /// A work type in Work and in the engine: its record type has an entry, with a one-status workflow, in the

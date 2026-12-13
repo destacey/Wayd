@@ -29,7 +29,7 @@ public class WorkItemClientTests
         _handler.EnqueueResponse(HttpStatusCode.OK, WorkItemsJson(101));
 
         // Act
-        await _sut.GetWorkItems(ProjectName, [101], ["System.Title"], TestContext.Current.CancellationToken);
+        await _sut.GetWorkItems(ProjectName, [101], ["System.Title"], TestContext.Current.CancellationToken).ToListAsync(TestContext.Current.CancellationToken);
 
         // Assert
         var request = _handler.Requests.Should().ContainSingle().Subject;
@@ -39,13 +39,13 @@ public class WorkItemClientTests
     }
 
     [Fact]
-    public async Task GetWorkItems_WithEmptyBatchResponse_ReturnsEmptyList()
+    public async Task GetWorkItems_WithEmptyBatchResponse_YieldsNoBatch()
     {
         // Arrange - errorPolicy=omit returns an empty batch when every requested id was deleted
         _handler.EnqueueResponse(HttpStatusCode.OK, """{"count":0,"value":[]}""");
 
         // Act
-        var result = await _sut.GetWorkItems(ProjectName, [101, 102], ["System.Title"], TestContext.Current.CancellationToken);
+        var result = await _sut.GetWorkItems(ProjectName, [101, 102], ["System.Title"], TestContext.Current.CancellationToken).ToListAsync(TestContext.Current.CancellationToken);
 
         // Assert
         result.Should().BeEmpty();
@@ -60,7 +60,7 @@ public class WorkItemClientTests
         _handler.EnqueueResponse(HttpStatusCode.OK, WorkItemsJson(201));
 
         // Act
-        var result = await _sut.GetWorkItems(ProjectName, workItemIds, ["System.Title"], TestContext.Current.CancellationToken);
+        var result = await _sut.GetWorkItems(ProjectName, workItemIds, ["System.Title"], TestContext.Current.CancellationToken).ToListAsync(TestContext.Current.CancellationToken);
 
         // Assert
         result.Should().HaveCount(2);
@@ -70,13 +70,32 @@ public class WorkItemClientTests
     }
 
     [Fact]
+    public async Task GetWorkItems_RequestsEachBatchOnlyWhenTheCallerTakesIt()
+    {
+        // Arrange - a caller holds one batch at a time only if the next is not read ahead
+        var workItemIds = Enumerable.Range(1, 250).ToArray();
+        _handler.EnqueueResponse(HttpStatusCode.OK, WorkItemsJson(1));
+        _handler.EnqueueResponse(HttpStatusCode.OK, WorkItemsJson(201));
+        await using var batches = _sut.GetWorkItems(ProjectName, workItemIds, ["System.Title"], TestContext.Current.CancellationToken)
+            .GetAsyncEnumerator(TestContext.Current.CancellationToken);
+
+        // Act
+        var hasFirst = await batches.MoveNextAsync();
+
+        // Assert
+        hasFirst.Should().BeTrue();
+        batches.Current.Should().ContainSingle().Which.Id.Should().Be(1);
+        _handler.Requests.Should().ContainSingle();
+    }
+
+    [Fact]
     public async Task GetWorkItems_WithFailedResponse_ThrowsWithStatusAndBodyDetail()
     {
         // Arrange
         _handler.EnqueueResponse(HttpStatusCode.BadRequest, """{"message":"bad request"}""");
 
         // Act
-        var act = () => _sut.GetWorkItems(ProjectName, [101], ["System.Title"], TestContext.Current.CancellationToken);
+        var act = async () => await _sut.GetWorkItems(ProjectName, [101], ["System.Title"], TestContext.Current.CancellationToken).ToListAsync(TestContext.Current.CancellationToken);
 
         // Assert - RestSharp leaves ErrorMessage null on HTTP failures; the status code and the
         // response body must still surface in the thrown message
@@ -103,12 +122,12 @@ public class WorkItemClientTests
     }
 
     [Fact]
-    public async Task GetWorkItems_WithNoIds_ReturnsEmptyListWithoutRequest()
+    public async Task GetWorkItems_WithNoIds_YieldsNoBatchWithoutRequest()
     {
         // Arrange
 
         // Act
-        var result = await _sut.GetWorkItems(ProjectName, [], ["System.Title"], TestContext.Current.CancellationToken);
+        var result = await _sut.GetWorkItems(ProjectName, [], ["System.Title"], TestContext.Current.CancellationToken).ToListAsync(TestContext.Current.CancellationToken);
 
         // Assert
         result.Should().BeEmpty();

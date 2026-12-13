@@ -1,6 +1,7 @@
 using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Wayd.Common.Application.Interfaces.ExternalWork;
 using Wayd.Common.Application.Models;
 using Wayd.Integrations.AzureDevOps.Tests.Support;
 
@@ -56,6 +57,24 @@ public class AzureDevOpsServiceTests
         second.Value.Should().BeEquivalentTo(first.Value);
         _handler.Requests.Should().HaveCount(5); // not 6 — the iteration tree fetch was skipped the second time
         _memoryCache.SetCallCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task GetWorkItems_WhenABatchIsRefused_ThrowsTheReasonForTheSyncToReport()
+    {
+        // Arrange - the id query succeeds, so the refusal can only surface where the batches are read
+        _handler.EnqueueResponse(HttpStatusCode.OK, IterationTreeJson());
+        _handler.EnqueueResponse(HttpStatusCode.OK, """{"queryType":"flat","queryResultType":"workItem","workItems":[{"id":101}]}""");
+        _handler.EnqueueResponse(HttpStatusCode.Unauthorized, """{"message":"access denied"}""");
+        var result = await _sut.GetWorkItems(_connection, "Atlas", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), [], [], TestContext.Current.CancellationToken);
+
+        // Act
+        var act = async () => await result.Value.Batches.ToListAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        (await act.Should().ThrowAsync<ExternalWorkItemsReadException>())
+            .WithMessage("*401*access denied*");
     }
 
     [Fact]

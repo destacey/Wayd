@@ -386,6 +386,32 @@ public class RichTextMarkdownTests
     }
 
     [Fact]
+    public void ToMarkdown_WithMarkdownTheParserRefuses_SaysWhyItKeptTheText()
+    {
+        // Arrange
+        var markdown = new string('>', 100_000) + " deep";
+
+        // Act
+        RichTextMarkdown.ToMarkdown(markdown, RichTextFormat.Markdown, out var keptAsPlainText);
+
+        // Assert
+        keptAsPlainText.Should().NotBeNull();
+    }
+
+    [Fact]
+    public void ToMarkdown_WithHtmlItConverts_SaysNothingWasKeptAsPlainText()
+    {
+        // Arrange
+        const string html = "<div>Hello <b>there</b></div>";
+
+        // Act
+        RichTextMarkdown.ToMarkdown(html, RichTextFormat.Html, out var keptAsPlainText);
+
+        // Assert
+        keptAsPlainText.Should().BeNull();
+    }
+
+    [Fact]
     public void ToMarkdown_WithHtmlTheConverterPassesThrough_KeepsOnlyTheSafeAttributes()
     {
         // Arrange - a table inside a table, as pasted from an email, comes through as HTML

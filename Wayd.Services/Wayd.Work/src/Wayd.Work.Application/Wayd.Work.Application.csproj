@@ -15,6 +15,7 @@
 
     <ItemGroup>
         <InternalsVisibleTo Include="Wayd.Work.Application.Tests" />
+        <InternalsVisibleTo Include="Wayd.Work.IntegrationTests" />
         <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
     </ItemGroup>
 </Project>

@@ -276,6 +276,44 @@ public sealed class SyncExternalWorkItemsCommandHandlerTests(SqlServerDbContextF
         (await verify.Context.WorkItems.AnyAsync(w => w.ExternalId == ExternalWorkItemId, ct)).Should().BeFalse();
     }
 
+    // A decision whose repoint finished before the first save batch was written leaves that batch with the employee
+    // resolved before it; a later batch resolves the person to the decided one. The catch-up must still repoint the
+    // first batch's items, though the later resolution already matches the mapping.
+    [Fact]
+    public async Task Handle_APersonResolvedDifferentlyInALaterSaveBatch_EndsWithTheDecidedEmployeeOnEveryItem()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        await _fixture.ResetWorkData(ct);
+        var (fromWorkspaceId, _) = await SeedTwoWorkspaces(ct);
+        var matchedId = await IdentityDecisionRace.SeedEmployee(_fixture, "Avery", "Chen", "E-4471", ct);
+        var decidedId = await IdentityDecisionRace.SeedEmployee(_fixture, "Blake", "Okafor", "E-5102", ct);
+        var mappingId = await IdentityDecisionRace.SeedAutoMatched(_fixture, IdentityScope(), PersonExternalId, matchedId, Created, ct);
+        var firstSave = Enumerable.Range(1, SyncExternalWorkItemsCommandHandler.SaveBatchSize)
+            .Select(id => (IExternalWorkItem)(Item(NewStatusName, Created, id) with { AssignedTo = new UserRef(PersonExternalId) }))
+            .ToList();
+        var later = Item(NewStatusName, Created, SyncExternalWorkItemsCommandHandler.SaveBatchSize + 1) with { AssignedTo = new UserRef(PersonExternalId) };
+
+        async IAsyncEnumerable<IReadOnlyList<IExternalWorkItem>> DecidedBetweenSaves()
+        {
+            yield return firstSave;
+            await IdentityDecisionRace.Decide(_fixture, mappingId, decidedId, MovedAt, ct);
+            yield return [later];
+        }
+
+        // Act
+        var result = await RunSync(fromWorkspaceId, DecidedBetweenSaves(), ct);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        await using var verify = new WaydDbContextAccessor(_fixture);
+        var assignees = await verify.Context.WorkItems.AsNoTracking()
+            .Where(w => w.WorkspaceId == fromWorkspaceId)
+            .Select(w => w.AssignedToId)
+            .ToListAsync(ct);
+        assignees.Should().HaveCount(SyncExternalWorkItemsCommandHandler.SaveBatchSize + 1).And.AllBeEquivalentTo(decidedId);
+    }
+
     private async Task Sync(Guid workspaceId, IExternalWorkItem workItem, CancellationToken ct, Action<WaydDbContext>? beforeHandling = null)
     {
         var result = await RunSync(workspaceId, workItem, ct, beforeHandling);
@@ -283,7 +321,10 @@ public sealed class SyncExternalWorkItemsCommandHandlerTests(SqlServerDbContextF
         result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
     }
 
-    private async Task<Result> RunSync(Guid workspaceId, IExternalWorkItem workItem, CancellationToken ct, Action<WaydDbContext>? beforeHandling = null)
+    private Task<Result> RunSync(Guid workspaceId, IExternalWorkItem workItem, CancellationToken ct, Action<WaydDbContext>? beforeHandling = null) =>
+        RunSync(workspaceId, ExternalWorkItemBatches.OneBatch(workItem), ct, beforeHandling);
+
+    private async Task<Result> RunSync(Guid workspaceId, IAsyncEnumerable<IReadOnlyList<IExternalWorkItem>> batches, CancellationToken ct, Action<WaydDbContext>? beforeHandling = null)
     {
         await using var accessor = new WaydDbContextAccessor(_fixture);
         beforeHandling?.Invoke(accessor.Context);
@@ -291,7 +332,7 @@ public sealed class SyncExternalWorkItemsCommandHandlerTests(SqlServerDbContextF
         dateTimeProvider.SetupGet(p => p.Now).Returns(MovedAt);
         var handler = new SyncExternalWorkItemsCommandHandler(accessor.Context, accessor.Context, new StatusResolver(accessor.Context), dateTimeProvider.Object, NullLogger<SyncExternalWorkItemsCommandHandler>.Instance);
 
-        return await handler.Handle(new SyncExternalWorkItemsCommand(ConnectionId, Connector.AzureDevOps, workspaceId, [workItem], [], []), ct);
+        return await handler.Handle(new SyncExternalWorkItemsCommand(ConnectionId, Connector.AzureDevOps, workspaceId, batches, [], []), ct);
     }
 
     private async Task SyncHistory(Guid workspaceId, CancellationToken ct)

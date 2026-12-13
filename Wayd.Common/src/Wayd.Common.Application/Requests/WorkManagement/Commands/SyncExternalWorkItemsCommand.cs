@@ -11,21 +11,28 @@ namespace Wayd.Common.Application.Requests.WorkManagement.Commands;
 /// <param name="ConnectionId">The connection whose sync produced these items. Scopes external identity mappings.</param>
 /// <param name="Connector">The external system these items came from.</param>
 /// <param name="WorkspaceId">The Wayd workspace the items belong to.</param>
-/// <param name="WorkItems">The items as the outside system reports them.</param>
+/// <param name="WorkItemBatches">
+/// The items as the outside system reports them, a batch at a time. The handler gathers them into batches of a fixed
+/// size and saves each before reading on, so it holds one batch, not the whole workspace. Enumerated once, in
+/// process: the command is sent, never queued or serialized.
+/// </param>
 /// <param name="TeamMappings">External team id to Wayd team id; a null value leaves the item without a team.</param>
 /// <param name="IterationMappings">External iteration id to Wayd iteration id.</param>
 /// <remarks>
 /// An item that cannot be saved, such as one whose state is in no workflow its type follows, is skipped and logged
-/// rather than failing the rest; the result says how far back the oldest of them reaches.
+/// rather than failing the rest; the result says how far back the oldest of them reaches. So is an item that fails
+/// <see cref="IExternalWorkItemValidator"/>, which is checked as its batch arrives.
 /// </remarks>
-public sealed record SyncExternalWorkItemsCommand(Guid ConnectionId, Connector Connector, Guid WorkspaceId, List<IExternalWorkItem> WorkItems, Dictionary<Guid, Guid?> TeamMappings, Dictionary<string, Guid> IterationMappings) : ICommand<ExternalWorkItemsSynced>, ILongRunningRequest;
+public sealed record SyncExternalWorkItemsCommand(Guid ConnectionId, Connector Connector, Guid WorkspaceId, IAsyncEnumerable<IReadOnlyList<IExternalWorkItem>> WorkItemBatches, Dictionary<Guid, Guid?> TeamMappings, Dictionary<string, Guid> IterationMappings) : ICommand<ExternalWorkItemsSynced>, ILongRunningRequest;
 
-/// <summary>What a <see cref="SyncExternalWorkItemsCommand"/> left unsaved.</summary>
+/// <summary>What a <see cref="SyncExternalWorkItemsCommand"/> read, and what it left unsaved.</summary>
+/// <param name="Read">How many items the batches held, saved or not.</param>
+/// <param name="NewestRead">The newest change among the items read; null when there were none.</param>
 /// <param name="OldestNotSaved">
 /// The oldest change among the items it skipped; null when it saved every item. A sync must read from before it
 /// again, or the skipped item stays as it was until it next changes.
 /// </param>
-public sealed record ExternalWorkItemsSynced(Instant? OldestNotSaved);
+public sealed record ExternalWorkItemsSynced(int Read, Instant? NewestRead, Instant? OldestNotSaved);
 
 public sealed class SyncExternalWorkItemsCommandValidator : CustomValidator<SyncExternalWorkItemsCommand>
 {
@@ -37,9 +44,8 @@ public sealed class SyncExternalWorkItemsCommandValidator : CustomValidator<Sync
         RuleFor(c => c.WorkspaceId)
             .NotEmpty();
 
-        RuleForEach(c => c.WorkItems)
-            .NotNull()
-            .SetValidator(new IExternalWorkItemValidator());
+        RuleFor(c => c.WorkItemBatches)
+            .NotNull();
 
         RuleFor(c => c.TeamMappings)
             .NotNull();

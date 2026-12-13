@@ -1,4 +1,5 @@
-﻿using Ardalis.GuardClauses;
+﻿using System.Runtime.CompilerServices;
+using Ardalis.GuardClauses;
 using Wayd.Common.Extensions;
 using Wayd.Integrations.AzureDevOps.Extensions;
 using Wayd.Integrations.AzureDevOps.Models;
@@ -149,17 +150,20 @@ internal sealed class WorkItemClient : BaseClient
         return new WorkItemIdQuery([.. workItemIds.Distinct()], asOf);
     }
 
-    internal async Task<List<WorkItemResponse>> GetWorkItems(string projectName, int[] workItemIds, string[] fields, CancellationToken cancellationToken)
+    /// <summary>
+    /// The work items, one batch of up to 200 per call to Azure DevOps, each read only when the one before it has
+    /// been taken. An item deleted since its id was found is left out.
+    /// </summary>
+    internal async IAsyncEnumerable<List<WorkItemResponse>> GetWorkItems(string projectName, int[] workItemIds, string[] fields, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         Guard.Against.NullOrWhiteSpace(projectName, nameof(projectName));
 
         if (workItemIds.Length == 0)
-            return [];
+            yield break;
 
         var request = new RestRequest($"/{projectName}/_apis/wit/workitemsbatch", Method.Post);
         SetupRequest(request);
 
-        var workItems = new List<WorkItemResponse>();
         var batches = workItemIds.Distinct().Batch(MaxWorkItemsPerBatch);
         foreach (var batch in batches)
         {
@@ -174,19 +178,14 @@ internal sealed class WorkItemClient : BaseClient
                 throw new AzureDevOpsResponseException($"Successful response, but no work item data returned for project {projectName} from Azure DevOps");
             }
 
-            // An empty batch is legitimate under errorPolicy=omit: every id in it was deleted
-            // between the WIQL query and this fetch.
-            // Converted now, so the raw HTML of this batch is released before the next one is read.
-            foreach (var workItem in response.Data.Value)
-                workItem.ConvertRichTextToMarkdown();
-
-            workItems.AddRange(response.Data.Value);
-
             var bodyParameter = request.Parameters.OfType<BodyParameter>().Single();
             request.RemoveParameter(bodyParameter);
-        }
 
-        return workItems;
+            // An empty batch is legitimate under errorPolicy=omit: every id in it was deleted
+            // between the WIQL query and this fetch.
+            if (response.Data.Value.Count > 0)
+                yield return response.Data.Value;
+        }
     }
 
     internal async Task<List<ReportingWorkItemLinkResponse>> GetWorkItemLinkChanges(string projectName, DateTime lastChangedDate, string[] linkTypes, string[] workItemTypes, CancellationToken cancellationToken)

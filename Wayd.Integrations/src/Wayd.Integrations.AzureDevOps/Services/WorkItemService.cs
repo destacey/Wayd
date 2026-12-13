@@ -41,8 +41,8 @@ internal sealed class WorkItemService(HttpClient httpClient, string organization
         "Microsoft.VSTS.Common.ActivatedDate",
         "Microsoft.VSTS.Common.ClosedDate",
         "System.Tags",
-        // Rich text, read in the same call so each value arrives with the format that says
-        // whether it is HTML or Markdown.
+        // Rich text. Naming fields leaves the response's multilineFieldsFormat empty, so each
+        // value's format is guessed from its content (WorkItemResponse.FormatOf).
         WorkItemRichTextFields.Description,
         WorkItemRichTextFields.AcceptanceCriteria,
         WorkItemRichTextFields.ReproSteps,

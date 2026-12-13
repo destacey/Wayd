@@ -208,6 +208,12 @@ const buildSettingsMenuItems = (
       'system.sprint-metrics',
       '/settings/system/sprint-metrics',
     ),
+    restrictedPermissionMenuItem(
+      'Permissions.SystemSettings.View',
+      'Team Metrics',
+      'system.team-metrics',
+      '/settings/system/team-metrics',
+    ),
     ...(options.kpis
       ? [
           restrictedPermissionMenuItem(

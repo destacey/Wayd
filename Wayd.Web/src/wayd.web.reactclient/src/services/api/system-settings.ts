@@ -7,15 +7,19 @@
 import type {
   GeneralSettingsDto,
   KpiMetricsSettingsDto,
+  Methodology,
   PagedResponseOfActivityLogDto,
   ProductTagSettingsDto,
   SchedulingSettingsDto,
+  SetTeamMetricDefaultsRequest,
   SprintMetricsSettingsDto,
   SystemSettingsGetGeneralSettingsActivitiesParams,
   SystemSettingsGetKpiMetricsSettingsActivitiesParams,
   SystemSettingsGetProductTagSettingsActivitiesParams,
   SystemSettingsGetSchedulingSettingsActivitiesParams,
   SystemSettingsGetSprintMetricsSettingsActivitiesParams,
+  SystemSettingsGetTeamMetricDefaultsActivitiesParams,
+  TeamMetricDefaultsDto,
   UpdateGeneralSettingsRequest,
   UpdateKpiMetricsSettingsRequest,
   UpdateProductTagSettingsRequest,
@@ -413,6 +417,107 @@ export const getSystemSettingsGetProductTagSettingsActivitiesUrl = (params?: Sys
 export const systemSettingsGetProductTagSettingsActivities = async (params?: SystemSettingsGetProductTagSettingsActivitiesParams, options?: Parameters<typeof apiFetch>[1]): Promise<PagedResponseOfActivityLogDto> => {
 
   return apiFetch<PagedResponseOfActivityLogDto>(getSystemSettingsGetProductTagSettingsActivitiesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+export const getSystemSettingsGetTeamMetricDefaultsUrl = () => {
+
+
+
+
+  return `/api/admin/settings/team-metric-defaults`
+}
+
+/**
+ * A methodology's default team metric set is what a team of that methodology shows until it saves a set of its own, and in what order. Until an admin chooses one it is the set Wayd ships; a change reaches every team that has not saved its own set, and a team that has keeps it. Only membership and order are chosen: every metric that applies to a methodology stays available to its teams. A metric that needs a reporting cadence, such as velocity on Kanban, is left out for a team without one. Returns, for each methodology, whether the organization has chosen its set (`isCustomized`) and every metric that applies to it: those in the set first with their `position`, then the rest by name with none. Needs `Permissions.SystemSettings.View`.
+ * @summary Get the organization's default team metric set for each methodology.
+ */
+export const systemSettingsGetTeamMetricDefaults = async ( options?: Parameters<typeof apiFetch>[1]): Promise<TeamMetricDefaultsDto> => {
+
+  return apiFetch<TeamMetricDefaultsDto>(getSystemSettingsGetTeamMetricDefaultsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+export const getSystemSettingsSetTeamMetricDefaultsUrl = (methodology: Methodology,) => {
+
+
+
+
+  return `/api/admin/settings/team-metric-defaults/${encodeURIComponent(String(methodology))}`
+}
+
+/**
+ * A methodology's default team metric set is what a team of that methodology shows until it saves a set of its own, and in what order. Until an admin chooses one it is the set Wayd ships; a change reaches every team that has not saved its own set, and a team that has keeps it. Only membership and order are chosen: every metric that applies to a methodology stays available to its teams. A metric that needs a reporting cadence, such as velocity on Kanban, is left out for a team without one. Replaces the methodology's set with `metrics`, in order: at least one code, each once, each a metric that applies to the methodology. List the codes with SystemSettings_GetTeamMetricDefaults. Every other metric that applies is left out, and stays out; a metric Wayd adds later joins the set at its end only when Wayd ships it in that methodology's default set. Needs `Permissions.SystemSettings.Update`.
+ * @summary Choose the metrics in a methodology's default team set, and their order.
+ */
+export const systemSettingsSetTeamMetricDefaults = async (methodology: Methodology,
+    setTeamMetricDefaultsRequest: SetTeamMetricDefaultsRequest, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getSystemSettingsSetTeamMetricDefaultsUrl(methodology),
+  {
+    ...options,
+    ...jsonRequestOptions('PUT', setTeamMetricDefaultsRequest, options?.headers)
+  }
+);}
+
+
+export const getSystemSettingsResetTeamMetricDefaultsUrl = (methodology: Methodology,) => {
+
+
+
+
+  return `/api/admin/settings/team-metric-defaults/${encodeURIComponent(String(methodology))}`
+}
+
+/**
+ * A methodology's default team metric set is what a team of that methodology shows until it saves a set of its own, and in what order. Until an admin chooses one it is the set Wayd ships; a change reaches every team that has not saved its own set, and a team that has keeps it. Only membership and order are chosen: every metric that applies to a methodology stays available to its teams. A metric that needs a reporting cadence, such as velocity on Kanban, is left out for a team without one. Drops the organization's choice for the methodology, so its teams without a set of their own show the set Wayd ships again. Succeeds, changing nothing, when there is no choice to drop. Needs `Permissions.SystemSettings.Update`.
+ * @summary Return a methodology's default team metric set to the one Wayd ships.
+ */
+export const systemSettingsResetTeamMetricDefaults = async (methodology: Methodology, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getSystemSettingsResetTeamMetricDefaultsUrl(methodology),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+export const getSystemSettingsGetTeamMetricDefaultsActivitiesUrl = (params?: SystemSettingsGetTeamMetricDefaultsActivitiesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/settings/team-metric-defaults/activities?${stringifiedParams}` : `/api/admin/settings/team-metric-defaults/activities`
+}
+
+/**
+ * @summary Get the default team metric sets' change history.
+ */
+export const systemSettingsGetTeamMetricDefaultsActivities = async (params?: SystemSettingsGetTeamMetricDefaultsActivitiesParams, options?: Parameters<typeof apiFetch>[1]): Promise<PagedResponseOfActivityLogDto> => {
+
+  return apiFetch<PagedResponseOfActivityLogDto>(getSystemSettingsGetTeamMetricDefaultsActivitiesUrl(params),
   {
     ...options,
     method: 'GET'

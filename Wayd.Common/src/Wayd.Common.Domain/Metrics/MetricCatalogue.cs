@@ -105,9 +105,14 @@ public static class MetricCatalogue
     }
 
     /// <summary>
-    /// The metrics a team of <paramref name="methodology"/> shows until something else chooses them, by their
-    /// position in that methodology's default set, as the modules declared it.
+    /// The default set Wayd ships for a team of <paramref name="methodology"/>, by each metric's position in it, as
+    /// the modules declared it.
     /// </summary>
+    /// <remarks>
+    /// Not what a team shows: an organization can choose its own default set for a methodology, so a team's default
+    /// set is <see cref="Settings.TeamMetricDefaultsSettings.DefaultTeamSet(Methodology, bool)"/>, which falls back
+    /// to this one.
+    /// </remarks>
     /// <param name="methodology">The team's methodology.</param>
     /// <param name="hasCadence">Whether the team has a reporting cadence, without which some metrics do not apply.</param>
     public static IReadOnlyList<MetricDescriptor> DefaultTeamSet(Methodology methodology, bool hasCadence)

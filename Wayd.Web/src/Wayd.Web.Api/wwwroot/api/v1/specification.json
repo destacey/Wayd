@@ -77999,8 +77999,7 @@
           "isEnabled",
           "requiredModules",
           "requiredPlatform",
-          "requiredBy",
-          "stateForNewInstance"
+          "requiredBy"
         ],
         "type": "object",
         "properties": {
@@ -78040,10 +78039,6 @@
               "$ref": "#/components/schemas/ModuleReferenceDto"
             },
             "description": "The modules that require this one, which must be off before it can be turned off."
-          },
-          "stateForNewInstance": {
-            "type": "boolean",
-            "description": "The state first-run setup offers for the module before the administrator chooses."
           }
         },
         "additionalProperties": false,

@@ -11844,8 +11844,6 @@ export interface ModuleDto {
   requiredPlatform: string[];
   /** The modules that require this one, which must be off before it can be turned off. */
   requiredBy: ModuleReferenceDto[];
-  /** The state first-run setup offers for the module before the administrator chooses. */
-  stateForNewInstance: boolean;
 }
 
 /**

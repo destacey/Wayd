@@ -9,11 +9,9 @@ namespace Wayd.Infrastructure.Persistence.Initialization;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Modules come first, because a module whose key a stored flag already had (<c>product-management</c>,
-/// <c>demand-management</c>) takes that flag's state, and the flag is archived — and so turned off — below.
-/// A module with no switch is stored in the state it declares for an instance with users
-/// (<see cref="ModuleDefinition.StateForExistingInstance"/>) or, before first-run setup has created one, for a new
-/// instance (<see cref="ModuleDefinition.StateForNewInstance"/>). A stored module state is never changed.
+/// Modules first: a declared module with no switch is stored off, and a stored state is never changed. An instance that
+/// already had a module's data or its former flag was seeded by the migration that introduced the module
+/// (<c>ModuleSwitchSeed</c>), so what is missing here is a new instance's module, which starts off.
 /// </para>
 /// <para>
 /// Then flags: missing flags are created, each definition's name, description and module are reapplied, and flags
@@ -41,23 +39,10 @@ public class FeatureFlagSeeder : ICustomSeeder
         if (missing.Count == 0)
             return;
 
-        var names = missing.Select(m => m.Name).ToList();
-        var formerFlags = await dbContext.FeatureFlags
-            .AsNoTracking()
-            .Where(f => names.Contains(f.Name))
-            .Select(f => new { f.Name, f.IsEnabled })
-            .ToDictionaryAsync(f => f.Name, f => f.IsEnabled, StringComparer.OrdinalIgnoreCase, cancellationToken);
-        var isExistingInstance = await dbContext.Users.AnyAsync(cancellationToken);
         var timestamp = dateTimeProvider.Now;
 
         foreach (var module in missing)
-        {
-            var isEnabled = formerFlags.TryGetValue(module.Name, out var flagState)
-                ? flagState
-                : isExistingInstance ? module.StateForExistingInstance : module.StateForNewInstance;
-
-            dbContext.ModuleSwitches.Add(ModuleSwitch.Seed(module, isEnabled, EventActor.System, timestamp));
-        }
+            dbContext.ModuleSwitches.Add(ModuleSwitch.Seed(module, false, EventActor.System, timestamp));
 
         await dbContext.SaveChangesAsync(cancellationToken);
     }

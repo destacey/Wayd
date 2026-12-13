@@ -67,18 +67,13 @@ public sealed class FeatureFlagSeederTests(SqlServerDbContextFixture fixture)
     }
 
     [Fact]
-    public async Task Initialize_SeedsMissingModules_FromAFormerFlagOfTheSameKey_AndKeepsAStoredState()
+    public async Task Initialize_StoresAMissingModuleOff_AndKeepsAStoredState()
     {
         // Arrange
         var ct = TestContext.Current.CancellationToken;
         await using (var setup = _fixture.CreateContext())
         {
             setup.ModuleSwitches.RemoveRange(await setup.ModuleSwitches.ToListAsync(ct));
-            await setup.FeatureFlags.Where(f => f.Name == Modules.Names.DemandManagement).ExecuteDeleteAsync(ct);
-
-            var formerFlag = FeatureFlag.Create(new FeatureFlagDefinition(
-                Modules.Names.DemandManagement, "Demand Management", "The former module switch.", FeatureFlagModule.DemandManagement, DefaultEnabled: true)).Value;
-            setup.FeatureFlags.Add(formerFlag);
             setup.ModuleSwitches.Add(ModuleSwitch.Seed(Modules.ProductManagement, true, EventActor.System, Instant.FromUtc(2026, 1, 1, 0, 0)));
             await setup.SaveChangesAsync(ct);
         }
@@ -93,11 +88,7 @@ public sealed class FeatureFlagSeederTests(SqlServerDbContextFixture fixture)
         await using var verify = _fixture.CreateContext();
         var modules = await verify.ModuleSwitches.AsNoTracking().ToDictionaryAsync(m => m.Name, ct);
         modules.Keys.Should().BeEquivalentTo(Modules.All.Select(m => m.Name));
-        modules[Modules.Names.DemandManagement].IsEnabled.Should().BeTrue("the module takes the state its former flag held");
+        modules[Modules.Names.DemandManagement].IsEnabled.Should().BeFalse("every module starts off");
         modules[Modules.Names.ProductManagement].IsEnabled.Should().BeTrue("a stored module state is never changed");
-
-        var former = await verify.FeatureFlags.AsNoTracking().SingleAsync(f => f.Name == Modules.Names.DemandManagement, ct);
-        former.IsArchived.Should().BeTrue();
-        former.IsEnabled.Should().BeFalse();
     }
 }

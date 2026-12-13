@@ -4,7 +4,8 @@ namespace Wayd.Common.Domain.ModuleManagement;
 
 /// <summary>
 /// A module as the code declares it: a part of Wayd an administrator turns on or off as a whole, and what it
-/// cannot be on without.
+/// cannot be on without. Every module starts off; an instance that had the module's data before the module existed
+/// is seeded by the migration that introduces it (<c>ModuleSwitchSeed</c> in the migrator).
 /// </summary>
 /// <param name="Name">
 /// The kebab-case key the code gates on and the module's switch is stored under. Never rename it: a renamed
@@ -22,14 +23,6 @@ namespace Wayd.Common.Domain.ModuleManagement;
 /// </param>
 /// <param name="RequiredModules">The modules that must be on for this one to be on.</param>
 /// <param name="RequiredPlatform">The parts of the platform the module needs. The platform is always on, so these are shown, never enforced.</param>
-/// <param name="StateForExistingInstance">
-/// The state an instance that already has users gets when the module first appears. A key a stored feature flag
-/// already had keeps that flag's state instead.
-/// </param>
-/// <param name="StateForNewInstance">
-/// The state first-run setup offers for the module before the administrator chooses, and the state the module
-/// has until setup completes.
-/// </param>
 public sealed record ModuleDefinition(
     string Name,
     string DisplayName,
@@ -37,6 +30,4 @@ public sealed record ModuleDefinition(
     string Code,
     FeatureFlagModule FlagGroup,
     IReadOnlyList<string> RequiredModules,
-    IReadOnlyList<PlatformCapability> RequiredPlatform,
-    bool StateForExistingInstance,
-    bool StateForNewInstance);
+    IReadOnlyList<PlatformCapability> RequiredPlatform);

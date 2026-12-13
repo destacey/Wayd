@@ -3,9 +3,10 @@ using Wayd.Common.Domain.FeatureManagement;
 namespace Wayd.Common.Domain.ModuleManagement;
 
 /// <summary>
-/// Every module the application knows, and the only source of what each is called, what it requires and the
-/// state it is seeded with. On startup the seeder stores a switch for each module that has none and never
-/// changes a stored state; the Modules page turns them on and off.
+/// Every module the application knows, and the only source of what each is called and what it requires. Every
+/// module starts off: on startup the seeder stores an off switch for each module that has none, and never changes a
+/// stored state. The migration that adds a module seeds it on for an instance that already has its data. The
+/// Modules page turns them on and off.
 /// </summary>
 /// <remarks>
 /// A module that is off answers 404 on its endpoints, is gone from the menus, pages and home page, offers no MCP
@@ -23,9 +24,7 @@ public static class Modules
         Code: "Wayd.ProductManagement",
         FlagGroup: FeatureFlagModule.ProductManagement,
         RequiredModules: [],
-        RequiredPlatform: [],
-        StateForExistingInstance: false,
-        StateForNewInstance: true);
+        RequiredPlatform: []);
 
     /// <summary>Intake requests and the desks that review them.</summary>
     public static readonly ModuleDefinition DemandManagement = new(
@@ -35,9 +34,7 @@ public static class Modules
         Code: "Wayd.DemandManagement",
         FlagGroup: FeatureFlagModule.DemandManagement,
         RequiredModules: [],
-        RequiredPlatform: [PlatformCapability.Employees],
-        StateForExistingInstance: false,
-        StateForNewInstance: true);
+        RequiredPlatform: [PlatformCapability.Employees]);
 
     private static readonly Lazy<IReadOnlyList<ModuleDefinition>> _all = new(() => typeof(Modules)
         .GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)

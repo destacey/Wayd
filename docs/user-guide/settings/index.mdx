@@ -236,7 +236,7 @@ While a module is off:
 
 Every change is recorded: the page's **Activity** section shows who turned each module on or off, and when.
 
-On a new instance, the administrator who completes [first-run setup](../../contributing/first-run-setup.mdx) chooses which modules to start with. An instance that existed before modules keeps the state Product Management and Demand Management had as feature flags.
+A new instance starts with **every module off**: the administrator who completes [first-run setup](../../contributing/first-run-setup.mdx) can tick the modules to start with, or turn them on here later. An instance that existed before a module did is given it already on when it was in use: Product Management and Demand Management keep the state they had as feature flags, and a module added later is turned on where its data already exists.
 
 Viewing modules needs `Permissions.FeatureFlags.View`; turning them on and off needs `Permissions.FeatureFlags.Update`.
 

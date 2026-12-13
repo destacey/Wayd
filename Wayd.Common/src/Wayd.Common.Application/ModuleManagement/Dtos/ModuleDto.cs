@@ -29,9 +29,6 @@ public sealed record ModuleDto
     /// <summary>The modules that require this one, which must be off before it can be turned off.</summary>
     public required IReadOnlyList<ModuleReferenceDto> RequiredBy { get; init; }
 
-    /// <summary>The state first-run setup offers for the module before the administrator chooses.</summary>
-    public required bool StateForNewInstance { get; init; }
-
     /// <summary>The module described for a page, with <paramref name="isEnabled"/> as its state.</summary>
     public static ModuleDto From(ModuleDefinition module, bool isEnabled) => new()
     {
@@ -42,7 +39,6 @@ public sealed record ModuleDto
         RequiredModules = [.. module.RequiredModules.Select(Modules.Find).OfType<ModuleDefinition>().Select(ModuleReferenceDto.From)],
         RequiredPlatform = [.. module.RequiredPlatform.Select(p => p.GetDisplayName())],
         RequiredBy = [.. ModuleRequirements.RequiredBy(module).Select(ModuleReferenceDto.From)],
-        StateForNewInstance = module.StateForNewInstance,
     };
 }
 

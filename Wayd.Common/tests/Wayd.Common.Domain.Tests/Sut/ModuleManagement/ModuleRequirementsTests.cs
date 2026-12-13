@@ -11,7 +11,7 @@ public sealed class ModuleRequirementsTests
     private static readonly IReadOnlyList<ModuleDefinition> Declared = [Teams, Work, Planning];
 
     private static ModuleDefinition Module(string name, string displayName, params string[] requires) =>
-        new(name, displayName, "A module.", $"Wayd.{name}", FeatureFlagModule.Platform, requires, [], false, false);
+        new(name, displayName, "A module.", $"Wayd.{name}", FeatureFlagModule.Platform, requires, []);
 
     [Fact]
     public void CanTurnOn_ShouldSucceed_WhenEveryRequiredModuleIsOn()

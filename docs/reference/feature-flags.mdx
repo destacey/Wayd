@@ -29,7 +29,6 @@ A **module** is a part of Wayd an organization chooses to run or not, such as Pr
 - `Code`, the assembly prefix its code lives under (`Wayd.ProductManagement`);
 - `FlagGroup`, the `FeatureFlagModule` whose flags belong to it;
 - `RequiredModules` and `RequiredPlatform`, what it cannot run without;
-- `StateForExistingInstance` and `StateForNewInstance`, the state it is seeded in.
 
 Whether a module is on is stored in `FeatureManagement.ModuleSwitches`, one row per module, and served by the same `DatabaseFeatureDefinitionProvider` under the module's key. So `[FeatureGate(Modules.Names.ProductManagement)]` and `IFeatureFlags.IsEnabled(Modules.Names.ProductManagement)` check the module exactly as they check a flag.
 
@@ -57,7 +56,22 @@ Requirements are held to the code by `ModuleRequirementTests` in `Wayd.Architect
 
 ### Seeding
 
-On startup the seeder creates the switch for any declared module that has none. It takes, in order: the state of a stored feature flag with the module's key (Product Management and Demand Management were flags before they were modules, and keep the state they had); otherwise `StateForExistingInstance` if the instance already has users; otherwise `StateForNewInstance`. It never changes a stored switch. First-run setup then lets the first administrator choose which modules to start with.
+**A new instance starts with every module off.** On startup the seeder stores an off switch for any declared module that has none, and never changes a stored switch. The first administrator can turn modules on during first-run setup or on the Modules page; until then the platform (users, employees, permissions, connections, settings) works on its own.
+
+**An existing instance is seeded by the migration that introduces the module**, through `ModuleSwitchSeed` (`Wayd.Infrastructure.Migrators.MSSQL/Migrations`). The migration names, as literals frozen in it:
+
+- `FormerFlag`: the feature flag that switched the module before; when the instance has it, the module takes its state;
+- `DataThatCounts`: T-SQL queries that find the module's data; with no former flag, the module is on when any returns a row;
+- `RequiredModules`: every module it requires, transitively; a module seeded on turns each of them on.
+
+The seed acts only on an instance that already has users, stores nothing for a module that already has a switch, and records each switch it stores or turns on in the activity log as the event a live change raises (`ModuleSwitchSeedTests` holds the hand-written entries to `ActivityLogEntryFactory`'s). Product Management and Demand Management are seeded in `Add-ModuleSwitches` from their former `product-management` and `demand-management` flags.
+
+A new module therefore comes with a migration that seeds it:
+
+```csharp
+public static readonly string SeedExistingInstancesSql = ModuleSwitchSeed.Sql(
+    new("planning", DataThatCounts: ["SELECT 1 FROM [Planning].[PlanningIntervals]"], RequiredModules: ["teams"]));
+```
 
 ### Flags inside a module
 
@@ -65,12 +79,12 @@ Every flag belongs to a `FeatureFlagModule` (Platform, Planning, Organization, P
 
 ## Current Modules
 
-| Key | Display name | Requires | Existing instance | New instance |
-| --- | --- | --- | --- | --- |
-| `product-management` | Product Management | — | off | on |
-| `demand-management` | Demand Management | Employees (platform) | off | on |
+| Key | Display name | Requires | Existing instance seeded from |
+| --- | --- | --- | --- |
+| `product-management` | Product Management | — | the `product-management` flag |
+| `demand-management` | Demand Management | Employees (platform) | the `demand-management` flag |
 
-An existing instance keeps the state its former flag held.
+Both start off on a new instance.
 
 ## Current Flags
 

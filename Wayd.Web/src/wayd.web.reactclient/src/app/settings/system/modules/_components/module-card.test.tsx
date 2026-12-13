@@ -11,7 +11,6 @@ const demand: ModuleDto = {
   requiredModules: [],
   requiredPlatform: ['Employees'],
   requiredBy: [],
-  stateForNewInstance: true,
 }
 
 describe('ModuleCard', () => {

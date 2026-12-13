@@ -48,8 +48,8 @@ export default function SetupPage() {
   const [confirmFieldError, setConfirmFieldError] = useState('')
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-  // The modules setup offers, and the keys of those chosen; each starts in the
-  // state it declares for a new instance.
+  // The modules setup offers, and the keys of those chosen; every module starts
+  // off, so none is chosen until the administrator ticks it.
   const [modules, setModules] = useState<ModuleDto[]>([])
   const [chosenModules, setChosenModules] = useState<string[]>([])
   const checkStarted = useRef(false)
@@ -81,8 +81,7 @@ export default function SetupPage() {
               offered.filter((m) => m.isEnabled).map((m) => m.name),
             )
           } catch {
-            // Without the list setup still works: each module keeps the state
-            // it declares for a new instance.
+            // Without the list setup still works, with every module off.
           }
           setStatus('ready')
         } else if (status === 409) {
@@ -325,8 +324,8 @@ export default function SetupPage() {
                     disabled={isSubmitting}
                   >
                     <legend style={styles.moduleLegend}>
-                      Modules to turn on. You can change these later in
-                      Settings.
+                      Every module starts off. Tick the ones to turn on now, or
+                      turn them on later in Settings → System → Modules.
                     </legend>
                     {modules.map((module) => {
                       const checked = chosenModules.includes(module.name)

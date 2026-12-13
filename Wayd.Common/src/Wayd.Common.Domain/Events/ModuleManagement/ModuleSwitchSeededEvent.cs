@@ -4,8 +4,8 @@ using NodaTime;
 namespace Wayd.Common.Domain.Events.ModuleManagement;
 
 /// <summary>
-/// A module's switch was first stored, in the state its definition declares for this instance, the state a
-/// feature flag of the same key held, or the state chosen during first-run setup.
+/// A module's switch was first stored: off on a new instance, or, on an instance that predates the module, in the
+/// state its former flag held or its data called for.
 /// </summary>
 public sealed record ModuleSwitchSeededEvent : DomainEvent<ModuleSwitchSeededEvent>, IDomainEventDescriptor, IAggregateEvent
 {

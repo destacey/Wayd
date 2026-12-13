@@ -63,8 +63,6 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 #else
         public List<string> RequiredPlatform { get; set; }
 #endif
-        /// <summary>The state first-run setup offers for the module before the administrator chooses.</summary>
-        public bool? StateForNewInstance { get; set; }
         /// <summary>
         /// Creates a new instance of the appropriate class based on discriminator value
         /// </summary>
@@ -90,7 +88,6 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
                 { "requiredBy", n => { RequiredBy = n.GetCollectionOfObjectValues<global::Wayd.Tools.DataGeneration.Cli.Client.Models.ModuleReferenceDto>(global::Wayd.Tools.DataGeneration.Cli.Client.Models.ModuleReferenceDto.CreateFromDiscriminatorValue)?.AsList(); } },
                 { "requiredModules", n => { RequiredModules = n.GetCollectionOfObjectValues<global::Wayd.Tools.DataGeneration.Cli.Client.Models.ModuleReferenceDto>(global::Wayd.Tools.DataGeneration.Cli.Client.Models.ModuleReferenceDto.CreateFromDiscriminatorValue)?.AsList(); } },
                 { "requiredPlatform", n => { RequiredPlatform = n.GetCollectionOfPrimitiveValues<string>()?.AsList(); } },
-                { "stateForNewInstance", n => { StateForNewInstance = n.GetBoolValue(); } },
             };
         }
         /// <summary>
@@ -107,7 +104,6 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
             writer.WriteCollectionOfObjectValues<global::Wayd.Tools.DataGeneration.Cli.Client.Models.ModuleReferenceDto>("requiredBy", RequiredBy);
             writer.WriteCollectionOfObjectValues<global::Wayd.Tools.DataGeneration.Cli.Client.Models.ModuleReferenceDto>("requiredModules", RequiredModules);
             writer.WriteCollectionOfPrimitiveValues<string>("requiredPlatform", RequiredPlatform);
-            writer.WriteBoolValue("stateForNewInstance", StateForNewInstance);
         }
     }
 }

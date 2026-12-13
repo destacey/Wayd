@@ -8,6 +8,14 @@ namespace Wayd.Infrastructure.Migrators.MSSQL.Migrations;
 /// <inheritdoc />
 public partial class AddModuleSwitches : Migration
 {
+    /// <summary>
+    /// Seeds Product Management and Demand Management on an instance that already has users, from the flags that
+    /// switched them before they were modules.
+    /// </summary>
+    public static readonly string SeedExistingInstancesSql = ModuleSwitchSeed.Sql(
+        new("product-management", FormerFlag: "product-management"),
+        new("demand-management", FormerFlag: "demand-management"));
+
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
@@ -40,6 +48,8 @@ public partial class AddModuleSwitches : Migration
             table: "ModuleSwitches",
             column: "Name",
             unique: true);
+
+        migrationBuilder.Sql(SeedExistingInstancesSql);
     }
 
     /// <inheritdoc />

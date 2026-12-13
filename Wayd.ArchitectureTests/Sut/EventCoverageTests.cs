@@ -328,6 +328,8 @@ public partial class EventCoverageTests
     /// </summary>
     private static readonly Dictionary<string, string> SetBasedWriteMigrations = new()
     {
+        ["ModuleSwitchSeed.cs"] =
+            "Stores the switch of a module that predates its migration on an existing instance, from its former flag or its data, turns on what it requires, and records each as the ModuleSwitchSeededEvent or ModuleTurnedOnEvent a live change raises: #1741.",
         ["20261006140232_AddWorkItemSourceRevisions.cs"] =
             "Clears each workspace's history watermark so the next sync reads every revision again; sync bookkeeping, not a fact about the workspace.",
         ["20261107200035_Move-WorkItems-OntoStatusWorkflows.cs"] =

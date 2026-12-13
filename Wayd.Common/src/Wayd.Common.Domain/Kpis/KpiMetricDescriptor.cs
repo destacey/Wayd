@@ -33,7 +33,7 @@ public sealed class KpiMetricDescriptor
     /// <param name="supportedWindows">The windows it can be measured over, all of them <see cref="SchedulableWindows"/>.</param>
     /// <param name="defaultWindow">The window offered when the metric is chosen, one of <paramref name="supportedWindows"/>.</param>
     /// <exception cref="ArgumentException">
-    /// The metric's unit follows the team's sizing method. A KPI's values, baseline and target must stay in one unit,
+    /// The metric is computed in the team's sizing method. A KPI's values, baseline and target must stay one measure,
     /// and a team's sizing method can change between two of them.
     /// </exception>
     public KpiMetricDescriptor(
@@ -48,7 +48,7 @@ public sealed class KpiMetricDescriptor
         Guard.Against.Null(defaultWindow, nameof(defaultWindow));
 
         if (metric.Unit.FollowsSizing)
-            throw new ArgumentException($"{metric.Name} is counted in the team's sizing method, which a KPI's values cannot follow.", nameof(metric));
+            throw new ArgumentException($"{metric.Name} is computed in the team's sizing method, which a KPI's values cannot follow.", nameof(metric));
 
         if (supportedWindows.Any(w => !SchedulableWindows.Contains(w)))
             throw new ArgumentException($"A metric can only be measured over {string.Join(" or ", SchedulableWindows)} windows.", nameof(supportedWindows));

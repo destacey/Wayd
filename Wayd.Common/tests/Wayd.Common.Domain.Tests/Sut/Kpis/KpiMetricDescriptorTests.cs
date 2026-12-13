@@ -41,11 +41,14 @@ public sealed class KpiMetricDescriptorTests
         metric.Direction.Should().Be(KpiTargetDirection.Decrease);
     }
 
-    [Fact]
-    public void Constructor_ShouldRefuse_AMetricCountedInTheTeamsSizingMethod()
+    public static TheoryData<MetricUnit> UnitsInSizing => new() { MetricUnit.Sizing, MetricUnit.SizingRatio };
+
+    [Theory]
+    [MemberData(nameof(UnitsInSizing))]
+    public void Constructor_ShouldRefuse_AMetricComputedInTheTeamsSizingMethod(MetricUnit unit)
     {
         // Act
-        var create = () => Metric([KpiWindowKind.Rolling], KpiMeasurementWindow.Rolling(30, KpiRollingUnit.Days), Widget(MetricUnit.Sizing));
+        var create = () => Metric([KpiWindowKind.Rolling], KpiMeasurementWindow.Rolling(30, KpiRollingUnit.Days), Widget(unit));
 
         // Assert
         create.Should().Throw<ArgumentException>().WithParameterName("metric");

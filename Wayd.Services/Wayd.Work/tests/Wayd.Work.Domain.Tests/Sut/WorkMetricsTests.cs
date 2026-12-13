@@ -78,7 +78,7 @@ public sealed class WorkMetricsTests
     }
 
     [Fact]
-    public void Units_ShouldFollowSizingForVelocityThroughputAndWorkInProgress_AndBeDaysForTheDurations()
+    public void Units_ShouldFollowSizingForAllButTheDurations_WhichAreInDays()
     {
         // Act
         var units = WorkMetrics.All.ToDictionary(m => m.Code, m => m.Unit);
@@ -91,8 +91,8 @@ public sealed class WorkMetricsTests
             [WorkMetrics.TeamWorkInProgress.Code] = MetricUnit.Sizing,
             [WorkMetrics.TeamCycleTime.Code] = MetricUnit.Fixed("days"),
             [WorkMetrics.TeamOldestItemAge.Code] = MetricUnit.Fixed("days"),
-            [WorkMetrics.TeamPredictability.Code] = MetricUnit.None,
-            [WorkMetrics.TeamSayDo.Code] = MetricUnit.None,
+            [WorkMetrics.TeamPredictability.Code] = MetricUnit.SizingRatio,
+            [WorkMetrics.TeamSayDo.Code] = MetricUnit.SizingRatio,
         });
     }
 

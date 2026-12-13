@@ -39,9 +39,9 @@ public static class WorkMetrics
     public static readonly MetricDescriptor TeamPredictability = new(
         "work.team-predictability",
         "Predictability",
-        "The work the team completed in each of its recent sprints, over the work it committed to at the sprint's start, up to 100%, averaged over the window.",
+        "The work the team completed in each of its recent sprints, over the work it committed to at the sprint's start, up to 100%, averaged over the window: by story points or another estimate as the team's sizing method says, or by items when it sizes by count.",
         KpiMetricKind.Ratio,
-        MetricUnit.None,
+        MetricUnit.SizingRatio,
         [TeamSubjectType],
         [new TeamMetricRule(Methodology.Scrum, DefaultPosition: 2)],
         window: MetricWindowSetting.SprintWindow);
@@ -50,9 +50,9 @@ public static class WorkMetrics
     public static readonly MetricDescriptor TeamSayDo = new(
         "work.team-say-do",
         "Say/Do",
-        "Of the work the team committed to at the start of each of its recent sprints, the share it completed in the sprint, averaged over the window.",
+        "Of the work the team committed to at the start of each of its recent sprints, the share it completed in the sprint, averaged over the window: by story points or another estimate as the team's sizing method says, or by items when it sizes by count.",
         KpiMetricKind.Ratio,
-        MetricUnit.None,
+        MetricUnit.SizingRatio,
         [TeamSubjectType],
         [new TeamMetricRule(Methodology.Scrum, DefaultPosition: 3)],
         window: MetricWindowSetting.SprintWindow);

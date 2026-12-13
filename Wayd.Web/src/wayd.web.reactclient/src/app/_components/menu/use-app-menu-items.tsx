@@ -51,13 +51,15 @@ interface MenuOptions {
 
 const buildMenuItems = (options: MenuOptions): (Item | MenuItem)[] => [
   menuItem('Home', 'home', '/', menuIcons.home),
-  // Organizations is a platform section, not the teams module's: Employees leads it because every
-  // module refers to people, and it stays whichever modules are on. Teams and the org chart below
-  // are what teams add to it.
+  // Employees lead Organizations, apart from the team pages: they belong to the platform, which
+  // every area refers to, rather than to teams.
   menuItem('Organizations', 'org', undefined, menuIcons.org, [
     menuItem('Employees', 'org.employees', '/organizations/employees'),
-    { key: 'org-employees-divider', type: 'divider' },
-    menuItem('Teams', 'org.teams', '/organizations/teams'),
+    { key: 'org-settings-divider-0', type: 'divider' },
+    {
+      ...menuItem('Teams', 'org.teams', '/organizations/teams'),
+      alsoMatches: ['/organizations/team-of-teams'],
+    },
     { key: 'org-settings-divider-1', type: 'divider' },
     menuItem(
       'Functional Org Chart',

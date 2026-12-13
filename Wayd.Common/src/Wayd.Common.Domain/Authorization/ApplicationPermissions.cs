@@ -247,8 +247,7 @@ public static class ApplicationPermissions
         new("Administer KPIs", ApplicationAction.Administer, ApplicationResource.Kpis, KpisCategory),
     ];
 
-    // Employees are part of the platform, not of Organization: every module refers to them, so they stay
-    // whichever modules are on.
+    // Employees are part of the platform, not of Organization: every module refers to them.
     private const string EmployeesCategory = "Employees";
     private static readonly ApplicationPermission[] _employees =
     [

@@ -14,6 +14,7 @@ using Wayd.DemandManagement.Domain;
 using Wayd.Infrastructure.Attachments;
 using Wayd.Infrastructure.Discussions;
 using Wayd.Infrastructure.Kpis;
+using Wayd.Infrastructure.Metrics;
 using Wayd.Infrastructure.Links;
 using Wayd.Infrastructure.Following;
 using Wayd.Infrastructure.Notifications;
@@ -117,6 +118,7 @@ public static class ConfigureServices
         services.AddFollowing();
         services.AddDiscussions();
         services.AddAttachments();
+        services.AddMetricCatalogue();
         services.AddKpis();
         services.AddLinks();
         services.AddNotifications();

@@ -1,15 +1,17 @@
 using Ardalis.GuardClauses;
 using Wayd.Common.Domain.Enums;
+using Wayd.Common.Domain.Metrics;
 
 namespace Wayd.Common.Domain.Kpis;
 
 /// <summary>
-/// What a module declares about one thing Wayd can compute for a KPI: its code, what it is called, its unit and
-/// direction, its kind, the subject types it measures and the windows it can be measured over.
+/// What a KPI needs to be computed from a metric in <see cref="MetricCatalogue"/>: the metric, the direction offered
+/// as the KPI's, and the windows the KPI can be measured over.
 /// </summary>
 /// <remarks>
 /// The descriptor is what the KPI aggregate checks a metric source against. Computing a value is the module's
-/// implementation in its Application project, registered beside the descriptor.
+/// implementation in its Application project, registered beside the descriptor. A metric with no KPI descriptor is
+/// shown only on records' pages and is never a KPI's source.
 /// <para>
 /// Not a record, for the reason <see cref="KpiSubjectTypeDescriptor"/> is not: <see cref="KpiMetrics"/> treats
 /// re-registering the same instance as harmless and a second instance under one code as a conflict.
@@ -18,7 +20,7 @@ namespace Wayd.Common.Domain.Kpis;
 public sealed class KpiMetricDescriptor
 {
     /// <summary>The longest code the <c>MetricCode</c> column holds.</summary>
-    public const int CodeMaxLength = 64;
+    public const int CodeMaxLength = MetricDescriptor.CodeMaxLength;
 
     /// <summary>
     /// The windows Wayd can take a metric's snapshots over. A per-period window needs a period cadence and a
@@ -26,82 +28,61 @@ public sealed class KpiMetricDescriptor
     /// </summary>
     public static IReadOnlySet<KpiWindowKind> SchedulableWindows { get; } = new HashSet<KpiWindowKind> { KpiWindowKind.Cumulative, KpiWindowKind.Rolling };
 
-    /// <param name="code">
-    /// Stable identifier, persisted on every KPI it sources, such as <c>work.team-cycle-time</c>. <strong>Never change
-    /// one after it ships</strong>: renaming it leaves every KPI that names it without a source.
-    /// </param>
-    /// <param name="name">What the metric is called when choosing one.</param>
-    /// <param name="description">What it measures and how, for someone choosing it.</param>
-    /// <param name="unit">The unit a value is in, offered as the KPI's suffix, such as "days".</param>
+    /// <param name="metric">The metric a KPI is computed from. Its code is persisted on every KPI it sources.</param>
     /// <param name="direction">Which way is better, offered as the KPI's direction.</param>
-    /// <param name="kind">What sort of quantity it measures.</param>
-    /// <param name="subjectTypes">The registered subject type keys it can measure.</param>
     /// <param name="supportedWindows">The windows it can be measured over, all of them <see cref="SchedulableWindows"/>.</param>
     /// <param name="defaultWindow">The window offered when the metric is chosen, one of <paramref name="supportedWindows"/>.</param>
-    /// <param name="defaultSampling">
-    /// For a metric measured over a sample of items: the sampling a KPI uses when it names none. Null for a metric that
-    /// takes no sampling.
-    /// </param>
+    /// <exception cref="ArgumentException">
+    /// The metric is computed in the team's sizing method. A KPI's values, baseline and target must stay one measure,
+    /// and a team's sizing method can change between two of them.
+    /// </exception>
     public KpiMetricDescriptor(
-        string code,
-        string name,
-        string description,
-        string? unit,
+        MetricDescriptor metric,
         KpiTargetDirection direction,
-        KpiMetricKind kind,
-        IReadOnlyCollection<string> subjectTypes,
         IReadOnlyCollection<KpiWindowKind> supportedWindows,
-        KpiMeasurementWindow defaultWindow,
-        KpiSampling? defaultSampling = null)
+        KpiMeasurementWindow defaultWindow)
     {
-        if (defaultSampling?.Validate() is { } samplingError)
-            throw new ArgumentException(samplingError, nameof(defaultSampling));
-
-        Code = Guard.Against.NullOrWhiteSpace(code, nameof(code)).Trim();
-        Name = Guard.Against.NullOrWhiteSpace(name, nameof(name)).Trim();
-        Description = Guard.Against.NullOrWhiteSpace(description, nameof(description)).Trim();
-        Unit = string.IsNullOrWhiteSpace(unit) ? null : unit.Trim();
+        Metric = Guard.Against.Null(metric, nameof(metric));
         Direction = Guard.Against.EnumOutOfRange(direction, nameof(direction));
-        Kind = Guard.Against.EnumOutOfRange(kind, nameof(kind));
-        Guard.Against.NullOrEmpty(subjectTypes, nameof(subjectTypes));
         Guard.Against.NullOrEmpty(supportedWindows, nameof(supportedWindows));
         Guard.Against.Null(defaultWindow, nameof(defaultWindow));
 
-        if (Code.Length > CodeMaxLength)
-            throw new ArgumentException($"'{Code}' is longer than {CodeMaxLength} characters.", nameof(code));
+        if (metric.Unit.FollowsSizing)
+            throw new ArgumentException($"{metric.Name} is computed in the team's sizing method, which a KPI's values cannot follow.", nameof(metric));
 
         if (supportedWindows.Any(w => !SchedulableWindows.Contains(w)))
             throw new ArgumentException($"A metric can only be measured over {string.Join(" or ", SchedulableWindows)} windows.", nameof(supportedWindows));
 
-        SubjectTypes = new HashSet<string>(subjectTypes.Select(s => s.Trim()), StringComparer.OrdinalIgnoreCase);
         SupportedWindows = new HashSet<KpiWindowKind>(supportedWindows);
         DefaultWindow = defaultWindow;
-        DefaultSampling = defaultSampling;
 
         if (!Supports(defaultWindow))
             throw new ArgumentException("The default window must be one the metric supports.", nameof(defaultWindow));
     }
 
+    /// <summary>The metric a KPI is computed from.</summary>
+    public MetricDescriptor Metric { get; }
+
     /// <summary>Stable identifier persisted on every KPI it sources.</summary>
-    public string Code { get; }
+    public string Code => Metric.Code;
 
     /// <summary>What the metric is called.</summary>
-    public string Name { get; }
+    public string Name => Metric.Name;
 
     /// <summary>What it measures and how.</summary>
-    public string Description { get; }
+    public string Description => Metric.Description;
 
-    /// <summary>The unit a value is in, or null when it has none.</summary>
-    public string? Unit { get; }
+    /// <summary>The unit a value is in, offered as the KPI's suffix, or null when it has none.</summary>
+    public string? Unit => Metric.Unit.Label;
 
     /// <summary>Which way is better.</summary>
     public KpiTargetDirection Direction { get; }
 
     /// <summary>What sort of quantity it measures.</summary>
-    public KpiMetricKind Kind { get; }
+    public KpiMetricKind Kind => Metric.Kind;
 
     /// <summary>The subject type keys it can measure.</summary>
-    public IReadOnlySet<string> SubjectTypes { get; }
+    public IReadOnlySet<string> SubjectTypes => Metric.SubjectTypes;
 
     /// <summary>The window kinds it can be measured over.</summary>
     public IReadOnlySet<KpiWindowKind> SupportedWindows { get; }
@@ -113,13 +94,13 @@ public sealed class KpiMetricDescriptor
     /// The sampling a KPI uses when it names none, for a metric measured over a sample of items; null for a metric
     /// that takes no sampling.
     /// </summary>
-    public KpiSampling? DefaultSampling { get; }
+    public KpiSampling? DefaultSampling => Metric.DefaultSampling;
 
     /// <summary>Whether a KPI can choose how the metric samples its items.</summary>
-    public bool TakesSampling => DefaultSampling is not null;
+    public bool TakesSampling => Metric.TakesSampling;
 
     /// <summary>Whether it can measure records of the given subject type.</summary>
-    public bool AppliesTo(string subjectType) => SubjectTypes.Contains(subjectType);
+    public bool AppliesTo(string subjectType) => Metric.AppliesTo(subjectType);
 
     /// <summary>Whether it can be measured over the given window.</summary>
     public bool Supports(KpiMeasurementWindow window) =>

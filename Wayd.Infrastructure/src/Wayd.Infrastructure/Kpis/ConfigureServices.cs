@@ -25,9 +25,9 @@ internal static class ConfigureServices
     /// each class to its first interface only. A subject type not registered here is refused by every KPI endpoint,
     /// and its KPI events are filed under the KPI alone.
     /// <para>
-    /// Metrics are registered the same way: each module's descriptors, then the implementation that computes each. A
-    /// descriptor with no implementation is not offered, and a KPI already sourced from it is skipped by the snapshot
-    /// job with a warning.
+    /// KPI metrics are registered the same way: each module's KPI metrics over its metrics in the catalogue
+    /// (<c>AddMetricCatalogue</c>), then the implementation that computes each. A KPI metric with no implementation is
+    /// not offered, and a KPI already sourced from it is skipped by the snapshot job with a warning.
     /// </para>
     /// </remarks>
     internal static IServiceCollection AddKpis(this IServiceCollection services)

@@ -2,6 +2,7 @@ using NodaTime;
 using Wayd.Common.Application.Kpis.Metrics;
 using Wayd.Common.Domain.Enums;
 using Wayd.Common.Domain.Kpis;
+using Wayd.Common.Domain.Metrics;
 
 namespace Wayd.Common.Application.Tests.Infrastructure;
 
@@ -13,13 +14,14 @@ public sealed class FakeKpiMetric : IKpiMetric
 {
     /// <summary>The metric's registration: a duration, cumulative or rolling over days.</summary>
     public static readonly KpiMetricDescriptor Cycle = new(
-        "test.kpi-handlers.cycle-time",
-        "Gadget cycle time",
-        "Median days a gadget takes.",
-        "days",
+        new MetricDescriptor(
+            "test.kpi-handlers.cycle-time",
+            "Gadget cycle time",
+            "Median days a gadget takes.",
+            KpiMetricKind.Duration,
+            MetricUnit.Fixed("days"),
+            [KpiTestHarness.Gadget.Key]),
         KpiTargetDirection.Decrease,
-        KpiMetricKind.Duration,
-        [KpiTestHarness.Gadget.Key],
         [KpiWindowKind.Cumulative, KpiWindowKind.Rolling],
         KpiMeasurementWindow.Rolling(90, KpiRollingUnit.Days));
 

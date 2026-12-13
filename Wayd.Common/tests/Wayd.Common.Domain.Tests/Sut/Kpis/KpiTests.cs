@@ -1123,6 +1123,20 @@ public sealed class KpiTests
     }
 
     [Fact]
+    public void Create_ShouldFail_ForAMetricRecordsPagesShowButNoKpiIsComputedFrom()
+    {
+        // Arrange
+        var definition = Definition(window: KpiMeasurementWindow.Cumulative(Feb16))
+            with { Metric = new KpiMetricSource(KpiFaker.PageOnlyMetric.Code, KpiSnapshotSchedule.Monthly) };
+
+        // Act
+        var result = Kpi.Create(KpiFaker.TestSubject.Key, Guid.NewGuid(), definition, 0, Actor, Now);
+
+        // Assert
+        result.Error.Should().Be(KpiErrors.MetricNotComputableAsKpi(KpiFaker.PageOnlyMetric.Name));
+    }
+
+    [Fact]
     public void Create_ShouldStoreTheMetricsDefaultSampling_WhenTheSourceNamesNone()
     {
         // Arrange
@@ -1325,6 +1339,21 @@ public sealed class KpiTests
         var changed = kpi.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<KpiSourceChangedEvent>().Subject;
         changed.Metric!.Schedule.Should().Be(KpiSnapshotSchedule.Monthly);
         changed.PreviousMetric.Should().Be(WeeklyCycleTime);
+    }
+
+    [Fact]
+    public void UseMetric_ShouldFail_ForAMetricRecordsPagesShowButNoKpiIsComputedFrom()
+    {
+        // Arrange
+        var kpi = MetricKpi();
+
+        // Act
+        var result = kpi.UseMetric(new KpiMetricSource(KpiFaker.PageOnlyMetric.Code, KpiSnapshotSchedule.Monthly), Actor, Now);
+
+        // Assert
+        result.Error.Should().Be(KpiErrors.MetricNotComputableAsKpi(KpiFaker.PageOnlyMetric.Name));
+        kpi.Metric.Should().Be(WeeklyCycleTime);
+        kpi.DomainEvents.Should().BeEmpty();
     }
 
     [Fact]

@@ -141,10 +141,13 @@ public static class KpiErrors
     public const string ReorderMismatch = "The new order must list every KPI on the subject exactly once.";
 
     /// <summary>No metric code was given.</summary>
-    public const string MetricRequired = "A metric is required.";
+    public const string MetricRequired = Metrics.MetricErrors.MetricRequired;
 
     /// <summary>A metric code no module registered.</summary>
-    public static string UnknownMetric(string code) => $"'{code}' is not a metric Wayd can compute.";
+    public static string UnknownMetric(string code) => Metrics.MetricErrors.UnknownMetric(code);
+
+    /// <summary>A metric in the catalogue that no KPI is computed from.</summary>
+    public static string MetricNotComputableAsKpi(string metricName) => $"{metricName} cannot be computed as a KPI.";
 
     /// <summary>A metric that cannot measure the KPI's kind of record.</summary>
     public static string MetricNotForSubjectType(string metricName) => $"{metricName} cannot be measured on this kind of record.";

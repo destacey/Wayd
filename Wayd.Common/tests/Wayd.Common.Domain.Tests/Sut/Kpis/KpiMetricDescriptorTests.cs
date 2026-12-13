@@ -1,30 +1,67 @@
 using Wayd.Common.Domain.Enums;
 using Wayd.Common.Domain.Kpis;
+using Wayd.Common.Domain.Metrics;
 
 namespace Wayd.Common.Domain.Tests.Sut.Kpis;
 
 public sealed class KpiMetricDescriptorTests
 {
-    private static KpiMetricDescriptor Metric(IReadOnlyCollection<KpiWindowKind> windows, KpiMeasurementWindow defaultWindow) => new(
-        " test.kpis.descriptor ",
+    private static MetricDescriptor Widget(MetricUnit? unit = null, KpiSampling? defaultSampling = null) => new(
+        "test.kpis.descriptor",
         "Widget lead time",
         "Median days a widget waits.",
-        " days ",
-        KpiTargetDirection.Decrease,
         KpiMetricKind.Duration,
+        unit ?? MetricUnit.Fixed("days"),
         ["test.kpis.descriptor-subject"],
+        defaultSampling: defaultSampling);
+
+    private static KpiMetricDescriptor Metric(IReadOnlyCollection<KpiWindowKind> windows, KpiMeasurementWindow defaultWindow, MetricDescriptor? metric = null) => new(
+        metric ?? Widget(),
+        KpiTargetDirection.Decrease,
         windows,
         defaultWindow);
 
     [Fact]
-    public void Constructor_ShouldTrimItsCodeAndUnit()
+    public void Constructor_ShouldTakeItsCodeNameUnitKindAndSamplingFromTheMetric()
     {
+        // Arrange
+        var widget = Widget(defaultSampling: KpiSampling.MedianOfAll);
+
         // Act
-        var metric = Metric([KpiWindowKind.Rolling], KpiMeasurementWindow.Rolling(30, KpiRollingUnit.Days));
+        var metric = Metric([KpiWindowKind.Rolling], KpiMeasurementWindow.Rolling(30, KpiRollingUnit.Days), widget);
 
         // Assert
+        metric.Metric.Should().BeSameAs(widget);
         metric.Code.Should().Be("test.kpis.descriptor");
+        metric.Name.Should().Be("Widget lead time");
         metric.Unit.Should().Be("days");
+        metric.Kind.Should().Be(KpiMetricKind.Duration);
+        metric.DefaultSampling.Should().Be(KpiSampling.MedianOfAll);
+        metric.TakesSampling.Should().BeTrue();
+        metric.Direction.Should().Be(KpiTargetDirection.Decrease);
+    }
+
+    public static TheoryData<MetricUnit> UnitsInSizing => new() { MetricUnit.Sizing, MetricUnit.SizingRatio };
+
+    [Theory]
+    [MemberData(nameof(UnitsInSizing))]
+    public void Constructor_ShouldRefuse_AMetricComputedInTheTeamsSizingMethod(MetricUnit unit)
+    {
+        // Act
+        var create = () => Metric([KpiWindowKind.Rolling], KpiMeasurementWindow.Rolling(30, KpiRollingUnit.Days), Widget(unit));
+
+        // Assert
+        create.Should().Throw<ArgumentException>().WithParameterName("metric");
+    }
+
+    [Fact]
+    public void Unit_ShouldBeNull_ForAMetricWithNoUnit()
+    {
+        // Act
+        var metric = Metric([KpiWindowKind.Rolling], KpiMeasurementWindow.Rolling(30, KpiRollingUnit.Days), Widget(MetricUnit.None));
+
+        // Assert
+        metric.Unit.Should().BeNull();
     }
 
     [Theory]
@@ -65,7 +102,7 @@ public sealed class KpiMetricDescriptorTests
     }
 
     [Fact]
-    public void AppliesTo_ShouldMatchItsSubjectTypesWhateverTheCasing()
+    public void AppliesTo_ShouldMatchItsMetricsSubjectTypesWhateverTheCasing()
     {
         // Arrange
         var metric = Metric([KpiWindowKind.Rolling], KpiMeasurementWindow.Rolling(30, KpiRollingUnit.Days));

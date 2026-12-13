@@ -2019,7 +2019,7 @@
           "Kpis"
         ],
         "summary": "Get the metrics a kind of record's KPIs can take their values from.",
-        "description": "`subjectType` names the kind of record, as for every KPI endpoint; one that cannot carry KPIs returns 400. Each metric gives its `code`, which a KPI's source names, its `unit` and better `direction` to offer as the KPI's suffix and direction, its `kind`, the `supportedWindows` it can be measured over and the `defaultWindow` to offer.",
+        "description": "`subjectType` names the kind of record, as for every KPI endpoint; one that cannot carry KPIs returns 400. Each metric gives its `code`, which a KPI's source names, its `unit` and better `direction` to offer as the KPI's suffix and direction, its `kind`, the `supportedWindows` it can be measured over and the `defaultWindow` to offer. A metric measured over a sample of items, such as cycle time, also gives its `defaultSampling` (`statistic`, `percentile`, `outlierMethod`), which a new KPI takes when its source names none; a metric with no `defaultSampling` refuses a sampling.",
         "operationId": "Kpis_GetMetrics",
         "parameters": [
           {
@@ -2217,6 +2217,92 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/kpis/{subjectType}/{subjectId}/history": {
+      "get": {
+        "tags": [
+          "Kpis"
+        ],
+        "summary": "Get the history of each KPI on a record's scorecard.",
+        "description": "`subjectType` names the kind of record — `organization.team` for a team or a team of teams, `ppm.project`, `ppm.program`, `ppm.portfolio` or `ppm.strategic-initiative` — and `subjectId` is the record's id; a `subjectType` that cannot carry KPIs returns 400. Returns 404 when the record does not exist or you cannot read it. Returns, for each active KPI — or each closed one when `closed` is true — its id and its measurements, oldest first, for drawing its history on the scorecard: every one, up to the newest 500. The scorecard itself carries only the 12 most recent values.",
+        "operationId": "Kpis_GetScorecardHistory",
+        "parameters": [
+          {
+            "name": "subjectType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subjectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "closed",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/KpiHistoryDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/json": {
                 "schema": {
@@ -75668,6 +75754,29 @@
         ],
         "type": "string"
       },
+      "KpiHistoryDto": {
+        "required": [
+          "kpiId",
+          "values"
+        ],
+        "type": "object",
+        "properties": {
+          "kpiId": {
+            "type": "string",
+            "description": "The KPI's id.",
+            "format": "uuid"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KpiPointDto"
+            },
+            "description": "Its measurements, oldest first."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The values of one KPI, oldest first, for drawing its history."
+      },
       "KpiMeasurementDto": {
         "required": [
           "id",
@@ -76019,6 +76128,17 @@
               }
             ],
             "description": "The window offered when it is chosen."
+          },
+          "defaultSampling": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KpiSamplingDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a metric measured over a sample of items, the sampling offered when it is chosen; null for a metric that takes\nno sampling."
           }
         },
         "additionalProperties": false,
@@ -76066,6 +76186,17 @@
               }
             ],
             "description": "The weekday a weekly value is taken as of; null for a monthly one."
+          },
+          "sampling": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KpiSamplingDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the metric samples its items; null for a metric that takes no sampling."
           }
         },
         "additionalProperties": false,
@@ -76100,6 +76231,17 @@
               }
             ],
             "description": "For `Weekly` only: the weekday each value is taken as of, `Monday` to `Sunday`. Left out: `Sunday`."
+          },
+          "sampling": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KpiSamplingRequest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a metric measured over a sample of items (one listed with a `defaultSampling`), such as cycle time: how it\nreduces the items to one value. Left out: the KPI's current sampling when the metric is unchanged, otherwise\nthe metric's `defaultSampling`. Refused for any other metric."
           }
         },
         "additionalProperties": false,
@@ -76119,6 +76261,13 @@
         },
         "additionalProperties": false,
         "description": "Organization-wide settings for how KPI values are computed. Returned by the get KPI metrics settings endpoint."
+      },
+      "KpiOutlierMethod": {
+        "enum": [
+          "Balanced",
+          "Forecasting"
+        ],
+        "type": "string"
       },
       "KpiPeriodRecordKind": {
         "enum": [
@@ -76449,6 +76598,79 @@
           "Days"
         ],
         "type": "string"
+      },
+      "KpiSampleStatistic": {
+        "enum": [
+          "Average",
+          "Median"
+        ],
+        "type": "string"
+      },
+      "KpiSamplingDto": {
+        "required": [
+          "statistic",
+          "percentile",
+          "outlierMethod"
+        ],
+        "type": "object",
+        "properties": {
+          "statistic": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KpiSampleStatistic"
+              }
+            ],
+            "description": "The statistic taken of the kept items."
+          },
+          "percentile": {
+            "type": "integer",
+            "description": "The share of the items kept, 1 to 100.",
+            "format": "int32"
+          },
+          "outlierMethod": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KpiOutlierMethod"
+              }
+            ],
+            "description": "Which items are left out when Percentile is below 100."
+          }
+        },
+        "additionalProperties": false,
+        "description": "How a metric measured over a sample of items turns their values into one."
+      },
+      "KpiSamplingRequest": {
+        "required": [
+          "statistic",
+          "percentile",
+          "outlierMethod"
+        ],
+        "type": "object",
+        "properties": {
+          "statistic": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KpiSampleStatistic"
+              }
+            ],
+            "description": "`Average` (the mean) or `Median` (the middle value) of the kept items."
+          },
+          "percentile": {
+            "type": "integer",
+            "description": "The share of the items kept, 1 to 100. Left out: 100, every item.",
+            "format": "int32"
+          },
+          "outlierMethod": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KpiOutlierMethod"
+              }
+            ],
+            "description": "Below 100 percent, which items are left out: `Balanced` trims the fastest and slowest equally, `Forecasting`\nonly the slowest. Left out: `Balanced`."
+          }
+        },
+        "additionalProperties": false,
+        "description": "How a metric measured over a sample of items reduces them to one value: which items it keeps, and the statistic\nit takes of them."
       },
       "KpiScorecardDto": {
         "required": [
@@ -78022,12 +78244,12 @@
             "description": "Requirement-tier work items finished from `completedSince` through today.",
             "format": "int32"
           },
-          "medianCycleTimeDays": {
+          "averageCycleTimeDays": {
             "type": [
               "null",
               "number"
             ],
-            "description": "The median cycle time in days of the items `completedCount` counts; null when none has one.",
+            "description": "The average cycle time in days of the items `completedCount` counts, as the cycle time report shows by\ndefault; null when none has one.",
             "format": "double"
           },
           "oldestInProgress": {
@@ -89827,7 +90049,7 @@
               "null",
               "number"
             ],
-            "description": "Days from `activated` to `done`, for a work item in the Done category; null otherwise.",
+            "description": "Days from `activated` to `done`, for a work item in the Done category done after it was activated;\nnull otherwise.",
             "format": "double"
           }
         },
@@ -102817,7 +103039,7 @@
               "null",
               "number"
             ],
-            "description": "Days from `activated` to `done`, for a work item in the Done category; null otherwise.",
+            "description": "Days from `activated` to `done`, for a work item in the Done category done after it was activated;\nnull otherwise.",
             "format": "double"
           }
         },

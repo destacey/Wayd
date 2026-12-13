@@ -3,6 +3,7 @@ using NodaTime;
 using Wayd.Common.Domain.Enums.Organization;
 using Wayd.Common.Domain.Enums.Planning;
 using Wayd.Common.Domain.StatusWorkflows.Enums;
+using Wayd.Work.Domain.Models.Flow;
 
 namespace Wayd.Work.Domain.Models.BacklogHealth;
 
@@ -84,8 +85,8 @@ public static class BacklogHealthAssessor
             i => now - i.Created >= Duration.FromDays(thresholds.OldProposedDays));
 
         var cycleTimes = history.Completions
-            .Where(c => c.Activated.HasValue && c.Done > c.Activated.Value)
-            .Select(c => (c.Done - c.Activated!.Value).TotalDays)
+            .Select(c => CycleTimes.Days(c.Activated, c.Done))
+            .OfType<double>()
             .ToList();
         double? agingWipDays = cycleTimes.Count >= MinimumItemsCompleted
             ? Percentile(cycleTimes, thresholds.AgingWipPercentile)

@@ -5,6 +5,7 @@ using Wayd.Work.Application.Iterations.Dtos;
 using Wayd.Work.Application.WorkProjects.Dtos;
 using Wayd.Work.Application.Workspaces.Dtos;
 using Wayd.Work.Application.WorkTeams.Dtos;
+using Wayd.Work.Domain.Models.Flow;
 // The DTO's own StatusCategory property hides the enum's name.
 using StatusCategories = Wayd.Common.Domain.StatusWorkflows.Enums.StatusCategory;
 
@@ -99,11 +100,10 @@ public sealed record SprintBacklogItemDto : IMapFrom<WorkItem>
     public List<string> Tags { get; set; } = [];
 
     /// <summary>
-    /// Days from <c>activated</c> to <c>done</c>, for a work item in the Done category; null otherwise.
+    /// Days from <c>activated</c> to <c>done</c>, for a work item in the Done category done after it was activated;
+    /// null otherwise.
     /// </summary>
-    public double? CycleTime => Activated.HasValue && Done.HasValue && !Activated.Value.Equals(Done.Value) && StatusCategory?.Id == DoneStatusCategoryId
-        ? (Done.Value - Activated.Value).ToTimeSpan().TotalDays
-        : null;
+    public double? CycleTime => StatusCategory?.Id == DoneStatusCategoryId ? CycleTimes.Days(Activated, Done) : null;
 
     public void ConfigureMapping(TypeAdapterConfig config)
     {

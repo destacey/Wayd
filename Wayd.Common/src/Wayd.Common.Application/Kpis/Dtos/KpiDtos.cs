@@ -119,6 +119,11 @@ public sealed record KpiMeasurementWindowDto(KpiWindowKind Kind, LocalDate? Anch
 /// <param name="MeasuredAt">The moment a point-in-time value describes, or null for any other window.</param>
 public sealed record KpiPointDto(LocalDate PeriodStart, LocalDate PeriodEnd, double Value, Instant? MeasuredAt = null);
 
+/// <summary>The values of one KPI, oldest first, for drawing its history.</summary>
+/// <param name="KpiId">The KPI's id.</param>
+/// <param name="Values">Its measurements, oldest first.</param>
+public sealed record KpiHistoryDto(Guid KpiId, IReadOnlyList<KpiPointDto> Values);
+
 /// <summary>A KPI category as a KPI names it.</summary>
 /// <param name="Id">The category's id.</param>
 /// <param name="Name">What it is called.</param>
@@ -141,14 +146,27 @@ public sealed record KpiCategoryDto(Guid Id, string Name, string? Description, i
 /// <param name="MetricName">What the metric is called, or the code when no module registers it any more.</param>
 /// <param name="Frequency">How often a value is taken.</param>
 /// <param name="Weekday">The weekday a weekly value is taken as of; null for a monthly one.</param>
-public sealed record KpiMetricSourceDto(string MetricCode, string MetricName, KpiSnapshotFrequency Frequency, IsoDayOfWeek? Weekday)
+/// <param name="Sampling">How the metric samples its items; null for a metric that takes no sampling.</param>
+public sealed record KpiMetricSourceDto(string MetricCode, string MetricName, KpiSnapshotFrequency Frequency, IsoDayOfWeek? Weekday, KpiSamplingDto? Sampling)
 {
     /// <summary>The source, named from the registered metric.</summary>
     public static KpiMetricSourceDto From(KpiMetricSource source) => new(
         source.MetricCode,
         KpiMetrics.Resolve(source.MetricCode) is { IsSuccess: true } metric ? metric.Value.Name : source.MetricCode,
         source.Schedule.Frequency,
-        source.Schedule.Weekday);
+        source.Schedule.Weekday,
+        KpiSamplingDto.FromOrNull(source.Sampling));
+}
+
+/// <summary>How a metric measured over a sample of items turns their values into one.</summary>
+/// <param name="Statistic">The statistic taken of the kept items.</param>
+/// <param name="Percentile">The share of the items kept, 1 to 100.</param>
+/// <param name="OutlierMethod">Which items are left out when <paramref name="Percentile"/> is below 100.</param>
+public sealed record KpiSamplingDto(KpiSampleStatistic Statistic, int Percentile, KpiOutlierMethod OutlierMethod)
+{
+    /// <summary>The sampling as given, or null for none.</summary>
+    public static KpiSamplingDto? FromOrNull(KpiSampling? sampling) =>
+        sampling is null ? null : new(sampling.Statistic, sampling.Percentile, sampling.OutlierMethod);
 }
 
 /// <summary>

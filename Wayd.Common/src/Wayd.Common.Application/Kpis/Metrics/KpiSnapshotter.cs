@@ -168,7 +168,7 @@ public sealed class KpiSnapshotter(
         if (period.IsFailure)
             return Result.Failure<KpiMetricResult>(period.Error);
 
-        return await metric.Measure(kpi.SubjectId, period.Value, cancellationToken);
+        return await metric.Measure(kpi.SubjectId, period.Value, source.Sampling, cancellationToken);
     }
 
     private async Task<Result<KpiSnapshotRun>> Settle(Kpi kpi, KpiSnapshotClock clock, CancellationToken cancellationToken)

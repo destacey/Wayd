@@ -86,6 +86,15 @@ public class KpiConfiguration : IEntityTypeConfiguration<Kpi>
             .HasConversion<EnumConverter<IsoDayOfWeek>>()
             .HasColumnType("varchar")
             .HasMaxLength(32);
+        builder.Property<KpiSampleStatistic?>("_sampleStatistic").HasColumnName("SampleStatistic")
+            .HasConversion<EnumConverter<KpiSampleStatistic>>()
+            .HasColumnType("varchar")
+            .HasMaxLength(32);
+        builder.Property<int?>("_samplePercentile").HasColumnName("SamplePercentile");
+        builder.Property<KpiOutlierMethod?>("_sampleOutlierMethod").HasColumnName("SampleOutlierMethod")
+            .HasConversion<EnumConverter<KpiOutlierMethod>>()
+            .HasColumnType("varchar")
+            .HasMaxLength(32);
 
         builder.Ignore(k => k.Baseline);
         builder.Ignore(k => k.Target);

@@ -21,6 +21,8 @@ import KpiMetricSourceFields, {
   defaultMetricSourceValues,
   KpiMetricSourceValues,
   metricErrorsOnField,
+  samplingDiffers,
+  samplingValues,
   toBackfillFrom,
   toMetricSourceRequest,
 } from './kpi-metric-source-fields'
@@ -108,6 +110,7 @@ const KpiSourceForm = ({
         metricCode: kpi.metric.metricCode,
         frequency: kpi.metric.frequency,
         weekday: initialWeekday,
+        ...samplingValues(kpi.metric.sampling),
       }
     : { ...defaultMetricSourceValues, source: 'manual' }
 
@@ -120,6 +123,7 @@ const KpiSourceForm = ({
       values.frequency !== kpi.metric.frequency ||
       (values.frequency === KpiSnapshotFrequency.Weekly &&
         values.weekday !== initialWeekday) ||
+      samplingDiffers(values, kpi.metric.sampling) ||
       !!values.backfillFrom
     )
   }
@@ -180,6 +184,12 @@ const KpiSourceForm = ({
             getFieldValue('source') === 'metric' ? (
               <KpiMetricSourceFields
                 metrics={fitting}
+                current={kpi.metric}
+                // Choosing a metric resets the sampling after onValuesChange
+                // has run, so whether anything changed is judged again.
+                onMetricChange={() =>
+                  setIsChanged(differsFromKpi(form.getFieldsValue(true)))
+                }
                 isLoading={isLoading}
                 loadFailed={isError}
                 onRetry={refetch}

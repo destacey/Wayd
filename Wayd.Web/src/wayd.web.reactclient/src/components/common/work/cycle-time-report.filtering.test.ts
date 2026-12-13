@@ -1,6 +1,7 @@
 import {
   applyBalancedPercentileFilter,
   applyForecastingPercentileFilter,
+  cycleTimeStatistic,
   filterCycleTimeWorkItems,
   getCycleTimeWorkItems,
   normalizePercentile,
@@ -30,9 +31,9 @@ describe('cycle-time-report.filtering', () => {
     it('should keep only items with non-null cycle time', () => {
       const data = [
         createMockWorkItem('WI-1', undefined),
-        createMockWorkItem('WI-2',  3),
-        createMockWorkItem('WI-3',  undefined),
-        createMockWorkItem('WI-4',  7),
+        createMockWorkItem('WI-2', 3),
+        createMockWorkItem('WI-3', undefined),
+        createMockWorkItem('WI-4', 7),
       ] as WorkItemListDto[]
 
       const result = getCycleTimeWorkItems(data)
@@ -66,9 +67,9 @@ describe('cycle-time-report.filtering', () => {
 
     it('should sort unsorted items ascending by cycle time', () => {
       const unsorted = [
-        createMockWorkItem('WI-1',  8),
-        createMockWorkItem('WI-2',  2),
-        createMockWorkItem('WI-3',  5),
+        createMockWorkItem('WI-1', 8),
+        createMockWorkItem('WI-2', 2),
+        createMockWorkItem('WI-3', 5),
       ] as WorkItemListDto[]
 
       const result = sortCycleTimeWorkItems(unsorted)
@@ -77,10 +78,10 @@ describe('cycle-time-report.filtering', () => {
 
     it('should treat null or undefined cycle time as 0 for sorting', () => {
       const mixed = [
-        createMockWorkItem('WI-1',  3),
+        createMockWorkItem('WI-1', 3),
         createMockWorkItem('WI-2', undefined),
-        createMockWorkItem('WI-3',  undefined),
-        createMockWorkItem('WI-4',  1),
+        createMockWorkItem('WI-3', undefined),
+        createMockWorkItem('WI-4', 1),
       ] as WorkItemListDto[]
 
       const result = sortCycleTimeWorkItems(mixed)
@@ -89,11 +90,11 @@ describe('cycle-time-report.filtering', () => {
   })
 
   const sortedItems = [
-    createMockWorkItem('WI-1',  1),
-    createMockWorkItem('WI-2',  2),
-    createMockWorkItem('WI-3',  3),
-    createMockWorkItem('WI-4',  4),
-    createMockWorkItem('WI-5',  100),
+    createMockWorkItem('WI-1', 1),
+    createMockWorkItem('WI-2', 2),
+    createMockWorkItem('WI-3', 3),
+    createMockWorkItem('WI-4', 4),
+    createMockWorkItem('WI-5', 100),
   ] as WorkItemListDto[]
 
   describe('applyBalancedPercentileFilter', () => {
@@ -103,15 +104,15 @@ describe('cycle-time-report.filtering', () => {
     })
 
     it('should keep single-item arrays for non-zero percentiles', () => {
-      const singleItem = [createMockWorkItem('WI-1',  5)] as WorkItemListDto[]
+      const singleItem = [createMockWorkItem('WI-1', 5)] as WorkItemListDto[]
       const result = applyBalancedPercentileFilter(singleItem, 0.6)
       expect(result.map((x) => x.key)).toEqual(['WI-1'])
     })
 
     it('should keep both items in a two-item array at 60%', () => {
       const twoItems = [
-        createMockWorkItem('WI-1',  1),
-        createMockWorkItem('WI-2',  2),
+        createMockWorkItem('WI-1', 1),
+        createMockWorkItem('WI-2', 2),
       ] as WorkItemListDto[]
       const result = applyBalancedPercentileFilter(twoItems, 0.6)
       expect(result.map((x) => x.key)).toEqual(['WI-1', 'WI-2'])
@@ -119,14 +120,22 @@ describe('cycle-time-report.filtering', () => {
 
     it('should return empty for a two-item array at 0%', () => {
       const twoItems = [
-        createMockWorkItem('WI-1',  1),
-        createMockWorkItem('WI-2',  2),
+        createMockWorkItem('WI-1', 1),
+        createMockWorkItem('WI-2', 2),
       ] as WorkItemListDto[]
       const result = applyBalancedPercentileFilter(twoItems, 0)
       expect(result).toEqual([])
     })
 
-    it('should keep all five items at 80% due floor/ceil boundary rounding', () => {
+    it('should trim one from each end of ten items at 80%, as the KPI does', () => {
+      const tenItems = Array.from({ length: 10 }, (_, i) =>
+        createMockWorkItem(`WI-${i + 1}`, i + 1),
+      ) as WorkItemListDto[]
+      const result = applyBalancedPercentileFilter(tenItems, 0.8)
+      expect(result.map((x) => x.cycleTime)).toEqual([2, 3, 4, 5, 6, 7, 8, 9])
+    })
+
+    it('should keep all five items at 80%, a tenth of five at each end rounding down to none', () => {
       const result = applyBalancedPercentileFilter(sortedItems, 0.8)
       expect(result.map((x) => x.key)).toEqual([
         'WI-1',
@@ -145,15 +154,15 @@ describe('cycle-time-report.filtering', () => {
     })
 
     it('should keep single-item arrays for non-zero percentiles', () => {
-      const singleItem = [createMockWorkItem('WI-1',  5)] as WorkItemListDto[]
+      const singleItem = [createMockWorkItem('WI-1', 5)] as WorkItemListDto[]
       const result = applyForecastingPercentileFilter(singleItem, 0.6)
       expect(result.map((x) => x.key)).toEqual(['WI-1'])
     })
 
     it('should keep both items in a two-item array at 60%', () => {
       const twoItems = [
-        createMockWorkItem('WI-1',  1),
-        createMockWorkItem('WI-2',  2),
+        createMockWorkItem('WI-1', 1),
+        createMockWorkItem('WI-2', 2),
       ] as WorkItemListDto[]
       const result = applyForecastingPercentileFilter(twoItems, 0.6)
       expect(result.map((x) => x.key)).toEqual(['WI-1', 'WI-2'])
@@ -176,12 +185,30 @@ describe('cycle-time-report.filtering', () => {
     })
   })
 
+  describe('cycleTimeStatistic', () => {
+    it('should take the mean for Average', () => {
+      expect(cycleTimeStatistic([1, 2, 3, 4, 100], 'Average')).toBe(22)
+    })
+
+    it('should take the middle value for Median', () => {
+      expect(cycleTimeStatistic([100, 3, 1, 4, 2], 'Median')).toBe(3)
+    })
+
+    it('should take the mean of the middle two for an even count', () => {
+      expect(cycleTimeStatistic([8, 2, 4, 6], 'Median')).toBe(5)
+    })
+
+    it('should be 0 for no values', () => {
+      expect(cycleTimeStatistic([], 'Median')).toBe(0)
+    })
+  })
+
   describe('filterCycleTimeWorkItems', () => {
     it('should return all cycle-time items when percentile is 100', () => {
       const data = [
-        createMockWorkItem('WI-1',  5),
+        createMockWorkItem('WI-1', 5),
         createMockWorkItem('WI-2', undefined),
-        createMockWorkItem('WI-3',  2),
+        createMockWorkItem('WI-3', 2),
       ] as WorkItemListDto[]
 
       const result = filterCycleTimeWorkItems(data, 100, 'Balanced')

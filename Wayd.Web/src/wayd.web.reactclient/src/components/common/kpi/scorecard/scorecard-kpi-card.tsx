@@ -4,6 +4,7 @@ import { Line } from '@/src/components/common/charts'
 import useTheme from '@/src/components/contexts/theme'
 import { useChartRemountOnResize } from '@/src/hooks'
 import {
+  KpiPointDto,
   KpiSnapshotFrequency,
   KpiSummaryDto,
   KpiWindowKind,
@@ -26,25 +27,36 @@ const SPARKLINE_HEIGHT = 44
 
 export interface ScorecardKpiCardProps {
   kpi: KpiSummaryDto
+  /**
+   * Every value of the KPI, oldest first; until it loads, the card draws the
+   * recent values the scorecard carries.
+   */
+  history?: KpiPointDto[]
   onOpen: (kpi: KpiSummaryDto) => void
 }
 
 /**
  * One KPI on a scorecard: its headline reading, health and trend, what it is
  * measured against — the checkpoint its health was judged by, when it has a
- * plan — and a line of its recent values. Opens the KPI on click.
+ * plan — and a line of its measurements over its whole history, the shape of
+ * the KPI's own chart without its reference lines. Opens the KPI on click.
  */
-const ScorecardKpiCard: FC<ScorecardKpiCardProps> = ({ kpi, onOpen }) => {
+const ScorecardKpiCard: FC<ScorecardKpiCardProps> = ({
+  kpi,
+  history,
+  onOpen,
+}) => {
   const { antDesignChartsTheme, token } = useTheme()
   const { ref, renderKey } = useChartRemountOnResize()
   const headline = kpiHeadline(kpi)
   const { goal } = kpi
+  const values = history ?? kpi.recentValues
 
   const sparkline = {
     theme: antDesignChartsTheme,
     autoFit: true,
     height: SPARKLINE_HEIGHT,
-    data: kpi.recentValues.map((p) => ({
+    data: values.map((p) => ({
       at: p.measuredAt
         ? new Date(instantTime(p.measuredAt))
         : parseCalendarDate(p.periodEnd).toDate(),
@@ -57,7 +69,7 @@ const ScorecardKpiCard: FC<ScorecardKpiCardProps> = ({ kpi, onOpen }) => {
     tooltip: false,
     margin: 2,
     padding: 0,
-    scale: { y: { nice: true } },
+    scale: { x: { type: 'time' }, y: { nice: true } },
     style: { lineWidth: 2, stroke: token.colorPrimary },
   }
 
@@ -114,11 +126,11 @@ const ScorecardKpiCard: FC<ScorecardKpiCardProps> = ({ kpi, onOpen }) => {
         </Flex>
 
         <div ref={ref} style={{ minHeight: SPARKLINE_HEIGHT }}>
-          {kpi.recentValues.length > 1 ? (
+          {values.length > 1 ? (
             <Line key={renderKey} {...sparkline} />
           ) : (
             <Text type="secondary" style={{ fontSize: 12 }}>
-              {kpi.recentValues.length === 0
+              {values.length === 0
                 ? 'Not measured yet'
                 : 'One measurement so far'}
             </Text>

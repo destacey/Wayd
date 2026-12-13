@@ -580,7 +580,7 @@ public sealed class MeControllerTests
                 CompletedWorkItems = 9,
                 InProgressWorkItems = 4,
                 MedianCycleTimeDays = 3.5,
-                CycleTime = CycleTimeSummary.Empty,
+                CycleTime = CycleTimeSummary.Of([2, 3, 7]),
             }]);
         dispatcher
             .Setup(d => d.Send(It.IsAny<GetTeamsOldestInProgressWorkItemQuery>(), It.IsAny<CancellationToken>()))
@@ -595,7 +595,7 @@ public sealed class MeControllerTests
         flow.InProgressCount.Should().Be(4);
         flow.CompletedCount.Should().Be(9);
         flow.CompletedSince.Should().Be(new LocalDate(2026, 10, 27));
-        flow.MedianCycleTimeDays.Should().Be(3.5);
+        flow.AverageCycleTimeDays.Should().Be(4);
         flow.OldestInProgress.Should().Be(oldest);
         summary.Teams.Single().Sprint.Should().BeNull();
         dispatcher.Verify(d => d.Send(

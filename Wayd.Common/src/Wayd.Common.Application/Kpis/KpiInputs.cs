@@ -66,17 +66,19 @@ public sealed record KpiWindowInput(KpiWindowKind Kind, LocalDate? AnchorDate, i
 }
 
 /// <summary>
-/// The metric a KPI's values are computed from, and how often, as a caller supplies it.
+/// The metric a KPI's values are computed from, how often, and how it samples its items, as a caller supplies it.
 /// </summary>
 /// <param name="MetricCode">The registered metric's code.</param>
 /// <param name="Frequency">How often a value is taken.</param>
 /// <param name="Weekday">The weekday a weekly value is taken as of; Sunday when a weekly schedule names none.</param>
-public sealed record KpiMetricSourceInput(string MetricCode, KpiSnapshotFrequency Frequency, IsoDayOfWeek? Weekday)
+/// <param name="Sampling">How the metric samples its items; null for the metric's default, or a metric that takes none.</param>
+public sealed record KpiMetricSourceInput(string MetricCode, KpiSnapshotFrequency Frequency, IsoDayOfWeek? Weekday, KpiSampling? Sampling = null)
 {
-    /// <summary>The source as the domain holds it; the domain checks the metric and schedule fit the KPI.</summary>
+    /// <summary>The source as the domain holds it; the domain checks the metric, schedule and sampling fit the KPI.</summary>
     public KpiMetricSource ToSource() => new(
         MetricCode,
-        new KpiSnapshotSchedule(Frequency, Frequency == KpiSnapshotFrequency.Weekly ? Weekday ?? KpiSnapshotSchedule.DefaultWeekday : Weekday));
+        new KpiSnapshotSchedule(Frequency, Frequency == KpiSnapshotFrequency.Weekly ? Weekday ?? KpiSnapshotSchedule.DefaultWeekday : Weekday),
+        Sampling);
 }
 
 /// <summary>

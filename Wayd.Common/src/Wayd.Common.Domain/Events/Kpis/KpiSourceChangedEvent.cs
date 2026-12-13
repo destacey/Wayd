@@ -5,8 +5,8 @@ using Wayd.Common.Domain.Kpis;
 namespace Wayd.Common.Domain.Events.Kpis;
 
 /// <summary>
-/// Where a KPI's measurements come from changed: from hand entry to a metric, back, or to another metric or
-/// schedule. The measurements already recorded are kept.
+/// Where a KPI's measurements come from changed: from hand entry to a metric, back, or to another metric, schedule
+/// or sampling. The measurements already recorded are kept.
 /// </summary>
 /// <remarks>Carries both ends, so the activity shows what the KPI was sourced from before.</remarks>
 public sealed record KpiSourceChangedEvent : DomainEvent<KpiSourceChangedEvent>, IDomainEventDescriptor, IKpiEvent
@@ -26,7 +26,7 @@ public sealed record KpiSourceChangedEvent : DomainEvent<KpiSourceChangedEvent>,
         EventActor actor,
         Instant timestamp,
         IReadOnlyList<Guid>? finalizedMeasurementIds = null)
-        : base(actor, "1.0")
+        : base(actor, "1.1")
     {
         Id = id;
         Key = key;
@@ -56,18 +56,18 @@ public sealed record KpiSourceChangedEvent : DomainEvent<KpiSourceChangedEvent>,
     /// <summary>Where its measurements come from after the change.</summary>
     public KpiSource Source { get; }
 
-    /// <summary>The metric and schedule after the change, or null when its values are entered by hand.</summary>
+    /// <summary>The metric, schedule and sampling after the change, or null when its values are entered by hand.</summary>
     public KpiMetricSource? Metric { get; }
 
     /// <summary>Where they came from before.</summary>
     public KpiSource PreviousSource { get; }
 
-    /// <summary>The metric and schedule before, or null when they were entered by hand.</summary>
+    /// <summary>The metric, schedule and sampling before, or null when they were entered by hand.</summary>
     public KpiMetricSource? PreviousMetric { get; }
 
     /// <summary>
-    /// The provisional measurements made final as they stood, because the metric that computed them is no longer the
-    /// source and so can never settle them.
+    /// The provisional measurements made final as they stood, because the metric or sampling that computed them is no
+    /// longer the source and so can never settle them.
     /// </summary>
     public IReadOnlyList<Guid> FinalizedMeasurementIds { get; }
 

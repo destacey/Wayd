@@ -15,8 +15,16 @@ import { render, screen } from '@testing-library/react'
 import ScorecardKpiCard from './scorecard-kpi-card'
 
 vi.mock('@/src/components/common/charts', () => ({
-  Line: () => <div data-testid="sparkline" />,
+  Line: ({ data }: { data: { value: number }[] }) => (
+    <div data-testid="sparkline">{data.map((d) => d.value).join(', ')}</div>
+  ),
 }))
+
+const point = (day: string, value: number) => ({
+  periodStart: asCalendarDate(day),
+  periodEnd: asCalendarDate(day),
+  value,
+})
 
 const q1 = {
   date: asCalendarDate('2026-03-31'),
@@ -103,5 +111,38 @@ describe('ScorecardKpiCard', () => {
 
     // Assert
     expect(screen.queryByText(/computed/)).not.toBeInTheDocument()
+  })
+
+  it('draws every value it is given, and nothing but the measurements', () => {
+    // Arrange
+    const recent = kpi({
+      checkpoints: [],
+      recentValues: [point('2026-03-02', 13), point('2026-03-09', 14)],
+    })
+    const history = [
+      point('2026-02-23', 12),
+      point('2026-03-02', 13),
+      point('2026-03-09', 14),
+    ]
+
+    // Act
+    render(<ScorecardKpiCard kpi={recent} history={history} onOpen={vi.fn()} />)
+
+    // Assert
+    expect(screen.getByTestId('sparkline')).toHaveTextContent(/^12, 13, 14$/)
+  })
+
+  it('draws the recent values until the full history arrives', () => {
+    // Arrange
+    const recent = kpi({
+      checkpoints: [],
+      recentValues: [point('2026-03-02', 13), point('2026-03-09', 14)],
+    })
+
+    // Act
+    render(<ScorecardKpiCard kpi={recent} onOpen={vi.fn()} />)
+
+    // Assert
+    expect(screen.getByTestId('sparkline')).toHaveTextContent(/^13, 14$/)
   })
 })

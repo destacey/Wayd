@@ -114,8 +114,11 @@ public sealed record MyTeamFlowSummaryResponse
     /// <summary>Requirement-tier work items finished from `completedSince` through today.</summary>
     public int CompletedCount { get; init; }
 
-    /// <summary>The median cycle time in days of the items `completedCount` counts; null when none has one.</summary>
-    public double? MedianCycleTimeDays { get; init; }
+    /// <summary>
+    /// The average cycle time in days of the items `completedCount` counts, as the cycle time report shows by
+    /// default; null when none has one.
+    /// </summary>
+    public double? AverageCycleTimeDays { get; init; }
 
     /// <summary>The work item in progress longest, or null when nothing in progress has a start time.</summary>
     public InProgressWorkItemDto? OldestInProgress { get; init; }

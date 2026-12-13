@@ -6,6 +6,7 @@ import { KpiSummaryDto } from '@/src/services/api/wayd.schemas'
 import {
   KpiSubject,
   useGetClosedKpisQuery,
+  useGetKpiScorecardHistoryQuery,
   useGetKpiScorecardQuery,
 } from '@/src/store/features/common/kpis-api'
 import { Alert, Button, Col, Flex, Row, Skeleton, Typography } from 'antd'
@@ -64,6 +65,14 @@ const KpiScorecard = ({ subject }: KpiScorecardProps) => {
       skip: !showClosed,
     },
   )
+
+  // Asked for alongside the scorecard; a failed or slow history leaves each
+  // card on its recent values.
+  const { data: history } = useGetKpiScorecardHistoryQuery({
+    ...subject,
+    closed: showClosed,
+  })
+  const historyById = new Map(history?.map((h) => [h.kpiId, h.values]))
 
   if (isLoading) return <Skeleton active />
 
@@ -128,6 +137,7 @@ const KpiScorecard = ({ subject }: KpiScorecardProps) => {
                 <Col key={kpi.id} xs={24} sm={12} xl={8} xxl={6}>
                   <ScorecardKpiCard
                     kpi={kpi}
+                    history={historyById.get(kpi.id)}
                     onOpen={(k) => setOpenKpiId(k.id)}
                   />
                 </Col>

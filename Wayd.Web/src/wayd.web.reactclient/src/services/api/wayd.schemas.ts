@@ -1676,6 +1676,38 @@ export const IsoDayOfWeek = {
   Sunday: 'Sunday',
 } as const;
 
+export type KpiSampleStatistic = typeof KpiSampleStatistic[keyof typeof KpiSampleStatistic];
+
+
+export const KpiSampleStatistic = {
+  Average: 'Average',
+  Median: 'Median',
+} as const;
+
+export type KpiOutlierMethod = typeof KpiOutlierMethod[keyof typeof KpiOutlierMethod];
+
+
+export const KpiOutlierMethod = {
+  Balanced: 'Balanced',
+  Forecasting: 'Forecasting',
+} as const;
+
+/**
+ * How a metric measured over a sample of items reduces them to one value: which items it keeps, and the statistic
+ * it takes of them.
+ */
+export interface KpiSamplingRequest {
+  /** `Average` (the mean) or `Median` (the middle value) of the kept items. */
+  statistic: KpiSampleStatistic;
+  /** The share of the items kept, 1 to 100. Left out: 100, every item. */
+  percentile: number;
+  /**
+     * Below 100 percent, which items are left out: `Balanced` trims the fastest and slowest equally, `Forecasting`
+     * only the slowest. Left out: `Balanced`.
+     */
+  outlierMethod: KpiOutlierMethod;
+}
+
 /**
  * The metric a KPI's values are computed from, and how often.
  */
@@ -1686,6 +1718,12 @@ export interface KpiMetricSourceRequest {
   frequency: KpiSnapshotFrequency;
   /** For `Weekly` only: the weekday each value is taken as of, `Monday` to `Sunday`. Left out: `Sunday`. */
   weekday?: IsoDayOfWeek | null;
+  /**
+     * For a metric measured over a sample of items (one listed with a `defaultSampling`), such as cycle time: how it
+     * reduces the items to one value. Left out: the KPI's current sampling when the metric is unchanged, otherwise
+     * the metric's `defaultSampling`. Refused for any other metric.
+     */
+  sampling?: KpiSamplingRequest | null;
 }
 
 /**
@@ -4757,7 +4795,8 @@ export interface WorkItemListDto {
   /** The work item's tags; empty when it has none. */
   tags: string[];
   /**
-     * Days from `activated` to `done`, for a work item in the Done category; null otherwise.
+     * Days from `activated` to `done`, for a work item in the Done category done after it was activated;
+     * null otherwise.
      * @nullable
      */
   cycleTime?: number | null;
@@ -10791,6 +10830,18 @@ export const KpiSource = {
 } as const;
 
 /**
+ * How a metric measured over a sample of items turns their values into one.
+ */
+export interface KpiSamplingDto {
+  /** The statistic taken of the kept items. */
+  statistic: KpiSampleStatistic;
+  /** The share of the items kept, 1 to 100. */
+  percentile: number;
+  /** Which items are left out when Percentile is below 100. */
+  outlierMethod: KpiOutlierMethod;
+}
+
+/**
  * The metric a KPI's values are computed from and the days they are taken as of.
  */
 export interface KpiMetricSourceDto {
@@ -10802,6 +10853,8 @@ export interface KpiMetricSourceDto {
   frequency: KpiSnapshotFrequency;
   /** The weekday a weekly value is taken as of; null for a monthly one. */
   weekday?: IsoDayOfWeek | null;
+  /** How the metric samples its items; null for a metric that takes no sampling. */
+  sampling?: KpiSamplingDto | null;
 }
 
 export type KpiExpressedAs = typeof KpiExpressedAs[keyof typeof KpiExpressedAs];
@@ -11080,6 +11133,16 @@ export interface KpiDetailsDto {
 }
 
 /**
+ * The values of one KPI, oldest first, for drawing its history.
+ */
+export interface KpiHistoryDto {
+  /** The KPI's id. */
+  kpiId: string;
+  /** Its measurements, oldest first. */
+  values: KpiPointDto[];
+}
+
+/**
  * A measurement's value and when it was taken, given the one way the KPI's window takes it: `periodStart` and
  * `periodEnd` for `PerPeriod`, `asOf` for `Cumulative` and `Rolling`, `measuredAt` for `PointInTime`.
  */
@@ -11164,6 +11227,11 @@ export interface KpiMetricDto {
   supportedWindows: KpiWindowKind[];
   /** The window offered when it is chosen. */
   defaultWindow: KpiMeasurementWindowDto;
+  /**
+     * For a metric measured over a sample of items, the sampling offered when it is chosen; null for a metric that takes
+     * no sampling.
+     */
+  defaultSampling?: KpiSamplingDto | null;
 }
 
 /**
@@ -11970,10 +12038,11 @@ export interface MyTeamFlowSummaryResponse {
   /** Requirement-tier work items finished from `completedSince` through today. */
   completedCount: number;
   /**
-     * The median cycle time in days of the items `completedCount` counts; null when none has one.
+     * The average cycle time in days of the items `completedCount` counts, as the cycle time report shows by
+     * default; null when none has one.
      * @nullable
      */
-  medianCycleTimeDays?: number | null;
+  averageCycleTimeDays?: number | null;
   /** The work item in progress longest, or null when nothing in progress has a start time. */
   oldestInProgress?: InProgressWorkItemDto | null;
 }
@@ -17438,7 +17507,8 @@ export interface SprintBacklogItemDto {
   /** The work item's tags; empty when it has none. */
   tags: string[];
   /**
-     * Days from `activated` to `done`, for a work item in the Done category; null otherwise.
+     * Days from `activated` to `done`, for a work item in the Done category done after it was activated;
+     * null otherwise.
      * @nullable
      */
   cycleTime?: number | null;
@@ -24063,6 +24133,10 @@ export type KpiImportsImportBody = {
   measurementsFile: Blob | File;
   /** @nullable */
   checkpointsFile?: Blob | File | null;
+};
+
+export type KpisGetScorecardHistoryParams = {
+  closed?: boolean;
 };
 
 export type MeGetWorkItemsParams = {

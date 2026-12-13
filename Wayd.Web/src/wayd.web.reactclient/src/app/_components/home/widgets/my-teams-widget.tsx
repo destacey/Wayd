@@ -60,10 +60,10 @@ const Flow: FC<{ flow: MyTeamFlowSummaryResponse }> = ({ flow }) => {
         />
         <MetricCard
           title="Cycle Time"
-          value={flow.medianCycleTimeDays ?? '—'}
-          precision={flow.medianCycleTimeDays == null ? undefined : 1}
-          suffix={flow.medianCycleTimeDays == null ? undefined : 'days'}
-          tooltip="The median days from starting to finishing the items in Done."
+          value={flow.averageCycleTimeDays ?? '—'}
+          precision={flow.averageCycleTimeDays == null ? undefined : 1}
+          suffix={flow.averageCycleTimeDays == null ? undefined : 'days'}
+          tooltip="The average days from starting to finishing the items in Done."
         />
       </div>
       {flow.currentPeriod ? (

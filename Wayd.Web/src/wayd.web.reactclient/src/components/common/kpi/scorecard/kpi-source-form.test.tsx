@@ -3,7 +3,9 @@ import {
   KpiExpressedAs,
   KpiMetricDto,
   KpiMetricKind,
+  KpiOutlierMethod,
   KpiRollingUnit,
+  KpiSampleStatistic,
   KpiSnapshotFrequency,
   KpiSource,
   KpiStatus,
@@ -121,6 +123,42 @@ const computedKpi = () =>
       metricName: 'Team cycle time',
       frequency: KpiSnapshotFrequency.Weekly,
       weekday: IsoDayOfWeek.Friday,
+    },
+  })
+
+const averageOfAll = {
+  statistic: KpiSampleStatistic.Average,
+  percentile: 100,
+  outlierMethod: KpiOutlierMethod.Balanced,
+}
+
+/** Two metrics over a sample of items, both measured over the KPI's window. */
+const sampledMetricsLoaded = () => ({
+  ...metricsLoaded(),
+  data: [
+    metric({ defaultSampling: averageOfAll }),
+    metric({
+      code: 'work.team-lead-time',
+      name: 'Team lead time',
+      defaultSampling: averageOfAll,
+    }),
+  ],
+})
+
+/** A cycle time KPI on the median of the fastest 80% of its items. */
+const sampledKpi = () =>
+  kpi({
+    source: KpiSource.Metric,
+    metric: {
+      metricCode: 'work.team-cycle-time',
+      metricName: 'Team cycle time',
+      frequency: KpiSnapshotFrequency.Weekly,
+      weekday: IsoDayOfWeek.Friday,
+      sampling: {
+        statistic: KpiSampleStatistic.Median,
+        percentile: 80,
+        outlierMethod: KpiOutlierMethod.Forecasting,
+      },
     },
   })
 
@@ -284,6 +322,43 @@ describe('KpiSourceForm', () => {
 
     // Assert
     expect(save).toBeEnabled()
+  })
+
+  it("starts from the KPI's sampling", async () => {
+    // Arrange
+    mockMetricsQuery.mockImplementation(sampledMetricsLoaded)
+
+    // Act
+    await renderForm(sampledKpi())
+
+    // Assert
+    expect(screen.getByTitle('Median')).toBeInTheDocument()
+    expect(screen.getByRole('spinbutton', { name: /Percentile/ })).toHaveValue(
+      '80',
+    )
+    expect(screen.getByTitle('Forecasting')).toBeInTheDocument()
+  })
+
+  it("restores the KPI's sampling when its metric is chosen again", async () => {
+    // Arrange
+    mockMetricsQuery.mockImplementation(sampledMetricsLoaded)
+    await renderForm(sampledKpi())
+    await userEvent.click(
+      within(await openMetrics()).getByTitle('Team lead time'),
+    )
+    expect(screen.getByTitle('Average')).toBeInTheDocument()
+
+    // Act
+    await userEvent.click(
+      within(await openMetrics()).getByTitle('Team cycle time'),
+    )
+
+    // Assert
+    expect(screen.getByTitle('Median')).toBeInTheDocument()
+    expect(screen.getByRole('spinbutton', { name: /Percentile/ })).toHaveValue(
+      '80',
+    )
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   })
 
   it('sends the history start the person chose', async () => {

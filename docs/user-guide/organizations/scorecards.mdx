@@ -63,13 +63,20 @@ The average is worked out when read, never stored, so changing how many it cover
 
 A KPI can take its values from a **metric** instead of having someone type them in. Wayd then records a measurement on a schedule, settles it once late data has arrived, and keeps what it computed even when a person corrects it.
 
-The first metric is a team's **Cycle Time**: the median days from activated to done of the team's stories and other requirement-level items finished in the window, counted in the team's time zone. It is measured for teams only; a team of teams has no cycle time of its own. It can be measured over a **cumulative** window ("cycle time since February 16") or a **rolling** one ("cycle time over the last 90 days").
+The first metric is a team's **Cycle Time**: the days from activated to done of the team's stories and other requirement-level items finished in the window, counted in the team's time zone, as the average or the median of those items. It is measured for teams only; a team of teams has no cycle time of its own. It can be measured over a **cumulative** window ("cycle time since February 16") or a **rolling** one ("cycle time over the last 90 days"). It counts the items the [Cycle Time report](../work-management/cycle-time-report.mdx) does, and takes the same three choices:
+
+- **Statistic** — **Average** (the default, as on the report), the mean, which a few slow items pull up; or **Median**, the middle item, which they barely move.
+- **Percentile** — the share of the items kept once outliers are removed. The default, `100%`, keeps every item.
+- **Outliers** — below `100%`, **Balanced** trims the fastest and slowest items equally and **Forecasting** only the slowest.
+
+With the same choices and days, the KPI's value is the report's **Overall** bar. A KPI set up before these choices existed keeps taking the median of every item, which is what it always computed. Changing the source without changing these keeps them, so moving the snapshot day changes nothing else. Changing them affects values computed from then on: values still provisional are made final as they stand, so the history keeps the choices it was computed with, and **Recalculate All** recomputes it with the new ones.
 
 ### Setting it up
 
 When adding a KPI, choose **Computed by Wayd from a metric** under **Source**, then:
 
 - **Metric** — the metrics offered are those that measure this kind of record. Choosing one fills in its unit as the suffix and its better direction ("lower is better" for cycle time); change either if you like. The measurement window is limited to the windows the metric supports.
+- **Statistic**, **Percentile** and **Outliers** — for a metric measured over a sample of items, such as cycle time: how its items become one value. See above.
 - **Take a value** — **Weekly**, as of a weekday you choose (Sunday by default), or **Monthly**, as of the last day of each month. A value is taken once its day is over, so it never describes a day still in progress.
 - **Compute history from** — optional. Wayd computes one value per snapshot day from this day up to yesterday, at most 156 values (three years of weekly ones). Without it, the first value arrives after the next snapshot day.
 
@@ -130,7 +137,7 @@ Each KPI is a card showing:
 - **Its headline** — the latest value (or rolling average), its change from baseline, or its progress to target, as the KPI is set to show.
 - **Health** — **Healthy** once the target is met, **At Risk** past the at-risk threshold, **Unhealthy** otherwise; with a [checkpoint plan](#checkpoint-plans), against the checkpoint the latest value falls under. Nothing until the KPI is first measured.
 - **Trend** — whether the latest value moved the right way from the one before it. For a KPI read as a rolling average, whether the average moved the right way from the average one measurement earlier.
-- **A line of its recent values**, and the baseline and target.
+- **A line of its measurements** over its whole history, the shape of the full view's chart, and the baseline and target.
 
 Open a card for the KPI's full view: its goal, every reading, a chart of its history against the target, at-risk and baseline lines, and every measurement. **Show closed KPIs** lists the KPIs taken off the scorecard.
 

@@ -17,7 +17,7 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261212215600_Add-WorkspaceWorkItemsSyncedThrough";
+    public override string LastMigrationId => "20261213160029_Add-Kpi-Sampling";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1499,6 +1499,20 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(64)
                     .HasColumnType("varchar")
                     .HasColumnName("MetricCode");
+
+                b.Property<string>("_sampleOutlierMethod")
+                    .HasMaxLength(32)
+                    .HasColumnType("varchar")
+                    .HasColumnName("SampleOutlierMethod");
+
+                b.Property<int?>("_samplePercentile")
+                    .HasColumnType("int")
+                    .HasColumnName("SamplePercentile");
+
+                b.Property<string>("_sampleStatistic")
+                    .HasMaxLength(32)
+                    .HasColumnType("varchar")
+                    .HasColumnName("SampleStatistic");
 
                 b.Property<string>("_snapshotFrequency")
                     .HasMaxLength(32)

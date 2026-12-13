@@ -152,6 +152,12 @@ public static class KpiErrors
     /// <summary>A metric that cannot be measured over the KPI's window.</summary>
     public static string MetricWindowNotSupported(string metricName) => $"{metricName} cannot be measured over this KPI's window. Change the window first, or choose another metric.";
 
+    /// <summary>A sampling given for a metric that measures no sample of items.</summary>
+    public static string MetricTakesNoSampling(string metricName) => $"{metricName} is not measured over a sample of items, so it takes no statistic, percentile or outlier method.";
+
+    /// <summary>A sampling percentile outside 1 to 100.</summary>
+    public static readonly string SamplingPercentileOutOfRange = $"The percentile must be from {KpiSampling.MinPercentile} to {KpiSampling.MaxPercentile}.";
+
     /// <summary>A metric source given without a schedule.</summary>
     public const string SnapshotScheduleRequired = "A metric-sourced KPI needs a snapshot schedule.";
 

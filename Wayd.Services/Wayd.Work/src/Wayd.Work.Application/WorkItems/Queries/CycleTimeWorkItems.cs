@@ -1,6 +1,7 @@
 using Wayd.Common.Domain.Enums.Work;
 using Wayd.Common.Domain.StatusWorkflows.Enums;
 using Wayd.Work.Application.WorkItems.Dtos;
+using Wayd.Work.Domain.Models.Flow;
 
 namespace Wayd.Work.Application.WorkItems.Queries;
 
@@ -27,18 +28,23 @@ internal static class CycleTimeWorkItems
 
     /// <summary>
     /// Requirement-tier items of <paramref name="scope"/> done at or after <paramref name="start"/> and before
-    /// <paramref name="end"/>. Removed items also carry a done timestamp, so the status category is what leaves
-    /// them out.
+    /// <paramref name="end"/>: the population every cycle time measure is drawn from. Removed items also carry a
+    /// done timestamp, so the status category is what leaves them out. Which of them have a cycle time is
+    /// <see cref="CycleTimes.Days"/>'s to decide.
     /// </summary>
+    public static IQueryable<WorkItem> Completed(IQueryable<WorkItem> scope, Instant start, Instant end) =>
+        scope
+            .Where(w => w.Type.Level!.Tier == WorkTypeTier.Requirement)
+            .Where(w => w.StatusCategory == StatusCategory.Done)
+            .Where(w => w.DoneTimestamp >= start && w.DoneTimestamp < end);
+
+    /// <summary>The <see cref="Completed"/> items of <paramref name="scope"/>, as list items in stack rank order.</summary>
     public static Task<List<WorkItemListDto>> Load(
         IQueryable<WorkItem> scope,
         Instant start,
         Instant end,
         CancellationToken cancellationToken) =>
-        scope
-            .Where(w => w.Type.Level!.Tier == WorkTypeTier.Requirement)
-            .Where(w => w.StatusCategory == StatusCategory.Done)
-            .Where(w => w.DoneTimestamp >= start && w.DoneTimestamp < end)
+        Completed(scope, start, end)
             .OrderBy(w => w.StackRank)
             .ThenBy(w => w.Id)
             .ProjectToType<WorkItemListDto>()

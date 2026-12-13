@@ -8,15 +8,21 @@ import WaydEmpty from '../wayd-empty'
 import useTheme from '../../contexts/theme'
 import { WorkItemListDto } from '@/src/services/api/wayd.schemas'
 import { Column } from '@/src/components/common/charts'
+import {
+  CycleTimeStatistic,
+  cycleTimeStatistic,
+} from './cycle-time-report.filtering'
 
 export interface CycleTimeAnalysisChartProps {
   workItems: WorkItemListDto[]
   isLoading?: boolean
+  /** What each bar shows of its items' cycle times; the average unless given. */
+  statistic?: CycleTimeStatistic
 }
 
 interface ChartDataPoint {
   storyPointCategory: string
-  averageCycleTime: number
+  cycleTime: number
   count: number
   sortOrder: number
 }
@@ -24,6 +30,7 @@ interface ChartDataPoint {
 export const CycleTimeAnalysisChart: FC<CycleTimeAnalysisChartProps> = ({
   workItems,
   isLoading = false,
+  statistic = 'Average',
 }) => {
   const { antDesignChartsTheme, token } = useTheme()
 
@@ -50,11 +57,10 @@ export const CycleTimeAnalysisChart: FC<CycleTimeAnalysisChartProps> = ({
 
     const data: ChartDataPoint[] = Object.entries(groupedByStoryPoints).map(
       ([storyPointKey, items]) => {
-        const totalCycleTime = items.reduce(
-          (sum, item) => sum + (item.cycleTime || 0),
-          0,
+        const cycleTime = cycleTimeStatistic(
+          items.map((item) => item.cycleTime || 0),
+          statistic,
         )
-        const averageCycleTime = totalCycleTime / items.length
 
         // Numeric story points first, then "No Story Points"; "Overall" is added last.
         const isNoStoryPoints = storyPointKey === 'No Story Points'
@@ -64,7 +70,7 @@ export const CycleTimeAnalysisChart: FC<CycleTimeAnalysisChartProps> = ({
 
         return {
           storyPointCategory: storyPointKey,
-          averageCycleTime: Math.round(averageCycleTime * 100) / 100,
+          cycleTime: Math.round(cycleTime * 100) / 100,
           count: items.length,
           sortOrder,
         }
@@ -73,15 +79,14 @@ export const CycleTimeAnalysisChart: FC<CycleTimeAnalysisChartProps> = ({
 
     const sortedData = data.sort((a, b) => a.sortOrder - b.sortOrder)
 
-    const totalCycleTime = workItems.reduce(
-      (sum, item) => sum + (item.cycleTime || 0),
-      0,
+    const overall = cycleTimeStatistic(
+      workItems.map((item) => item.cycleTime || 0),
+      statistic,
     )
-    const overallAverage = totalCycleTime / workItems.length
 
     sortedData.push({
       storyPointCategory: 'Overall',
-      averageCycleTime: Math.round(overallAverage * 100) / 100,
+      cycleTime: Math.round(overall * 100) / 100,
       count: workItems.length,
       sortOrder: Number.MAX_SAFE_INTEGER + 1,
     })
@@ -93,9 +98,9 @@ export const CycleTimeAnalysisChart: FC<CycleTimeAnalysisChartProps> = ({
     theme: antDesignChartsTheme,
     data: chartData,
     xField: 'storyPointCategory',
-    yField: 'averageCycleTime',
+    yField: 'cycleTime',
     label: {
-      text: (datum: ChartDataPoint) => `${datum.averageCycleTime.toFixed(2)}`,
+      text: (datum: ChartDataPoint) => `${datum.cycleTime.toFixed(2)}`,
       position: 'top' as const,
       style: {
         dy: -20,
@@ -105,8 +110,8 @@ export const CycleTimeAnalysisChart: FC<CycleTimeAnalysisChartProps> = ({
       title: 'Story Points',
       items: [
         {
-          name: 'Average Cycle Time',
-          field: 'averageCycleTime',
+          name: `${statistic} Cycle Time`,
+          field: 'cycleTime',
           valueFormatter: (value: number) => `${value} days`,
         },
         {
@@ -120,7 +125,7 @@ export const CycleTimeAnalysisChart: FC<CycleTimeAnalysisChartProps> = ({
         title: 'Story Points',
       },
       y: {
-        title: 'Average Cycle Time (Days)',
+        title: `${statistic} Cycle Time (Days)`,
       },
     },
     style: {

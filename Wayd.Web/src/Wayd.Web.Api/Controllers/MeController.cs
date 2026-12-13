@@ -319,7 +319,7 @@ public class MeController(IDispatcher dispatcher, IUserService userService, ICur
         var kanbanTeamIds = Following(signalTeamIds, Methodology.Kanban);
         var flows = access.WorkItems && kanbanTeamIds.Count > 0
             ? await LoadFlows(kanbanTeamIds, schedules, models, now, cancellationToken)
-            : new Dictionary<Guid, MyTeamFlowSummaryResponse>();
+            : new Dictionary<Guid, KanbanFlow>();
 
         var dependencies = access.WorkItems && scopedTeamIds.Count > 0
             ? await _dispatcher.Send(new GetTeamsDependencyHealthQuery(scopedTeamIds), cancellationToken)
@@ -366,7 +366,7 @@ public class MeController(IDispatcher dispatcher, IUserService userService, ICur
                     Sprint = access.Iterations && model?.Methodology == Methodology.Scrum
                         ? new MyTeamSprintSummaryResponse { ActiveSprint = activeSprints.GetValueOrDefault(team.Id) }
                         : null,
-                    Flow = flows.GetValueOrDefault(team.Id),
+                    Flow = flows.GetValueOrDefault(team.Id)?.Summary,
                     Dependencies = dependencies is null ? null : dependencies.Teams.GetValueOrDefault(team.Id) ?? new TeamDependencyHealthDto(),
                     OpenRiskCount = riskCounts is null ? null : riskCounts.GetValueOrDefault(team.Id),
                 };
@@ -405,8 +405,14 @@ public class MeController(IDispatcher dispatcher, IUserService userService, ICur
     private sealed record TeamSignals(
         IReadOnlyDictionary<Guid, TeamSchedulePeriodDto?> Models,
         IReadOnlyDictionary<Guid, TeamSprintSignalDto> Sprints,
-        IReadOnlyDictionary<Guid, MyTeamFlowSummaryResponse> Flows,
+        IReadOnlyDictionary<Guid, KanbanFlow> Flows,
         Instant Now);
+
+    /// <summary>
+    /// A Kanban team's flow as its row shows it, with the median cycle time its aging is weighed against: the median,
+    /// not the average shown, so one long-stuck item does not raise the bar the next is measured by.
+    /// </summary>
+    private sealed record KanbanFlow(MyTeamFlowSummaryResponse Summary, double? MedianCycleTimeDays);
 
     /// <summary>Whether the caller holds the View permission on <paramref name="resource"/>.</summary>
     private async Task<bool> CanView(string resource, CancellationToken cancellationToken) =>
@@ -493,8 +499,8 @@ public class MeController(IDispatcher dispatcher, IUserService userService, ICur
                     Sprint = methodology == Methodology.Scrum ? signals.Sprints.GetValueOrDefault(child.Id) : null,
                     Flow = flow is null ? null : new MyTeamOfTeamsFlowResponse
                     {
-                        InProgressCount = flow.InProgressCount,
-                        OldestInProgressSince = flow.OldestInProgress?.ActivatedOn,
+                        InProgressCount = flow.Summary.InProgressCount,
+                        OldestInProgressSince = flow.Summary.OldestInProgress?.ActivatedOn,
                         MedianCycleTimeDays = flow.MedianCycleTimeDays,
                     },
                     Status = TeamStatus(child.Id, signals),
@@ -539,7 +545,7 @@ public class MeController(IDispatcher dispatcher, IUserService userService, ICur
         {
             Methodology.Scrum => signals.Sprints.GetValueOrDefault(teamId)?.Status ?? AttentionStatus.OnTrack,
             Methodology.Kanban when signals.Flows.GetValueOrDefault(teamId) is { } flow => FlowAging.Assess(
-                flow.OldestInProgress is { } oldest ? (signals.Now - oldest.ActivatedOn).TotalDays : null,
+                flow.Summary.OldestInProgress is { } oldest ? (signals.Now - oldest.ActivatedOn).TotalDays : null,
                 flow.MedianCycleTimeDays),
             _ => AttentionStatus.OnTrack,
         };
@@ -548,7 +554,7 @@ public class MeController(IDispatcher dispatcher, IUserService userService, ICur
     /// The flow of each Kanban team: completions over the last <see cref="RecentFlowDays"/> days in the team's own
     /// zone, counted only from the day it became Kanban, so teams that share those dates are measured in one query.
     /// </summary>
-    private async Task<Dictionary<Guid, MyTeamFlowSummaryResponse>> LoadFlows(
+    private async Task<Dictionary<Guid, KanbanFlow>> LoadFlows(
         List<Guid> kanbanTeamIds,
         IReadOnlyDictionary<Guid, IReadOnlyList<TeamSchedulePeriodDto>> schedules,
         Dictionary<Guid, TeamSchedulePeriodDto?> models,
@@ -573,15 +579,16 @@ public class MeController(IDispatcher dispatcher, IUserService userService, ICur
         return windows.ToDictionary(w => w.TeamId, w =>
         {
             var measured = metrics.FirstOrDefault(m => m.Team.Id == w.TeamId);
-            return new MyTeamFlowSummaryResponse
+            var summary = new MyTeamFlowSummaryResponse
             {
                 CurrentPeriod = CurrentPeriod(schedules.GetValueOrDefault(w.TeamId) ?? [], now),
                 InProgressCount = measured?.InProgressWorkItems ?? 0,
                 CompletedSince = w.Start,
                 CompletedCount = measured?.CompletedWorkItems ?? 0,
-                MedianCycleTimeDays = measured?.MedianCycleTimeDays,
+                AverageCycleTimeDays = measured?.CycleTime.AverageCycleTimeDays,
                 OldestInProgress = oldest.GetValueOrDefault(w.TeamId),
             };
+            return new KanbanFlow(summary, measured?.MedianCycleTimeDays);
         });
     }
 

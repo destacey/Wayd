@@ -38,6 +38,10 @@ public sealed class KpiMetricDescriptor
     /// <param name="subjectTypes">The registered subject type keys it can measure.</param>
     /// <param name="supportedWindows">The windows it can be measured over, all of them <see cref="SchedulableWindows"/>.</param>
     /// <param name="defaultWindow">The window offered when the metric is chosen, one of <paramref name="supportedWindows"/>.</param>
+    /// <param name="defaultSampling">
+    /// For a metric measured over a sample of items: the sampling a KPI uses when it names none. Null for a metric that
+    /// takes no sampling.
+    /// </param>
     public KpiMetricDescriptor(
         string code,
         string name,
@@ -47,8 +51,12 @@ public sealed class KpiMetricDescriptor
         KpiMetricKind kind,
         IReadOnlyCollection<string> subjectTypes,
         IReadOnlyCollection<KpiWindowKind> supportedWindows,
-        KpiMeasurementWindow defaultWindow)
+        KpiMeasurementWindow defaultWindow,
+        KpiSampling? defaultSampling = null)
     {
+        if (defaultSampling?.Validate() is { } samplingError)
+            throw new ArgumentException(samplingError, nameof(defaultSampling));
+
         Code = Guard.Against.NullOrWhiteSpace(code, nameof(code)).Trim();
         Name = Guard.Against.NullOrWhiteSpace(name, nameof(name)).Trim();
         Description = Guard.Against.NullOrWhiteSpace(description, nameof(description)).Trim();
@@ -68,6 +76,7 @@ public sealed class KpiMetricDescriptor
         SubjectTypes = new HashSet<string>(subjectTypes.Select(s => s.Trim()), StringComparer.OrdinalIgnoreCase);
         SupportedWindows = new HashSet<KpiWindowKind>(supportedWindows);
         DefaultWindow = defaultWindow;
+        DefaultSampling = defaultSampling;
 
         if (!Supports(defaultWindow))
             throw new ArgumentException("The default window must be one the metric supports.", nameof(defaultWindow));
@@ -99,6 +108,15 @@ public sealed class KpiMetricDescriptor
 
     /// <summary>The window offered when the metric is chosen.</summary>
     public KpiMeasurementWindow DefaultWindow { get; }
+
+    /// <summary>
+    /// The sampling a KPI uses when it names none, for a metric measured over a sample of items; null for a metric
+    /// that takes no sampling.
+    /// </summary>
+    public KpiSampling? DefaultSampling { get; }
+
+    /// <summary>Whether a KPI can choose how the metric samples its items.</summary>
+    public bool TakesSampling => DefaultSampling is not null;
 
     /// <summary>Whether it can measure records of the given subject type.</summary>
     public bool AppliesTo(string subjectType) => SubjectTypes.Contains(subjectType);

@@ -176,6 +176,46 @@ public sealed class KpiPersistenceIntegrationTests(SqlServerDbContextFixture fix
     }
 
     [Fact]
+    public async Task Save_ShouldKeepTheMetricSourcesSampling()
+    {
+        // Arrange
+        var cancellationToken = TestContext.Current.CancellationToken;
+        KpiMetrics.Register(SampledMetric);
+        var source = new KpiMetricSource(
+            SampledMetric.Code,
+            KpiSnapshotSchedule.Weekly(IsoDayOfWeek.Friday),
+            new KpiSampling(KpiSampleStatistic.Average, 85, KpiOutlierMethod.Forecasting));
+        Guid kpiId;
+        await using (var context = fixture.CreateContext())
+        {
+            var definition = Definition(DefaultGoal, null, KpiMeasurementWindow.Rolling(90, KpiRollingUnit.Days)) with { Metric = source };
+            var kpi = Kpi.Create(GadgetType, Guid.CreateVersion7(), definition, 0, Actor, Timestamp).Value;
+            context.Kpis.Add(kpi);
+            kpiId = kpi.Id;
+
+            // Act
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        // Assert
+        await using var reader = fixture.CreateContext();
+        (await reader.Kpis.SingleAsync(k => k.Id == kpiId, cancellationToken)).Metric.Should().Be(source);
+    }
+
+    /// <summary>A metric on the test gadget measured over a sample of items.</summary>
+    private static readonly KpiMetricDescriptor SampledMetric = new(
+        "test.kpi-persistence.cycle-time",
+        "Gadget cycle time",
+        "Days a gadget takes.",
+        "days",
+        KpiTargetDirection.Decrease,
+        KpiMetricKind.Duration,
+        [GadgetType],
+        [KpiWindowKind.Cumulative, KpiWindowKind.Rolling],
+        KpiMeasurementWindow.Rolling(90, KpiRollingUnit.Days),
+        KpiSampling.MedianOfAll);
+
+    [Fact]
     public async Task Save_ShouldKeepSeveralPointInTimeReadingsOnOneDay_ByTheirMoments()
     {
         // Arrange

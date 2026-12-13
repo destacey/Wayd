@@ -46,7 +46,7 @@ The calculation rules, filters, chart, and grid behavior are the same for both s
 
 ## Configuring the Report
 
-The report has three controls.
+The report has four controls. Percentile, Method and Statistic are the same choices a [cycle time KPI](../organizations/scorecards.mdx#values-wayd-computes) takes, so a KPI set up with them reports the value the chart's **Overall** bar shows over the same days.
 
 ### Done
 
@@ -80,21 +80,30 @@ Example: with 10 items sorted by cycle time as `1, 2, 3, 4, 5, 6, 7, 8, 9, 15` d
 - **Balanced** keeps items 2-9
 - **Forecasting** keeps items 1-8
 
+### Statistic
+
+What the chart shows of each group's cycle times. The default is **Average**.
+
+| Statistic | What It Shows | Best For |
+|-----------|---------------|----------|
+| **Average** | The mean cycle time. A few slow items pull it up. | Totals and capacity: the average is what adds up across items |
+| **Median** | The middle item's cycle time, or the mean of the middle two. A few slow items barely move it. | A typical item, unaffected by the long tail most cycle times have |
+
 ## Chart
 
-The **Cycle Time Analysis Chart** groups completed work items by story points and shows average cycle time for each group.
+The **Cycle Time Analysis Chart** groups completed work items by story points and shows the chosen statistic of their cycle times for each group.
 
 - **X-axis** — Story point categories, plus "No Story Points" and "Overall"
-- **Y-axis** — Average cycle time in days
-- **Overall** — Average cycle time across all included work items
+- **Y-axis** — Average or median cycle time in days
+- **Overall** — The statistic across all included work items
 
-Hover a bar to see its average cycle time and how many work items it holds. The chart always groups by story points, whatever the team's sizing method.
+Hover a bar to see its cycle time and how many work items it holds. The chart always groups by story points, whatever the team's sizing method.
 
 Use the chart to answer questions like:
 
 - Do similarly sized items have similar cycle times?
 - Are large estimates taking meaningfully longer than smaller estimates?
-- What is the average cycle time across the selected work?
+- What is the average or median cycle time across the selected work?
 
 ## Work Items Grid
 

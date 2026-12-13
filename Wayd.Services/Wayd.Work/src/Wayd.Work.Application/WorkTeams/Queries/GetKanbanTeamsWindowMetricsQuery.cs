@@ -5,7 +5,9 @@ using Wayd.Common.Domain.Enums.Work;
 using Wayd.Common.Domain.StatusWorkflows.Enums;
 using Wayd.Work.Application.Persistence;
 using Wayd.Work.Application.WorkItems.Dtos;
+using Wayd.Work.Application.WorkItems.Queries;
 using Wayd.Work.Application.WorkTeams.Dtos;
+using Wayd.Work.Domain.Models.Flow;
 
 namespace Wayd.Work.Application.WorkTeams.Queries;
 
@@ -83,8 +85,7 @@ public sealed class GetKanbanTeamsWindowMetricsQueryHandler(
     {
         var completedEstimates = completed.Select(c => WorkItemEstimate.Of(window.SizingMethod, c.StoryPoints, c.Effort, c.Size)).ToList();
         var activeEstimates = active.Select(a => WorkItemEstimate.Of(window.SizingMethod, a.StoryPoints, a.Effort, a.Size)).ToList();
-        var cycled = completed.Where(c => c.Activated.HasValue && c.Done > c.Activated.Value).ToList();
-        var cycleDays = cycled.Select(c => (c.Done - c.Activated!.Value).ToTimeSpan().TotalDays).ToList();
+        var cycleDays = completed.Select(c => CycleTimes.Days(c.Activated, c.Done)).OfType<double>().ToList();
 
         return new KanbanTeamWindowMetricsDto
         {
@@ -99,25 +100,10 @@ public sealed class GetKanbanTeamsWindowMetricsQueryHandler(
             InProgressEstimate = activeEstimates.Sum(e => e ?? 0),
             InProgressAsOf = asOf,
             UnestimatedWorkItems = completedEstimates.Concat(activeEstimates).Count(e => e is null),
-            CycleTime = new CycleTimeSummary
-            {
-                WorkItemsCount = cycled.Count,
-                TotalCycleTimeDays = cycleDays.Sum(),
-            },
-            MedianCycleTimeDays = Median(cycleDays),
+            CycleTime = CycleTimeSummary.Of(cycleDays),
+            MedianCycleTimeDays = CycleTimes.Median(cycleDays),
             IsHistoryIncomplete = isHistoryIncomplete,
         };
-    }
-
-    /// <summary>The middle value, or the mean of the middle two; null for no values.</summary>
-    private static double? Median(List<double> values)
-    {
-        if (values.Count == 0)
-            return null;
-
-        var sorted = values.Order().ToList();
-        var middle = sorted.Count / 2;
-        return sorted.Count % 2 == 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
     }
 
     /// <summary>The teams' Requirement-tier items that reached a Done-category status inside any of the windows.</summary>
@@ -127,12 +113,7 @@ public sealed class GetKanbanTeamsWindowMetricsQueryHandler(
         var from = windows.Min(w => w.From);
         var until = windows.Max(w => w.Until);
 
-        // Removed items also carry a DoneTimestamp, so the status category is what excludes them.
-        return await _workDbContext.WorkItems
-            .Where(w => w.TeamId.HasValue && teamIds.Contains(w.TeamId.Value))
-            .Where(w => w.Type.Level!.Tier == WorkTypeTier.Requirement)
-            .Where(w => w.StatusCategory == StatusCategory.Done)
-            .Where(w => w.DoneTimestamp >= from && w.DoneTimestamp < until)
+        return await CycleTimeWorkItems.Completed(_workDbContext.WorkItems.Where(w => w.TeamId.HasValue && teamIds.Contains(w.TeamId.Value)), from, until)
             .Select(w => new Completion(w.TeamId!.Value, w.DoneTimestamp!.Value, w.ActivatedTimestamp, w.StoryPoints, w.Effort, w.Size))
             .ToListAsync(cancellationToken);
     }

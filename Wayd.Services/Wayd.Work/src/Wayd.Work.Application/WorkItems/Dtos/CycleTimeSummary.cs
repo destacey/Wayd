@@ -33,6 +33,10 @@ public sealed record CycleTimeSummary
     /// <summary>A summary of no work items.</summary>
     public static CycleTimeSummary Empty { get; } = new();
 
+    /// <summary>A summary of the cycle times <paramref name="days"/>, one per contributing item.</summary>
+    public static CycleTimeSummary Of(IReadOnlyCollection<double> days) =>
+        new() { WorkItemsCount = days.Count, TotalCycleTimeDays = days.Sum() };
+
     public static CycleTimeSummary Combine(IEnumerable<CycleTimeSummary> summaries)
     {
         var count = 0;

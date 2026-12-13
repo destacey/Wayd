@@ -46,7 +46,7 @@ public class KpisController(IDispatcher dispatcher) : ControllerBase
     [HttpGet("~/api/kpis/{subjectType}/metrics")]
     [McpTool("Kpis_GetMetrics", "List the metrics a KPI can be computed from")]
     [EndpointSummary("Get the metrics a kind of record's KPIs can take their values from.")]
-    [EndpointDescription("`subjectType` names the kind of record, as for every KPI endpoint; one that cannot carry KPIs returns 400. Each metric gives its `code`, which a KPI's source names, its `unit` and better `direction` to offer as the KPI's suffix and direction, its `kind`, the `supportedWindows` it can be measured over and the `defaultWindow` to offer.")]
+    [EndpointDescription("`subjectType` names the kind of record, as for every KPI endpoint; one that cannot carry KPIs returns 400. Each metric gives its `code`, which a KPI's source names, its `unit` and better `direction` to offer as the KPI's suffix and direction, its `kind`, the `supportedWindows` it can be measured over and the `defaultWindow` to offer. A metric measured over a sample of items, such as cycle time, also gives its `defaultSampling` (`statistic`, `percentile`, `outlierMethod`), which a new KPI takes when its source names none; a metric with no `defaultSampling` refuses a sampling.")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<List<KpiMetricDto>>> GetMetrics(string subjectType, CancellationToken cancellationToken)
@@ -68,6 +68,23 @@ public class KpisController(IDispatcher dispatcher) : ControllerBase
     public async Task<ActionResult<KpiScorecardDto>> GetScorecard(string subjectType, Guid subjectId, CancellationToken cancellationToken)
     {
         var result = await _dispatcher.Send(new GetKpiScorecardQuery(subjectType, subjectId), cancellationToken);
+
+        if (result.IsFailure)
+            return BadRequest(result.ToBadRequestObject(HttpContext));
+
+        return result.Value is not null ? Ok(result.Value) : NotFound();
+    }
+
+    [HttpGet("history")]
+    [EndpointSummary("Get the history of each KPI on a record's scorecard.")]
+    [EndpointDescription($"{SubjectDocs} Returns, for each active KPI — or each closed one when `closed` is true — its id and its measurements, oldest first, for drawing its history on the scorecard: every one, up to the newest 500. The scorecard itself carries only the 12 most recent values.")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<List<KpiHistoryDto>>> GetScorecardHistory(string subjectType, Guid subjectId, [FromQuery] bool closed, CancellationToken cancellationToken)
+    {
+        var result = await _dispatcher.Send(new GetKpiScorecardHistoryQuery(subjectType, subjectId, closed), cancellationToken);
 
         if (result.IsFailure)
             return BadRequest(result.ToBadRequestObject(HttpContext));

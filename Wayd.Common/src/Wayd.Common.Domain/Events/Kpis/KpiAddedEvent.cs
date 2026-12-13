@@ -26,7 +26,7 @@ public sealed record KpiAddedEvent : DomainEvent<KpiAddedEvent>, IDomainEventDes
         Instant timestamp,
         KpiMeasurementWindow? window = null,
         KpiMetricSource? metric = null)
-        : base(actor, "1.2")
+        : base(actor, "1.3")
     {
         Id = id;
         Key = key;

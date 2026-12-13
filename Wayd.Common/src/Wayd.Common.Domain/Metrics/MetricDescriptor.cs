@@ -33,14 +33,20 @@ public sealed class MetricDescriptor
     /// <param name="unit">What its values are counted in.</param>
     /// <param name="subjectTypes">The registered subject type keys it applies to.</param>
     /// <param name="teamRules">
-    /// For a metric that applies to teams: the methodologies it applies to, at most one rule each, and its place in
-    /// each one's default set. Empty for a metric that applies to no team.
+    /// For a metric that applies to teams (<see cref="TeamMetricRule.SubjectType"/>): the methodologies it applies to,
+    /// at least one and at most one rule each, and its place in each one's default set. Empty for any other metric.
     /// </param>
     /// <param name="defaultSampling">
     /// For a metric measured over a sample of items: the sampling used until one is chosen. Null for a metric that
     /// takes no sampling.
     /// </param>
     /// <param name="window">The window it takes as a setting on a page; null for a reading of the present, which has none.</param>
+    /// <exception cref="ArgumentException">
+    /// A required value is missing, the code is longer than <see cref="CodeMaxLength"/>, the default sampling is not
+    /// valid, the metric applies to teams with no team rule or has team rules without applying to teams, or the team
+    /// rules name an undefined methodology, repeat one, or give a position below 1.
+    /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> is not a defined kind.</exception>
     public MetricDescriptor(
         string code,
         string name,
@@ -66,6 +72,11 @@ public sealed class MetricDescriptor
             throw new ArgumentException($"'{Code}' is longer than {CodeMaxLength} characters.", nameof(code));
 
         teamRules ??= [];
+        var appliesToTeams = subjectTypes.Any(s => string.Equals(s?.Trim(), TeamMetricRule.SubjectType, StringComparison.OrdinalIgnoreCase));
+        if (appliesToTeams && teamRules.Count == 0)
+            throw new ArgumentException("A metric that applies to teams needs a team rule for each methodology it applies to.", nameof(teamRules));
+        if (!appliesToTeams && teamRules.Count > 0)
+            throw new ArgumentException("Only a metric that applies to teams takes team rules.", nameof(teamRules));
         if (teamRules.Any(r => r is null || !Enum.IsDefined(r.Methodology)))
             throw new ArgumentException("Every team rule must name a defined methodology.", nameof(teamRules));
         if (teamRules.GroupBy(r => r.Methodology).Any(g => g.Count() > 1))

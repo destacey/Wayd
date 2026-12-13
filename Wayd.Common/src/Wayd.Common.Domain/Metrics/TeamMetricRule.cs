@@ -16,6 +16,12 @@ namespace Wayd.Common.Domain.Metrics;
 /// </param>
 public sealed record TeamMetricRule(Methodology Methodology, bool RequiresCadence = false, int? DefaultPosition = null)
 {
+    /// <summary>
+    /// The subject type key Organization registers teams under, the only subject type team rules apply to. Declared
+    /// here because a metric's module may not reference Organization; a test checks the two agree.
+    /// </summary>
+    public const string SubjectType = "organization.team";
+
     /// <summary>Whether the rule lets the metric apply to a team of its methodology with or without a cadence.</summary>
     public bool Allows(bool hasCadence) => !RequiresCadence || hasCadence;
 }

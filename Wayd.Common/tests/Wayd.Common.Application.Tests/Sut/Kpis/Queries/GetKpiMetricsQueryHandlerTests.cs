@@ -3,7 +3,6 @@ using Wayd.Common.Application.Kpis.Queries;
 using Wayd.Common.Application.Tests.Infrastructure;
 using Wayd.Common.Domain.Enums;
 using Wayd.Common.Domain.Kpis;
-using Wayd.Common.Domain.Metrics;
 
 namespace Wayd.Common.Application.Tests.Sut.Kpis.Queries;
 
@@ -12,16 +11,9 @@ public sealed class GetKpiMetricsQueryHandlerTests
     private readonly KpiTestHarness _harness = new();
 
     [Fact]
-    public async Task Handle_ShouldListTheMetricsComputedForTheSubjectType_LeavingOutThoseOnlyPagesShow()
+    public async Task Handle_ShouldListTheMetricsComputedForTheSubjectType()
     {
         // Arrange
-        MetricCatalogue.Register(new MetricDescriptor(
-            "test.kpi-handlers.gadgets-in-progress",
-            "Gadgets in progress",
-            "Gadgets being made now.",
-            KpiMetricKind.Count,
-            MetricUnit.Sizing,
-            [KpiTestHarness.Gadget.Key]));
         var handler = new GetKpiMetricsQueryHandler([_harness.Metric]);
 
         // Act

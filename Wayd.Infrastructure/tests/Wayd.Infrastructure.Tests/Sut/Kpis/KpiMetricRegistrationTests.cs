@@ -5,6 +5,7 @@ using Wayd.Common.Application.Kpis.Metrics;
 using Wayd.Common.Domain.Kpis;
 using Wayd.Common.Domain.Metrics;
 using Wayd.Infrastructure.Kpis;
+using Wayd.Infrastructure.Metrics;
 using Wayd.Work.Application.Persistence;
 using Wayd.Work.Domain;
 
@@ -29,6 +30,7 @@ public sealed class KpiMetricRegistrationTests
         services.AddScoped(_ => new Mock<IDispatcher>().Object);
         services.AddScoped(_ => new Mock<ISystemCalendar>().Object);
 
+        services.AddMetricCatalogue();
         services.AddKpis();
 
         return services.BuildServiceProvider();
@@ -54,7 +56,7 @@ public sealed class KpiMetricRegistrationTests
     public void EveryCatalogueMetric_IsRegistered()
     {
         // Arrange
-        using var provider = BuildProvider();
+        new ServiceCollection().AddMetricCatalogue();
 
         // Act
         var registered = MetricCatalogue.All;
@@ -66,7 +68,7 @@ public sealed class KpiMetricRegistrationTests
     [Fact]
     public void EveryMetric_AppliesOnlyToRegisteredSubjectTypes()
     {
-        // Arrange
+        // Arrange: registering the services registers the subject types.
         using var provider = BuildProvider();
 
         // Act

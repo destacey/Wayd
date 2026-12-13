@@ -15,7 +15,7 @@ public sealed class MetricDescriptorTests
         "Widgets finished per period.",
         KpiMetricKind.Count,
         MetricUnit.Sizing,
-        ["test.metrics.descriptor-subject"],
+        [teamRules is { Count: > 0 } ? TeamMetricRule.SubjectType : "test.metrics.descriptor-subject"],
         teamRules,
         defaultSampling);
 
@@ -27,6 +27,73 @@ public sealed class MetricDescriptorTests
 
         // Assert
         metric.Code.Should().Be("test.metrics.descriptor");
+    }
+
+    [Fact]
+    public void Constructor_ShouldRefuse_AKindThatIsNotDefined()
+    {
+        // Act
+        var create = () => new MetricDescriptor("test.metrics.kind", "Widgets", "Widgets made.", (KpiMetricKind)99, MetricUnit.None, ["test.metrics.descriptor-subject"]);
+
+        // Assert
+        create.Should().Throw<ArgumentException>().WithParameterName("kind");
+    }
+
+    [Fact]
+    public void Constructor_ShouldRefuse_AMetricForTeamsWithNoTeamRule()
+    {
+        // Act
+        var create = () => new MetricDescriptor("test.metrics.no-rules", "Widgets", "Widgets made.", KpiMetricKind.Count, MetricUnit.None, [" ORGANIZATION.team "]);
+
+        // Assert
+        create.Should().Throw<ArgumentException>().WithParameterName("teamRules");
+    }
+
+    [Fact]
+    public void Constructor_ShouldRefuse_TeamRulesOnAMetricNotForTeams()
+    {
+        // Act
+        var create = () => new MetricDescriptor(
+            "test.metrics.misplaced-rules", "Widgets", "Widgets made.", KpiMetricKind.Count, MetricUnit.None, ["test.metrics.project"],
+            [new TeamMetricRule(Methodology.Scrum, DefaultPosition: 5)]);
+
+        // Assert
+        create.Should().Throw<ArgumentException>().WithParameterName("teamRules");
+    }
+
+    [Fact]
+    public void Constructor_ShouldRefuse_ANullTeamRule()
+    {
+        // Act
+        var create = () => Metric([new TeamMetricRule(Methodology.Scrum), null!]);
+
+        // Assert
+        create.Should().Throw<ArgumentException>().WithParameterName("teamRules");
+    }
+
+    [Fact]
+    public void TeamRules_ShouldBeOrderedByMethodology()
+    {
+        // Act
+        var metric = Metric([new TeamMetricRule(Methodology.Kanban), new TeamMetricRule(Methodology.Scrum)]);
+
+        // Assert
+        metric.TeamRules.Select(r => r.Methodology).Should().Equal(Methodology.Scrum, Methodology.Kanban);
+    }
+
+    [Fact]
+    public void AppliesTo_ShouldMatchItsSubjectTypesWhateverTheCasingOrPadding()
+    {
+        // Arrange
+        var metric = new MetricDescriptor("test.metrics.applies", "Widgets", "Widgets made.", KpiMetricKind.Count, MetricUnit.None, [" test.metrics.descriptor-subject "]);
+
+        // Act
+        var matches = metric.AppliesTo("TEST.metrics.descriptor-subject");
+        var other = metric.AppliesTo("test.metrics.other");
+
+        // Assert
+        matches.Should().BeTrue();
+        other.Should().BeFalse();
     }
 
     [Fact]

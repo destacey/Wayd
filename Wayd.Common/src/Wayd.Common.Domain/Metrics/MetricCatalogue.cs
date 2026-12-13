@@ -23,10 +23,13 @@ public static class MetricCatalogue
     private static readonly Lock Gate = new();
     private static readonly Dictionary<string, MetricDescriptor> Descriptors = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Registers a module's metrics. Safe to call more than once with the same descriptors.</summary>
+    /// <summary>
+    /// Registers a module's metrics, all of them or, when one is refused, none. Safe to call more than once with the
+    /// same descriptors.
+    /// </summary>
     /// <exception cref="InvalidOperationException">
-    /// A different descriptor is already registered under one of the codes, or another metric already holds one of
-    /// the default positions.
+    /// A different descriptor is already registered, or given, under one of the codes, or another metric already
+    /// holds one of the default positions.
     /// </exception>
     public static void Register(params MetricDescriptor[] descriptors)
     {
@@ -34,31 +37,40 @@ public static class MetricCatalogue
 
         lock (Gate)
         {
+            var staged = new Dictionary<string, MetricDescriptor>(Descriptors, StringComparer.OrdinalIgnoreCase);
             foreach (var descriptor in descriptors)
             {
                 Guard.Against.Null(descriptor, nameof(descriptors));
-
-                if (Descriptors.TryGetValue(descriptor.Code, out var existing))
-                {
-                    if (ReferenceEquals(existing, descriptor))
-                        continue;
-
-                    throw new InvalidOperationException(
-                        $"A different metric is already registered as '{descriptor.Code}'. Codes are persisted and must be unique across modules.");
-                }
-
-                foreach (var rule in descriptor.TeamRules.Where(r => r.DefaultPosition is not null))
-                {
-                    var holder = Descriptors.Values.FirstOrDefault(d =>
-                        d.TeamRules.Any(r => r.Methodology == rule.Methodology && r.DefaultPosition == rule.DefaultPosition));
-                    if (holder is not null)
-                        throw new InvalidOperationException(
-                            $"'{holder.Code}' already holds position {rule.DefaultPosition} of the {rule.Methodology} default set, so '{descriptor.Code}' cannot.");
-                }
-
-                Descriptors[descriptor.Code] = descriptor;
+                Stage(staged, descriptor);
             }
+
+            foreach (var (code, descriptor) in staged)
+                Descriptors[code] = descriptor;
         }
+    }
+
+    /// <summary>Adds <paramref name="descriptor"/> to <paramref name="staged"/>, or throws when it conflicts with one there.</summary>
+    private static void Stage(Dictionary<string, MetricDescriptor> staged, MetricDescriptor descriptor)
+    {
+        if (staged.TryGetValue(descriptor.Code, out var existing))
+        {
+            if (ReferenceEquals(existing, descriptor))
+                return;
+
+            throw new InvalidOperationException(
+                $"A different metric is already registered as '{descriptor.Code}'. Codes are persisted and must be unique across modules.");
+        }
+
+        foreach (var rule in descriptor.TeamRules.Where(r => r.DefaultPosition is not null))
+        {
+            var holder = staged.Values.FirstOrDefault(d =>
+                d.TeamRules.Any(r => r.Methodology == rule.Methodology && r.DefaultPosition == rule.DefaultPosition));
+            if (holder is not null)
+                throw new InvalidOperationException(
+                    $"'{holder.Code}' already holds position {rule.DefaultPosition} of the {rule.Methodology} default set, so '{descriptor.Code}' cannot.");
+        }
+
+        staged[descriptor.Code] = descriptor;
     }
 
     /// <summary>Resolves a registered metric, or fails when the code is unknown.</summary>
@@ -96,6 +108,8 @@ public static class MetricCatalogue
     /// The metrics a team of <paramref name="methodology"/> shows until something else chooses them, by their
     /// position in that methodology's default set, as the modules declared it.
     /// </summary>
+    /// <param name="methodology">The team's methodology.</param>
+    /// <param name="hasCadence">Whether the team has a reporting cadence, without which some metrics do not apply.</param>
     public static IReadOnlyList<MetricDescriptor> DefaultTeamSet(Methodology methodology, bool hasCadence)
     {
         lock (Gate)

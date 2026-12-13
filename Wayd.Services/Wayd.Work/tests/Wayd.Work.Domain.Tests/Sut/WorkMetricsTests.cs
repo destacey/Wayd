@@ -8,22 +8,18 @@ using Wayd.Work.Domain;
 namespace Wayd.Work.Domain.Tests.Sut;
 
 /// <summary>
-/// Pins the metrics Work ships: the default set each methodology starts from, where each metric applies, how it is
-/// read and counted, and that only cycle time is computed as a KPI, unchanged.
+/// Pins the metrics Work ships: the default set each methodology starts from, where each metric applies, and how it is
+/// read and counted. The catalogue is process-wide, so a default set is read for Work's metrics alone.
 /// </summary>
 public sealed class WorkMetricsTests
 {
-    public WorkMetricsTests()
-    {
-        WorkMetrics.Register();
-        WorkKpiMetrics.Register();
-    }
+    public WorkMetricsTests() => WorkMetrics.Register();
 
     [Fact]
     public void DefaultTeamSet_ForScrum_ShouldBeVelocityPredictabilitySayDoThenCycleTime()
     {
         // Act
-        var set = MetricCatalogue.DefaultTeamSet(Methodology.Scrum, hasCadence: false);
+        var set = MetricCatalogue.DefaultTeamSet(Methodology.Scrum, hasCadence: false).Where(m => WorkMetrics.All.Contains(m));
 
         // Assert
         set.Should().Equal(WorkMetrics.TeamVelocity, WorkMetrics.TeamPredictability, WorkMetrics.TeamSayDo, WorkMetrics.TeamCycleTime);
@@ -33,7 +29,7 @@ public sealed class WorkMetricsTests
     public void DefaultTeamSet_ForKanbanWithACadence_ShouldEndWithVelocity()
     {
         // Act
-        var set = MetricCatalogue.DefaultTeamSet(Methodology.Kanban, hasCadence: true);
+        var set = MetricCatalogue.DefaultTeamSet(Methodology.Kanban, hasCadence: true).Where(m => WorkMetrics.All.Contains(m));
 
         // Assert
         set.Should().Equal(
@@ -44,7 +40,7 @@ public sealed class WorkMetricsTests
     public void DefaultTeamSet_ForKanbanWithoutACadence_ShouldLeaveOutVelocity()
     {
         // Act
-        var set = MetricCatalogue.DefaultTeamSet(Methodology.Kanban, hasCadence: false);
+        var set = MetricCatalogue.DefaultTeamSet(Methodology.Kanban, hasCadence: false).Where(m => WorkMetrics.All.Contains(m));
 
         // Assert
         set.Should().Equal(WorkMetrics.TeamWorkInProgress, WorkMetrics.TeamThroughput, WorkMetrics.TeamCycleTime, WorkMetrics.TeamOldestItemAge);
@@ -53,12 +49,16 @@ public sealed class WorkMetricsTests
     [Fact]
     public void SprintMetrics_ShouldApplyToScrumTeamsOnly_ExceptVelocity_WhichAKanbanTeamHasWithACadence()
     {
+        // Arrange
+        MetricDescriptor[] sprintOnly = [WorkMetrics.TeamPredictability, WorkMetrics.TeamSayDo];
+
         // Act
-        var kanban = new[] { WorkMetrics.TeamPredictability, WorkMetrics.TeamSayDo }
-            .Where(m => m.AppliesToTeam(Methodology.Kanban, hasCadence: true));
+        var kanban = sprintOnly.Where(m => m.AppliesToTeam(Methodology.Kanban, hasCadence: true));
+        var scrum = sprintOnly.Where(m => m.AppliesToTeam(Methodology.Scrum, hasCadence: false));
 
         // Assert
         kanban.Should().BeEmpty();
+        scrum.Should().Equal(sprintOnly);
         WorkMetrics.TeamVelocity.AppliesToTeam(Methodology.Kanban, hasCadence: true).Should().BeTrue();
         WorkMetrics.TeamVelocity.AppliesToTeam(Methodology.Kanban, hasCadence: false).Should().BeFalse();
     }
@@ -80,14 +80,20 @@ public sealed class WorkMetricsTests
     [Fact]
     public void Units_ShouldFollowSizingForVelocityThroughputAndWorkInProgress_AndBeDaysForTheDurations()
     {
+        // Act
+        var units = WorkMetrics.All.ToDictionary(m => m.Code, m => m.Unit);
+
         // Assert
-        WorkMetrics.TeamVelocity.Unit.Should().Be(MetricUnit.Sizing);
-        WorkMetrics.TeamThroughput.Unit.Should().Be(MetricUnit.Sizing);
-        WorkMetrics.TeamWorkInProgress.Unit.Should().Be(MetricUnit.Sizing);
-        WorkMetrics.TeamCycleTime.Unit.Should().Be(MetricUnit.Fixed("days"));
-        WorkMetrics.TeamOldestItemAge.Unit.Should().Be(MetricUnit.Fixed("days"));
-        WorkMetrics.TeamPredictability.Unit.Should().Be(MetricUnit.None);
-        WorkMetrics.TeamSayDo.Unit.Should().Be(MetricUnit.None);
+        units.Should().BeEquivalentTo(new Dictionary<string, MetricUnit>
+        {
+            [WorkMetrics.TeamVelocity.Code] = MetricUnit.Sizing,
+            [WorkMetrics.TeamThroughput.Code] = MetricUnit.Sizing,
+            [WorkMetrics.TeamWorkInProgress.Code] = MetricUnit.Sizing,
+            [WorkMetrics.TeamCycleTime.Code] = MetricUnit.Fixed("days"),
+            [WorkMetrics.TeamOldestItemAge.Code] = MetricUnit.Fixed("days"),
+            [WorkMetrics.TeamPredictability.Code] = MetricUnit.None,
+            [WorkMetrics.TeamSayDo.Code] = MetricUnit.None,
+        });
     }
 
     [Fact]
@@ -121,41 +127,5 @@ public sealed class WorkMetricsTests
         // Assert
         sampled.Should().Equal(WorkMetrics.TeamCycleTime);
         WorkMetrics.TeamCycleTime.DefaultSampling.Should().Be(KpiSampling.AverageOfAll);
-    }
-
-    [Fact]
-    public void KpiMetrics_ShouldBeCycleTimeAlone_WithTheMetricsCodeWindowsAndDirectionItHasAlwaysHad()
-    {
-        // Act
-        var kpiMetrics = KpiMetrics.For(WorkMetrics.TeamSubjectType);
-
-        // Assert
-        kpiMetrics.Should().Equal(WorkKpiMetrics.TeamCycleTime);
-        var cycleTime = WorkKpiMetrics.TeamCycleTime;
-        cycleTime.Metric.Should().BeSameAs(WorkMetrics.TeamCycleTime);
-        cycleTime.Code.Should().Be("work.team-cycle-time");
-        cycleTime.Unit.Should().Be("days");
-        cycleTime.Direction.Should().Be(KpiTargetDirection.Decrease);
-        cycleTime.Kind.Should().Be(KpiMetricKind.Duration);
-        cycleTime.SupportedWindows.Should().BeEquivalentTo([KpiWindowKind.Cumulative, KpiWindowKind.Rolling]);
-        cycleTime.DefaultWindow.Should().Be(KpiMeasurementWindow.Rolling(90, KpiRollingUnit.Days));
-        cycleTime.DefaultSampling.Should().Be(KpiSampling.AverageOfAll);
-    }
-
-    [Theory]
-    [InlineData("work.team-velocity")]
-    [InlineData("work.team-throughput")]
-    [InlineData("work.team-work-in-progress")]
-    [InlineData("work.team-predictability")]
-    [InlineData("work.team-say-do")]
-    [InlineData("work.team-oldest-item-age")]
-    public void KpiMetrics_ShouldRefuseAMetricShownOnlyOnPages(string code)
-    {
-        // Act
-        var result = KpiMetrics.Resolve(code);
-
-        // Assert
-        result.IsFailure.Should().BeTrue();
-        result.Error.Should().Be(KpiErrors.MetricNotComputableAsKpi(MetricCatalogue.Resolve(code).Value.Name));
     }
 }

@@ -10,20 +10,13 @@ namespace Wayd.Work.Domain;
 /// </summary>
 /// <remarks>
 /// Declared here rather than in Common so the catalogue carries no Work vocabulary. A code is persisted wherever the
-/// metric is chosen: <strong>never change one once shipped</strong>.
-/// <para>
-/// The team rules are the default sets Wayd ships for each methodology. Scrum: velocity, predictability, say/do,
-/// cycle time. Kanban: work in progress, throughput, cycle time, oldest item age, then velocity when the team has a
-/// reporting cadence.
-/// </para>
+/// metric is chosen: <strong>never change one once shipped</strong>. The team rules are the default sets Wayd ships
+/// for each methodology.
 /// </remarks>
 public static class WorkMetrics
 {
-    /// <summary>
-    /// The subject type key of a team, as Organization registers it. Repeated here because Work does not reference
-    /// Organization; a test checks the two agree.
-    /// </summary>
-    public const string TeamSubjectType = "organization.team";
+    /// <summary>The subject type key of a team, as Organization registers it.</summary>
+    public const string TeamSubjectType = TeamMetricRule.SubjectType;
 
     /// <summary>
     /// A team's velocity: the work completed in each of its recent periods, averaged. A Scrum team's periods are its
@@ -87,7 +80,7 @@ public static class WorkMetrics
     public static readonly MetricDescriptor TeamThroughput = new(
         "work.team-throughput",
         "Throughput",
-        "The team's stories and other requirement-level items finished in the window, by their done dates: in story points or another estimate as the team's sizing method says, or in items when it sizes by count.",
+        "The team's stories and other requirement-level items finished in the window, by their done dates: in story points or another estimate as the team's sizing method says, or in items when it sizes by count. The throughput forecast always counts items.",
         KpiMetricKind.Count,
         MetricUnit.Sizing,
         [TeamSubjectType],

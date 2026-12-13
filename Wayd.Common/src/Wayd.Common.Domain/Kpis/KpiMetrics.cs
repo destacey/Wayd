@@ -22,9 +22,13 @@ public static class KpiMetrics
     private static readonly Lock Gate = new();
     private static readonly Dictionary<string, KpiMetricDescriptor> Descriptors = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Registers a module's metrics. Safe to call more than once with the same descriptors.</summary>
+    /// <summary>
+    /// Registers a module's KPI metrics and their metrics, all of them or, when one is refused, none. Safe to call more
+    /// than once with the same descriptors.
+    /// </summary>
     /// <exception cref="InvalidOperationException">
-    /// A different descriptor is already registered under one of the codes, here or in <see cref="MetricCatalogue"/>.
+    /// A different descriptor is already registered, or given, under one of the codes, here or in
+    /// <see cref="MetricCatalogue"/>, or the catalogue refuses one of the metrics.
     /// </exception>
     public static void Register(params KpiMetricDescriptor[] descriptors)
     {
@@ -32,11 +36,12 @@ public static class KpiMetrics
 
         lock (Gate)
         {
+            var staged = new Dictionary<string, KpiMetricDescriptor>(Descriptors, StringComparer.OrdinalIgnoreCase);
             foreach (var descriptor in descriptors)
             {
                 Guard.Against.Null(descriptor, nameof(descriptors));
 
-                if (Descriptors.TryGetValue(descriptor.Code, out var existing))
+                if (staged.TryGetValue(descriptor.Code, out var existing))
                 {
                     if (ReferenceEquals(existing, descriptor))
                         continue;
@@ -45,9 +50,13 @@ public static class KpiMetrics
                         $"A different KPI metric is already registered as '{descriptor.Code}'. Codes are persisted on KPIs and must be unique across modules.");
                 }
 
-                MetricCatalogue.Register(descriptor.Metric);
-                Descriptors[descriptor.Code] = descriptor;
+                staged[descriptor.Code] = descriptor;
             }
+
+            MetricCatalogue.Register([.. descriptors.Select(d => d.Metric)]);
+
+            foreach (var (code, descriptor) in staged)
+                Descriptors[code] = descriptor;
         }
     }
 

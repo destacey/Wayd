@@ -11,6 +11,7 @@ import type {
   KpiCheckpointPlanRequest,
   KpiCheckpointReadingDto,
   KpiDetailsDto,
+  KpiHistoryDto,
   KpiMeasurementRequest,
   KpiMetricDto,
   KpiRecalculation,
@@ -18,6 +19,7 @@ import type {
   KpiScorecardDto,
   KpiSnapshotRun,
   KpiSummaryDto,
+  KpisGetScorecardHistoryParams,
   ObjectIdAndKey,
   RecalculateKpiRequest,
   ReorderKpisRequest
@@ -123,6 +125,41 @@ export const kpisAddKpi = async (subjectType: string,
   {
     ...options,
     ...jsonRequestOptions('POST', kpiRequest, options?.headers)
+  }
+);}
+
+
+export const getKpisGetScorecardHistoryUrl = (subjectType: string,
+    subjectId: string,
+    params?: KpisGetScorecardHistoryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/kpis/${encodeURIComponent(String(subjectType))}/${encodeURIComponent(String(subjectId))}/history?${stringifiedParams}` : `/api/kpis/${encodeURIComponent(String(subjectType))}/${encodeURIComponent(String(subjectId))}/history`
+}
+
+/**
+ * `subjectType` names the kind of record — `organization.team` for a team or a team of teams, `ppm.project`, `ppm.program`, `ppm.portfolio` or `ppm.strategic-initiative` — and `subjectId` is the record's id; a `subjectType` that cannot carry KPIs returns 400. Returns 404 when the record does not exist or you cannot read it. Returns, for each active KPI — or each closed one when `closed` is true — its id and its measurements, oldest first, for drawing its history on the scorecard: every one, up to the newest 500. The scorecard itself carries only the 12 most recent values.
+ * @summary Get the history of each KPI on a record's scorecard.
+ */
+export const kpisGetScorecardHistory = async (subjectType: string,
+    subjectId: string,
+    params?: KpisGetScorecardHistoryParams, options?: Parameters<typeof apiFetch>[1]): Promise<KpiHistoryDto[]> => {
+
+  return apiFetch<KpiHistoryDto[]>(getKpisGetScorecardHistoryUrl(subjectType,subjectId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

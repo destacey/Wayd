@@ -11133,6 +11133,16 @@ export interface KpiDetailsDto {
 }
 
 /**
+ * The values of one KPI, oldest first, for drawing its history.
+ */
+export interface KpiHistoryDto {
+  /** The KPI's id. */
+  kpiId: string;
+  /** Its measurements, oldest first. */
+  values: KpiPointDto[];
+}
+
+/**
  * A measurement's value and when it was taken, given the one way the KPI's window takes it: `periodStart` and
  * `periodEnd` for `PerPeriod`, `asOf` for `Cumulative` and `Rolling`, `measuredAt` for `PointInTime`.
  */
@@ -24123,6 +24133,10 @@ export type KpiImportsImportBody = {
   measurementsFile: Blob | File;
   /** @nullable */
   checkpointsFile?: Blob | File | null;
+};
+
+export type KpisGetScorecardHistoryParams = {
+  closed?: boolean;
 };
 
 export type MeGetWorkItemsParams = {

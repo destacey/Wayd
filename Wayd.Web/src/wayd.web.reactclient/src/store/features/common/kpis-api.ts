@@ -19,6 +19,7 @@ import {
   kpisGetKpi,
   kpisGetMetrics,
   kpisGetScorecard,
+  kpisGetScorecardHistory,
   kpisRecalculateKpi,
   kpisRecalculateMeasurement,
   kpisRecordMeasurement,
@@ -37,6 +38,7 @@ import {
   KpiCategoryRequest,
   KpiCheckpointPlanRequest,
   KpiDetailsDto,
+  KpiHistoryDto,
   KpiMeasurementRequest,
   KpiMetricDto,
   KpiRecalculation,
@@ -126,6 +128,17 @@ export const kpisApi = apiSlice.injectEndpoints({
     getClosedKpis: builder.query<KpiSummaryDto[], KpiSubject>({
       queryFn: ({ subjectType, subjectId }) =>
         fromApi(() => kpisGetClosed(subjectType, subjectId)),
+      providesTags: (result, error, args) => [scorecardTag(args)],
+    }),
+
+    getKpiScorecardHistory: builder.query<
+      KpiHistoryDto[],
+      KpiSubject & { closed?: boolean }
+    >({
+      queryFn: ({ subjectType, subjectId, closed }) =>
+        fromApi(() =>
+          kpisGetScorecardHistory(subjectType, subjectId, { closed }),
+        ),
       providesTags: (result, error, args) => [scorecardTag(args)],
     }),
 
@@ -367,6 +380,7 @@ export const kpisApi = apiSlice.injectEndpoints({
 export const {
   useGetKpiScorecardQuery,
   useGetClosedKpisQuery,
+  useGetKpiScorecardHistoryQuery,
   useGetKpiQuery,
   useGetKpiMetricsQuery,
   useAddKpiMutation,

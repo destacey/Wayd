@@ -119,6 +119,11 @@ public sealed record KpiMeasurementWindowDto(KpiWindowKind Kind, LocalDate? Anch
 /// <param name="MeasuredAt">The moment a point-in-time value describes, or null for any other window.</param>
 public sealed record KpiPointDto(LocalDate PeriodStart, LocalDate PeriodEnd, double Value, Instant? MeasuredAt = null);
 
+/// <summary>The values of one KPI, oldest first, for drawing its history.</summary>
+/// <param name="KpiId">The KPI's id.</param>
+/// <param name="Values">Its measurements, oldest first.</param>
+public sealed record KpiHistoryDto(Guid KpiId, IReadOnlyList<KpiPointDto> Values);
+
 /// <summary>A KPI category as a KPI names it.</summary>
 /// <param name="Id">The category's id.</param>
 /// <param name="Name">What it is called.</param>

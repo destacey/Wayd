@@ -2243,6 +2243,92 @@
         ]
       }
     },
+    "/api/kpis/{subjectType}/{subjectId}/history": {
+      "get": {
+        "tags": [
+          "Kpis"
+        ],
+        "summary": "Get the history of each KPI on a record's scorecard.",
+        "description": "`subjectType` names the kind of record — `organization.team` for a team or a team of teams, `ppm.project`, `ppm.program`, `ppm.portfolio` or `ppm.strategic-initiative` — and `subjectId` is the record's id; a `subjectType` that cannot carry KPIs returns 400. Returns 404 when the record does not exist or you cannot read it. Returns, for each active KPI — or each closed one when `closed` is true — its id and its measurements, oldest first, for drawing its history on the scorecard: every one, up to the newest 500. The scorecard itself carries only the 12 most recent values.",
+        "operationId": "Kpis_GetScorecardHistory",
+        "parameters": [
+          {
+            "name": "subjectType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subjectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "closed",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/KpiHistoryDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
     "/api/kpis/{subjectType}/{subjectId}/closed": {
       "get": {
         "tags": [
@@ -75667,6 +75753,29 @@
           "Unhealthy"
         ],
         "type": "string"
+      },
+      "KpiHistoryDto": {
+        "required": [
+          "kpiId",
+          "values"
+        ],
+        "type": "object",
+        "properties": {
+          "kpiId": {
+            "type": "string",
+            "description": "The KPI's id.",
+            "format": "uuid"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KpiPointDto"
+            },
+            "description": "Its measurements, oldest first."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The values of one KPI, oldest first, for drawing its history."
       },
       "KpiMeasurementDto": {
         "required": [

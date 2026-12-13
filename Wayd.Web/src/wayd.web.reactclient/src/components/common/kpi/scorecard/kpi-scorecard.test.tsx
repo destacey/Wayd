@@ -9,20 +9,25 @@ import {
   KpiTrend,
   KpiWindowKind,
 } from '@/src/services/api/wayd.schemas'
+import { asCalendarDate } from '@/src/utils/calendar-date'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import KpiScorecard from './kpi-scorecard'
 
 const mockScorecard = vi.fn()
 const mockClosed = vi.fn()
+const mockHistory = vi.fn()
 
 vi.mock('@/src/store/features/common/kpis-api', () => ({
   useGetKpiScorecardQuery: (...args: unknown[]) => mockScorecard(...args),
   useGetClosedKpisQuery: (...args: unknown[]) => mockClosed(...args),
+  useGetKpiScorecardHistoryQuery: (...args: unknown[]) => mockHistory(...args),
 }))
 
 vi.mock('@/src/components/common/charts', () => ({
-  Line: () => <div data-testid="sparkline" />,
+  Line: ({ data }: { data: { value: number }[] }) => (
+    <div data-testid="sparkline">{data.map((d) => d.value).join(', ')}</div>
+  ),
 }))
 
 vi.mock('./kpi-form', () => ({
@@ -89,8 +94,10 @@ describe('KpiScorecard', () => {
   beforeEach(() => {
     mockScorecard.mockReset()
     mockClosed.mockReset()
+    mockHistory.mockReset()
     mockScorecard.mockReturnValue({ data: scorecard(), isLoading: false })
     mockClosed.mockReturnValue({ data: [], isLoading: false })
+    mockHistory.mockReturnValue({ data: undefined })
   })
 
   it('groups the KPIs by category in the order the server sends them, uncategorized last', () => {
@@ -162,6 +169,48 @@ describe('KpiScorecard', () => {
     expect(mockClosed).toHaveBeenLastCalledWith(subject, { skip: false })
     expect(screen.getByText('Old metric')).toBeInTheDocument()
     expect(screen.queryByText('Throughput')).not.toBeInTheDocument()
+  })
+
+  it('asks for the full history of the KPIs it shows, active or closed', async () => {
+    // Arrange
+    render(<KpiScorecard subject={subject} />)
+    expect(mockHistory).toHaveBeenLastCalledWith({ ...subject, closed: false })
+
+    // Act
+    await userEvent.click(screen.getByRole('switch'))
+
+    // Assert
+    expect(mockHistory).toHaveBeenLastCalledWith({ ...subject, closed: true })
+  })
+
+  it('draws each card from the history of its own KPI', () => {
+    // Arrange
+    const point = (day: string, value: number) => ({
+      periodStart: asCalendarDate(day),
+      periodEnd: asCalendarDate(day),
+      value,
+    })
+    mockHistory.mockReturnValue({
+      data: [
+        {
+          kpiId: 'k1',
+          values: [point('2026-03-01', 1), point('2026-03-08', 2)],
+        },
+        {
+          kpiId: 'k2',
+          values: [point('2026-03-01', 7), point('2026-03-08', 8)],
+        },
+      ],
+    })
+
+    // Act
+    render(<KpiScorecard subject={subject} />)
+
+    // Assert
+    const card = (name: RegExp) =>
+      within(screen.getByRole('button', { name })).getByTestId('sparkline')
+    expect(card(/Throughput/)).toHaveTextContent(/^1, 2$/)
+    expect(card(/Lead time/)).toHaveTextContent(/^7, 8$/)
   })
 
   it('invites someone who may manage it to add the first KPI', () => {

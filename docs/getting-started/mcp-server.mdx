@@ -529,6 +529,9 @@ Environments are **retired rather than deleted**, because historical deployments
 | `Teams_GetThroughputForecast`    | [Forecast](../user-guide/work-management/delivery-forecasting.mdx) how many backlog work items a team finishes by a date, and which work item that reaches      |
 | `Teams_GetSprintMetrics`         | [Team sprint metrics](../user-guide/work-management/sprints.mdx#team-sprint-metrics): average velocity, predictability and say/do over a team's last sprints, with each sprint's values |
 | `Teams_GetCadenceMetrics`        | [Cadence velocity](../user-guide/organizations/index.mdx#velocity-report): a Kanban team's completed work in each period of its reporting cadence, with the average and spread |
+| `SystemSettings_GetTeamMetricDefaults` | The organization's [default team metric set](../user-guide/settings/index.mdx#team-metrics) for each methodology: the metrics in it by position, and those left out |
+| `SystemSettings_SetTeamMetricDefaults` | Choose the metrics in a methodology's default team set and their order (`Permissions.SystemSettings.Update`) |
+| `SystemSettings_ResetTeamMetricDefaults` | Return a methodology's default team metric set to the one Wayd ships (`Permissions.SystemSettings.Update`) |
 | `Teams_GetTeamWorkDistribution`  | [Work Distribution report](../user-guide/work-management/work-distribution-report.mdx) showing where a team's completed work went over a date range                           |
 | `Teams_GetCycleTimeWorkItems`    | Work items behind the [Cycle Time report](../user-guide/work-management/cycle-time-report.mdx): those a team completed over a date range, in its time zone |
 | `Employees_GetCycleTimeWorkItems` | Work items behind the [Cycle Time report](../user-guide/work-management/cycle-time-report.mdx): those assigned to an employee and completed over a date range, in the system time zone |
@@ -595,6 +598,7 @@ The endpoint also covers these areas:
 | `Workspaces_*`, `Sprints_*` | `work` | Read workspaces and their work items (children, dependencies, metrics, project links), search work items, link a work item to a project, release a synced workspace to Wayd; read sprints and their backlogs, and start, complete or reopen a sprint |
 | `WorkProcesses_*`, `WorkTypes_*`, `WorkTypeLevels_*`, `WorkTypeTiers_*`, `WorkStatusCategories_*` | `work` | Read and manage the work processes, work types and backlog levels work items are organized by, and read each work type's workflow and its statuses |
 | `Teams_*`, `TeamsOfTeams_*` | `teams` | Create, update and deactivate teams and teams of teams; manage their members and team-of-teams memberships; read capacity, operating models, sprints, backlogs, work items, dependencies and risks, and record team risks |
+| `SystemSettings_*` | `teams` | Read the organization's default team metric set for each methodology, choose a methodology's set and its order, or return it to the one Wayd ships |
 | `Employees_*` | `organization` | Look up employees, their managers and direct reports, release an employee from its people sync and activate one Wayd owns, and record or change time away |
 | `HolidayCalendars_*`, `TeamMemberRoles_*`, `TeamTypes_*` | `organization` | Manage holiday calendars and team member roles; list team types |
 | `Risks_*` | `organization` | List risks across teams or your own, read a risk and its history, create, update and delete risks, and list risk statuses, categories and grades |

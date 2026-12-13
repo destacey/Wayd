@@ -1,4 +1,4 @@
-# Holiday calendars, team member roles and team types
+# Holiday calendars, team member roles, team types and default team metric sets
 
 The organization-wide settings teams are built on. Confirm with the user before each change: a change here
 reaches every team and person that uses the setting.
@@ -52,3 +52,28 @@ whether time allocated in it adds to a team's delivery capacity.
 
 `TeamTypes_GetList` lists the two fixed kinds of team, Team and Team of Teams, with their descriptions. They
 cannot be changed.
+
+## Default team metric sets
+
+For each methodology the organization chooses a **default metric set**: the metrics a team of that methodology
+shows, and their order, until the team saves a set of its own. Until it chooses one, the set is the one Wayd
+ships. Reading needs `Permissions.SystemSettings.View`, and changing `Permissions.SystemSettings.Update`.
+
+| Task | Tool |
+| --- | --- |
+| Each methodology's set, and the metrics left out | `SystemSettings_GetTeamMetricDefaults` |
+| Choose a methodology's set and its order | `SystemSettings_SetTeamMetricDefaults` (`methodology`: `Scrum` or `Kanban`) |
+| Go back to the set Wayd ships | `SystemSettings_ResetTeamMetricDefaults` |
+
+- **Read before you set.** `metrics` lists every metric that applies to the methodology: those in the set first,
+  with their `position`, then the rest by name with none. Take the codes from there.
+- **Set replaces the whole set.** Send every metric that should be in it, in order: at least one, each once.
+  Every other metric that applies is left out. To move one metric, send the full list in its new order.
+- **Only metrics that apply.** Predictability and say/do apply only to Scrum. A metric with `requiresCadence`
+  applies to a team of that methodology only with a reporting cadence: it may be in the set, but a team without a
+  cadence does not show it. Say so when adding one.
+- **Nothing is turned off.** A metric left out of the set stays available to every team for its own set.
+- **It reaches every team without its own set.** Teams that saved their own set keep it. Tell the user how wide
+  the change is before making it.
+- **`isCustomized`** says whether the organization has chosen the set. A metric Wayd adds later joins the end of
+  a chosen set only if Wayd ships it in that methodology's default set.

@@ -1,16 +1,22 @@
 namespace Wayd.Common.Domain.Kpis;
 
 /// <summary>
-/// The metric a KPI takes its values from and the days it is measured as of.
+/// The metric a KPI takes its values from, the days it is measured as of and, for a metric measured over a sample of
+/// items, how it samples them.
 /// </summary>
 /// <param name="MetricCode">The registered metric's code.</param>
 /// <param name="Schedule">The days a measurement is taken as of.</param>
-public sealed record KpiMetricSource(string MetricCode, KpiSnapshotSchedule Schedule)
+/// <param name="Sampling">
+/// How the metric samples its items; null for a metric that takes no sampling, or, when given to a KPI, for the
+/// metric's default.
+/// </param>
+public sealed record KpiMetricSource(string MetricCode, KpiSnapshotSchedule Schedule, KpiSampling? Sampling = null)
 {
     /// <summary>
     /// Why a KPI on <paramref name="subjectType"/> with <paramref name="window"/> cannot take its values from this
     /// source, or null when it can. On success, <paramref name="normalized"/> holds the source under the metric's
-    /// registered code, so a KPI is stored under one spelling.
+    /// registered code, with the metric's default sampling when it takes one and none was given, so a KPI is stored
+    /// under one spelling and always says how it samples.
     /// </summary>
     public string? Validate(string subjectType, KpiMeasurementWindow window, out KpiMetricSource normalized)
     {
@@ -33,7 +39,13 @@ public sealed record KpiMetricSource(string MetricCode, KpiSnapshotSchedule Sche
         if (!metric.Value.Supports(window))
             return KpiErrors.MetricWindowNotSupported(metric.Value.Name);
 
-        normalized = this with { MetricCode = metric.Value.Code };
+        if (Sampling is not null && !metric.Value.TakesSampling)
+            return KpiErrors.MetricTakesNoSampling(metric.Value.Name);
+
+        if (Sampling?.Validate() is { } samplingError)
+            return samplingError;
+
+        normalized = this with { MetricCode = metric.Value.Code, Sampling = Sampling ?? metric.Value.DefaultSampling };
         return null;
     }
 }

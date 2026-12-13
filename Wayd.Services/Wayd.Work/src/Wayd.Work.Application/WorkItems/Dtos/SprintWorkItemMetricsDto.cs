@@ -1,5 +1,6 @@
 ﻿using Wayd.Common.Domain.Enums.Organization;
 using Wayd.Common.Domain.StatusWorkflows.Enums;
+using Wayd.Work.Domain.Models.Flow;
 
 namespace Wayd.Work.Application.WorkItems.Dtos;
 
@@ -67,15 +68,11 @@ public sealed record SprintWorkItemMetricsDto
         var inProgress = items.Where(w => w.StatusCategory == StatusCategory.Active).ToList();
         var notStarted = items.Where(w => w.StatusCategory == StatusCategory.Proposed).ToList();
 
-        // Cycle time: only items moved to Done with a valid Activated→Done span
-        var doneItems = items.Where(w =>
-            w.StatusCategory == StatusCategory.Done &&
-            w.ActivatedTimestamp.HasValue &&
-            w.DoneTimestamp.HasValue &&
-            w.DoneTimestamp.Value > w.ActivatedTimestamp.Value).ToList();
-
-        var totalCycleTimeDays = doneItems.Sum(w =>
-            (w.DoneTimestamp!.Value - w.ActivatedTimestamp!.Value).ToTimeSpan().TotalDays);
+        var cycleDays = items
+            .Where(w => w.StatusCategory == StatusCategory.Done)
+            .Select(w => CycleTimes.Days(w.ActivatedTimestamp, w.DoneTimestamp))
+            .OfType<double>()
+            .ToList();
 
         return new SprintWorkItemMetricsDto
         {
@@ -90,11 +87,7 @@ public sealed record SprintWorkItemMetricsDto
             NotStartedWorkItems = notStarted.Count,
             NotStartedEstimate = Estimate(notStarted),
             UnestimatedWorkItems = items.Count(w => WorkItemEstimate.Of(sizingMethod, w) is null),
-            CycleTime = new CycleTimeSummary
-            {
-                WorkItemsCount = doneItems.Count,
-                TotalCycleTimeDays = totalCycleTimeDays,
-            },
+            CycleTime = CycleTimeSummary.Of(cycleDays),
         };
     }
 }

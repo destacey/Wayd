@@ -129,7 +129,7 @@ describe('CycleTimeAnalysisChart', () => {
       const storyPoint3Data = config.data.find(
         (d: any) => d.storyPointCategory === '3',
       )
-      expect(storyPoint3Data.averageCycleTime).toBe(6) // (4 + 8) / 2 = 6
+      expect(storyPoint3Data.cycleTime).toBe(6) // (4 + 8) / 2 = 6
       expect(storyPoint3Data.count).toBe(2)
     })
 
@@ -149,7 +149,7 @@ describe('CycleTimeAnalysisChart', () => {
         (d: any) => d.storyPointCategory === 'No Story Points',
       )
       expect(noStoryPointsData).toBeDefined()
-      expect(noStoryPointsData.averageCycleTime).toBe(6) // (5 + 7) / 2 = 6
+      expect(noStoryPointsData.cycleTime).toBe(6) // (5 + 7) / 2 = 6
       expect(noStoryPointsData.count).toBe(2)
     })
 
@@ -168,7 +168,7 @@ describe('CycleTimeAnalysisChart', () => {
       const storyPoint3Data = config.data.find(
         (d: any) => d.storyPointCategory === '3',
       )
-      expect(storyPoint3Data.averageCycleTime).toBe(2) // (0 + 0 + 6) / 3 = 2
+      expect(storyPoint3Data.cycleTime).toBe(2) // (0 + 0 + 6) / 3 = 2
       expect(storyPoint3Data.count).toBe(3)
     })
 
@@ -186,7 +186,7 @@ describe('CycleTimeAnalysisChart', () => {
       const storyPoint3Data = config.data.find(
         (d: any) => d.storyPointCategory === '3',
       )
-      expect(storyPoint3Data.averageCycleTime).toBe(6.67) // (5.555 + 7.777) / 2 = 6.666, rounded to 6.67
+      expect(storyPoint3Data.cycleTime).toBe(6.67) // (5.555 + 7.777) / 2 = 6.666, rounded to 6.67
     })
   })
 
@@ -256,8 +256,34 @@ describe('CycleTimeAnalysisChart', () => {
       const overallData = config.data.find(
         (d: any) => d.storyPointCategory === 'Overall',
       )
-      expect(overallData.averageCycleTime).toBe(8) // (4 + 8 + 12) / 3 = 8
+      expect(overallData.cycleTime).toBe(8) // (4 + 8 + 12) / 3 = 8
       expect(overallData.count).toBe(3)
+    })
+
+    it('should take the median of each group when asked', () => {
+      const workItems = [
+        createMockWorkItem('WI-1', 3, 2),
+        createMockWorkItem('WI-2', 3, 4),
+        createMockWorkItem('WI-3', 3, 30),
+      ] as WorkItemListDto[]
+
+      render(
+        <CycleTimeAnalysisChart
+          workItems={workItems}
+          isLoading={false}
+          statistic="Median"
+        />,
+      )
+
+      const chart = screen.getByTestId('column-chart')
+      const config = JSON.parse(chart.getAttribute('data-config') || '{}')
+
+      const overallData = config.data.find(
+        (d: any) => d.storyPointCategory === 'Overall',
+      )
+      expect(overallData.cycleTime).toBe(4)
+      expect(config.axis.y.title).toBe('Median Cycle Time (Days)')
+      expect(config.tooltip.items[0].name).toBe('Median Cycle Time')
     })
 
     it('should include Overall category even with single work item', () => {
@@ -272,7 +298,7 @@ describe('CycleTimeAnalysisChart', () => {
         (d: any) => d.storyPointCategory === 'Overall',
       )
       expect(overallData).toBeDefined()
-      expect(overallData.averageCycleTime).toBe(5)
+      expect(overallData.cycleTime).toBe(5)
       expect(overallData.count).toBe(1)
     })
   })
@@ -287,7 +313,7 @@ describe('CycleTimeAnalysisChart', () => {
       const config = JSON.parse(chart.getAttribute('data-config') || '{}')
 
       expect(config.xField).toBe('storyPointCategory')
-      expect(config.yField).toBe('averageCycleTime')
+      expect(config.yField).toBe('cycleTime')
     })
 
     it('should configure axis titles', () => {
@@ -313,7 +339,7 @@ describe('CycleTimeAnalysisChart', () => {
       expect(config.tooltip.title).toBe('Story Points')
       expect(config.tooltip.items).toHaveLength(2)
       expect(config.tooltip.items[0].name).toBe('Average Cycle Time')
-      expect(config.tooltip.items[0].field).toBe('averageCycleTime')
+      expect(config.tooltip.items[0].field).toBe('cycleTime')
       expect(config.tooltip.items[1].name).toBe('Work Items')
       expect(config.tooltip.items[1].field).toBe('count')
     })
@@ -385,21 +411,21 @@ describe('CycleTimeAnalysisChart', () => {
 
       // Check 1 story point average (2 items: 2 and 3)
       const sp1Data = config.data.find((d: any) => d.storyPointCategory === '1')
-      expect(sp1Data.averageCycleTime).toBe(2.5)
+      expect(sp1Data.cycleTime).toBe(2.5)
       expect(sp1Data.count).toBe(2)
 
       // Check No Story Points average (2 items: 4 and 6)
       const noSpData = config.data.find(
         (d: any) => d.storyPointCategory === 'No Story Points',
       )
-      expect(noSpData.averageCycleTime).toBe(5)
+      expect(noSpData.cycleTime).toBe(5)
       expect(noSpData.count).toBe(2)
 
       // Check Overall (all 7 items)
       const overallData = config.data.find(
         (d: any) => d.storyPointCategory === 'Overall',
       )
-      expect(overallData.averageCycleTime).toBe(4.43) // (2+3+5+8+4+6+3)/7 = 4.428571..., rounded to 4.43
+      expect(overallData.cycleTime).toBe(4.43) // (2+3+5+8+4+6+3)/7 = 4.428571..., rounded to 4.43
       expect(overallData.count).toBe(7)
 
       const categories = config.data.map((d: any) => d.storyPointCategory)

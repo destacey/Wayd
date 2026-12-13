@@ -30,7 +30,7 @@ public sealed record KpiBaselinedEvent : BaselineEvent<KpiBaselinedEvent, KpiAdd
         Instant timestamp,
         KpiMeasurementWindow? window = null,
         KpiMetricSource? metric = null)
-        : base("Kpi", id, recordCreatedOn, recordCreatedById, timestamp, "1.2")
+        : base("Kpi", id, recordCreatedOn, recordCreatedById, timestamp, "1.3")
     {
         Id = id;
         Key = key;

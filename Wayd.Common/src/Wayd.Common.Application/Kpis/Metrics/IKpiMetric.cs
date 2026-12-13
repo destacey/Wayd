@@ -27,8 +27,12 @@ public interface IKpiMetric
     /// <summary>The metric for the record over the days of <paramref name="period"/>, both inclusive.</summary>
     /// <param name="subjectId">The record, of one of the descriptor's subject types.</param>
     /// <param name="period">The days to measure, counted in the record's own time zone.</param>
+    /// <param name="sampling">
+    /// How to sample the items, for a metric whose descriptor has a <see cref="KpiMetricDescriptor.DefaultSampling"/>;
+    /// null for any other.
+    /// </param>
     /// <param name="cancellationToken">Cancels the computation.</param>
-    Task<KpiMetricResult> Measure(Guid subjectId, KpiPeriod period, CancellationToken cancellationToken);
+    Task<KpiMetricResult> Measure(Guid subjectId, KpiPeriod period, KpiSampling? sampling, CancellationToken cancellationToken);
 
     /// <summary>
     /// The latest moment Wayd wrote any of the data a value over each of <paramref name="periods"/> is computed from,

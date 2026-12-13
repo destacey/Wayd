@@ -3,7 +3,9 @@ import {
   KpiExpressedAs,
   KpiMetricDto,
   KpiMetricKind,
+  KpiOutlierMethod,
   KpiRollingUnit,
+  KpiSampleStatistic,
   KpiSnapshotFrequency,
   KpiSource,
   KpiStatus,
@@ -413,7 +415,7 @@ describe('KpiForm', () => {
     )
     const metrics = await openSelect(/Metric/)
     await userEvent.click(within(metrics).getByTitle('Team cycle time'))
-    const weekdays = await openSelect(/As of/)
+    const weekdays = await openSelect(/Through the end of/)
     await userEvent.click(within(weekdays).getByTitle('Wednesday'))
     const from = screen.getByRole('textbox', { name: /Compute history from/ })
     await userEvent.click(from)
@@ -434,6 +436,56 @@ describe('KpiForm', () => {
       weekday: IsoDayOfWeek.Wednesday,
     })
     expect(request.backfillFrom).toBe('2026-03-01')
+  })
+
+  it("offers a sampled metric's sampling, starting from its default", async () => {
+    // Arrange
+    mockMetricsQuery.mockImplementation(() => ({
+      ...metricsLoaded(),
+      data: [
+        {
+          ...cycleTime,
+          defaultSampling: {
+            statistic: KpiSampleStatistic.Average,
+            percentile: 100,
+            outlierMethod: KpiOutlierMethod.Balanced,
+          },
+        },
+      ],
+    }))
+    await renderForm()
+    fireEvent.click(
+      screen.getByRole('radio', { name: 'Computed by Wayd from a metric' }),
+    )
+
+    // Act
+    const metrics = await openSelect(/Metric/)
+    await userEvent.click(within(metrics).getByTitle('Team cycle time'))
+
+    // Assert
+    expect(screen.getByTitle('Average')).toBeInTheDocument()
+    expect(screen.getByRole('spinbutton', { name: /Percentile/ })).toHaveValue(
+      '100',
+    )
+    // Every item is kept, so there is nothing to trim.
+    expect(screen.getByRole('combobox', { name: /Outliers/ })).toBeDisabled()
+  })
+
+  it('offers no sampling for a metric that takes none', async () => {
+    // Arrange
+    await renderForm()
+    fireEvent.click(
+      screen.getByRole('radio', { name: 'Computed by Wayd from a metric' }),
+    )
+
+    // Act
+    const metrics = await openSelect(/Metric/)
+    await userEvent.click(within(metrics).getByTitle('Team cycle time'))
+
+    // Assert
+    expect(
+      screen.queryByRole('combobox', { name: /Statistic/ }),
+    ).not.toBeInTheDocument()
   })
 
   it("marks the metric field when the server refuses the KPI's metric", async () => {

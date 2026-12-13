@@ -66,7 +66,7 @@ public sealed class FakeKpiMetric : IKpiMetric
                 .Take(AnswersOneShort ? periods.Count - 1 : periods.Count)
                 .ToList());
 
-    public Task<KpiMetricResult> Measure(Guid subjectId, KpiPeriod period, CancellationToken cancellationToken)
+    public Task<KpiMetricResult> Measure(Guid subjectId, KpiPeriod period, KpiSampling? sampling, CancellationToken cancellationToken)
     {
         if (_throwsFor.Contains(subjectId))
             throw new TimeoutException("The metric query timed out.");

@@ -24,10 +24,26 @@ public sealed class KpiFaker : PrivateConstructorFaker<Kpi>
         [KpiWindowKind.Cumulative, KpiWindowKind.Rolling],
         KpiMeasurementWindow.Rolling(90, KpiRollingUnit.Days));
 
+    /// <summary>
+    /// A duration metric on <see cref="TestSubject"/> measured over a sample of items, taking the average of every
+    /// item by default; registered when the faker is built.
+    /// </summary>
+    public static readonly KpiMetricDescriptor SampledMetric = new(
+        "test.kpis.sampled-cycle-time",
+        "Sampled gadget cycle time",
+        "Days a gadget takes, averaged or as the median.",
+        "days",
+        KpiTargetDirection.Decrease,
+        KpiMetricKind.Duration,
+        [TestSubject.Key],
+        [KpiWindowKind.Cumulative, KpiWindowKind.Rolling],
+        KpiMeasurementWindow.Rolling(90, KpiRollingUnit.Days),
+        KpiSampling.AverageOfAll);
+
     public KpiFaker()
     {
         KpiSubjectTypes.Register(TestSubject);
-        KpiMetrics.Register(TestMetric);
+        KpiMetrics.Register(TestMetric, SampledMetric);
 
         RuleFor(x => x.Id, f => f.Random.Guid());
         RuleFor(x => x.Key, f => f.Random.Int(1, 10000));
@@ -118,6 +134,9 @@ public static class KpiFakerExtensions
         faker.RuleFor("_metricCode", _ => metric?.MetricCode);
         faker.RuleFor("_snapshotFrequency", _ => metric?.Schedule.Frequency);
         faker.RuleFor("_snapshotWeekday", _ => metric?.Schedule.Weekday);
+        faker.RuleFor("_sampleStatistic", _ => metric?.Sampling?.Statistic);
+        faker.RuleFor("_samplePercentile", _ => metric?.Sampling?.Percentile);
+        faker.RuleFor("_sampleOutlierMethod", _ => metric?.Sampling?.OutlierMethod);
         return faker;
     }
 }

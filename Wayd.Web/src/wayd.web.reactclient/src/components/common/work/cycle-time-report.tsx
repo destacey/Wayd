@@ -27,6 +27,7 @@ import { CycleTimeAnalysisChart, WorkItemsGrid } from '.'
 import {
   applyBalancedPercentileFilter,
   CycleTimeOutlierMethod,
+  CycleTimeStatistic,
   applyForecastingPercentileFilter,
   getCycleTimeWorkItems,
   normalizePercentile,
@@ -70,6 +71,7 @@ const CycleTimeReportContent: FC<CycleTimeReportContentProps> = ({
   const [chartWorkItems, setChartWorkItems] = useState<WorkItemListDto[]>([])
   const [percentileInputValue, setPercentileInputValue] = useState<number>(100)
   const [method, setMethod] = useState<CycleTimeOutlierMethod>('Balanced')
+  const [statistic, setStatistic] = useState<CycleTimeStatistic>('Average')
   const percentile = useDebounce(percentileInputValue, 500)
 
   const [from, to] = pickedRange ?? []
@@ -198,6 +200,7 @@ const CycleTimeReportContent: FC<CycleTimeReportContentProps> = ({
             <InputNumber
               min={0}
               max={100}
+              precision={0}
               value={percentileInputValue}
               onChange={(value) => setPercentileInputValue(value ?? 100)}
               style={{ width: 90 }}
@@ -232,6 +235,34 @@ const CycleTimeReportContent: FC<CycleTimeReportContentProps> = ({
               style={{ width: 120 }}
             />
           </Space>
+          <Space>
+            <Tooltip
+              title={
+                <>
+                  What the chart shows of each group&apos;s cycle times.
+                  <br />
+                  <br />
+                  Average: the mean, which a few slow items pull up.
+                  <br />
+                  <br />
+                  Median: the middle item, which a few slow items barely move. A
+                  cycle time KPI can take either.
+                </>
+              }
+            >
+              <Text>Statistic:</Text>
+            </Tooltip>
+            <Select<CycleTimeStatistic>
+              aria-label="Statistic"
+              value={statistic}
+              onChange={setStatistic}
+              options={[
+                { value: 'Average', label: 'Average' },
+                { value: 'Median', label: 'Median' },
+              ]}
+              style={{ width: 110 }}
+            />
+          </Space>
         </Flex>
       </Flex>
       {error ? (
@@ -251,6 +282,7 @@ const CycleTimeReportContent: FC<CycleTimeReportContentProps> = ({
             <CycleTimeAnalysisChart
               workItems={chartWorkItems}
               isLoading={isFetching}
+              statistic={statistic}
             />
           )}
           {/* The chart tracks the grid's displayed rows — grid filters re-scope it. */}

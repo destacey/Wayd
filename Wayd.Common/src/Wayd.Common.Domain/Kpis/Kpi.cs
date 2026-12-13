@@ -72,6 +72,12 @@ public sealed class Kpi : BaseAuditableEntity, IHasIdAndKey
     private KpiSnapshotFrequency? _snapshotFrequency;
     private IsoDayOfWeek? _snapshotWeekday;
 
+    // All null for a metric that takes no sampling, and for a KPI sourced before sampling could be chosen, which
+    // reads as KpiSampling.Unchosen.
+    private KpiSampleStatistic? _sampleStatistic;
+    private int? _samplePercentile;
+    private KpiOutlierMethod? _sampleOutlierMethod;
+
     private Kpi() { }
 
     private Kpi(string subjectType, Guid subjectId, KpiDefinition definition, int order)
@@ -185,10 +191,13 @@ public sealed class Kpi : BaseAuditableEntity, IHasIdAndKey
     /// <summary>Where its measurements come from.</summary>
     public KpiSource Source { get; private set; }
 
-    /// <summary>The metric its values are computed from and the days they are taken as of, or null when they are entered by hand.</summary>
+    /// <summary>
+    /// The metric its values are computed from, the days they are taken as of and how the metric samples its items,
+    /// or null when they are entered by hand.
+    /// </summary>
     public KpiMetricSource? Metric =>
         _metricCode is { } code && _snapshotFrequency is { } frequency
-            ? new KpiMetricSource(code, new KpiSnapshotSchedule(frequency, _snapshotWeekday))
+            ? new KpiMetricSource(code, new KpiSnapshotSchedule(frequency, _snapshotWeekday), Sampling(code))
             : null;
 
     /// <summary>Which reading of the raw value the scorecard shows.</summary>
@@ -391,10 +400,12 @@ public sealed class Kpi : BaseAuditableEntity, IHasIdAndKey
     }
 
     /// <summary>
-    /// Takes the KPI's values from <paramref name="metric"/> from now on, or changes the metric or schedule it already
-    /// takes them from. The measurements already recorded are kept; provisional ones computed by a metric that is no
-    /// longer the source are made final as they stand. Fails when the KPI is closed or the metric cannot measure its
-    /// kind of record over its window; raises nothing when nothing changed.
+    /// Takes the KPI's values from <paramref name="metric"/> from now on, or changes the metric, schedule or sampling it
+    /// already takes them from. A source that names no sampling keeps the KPI's current sampling when the metric is
+    /// unchanged, and takes the metric's default otherwise. The measurements already recorded are kept; provisional
+    /// ones are made final as they stand once the metric or sampling that computed them is no longer the source. Fails
+    /// when the KPI is closed or the metric cannot measure its kind of record over its window; raises nothing when
+    /// nothing changed.
     /// </summary>
     /// <remarks>Reads <see cref="Measurements"/>, so the KPI must be loaded with them.</remarks>
     public Result UseMetric(KpiMetricSource metric, EventActor actor, Instant timestamp)
@@ -404,6 +415,11 @@ public sealed class Kpi : BaseAuditableEntity, IHasIdAndKey
 
         if (Status == KpiStatus.Closed)
             return Result.Failure(KpiErrors.KpiClosed);
+
+        // Leaving the sampling out keeps it, so moving a KPI's snapshot day does not change how its values are computed.
+        if (metric.Sampling is null && Metric is { Sampling: { } kept } current
+            && string.Equals(current.MetricCode, metric.MetricCode, StringComparison.OrdinalIgnoreCase))
+            metric = metric with { Sampling = kept };
 
         var error = metric.Validate(SubjectType, Window, out var normalized);
         if (error is not null)
@@ -606,10 +622,12 @@ public sealed class Kpi : BaseAuditableEntity, IHasIdAndKey
         if (source == previousSource && current == previousMetric)
             return;
 
-        // A provisional value can only be settled by the metric that computed it. Once that metric stops being the
-        // source, it is made final as it stands rather than left provisional for good, or recomputed by another.
+        // A provisional value can only be settled by the metric and sampling that computed it. Once either stops being
+        // the source, it is made final as it stands rather than left provisional for good, or recomputed another way.
         List<Guid> finalized = [];
-        if (previousMetric is not null && !string.Equals(previousMetric.MetricCode, current?.MetricCode, StringComparison.OrdinalIgnoreCase))
+        if (previousMetric is not null
+            && (!string.Equals(previousMetric.MetricCode, current?.MetricCode, StringComparison.OrdinalIgnoreCase)
+                || previousMetric.Sampling != current?.Sampling))
         {
             foreach (var provisional in _measurements.Where(m => m.State == KpiMeasurementState.Provisional))
             {
@@ -894,7 +912,19 @@ public sealed class Kpi : BaseAuditableEntity, IHasIdAndKey
         _metricCode = metric?.MetricCode;
         _snapshotFrequency = metric?.Schedule.Frequency;
         _snapshotWeekday = metric?.Schedule.Weekday;
+        _sampleStatistic = metric?.Sampling?.Statistic;
+        _samplePercentile = metric?.Sampling?.Percentile;
+        _sampleOutlierMethod = metric?.Sampling?.OutlierMethod;
     }
+
+    /// <summary>
+    /// The sampling stored; for a sampled metric with none stored, a KPI sourced before it could be chosen, what it
+    /// computed then.
+    /// </summary>
+    private KpiSampling? Sampling(string metricCode) =>
+        _sampleStatistic is { } statistic && _samplePercentile is { } percentile && _sampleOutlierMethod is { } method
+            ? new KpiSampling(statistic, percentile, method)
+            : KpiMetrics.Resolve(metricCode) is { IsSuccess: true, Value.TakesSampling: true } ? KpiSampling.Unchosen : null;
 
     private void ApplyDetails(KpiDetailsInput input)
     {

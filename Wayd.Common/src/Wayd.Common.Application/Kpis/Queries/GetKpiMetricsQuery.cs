@@ -44,6 +44,10 @@ public sealed class GetKpiMetricsQueryHandler(IEnumerable<IKpiMetric> metrics)
 /// <param name="Kind">What sort of quantity it measures.</param>
 /// <param name="SupportedWindows">The windows it can be measured over.</param>
 /// <param name="DefaultWindow">The window offered when it is chosen.</param>
+/// <param name="DefaultSampling">
+/// For a metric measured over a sample of items, the sampling offered when it is chosen; null for a metric that takes
+/// no sampling.
+/// </param>
 public sealed record KpiMetricDto(
     string Code,
     string Name,
@@ -52,7 +56,8 @@ public sealed record KpiMetricDto(
     KpiTargetDirection Direction,
     KpiMetricKind Kind,
     IReadOnlyList<KpiWindowKind> SupportedWindows,
-    KpiMeasurementWindowDto DefaultWindow)
+    KpiMeasurementWindowDto DefaultWindow,
+    KpiSamplingDto? DefaultSampling)
 {
     /// <summary>The metric as registered.</summary>
     public static KpiMetricDto From(KpiMetricDescriptor descriptor) => new(
@@ -63,5 +68,6 @@ public sealed record KpiMetricDto(
         descriptor.Direction,
         descriptor.Kind,
         [.. descriptor.SupportedWindows.Order()],
-        KpiMeasurementWindowDto.From(descriptor.DefaultWindow));
+        KpiMeasurementWindowDto.From(descriptor.DefaultWindow),
+        KpiSamplingDto.FromOrNull(descriptor.DefaultSampling));
 }

@@ -61,7 +61,7 @@ export const getKpisGetMetricsUrl = (subjectType: string,) => {
 }
 
 /**
- * `subjectType` names the kind of record, as for every KPI endpoint; one that cannot carry KPIs returns 400. Each metric gives its `code`, which a KPI's source names, its `unit` and better `direction` to offer as the KPI's suffix and direction, its `kind`, the `supportedWindows` it can be measured over and the `defaultWindow` to offer.
+ * `subjectType` names the kind of record, as for every KPI endpoint; one that cannot carry KPIs returns 400. Each metric gives its `code`, which a KPI's source names, its `unit` and better `direction` to offer as the KPI's suffix and direction, its `kind`, the `supportedWindows` it can be measured over and the `defaultWindow` to offer. A metric measured over a sample of items, such as cycle time, also gives its `defaultSampling` (`statistic`, `percentile`, `outlierMethod`), which a new KPI takes when its source names none; a metric with no `defaultSampling` refuses a sampling.
  * @summary Get the metrics a kind of record's KPIs can take their values from.
  */
 export const kpisGetMetrics = async (subjectType: string, options?: Parameters<typeof apiFetch>[1]): Promise<KpiMetricDto[]> => {

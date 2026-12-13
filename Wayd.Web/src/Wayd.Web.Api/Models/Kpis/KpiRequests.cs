@@ -119,7 +119,37 @@ public sealed record KpiMetricSourceRequest
     /// <summary>For `Weekly` only: the weekday each value is taken as of, `Monday` to `Sunday`. Left out: `Sunday`.</summary>
     public IsoDayOfWeek? Weekday { get; set; }
 
-    public KpiMetricSourceInput ToInput() => new(MetricCode, Frequency, Weekday);
+    /// <summary>
+    /// For a metric measured over a sample of items (one listed with a `defaultSampling`), such as cycle time: how it
+    /// reduces the items to one value. Left out: the KPI's current sampling when the metric is unchanged, otherwise
+    /// the metric's `defaultSampling`. Refused for any other metric.
+    /// </summary>
+    public KpiSamplingRequest? Sampling { get; set; }
+
+    /// <summary>The source as the commands take it.</summary>
+    public KpiMetricSourceInput ToInput() => new(MetricCode, Frequency, Weekday, Sampling?.ToSampling());
+}
+
+/// <summary>
+/// How a metric measured over a sample of items reduces them to one value: which items it keeps, and the statistic
+/// it takes of them.
+/// </summary>
+public sealed record KpiSamplingRequest
+{
+    /// <summary>`Average` (the mean) or `Median` (the middle value) of the kept items.</summary>
+    public required KpiSampleStatistic Statistic { get; set; }
+
+    /// <summary>The share of the items kept, 1 to 100. Left out: 100, every item.</summary>
+    public int Percentile { get; set; } = KpiSampling.MaxPercentile;
+
+    /// <summary>
+    /// Below 100 percent, which items are left out: `Balanced` trims the fastest and slowest equally, `Forecasting`
+    /// only the slowest. Left out: `Balanced`.
+    /// </summary>
+    public KpiOutlierMethod OutlierMethod { get; set; } = KpiOutlierMethod.Balanced;
+
+    /// <summary>The sampling as the domain holds it; the domain checks it.</summary>
+    public KpiSampling ToSampling() => new(Statistic, Percentile, OutlierMethod);
 }
 
 /// <summary>

@@ -172,7 +172,7 @@ describe('MyTeamsWidget', () => {
               inProgressCount: 4,
               completedSince: asCalendarDate('2026-10-27'),
               completedCount: 9,
-              medianCycleTimeDays: 3.5,
+              averageCycleTimeDays: 3.5,
               oldestInProgress: {
                 id: 'w',
                 key: 'WAYD-7',

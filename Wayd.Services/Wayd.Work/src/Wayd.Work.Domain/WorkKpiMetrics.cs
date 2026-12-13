@@ -19,22 +19,25 @@ public static class WorkKpiMetrics
     public const string TeamSubjectType = "organization.team";
 
     /// <summary>
-    /// A team's median cycle time: days from activated to done of its Requirement-tier items finished in the window.
+    /// A team's cycle time: days from activated to done of its Requirement-tier items finished in the window, as the
+    /// average or median the KPI's sampling names. A new KPI that names none takes the average of every item, as the
+    /// cycle time report does by default.
     /// </summary>
     /// <remarks>
-    /// A median cannot be rebuilt from per-period medians, so it is measured over a window of its own: cumulative from
-    /// an anchor date, or rolling over days.
+    /// Neither statistic of a trimmed sample can be rebuilt from per-period values, so it is measured over a window of
+    /// its own: cumulative from an anchor date, or rolling over days.
     /// </remarks>
     public static readonly KpiMetricDescriptor TeamCycleTime = new(
         "work.team-cycle-time",
         "Cycle Time",
-        "The median number of days from activated to done of the team's stories and other requirement-level items finished in the window, by the dates their status changed.",
+        "The number of days from activated to done of the team's stories and other requirement-level items finished in the window, by the dates their status changed: the average or median of the items, optionally leaving outliers out, as the cycle time report can.",
         "days",
         KpiTargetDirection.Decrease,
         KpiMetricKind.Duration,
         [TeamSubjectType],
         [KpiWindowKind.Cumulative, KpiWindowKind.Rolling],
-        KpiMeasurementWindow.Rolling(90, KpiRollingUnit.Days));
+        KpiMeasurementWindow.Rolling(90, KpiRollingUnit.Days),
+        KpiSampling.AverageOfAll);
 
     /// <summary>Every Work metric, for registration.</summary>
     public static readonly KpiMetricDescriptor[] All = [TeamCycleTime];

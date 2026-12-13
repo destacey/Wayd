@@ -2,15 +2,17 @@ using Wayd.Common.Application.Kpis.Metrics;
 using Wayd.Common.Domain.Enums.Organization;
 using Wayd.Common.Domain.Enums.Work;
 using Wayd.Common.Domain.Kpis;
-using Wayd.Common.Domain.StatusWorkflows.Enums;
 using Wayd.Work.Application.Persistence;
+using Wayd.Work.Application.WorkItems.Queries;
 using Wayd.Work.Domain;
+using Wayd.Work.Domain.Models.Flow;
 
 namespace Wayd.Work.Application.WorkTeams.Kpis;
 
 /// <summary>
-/// Computes <see cref="WorkKpiMetrics.TeamCycleTime"/>: the median days from activated to done of a team's
-/// Requirement-tier items whose done date falls in the window, its days counted in the team's time zone.
+/// Computes <see cref="WorkKpiMetrics.TeamCycleTime"/>: the days from activated to done of a team's Requirement-tier
+/// items whose done date falls in the window, its days counted in the team's time zone, reduced to one value by the
+/// KPI's sampling — the average or median of the items kept once outliers are trimmed, as the cycle time report does.
 /// </summary>
 /// <remarks>
 /// The same measure for Scrum and Kanban teams: it reads only each item's activated and done dates, never sprints or
@@ -31,8 +33,10 @@ public sealed class TeamCycleTimeMetric(
     public KpiMetricDescriptor Descriptor => WorkKpiMetrics.TeamCycleTime;
 
     /// <inheritdoc/>
-    public async Task<KpiMetricResult> Measure(Guid subjectId, KpiPeriod period, CancellationToken cancellationToken)
+    public async Task<KpiMetricResult> Measure(Guid subjectId, KpiPeriod period, KpiSampling? sampling, CancellationToken cancellationToken)
     {
+        sampling ??= Descriptor.DefaultSampling!;
+
         var type = await _workDbContext.WorkTeams
             .Where(t => t.Id == subjectId)
             .Select(t => (TeamType?)t.Type)
@@ -48,24 +52,15 @@ public sealed class TeamCycleTimeMetric(
         var start = calendar.StartOf(period.Start);
         var end = calendar.StartOf(period.End.PlusDays(1));
 
-        // Removed items also carry a done timestamp, so the status category is what leaves them out.
-        var items = await _workDbContext.WorkItems
-            .Where(w => w.TeamId == subjectId)
-            .Where(w => w.Type.Level!.Tier == WorkTypeTier.Requirement)
-            .Where(w => w.StatusCategory == StatusCategory.Done)
-            .Where(w => w.DoneTimestamp >= start && w.DoneTimestamp < end)
-            .Where(w => w.ActivatedTimestamp != null && w.ActivatedTimestamp < w.DoneTimestamp)
-            .Select(w => new { Activated = w.ActivatedTimestamp!.Value, Done = w.DoneTimestamp!.Value })
+        var items = await CycleTimeWorkItems.Completed(_workDbContext.WorkItems.Where(w => w.TeamId == subjectId), start, end)
+            .Select(w => new { Activated = w.ActivatedTimestamp, Done = w.DoneTimestamp })
             .ToListAsync(cancellationToken);
 
-        if (items.Count == 0)
-            return KpiMetricResult.NoValue($"No items were finished from {period.Start:yyyy-MM-dd} to {period.End:yyyy-MM-dd}.");
+        var days = items.Select(i => CycleTimes.Days(i.Activated, i.Done)).OfType<double>();
 
-        var days = items.Select(i => (i.Done - i.Activated).TotalDays).Order().ToList();
-        var middle = days.Count / 2;
-        var median = days.Count % 2 == 1 ? days[middle] : (days[middle - 1] + days[middle]) / 2;
-
-        return KpiMetricResult.Of(median, days.Count);
+        return CycleTimes.Sample(days, sampling) is { } sample
+            ? KpiMetricResult.Of(sample.Value, sample.SampleSize)
+            : KpiMetricResult.NoValue($"No items were finished from {period.Start:yyyy-MM-dd} to {period.End:yyyy-MM-dd}.");
     }
 
     /// <inheritdoc/>

@@ -1123,6 +1123,160 @@ public sealed class KpiTests
     }
 
     [Fact]
+    public void Create_ShouldStoreTheMetricsDefaultSampling_WhenTheSourceNamesNone()
+    {
+        // Arrange
+        var definition = Definition(window: KpiMeasurementWindow.Cumulative(Feb16))
+            with { Metric = new KpiMetricSource(KpiFaker.SampledMetric.Code, KpiSnapshotSchedule.Monthly) };
+
+        // Act
+        var kpi = Kpi.Create(KpiFaker.TestSubject.Key, Guid.NewGuid(), definition, 0, Actor, Now).Value;
+
+        // Assert
+        kpi.Metric!.Sampling.Should().Be(KpiSampling.AverageOfAll);
+        kpi.ExecutePostPersistenceActions();
+        kpi.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<KpiAddedEvent>()
+            .Which.Metric!.Sampling.Should().Be(KpiSampling.AverageOfAll);
+    }
+
+    [Fact]
+    public void Create_ShouldKeepTheSamplingGiven()
+    {
+        // Arrange
+        var sampling = new KpiSampling(KpiSampleStatistic.Average, 80, KpiOutlierMethod.Forecasting);
+        var definition = Definition(window: KpiMeasurementWindow.Cumulative(Feb16))
+            with { Metric = new KpiMetricSource(KpiFaker.SampledMetric.Code, KpiSnapshotSchedule.Monthly, sampling) };
+
+        // Act
+        var kpi = Kpi.Create(KpiFaker.TestSubject.Key, Guid.NewGuid(), definition, 0, Actor, Now).Value;
+
+        // Assert
+        kpi.Metric!.Sampling.Should().Be(sampling);
+    }
+
+    public static TheoryData<string, KpiSampling, string> RefusedSamplings() => new()
+    {
+        { KpiFaker.TestMetric.Code, KpiSampling.MedianOfAll, KpiErrors.MetricTakesNoSampling(KpiFaker.TestMetric.Name) },
+        { KpiFaker.SampledMetric.Code, KpiSampling.MedianOfAll with { Percentile = 0 }, KpiErrors.SamplingPercentileOutOfRange },
+        { KpiFaker.SampledMetric.Code, KpiSampling.MedianOfAll with { Percentile = 101 }, KpiErrors.SamplingPercentileOutOfRange },
+        { KpiFaker.SampledMetric.Code, KpiSampling.MedianOfAll with { Statistic = (KpiSampleStatistic)9 }, "Unsupported statistic: 9." },
+    };
+
+    [Theory]
+    [MemberData(nameof(RefusedSamplings))]
+    public void Create_ShouldFail_ForASamplingTheMetricCannotUse(string metricCode, KpiSampling sampling, string expected)
+    {
+        // Arrange
+        var definition = Definition(window: KpiMeasurementWindow.Cumulative(Feb16))
+            with { Metric = new KpiMetricSource(metricCode, KpiSnapshotSchedule.Monthly, sampling) };
+
+        // Act
+        var result = Kpi.Create(KpiFaker.TestSubject.Key, Guid.NewGuid(), definition, 0, Actor, Now);
+
+        // Assert
+        result.Error.Should().Be(expected);
+    }
+
+    [Fact]
+    public void Metric_ShouldReadAsTheMedianOfEveryItem_ForAKpiSourcedBeforeSamplingCouldBeChosen()
+    {
+        // Arrange — the sampling columns are null
+        var kpi = _faker.WithWindow(KpiMeasurementWindow.Cumulative(Feb16))
+            .WithMetric(new KpiMetricSource(KpiFaker.SampledMetric.Code, KpiSnapshotSchedule.Monthly))
+            .Generate();
+
+        // Act
+        var sampling = kpi.Metric!.Sampling;
+
+        // Assert — what it computed then, not the metric's default (the average)
+        sampling.Should().Be(KpiSampling.MedianOfAll);
+    }
+
+    [Fact]
+    public void UseMetric_ShouldKeepTheMedian_WhenAKpiSourcedBeforeSamplingMovesItsScheduleNamingNone()
+    {
+        // Arrange — the sampling columns are null
+        var kpi = _faker.WithWindow(KpiMeasurementWindow.Cumulative(Feb16))
+            .WithMetric(new KpiMetricSource(KpiFaker.SampledMetric.Code, KpiSnapshotSchedule.Monthly))
+            .Generate();
+
+        // Act
+        var result = kpi.UseMetric(new KpiMetricSource(KpiFaker.SampledMetric.Code, KpiSnapshotSchedule.Weekly()), Actor, Now);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        kpi.Metric!.Schedule.Should().Be(KpiSnapshotSchedule.Weekly());
+        kpi.Metric.Sampling.Should().Be(KpiSampling.MedianOfAll);
+    }
+
+    [Fact]
+    public void UseMetric_ShouldKeepTheChosenSampling_WhenTheSourceNamesNoneForTheSameMetric()
+    {
+        // Arrange
+        var chosen = new KpiSampling(KpiSampleStatistic.Median, 80, KpiOutlierMethod.Forecasting);
+        var kpi = _faker.WithWindow(KpiMeasurementWindow.Cumulative(Feb16))
+            .WithMetric(new KpiMetricSource(KpiFaker.SampledMetric.Code, KpiSnapshotSchedule.Monthly, chosen))
+            .Generate();
+
+        // Act
+        kpi.UseMetric(new KpiMetricSource(KpiFaker.SampledMetric.Code, KpiSnapshotSchedule.Weekly()), Actor, Now);
+
+        // Assert
+        kpi.Metric!.Sampling.Should().Be(chosen);
+    }
+
+    [Fact]
+    public void UseMetric_ShouldTakeTheMetricsDefaultSampling_WhenSwitchingToAnotherMetricNamingNone()
+    {
+        // Arrange
+        var kpi = MetricKpi();
+
+        // Act
+        kpi.UseMetric(new KpiMetricSource(KpiFaker.SampledMetric.Code, KpiSnapshotSchedule.Weekly()), Actor, Now);
+
+        // Assert
+        kpi.Metric!.Sampling.Should().Be(KpiSampling.AverageOfAll);
+    }
+
+    [Fact]
+    public void UseMetric_ShouldMakeProvisionalValuesFinal_WhenTheSamplingChanged()
+    {
+        // Arrange
+        var median = new KpiMetricSource(KpiFaker.SampledMetric.Code, KpiSnapshotSchedule.Weekly(), KpiSampling.MedianOfAll);
+        var kpi = _faker.WithWindow(KpiMeasurementWindow.Cumulative(Feb16)).WithMetric(median).Generate();
+        var provisional = Computed(kpi, 6);
+
+        // Act
+        kpi.UseMetric(median with { Sampling = KpiSampling.AverageOfAll }, Actor, Now);
+
+        // Assert
+        provisional.State.Should().Be(KpiMeasurementState.Final);
+        provisional.Value.Should().Be(6);
+        kpi.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<KpiSourceChangedEvent>()
+            .Which.FinalizedMeasurementIds.Should().Equal(provisional.Id);
+    }
+
+    [Fact]
+    public void UseMetric_ShouldRaiseBothSamplings_WhenOnlyTheSamplingChanged()
+    {
+        // Arrange
+        var monthly = new KpiMetricSource(KpiFaker.SampledMetric.Code, KpiSnapshotSchedule.Monthly, KpiSampling.MedianOfAll);
+        var kpi = _faker.WithWindow(KpiMeasurementWindow.Cumulative(Feb16)).WithMetric(monthly).Generate();
+        var average = monthly with { Sampling = KpiSampling.MedianOfAll with { Statistic = KpiSampleStatistic.Average } };
+
+        // Act
+        var result = kpi.UseMetric(average, Actor, Now);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        kpi.Metric.Should().Be(average);
+        var changed = kpi.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<KpiSourceChangedEvent>().Subject;
+        changed.Metric.Should().Be(average);
+        changed.PreviousMetric.Should().Be(monthly);
+        changed.FinalizedMeasurementIds.Should().BeEmpty();
+    }
+
+    [Fact]
     public void UseMetric_ShouldSwitchAManualKpi_KeepingItsMeasurements_AndRaiseBothEnds()
     {
         // Arrange

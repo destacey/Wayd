@@ -1,18 +1,25 @@
 using Wayd.Common.Domain.Enums;
 using Wayd.Common.Domain.Kpis;
+using Wayd.Common.Domain.Metrics;
 
 namespace Wayd.Common.Domain.Tests.Sut.Kpis;
 
 public sealed class KpiMetricsTests
 {
-    private static KpiMetricDescriptor Metric(string code, string name = "Widget lead time", string subjectType = "test.kpis.metrics-subject") => new(
+    private static MetricDescriptor Widget(string code, string name = "Widget lead time", string subjectType = "test.kpis.metrics-subject") => new(
         code,
         name,
         "Median days a widget waits.",
-        "days",
-        KpiTargetDirection.Decrease,
         KpiMetricKind.Duration,
-        [subjectType],
+        MetricUnit.Fixed("days"),
+        [subjectType]);
+
+    private static KpiMetricDescriptor Metric(string code, string name = "Widget lead time", string subjectType = "test.kpis.metrics-subject") =>
+        Metric(Widget(code, name, subjectType));
+
+    private static KpiMetricDescriptor Metric(MetricDescriptor metric) => new(
+        metric,
+        KpiTargetDirection.Decrease,
         [KpiWindowKind.Rolling],
         KpiMeasurementWindow.Rolling(30, KpiRollingUnit.Days));
 
@@ -54,6 +61,48 @@ public sealed class KpiMetricsTests
     }
 
     [Fact]
+    public void Resolve_ShouldFail_ForAMetricInTheCatalogueThatNoKpiIsComputedFrom()
+    {
+        // Arrange
+        MetricCatalogue.Register(Widget("test.kpis.metrics-page-only", "Widgets in progress"));
+
+        // Act
+        var result = KpiMetrics.Resolve(" TEST.kpis.metrics-page-only ");
+
+        // Assert
+        result.Error.Should().Be(KpiErrors.MetricNotComputableAsKpi("Widgets in progress"));
+    }
+
+    [Fact]
+    public void Register_ShouldRegisterTheMetricInTheCatalogue()
+    {
+        // Arrange
+        var metric = Metric("test.kpis.metrics-catalogued");
+
+        // Act
+        KpiMetrics.Register(metric);
+
+        // Assert
+        MetricCatalogue.Resolve(metric.Code).Value.Should().BeSameAs(metric.Metric);
+    }
+
+    [Fact]
+    public void Register_ShouldAcceptAMetricAlreadyInTheCatalogue_AndRefuseADifferentOneUnderItsCode()
+    {
+        // Arrange
+        var widget = Widget("test.kpis.metrics-catalogue-conflict");
+        MetricCatalogue.Register(widget);
+
+        // Act
+        var same = () => KpiMetrics.Register(Metric(widget));
+        var other = () => KpiMetrics.Register(Metric("test.kpis.metrics-catalogue-conflict"));
+
+        // Assert
+        same.Should().NotThrow();
+        other.Should().Throw<InvalidOperationException>();
+    }
+
+    [Fact]
     public void Register_ShouldIgnoreTheSameDescriptorTwice_AndRefuseADifferentOneUnderItsCode()
     {
         // Arrange
@@ -62,7 +111,7 @@ public sealed class KpiMetricsTests
 
         // Act
         var again = () => KpiMetrics.Register(metric);
-        var other = () => KpiMetrics.Register(Metric("TEST.kpis.metrics-conflict"));
+        var other = () => KpiMetrics.Register(Metric(metric.Metric));
 
         // Assert
         again.Should().NotThrow();
@@ -70,7 +119,7 @@ public sealed class KpiMetricsTests
     }
 
     [Fact]
-    public void For_ShouldListOnlyTheMetricsForTheSubjectType_ByName()
+    public void For_ShouldListOnlyTheKpiMetricsForTheSubjectType_ByName()
     {
         // Arrange
         const string subjectType = "test.kpis.metrics-for";
@@ -78,6 +127,7 @@ public sealed class KpiMetricsTests
         var earlier = Metric("test.kpis.metrics-for-a", "aardvark time", subjectType);
         var elsewhere = Metric("test.kpis.metrics-for-c", "Elsewhere time", "test.kpis.metrics-other");
         KpiMetrics.Register(later, earlier, elsewhere);
+        MetricCatalogue.Register(Widget("test.kpis.metrics-for-d", "Middle count", subjectType));
 
         // Act
         var metrics = KpiMetrics.For(subjectType);

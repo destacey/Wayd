@@ -3,6 +3,7 @@ using Wayd.Common.Domain.Employees;
 using Wayd.Common.Domain.Enums;
 using Wayd.Common.Domain.Events;
 using Wayd.Common.Domain.Kpis;
+using Wayd.Common.Domain.Metrics;
 using Wayd.Common.Models;
 using Wayd.Infrastructure.IntegrationTests.Infrastructure;
 using Wayd.Infrastructure.Persistence.Context;
@@ -204,16 +205,17 @@ public sealed class KpiPersistenceIntegrationTests(SqlServerDbContextFixture fix
 
     /// <summary>A metric on the test gadget measured over a sample of items.</summary>
     private static readonly KpiMetricDescriptor SampledMetric = new(
-        "test.kpi-persistence.cycle-time",
-        "Gadget cycle time",
-        "Days a gadget takes.",
-        "days",
+        new MetricDescriptor(
+            "test.kpi-persistence.cycle-time",
+            "Gadget cycle time",
+            "Days a gadget takes.",
+            KpiMetricKind.Duration,
+            MetricUnit.Fixed("days"),
+            [GadgetType],
+            defaultSampling: KpiSampling.MedianOfAll),
         KpiTargetDirection.Decrease,
-        KpiMetricKind.Duration,
-        [GadgetType],
         [KpiWindowKind.Cumulative, KpiWindowKind.Rolling],
-        KpiMeasurementWindow.Rolling(90, KpiRollingUnit.Days),
-        KpiSampling.MedianOfAll);
+        KpiMeasurementWindow.Rolling(90, KpiRollingUnit.Days));
 
     [Fact]
     public async Task Save_ShouldKeepSeveralPointInTimeReadingsOnOneDay_ByTheirMoments()

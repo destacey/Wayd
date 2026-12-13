@@ -3,6 +3,7 @@ using Moq;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Application.Kpis.Metrics;
 using Wayd.Common.Domain.Kpis;
+using Wayd.Common.Domain.Metrics;
 using Wayd.Infrastructure.Kpis;
 using Wayd.Work.Application.Persistence;
 using Wayd.Work.Domain;
@@ -10,8 +11,8 @@ using Wayd.Work.Domain;
 namespace Wayd.Infrastructure.Tests.Sut.Kpis;
 
 /// <summary>
-/// Pins that every metric the application registers is computed by exactly one implementation, and measures only
-/// subject types that are registered.
+/// Pins that every KPI metric the application registers is computed by exactly one implementation, and that every
+/// metric in the catalogue applies only to subject types that are registered.
 /// </summary>
 /// <remarks>
 /// A metric without an implementation is never offered and a KPI sourced from it is never snapshotted; one naming a
@@ -50,13 +51,26 @@ public sealed class KpiMetricRegistrationTests
     }
 
     [Fact]
-    public void EveryMetric_MeasuresOnlyRegisteredSubjectTypes()
+    public void EveryCatalogueMetric_IsRegistered()
     {
         // Arrange
         using var provider = BuildProvider();
 
         // Act
-        var unregistered = WorkKpiMetrics.All
+        var registered = MetricCatalogue.All;
+
+        // Assert
+        registered.Should().Contain(WorkMetrics.All);
+    }
+
+    [Fact]
+    public void EveryMetric_AppliesOnlyToRegisteredSubjectTypes()
+    {
+        // Arrange
+        using var provider = BuildProvider();
+
+        // Act
+        var unregistered = WorkMetrics.All
             .SelectMany(m => m.SubjectTypes)
             .Where(type => KpiSubjectTypes.Resolve(type) is not { IsSuccess: true } resolved || resolved.Value.Key != type)
             .ToList();

@@ -146,6 +146,9 @@ public static class KpiErrors
     /// <summary>A metric code no module registered.</summary>
     public static string UnknownMetric(string code) => $"'{code}' is not a metric Wayd can compute.";
 
+    /// <summary>A metric that records' pages show but that is not computed as a KPI.</summary>
+    public static string MetricNotComputableAsKpi(string metricName) => $"{metricName} is shown on records' pages but cannot be computed as a KPI.";
+
     /// <summary>A metric that cannot measure the KPI's kind of record.</summary>
     public static string MetricNotForSubjectType(string metricName) => $"{metricName} cannot be measured on this kind of record.";
 

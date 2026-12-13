@@ -1,5 +1,6 @@
 using Wayd.Common.Domain.Enums;
 using Wayd.Common.Domain.Kpis;
+using Wayd.Common.Domain.Metrics;
 using Wayd.TestData.Core;
 
 namespace Wayd.Common.Domain.Tests.Data;
@@ -14,13 +15,14 @@ public sealed class KpiFaker : PrivateConstructorFaker<Kpi>
 
     /// <summary>A duration metric on <see cref="TestSubject"/>, cumulative or rolling, registered when the faker is built.</summary>
     public static readonly KpiMetricDescriptor TestMetric = new(
-        "test.kpis.cycle-time",
-        "Gadget cycle time",
-        "Median days a gadget takes.",
-        "days",
+        new MetricDescriptor(
+            "test.kpis.cycle-time",
+            "Gadget cycle time",
+            "Median days a gadget takes.",
+            KpiMetricKind.Duration,
+            MetricUnit.Fixed("days"),
+            [TestSubject.Key]),
         KpiTargetDirection.Decrease,
-        KpiMetricKind.Duration,
-        [TestSubject.Key],
         [KpiWindowKind.Cumulative, KpiWindowKind.Rolling],
         KpiMeasurementWindow.Rolling(90, KpiRollingUnit.Days));
 
@@ -29,21 +31,35 @@ public sealed class KpiFaker : PrivateConstructorFaker<Kpi>
     /// item by default; registered when the faker is built.
     /// </summary>
     public static readonly KpiMetricDescriptor SampledMetric = new(
-        "test.kpis.sampled-cycle-time",
-        "Sampled gadget cycle time",
-        "Days a gadget takes, averaged or as the median.",
-        "days",
+        new MetricDescriptor(
+            "test.kpis.sampled-cycle-time",
+            "Sampled gadget cycle time",
+            "Days a gadget takes, averaged or as the median.",
+            KpiMetricKind.Duration,
+            MetricUnit.Fixed("days"),
+            [TestSubject.Key],
+            defaultSampling: KpiSampling.AverageOfAll),
         KpiTargetDirection.Decrease,
-        KpiMetricKind.Duration,
-        [TestSubject.Key],
         [KpiWindowKind.Cumulative, KpiWindowKind.Rolling],
-        KpiMeasurementWindow.Rolling(90, KpiRollingUnit.Days),
-        KpiSampling.AverageOfAll);
+        KpiMeasurementWindow.Rolling(90, KpiRollingUnit.Days));
+
+    /// <summary>
+    /// A metric on <see cref="TestSubject"/> that records' pages show but no KPI is computed from; registered when the
+    /// faker is built.
+    /// </summary>
+    public static readonly MetricDescriptor PageOnlyMetric = new(
+        "test.kpis.gadgets-in-progress",
+        "Gadgets in progress",
+        "Gadgets being made now.",
+        KpiMetricKind.Count,
+        MetricUnit.Sizing,
+        [TestSubject.Key]);
 
     public KpiFaker()
     {
         KpiSubjectTypes.Register(TestSubject);
         KpiMetrics.Register(TestMetric, SampledMetric);
+        MetricCatalogue.Register(PageOnlyMetric);
 
         RuleFor(x => x.Id, f => f.Random.Guid());
         RuleFor(x => x.Key, f => f.Random.Int(1, 10000));

@@ -8,8 +8,8 @@ import {
 const testMenuItems: Item[] = [
   menuItem('Home', 'home', '/'),
   menuItem('Organizations', 'org', undefined, undefined, [
-    menuItem('Teams', 'org.teams', '/organizations/teams'),
     menuItem('Employees', 'org.employees', '/organizations/employees'),
+    menuItem('Teams', 'org.teams', '/organizations/teams'),
   ]),
   menuItem('PPM', 'ppm', undefined, undefined, [
     menuItem('Projects Dashboard', 'ppm.dashboards.projects', '/ppm/dashboards/projects'),
@@ -91,6 +91,24 @@ describe('findMenuKeysByPathname', () => {
     const result = findMenuKeysByPathname('/organizations/team-of-teams/5', routeKeyMap)
 
     expect(result.selectedKeys).toEqual(['org.teams'])
+    expect(result.openKeys).toEqual(['org'])
+  })
+
+  it('should break a shared-segment tie by the route sharing the most text', () => {
+    // Act — Employees is listed first and shares the /organizations segment as Teams does
+    const result = findMenuKeysByPathname('/organizations/team-of-teams/5', routeKeyMap)
+
+    // Assert
+    expect(result.selectedKeys).toEqual(['org.teams'])
+    expect(result.openKeys).toEqual(['org'])
+  })
+
+  it('should select Employees for an employee detail page', () => {
+    // Act
+    const result = findMenuKeysByPathname('/organizations/employees/42', routeKeyMap)
+
+    // Assert
+    expect(result.selectedKeys).toEqual(['org.employees'])
     expect(result.openKeys).toEqual(['org'])
   })
 

@@ -127,11 +127,23 @@ const countSharedSegments = (pathname: string, route: string): number => {
   return count
 }
 
+const countSharedCharacters = (pathname: string, route: string): number => {
+  let count = 0
+  while (
+    count < Math.min(pathname.length, route.length) &&
+    pathname[count] === route[count]
+  ) {
+    count++
+  }
+  return count
+}
+
 export const findMenuKeysByPathname = (
   pathname: string,
   routeKeyMap: Map<string, string>,
 ): { selectedKeys: string[]; openKeys: string[] } => {
   let bestScore = 0
+  let bestSharedText = 0
   let bestKey = ''
   let exactMatch = false
 
@@ -152,10 +164,18 @@ export const findMenuKeysByPathname = (
         exactMatch = true
       }
     } else if (!exactMatch) {
-      // Segment-based match (e.g. /organizations/team-of-teams → /organizations/teams)
+      // Segment-based match (e.g. /organizations/team-of-teams → /organizations/teams). Routes that
+      // share as many segments are told apart by how much text they share, so the page goes to
+      // Teams rather than to whichever /organizations/ item is listed first.
       const shared = countSharedSegments(pathname, route)
-      if (shared > 0 && shared > bestScore) {
+      const sharedText = countSharedCharacters(pathname, route)
+      if (
+        shared > 0 &&
+        (shared > bestScore ||
+          (shared === bestScore && sharedText > bestSharedText))
+      ) {
         bestScore = shared
+        bestSharedText = sharedText
         bestKey = key
       }
     }

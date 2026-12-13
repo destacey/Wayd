@@ -19,6 +19,20 @@ Ownership says who writes a record. Separately, a record may hold an external re
 
 ---
 
+## Employees (Platform)
+
+An employee (`Employee`, in `Wayd.Common.Domain/Employees`) is a person every module refers to: project and portfolio roles, work item assignees, request requesters, incident commanders, team members, roadmap owners. Employees are part of the platform, not of the Organization domain, so they exist whichever modules are on; teams, memberships, allocations and capacity are what Organization adds. A user account links to at most one employee. Their permissions (`Permissions.Employees.View/Create/Update/Delete/Import`) form their own **Employees** category; the API routes stay under `/api/organization/employees`, and the UI lists them first under **Organizations**, which stays in the menu whichever modules are on.
+
+Properties include name, emails, employee number, employee type, job title, department, office location, hire date, manager (forming the reporting chain) and active.
+
+Every employee is **Managed** or **Owned**:
+- **Managed** — Brought in and kept up to date by the active people connection (Entra ID or Workday); read-only in Wayd except the employee number, which the employee numbers import can correct. A full sync deactivates a person the people system stops sending.
+- **Owned** — Created in Wayd (API, MCP server, employee import) for someone the people system does not hold. Has an access end date: once it has passed in the system time zone, the employee and any linked user are deactivated within the hour. A people sync never changes an owned employee, but one matching on the connection's match key (employee number or email) is taken over and becomes managed, keeping its history.
+
+**Release to Wayd** turns a managed employee owned, with an access end date; **Activate** gives an inactive owned employee access again. Both need `Permissions.Employees.Update`.
+
+---
+
 ## Organization Domain
 
 ### Teams

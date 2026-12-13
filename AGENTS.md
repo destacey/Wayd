@@ -66,7 +66,7 @@ Wayd/
   Wayd.Common/                    # Shared libraries and base abstractions
   Wayd.Services/                  # Vertical slice domain services
     Wayd.Work/                    # Work items, sprints, workspaces, processes, workflows
-    Wayd.Organization/            # Teams, employees, memberships
+    Wayd.Organization/            # Teams, memberships, allocations, capacity (employees are platform, in Wayd.Common)
     Wayd.Planning/                # PIs, sprint mappings, objectives, risks, roadmaps
     Wayd.ProductManagement/       # Product catalog, versions, releases, deployments
     Wayd.ProjectPortfolioManagement/  # Portfolios, programs, projects, tasks

@@ -8,6 +8,7 @@ When delivery spans multiple teams, projects, and systems, visibility breaks dow
 
 Wayd supports:
 
+- **Employees** — The people every area refers to, synced from a people system or owned by Wayd; part of the platform, present whichever areas are used
 - **Organizations** — Teams and teams of teams with operating models, memberships, hierarchy, and (behind a feature flag) allocations, time away, team capacity, and KPI scorecards
 - **Planning** — Planning intervals (PIs), objectives, risks, roadmaps, planning poker, and story maps
 - **Work Management** — Workspaces, work items, sprints, work processes, workflows, and work types, synchronized from Azure DevOps; sprint metrics, reports, and delivery forecasting
@@ -25,6 +26,7 @@ Wayd supports:
 - [Navigation](docs/getting-started/navigation.mdx): Interface layout, sidebar navigation, and key areas
 - [Your Profile](docs/getting-started/your-profile.mdx): Profile, password, preferences, sessions, and personal access tokens
 - [MCP Server](docs/getting-started/mcp-server.mdx): Connecting AI assistants to Wayd through the `/mcp` endpoint, and moving from the retired `@wayd/mcp` package
+- [Employees](docs/user-guide/employees.mdx): The employees list and detail page, synced and Wayd-owned employees, releasing and activating
 - [Organizations](docs/user-guide/organizations/index.mdx): Teams, teams of teams, operating models, organizational hierarchy, allocations, time away, and team capacity
 - [Scorecards and KPIs](docs/user-guide/organizations/scorecards.mdx): KPIs on teams, PPM records and initiatives — targets, thresholds, measurements, metric-computed values
 - [Organizations Bulk Import](docs/user-guide/organizations/bulk-import.mdx): Loading employees, teams, the team hierarchy, and team staffing from CSV

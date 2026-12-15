@@ -135,7 +135,7 @@ waits, retries, stalls and retention — are in [Settings → System → Imports
 `POST /api/organization/employees/import`
 
 Loads [employees](./index.mdx#team-members) and their management chain. Imported employees are
-[owned by Wayd](./index.mdx#synced-and-wayd-owned-employees): no people sync changes or deactivates them, so
+[owned by Wayd](../employees.mdx#synced-and-wayd-owned-employees): no people sync changes or deactivates them, so
 each needs an `AccessEndDate`, and a people sync takes one over only if it later sends the same person on the
 key its connection matches on. A manager is referenced by employee
 number and may appear **anywhere in the same file** or already exist — the import resolves managers after
@@ -199,7 +199,7 @@ source reports, so an address added by import is removed unless the source repor
 `POST /api/organization/employees/import-numbers`
 
 Changes the employee numbers of people already in Wayd. Use it before connecting a people source that
-[matches employees by employee number](./index.mdx#synced-and-wayd-owned-employees), such as an HR system, when the numbers
+[matches employees by employee number](../employees.mdx#synced-and-wayd-owned-employees), such as an HR system, when the numbers
 in Wayd are not the ones that source holds. A directory with no employee numbers, for example, leaves each
 employee with a generated identifier instead; this import replaces those with the real numbers, so the new
 source finds every employee by number rather than creating a second copy of each person.

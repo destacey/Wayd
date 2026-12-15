@@ -21,7 +21,7 @@ public class TeamMetricDefaultsSettingsValidatorTests
     [Fact]
     public void Validate_AcceptsTheDefaults()
     {
-        // Act
+        // Arrange & Act
         var result = _sut.Validate(new TeamMetricDefaultsSettings());
 
         // Assert
@@ -31,7 +31,7 @@ public class TeamMetricDefaultsSettingsValidatorTests
     [Fact]
     public void Validate_AcceptsAChoiceOfMetricsThatApply()
     {
-        // Act
+        // Arrange & Act
         var result = _sut.Validate(With(
             Set(Methodology.Kanban, [TestTeamMetrics.Age.Code, TestTeamMetrics.Flow.Code], [TestTeamMetrics.Load.Code]),
             Set(Methodology.Scrum, [TestTeamMetrics.Pace.Code])));
@@ -43,7 +43,7 @@ public class TeamMetricDefaultsSettingsValidatorTests
     [Fact]
     public void Validate_AcceptsACodeTheCatalogueDoesNotKnow()
     {
-        // Act
+        // Arrange & Act
         var result = _sut.Validate(With(Set(Methodology.Kanban, ["test.team-defaults.switched-off", TestTeamMetrics.Flow.Code])));
 
         // Assert
@@ -53,7 +53,7 @@ public class TeamMetricDefaultsSettingsValidatorTests
     [Fact]
     public void Validate_RejectsTwoChoicesForOneMethodology()
     {
-        // Act
+        // Arrange & Act
         var result = _sut.Validate(With(
             Set(Methodology.Kanban, [TestTeamMetrics.Flow.Code]),
             Set(Methodology.Kanban, [TestTeamMetrics.Load.Code])));
@@ -65,7 +65,7 @@ public class TeamMetricDefaultsSettingsValidatorTests
     [Fact]
     public void Validate_RejectsAnEmptySet()
     {
-        // Act
+        // Arrange & Act
         var result = _sut.Validate(With(Set(Methodology.Kanban, [], [TestTeamMetrics.Flow.Code])));
 
         // Assert
@@ -77,7 +77,7 @@ public class TeamMetricDefaultsSettingsValidatorTests
     [InlineData(new[] { "test.team-defaults.flow" }, new[] { "test.team-defaults.flow" })]
     public void Validate_RejectsAMetricNamedTwice(string[] metrics, string[] excluded)
     {
-        // Act
+        // Arrange & Act
         var result = _sut.Validate(With(Set(Methodology.Kanban, metrics, excluded)));
 
         // Assert
@@ -88,14 +88,13 @@ public class TeamMetricDefaultsSettingsValidatorTests
     [Theory]
     [InlineData(new[] { "test.team-defaults.pace" }, new string[0])]
     [InlineData(new[] { "test.team-defaults.flow" }, new[] { "test.team-defaults.pace" })]
-    public void Validate_RejectsAKnownMetricThatDoesNotApplyToTheMethodology(string[] metrics, string[] excluded)
+    public void Validate_AcceptsAKnownMetricThatNoLongerAppliesToTheMethodology(string[] metrics, string[] excluded)
     {
-        // Act
+        // Arrange & Act
         var result = _sut.Validate(With(Set(Methodology.Kanban, metrics, excluded)));
 
         // Assert
-        result.Errors.Should().ContainSingle().Which.ErrorMessage
-            .Should().Be("Every metric in the Kanban default set must apply to Kanban teams.");
+        result.IsValid.Should().BeTrue(string.Join("; ", result.Errors));
     }
 
     [Theory]
@@ -103,7 +102,7 @@ public class TeamMetricDefaultsSettingsValidatorTests
     [InlineData(null)]
     public void Validate_RejectsABlankCode(string? code)
     {
-        // Act
+        // Arrange & Act
         var result = _sut.Validate(With(Set(Methodology.Kanban, [TestTeamMetrics.Flow.Code, code!])));
 
         // Assert
@@ -113,7 +112,7 @@ public class TeamMetricDefaultsSettingsValidatorTests
     [Fact]
     public void Validate_RejectsACodeLongerThanACodeMayBe()
     {
-        // Act
+        // Arrange & Act
         var result = _sut.Validate(With(Set(Methodology.Kanban, [new string('x', MetricDescriptor.CodeMaxLength + 1)])));
 
         // Assert
@@ -123,7 +122,7 @@ public class TeamMetricDefaultsSettingsValidatorTests
     [Fact]
     public void Validate_RejectsAnUndefinedMethodology()
     {
-        // Act
+        // Arrange & Act
         var result = _sut.Validate(With(Set((Methodology)99, ["test.team-defaults.unregistered"])));
 
         // Assert
@@ -133,7 +132,7 @@ public class TeamMetricDefaultsSettingsValidatorTests
     [Fact]
     public void Validate_RejectsMissingListsAsAnEmptySet()
     {
-        // Act
+        // Arrange & Act
         var result = _sut.Validate(With(new MethodologyMetricSet { Methodology = Methodology.Kanban, Metrics = null!, Excluded = null! }));
 
         // Assert

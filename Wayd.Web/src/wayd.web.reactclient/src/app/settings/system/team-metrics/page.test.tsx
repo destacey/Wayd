@@ -98,7 +98,7 @@ describe('TeamMetricsSettingsPage', () => {
   })
 
   it('offers an editor per methodology once the sets load', () => {
-    // Act
+    // Arrange & Act
     render(<TeamMetricsSettingsPage />)
 
     // Assert
@@ -110,7 +110,7 @@ describe('TeamMetricsSettingsPage', () => {
   })
 
   it('says which sets the organization has chosen', () => {
-    // Act
+    // Arrange & Act
     render(<TeamMetricsSettingsPage />)
 
     // Assert

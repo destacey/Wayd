@@ -5,14 +5,16 @@ namespace Wayd.Common.Application.SystemSettings.TeamMetricDefaults;
 
 /// <summary>
 /// Holds the organization's default team metric sets to one choice per methodology, each naming a metric at most
-/// once and only metrics that apply to it.
+/// once.
 /// </summary>
 /// <remarks>
-/// A code the catalogue does not know passes: it is a metric whose module is switched off, kept so switching it back
-/// on restores the choice. Whether a caller may name such a code is the command's decision, not the section's.
+/// Checks only what holds whatever the catalogue holds. Whether a metric applies to a methodology is the command's
+/// check, on the set it changes: the store validates the whole section on every save, so a metric that stopped
+/// applying to one methodology would otherwise block every save of the other.
 /// </remarks>
 public sealed class TeamMetricDefaultsSettingsValidator : AbstractValidator<TeamMetricDefaultsSettings>
 {
+    /// <summary>Builds the rules.</summary>
     public TeamMetricDefaultsSettingsValidator()
     {
         RuleFor(s => s.Methodologies)
@@ -39,11 +41,6 @@ public sealed class TeamMetricDefaultsSettingsValidator : AbstractValidator<Team
                     .Must(NameEachMetricOnce)
                     .WithMessage("A default set names each metric once, either in the set or left out of it.")
                     .OverridePropertyName(nameof(MethodologyMetricSet.Metrics));
-
-                set.RuleFor(s => s)
-                    .Must(NameOnlyMetricsThatApply)
-                    .WithMessage(s => $"Every metric in the {s.Methodology} default set must apply to {s.Methodology} teams.")
-                    .OverridePropertyName(nameof(MethodologyMetricSet.Metrics));
             });
     }
 
@@ -60,10 +57,4 @@ public sealed class TeamMetricDefaultsSettingsValidator : AbstractValidator<Team
         var codes = set.Metrics.Concat(set.Excluded).ToList();
         return codes.Distinct(StringComparer.OrdinalIgnoreCase).Count() == codes.Count;
     }
-
-    /// <summary>Whether every code the catalogue knows names a metric that applies to the set's methodology.</summary>
-    private static bool NameOnlyMetricsThatApply(MethodologyMetricSet set) =>
-        set.Metrics.Concat(set.Excluded).All(code =>
-            MetricCatalogue.Resolve(code) is not { IsSuccess: true } resolved
-            || resolved.Value.TeamRules.Any(r => r.Methodology == set.Methodology));
 }

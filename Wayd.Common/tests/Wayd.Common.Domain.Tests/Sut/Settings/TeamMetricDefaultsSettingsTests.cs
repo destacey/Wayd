@@ -132,9 +132,23 @@ public sealed class TeamMetricDefaultsSettingsTests
     }
 
     [Fact]
+    public void DefaultTeamSet_ReturnsTheShippedSet_WhenNothingInTheChoiceAppliesToTheTeam()
+    {
+        // Arrange — Pace needs a cadence, and everything else is left out
+        var settings = new TeamMetricDefaultsSettings().With(Set(Methodology.Kanban,
+            [Pace.Code], [Flow.Code, Age.Code, Load.Code]));
+
+        // Act
+        var set = settings.DefaultTeamSet(Methodology.Kanban, hasCadence: false, Catalogue);
+
+        // Assert
+        set.Should().Equal(Flow, Age);
+    }
+
+    [Fact]
     public void DefaultTeamSet_ChoosesFromTheRegisteredMetrics_WhenGivenNone()
     {
-        // Arrange
+        // Arrange — registered for the rest of the run; with no default position it changes no shipped set
         var registered = TeamMetric("test.defaults.registered", new TeamMetricRule(Methodology.Kanban));
         MetricCatalogue.Register(registered);
         var settings = new TeamMetricDefaultsSettings().With(Set(Methodology.Kanban, [registered.Code]));
@@ -145,6 +159,67 @@ public sealed class TeamMetricDefaultsSettingsTests
         // Assert
         set.Should().NotBeEmpty();
         set[0].Should().BeSameAs(registered);
+    }
+
+    #endregion
+
+    #region Choose
+
+    [Fact]
+    public void Choose_SavesTheMetricsInOrderAndLeavesOutTheRestThatApply()
+    {
+        // Arrange
+        var settings = new TeamMetricDefaultsSettings();
+
+        // Act
+        var changed = settings.Choose(Methodology.Kanban, [Age, Flow], Catalogue);
+
+        // Assert
+        changed.For(Methodology.Kanban).Should().Be(Set(Methodology.Kanban, [Age.Code, Flow.Code], [Load.Code, Pace.Code]));
+    }
+
+    [Fact]
+    public void Choose_KeepsTheOtherMethodologysChoice()
+    {
+        // Arrange
+        var scrum = Set(Methodology.Scrum, [Pace.Code], [Age.Code, Flow.Code, Load.Code, Promise.Code]);
+        var settings = new TeamMetricDefaultsSettings().With(scrum);
+
+        // Act
+        var changed = settings.Choose(Methodology.Kanban, [Flow], Catalogue);
+
+        // Assert
+        changed.For(Methodology.Scrum).Should().Be(scrum);
+    }
+
+    [Fact]
+    public void Choose_KeepsCodesTheMetricsDoNotHoldWhereTheEarlierChoiceHadThem()
+    {
+        // Arrange
+        var settings = new TeamMetricDefaultsSettings().With(Set(Methodology.Kanban,
+            [Flow.Code, "test.defaults.switched-off", Age.Code, "test.defaults.switched-off-last"],
+            ["test.defaults.switched-off-left-out", Load.Code]));
+
+        // Act
+        var changed = settings.Choose(Methodology.Kanban, [Age, Flow], Catalogue);
+
+        // Assert
+        changed.For(Methodology.Kanban).Should().Be(Set(Methodology.Kanban,
+            [Age.Code, "test.defaults.switched-off", Flow.Code, "test.defaults.switched-off-last"],
+            [Load.Code, Pace.Code, "test.defaults.switched-off-left-out"]));
+    }
+
+    [Fact]
+    public void Choose_DropsACodeThatNoLongerAppliesToTheMethodology()
+    {
+        // Arrange — Promise is Scrum only
+        var settings = new TeamMetricDefaultsSettings().With(Set(Methodology.Kanban, [Promise.Code, Flow.Code], [Load.Code]));
+
+        // Act
+        var changed = settings.Choose(Methodology.Kanban, [Flow], Catalogue);
+
+        // Assert
+        changed.For(Methodology.Kanban).Should().Be(Set(Methodology.Kanban, [Flow.Code], [Age.Code, Load.Code, Pace.Code]));
     }
 
     #endregion

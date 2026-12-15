@@ -17319,8 +17319,9 @@ export interface SetTaskPersonasRequest {
  */
 export interface SetTeamMetricDefaultsRequest {
   /**
-     * The codes of the metrics in the default set, in the order teams show them: at least one, each once, and each
-     * a metric that applies to teams of the methodology. Every other metric that applies is left out.
+     * The codes of the metrics in the default set, in the order teams show them: at least one, each once, each a
+     * metric that applies to teams of the methodology, and at least one that teams without a reporting cadence can
+     * show. Every other metric that applies is left out.
      * @items.minLength 1
      * @items.maxLength 64
      */

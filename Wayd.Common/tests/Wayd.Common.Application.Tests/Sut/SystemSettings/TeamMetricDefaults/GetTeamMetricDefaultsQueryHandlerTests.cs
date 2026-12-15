@@ -25,7 +25,7 @@ public class GetTeamMetricDefaultsQueryHandlerTests
     [Fact]
     public async Task Handle_ReturnsEveryMethodologyInOrder()
     {
-        // Act
+        // Arrange & Act
         var result = await Get(new TeamMetricDefaultsSettings());
 
         // Assert
@@ -35,7 +35,7 @@ public class GetTeamMetricDefaultsQueryHandlerTests
     [Fact]
     public async Task Handle_ListsTheShippedSetThenTheRestByName_WhenNothingIsChosen()
     {
-        // Act
+        // Arrange & Act
         var result = await Get(new TeamMetricDefaultsSettings());
 
         // Assert

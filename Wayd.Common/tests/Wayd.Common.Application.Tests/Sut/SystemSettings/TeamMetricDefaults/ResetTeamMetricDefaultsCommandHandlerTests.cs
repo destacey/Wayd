@@ -14,6 +14,8 @@ public class ResetTeamMetricDefaultsCommandHandlerTests
     private readonly Mock<ISystemSettingsStore> _store = new();
     private readonly Mock<ICurrentUser> _currentUser = new();
     private readonly Guid _employeeId = Guid.NewGuid();
+    private TeamMetricDefaultsSettings _stored = new();
+    private TeamMetricDefaultsSettings? _saved;
 
     private static readonly MethodologyMetricSet Scrum = new() { Methodology = Methodology.Scrum, Metrics = ["test.reset.pace"] };
     private static readonly MethodologyMetricSet Kanban = new() { Methodology = Methodology.Kanban, Metrics = ["test.reset.flow"] };
@@ -22,52 +24,51 @@ public class ResetTeamMetricDefaultsCommandHandlerTests
     {
         _currentUser.Setup(u => u.GetUserId()).Returns("admin-1");
         _currentUser.Setup(u => u.GetEmployeeId()).Returns(_employeeId);
-        _store.Setup(s => s.Save(It.IsAny<TeamMetricDefaultsSettings>(), It.IsAny<EventActor>(), It.IsAny<CancellationToken>()))
+        _store.Setup(s => s.Update(It.IsAny<Func<TeamMetricDefaultsSettings, TeamMetricDefaultsSettings>>(), It.IsAny<EventActor>(), It.IsAny<CancellationToken>()))
+            .Callback<Func<TeamMetricDefaultsSettings, TeamMetricDefaultsSettings>, EventActor, CancellationToken>((change, _, _) => _saved = change(_stored))
             .ReturnsAsync(Result.Success());
     }
 
     private ResetTeamMetricDefaultsCommandHandler CreateHandler() => new(_store.Object, _currentUser.Object);
 
     [Fact]
-    public async Task Handle_DropsTheMethodologysChoiceAndKeepsTheOthers()
+    public async Task Handle_DropsTheMethodologysStoredChoiceAndKeepsTheOthers()
     {
         // Arrange
-        _store.Setup(s => s.Get<TeamMetricDefaultsSettings>(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new TeamMetricDefaultsSettings().With(Scrum).With(Kanban));
+        _stored = new TeamMetricDefaultsSettings().With(Scrum).With(Kanban);
 
         // Act
         var result = await CreateHandler().Handle(new ResetTeamMetricDefaultsCommand(Methodology.Scrum), TestContext.Current.CancellationToken);
 
         // Assert
         result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
-        _store.Verify(s => s.Save(
-            new TeamMetricDefaultsSettings().With(Kanban),
+        _saved.Should().Be(new TeamMetricDefaultsSettings().With(Kanban));
+        _store.Verify(s => s.Update(
+            It.IsAny<Func<TeamMetricDefaultsSettings, TeamMetricDefaultsSettings>>(),
             EventActor.User("admin-1", _employeeId),
             It.IsAny<CancellationToken>()), Times.Once);
+        _store.Verify(s => s.Get<TeamMetricDefaultsSettings>(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
-    public async Task Handle_SavesNothing_WhenTheMethodologyHasNoChoice()
+    public async Task Handle_ChangesNothing_WhenTheMethodologyHasNoChoice()
     {
         // Arrange
-        _store.Setup(s => s.Get<TeamMetricDefaultsSettings>(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new TeamMetricDefaultsSettings().With(Kanban));
+        _stored = new TeamMetricDefaultsSettings().With(Kanban);
 
         // Act
         var result = await CreateHandler().Handle(new ResetTeamMetricDefaultsCommand(Methodology.Scrum), TestContext.Current.CancellationToken);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        _store.Verify(s => s.Save(It.IsAny<TeamMetricDefaultsSettings>(), It.IsAny<EventActor>(), It.IsAny<CancellationToken>()), Times.Never);
+        _saved.Should().Be(_stored);
     }
 
     [Fact]
     public async Task Handle_ReturnsTheStoresFailure()
     {
         // Arrange
-        _store.Setup(s => s.Get<TeamMetricDefaultsSettings>(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new TeamMetricDefaultsSettings().With(Scrum));
-        _store.Setup(s => s.Save(It.IsAny<TeamMetricDefaultsSettings>(), It.IsAny<EventActor>(), It.IsAny<CancellationToken>()))
+        _store.Setup(s => s.Update(It.IsAny<Func<TeamMetricDefaultsSettings, TeamMetricDefaultsSettings>>(), It.IsAny<EventActor>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Failure("Another save got in first."));
 
         // Act

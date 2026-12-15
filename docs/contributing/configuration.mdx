@@ -668,6 +668,16 @@ it, so another API instance serves the old values for at most that long.
   `SystemSettingsSection`, with an id derived from the scope and key (`SystemSettingsSection.IdFor<T>()`),
   so a section's history can be read before its row exists.
 
+A command that changes part of a section, such as one methodology's entry in `TeamMetricDefaultsSettings`,
+calls `ISystemSettingsStore.Update` with a function from the current values to the new ones instead. It
+applies the function to the stored row, not to a cached read, and then saves as `Save` does: building on
+`Get` would put back whatever another instance saved in the last five minutes.
+
+The validator runs on the whole section at every save, so keep in it only the rules that hold whatever else
+changes. A rule that depends on the metric catalogue or another module goes in the command and checks only
+what the command changes: in the validator, a release that changed that catalogue or module would block
+every save of the section until someone repaired an unrelated part of it.
+
 `Scope` is always `System` today. It is there so per-organization or per-tenant overrides can be added
 without reshaping the table.
 

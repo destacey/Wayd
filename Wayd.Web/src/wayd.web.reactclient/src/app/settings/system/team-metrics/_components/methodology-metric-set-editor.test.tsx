@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MethodologyMetricDefaultsDto } from '@/src/services/api/wayd.schemas'
 import { refused } from '@/src/services/api-response-error-test-utils'
@@ -104,7 +104,7 @@ describe('MethodologyMetricSetEditor', () => {
   })
 
   it('lists the set in order and the rest by name', () => {
-    // Act
+    // Arrange & Act
     renderEditor()
 
     // Assert
@@ -120,7 +120,7 @@ describe('MethodologyMetricSetEditor', () => {
   })
 
   it('marks a metric that needs a reporting cadence', () => {
-    // Act
+    // Arrange & Act
     renderEditor()
 
     // Assert
@@ -248,7 +248,7 @@ describe('MethodologyMetricSetEditor', () => {
   })
 
   it('disables moving the first up and the last down', () => {
-    // Act
+    // Arrange & Act
     renderEditor()
 
     // Assert
@@ -300,8 +300,37 @@ describe('MethodologyMetricSetEditor', () => {
     )
   })
 
+  it.each([
+    [
+      false,
+      'Teams that have not saved a set of their own show the set Wayd ships.',
+    ],
+    [
+      true,
+      'Teams that have not saved a set of their own show the set Wayd ships. Your unsaved changes are discarded.',
+    ],
+  ])(
+    'warns of discarding unsaved changes on a return to the shipped set only when there are some (%s)',
+    async (edited, warning) => {
+      // Arrange
+      renderEditor({ set: { ...kanban, isCustomized: true } })
+      if (edited)
+        await userEvent.click(
+          screen.getByRole('button', { name: 'Remove Throughput' }),
+        )
+
+      // Act
+      await userEvent.click(
+        screen.getByRole('button', { name: "Return to Wayd's default" }),
+      )
+
+      // Assert
+      expect(await screen.findByText(warning)).toBeInTheDocument()
+    },
+  )
+
   it('offers no return to the shipped set while it is in effect', () => {
-    // Act
+    // Arrange & Act
     renderEditor()
 
     // Assert
@@ -336,11 +365,113 @@ describe('MethodologyMetricSetEditor', () => {
   })
 
   it('offers no changes without permission to update', () => {
-    // Act
+    // Arrange & Act
     renderEditor({ canUpdate: false })
 
     // Assert
     expect(inSet()).toHaveLength(3)
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+  it('keeps unsaved edits when the same set is given again', async () => {
+    // Arrange — a save of the other methodology refetches, and structural
+    // sharing hands this editor the very same set
+    const { rerender } = renderEditor()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Remove Throughput' }),
+    )
+
+    // Act
+    rerender(<MethodologyMetricSetEditor set={kanban} canUpdate={true} />)
+
+    // Assert
+    expect(inSet()).toHaveLength(2)
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+  })
+
+  it("shows the server's own messages when a save is refused as invalid", async () => {
+    // Arrange
+    mockSet.mockReturnValue(
+      rejects(
+        refused({
+          status: 422,
+          errors: { Metrics: ['A default set names each metric once.'] },
+        }),
+      ),
+    )
+    renderEditor()
+    await userEvent.click(screen.getByRole('button', { name: 'Add Aging' }))
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    // Assert
+    expect(mockError).toHaveBeenCalledWith(
+      'A default set names each metric once.',
+    )
+  })
+
+  it('shows the server refusal when a return to the shipped set fails', async () => {
+    // Arrange
+    mockReset.mockReturnValue(
+      rejects(refused({ status: 400, detail: 'These settings were changed.' })),
+    )
+    renderEditor({ set: { ...kanban, isCustomized: true } })
+    await userEvent.click(
+      screen.getByRole('button', { name: "Return to Wayd's default" }),
+    )
+
+    // Act
+    await userEvent.click(
+      await screen.findByRole('button', { name: "Return to Wayd's" }),
+    )
+
+    // Assert
+    expect(mockError).toHaveBeenCalledWith('These settings were changed.')
+    expect(mockSuccess).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['Move Cycle Time up', 'Move Cycle Time up'],
+    ['Move Throughput up', 'Move Throughput down'],
+    ['Move Throughput down', 'Move Throughput up'],
+    ['Move Work in Progress down', 'Move Work in Progress down'],
+    ['Remove Throughput', 'Add Throughput'],
+    ['Add Aging', 'Remove Aging'],
+  ])('keeps focus on the metric after %s', async (pressed, focused) => {
+    // Arrange
+    renderEditor()
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: pressed }))
+
+    // Assert
+    expect(screen.getByRole('button', { name: focused })).toHaveFocus()
+  })
+
+  it('names the metric, not its code, while one is dragged', async () => {
+    // Arrange
+    renderEditor()
+    const handle = screen.getByRole('button', { name: 'Drag Throughput' })
+
+    // Act
+    fireEvent.keyDown(handle, { code: 'Space' })
+
+    // Assert — jsdom lays nothing out, so the pickup is at once over a row
+    const live = await screen.findByText(/^Throughput (was|is)/)
+    expect(live).toHaveAttribute('aria-live')
+    expect(live.textContent).not.toMatch(/work\./)
+  })
+
+  it('says when no metric applies', () => {
+    // Arrange
+    const none: MethodologyMetricDefaultsDto = { ...kanban, metrics: [] }
+
+    // Act
+    renderEditor({ set: none })
+
+    // Assert
+    expect(
+      screen.getByText('No metrics apply to Kanban teams.'),
+    ).toBeInTheDocument()
   })
 })

@@ -47,11 +47,13 @@ public sealed class SetTeamMetricDefaultsRequestValidatorTests
         result.ShouldHaveValidationErrorFor(r => r.Metrics);
     }
 
-    [Fact]
-    public void AMetricNamedTwice_Fails()
+    [Theory]
+    [InlineData("WORK.team-throughput")]
+    [InlineData(" work.team-throughput ")]
+    public void AMetricNamedTwice_Fails(string again)
     {
         // Arrange
-        var request = new SetTeamMetricDefaultsRequest { Metrics = ["work.team-throughput", "WORK.team-throughput"] };
+        var request = new SetTeamMetricDefaultsRequest { Metrics = ["work.team-throughput", again] };
 
         // Act
         var result = _validator.TestValidate(request);

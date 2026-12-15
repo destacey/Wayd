@@ -8,6 +8,7 @@ import {
   PlusCircleOutlined,
 } from '@ant-design/icons'
 import {
+  Announcements,
   closestCenter,
   DndContext,
   DragEndEvent,
@@ -24,8 +25,8 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Button, Flex, Popconfirm, Tag, Typography } from 'antd'
-import { FC, ReactNode, useState } from 'react'
+import { Button, Flex, Popconfirm, Tag, Tooltip, Typography } from 'antd'
+import { FC, ReactNode, useEffect, useRef, useState } from 'react'
 import { useMessage } from '@/src/components/contexts/messaging'
 import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
 import { formErrorFeedback } from '@/src/utils'
@@ -50,6 +51,11 @@ const chosenCodes = (set: MethodologyMetricDefaultsDto) =>
 
 const sameOrder = (a: string[], b: string[]) =>
   a.length === b.length && a.every((code, i) => code === b[i])
+
+type FocusAction = 'up' | 'down' | 'remove' | 'add'
+
+/** Marks a metric's button so focus can follow the metric when it moves. */
+const focusKey = (action: FocusAction, code: string) => `${action}:${code}`
 
 interface MetricTextProps {
   metric: TeamMetricDefaultsMetricDto
@@ -123,7 +129,10 @@ const ChosenRow: FC<ChosenRowProps> = ({
             aria-label={`Drag ${metric.name}`}
           />
         )}
-        <span className={styles.position}>{position}</span>
+        {/* The list already numbers its items for a screen reader. */}
+        <span className={styles.position} aria-hidden>
+          {position}
+        </span>
         <MetricText metric={metric} methodology={methodology} />
         {canUpdate && (
           <>
@@ -134,6 +143,7 @@ const ChosenRow: FC<ChosenRowProps> = ({
               disabled={isFirst}
               onClick={() => onMove(-1)}
               aria-label={`Move ${metric.name} up`}
+              data-focus-key={focusKey('up', metric.code)}
             />
             <Button
               type="text"
@@ -142,20 +152,25 @@ const ChosenRow: FC<ChosenRowProps> = ({
               disabled={isLast}
               onClick={() => onMove(1)}
               aria-label={`Move ${metric.name} down`}
+              data-focus-key={focusKey('down', metric.code)}
             />
-            <Button
-              type="text"
-              size="small"
-              icon={<MinusCircleOutlined />}
-              disabled={!canRemove}
+            <Tooltip
               title={
                 canRemove
                   ? undefined
                   : 'A default set holds at least one metric.'
               }
-              onClick={onRemove}
-              aria-label={`Remove ${metric.name}`}
-            />
+            >
+              <Button
+                type="text"
+                size="small"
+                icon={<MinusCircleOutlined />}
+                disabled={!canRemove}
+                onClick={onRemove}
+                aria-label={`Remove ${metric.name}`}
+                data-focus-key={focusKey('remove', metric.code)}
+              />
+            </Tooltip>
           </>
         )}
       </div>
@@ -223,8 +238,57 @@ const MethodologyMetricSetEditor: FC<MethodologyMetricSetEditorProps> = ({
     .sort((a, b) => caseInsensitiveCompare(a.name, b.name))
   const isDirty = !sameOrder(chosen, chosenCodes(set))
 
-  const move = (index: number, offset: -1 | 1) =>
-    setChosen(arrayMove(chosen, index, index + offset))
+  // Moving, adding or removing a metric disables or unmounts the button that
+  // was pressed, so focus follows the metric rather than falling to the page.
+  const rootRef = useRef<HTMLDivElement>(null)
+  const pendingFocus = useRef<string | null>(null)
+  useEffect(() => {
+    const key = pendingFocus.current
+    if (!key) return
+    pendingFocus.current = null
+    rootRef.current
+      ?.querySelector<HTMLElement>(`[data-focus-key="${key}"]`)
+      ?.focus()
+  }, [chosen])
+
+  const change = (next: string[], focus: string) => {
+    pendingFocus.current = focus
+    setChosen(next)
+  }
+
+  const describe = (id: string | number) =>
+    byCode.get(String(id))?.name ?? String(id)
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => `Picked up ${describe(active.id)}.`,
+    onDragOver: ({ active, over }) =>
+      over
+        ? `${describe(active.id)} is over ${describe(over.id)}.`
+        : `${describe(active.id)} is no longer over the list.`,
+    onDragEnd: ({ active, over }) =>
+      over
+        ? `${describe(active.id)} was dropped on ${describe(over.id)}.`
+        : `${describe(active.id)} was dropped.`,
+    onDragCancel: ({ active }) =>
+      `Moving ${describe(active.id)} was cancelled.`,
+  }
+
+  const move = (index: number, offset: -1 | 1) => {
+    const code = chosen[index]
+    const to = index + offset
+    const atEnd = to === 0 || to === chosen.length - 1
+    // At either end the arrow just pressed is disabled, so focus takes the other.
+    const action = offset < 0 ? (atEnd ? 'down' : 'up') : atEnd ? 'up' : 'down'
+    change(arrayMove(chosen, index, to), focusKey(action, code))
+  }
+
+  const remove = (code: string) =>
+    change(
+      chosen.filter((c) => c !== code),
+      focusKey('add', code),
+    )
+
+  const add = (code: string) =>
+    change([...chosen, code], focusKey('remove', code))
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return
@@ -249,6 +313,7 @@ const MethodologyMetricSetEditor: FC<MethodologyMetricSetEditorProps> = ({
         formErrorFeedback(
           error,
           `An error occurred while saving the ${set.methodology} default metric set.`,
+          { fieldNames: [] },
         ).message,
       )
     }
@@ -265,13 +330,14 @@ const MethodologyMetricSetEditor: FC<MethodologyMetricSetEditorProps> = ({
         formErrorFeedback(
           error,
           `An error occurred while resetting the ${set.methodology} default metric set.`,
+          { fieldNames: [] },
         ).message,
       )
     }
   }
 
   return (
-    <Flex vertical gap="middle">
+    <Flex vertical gap="middle" ref={rootRef}>
       <Section
         title="In the default set"
         hint="What a team shows, in this order, until it saves a set of its own."
@@ -280,6 +346,7 @@ const MethodologyMetricSetEditor: FC<MethodologyMetricSetEditorProps> = ({
           sensors={sensors}
           collisionDetection={closestCenter}
           onDragEnd={handleDragEnd}
+          accessibility={{ announcements }}
         >
           <SortableContext
             items={chosen}
@@ -303,13 +370,18 @@ const MethodologyMetricSetEditor: FC<MethodologyMetricSetEditorProps> = ({
                     isLast={index === chosen.length - 1}
                     canRemove={chosen.length > 1}
                     onMove={(offset) => move(index, offset)}
-                    onRemove={() => setChosen(chosen.filter((c) => c !== code))}
+                    onRemove={() => remove(code)}
                   />
                 )
               })}
             </ol>
           </SortableContext>
         </DndContext>
+        {chosen.length === 0 && (
+          <Text type="secondary">
+            {`No metrics apply to ${set.methodology} teams.`}
+          </Text>
+        )}
       </Section>
       {leftOut.length > 0 && (
         <Section
@@ -329,8 +401,9 @@ const MethodologyMetricSetEditor: FC<MethodologyMetricSetEditorProps> = ({
                       type="text"
                       size="small"
                       icon={<PlusCircleOutlined />}
-                      onClick={() => setChosen([...chosen, metric.code])}
+                      onClick={() => add(metric.code)}
                       aria-label={`Add ${metric.name}`}
+                      data-focus-key={focusKey('add', metric.code)}
                     />
                   )}
                 </div>
@@ -357,7 +430,11 @@ const MethodologyMetricSetEditor: FC<MethodologyMetricSetEditorProps> = ({
           {set.isCustomized && (
             <Popconfirm
               title={`Return the ${set.methodology} default set to Wayd's?`}
-              description="Teams that have not saved a set of their own show the set Wayd ships."
+              description={
+                isDirty
+                  ? 'Teams that have not saved a set of their own show the set Wayd ships. Your unsaved changes are discarded.'
+                  : 'Teams that have not saved a set of their own show the set Wayd ships.'
+              }
               okText="Return to Wayd's"
               onConfirm={reset}
             >

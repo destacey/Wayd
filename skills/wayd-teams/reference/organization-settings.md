@@ -67,8 +67,9 @@ ships. Reading needs `Permissions.SystemSettings.View`, and changing `Permission
 
 - **Read before you set.** `metrics` lists every metric that applies to the methodology: those in the set first,
   with their `position`, then the rest by name with none. Take the codes from there.
-- **Set replaces the whole set.** Send every metric that should be in it, in order: at least one, each once.
-  Every other metric that applies is left out. To move one metric, send the full list in its new order.
+- **Set replaces the whole set.** Send every metric that should be in it, in order: at least one, each once, and at
+  least one that a team without a reporting cadence can show. Every other metric that applies is left out. To
+  move one metric, send the full list in its new order.
 - **Only metrics that apply.** Predictability and say/do apply only to Scrum. A metric with `requiresCadence`
   applies to a team of that methodology only with a reporting cadence: it may be in the set, but a team without a
   cadence does not show it. Say so when adding one.

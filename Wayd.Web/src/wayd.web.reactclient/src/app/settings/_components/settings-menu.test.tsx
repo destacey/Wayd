@@ -154,6 +154,14 @@ describe('SettingsMenu', () => {
       expect(screen.getByText('Sprint Metrics')).toBeInTheDocument()
     })
 
+    it('puts the team metric defaults under System', () => {
+      // Arrange & Act
+      renderMenu()
+
+      // Assert
+      expect(screen.getByText('Team Metrics')).toBeInTheDocument()
+    })
+
     it('hides Planning when the planning poker flag is off', () => {
       // Arrange — the group holds only estimation scales, so the flag takes
       // the whole group with it.

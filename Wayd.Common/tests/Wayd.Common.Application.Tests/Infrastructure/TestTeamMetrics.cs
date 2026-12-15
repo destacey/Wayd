@@ -6,7 +6,8 @@ namespace Wayd.Common.Application.Tests.Infrastructure;
 
 /// <summary>
 /// Team metrics for the default team metric set tests, registered in the process-wide <see cref="MetricCatalogue"/>.
-/// No other test in this project registers a team metric, so these are every team metric the handlers see.
+/// The handlers read every team metric in the catalogue, so these must be the only ones: <see cref="Register"/>
+/// fails loudly when another test registers a team metric, rather than leaving these tests to fail obscurely.
 /// </summary>
 internal static class TestTeamMetrics
 {
@@ -28,8 +29,18 @@ internal static class TestTeamMetrics
     public static readonly MetricDescriptor Load = Metric("test.team-defaults.load", "Load",
         new TeamMetricRule(Methodology.Kanban, DefaultPosition: 2));
 
-    /// <summary>Registers every metric above. Idempotent.</summary>
-    public static void Register() => MetricCatalogue.Register(Pace, Flow, Age, Load);
+    /// <summary>Registers every metric above, and checks no other team metric is registered. Idempotent.</summary>
+    /// <exception cref="InvalidOperationException">Another team metric is registered in the catalogue.</exception>
+    public static void Register()
+    {
+        MetricDescriptor[] metrics = [Pace, Flow, Age, Load];
+        MetricCatalogue.Register(metrics);
+
+        var others = MetricCatalogue.For(TeamMetricRule.SubjectType).Except(metrics).Select(m => m.Code).ToList();
+        if (others.Count > 0)
+            throw new InvalidOperationException(
+                $"The default team metric set tests expect only their own team metrics, but {string.Join(", ", others)} are registered too.");
+    }
 
     private static MetricDescriptor Metric(string code, string name, params TeamMetricRule[] rules) => new(
         code, name, $"{name} of widgets.", KpiMetricKind.Count, MetricUnit.Sizing, [TeamMetricRule.SubjectType], rules);

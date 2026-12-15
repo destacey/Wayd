@@ -12,13 +12,14 @@ public sealed record ResetTeamMetricDefaultsCommand(Methodology Methodology) : I
 /// <summary>Requires a defined methodology.</summary>
 public sealed class ResetTeamMetricDefaultsCommandValidator : AbstractValidator<ResetTeamMetricDefaultsCommand>
 {
+    /// <summary>Builds the rules.</summary>
     public ResetTeamMetricDefaultsCommandValidator()
     {
         RuleFor(c => c.Methodology).IsInEnum();
     }
 }
 
-/// <summary>Drops the methodology's choice as the current user; does nothing when there is none.</summary>
+/// <summary>Drops the methodology's choice as the current user; saves nothing when there is none.</summary>
 public sealed class ResetTeamMetricDefaultsCommandHandler(
     ISystemSettingsStore store,
     ICurrentUser currentUser)
@@ -27,15 +28,11 @@ public sealed class ResetTeamMetricDefaultsCommandHandler(
     private readonly ISystemSettingsStore _store = store;
     private readonly ICurrentUser _currentUser = currentUser;
 
-    public async Task<Result> Handle(ResetTeamMetricDefaultsCommand request, CancellationToken cancellationToken)
-    {
-        var current = await _store.Get<TeamMetricDefaultsSettings>(cancellationToken);
-        if (current.For(request.Methodology) is null)
-            return Result.Success();
-
-        return await _store.Save(
-            current.Without(request.Methodology),
+    /// <summary>Drops the choice, failing only when another save of the section got in first.</summary>
+    public async Task<Result> Handle(ResetTeamMetricDefaultsCommand request, CancellationToken cancellationToken) =>
+        // Built on the stored choices, not a cached read, so a save of another methodology on another instance stands.
+        await _store.Update<TeamMetricDefaultsSettings>(
+            current => current.Without(request.Methodology),
             EventActor.User(_currentUser.GetUserId(), _currentUser.GetEmployeeId()),
             cancellationToken);
-    }
 }

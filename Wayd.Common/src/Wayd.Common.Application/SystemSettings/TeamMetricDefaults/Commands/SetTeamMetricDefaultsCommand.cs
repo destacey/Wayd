@@ -15,6 +15,7 @@ public sealed record SetTeamMetricDefaultsCommand(Methodology Methodology, IRead
 /// <summary>Requires a defined methodology and a list of metrics.</summary>
 public sealed class SetTeamMetricDefaultsCommandValidator : AbstractValidator<SetTeamMetricDefaultsCommand>
 {
+    /// <summary>Builds the rules.</summary>
     public SetTeamMetricDefaultsCommandValidator()
     {
         RuleFor(c => c.Methodology).IsInEnum();
@@ -22,7 +23,10 @@ public sealed class SetTeamMetricDefaultsCommandValidator : AbstractValidator<Se
     }
 }
 
-/// <summary>Resolves the chosen metrics, records those left out, and saves the methodology's choice as the current user.</summary>
+/// <summary>
+/// Resolves the chosen metrics, checks they make a set every team of the methodology can show, and saves the
+/// methodology's choice as the current user.
+/// </summary>
 public sealed class SetTeamMetricDefaultsCommandHandler(
     ISystemSettingsStore store,
     ICurrentUser currentUser)
@@ -31,6 +35,10 @@ public sealed class SetTeamMetricDefaultsCommandHandler(
     private readonly ISystemSettingsStore _store = store;
     private readonly ICurrentUser _currentUser = currentUser;
 
+    /// <summary>
+    /// Saves the choice, or fails without saving when a code is unknown or named twice, a metric does not apply to the
+    /// methodology, or no chosen metric applies to its teams without a reporting cadence.
+    /// </summary>
     public async Task<Result> Handle(SetTeamMetricDefaultsCommand request, CancellationToken cancellationToken)
     {
         var chosen = new List<MetricDescriptor>();
@@ -40,31 +48,27 @@ public sealed class SetTeamMetricDefaultsCommandHandler(
             if (resolved.IsFailure)
                 return Result.Failure(resolved.Error);
 
-            if (!AppliesTo(resolved.Value, request.Methodology))
-                return Result.Failure($"{resolved.Value.Name} does not apply to {request.Methodology} teams.");
+            var metric = resolved.Value;
+            if (!metric.TeamRules.Any(r => r.Methodology == request.Methodology))
+                return Result.Failure($"{metric.Name} does not apply to {request.Methodology} teams.");
 
-            chosen.Add(resolved.Value);
+            if (chosen.Contains(metric))
+                return Result.Failure("A default set names each metric once.");
+
+            chosen.Add(metric);
         }
 
-        var included = chosen.Select(m => m.Code).ToList();
-        var excluded = MetricCatalogue.For(TeamMetricRule.SubjectType)
-            .Where(m => AppliesTo(m, request.Methodology))
-            .Select(m => m.Code)
-            .Except(included, StringComparer.OrdinalIgnoreCase)
-            .Order(StringComparer.Ordinal)
-            .ToList();
+        var metrics = MetricCatalogue.For(TeamMetricRule.SubjectType);
+        if (!chosen.Any(m => m.AppliesToTeam(request.Methodology, hasCadence: false)))
+        {
+            return Result.Failure(
+                $"A {request.Methodology} default set needs at least one metric that teams without a reporting cadence can show.");
+        }
 
-        var current = await _store.Get<TeamMetricDefaultsSettings>(cancellationToken);
-        var set = new MethodologyMetricSet { Methodology = request.Methodology, Metrics = included, Excluded = excluded };
-
-        // The store validates the section, so the rules hold for every caller, not just this command.
-        return await _store.Save(
-            current.With(set),
+        // Built on the stored choice, not a cached read, so a save of another methodology on another instance stands.
+        return await _store.Update<TeamMetricDefaultsSettings>(
+            current => current.Choose(request.Methodology, chosen, metrics),
             EventActor.User(_currentUser.GetUserId(), _currentUser.GetEmployeeId()),
             cancellationToken);
     }
-
-    /// <summary>Whether <paramref name="metric"/> applies to teams of <paramref name="methodology"/>, with a cadence or without.</summary>
-    private static bool AppliesTo(MetricDescriptor metric, Methodology methodology) =>
-        metric.TeamRules.Any(r => r.Methodology == methodology);
 }

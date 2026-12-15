@@ -529,9 +529,6 @@ Environments are **retired rather than deleted**, because historical deployments
 | `Teams_GetThroughputForecast`    | [Forecast](../user-guide/work-management/delivery-forecasting.mdx) how many backlog work items a team finishes by a date, and which work item that reaches      |
 | `Teams_GetSprintMetrics`         | [Team sprint metrics](../user-guide/work-management/sprints.mdx#team-sprint-metrics): average velocity, predictability and say/do over a team's last sprints, with each sprint's values |
 | `Teams_GetCadenceMetrics`        | [Cadence velocity](../user-guide/organizations/index.mdx#velocity-report): a Kanban team's completed work in each period of its reporting cadence, with the average and spread |
-| `SystemSettings_GetTeamMetricDefaults` | The organization's [default team metric set](../user-guide/settings/index.mdx#team-metrics) for each methodology: the metrics in it by position, and those left out |
-| `SystemSettings_SetTeamMetricDefaults` | Choose the metrics in a methodology's default team set and their order (`Permissions.SystemSettings.Update`) |
-| `SystemSettings_ResetTeamMetricDefaults` | Return a methodology's default team metric set to the one Wayd ships (`Permissions.SystemSettings.Update`) |
 | `Teams_GetTeamWorkDistribution`  | [Work Distribution report](../user-guide/work-management/work-distribution-report.mdx) showing where a team's completed work went over a date range                           |
 | `Teams_GetCycleTimeWorkItems`    | Work items behind the [Cycle Time report](../user-guide/work-management/cycle-time-report.mdx): those a team completed over a date range, in its time zone |
 | `Employees_GetCycleTimeWorkItems` | Work items behind the [Cycle Time report](../user-guide/work-management/cycle-time-report.mdx): those assigned to an employee and completed over a date range, in the system time zone |
@@ -543,6 +540,9 @@ Environments are **retired rather than deleted**, because historical deployments
 | `Workspaces_GetWorkItemForecast` | [Forecast](../user-guide/work-management/delivery-forecasting.mdx) when a work item will be done, from its team's throughput, backlog position and predecessors |
 | `Users_GetUsers`                 | List all users                                                                                                                                                  |
 | `Users_GetUser`                  | Get user details                                                                                                                                                |
+| `SystemSettings_GetTeamMetricDefaults` | The organization's [default team metric set](../user-guide/settings/index.mdx#team-metrics) for each methodology: the metrics in it by position, and those left out |
+| `SystemSettings_SetTeamMetricDefaults` | Choose the metrics in a methodology's default team set and their order (`Permissions.SystemSettings.Update`) |
+| `SystemSettings_ResetTeamMetricDefaults` | Return a methodology's default team metric set to the one Wayd ships (`Permissions.SystemSettings.Update`) |
 
 ### Imports
 

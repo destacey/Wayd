@@ -1,7 +1,7 @@
 .list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--ant-margin-xs);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -16,8 +16,8 @@
 .row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px;
+  gap: var(--ant-margin-xs);
+  padding: var(--ant-padding-xs);
 }
 
 .dragging {
@@ -47,7 +47,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
+  gap: var(--ant-margin-xxs) var(--ant-margin-xs);
 }
 
 .description {

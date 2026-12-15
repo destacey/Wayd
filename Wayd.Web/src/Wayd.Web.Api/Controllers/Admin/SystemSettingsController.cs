@@ -24,7 +24,9 @@ namespace Wayd.Web.Api.Controllers.Admin;
 /// </summary>
 /// <remarks>
 /// Reading a section needs <c>Permissions.SystemSettings.View</c> and changing one <c>Permissions.SystemSettings.Update</c>.
-/// Only the actions marked <c>[McpTool]</c> are agent tools.
+/// Only the actions marked <c>[McpTool]</c> are agent tools, and all of them belong to the Teams toolset and the
+/// wayd-teams skill, because the attribute is the controller's. A tool for a section that is not about teams moves its
+/// section to a controller of its own, with its own toolset.
 /// </remarks>
 [Route("api/admin/settings")]
 [ApiController]
@@ -234,7 +236,7 @@ public class SystemSettingsController(IDispatcher dispatcher) : ControllerBase
     [McpTool("SystemSettings_SetTeamMetricDefaults", "Choose a methodology's default team metric set")]
     [EndpointSummary("Choose the metrics in a methodology's default team set, and their order.")]
     [EndpointDescription(
-        $"{TeamMetricDefaultsDocs} Replaces the methodology's set with `metrics`, in order: at least one code, each once, each a metric that applies to the methodology. List the codes with SystemSettings_GetTeamMetricDefaults. Every other metric that applies is left out, and stays out; a metric Wayd adds later joins the set at its end only when Wayd ships it in that methodology's default set. Needs `Permissions.SystemSettings.Update`.")]
+        $"{TeamMetricDefaultsDocs} Replaces the methodology's set with `metrics`, in order: at least one code, each once, each a metric that applies to the methodology, and at least one that teams without a reporting cadence can show. List the codes with SystemSettings_GetTeamMetricDefaults. Every other metric that applies is left out, and stays out; a metric Wayd adds later joins the set at its end only when Wayd ships it in that methodology's default set. Needs `Permissions.SystemSettings.Update`.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]

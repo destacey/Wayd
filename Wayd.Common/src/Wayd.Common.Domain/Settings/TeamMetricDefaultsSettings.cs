@@ -39,6 +39,48 @@ public sealed record TeamMetricDefaultsSettings : ISettingsSection<TeamMetricDef
         };
     }
 
+    /// <summary>
+    /// These settings with <paramref name="included"/>, in order, as the default set of <paramref name="methodology"/>,
+    /// and every other metric in <paramref name="metrics"/> that applies to it recorded as left out.
+    /// </summary>
+    /// <remarks>
+    /// A code in the methodology's earlier choice that <paramref name="metrics"/> does not hold, such as one from a
+    /// module switched off, is carried over: in the set at the position it held, or left out. Saving with the module
+    /// off would otherwise forget where the admin put it, and a metric they left out would return with the module.
+    /// </remarks>
+    /// <param name="methodology">The methodology the set is for.</param>
+    /// <param name="included">The metrics in the set, in the order teams show them; each applies to the methodology.</param>
+    /// <param name="metrics">Every metric that applies to teams, with unique codes.</param>
+    public TeamMetricDefaultsSettings Choose(
+        Methodology methodology, IReadOnlyList<MetricDescriptor> included, IReadOnlyCollection<MetricDescriptor> metrics)
+    {
+        ArgumentNullException.ThrowIfNull(included);
+        ArgumentNullException.ThrowIfNull(metrics);
+
+        var known = new HashSet<string>(metrics.Select(m => m.Code), StringComparer.OrdinalIgnoreCase);
+        var previous = For(methodology);
+
+        var chosen = included.Select(m => m.Code).ToList();
+        if (previous is not null)
+        {
+            for (var i = 0; i < previous.Metrics.Count; i++)
+            {
+                if (!known.Contains(previous.Metrics[i]))
+                    chosen.Insert(Math.Min(i, chosen.Count), previous.Metrics[i]);
+            }
+        }
+
+        var excluded = metrics
+            .Where(m => m.TeamRules.Any(r => r.Methodology == methodology))
+            .Select(m => m.Code)
+            .Concat(previous?.Excluded.Where(code => !known.Contains(code)) ?? [])
+            .Except(chosen, StringComparer.OrdinalIgnoreCase)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        return With(new MethodologyMetricSet { Methodology = methodology, Metrics = chosen, Excluded = excluded });
+    }
+
     /// <summary>These settings with <paramref name="methodology"/> following the catalogue's default set again.</summary>
     public TeamMetricDefaultsSettings Without(Methodology methodology) =>
         this with { Methodologies = [.. Methodologies.Where(s => s.Methodology != methodology)] };
@@ -59,7 +101,8 @@ public sealed record TeamMetricDefaultsSettings : ISettingsSection<TeamMetricDef
     /// <remarks>
     /// The organization's choice in its order, less any metric that does not apply to the team, followed by any
     /// metric the choice never considered that the catalogue puts in the default set, in the catalogue's order.
-    /// Without a choice, the catalogue's default set.
+    /// Without a choice, or when nothing in the choice applies to the team, the catalogue's default set: a team never
+    /// shows no metrics because metrics changed after the choice was made.
     /// </remarks>
     /// <param name="methodology">The team's methodology.</param>
     /// <param name="hasCadence">Whether the team has a reporting cadence, without which some metrics do not apply.</param>
@@ -74,19 +117,22 @@ public sealed record TeamMetricDefaultsSettings : ISettingsSection<TeamMetricDef
             .Select(m => (Metric: m, Position: m.DefaultPosition(methodology, hasCadence)))
             .Where(p => p.Position is not null)
             .OrderBy(p => p.Position)
-            .Select(p => p.Metric);
+            .Select(p => p.Metric)
+            .ToList();
 
         if (For(methodology) is not { } chosen)
-            return [.. shipped];
+            return shipped;
 
         var byCode = applicable.ToDictionary(m => m.Code, StringComparer.OrdinalIgnoreCase);
         var considered = new HashSet<string>(chosen.Metrics.Concat(chosen.Excluded), StringComparer.OrdinalIgnoreCase);
 
-        return
+        List<MetricDescriptor> set =
         [
             .. chosen.Metrics.Select(code => byCode.GetValueOrDefault(code)).OfType<MetricDescriptor>(),
             .. shipped.Where(m => !considered.Contains(m.Code)),
         ];
+
+        return set.Count > 0 ? set : shipped;
     }
 
     /// <summary>

@@ -3,7 +3,6 @@
 import {
   HolderOutlined,
   MinusCircleOutlined,
-  MoreOutlined,
   PlusCircleOutlined,
 } from '@ant-design/icons'
 import {
@@ -24,16 +23,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import {
-  Button,
-  Dropdown,
-  Flex,
-  MenuProps,
-  Popconfirm,
-  Tag,
-  Tooltip,
-  Typography,
-} from 'antd'
+import { Button, Flex, Popconfirm, Tag, Tooltip, Typography } from 'antd'
 import { FC, ReactNode, useEffect, useRef, useState } from 'react'
 import { useMessage } from '@/src/components/contexts/messaging'
 import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
@@ -60,9 +50,9 @@ const chosenCodes = (set: MethodologyMetricDefaultsDto) =>
 const sameOrder = (a: string[], b: string[]) =>
   a.length === b.length && a.every((code, i) => code === b[i])
 
-type FocusAction = 'move' | 'remove' | 'add'
+type FocusAction = 'remove' | 'add'
 
-/** Marks a metric's button so focus can follow the metric when it moves. */
+/** Marks a metric's button so focus can follow the metric between the lists. */
 const focusKey = (action: FocusAction, code: string) => `${action}:${code}`
 
 interface MetricTextProps {
@@ -89,10 +79,7 @@ interface ChosenRowProps {
   methodology: string
   position: number
   canUpdate: boolean
-  isFirst: boolean
-  isLast: boolean
   canRemove: boolean
-  onMove: (offset: -1 | 1) => void
   onRemove: () => void
 }
 
@@ -101,10 +88,7 @@ const ChosenRow: FC<ChosenRowProps> = ({
   methodology,
   position,
   canUpdate,
-  isFirst,
-  isLast,
   canRemove,
-  onMove,
   onRemove,
 }) => {
   const {
@@ -116,12 +100,6 @@ const ChosenRow: FC<ChosenRowProps> = ({
     transition,
     isDragging,
   } = useSortable({ id: metric.code, disabled: !canUpdate })
-
-  // Reordering without dragging, for anyone who can click but not drag.
-  const moveItems: MenuProps['items'] = [
-    { key: 'up', label: 'Move up', disabled: isFirst },
-    { key: 'down', label: 'Move down', disabled: isLast },
-  ]
 
   return (
     <li
@@ -149,40 +127,21 @@ const ChosenRow: FC<ChosenRowProps> = ({
         </span>
         <MetricText metric={metric} methodology={methodology} />
         {canUpdate && (
-          <>
-            <Dropdown
-              trigger={['click']}
-              menu={{
-                items: moveItems,
-                onClick: ({ key }) => onMove(key === 'up' ? -1 : 1),
-              }}
-            >
-              <Button
-                type="text"
-                size="small"
-                icon={<MoreOutlined />}
-                aria-label={`Move ${metric.name}`}
-                data-focus-key={focusKey('move', metric.code)}
-              />
-            </Dropdown>
-            <Tooltip
-              title={
-                canRemove
-                  ? undefined
-                  : 'A default set holds at least one metric.'
-              }
-            >
-              <Button
-                type="text"
-                size="small"
-                icon={<MinusCircleOutlined />}
-                disabled={!canRemove}
-                onClick={onRemove}
-                aria-label={`Remove ${metric.name}`}
-                data-focus-key={focusKey('remove', metric.code)}
-              />
-            </Tooltip>
-          </>
+          <Tooltip
+            title={
+              canRemove ? undefined : 'A default set holds at least one metric.'
+            }
+          >
+            <Button
+              type="text"
+              size="small"
+              icon={<MinusCircleOutlined />}
+              disabled={!canRemove}
+              onClick={onRemove}
+              aria-label={`Remove ${metric.name}`}
+              data-focus-key={focusKey('remove', metric.code)}
+            />
+          </Tooltip>
         )}
       </div>
     </li>
@@ -215,9 +174,9 @@ export interface MethodologyMetricSetEditorProps {
 
 /**
  * One methodology's default team metric set: the metrics in it, reordered by
- * dragging or from each row's move menu, and the metrics that apply but are left out,
- * any of which can be added. Saves the whole set at once, and offers to return
- * a set the organization has chosen to the one Wayd ships.
+ * dragging, and the metrics that apply but are left out, any of which can be
+ * added. Saves the whole set at once, and offers to return a set the
+ * organization has chosen to the one Wayd ships.
  */
 const MethodologyMetricSetEditor: FC<MethodologyMetricSetEditorProps> = ({
   set,
@@ -249,9 +208,8 @@ const MethodologyMetricSetEditor: FC<MethodologyMetricSetEditorProps> = ({
     .sort((a, b) => caseInsensitiveCompare(a.name, b.name))
   const isDirty = !sameOrder(chosen, chosenCodes(set))
 
-  // Moving a metric closes its menu, and adding or removing one unmounts the
-  // button that was pressed, so focus follows the metric rather than falling
-  // to the page.
+  // Adding or removing a metric unmounts the button that was pressed, so focus
+  // follows the metric to its other list rather than falling to the page.
   const rootRef = useRef<HTMLDivElement>(null)
   const pendingFocus = useRef<string | null>(null)
   useEffect(() => {
@@ -283,12 +241,6 @@ const MethodologyMetricSetEditor: FC<MethodologyMetricSetEditorProps> = ({
     onDragCancel: ({ active }) =>
       `Moving ${describe(active.id)} was cancelled.`,
   }
-
-  const move = (index: number, offset: -1 | 1) =>
-    change(
-      arrayMove(chosen, index, index + offset),
-      focusKey('move', chosen[index]),
-    )
 
   const remove = (code: string) =>
     change(
@@ -375,10 +327,7 @@ const MethodologyMetricSetEditor: FC<MethodologyMetricSetEditorProps> = ({
                     methodology={set.methodology}
                     position={index + 1}
                     canUpdate={canUpdate}
-                    isFirst={index === 0}
-                    isLast={index === chosen.length - 1}
                     canRemove={chosen.length > 1}
-                    onMove={(offset) => move(index, offset)}
                     onRemove={() => remove(code)}
                   />
                 )

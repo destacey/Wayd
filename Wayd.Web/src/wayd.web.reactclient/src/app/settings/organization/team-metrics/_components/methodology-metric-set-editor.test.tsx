@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MethodologyMetricDefaultsDto } from '@/src/services/api/wayd.schemas'
 import { refused } from '@/src/services/api-response-error-test-utils'
@@ -51,6 +51,33 @@ vi.mock(
   }),
 )
 
+// jsdom has no layout, so no sensor can drive a drag. The real DndContext
+// renders; its handlers are captured so a test can fire the drop.
+const mockDndRendered = vi.fn()
+vi.mock(import('@dnd-kit/core'), async (importOriginal) => {
+  const actual = await importOriginal()
+  const CapturingDndContext = (props: any) => {
+    mockDndRendered(props)
+    return <actual.DndContext {...props} />
+  }
+  // A plain function stands in for the memoized component; nothing reads its memo fields.
+  return {
+    ...actual,
+    DndContext: CapturingDndContext as unknown as typeof actual.DndContext,
+  }
+})
+
+/** Drops `activeCode` on `overCode`, or outside the list when it is null. */
+const drop = async (activeCode: string, overCode: string | null) => {
+  await act(async () => {
+    // The latest render's handler, which closes over the current set.
+    mockDndRendered.mock.lastCall![0].onDragEnd({
+      active: { id: activeCode },
+      over: overCode ? { id: overCode } : null,
+    })
+  })
+}
+
 const resolves = () => ({ unwrap: () => Promise.resolve(null) })
 const rejects = (error: unknown) => ({ unwrap: () => Promise.reject(error) })
 
@@ -96,18 +123,6 @@ const inSet = () =>
     .getAllByRole('listitem')
     .map((item) => item.textContent ?? '')
 
-/** The item `label` in the menu open now; earlier menus stay in the page, hidden. */
-const openMenuItem = async (label: string) =>
-  (await screen.findAllByRole('menuitem', { name: label })).find(
-    (item) => !item.closest('.ant-dropdown-hidden'),
-  )!
-
-/** Moves `name` up or down a place from its row's move menu. */
-const moveMetric = async (name: string, direction: 'up' | 'down') => {
-  await userEvent.click(screen.getByRole('button', { name: `Move ${name}` }))
-  await userEvent.click(await openMenuItem(`Move ${direction}`))
-}
-
 describe('MethodologyMetricSetEditor', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -141,12 +156,12 @@ describe('MethodologyMetricSetEditor', () => {
     ).toBeInTheDocument()
   })
 
-  it('saves the set in its new order after a move', async () => {
+  it('saves the set in its new order after a drop', async () => {
     // Arrange
     renderEditor()
 
     // Act
-    await moveMetric('Cycle Time', 'up')
+    await drop('work.team-cycle-time', 'work.team-throughput')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     // Assert
@@ -163,16 +178,16 @@ describe('MethodologyMetricSetEditor', () => {
     expect(mockSuccess).toHaveBeenCalledWith('Kanban default metric set saved.')
   })
 
-  it('moves a metric down', async () => {
+  it('keeps the order when a metric is dropped outside the list', async () => {
     // Arrange
     renderEditor()
 
     // Act
-    await moveMetric('Work in Progress', 'down')
+    await drop('work.team-cycle-time', null)
 
     // Assert
-    expect(inSet()[0]).toContain('Throughput')
-    expect(inSet()[1]).toContain('Work in Progress')
+    expect(inSet()[2]).toContain('Cycle Time')
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   })
 
   it('saves an added metric last and a removed one left out', async () => {
@@ -210,9 +225,9 @@ describe('MethodologyMetricSetEditor', () => {
     expect(save).toBeDisabled()
 
     // Act
-    await moveMetric('Throughput', 'up')
+    await drop('work.team-throughput', 'work.team-work-in-progress')
     expect(save).toBeEnabled()
-    await moveMetric('Throughput', 'down')
+    await drop('work.team-throughput', 'work.team-work-in-progress')
 
     // Assert
     expect(save).toBeDisabled()
@@ -249,27 +264,6 @@ describe('MethodologyMetricSetEditor', () => {
     expect(
       screen.getByRole('button', { name: 'Remove Throughput' }),
     ).toBeDisabled()
-  })
-
-  it('disables moving the first up and the last down', async () => {
-    // Arrange
-    renderEditor()
-
-    // Act
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Move Work in Progress' }),
-    )
-    const firstUp = await openMenuItem('Move up')
-    const firstDown = await openMenuItem('Move down')
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Move Cycle Time' }),
-    )
-    const lastDown = await openMenuItem('Move down')
-
-    // Assert
-    expect(firstUp).toHaveAttribute('aria-disabled', 'true')
-    expect(firstDown).not.toHaveAttribute('aria-disabled', 'true')
-    expect(lastDown).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('shows the server refusal when a save fails', async () => {
@@ -437,19 +431,6 @@ describe('MethodologyMetricSetEditor', () => {
     // Assert
     expect(mockError).toHaveBeenCalledWith('These settings were changed.')
     expect(mockSuccess).not.toHaveBeenCalled()
-  })
-
-  it('returns focus to the move menu of the metric moved', async () => {
-    // Arrange
-    renderEditor()
-
-    // Act
-    await moveMetric('Throughput', 'up')
-
-    // Assert
-    expect(
-      screen.getByRole('button', { name: 'Move Throughput' }),
-    ).toHaveFocus()
   })
 
   it.each([

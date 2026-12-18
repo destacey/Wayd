@@ -14,13 +14,13 @@ The Administration area provides tools for configuring Wayd, managing users, con
 | Group | Pages |
 |---|---|
 | **Access** | Users, Roles, Identity Providers |
-| **Organization** | Holiday Calendars, Team Member Roles, KPI Categories (with the `kpis` flag) |
+| **Organization** | Holiday Calendars, Team Member Roles, Team Metrics |
 | **Planning** | Estimation Scales (with the `planning-poker` flag) |
 | **Product Management** | Product Tags (with the `product-management` flag); Incident Severity Sets (with `product-management` and `incident-management`) |
 | **Demand Management** | Channels, Request Tags (with the `demand-management` flag) |
 | **PPM** | Expenditure Categories, Project Lifecycles, Scoring Models |
-| **Work Management** | Work Types, Work Processes |
-| **System** | General, Scheduling, Sprint Metrics, KPI Metrics (with the `kpis` flag), Feature Flags, Status Workflows, Workflow Schemes, Connections, Imports (when you can submit at least one kind of import), Background Jobs, Messaging |
+| **Work Management** | Work Types, Work Processes, Sprint Metrics |
+| **System** | General, Scheduling, KPI Categories and KPI Metrics (with the `kpis` flag), Feature Flags, Status Workflows, Workflow Schemes, Connections, Imports (when you can submit at least one kind of import), Background Jobs, Messaging |
 
 The menu shows only the pages your permissions open, and hides a group with none; the filter box above it narrows the list. On a phone or tablet the side menu is replaced by a bar at the top of the page naming where you are, such as **Access › Users**; select it to open the menu. Opening **Settings** takes you to the first page you can use.
 
@@ -253,7 +253,7 @@ The flags Wayd defines:
 | MCP Server | `mcp-server` | The MCP server (`/mcp`) that exposes the API as agent tools |
 | Team Capacity Management | `team-capacity-management` | Employee allocation to teams and team capacity planning |
 | Demand Management | `demand-management` | The Demand Management module: intake requests and the desks that review them, including **Settings → Demand Management** |
-| KPIs and Scorecards | `kpis` | [KPIs and scorecards](../organizations/scorecards.mdx), including **Settings → Organization → KPI Categories** and **Settings → System → KPI Metrics** |
+| KPIs and Scorecards | `kpis` | [KPIs and scorecards](../organizations/scorecards.mdx), including **Settings → System → KPI Categories** and **Settings → System → KPI Metrics** |
 | Following | `following` | [Following](../following.mdx) projects, programs, PI objectives and intake requests, the Following list, and in-app notifications about changes to them |
 
 While a flag is off, its pages and menu items are hidden and its API endpoints return 404.
@@ -302,15 +302,15 @@ The grace period and working days are defaults only. They pre-fill new team oper
 
 Every change is recorded in the page's **Activity** section, with who made it and the values before and after.
 
-### Sprint Metrics
+### KPI Categories
 
-Navigate to **Settings > System > Sprint Metrics** to set:
+**KPI Categories** are the groups every [scorecard](../organizations/scorecards.mdx) shows its KPIs under — Flow, Quality, People, or whatever perspectives the organization uses. Shown when the `kpis` feature flag is on, and managed with the **Administer KPIs** permission.
 
-- **Sprint window (sprints)** — how many of a team's most recent completed standard sprints its velocity, predictability and say/do are averaged over (default 7; 3 to 12).
-
-The window is the same for every team, so their figures compare. It is read, not copied: changing it changes every team's figures the next time they are read.
-
-Every change is recorded in the page's **Activity** section, with who made it and the value before and after.
+1. Navigate to **Settings > System > KPI Categories**
+2. Use **Add Category** to add one at the end of the list
+3. Drag a row to change the order scorecards group by
+4. **Deactivate** a category to stop offering it for new KPIs (KPIs that have it keep it)
+5. **Delete** a category — only possible when no KPI, open or closed, has it
 
 ### KPI Metrics
 
@@ -358,15 +358,32 @@ Managing roles:
 4. **Deactivate** a role to prevent it from being assigned, whether to a new member or as an extra role for an existing one (members who already hold it keep it)
 5. **Delete** a role — only possible if no team members are currently assigned to it and no allocation uses it
 
-### KPI Categories
+### Team Metrics
 
-**KPI Categories** are the groups every [scorecard](../organizations/scorecards.mdx) shows its KPIs under — Flow, Quality, People, or whatever perspectives the organization uses. Shown when the `kpis` feature flag is on, and managed with the **Administer KPIs** permission.
+Navigate to **Settings > Organization > Team Metrics** to choose, for each methodology, the **default metric set**: the metrics a team of that methodology shows, and their order, until the team saves a set of its own.
 
-1. Navigate to **Settings > Organization > KPI Categories**
-2. Use **Add Category** to add one at the end of the list
-3. Drag a row to change the order scorecards group by
-4. **Deactivate** a category to stop offering it for new KPIs (KPIs that have it keep it)
-5. **Delete** a category — only possible when no KPI, open or closed, has it
+Like the [system settings](#system-settings), viewing the sets needs `Permissions.SystemSettings.View` and changing them `Permissions.SystemSettings.Update`.
+
+Until you choose one, a methodology's default set is the one Wayd ships:
+
+| Methodology | Default set, in order |
+|---|---|
+| Scrum | Velocity, Predictability, Say/Do, Cycle Time |
+| Kanban | Work in Progress, Throughput, Cycle Time, Oldest Item Age, and Velocity for a team with a reporting cadence |
+
+Each methodology has a card listing its default set and, below it, any metrics left out:
+
+- **In the default set**: drag a metric by its handle to change the order (or focus the handle, press Space, move it with the arrow keys and press Space again), and remove one with its minus button. A default set holds at least one metric, and at least one that a team without a reporting cadence can show, so no team is left with an empty set.
+- **Not in the default set**: every other metric that applies to the methodology. Add one with its plus button; it joins the end of the set.
+
+**Save** applies the card's changes. A card marked **Customized** holds a set your organization chose; there, **Return to Wayd's default** puts the methodology back on the set Wayd ships.
+
+- **Only metrics that apply can be chosen.** Predictability and say/do apply only to Scrum teams. Velocity applies to a Kanban team only with a reporting cadence, so it is labelled **Kanban teams with a reporting cadence**, and a Kanban team without a cadence does not show it even when it is in the default set.
+- **Nothing is turned off.** A metric left out of the default set is still available to every team, which can add it to its own set.
+- **The default is read, not copied.** A change reaches every team of the methodology that has not saved its own set, the next time its metrics are read. A team that has saved its own set keeps it.
+- **Metrics Wayd adds later.** A metric that did not exist when you chose a set joins the end of it only if Wayd ships it in that methodology's default set; otherwise it waits among the metrics not in the set. A metric you left out stays out.
+
+Every change is recorded in the page's **Activity** section, with who made it and the choices before and after: the codes of the metrics in each chosen set, and of those left out of it. A methodology on the set Wayd ships has no entry, so an empty list means every methodology was on Wayd's sets.
 
 ## Work Management Settings
 
@@ -379,6 +396,18 @@ A work type's statuses belong to the [workflow](../work-management/work-configur
 ### Work Processes
 
 **Work Processes** define the configuration of work types, workflows, and hierarchies used within workspaces. See [Work Management](../work-management/index.mdx) for details.
+
+### Sprint Metrics
+
+Navigate to **Settings > Work Management > Sprint Metrics** to set:
+
+- **Sprint window (sprints)** — how many of a team's most recent completed standard sprints its velocity, predictability and say/do are averaged over (default 7; 3 to 12).
+
+Like the [system settings](#system-settings), viewing it needs `Permissions.SystemSettings.View` and changing it `Permissions.SystemSettings.Update`.
+
+The window is the same for every team, so their figures compare. It is read, not copied: changing it changes every team's figures the next time they are read.
+
+Every change is recorded in the page's **Activity** section, with who made it and the value before and after.
 
 ## Product Management Settings
 

@@ -540,6 +540,9 @@ Environments are **retired rather than deleted**, because historical deployments
 | `Workspaces_GetWorkItemForecast` | [Forecast](../user-guide/work-management/delivery-forecasting.mdx) when a work item will be done, from its team's throughput, backlog position and predecessors |
 | `Users_GetUsers`                 | List all users                                                                                                                                                  |
 | `Users_GetUser`                  | Get user details                                                                                                                                                |
+| `SystemSettings_GetTeamMetricDefaults` | The organization's [default team metric set](../user-guide/settings/index.mdx#team-metrics) for each methodology: the metrics in it by position, and those left out |
+| `SystemSettings_SetTeamMetricDefaults` | Choose the metrics in a methodology's default team set and their order (`Permissions.SystemSettings.Update`) |
+| `SystemSettings_ResetTeamMetricDefaults` | Return a methodology's default team metric set to the one Wayd ships (`Permissions.SystemSettings.Update`) |
 
 ### Imports
 
@@ -595,6 +598,7 @@ The endpoint also covers these areas:
 | `Workspaces_*`, `Sprints_*` | `work` | Read workspaces and their work items (children, dependencies, metrics, project links), search work items, link a work item to a project, release a synced workspace to Wayd; read sprints and their backlogs, and start, complete or reopen a sprint |
 | `WorkProcesses_*`, `WorkTypes_*`, `WorkTypeLevels_*`, `WorkTypeTiers_*`, `WorkStatusCategories_*` | `work` | Read and manage the work processes, work types and backlog levels work items are organized by, and read each work type's workflow and its statuses |
 | `Teams_*`, `TeamsOfTeams_*` | `teams` | Create, update and deactivate teams and teams of teams; manage their members and team-of-teams memberships; read capacity, operating models, sprints, backlogs, work items, dependencies and risks, and record team risks |
+| `SystemSettings_*` | `teams` | Read the organization's default team metric set for each methodology, choose a methodology's set and its order, or return it to the one Wayd ships |
 | `Employees_*` | `organization` | Look up employees, their managers and direct reports, release an employee from its people sync and activate one Wayd owns, and record or change time away |
 | `HolidayCalendars_*`, `TeamMemberRoles_*`, `TeamTypes_*` | `organization` | Manage holiday calendars and team member roles; list team types |
 | `Risks_*` | `organization` | List risks across teams or your own, read a risk and its history, create, update and delete risks, and list risk statuses, categories and grades |

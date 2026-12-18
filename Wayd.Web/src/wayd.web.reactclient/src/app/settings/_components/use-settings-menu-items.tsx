@@ -27,10 +27,13 @@ interface SettingsMenuOptions {
 
 /**
  * Groups ordered most- to least-visited. Do not give a single link its own
- * group: headings would then take more of the rail than destinations. Scoring
- * Models sits in PPM (a scoring model ranks projects and is set per portfolio)
- * and Connections in System (platform infrastructure, like feature flags and
- * the job queue).
+ * group: headings would then take more of the rail than destinations. A page
+ * goes in the group of the area it is about; System holds only what is global
+ * to the platform, so a system settings section about one area, such as Sprint
+ * Metrics or Team Metrics, goes under that area. Scoring Models sits in PPM (a
+ * scoring model ranks projects and is set per portfolio), and Connections and
+ * KPI Categories in System (platform infrastructure, and categories every
+ * area's scorecards share).
  *
  * A group is a `restrictedMenuSection`, so it disappears entirely when the
  * viewer can see none of its children — a heading over nothing is worse than
@@ -73,16 +76,12 @@ const buildSettingsMenuItems = (
       'organization.team-member-roles',
       '/settings/organization/team-member-roles',
     ),
-    ...(options.kpis
-      ? [
-          restrictedPermissionMenuItem(
-            'Permissions.Kpis.Administer',
-            'KPI Categories',
-            'organization.kpi-categories',
-            '/settings/organization/kpi-categories',
-          ),
-        ]
-      : []),
+    restrictedPermissionMenuItem(
+      'Permissions.SystemSettings.View',
+      'Team Metrics',
+      'organization.team-metrics',
+      '/settings/organization/team-metrics',
+    ),
   ]),
 
   ...(options.planningPoker
@@ -187,6 +186,12 @@ const buildSettingsMenuItems = (
       'work-management.work-processes',
       '/settings/work-management/work-processes',
     ),
+    restrictedPermissionMenuItem(
+      'Permissions.SystemSettings.View',
+      'Sprint Metrics',
+      'work-management.sprint-metrics',
+      '/settings/work-management/sprint-metrics',
+    ),
   ]),
 
   restrictedMenuSection('System', 'system', undefined, undefined, [
@@ -202,14 +207,14 @@ const buildSettingsMenuItems = (
       'system.scheduling',
       '/settings/system/scheduling',
     ),
-    restrictedPermissionMenuItem(
-      'Permissions.SystemSettings.View',
-      'Sprint Metrics',
-      'system.sprint-metrics',
-      '/settings/system/sprint-metrics',
-    ),
     ...(options.kpis
       ? [
+          restrictedPermissionMenuItem(
+            'Permissions.Kpis.Administer',
+            'KPI Categories',
+            'system.kpi-categories',
+            '/settings/system/kpi-categories',
+          ),
           restrictedPermissionMenuItem(
             'Permissions.SystemSettings.View',
             'KPI Metrics',

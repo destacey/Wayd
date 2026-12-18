@@ -6,7 +6,10 @@ import {
   PagedResponseOfActivityLogDto,
   SchedulingSettingsDto,
   KpiMetricsSettingsDto,
+  Methodology,
+  SetTeamMetricDefaultsRequest,
   SprintMetricsSettingsDto,
+  TeamMetricDefaultsDto,
   UpdateGeneralSettingsRequest,
   UpdateKpiMetricsSettingsRequest,
   UpdateProductTagSettingsRequest,
@@ -23,6 +26,10 @@ import {
   systemSettingsGetSchedulingSettingsActivities,
   systemSettingsGetSprintMetricsSettings,
   systemSettingsGetSprintMetricsSettingsActivities,
+  systemSettingsGetTeamMetricDefaults,
+  systemSettingsGetTeamMetricDefaultsActivities,
+  systemSettingsResetTeamMetricDefaults,
+  systemSettingsSetTeamMetricDefaults,
   systemSettingsUpdateGeneralSettings,
   systemSettingsUpdateKpiMetricsSettings,
   systemSettingsUpdateProductTagSettings,
@@ -46,6 +53,10 @@ export const KPI_METRICS_SETTINGS_ACTIVITY_ID = 'system-settings-kpi-metrics'
 
 /** The Activity tag id for the product tags section. */
 export const PRODUCT_TAG_SETTINGS_ACTIVITY_ID = 'system-settings-product-tags'
+
+/** The Activity tag id for the default team metric sets section. */
+export const TEAM_METRIC_DEFAULTS_ACTIVITY_ID =
+  'system-settings-team-metric-defaults'
 
 export const systemSettingsApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
@@ -207,6 +218,49 @@ export const systemSettingsApi = apiSlice.injectEndpoints({
         { type: QueryTags.ActivityLog, id: PRODUCT_TAG_SETTINGS_ACTIVITY_ID },
       ],
     }),
+    getTeamMetricDefaults: builder.query<TeamMetricDefaultsDto, void>({
+      queryFn: () => fromApi(() => systemSettingsGetTeamMetricDefaults()),
+      providesTags: [
+        { type: QueryTags.SystemSettings, id: 'team-metric-defaults' },
+      ],
+    }),
+    setTeamMetricDefaults: builder.mutation<
+      void,
+      { methodology: Methodology; request: SetTeamMetricDefaultsRequest }
+    >({
+      queryFn: ({ methodology, request }) =>
+        fromApi(() =>
+          systemSettingsSetTeamMetricDefaults(methodology, request),
+        ),
+      invalidatesTags: unlessRefused([
+        { type: QueryTags.SystemSettings, id: 'team-metric-defaults' },
+        { type: QueryTags.ActivityLog, id: TEAM_METRIC_DEFAULTS_ACTIVITY_ID },
+      ]),
+    }),
+    resetTeamMetricDefaults: builder.mutation<void, Methodology>({
+      queryFn: (methodology) =>
+        fromApi(() => systemSettingsResetTeamMetricDefaults(methodology)),
+      invalidatesTags: unlessRefused([
+        { type: QueryTags.SystemSettings, id: 'team-metric-defaults' },
+        { type: QueryTags.ActivityLog, id: TEAM_METRIC_DEFAULTS_ACTIVITY_ID },
+      ]),
+    }),
+    // Takes the shared activity-log argument so useActivityLog can page it; the id is fixed.
+    getTeamMetricDefaultsActivities: builder.query<
+      PagedResponseOfActivityLogDto,
+      ActivityLogQueryArg
+    >({
+      queryFn: ({ page, pageSize }) =>
+        fromApi(() =>
+          systemSettingsGetTeamMetricDefaultsActivities({
+            page: page,
+            pageSize: pageSize,
+          }),
+        ),
+      providesTags: [
+        { type: QueryTags.ActivityLog, id: TEAM_METRIC_DEFAULTS_ACTIVITY_ID },
+      ],
+    }),
   }),
 })
 
@@ -223,6 +277,11 @@ export const {
   useUpdateKpiMetricsSettingsMutation,
   useGetKpiMetricsSettingsActivitiesQuery,
   useLazyGetKpiMetricsSettingsActivitiesQuery,
+  useGetTeamMetricDefaultsQuery,
+  useSetTeamMetricDefaultsMutation,
+  useResetTeamMetricDefaultsMutation,
+  useGetTeamMetricDefaultsActivitiesQuery,
+  useLazyGetTeamMetricDefaultsActivitiesQuery,
   useGetSchedulingSettingsQuery,
   useUpdateSchedulingSettingsMutation,
   useGetSchedulingSettingsActivitiesQuery,

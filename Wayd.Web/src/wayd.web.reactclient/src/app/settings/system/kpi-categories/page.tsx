@@ -32,7 +32,7 @@ const { Paragraph } = Typography
  * in this order.
  */
 const KpiCategoriesPage = () => {
-  useDocumentTitle('Organization - KPI Categories')
+  useDocumentTitle('KPI Categories')
   const [openCreateForm, setOpenCreateForm] = useState(false)
   const messageApi = useMessage()
 

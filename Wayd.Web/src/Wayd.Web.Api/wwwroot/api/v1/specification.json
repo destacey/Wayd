@@ -57721,6 +57721,197 @@
         ]
       }
     },
+    "/api/admin/settings/team-metric-defaults": {
+      "get": {
+        "tags": [
+          "SystemSettings"
+        ],
+        "summary": "Get the organization's default team metric set for each methodology.",
+        "description": "A methodology's default team metric set is what a team of that methodology shows until it saves a set of its own, and in what order. Until an admin chooses one it is the set Wayd ships; a change reaches every team that has not saved its own set, and a team that has keeps it. Only membership and order are chosen: every metric that applies to a methodology stays available to its teams. A metric that needs a reporting cadence, such as velocity on Kanban, is left out for a team without one. Returns, for each methodology, whether the organization has chosen its set (`isCustomized`) and every metric that applies to it: those in the set first with their `position`, then the rest by name with none. Needs `Permissions.SystemSettings.View`.",
+        "operationId": "SystemSettings_GetTeamMetricDefaults",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamMetricDefaultsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/admin/settings/team-metric-defaults/{methodology}": {
+      "put": {
+        "tags": [
+          "SystemSettings"
+        ],
+        "summary": "Choose the metrics in a methodology's default team set, and their order.",
+        "description": "A methodology's default team metric set is what a team of that methodology shows until it saves a set of its own, and in what order. Until an admin chooses one it is the set Wayd ships; a change reaches every team that has not saved its own set, and a team that has keeps it. Only membership and order are chosen: every metric that applies to a methodology stays available to its teams. A metric that needs a reporting cadence, such as velocity on Kanban, is left out for a team without one. Replaces the methodology's set with `metrics`, in order: at least one code, each once, each a metric that applies to the methodology, and at least one that teams without a reporting cadence can show. List the codes with SystemSettings_GetTeamMetricDefaults. Every other metric that applies is left out, and stays out; a metric Wayd adds later joins the set at its end only when Wayd ships it in that methodology's default set. Needs `Permissions.SystemSettings.Update`.",
+        "operationId": "SystemSettings_SetTeamMetricDefaults",
+        "parameters": [
+          {
+            "name": "methodology",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Methodology"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetTeamMetricDefaultsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "SystemSettings"
+        ],
+        "summary": "Return a methodology's default team metric set to the one Wayd ships.",
+        "description": "A methodology's default team metric set is what a team of that methodology shows until it saves a set of its own, and in what order. Until an admin chooses one it is the set Wayd ships; a change reaches every team that has not saved its own set, and a team that has keeps it. Only membership and order are chosen: every metric that applies to a methodology stays available to its teams. A metric that needs a reporting cadence, such as velocity on Kanban, is left out for a team without one. Drops the organization's choice for the methodology, so its teams without a set of their own show the set Wayd ships again. Succeeds, changing nothing, when there is no choice to drop. Needs `Permissions.SystemSettings.Update`.",
+        "operationId": "SystemSettings_ResetTeamMetricDefaults",
+        "parameters": [
+          {
+            "name": "methodology",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Methodology"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/admin/settings/team-metric-defaults/activities": {
+      "get": {
+        "tags": [
+          "SystemSettings"
+        ],
+        "summary": "Get the default team metric sets' change history.",
+        "operationId": "SystemSettings_GetTeamMetricDefaultsActivities",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResponseOfActivityLogDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
     "/api/workflow-assignments": {
       "get": {
         "tags": [
@@ -77795,6 +77986,37 @@
         ],
         "type": "string"
       },
+      "MethodologyMetricDefaultsDto": {
+        "required": [
+          "methodology",
+          "isCustomized",
+          "metrics"
+        ],
+        "type": "object",
+        "properties": {
+          "methodology": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Methodology"
+              }
+            ],
+            "description": "The methodology."
+          },
+          "isCustomized": {
+            "type": "boolean",
+            "description": "Whether the organization has chosen this methodology's default set; false while it is the one Wayd ships."
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamMetricDefaultsMetricDto"
+            },
+            "description": "Every metric that applies to teams of the methodology: those in the default set first, by position, then the\nrest by name."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One methodology's default team metric set, and the metrics that apply to it but are left out."
+      },
       "MoveEmployeeAllocationRequest": {
         "required": [
           "fromTeamId",
@@ -89538,6 +89760,25 @@
         "additionalProperties": false,
         "description": "The complete set of personas tagged on a story map task; it replaces the current set."
       },
+      "SetTeamMetricDefaultsRequest": {
+        "required": [
+          "metrics"
+        ],
+        "type": "object",
+        "properties": {
+          "metrics": {
+            "type": "array",
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "description": "The codes of the metrics in the default set, in the order teams show them: at least one, each once, each a\nmetric that applies to teams of the methodology, and at least one that teams without a reporting cadence can\nshow. Every other metric that applies is left out."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The metrics in a methodology's default team set, in order, replacing the current choice for it."
+      },
       "SetTeamOfTeamsOperatingModelRequest": {
         "required": [
           "startDate",
@@ -95135,6 +95376,60 @@
         },
         "additionalProperties": false,
         "description": "A dated membership of a team or team of teams in a parent team of teams."
+      },
+      "TeamMetricDefaultsDto": {
+        "required": [
+          "methodologies"
+        ],
+        "type": "object",
+        "properties": {
+          "methodologies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MethodologyMetricDefaultsDto"
+            },
+            "description": "One entry per methodology, in the methodologies' order."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The organization's default team metric set for each methodology: what a team shows until it saves a set of its\nown. Returned by the get team metric defaults endpoint."
+      },
+      "TeamMetricDefaultsMetricDto": {
+        "required": [
+          "code",
+          "name",
+          "description",
+          "requiresCadence"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The metric's code, as the set is saved with."
+          },
+          "name": {
+            "type": "string",
+            "description": "What the metric is called."
+          },
+          "description": {
+            "type": "string",
+            "description": "What it measures and how."
+          },
+          "requiresCadence": {
+            "type": "boolean",
+            "description": "Whether it applies only to teams of the methodology that have a reporting cadence; a team without one does not\nshow it, in the default set or not."
+          },
+          "position": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Its position, from 1, in the default set; null when it is not in it.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A metric that applies to teams of a methodology, and its place in that methodology's default set."
       },
       "TeamNavigationDto": {
         "allOf": [

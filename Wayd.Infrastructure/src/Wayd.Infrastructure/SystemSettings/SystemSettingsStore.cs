@@ -50,6 +50,36 @@ internal sealed class SystemSettingsStore(
     {
         ArgumentNullException.ThrowIfNull(values);
 
+        var validation = await Validate(values, cancellationToken);
+        if (validation.IsFailure)
+            return validation;
+
+        var stored = await Load<TSection>(cancellationToken);
+
+        return await Store(stored, values, actor, cancellationToken);
+    }
+
+    public async Task<Result> Update<TSection>(
+        Func<TSection, TSection> change, EventActor actor, CancellationToken cancellationToken)
+        where TSection : class, ISettingsSection<TSection>, new()
+    {
+        ArgumentNullException.ThrowIfNull(change);
+
+        var stored = await Load<TSection>(cancellationToken);
+        var values = change(SystemSettingsSection.Read<TSection>(stored))
+            ?? throw new InvalidOperationException($"The change to the {TSection.Key} settings returned no values.");
+
+        var validation = await Validate(values, cancellationToken);
+        if (validation.IsFailure)
+            return validation;
+
+        return await Store(stored, values, actor, cancellationToken);
+    }
+
+    /// <summary>Runs every validator registered for the section, failing with all their messages.</summary>
+    private async Task<Result> Validate<TSection>(TSection values, CancellationToken cancellationToken)
+        where TSection : class, ISettingsSection<TSection>, new()
+    {
         foreach (var validator in _serviceProvider.GetServices<IValidator<TSection>>())
         {
             var validation = await validator.ValidateAsync(values, cancellationToken);
@@ -57,10 +87,25 @@ internal sealed class SystemSettingsStore(
                 return Result.Failure(string.Join(" ", validation.Errors.Select(e => e.ErrorMessage)));
         }
 
-        var id = SystemSettingsSection.IdFor<TSection>();
-        var stored = await _dbContext.SystemSettingsSections
-            .FirstOrDefaultAsync(s => s.Id == id, cancellationToken);
+        return Result.Success();
+    }
 
+    /// <summary>The section's stored row, tracked so its row version guards the save; null when none is stored.</summary>
+    private Task<SystemSettingsSection?> Load<TSection>(CancellationToken cancellationToken)
+        where TSection : class, ISettingsSection<TSection>, new()
+    {
+        var id = SystemSettingsSection.IdFor<TSection>();
+        return _dbContext.SystemSettingsSections.FirstOrDefaultAsync(s => s.Id == id, cancellationToken);
+    }
+
+    /// <summary>
+    /// Writes <paramref name="values"/> to <paramref name="stored"/>, or to a new row when it is null, unless they are
+    /// already in effect. Fails when another save of the section committed after <paramref name="stored"/> was read.
+    /// </summary>
+    private async Task<Result> Store<TSection>(
+        SystemSettingsSection? stored, TSection values, EventActor actor, CancellationToken cancellationToken)
+        where TSection : class, ISettingsSection<TSection>, new()
+    {
         var timestamp = _dateTimeProvider.Now;
         if (stored is null)
         {

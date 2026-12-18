@@ -11809,6 +11809,43 @@ export const Methodology = {
 } as const;
 
 /**
+ * A metric that applies to teams of a methodology, and its place in that methodology's default set.
+ */
+export interface TeamMetricDefaultsMetricDto {
+  /** The metric's code, as the set is saved with. */
+  code: string;
+  /** What the metric is called. */
+  name: string;
+  /** What it measures and how. */
+  description: string;
+  /**
+     * Whether it applies only to teams of the methodology that have a reporting cadence; a team without one does not
+     * show it, in the default set or not.
+     */
+  requiresCadence: boolean;
+  /**
+     * Its position, from 1, in the default set; null when it is not in it.
+     * @nullable
+     */
+  position?: number | null;
+}
+
+/**
+ * One methodology's default team metric set, and the metrics that apply to it but are left out.
+ */
+export interface MethodologyMetricDefaultsDto {
+  /** The methodology. */
+  methodology: Methodology;
+  /** Whether the organization has chosen this methodology's default set; false while it is the one Wayd ships. */
+  isCustomized: boolean;
+  /**
+     * Every metric that applies to teams of the methodology: those in the default set first, by position, then the
+     * rest by name.
+     */
+  metrics: TeamMetricDefaultsMetricDto[];
+}
+
+/**
  * Moves a share of an employee's time from one team and role to another over a date range, as one change. Fails if the source has less than `percent` on any day of the range.
  */
 export interface MoveEmployeeAllocationRequest {
@@ -17278,6 +17315,20 @@ export interface SetTaskPersonasRequest {
 }
 
 /**
+ * The metrics in a methodology's default team set, in order, replacing the current choice for it.
+ */
+export interface SetTeamMetricDefaultsRequest {
+  /**
+     * The codes of the metrics in the default set, in the order teams show them: at least one, each once, each a
+     * metric that applies to teams of the methodology, and at least one that teams without a reporting cadence can
+     * show. Every other metric that applies is left out.
+     * @items.minLength 1
+     * @items.maxLength 64
+     */
+  metrics: string[];
+}
+
+/**
  * Starts a new operating model for a team of teams from `startDate`, which must be after the current model's start; the current model is closed the day before.
  */
 export interface SetTeamOfTeamsOperatingModelRequest {
@@ -19827,6 +19878,15 @@ export interface TeamMembershipDto {
   end?: string & { readonly __brand: 'CalendarDate' } | null;
   /** Where the membership stands today: Past, Active or Future. */
   state: string;
+}
+
+/**
+ * The organization's default team metric set for each methodology: what a team shows until it saves a set of its
+ * own. Returned by the get team metric defaults endpoint.
+ */
+export interface TeamMetricDefaultsDto {
+  /** One entry per methodology, in the methodologies' order. */
+  methodologies: MethodologyMetricDefaultsDto[];
 }
 
 /**
@@ -25253,6 +25313,11 @@ export type SystemSettingsGetKpiMetricsSettingsActivitiesParams = {
 };
 
 export type SystemSettingsGetProductTagSettingsActivitiesParams = {
+  page?: number;
+  pageSize?: number;
+};
+
+export type SystemSettingsGetTeamMetricDefaultsActivitiesParams = {
   page?: number;
   pageSize?: number;
 };

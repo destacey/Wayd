@@ -1,10 +1,9 @@
 'use client'
 
 import {
-  ArrowDownOutlined,
-  ArrowUpOutlined,
   HolderOutlined,
   MinusCircleOutlined,
+  MoreOutlined,
   PlusCircleOutlined,
 } from '@ant-design/icons'
 import {
@@ -25,7 +24,16 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Button, Flex, Popconfirm, Tag, Tooltip, Typography } from 'antd'
+import {
+  Button,
+  Dropdown,
+  Flex,
+  MenuProps,
+  Popconfirm,
+  Tag,
+  Tooltip,
+  Typography,
+} from 'antd'
 import { FC, ReactNode, useEffect, useRef, useState } from 'react'
 import { useMessage } from '@/src/components/contexts/messaging'
 import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
@@ -52,7 +60,7 @@ const chosenCodes = (set: MethodologyMetricDefaultsDto) =>
 const sameOrder = (a: string[], b: string[]) =>
   a.length === b.length && a.every((code, i) => code === b[i])
 
-type FocusAction = 'up' | 'down' | 'remove' | 'add'
+type FocusAction = 'move' | 'remove' | 'add'
 
 /** Marks a metric's button so focus can follow the metric when it moves. */
 const focusKey = (action: FocusAction, code: string) => `${action}:${code}`
@@ -109,6 +117,12 @@ const ChosenRow: FC<ChosenRowProps> = ({
     isDragging,
   } = useSortable({ id: metric.code, disabled: !canUpdate })
 
+  // Reordering without dragging, for anyone who can click but not drag.
+  const moveItems: MenuProps['items'] = [
+    { key: 'up', label: 'Move up', disabled: isFirst },
+    { key: 'down', label: 'Move down', disabled: isLast },
+  ]
+
   return (
     <li
       ref={setNodeRef}
@@ -136,24 +150,21 @@ const ChosenRow: FC<ChosenRowProps> = ({
         <MetricText metric={metric} methodology={methodology} />
         {canUpdate && (
           <>
-            <Button
-              type="text"
-              size="small"
-              icon={<ArrowUpOutlined />}
-              disabled={isFirst}
-              onClick={() => onMove(-1)}
-              aria-label={`Move ${metric.name} up`}
-              data-focus-key={focusKey('up', metric.code)}
-            />
-            <Button
-              type="text"
-              size="small"
-              icon={<ArrowDownOutlined />}
-              disabled={isLast}
-              onClick={() => onMove(1)}
-              aria-label={`Move ${metric.name} down`}
-              data-focus-key={focusKey('down', metric.code)}
-            />
+            <Dropdown
+              trigger={['click']}
+              menu={{
+                items: moveItems,
+                onClick: ({ key }) => onMove(key === 'up' ? -1 : 1),
+              }}
+            >
+              <Button
+                type="text"
+                size="small"
+                icon={<MoreOutlined />}
+                aria-label={`Move ${metric.name}`}
+                data-focus-key={focusKey('move', metric.code)}
+              />
+            </Dropdown>
             <Tooltip
               title={
                 canRemove
@@ -204,7 +215,7 @@ export interface MethodologyMetricSetEditorProps {
 
 /**
  * One methodology's default team metric set: the metrics in it, reordered by
- * dragging or by their arrows, and the metrics that apply but are left out,
+ * dragging or from each row's move menu, and the metrics that apply but are left out,
  * any of which can be added. Saves the whole set at once, and offers to return
  * a set the organization has chosen to the one Wayd ships.
  */
@@ -238,8 +249,9 @@ const MethodologyMetricSetEditor: FC<MethodologyMetricSetEditorProps> = ({
     .sort((a, b) => caseInsensitiveCompare(a.name, b.name))
   const isDirty = !sameOrder(chosen, chosenCodes(set))
 
-  // Moving, adding or removing a metric disables or unmounts the button that
-  // was pressed, so focus follows the metric rather than falling to the page.
+  // Moving a metric closes its menu, and adding or removing one unmounts the
+  // button that was pressed, so focus follows the metric rather than falling
+  // to the page.
   const rootRef = useRef<HTMLDivElement>(null)
   const pendingFocus = useRef<string | null>(null)
   useEffect(() => {
@@ -272,14 +284,11 @@ const MethodologyMetricSetEditor: FC<MethodologyMetricSetEditorProps> = ({
       `Moving ${describe(active.id)} was cancelled.`,
   }
 
-  const move = (index: number, offset: -1 | 1) => {
-    const code = chosen[index]
-    const to = index + offset
-    const atEnd = to === 0 || to === chosen.length - 1
-    // At either end the arrow just pressed is disabled, so focus takes the other.
-    const action = offset < 0 ? (atEnd ? 'down' : 'up') : atEnd ? 'up' : 'down'
-    change(arrayMove(chosen, index, to), focusKey(action, code))
-  }
+  const move = (index: number, offset: -1 | 1) =>
+    change(
+      arrayMove(chosen, index, index + offset),
+      focusKey('move', chosen[index]),
+    )
 
   const remove = (code: string) =>
     change(

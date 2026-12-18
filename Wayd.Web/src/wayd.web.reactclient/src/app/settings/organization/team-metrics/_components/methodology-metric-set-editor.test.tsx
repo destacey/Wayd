@@ -96,6 +96,18 @@ const inSet = () =>
     .getAllByRole('listitem')
     .map((item) => item.textContent ?? '')
 
+/** The item `label` in the menu open now; earlier menus stay in the page, hidden. */
+const openMenuItem = async (label: string) =>
+  (await screen.findAllByRole('menuitem', { name: label })).find(
+    (item) => !item.closest('.ant-dropdown-hidden'),
+  )!
+
+/** Moves `name` up or down a place from its row's move menu. */
+const moveMetric = async (name: string, direction: 'up' | 'down') => {
+  await userEvent.click(screen.getByRole('button', { name: `Move ${name}` }))
+  await userEvent.click(await openMenuItem(`Move ${direction}`))
+}
+
 describe('MethodologyMetricSetEditor', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -134,9 +146,7 @@ describe('MethodologyMetricSetEditor', () => {
     renderEditor()
 
     // Act
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Move Cycle Time up' }),
-    )
+    await moveMetric('Cycle Time', 'up')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     // Assert
@@ -158,9 +168,7 @@ describe('MethodologyMetricSetEditor', () => {
     renderEditor()
 
     // Act
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Move Work in Progress down' }),
-    )
+    await moveMetric('Work in Progress', 'down')
 
     // Assert
     expect(inSet()[0]).toContain('Throughput')
@@ -202,13 +210,9 @@ describe('MethodologyMetricSetEditor', () => {
     expect(save).toBeDisabled()
 
     // Act
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Move Throughput up' }),
-    )
+    await moveMetric('Throughput', 'up')
     expect(save).toBeEnabled()
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Move Throughput down' }),
-    )
+    await moveMetric('Throughput', 'down')
 
     // Assert
     expect(save).toBeDisabled()
@@ -247,20 +251,25 @@ describe('MethodologyMetricSetEditor', () => {
     ).toBeDisabled()
   })
 
-  it('disables moving the first up and the last down', () => {
-    // Arrange & Act
+  it('disables moving the first up and the last down', async () => {
+    // Arrange
     renderEditor()
 
+    // Act
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Move Work in Progress' }),
+    )
+    const firstUp = await openMenuItem('Move up')
+    const firstDown = await openMenuItem('Move down')
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Move Cycle Time' }),
+    )
+    const lastDown = await openMenuItem('Move down')
+
     // Assert
-    expect(
-      screen.getByRole('button', { name: 'Move Work in Progress up' }),
-    ).toBeDisabled()
-    expect(
-      screen.getByRole('button', { name: 'Move Cycle Time down' }),
-    ).toBeDisabled()
-    expect(
-      screen.getByRole('button', { name: 'Move Throughput up' }),
-    ).toBeEnabled()
+    expect(firstUp).toHaveAttribute('aria-disabled', 'true')
+    expect(firstDown).not.toHaveAttribute('aria-disabled', 'true')
+    expect(lastDown).toHaveAttribute('aria-disabled', 'true')
   })
 
   it('shows the server refusal when a save fails', async () => {
@@ -430,11 +439,20 @@ describe('MethodologyMetricSetEditor', () => {
     expect(mockSuccess).not.toHaveBeenCalled()
   })
 
+  it('returns focus to the move menu of the metric moved', async () => {
+    // Arrange
+    renderEditor()
+
+    // Act
+    await moveMetric('Throughput', 'up')
+
+    // Assert
+    expect(
+      screen.getByRole('button', { name: 'Move Throughput' }),
+    ).toHaveFocus()
+  })
+
   it.each([
-    ['Move Cycle Time up', 'Move Cycle Time up'],
-    ['Move Throughput up', 'Move Throughput down'],
-    ['Move Throughput down', 'Move Throughput up'],
-    ['Move Work in Progress down', 'Move Work in Progress down'],
     ['Remove Throughput', 'Add Throughput'],
     ['Add Aging', 'Remove Aging'],
   ])('keeps focus on the metric after %s', async (pressed, focused) => {

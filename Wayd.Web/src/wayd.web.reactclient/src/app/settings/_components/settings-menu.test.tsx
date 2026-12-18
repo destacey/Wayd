@@ -50,6 +50,20 @@ const groups = () =>
     (el) => el.textContent?.trim(),
   )
 
+/** The labels of the items under the group headed `title`. */
+const itemsIn = (title: string) => {
+  const group = Array.from(
+    document.querySelectorAll('.ant-menu-item-group'),
+  ).find(
+    (el) =>
+      el.querySelector('.ant-menu-item-group-title')?.textContent?.trim() ===
+      title,
+  )
+  return Array.from(group?.querySelectorAll('.ant-menu-item') ?? []).map((el) =>
+    el.textContent?.trim(),
+  )
+}
+
 const allowAll = () => mockHasClaim.mockReturnValue(true)
 const withImportTypes = (...keys: string[]) => {
   mockImportDefinitions = keys.map((key) => ({ key }))
@@ -146,20 +160,38 @@ describe('SettingsMenu', () => {
       expect(screen.getByText('Scheduling')).toBeInTheDocument()
     })
 
-    it('puts the sprint metrics settings under System', () => {
+    it('puts the sprint metrics settings under Work Management', () => {
+      // Arrange — System holds only what is global to the platform; the
+      // sprint window is about how teams' sprints are measured.
       // Act
       renderMenu()
 
       // Assert
-      expect(screen.getByText('Sprint Metrics')).toBeInTheDocument()
+      expect(itemsIn('Work Management')).toContain('Sprint Metrics')
+      expect(itemsIn('System')).not.toContain('Sprint Metrics')
     })
 
-    it('puts the team metric defaults under System', () => {
-      // Arrange & Act
+    it('puts the team metric defaults under Organization', () => {
+      // Arrange — the default sets are what teams show, so they sit with
+      // the rest of the team configuration rather than under System.
+      // Act
       renderMenu()
 
       // Assert
-      expect(screen.getByText('Team Metrics')).toBeInTheDocument()
+      expect(itemsIn('Organization')).toContain('Team Metrics')
+      expect(itemsIn('System')).not.toContain('Team Metrics')
+    })
+
+    it('puts KPI categories under System when KPIs are on', () => {
+      // Arrange — every area's scorecards share the categories.
+      mockFlags.kpis = true
+
+      // Act
+      renderMenu()
+
+      // Assert
+      expect(itemsIn('System')).toContain('KPI Categories')
+      expect(itemsIn('Organization')).not.toContain('KPI Categories')
     })
 
     it('hides Planning when the planning poker flag is off', () => {

@@ -21,7 +21,7 @@ import {
 import SprintMetricsSettingsForm from './_components/sprint-metrics-settings-form'
 
 const SprintMetricsSettingsPage = () => {
-  useDocumentTitle('Sprint Metrics')
+  useDocumentTitle('Work Management - Sprint Metrics')
 
   const { hasPermissionClaim } = useAuth()
   const canUpdate = hasPermissionClaim('Permissions.SystemSettings.Update')

@@ -21,7 +21,7 @@ import {
 import MethodologyMetricSetEditor from './_components/methodology-metric-set-editor'
 
 const TeamMetricsSettingsPage = () => {
-  useDocumentTitle('Team Metrics')
+  useDocumentTitle('Organization - Team Metrics')
 
   const { hasPermissionClaim } = useAuth()
   const canUpdate = hasPermissionClaim('Permissions.SystemSettings.Update')

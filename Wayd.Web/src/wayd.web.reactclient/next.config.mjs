@@ -88,6 +88,17 @@ const nextConfig = {
         destination: '/settings/work-management/work-processes',
         permanent: true,
       },
+      // Bookmarks to settings pages from before they moved to the group of the area they are about.
+      {
+        source: '/settings/system/sprint-metrics',
+        destination: '/settings/work-management/sprint-metrics',
+        permanent: true,
+      },
+      {
+        source: '/settings/organization/kpi-categories',
+        destination: '/settings/system/kpi-categories',
+        permanent: true,
+      },
     ]
   },
 }

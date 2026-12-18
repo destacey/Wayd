@@ -30,12 +30,6 @@
   touch-action: none;
 }
 
-.position {
-  min-width: 1.5em;
-  color: var(--ant-color-text-secondary);
-  text-align: right;
-}
-
 .text {
   display: flex;
   flex: 1;

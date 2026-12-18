@@ -77,7 +77,6 @@ const MetricText: FC<MetricTextProps> = ({ metric, methodology }) => (
 interface ChosenRowProps {
   metric: TeamMetricDefaultsMetricDto
   methodology: string
-  position: number
   canUpdate: boolean
   canRemove: boolean
   onRemove: () => void
@@ -86,7 +85,6 @@ interface ChosenRowProps {
 const ChosenRow: FC<ChosenRowProps> = ({
   metric,
   methodology,
-  position,
   canUpdate,
   canRemove,
   onRemove,
@@ -121,10 +119,6 @@ const ChosenRow: FC<ChosenRowProps> = ({
             aria-label={`Drag ${metric.name}`}
           />
         )}
-        {/* The list already numbers its items for a screen reader. */}
-        <span className={styles.position} aria-hidden>
-          {position}
-        </span>
         <MetricText metric={metric} methodology={methodology} />
         {canUpdate && (
           <Tooltip
@@ -325,7 +319,6 @@ const MethodologyMetricSetEditor: FC<MethodologyMetricSetEditorProps> = ({
                     key={code}
                     metric={metric}
                     methodology={set.methodology}
-                    position={index + 1}
                     canUpdate={canUpdate}
                     canRemove={chosen.length > 1}
                     onRemove={() => remove(code)}

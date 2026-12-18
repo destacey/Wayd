@@ -64,13 +64,7 @@ const TeamMetricsSettingsPage = () => {
         key={set.methodology}
         title={set.methodology}
         size="small"
-        extra={
-          set.isCustomized ? (
-            <Tag color="processing">Customized</Tag>
-          ) : (
-            <Tag>Wayd&apos;s default</Tag>
-          )
-        }
+        extra={set.isCustomized && <Tag color="processing">Customized</Tag>}
       >
         <MethodologyMetricSetEditor set={set} canUpdate={canUpdate} />
       </Card>

@@ -120,8 +120,8 @@ describe('TeamMetricsSettingsPage', () => {
         .closest('.ant-card') as HTMLElement
     expect(within(card('Scrum')).getByText('Customized')).toBeInTheDocument()
     expect(
-      within(card('Kanban')).getByText("Wayd's default"),
-    ).toBeInTheDocument()
+      within(card('Kanban')).queryByText('Customized'),
+    ).not.toBeInTheDocument()
   })
 
   it('offers Retry, never an empty editor, when the load fails', async () => {

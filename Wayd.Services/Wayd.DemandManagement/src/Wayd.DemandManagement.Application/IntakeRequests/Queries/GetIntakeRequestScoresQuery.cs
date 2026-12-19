@@ -1,3 +1,4 @@
+using Wayd.Common.Domain.Scoring.Enums;
 using Wayd.Common.Application.Dtos;
 using Wayd.DemandManagement.Application.IntakeRequests.Dtos;
 
@@ -66,11 +67,13 @@ public sealed class GetIntakeRequestScoresQueryHandler(
                 ScoredOn = r.CurrentScore.ScoredOn,
                 ScoringModel = new NavigationDto
                 {
-                    Id = r.CurrentScore.ScoringModelId,
-                    Key = scoringModels.Where(m => m.Id == r.CurrentScore.ScoringModelId).Select(m => m.Key).FirstOrDefault(),
+                    Id = scoringModels.Where(m => m.Id == r.CurrentScore.ScoringModelId).Select(m => (Guid?)m.FamilyId).FirstOrDefault()
+                        ?? r.CurrentScore.ScoringModelId,
+                    Key = scoringModels.Where(m => m.Id == r.CurrentScore.ScoringModelId).Select(m => m.Family!.Key).FirstOrDefault(),
                     Name = r.CurrentScore.ScoringModelName,
                 },
-                IsDeskModel = desks.Any(d => d.Id == r.DeskId && d.ScoringModelId == r.CurrentScore.ScoringModelId),
+                IsDeskModel = desks.Any(d => d.Id == r.DeskId && scoringModels.Any(m => m.Id == r.CurrentScore.ScoringModelId
+                    && m.FamilyId == d.ScoringModelFamilyId && m.State == ScoringModelVersionState.Active)),
             })
             .ToListAsync(cancellationToken);
     }

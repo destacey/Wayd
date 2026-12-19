@@ -1,4 +1,5 @@
 ﻿using Wayd.Common.Application.Scoring.ScoringModels.Dtos;
+using Wayd.Common.Domain.Scoring.Enums;
 using Wayd.ProjectPortfolioManagement.Application.Portfolios.Ranking.Dtos;
 using Wayd.ProjectPortfolioManagement.Application.Projects.Scoring.Dtos;
 
@@ -23,7 +24,7 @@ public sealed class GetPortfolioRankingScoreboardQueryHandler(
     {
         var portfolio = await _ppmDbContext.Portfolios
             .Where(p => p.Id == request.PortfolioId)
-            .Select(p => new { p.ScoringModelId })
+            .Select(p => new { p.ScoringModelFamilyId })
             .FirstOrDefaultAsync(cancellationToken);
 
         if (portfolio is null)
@@ -32,12 +33,12 @@ public sealed class GetPortfolioRankingScoreboardQueryHandler(
         var result = new PortfolioRankingScoreboardDto();
 
         // No assigned model → no breakdown columns; the board still renders rank/name/status.
-        if (portfolio.ScoringModelId is not { } modelId)
+        if (portfolio.ScoringModelFamilyId is not { } familyId)
             return result;
 
         result.ScoringModel = await _ppmDbContext.ScoringModels
             .AsSplitQuery()
-            .Where(m => m.Id == modelId)
+            .Where(m => m.FamilyId == familyId && m.State == ScoringModelVersionState.Active)
             .ProjectToType<ScoringModelDetailsDto>()
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -55,11 +56,15 @@ public sealed class GetPortfolioRankingScoreboardQueryHandler(
             .Select(g => g.OrderByDescending(s => s.Sequence).First().Id)
             .ToListAsync(cancellationToken);
 
-        // Only current scores produced by the current model: a project whose current score used another
-        // model is left out rather than shown with a stale score under mismatched headers.
+        if (result.ScoringModel is null)
+            return result;
+
+        // Only current scores produced by the model's current version: a project whose current score used another
+        // model or version is left out rather than shown with a stale score under mismatched headers.
+        var versionId = result.ScoringModel.VersionId;
         result.Projects = await _ppmDbContext.ProjectScores
             .AsSplitQuery()
-            .Where(s => currentScoreIds.Contains(s.Id) && s.ScoringModelId == modelId)
+            .Where(s => currentScoreIds.Contains(s.Id) && s.ScoringModelId == versionId)
             .Select(s => new ProjectRankingScoreDto
             {
                 ProjectId = s.ProjectId,

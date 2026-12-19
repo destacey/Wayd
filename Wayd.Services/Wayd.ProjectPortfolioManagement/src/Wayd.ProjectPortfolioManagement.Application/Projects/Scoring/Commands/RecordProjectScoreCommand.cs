@@ -1,4 +1,5 @@
 ﻿using Wayd.Common.Domain.Scoring;
+using Wayd.Common.Domain.Scoring.Enums;
 
 namespace Wayd.ProjectPortfolioManagement.Application.Projects.Scoring.Commands;
 
@@ -65,20 +66,22 @@ public sealed class RecordProjectScoreCommandHandler(
             return Result.Failure<Guid>($"Project {request.ProjectId} not found.");
         }
 
-        var modelId = project.Portfolio!.ScoringModelId;
-        if (modelId is null)
+        var familyId = project.Portfolio!.ScoringModelFamilyId;
+        if (familyId is null)
             return Result.Failure<Guid>("Scoring is not enabled for this project's portfolio.");
 
+        // The family's current version, resolved now: a score is taken with whichever version is current.
         var model = await _ppmDbContext.ScoringModels
             .AsNoTracking()
             .AsSplitQuery()
+            .Include(m => m.Family)
             .Include(m => m.Criteria)
             .Include(m => m.Scales).ThenInclude(s => s.Levels)
             .Include(m => m.Outputs)
-            .FirstOrDefaultAsync(m => m.Id == modelId.Value, cancellationToken);
+            .FirstOrDefaultAsync(m => m.FamilyId == familyId.Value && m.State == ScoringModelVersionState.Active, cancellationToken);
 
         if (model is null)
-            return Result.Failure<Guid>("The portfolio's assigned scoring model could not be found.");
+            return Result.Failure<Guid>("The portfolio's assigned scoring model has no active version.");
 
         var resolveResult = ResolveRatings(model, request.Ratings);
         if (resolveResult.IsFailure)

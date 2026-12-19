@@ -54642,7 +54642,7 @@
           "ScoringModels"
         ],
         "summary": "Get a list of scoring models — the formula-driven models portfolios score and rank their projects with.",
-        "description": "Each carries its UUID `id`, numeric `key`, name, description, state (Proposed, Active, Archived), and how many criteria, scales and outputs it has. Filter with `state`; only an Active model can be assigned to a portfolio, so pass `Active` to find the UUID that Portfolios_AssignScoringModel takes. A portfolio's current model is on Portfolios_GetPortfolio, and a project's on Projects_GetScoringContext.",
+        "description": "Each carries its UUID `id`, numeric `key`, name, description, state (Proposed, Active, Archived), the `version` it is shown by — its current version, or its draft until one is activated — with that version's `versionId`, and how many criteria, scales and outputs the version has. Filter with `state`; only an Active model can be assigned to a portfolio, so pass `Active` to find the UUID that Portfolios_AssignScoringModel takes. A portfolio's current model is on Portfolios_GetPortfolio, and a project's on Projects_GetScoringContext.",
         "operationId": "ScoringModels_GetScoringModels",
         "parameters": [
           {
@@ -54743,7 +54743,7 @@
           "ScoringModels"
         ],
         "summary": "Get a scoring model with its criteria, rating scales and output formulas.",
-        "description": "Criteria are what a project is rated on: one with a `scaleId` is rated by choosing a level of that scale, any other takes a number. Outputs are named formulas over the criteria's `token`s, and the one with `isPrimary` is the headline score; the formulas alone decide the score, so a criterion's `weight` is informational only. Accepts the model's UUID or numeric key.",
+        "description": "Criteria are what a project is rated on: one with a `scaleId` is rated by choosing a level of that scale, any other takes a number. Outputs are named formulas over the criteria's `token`s, and the one with `isPrimary` is the headline score; the formulas alone decide the score, so a criterion's `weight` is informational only. The criteria, scales and outputs are those of the model's current version, or of its draft until one is activated; `versionId` identifies that version and `version` numbers it. Accepts the model's UUID or numeric key.",
         "operationId": "ScoringModels_GetScoringModel",
         "parameters": [
           {
@@ -54961,7 +54961,8 @@
         "tags": [
           "ScoringModels"
         ],
-        "summary": "Activate a scoring model.",
+        "summary": "Activate a scoring model version, making it the model's current version.",
+        "description": "Takes the `versionId` of a proposed version, not the model's `id`.",
         "operationId": "ScoringModels_Activate",
         "parameters": [
           {
@@ -55061,7 +55062,8 @@
         "tags": [
           "ScoringModels"
         ],
-        "summary": "Evaluate (test) a scoring model against supplied criterion values.",
+        "summary": "Evaluate (test) a scoring model version against supplied criterion values.",
+        "description": "Takes the version's `versionId`, not the model's `id`.",
         "operationId": "ScoringModels_Evaluate",
         "parameters": [
           {
@@ -55128,7 +55130,7 @@
         "tags": [
           "ScoringModels"
         ],
-        "summary": "Add a criterion to a scoring model.",
+        "summary": "Add a criterion to a proposed scoring model version.",
         "operationId": "ScoringModels_AddCriterion",
         "parameters": [
           {
@@ -55186,7 +55188,7 @@
         "tags": [
           "ScoringModels"
         ],
-        "summary": "Update a criterion in a scoring model.",
+        "summary": "Update a criterion in a proposed scoring model version.",
         "operationId": "ScoringModels_UpdateCriterion",
         "parameters": [
           {
@@ -55253,7 +55255,7 @@
         "tags": [
           "ScoringModels"
         ],
-        "summary": "Remove a criterion from a scoring model.",
+        "summary": "Remove a criterion from a proposed scoring model version.",
         "operationId": "ScoringModels_RemoveCriterion",
         "parameters": [
           {
@@ -55302,7 +55304,7 @@
         "tags": [
           "ScoringModels"
         ],
-        "summary": "Reorder criteria in a scoring model.",
+        "summary": "Reorder criteria in a proposed scoring model version.",
         "operationId": "ScoringModels_ReorderCriteria",
         "parameters": [
           {
@@ -55362,7 +55364,7 @@
         "tags": [
           "ScoringModels"
         ],
-        "summary": "Add a rating scale to a scoring model.",
+        "summary": "Add a rating scale to a proposed scoring model version.",
         "operationId": "ScoringModels_AddScale",
         "parameters": [
           {
@@ -55420,7 +55422,7 @@
         "tags": [
           "ScoringModels"
         ],
-        "summary": "Rename a rating scale in a scoring model.",
+        "summary": "Rename a rating scale in a proposed scoring model version.",
         "operationId": "ScoringModels_UpdateScale",
         "parameters": [
           {
@@ -55487,7 +55489,7 @@
         "tags": [
           "ScoringModels"
         ],
-        "summary": "Remove a rating scale from a scoring model.",
+        "summary": "Remove a rating scale from a proposed scoring model version.",
         "operationId": "ScoringModels_RemoveScale",
         "parameters": [
           {
@@ -55536,7 +55538,7 @@
         "tags": [
           "ScoringModels"
         ],
-        "summary": "Reorder rating scales in a scoring model.",
+        "summary": "Reorder rating scales in a proposed scoring model version.",
         "operationId": "ScoringModels_ReorderScales",
         "parameters": [
           {
@@ -55866,7 +55868,7 @@
         "tags": [
           "ScoringModels"
         ],
-        "summary": "Add an output formula to a scoring model.",
+        "summary": "Add an output formula to a proposed scoring model version.",
         "operationId": "ScoringModels_AddOutput",
         "parameters": [
           {
@@ -55924,7 +55926,7 @@
         "tags": [
           "ScoringModels"
         ],
-        "summary": "Update an output formula in a scoring model.",
+        "summary": "Update an output formula in a proposed scoring model version.",
         "operationId": "ScoringModels_UpdateOutput",
         "parameters": [
           {
@@ -55991,7 +55993,7 @@
         "tags": [
           "ScoringModels"
         ],
-        "summary": "Remove an output formula from a scoring model.",
+        "summary": "Remove an output formula from a proposed scoring model version.",
         "operationId": "ScoringModels_RemoveOutput",
         "parameters": [
           {
@@ -56040,7 +56042,7 @@
         "tags": [
           "ScoringModels"
         ],
-        "summary": "Reorder output formulas in a scoring model.",
+        "summary": "Reorder output formulas in a proposed scoring model version.",
         "operationId": "ScoringModels_ReorderOutputs",
         "parameters": [
           {
@@ -73694,7 +73696,7 @@
                 "$ref": "#/components/schemas/NavigationDto"
               }
             ],
-            "description": "The scoring model the score came from, as it was named then."
+            "description": "The scoring model the score came from, as it was named then. Only the id and key are current."
           },
           "isDeskModel": {
             "type": "boolean",
@@ -74396,7 +74398,8 @@
           "id",
           "sequence",
           "primaryValue",
-          "scoredOn"
+          "scoredOn",
+          "scoringModelVersion"
         ],
         "type": "object",
         "properties": {
@@ -74434,7 +74437,12 @@
                 "$ref": "#/components/schemas/NavigationDto"
               }
             ],
-            "description": "The scoring model the request was rated with, as it was named then."
+            "description": "The scoring model the request was rated with, as it was named then. The version rated with is\nint IntakeRequestScoreDto.ScoringModelVersion."
+          },
+          "scoringModelVersion": {
+            "type": "integer",
+            "description": "The number of the scoring model version the request was rated with, from 1.",
+            "format": "int32"
           },
           "ratings": {
             "type": "array",
@@ -74546,6 +74554,7 @@
         "required": [
           "scores",
           "scoringModelArchived",
+          "scoredWithDeskModel",
           "canScore"
         ],
         "type": "object",
@@ -74564,6 +74573,10 @@
           "scoringModelArchived": {
             "type": "boolean",
             "description": "Whether the desk's model has been archived since it was assigned. It still scores, but an admin is\nexpected to replace it."
+          },
+          "scoredWithDeskModel": {
+            "type": "boolean",
+            "description": "Whether the request's current score came from the version of the model its desk scores with now, which is\nwhat lets it rank. False when it has no score, the desk has no model, or the score came from another model\nor an earlier version of this one."
           },
           "canScore": {
             "type": "boolean",
@@ -74995,7 +75008,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "The model's id.",
+            "description": "The model's id: its family's, which a desk is assigned.",
             "format": "uuid"
           },
           "key": {
@@ -84995,6 +85008,7 @@
           "sequence",
           "scoringModelId",
           "scoringModelKey",
+          "scoringModelVersion",
           "primaryValue",
           "scoredOn"
         ],
@@ -85017,7 +85031,7 @@
           },
           "scoringModelId": {
             "type": "string",
-            "description": "The id of the scoring model used. The model may since have been changed or archived; the score keeps what it was scored against.",
+            "description": "The id of the scoring model version used. The version may since have been superseded or its model archived; the score keeps what it was scored against.",
             "format": "uuid"
           },
           "scoringModelKey": {
@@ -85028,6 +85042,11 @@
           "scoringModelName": {
             "type": "string",
             "description": "The scoring model's name, as it was at scoring time."
+          },
+          "scoringModelVersion": {
+            "type": "integer",
+            "description": "The number of the scoring model version used, from 1.",
+            "format": "int32"
           },
           "primaryValue": {
             "type": "number",
@@ -85164,6 +85183,7 @@
           "sequence",
           "scoringModelId",
           "scoringModelKey",
+          "scoringModelVersion",
           "primaryValue",
           "scoredOn"
         ],
@@ -85181,7 +85201,7 @@
           },
           "scoringModelId": {
             "type": "string",
-            "description": "The id of the scoring model used. The model may since have been changed or archived; the score keeps what it was scored against.",
+            "description": "The id of the scoring model version used. The version may since have been superseded or its model archived; the score keeps what it was scored against.",
             "format": "uuid"
           },
           "scoringModelKey": {
@@ -85192,6 +85212,11 @@
           "scoringModelName": {
             "type": "string",
             "description": "The scoring model's name, as it was at scoring time."
+          },
+          "scoringModelVersion": {
+            "type": "integer",
+            "description": "The number of the scoring model version used, from 1.",
+            "format": "int32"
           },
           "primaryValue": {
             "type": "number",
@@ -88800,17 +88825,20 @@
           "name",
           "description",
           "state",
+          "versionState",
           "criteria",
           "scales",
           "outputs",
           "id",
-          "key"
+          "key",
+          "versionId",
+          "version"
         ],
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
-            "description": "The scoring model's id.",
+            "description": "The scoring model's id: its family's, which portfolios and intake desks are assigned.",
             "format": "uuid"
           },
           "key": {
@@ -88833,6 +88861,31 @@
               }
             ],
             "description": "The model's lifecycle state: 1 Proposed, still being defined and editable; 2 Active, available for scoring; 3\nArchived, kept for reference."
+          },
+          "versionId": {
+            "type": "string",
+            "description": "The id of the version these criteria, scales and outputs belong to. The endpoints that edit, activate or\nevaluate a definition take this id.",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "description": "The version's number within the model, from 1.",
+            "format": "int32"
+          },
+          "versionState": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SimpleNavigationDto"
+              }
+            ],
+            "description": "The version's own lifecycle state: 1 Proposed, a draft; 2 Active, the model's current version; 3 Superseded,\nreplaced by a later version."
+          },
+          "changeNote": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the version changes, as its author described it; null when none was given."
           },
           "criteria": {
             "type": "array",
@@ -88857,7 +88910,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "A scoring model with its criteria, rating scales and outputs, each in display order. Returned by the get-scoring-\nmodel endpoint."
+        "description": "A scoring model: its family's identity with one version's criteria, rating scales and outputs, each in display\norder. Mapped from that version. The get-scoring-model endpoint returns the version the model is shown by — the\ncurrent version, or the draft until one is activated."
       },
       "ScoringModelEvaluationDto": {
         "required": [
@@ -88889,6 +88942,8 @@
           "state",
           "id",
           "key",
+          "versionId",
+          "version",
           "criterionCount",
           "scaleCount",
           "outputCount"
@@ -88897,7 +88952,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "The scoring model's id.",
+            "description": "The scoring model's id: its family's, which portfolios and intake desks are assigned.",
             "format": "uuid"
           },
           "key": {
@@ -88919,26 +88974,36 @@
                 "$ref": "#/components/schemas/SimpleNavigationDto"
               }
             ],
-            "description": "The model's lifecycle state: 1 Proposed, 2 Active or 3 Archived."
+            "description": "The model's lifecycle state: 1 Proposed, no version activated yet; 2 Active, available for scoring; 3\nArchived, no longer assignable."
+          },
+          "versionId": {
+            "type": "string",
+            "description": "The id of the version shown: the model's current version, or its draft when none is active.",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "description": "The shown version's number within the model, from 1.",
+            "format": "int32"
           },
           "criterionCount": {
             "type": "integer",
-            "description": "Number of criteria in the model.",
+            "description": "Number of criteria in the shown version.",
             "format": "int32"
           },
           "scaleCount": {
             "type": "integer",
-            "description": "Number of rating scales in the model.",
+            "description": "Number of rating scales in the shown version.",
             "format": "int32"
           },
           "outputCount": {
             "type": "integer",
-            "description": "Number of outputs in the model.",
+            "description": "Number of outputs in the shown version.",
             "format": "int32"
           }
         },
         "additionalProperties": false,
-        "description": "A scoring model as listed, with counts of its parts in place of the parts themselves."
+        "description": "A scoring model as listed: its family's identity with the version it is shown by — the current version, or the\ndraft until one is activated — and counts of that version's parts in place of the parts themselves. Mapped from\nthat version."
       },
       "ScoringModelOutputDto": {
         "required": [

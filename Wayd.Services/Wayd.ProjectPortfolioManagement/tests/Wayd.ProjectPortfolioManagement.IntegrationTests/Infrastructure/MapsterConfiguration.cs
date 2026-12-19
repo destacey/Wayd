@@ -1,5 +1,6 @@
 using Mapster;
 using Mapster.Utils;
+using Wayd.Common.Application.Scoring.ScoringModels.Dtos;
 using Wayd.ProjectPortfolioManagement.Application.Projects.Dtos;
 
 namespace Wayd.ProjectPortfolioManagement.IntegrationTests.Infrastructure;
@@ -12,9 +13,12 @@ internal static class MapsterConfiguration
 {
     private static readonly Lazy<bool> _initialized = new(() =>
     {
-        var assembly = typeof(ProjectStatusHistoryDto).Assembly;
-        TypeAdapterConfig.GlobalSettings.Scan(assembly);
-        TypeAdapterConfig.GlobalSettings.ScanInheritedTypes(assembly);
+        // The shared application layer's too: PPM reads scoring models through its DTOs.
+        foreach (var assembly in new[] { typeof(ProjectStatusHistoryDto).Assembly, typeof(ScoringModelDetailsDto).Assembly })
+        {
+            TypeAdapterConfig.GlobalSettings.Scan(assembly);
+            TypeAdapterConfig.GlobalSettings.ScanInheritedTypes(assembly);
+        }
         return true;
     });
 

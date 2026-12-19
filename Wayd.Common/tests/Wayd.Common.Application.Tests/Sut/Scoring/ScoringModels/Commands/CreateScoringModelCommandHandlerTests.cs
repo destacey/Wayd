@@ -48,10 +48,14 @@ public class CreateScoringModelCommandHandlerTests
         // Assert
         result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
 
-        var persisted = await _dbContext.ScoringModels.SingleAsync(TestContext.Current.CancellationToken);
-        persisted.Id.Should().Be(result.Value);
-        persisted.Name.Should().Be("WSJF");
-        persisted.State.Should().Be(ScoringModelState.Proposed);
+        var family = await _dbContext.ScoringModelFamilies.SingleAsync(TestContext.Current.CancellationToken);
+        family.Id.Should().Be(result.Value);
+        family.Name.Should().Be("WSJF");
+        family.State.Should().Be(ScoringModelFamilyState.Active);
+
+        var persisted = family.Versions.Should().ContainSingle().Subject;
+        persisted.Version.Should().Be(1);
+        persisted.State.Should().Be(ScoringModelVersionState.Proposed);
         persisted.Criteria.Should().HaveCount(4);
         persisted.Outputs.Should().HaveCount(2);
         persisted.Outputs.Single(o => o.IsPrimary).Token.Should().Be("WSJF");

@@ -44,11 +44,11 @@ public class ClearPortfolioScoringModelCommandHandlerTests : IDisposable
     public async Task Handle_WhenAssigned_ClearsModelAndSaves()
     {
         // Arrange
-        // Both halves of the assignment, as the handler's Include(p => p.ScoringModel) loads them
+        // Both halves of the assignment, as the handler's Include(p => p.ScoringModelFamily) loads them
         var model = _scoringModelFaker.AsActiveWsjf();
         var portfolio = _portfolioFaker.AsActive(_dateTimeProvider);
-        portfolio.SetPrivate(p => p.ScoringModelId, (Guid?)model.Id);
-        portfolio.SetPrivate(p => p.ScoringModel, model);
+        portfolio.SetPrivate(p => p.ScoringModelFamilyId, (Guid?)model.FamilyId);
+        portfolio.SetPrivate(p => p.ScoringModelFamily, model.Family);
         _dbContext.AddPortfolio(portfolio);
 
         var command = new ClearPortfolioScoringModelCommand(portfolio.Id);
@@ -58,7 +58,7 @@ public class ClearPortfolioScoringModelCommandHandlerTests : IDisposable
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        portfolio.ScoringModelId.Should().BeNull();
+        portfolio.ScoringModelFamilyId.Should().BeNull();
         _dbContext.SaveChangesCallCount.Should().Be(1);
     }
 

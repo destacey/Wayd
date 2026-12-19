@@ -1,9 +1,14 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace Wayd.Common.Domain.Scoring.Enums;
 
 // max length of 32 characters
 
+/// <summary>
+/// A scoring model's state as users see it, read from its family and versions: Proposed until a version is
+/// activated, Active while it can be assigned, Archived once its family is archived. Stored nowhere: read it with
+/// <see cref="ScoringModelFamily.ModelState"/>.
+/// </summary>
 public enum ScoringModelState
 {
     [Display(Name = "Proposed", Description = "The scoring model is being defined and is not yet available for use.", Order = 1)]

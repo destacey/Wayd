@@ -1,6 +1,7 @@
 ﻿using Wayd.Common.Application.Persistence;
 namespace Wayd.Common.Application.Scoring.ScoringModels.Commands;
 
+/// <summary>Renames or redescribes a scoring model; <c>Id</c> is its family's. Allowed until the model is archived.</summary>
 public sealed record UpdateScoringModelCommand(
     Guid Id,
     string Name,
@@ -38,7 +39,7 @@ public sealed class UpdateScoringModelCommandHandler(
 
     public async Task<Result> Handle(UpdateScoringModelCommand request, CancellationToken cancellationToken)
     {
-        var model = await _waydDbContext.ScoringModels
+        var model = await _waydDbContext.ScoringModelFamilies
             .FirstOrDefaultAsync(r => r.Id == request.Id, cancellationToken);
         if (model is null)
         {

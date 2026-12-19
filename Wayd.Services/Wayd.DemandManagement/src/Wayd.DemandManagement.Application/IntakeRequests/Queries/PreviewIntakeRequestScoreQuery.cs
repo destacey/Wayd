@@ -48,7 +48,7 @@ public sealed class PreviewIntakeRequestScoreQueryHandler(
         if (!reader.IsAgentOn(deskId.Value))
             return Result.Failure<ScoringModelEvaluationDto>(IntakeRequestAuthorization.NotAnAgentError);
 
-        var modelId = await _dbContext.IntakeDesks.Where(d => d.Id == deskId).Select(d => d.ScoringModelId).FirstAsync(cancellationToken);
+        var modelId = await _dbContext.IntakeDesks.Where(d => d.Id == deskId).Select(d => d.ScoringModelFamilyId).FirstAsync(cancellationToken);
         var model = modelId is { } id ? await _dbContext.FindForScoring(id, cancellationToken) : null;
         if (model is null)
             return Result.Failure<ScoringModelEvaluationDto>(IntakeRequest.DeskDoesNotScoreError);

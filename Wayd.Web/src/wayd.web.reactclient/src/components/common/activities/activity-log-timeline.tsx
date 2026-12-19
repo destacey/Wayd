@@ -151,6 +151,24 @@ const eventBadges: Record<ActivityCategory, { color: string; label: string }> =
   }
 
 // A category added to the API before the client is redeployed still renders, as the most general kind.
+/**
+ * Whether a baseline sits above earlier history of its own record, so the timeline marks where that record's
+ * tracking started. A timeline that merges several records (a scoring model and its versions) can show a
+ * baseline above another record's complete history; that history is not the baseline's to call incomplete.
+ * With older entries still to load, a baseline with only its own record's entries below may yet have more.
+ */
+const precedesOwnHistory = (
+  baseline: ActivityLogDto,
+  older: ActivityLogDto[],
+  canLoadMore: boolean,
+): boolean => {
+  const isOwn = (entry: ActivityLogDto) =>
+    entry.aggregateType === baseline.aggregateType &&
+    entry.aggregateId === baseline.aggregateId
+
+  return older.some(isOwn) || (canLoadMore && older.every(isOwn))
+}
+
 const getEventBadge = (category: ActivityCategory) =>
   eventBadges[category] ?? eventBadges[ActivityCategory.Updated]
 
@@ -565,7 +583,11 @@ export const ActivityLogTimeline: FC<ActivityLogTimelineProps> = ({
                 const timestampDayjs = dayjs(entry.timestamp)
                 const marksTrackingStart =
                   entry.category === ActivityCategory.Baseline &&
-                  (index < filteredActivities.length - 1 || canLoadMore)
+                  precedesOwnHistory(
+                    entry,
+                    filteredActivities.slice(index + 1),
+                    canLoadMore,
+                  )
 
                 return (
                   <Fragment key={entry.id}>

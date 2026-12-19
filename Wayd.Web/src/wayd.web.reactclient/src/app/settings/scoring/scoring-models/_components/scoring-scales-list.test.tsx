@@ -64,6 +64,7 @@ vi.mock(
 
 const model = {
   id: 'model-1',
+  versionId: 'model-1-v1',
   scales: [{ id: 'scale-1', name: 'Impact', order: 1, levels: [] }],
 } as unknown as ScoringModelDetailsDto
 
@@ -97,7 +98,7 @@ describe('ScoringScalesList', () => {
 
       // Assert
       expect(mockRemoveScale).toHaveBeenCalledWith({
-        scoringModelId: 'model-1',
+        versionId: 'model-1-v1',
         scaleId: 'scale-1',
       })
       expect(mockSuccess).toHaveBeenCalledWith('Scale deleted successfully.')

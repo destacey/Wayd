@@ -90,9 +90,9 @@ public sealed record ProjectPortfolioDetailsDto : IMapFrom<ProjectPortfolio>
     {
         config.NewConfig<ProjectPortfolio, ProjectPortfolioDetailsDto>()
             .Map(dest => dest.Status, src => LifecycleNavigationDto.FromEnum(src.Status))
-            .Map(dest => dest.ScoringModel, src => src.ScoringModel == null
+            .Map(dest => dest.ScoringModel, src => src.ScoringModelFamily == null
                 ? null
-                : NavigationDto.Create(src.ScoringModel.Id, src.ScoringModel.Key, src.ScoringModel.Name))
+                : NavigationDto.Create(src.ScoringModelFamily.Id, src.ScoringModelFamily.Key, src.ScoringModelFamily.Name))
             .Map(dest => dest.PortfolioSponsors, src => src.Roles.Where(r => r.Role == ProjectPortfolioRole.Sponsor).Select(x => EmployeeNavigationDto.From(x.Employee!)).ToList())
             .Map(dest => dest.PortfolioOwners, src => src.Roles.Where(r => r.Role == ProjectPortfolioRole.Owner).Select(x => EmployeeNavigationDto.From(x.Employee!)).ToList())
             .Map(dest => dest.PortfolioManagers, src => src.Roles.Where(r => r.Role == ProjectPortfolioRole.Manager).Select(x => EmployeeNavigationDto.From(x.Employee!)).ToList())

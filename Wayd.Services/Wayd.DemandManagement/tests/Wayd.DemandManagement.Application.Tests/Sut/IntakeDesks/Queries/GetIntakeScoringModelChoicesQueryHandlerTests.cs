@@ -16,7 +16,7 @@ public sealed class GetIntakeScoringModelChoicesQueryHandlerTests
         // Arrange — a proposed model is still being built, and an archived one is being retired
         var active = _scenario.ScoringModel();
         var archived = _scenario.ScoringModel();
-        archived.Archive(EventActor.System, _scenario.Clock.Now);
+        archived.Family!.Archive(EventActor.System, _scenario.Clock.Now);
         _scenario.DbContext.AddScoringModels(new ScoringModelFaker().AsProposedWsjf());
 
         // Act
@@ -25,7 +25,7 @@ public sealed class GetIntakeScoringModelChoicesQueryHandlerTests
 
         // Assert
         var choice = result.Should().ContainSingle().Subject;
-        choice.Id.Should().Be(active.Id);
-        choice.Name.Should().Be(active.Name);
+        choice.Id.Should().Be(active.FamilyId);
+        choice.Name.Should().Be(active.Family!.Name);
     }
 }

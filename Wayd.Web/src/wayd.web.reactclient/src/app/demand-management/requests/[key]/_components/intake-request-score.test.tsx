@@ -10,7 +10,7 @@ vi.mock('@/src/store/features/demand-management/demand-management-api', () => ({
   }),
 }))
 
-const model = { id: 'm-1', key: 1, name: 'WSJF' }
+const model = { id: 'm-1', key: 1, name: 'WSJF', version: 2 }
 const score = (scoringModel = { id: 'm-1', key: 1, name: 'WSJF' }) => ({
   id: 's-1',
   sequence: 1,
@@ -18,6 +18,7 @@ const score = (scoringModel = { id: 'm-1', key: 1, name: 'WSJF' }) => ({
   scoredOn: new Date('2026-10-01T09:00:00Z'),
   scoredBy: { id: 'e-1', key: 1, name: 'Casey Agent' },
   scoringModel,
+  scoringModelVersion: 1,
   ratings: [],
   outputs: [],
 })
@@ -92,6 +93,7 @@ describe('IntakeRequestScore', () => {
     mockScoring = {
       scoringModel: model,
       scoringModelArchived: false,
+      scoredWithDeskModel: false,
       canScore: true,
       scores: [score({ id: 'm-old', key: 2, name: 'Old Model' })],
     }
@@ -105,5 +107,43 @@ describe('IntakeRequestScore', () => {
         "Scored with Old Model, which this desk no longer uses, so it does not rank with the desk's other requests.",
       ),
     ).toBeInTheDocument()
+  })
+
+  it('says a score from an earlier version of the desk’s model does not rank until scored again', () => {
+    // Arrange
+    mockScoring = {
+      scoringModel: model,
+      scoringModelArchived: false,
+      scoredWithDeskModel: false,
+      canScore: true,
+      scores: [score()],
+    }
+
+    // Act
+    render(<IntakeRequestScore requestId="r-1" isOpen />)
+
+    // Assert
+    expect(
+      screen.getByText(
+        "Scored with version 1 of WSJF, but this desk now scores with version 2, so it does not rank with the desk's other requests until it is scored again.",
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('says nothing about ranking when the score came from the desk’s model', () => {
+    // Arrange
+    mockScoring = {
+      scoringModel: model,
+      scoringModelArchived: false,
+      scoredWithDeskModel: true,
+      canScore: true,
+      scores: [score()],
+    }
+
+    // Act
+    render(<IntakeRequestScore requestId="r-1" isOpen />)
+
+    // Assert
+    expect(screen.queryByText(/does not rank/)).not.toBeInTheDocument()
   })
 })

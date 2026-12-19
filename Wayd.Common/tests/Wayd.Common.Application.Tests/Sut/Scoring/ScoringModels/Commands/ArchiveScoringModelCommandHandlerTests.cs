@@ -26,6 +26,7 @@ public class ArchiveScoringModelCommandHandlerTests
     private ScoringModel SeedActiveModel()
     {
         var model = _faker.AsActiveWsjf();
+        _dbContext.ScoringModelFamilies.Add(model.Family!);
         _dbContext.ScoringModels.Add(model);
         return model;
     }
@@ -35,14 +36,14 @@ public class ArchiveScoringModelCommandHandlerTests
     {
         // Arrange
         var model = SeedActiveModel();
-        var command = new ArchiveScoringModelCommand(model.Id);
+        var command = new ArchiveScoringModelCommand(model.FamilyId);
 
         // Act
         var result = await CreateHandler().Handle(command, TestContext.Current.CancellationToken);
 
         // Assert
         result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
-        model.State.Should().Be(ScoringModelState.Archived);
+        model.Family!.State.Should().Be(ScoringModelFamilyState.Archived);
         _dbContext.SaveChangesCallCount.Should().Be(1);
     }
 

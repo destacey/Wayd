@@ -9,6 +9,7 @@ namespace Wayd.Common.Domain.Events.Scoring;
 /// <remarks>
 /// The name is carried because the model is gone by the time anyone reads the entry.
 /// </remarks>
+[Obsolete("Superseded by ScoringModelDeletedEventV2. Kept only to deserialize payloads already written as this type.")]
 public sealed record ScoringModelDeletedEvent : DomainEvent<ScoringModelDeletedEvent>, IDomainEventDescriptor, IAggregateEvent
 {
     public static ActivityCategory ActivityCategory => ActivityCategory.Removed;

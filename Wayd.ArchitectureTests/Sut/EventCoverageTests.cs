@@ -91,6 +91,7 @@ public partial class EventCoverageTests
         typeof(PersonalAccessToken),
         typeof(RecordType),
         typeof(ScoringModel),
+        typeof(ScoringModelFamily),
         typeof(StatusWorkflow),
         typeof(SystemSettingsSection),
         typeof(WorkflowAssignment),
@@ -350,6 +351,8 @@ public partial class EventCoverageTests
             "Copies each strategic initiative KPI, with its checkpoints and measurements, into the shared KPI tables and records each copy's baseline in the activity log itself: #1480.",
         ["20261108141829_Retire-WorkStatus-Admin.cs"] =
             "Copies each shared work status's description onto the managed statuses made from it, which already held it in Work; no status changed meaning: #1237.",
+        ["20261218143855_Add-Scoring-Model-Families.cs"] =
+            "Makes each scoring model version 1 of a new family that takes its id and key, setting the version's family and turning an archived model's version back to Active as archiving moved to the family; Backfill-Scoring-Model-Family-Baseline-Activity records each family's baseline, naming its version 1. Down points portfolios and desks at their family's only version: #1751.",
         ["20261101221206_Version-Estimation-Scales.cs"] =
             "Moves each scale's values onto version 1, and Down moves the current version's back, before the scale raised any event; no fact about a scale changed: #1254.",
     };

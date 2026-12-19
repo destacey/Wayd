@@ -987,8 +987,10 @@ public sealed class IntakeRequest : StatusTrackedEntity, IHasIdAndKey
     /// so it follows each company's workflow. A desk with no model is a normal state in which nothing is
     /// scored. Re-scoring never overwrites: every earlier score stays readable.
     /// </remarks>
-    /// <param name="desk">The request's desk, whose <see cref="IntakeDesk.ScoringModelId"/> decides the model.</param>
-    /// <param name="model">The desk's scoring model with its criteria, scales and outputs loaded.</param>
+    /// <param name="desk">The request's desk, whose <see cref="IntakeDesk.ScoringModelFamilyId"/> decides the model.</param>
+    /// <param name="model">
+    /// The current version of the desk's scoring model, with its family, criteria, scales and outputs loaded.
+    /// </param>
     /// <param name="ratingValuesByCriterionId">The value for each criterion, keyed by criterion id.</param>
     /// <param name="selectedLevels">For scale-rated criteria, the chosen level's id and label.</param>
     public Result<IntakeRequestScore> RecordScore(
@@ -1006,11 +1008,11 @@ public sealed class IntakeRequest : StatusTrackedEntity, IHasIdAndKey
         if (desk.Id != DeskId)
             throw new ArgumentException("The desk must be the request's own.", nameof(desk));
 
-        if (desk.ScoringModelId is null)
+        if (desk.ScoringModelFamilyId is null)
             return Result.Failure<IntakeRequestScore>(DeskDoesNotScoreError);
 
         if (!desk.ScoresWith(model))
-            throw new ArgumentException("The model must be the one the request's desk scores with.", nameof(model));
+            throw new ArgumentException("The model must be the current version of the one the request's desk scores with.", nameof(model));
 
         if (!scorer.IsDeskAgent || scorer.EmployeeId is not { } scoredById)
             return Result.Failure<IntakeRequestScore>(NotAScorerError);
@@ -1027,13 +1029,14 @@ public sealed class IntakeRequest : StatusTrackedEntity, IHasIdAndKey
             selectedLevels, scoredById, timestamp, sequence);
 
         _scores.Add(score);
-        CurrentScore = new IntakeRequestScoreSummary(score.PrimaryValue, timestamp, scoredById, model.Id, model.Name);
+        CurrentScore = new IntakeRequestScoreSummary(score.PrimaryValue, timestamp, scoredById, model.Id, score.ScoringModelName);
 
         var scoreId = score.Id;
         var primaryValue = score.PrimaryValue;
         var modelId = model.Id;
         var modelName = score.ScoringModelName;
-        RaiseWhenKeyed(() => new IntakeRequestScoreRecordedEvent(scoreId, Id, Key, modelId, modelName, primaryValue,
+        var modelVersion = score.ScoringModelVersion;
+        RaiseWhenKeyed(() => new IntakeRequestScoreRecordedEvent(scoreId, Id, Key, modelId, modelName, modelVersion, primaryValue,
             sequence, scoredById, scorer.Actor, timestamp));
 
         return Result.Success(score);

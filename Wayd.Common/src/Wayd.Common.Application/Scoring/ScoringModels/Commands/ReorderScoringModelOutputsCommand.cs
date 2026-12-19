@@ -39,20 +39,20 @@ public sealed class ReorderScoringModelOutputsCommandHandler(
             .FirstOrDefaultAsync(r => r.Id == request.ScoringModelId, cancellationToken);
         if (model is null)
         {
-            _logger.LogInformation("Scoring Model {ScoringModelId} not found.", request.ScoringModelId);
+            _logger.LogInformation("Scoring Model version {ScoringModelVersionId} not found.", request.ScoringModelId);
             return Result.Failure("Scoring Model not found.");
         }
 
         var reorderResult = model.ReorderOutputs(request.OrderedOutputIds, EventActor.User(_currentUser.GetUserId(), _currentUser.GetEmployeeId()), _dateTimeProvider.Now);
         if (reorderResult.IsFailure)
         {
-            _logger.LogError("Unable to reorder outputs on Scoring Model {ScoringModelId}.  Error message: {Error}", request.ScoringModelId, reorderResult.Error);
+            _logger.LogError("Unable to reorder outputs on Scoring Model version {ScoringModelVersionId}.  Error message: {Error}", request.ScoringModelId, reorderResult.Error);
             return Result.Failure(reorderResult.Error);
         }
 
         await _waydDbContext.SaveChangesAsync(cancellationToken);
 
-        _logger.LogInformation("Outputs reordered on Scoring Model {ScoringModelId}.", request.ScoringModelId);
+        _logger.LogInformation("Outputs reordered on Scoring Model version {ScoringModelVersionId}.", request.ScoringModelId);
 
         return Result.Success();
     }

@@ -21,6 +21,13 @@ public sealed record IntakeRequestScoringDto
     public bool ScoringModelArchived { get; init; }
 
     /// <summary>
+    /// Whether the request's current score came from the version of the model its desk scores with now, which is
+    /// what lets it rank. False when it has no score, the desk has no model, or the score came from another model
+    /// or an earlier version of this one.
+    /// </summary>
+    public bool ScoredWithDeskModel { get; init; }
+
+    /// <summary>
     /// Whether the reader may score the request now: an agent on its desk, while the request is open and the
     /// desk has a model.
     /// </summary>

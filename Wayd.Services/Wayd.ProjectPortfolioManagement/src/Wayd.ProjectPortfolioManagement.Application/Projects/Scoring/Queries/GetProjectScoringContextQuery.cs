@@ -16,33 +16,35 @@ public sealed class GetProjectScoringContextQueryHandler(
     public async Task<ProjectScoringContextDto?> Handle(GetProjectScoringContextQuery request, CancellationToken cancellationToken)
     {
         // Project a nullable wrapper so a missing project (null) is distinguishable from a project whose
-        // portfolio has no model assigned (present, ScoringModelId == null). The former returns 404.
+        // portfolio has no model assigned (present, ScoringModelFamilyId == null). The former returns 404.
         var project = await _ppmDbContext.Projects
             .AsNoTracking()
             .Where(p => p.Id == request.ProjectId)
-            .Select(p => new { p.Portfolio!.ScoringModelId })
+            .Select(p => new { p.Portfolio!.ScoringModelFamilyId })
             .FirstOrDefaultAsync(cancellationToken);
 
         if (project is null)
             return null;
 
-        var scoringModelId = project.ScoringModelId;
+        var familyId = project.ScoringModelFamilyId;
         var context = new ProjectScoringContextDto();
 
-        if (scoringModelId is not null)
+        if (familyId is not null)
         {
+            // The family's current version, which the next score is taken with.
             var model = await _ppmDbContext.ScoringModels
                 .AsNoTracking()
                 .AsSplitQuery()
+                .Include(m => m.Family)
                 .Include(m => m.Criteria)
                 .Include(m => m.Scales).ThenInclude(s => s.Levels)
                 .Include(m => m.Outputs)
-                .FirstOrDefaultAsync(m => m.Id == scoringModelId.Value, cancellationToken);
+                .FirstOrDefaultAsync(m => m.FamilyId == familyId.Value && m.State == ScoringModelVersionState.Active, cancellationToken);
 
             if (model is not null)
             {
                 context.ScoringModel = model.Adapt<ScoringModelDetailsDto>();
-                context.ScoringModelArchived = model.State == ScoringModelState.Archived;
+                context.ScoringModelArchived = model.Family!.State == ScoringModelFamilyState.Archived;
             }
         }
 

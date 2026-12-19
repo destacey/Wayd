@@ -44,6 +44,7 @@ public class FakeWorkDbContext : IWorkDbContext, IDisposable
     private readonly List<OidcProvider> _oidcProviders = [];
     private readonly List<PersonalAccessToken> _personalAccessTokens = [];
     private readonly List<User> _waydUsers = [];
+    private readonly List<ScoringModelFamily> _scoringModelFamilies = [];
     private readonly List<ScoringModel> _scoringModels = [];
 
     // DbSet properties
@@ -69,6 +70,7 @@ public class FakeWorkDbContext : IWorkDbContext, IDisposable
     public DbSet<OidcProvider> OidcProviders => _oidcProviders.AsDbSet();
     public DbSet<PersonalAccessToken> PersonalAccessTokens => _personalAccessTokens.AsDbSet();
     public DbSet<User> WaydUsers => _waydUsers.AsDbSet();
+    public DbSet<ScoringModelFamily> ScoringModelFamilies => _scoringModelFamilies.AsDbSet();
     public DbSet<ScoringModel> ScoringModels => _scoringModels.AsDbSet();
 
     // No real tracker can be built without a provider, so this is null; handlers null-check it (ChangeTracker?.Clear()).

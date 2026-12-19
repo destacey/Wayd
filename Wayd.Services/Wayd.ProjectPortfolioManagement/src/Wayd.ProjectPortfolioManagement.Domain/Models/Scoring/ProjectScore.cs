@@ -6,9 +6,9 @@ using Wayd.Common.Domain.Scoring;
 namespace Wayd.ProjectPortfolioManagement.Domain.Models.Scoring;
 
 /// <summary>
-/// An immutable, point-in-time snapshot of a project's score under a scoring model. The model id and
-/// name, every criterion rating, and every computed output value are frozen at scoring time, so the
-/// record stays meaningful even after the source <see cref="ScoringModel"/> is archived or replaced.
+/// An immutable, point-in-time snapshot of a project's score under a version of a scoring model. The version, the
+/// model's key and name, every criterion rating, and every computed output value are frozen at scoring time, so the
+/// record stays meaningful even after the source <see cref="ScoringModel"/> is superseded or its family archived.
 /// Each re-score creates a new <see cref="ProjectScore"/>; the project's current score is the one with
 /// the highest <see cref="Sequence"/>.
 /// </summary>
@@ -24,6 +24,7 @@ public sealed class ProjectScore : BaseAuditableEntity
         Guid scoringModelId,
         int scoringModelKey,
         string scoringModelName,
+        int scoringModelVersion,
         decimal primaryValue,
         Guid scoredById,
         Instant scoredOn,
@@ -33,6 +34,7 @@ public sealed class ProjectScore : BaseAuditableEntity
         ScoringModelId = scoringModelId;
         ScoringModelKey = scoringModelKey;
         ScoringModelName = scoringModelName;
+        ScoringModelVersion = scoringModelVersion;
         PrimaryValue = primaryValue;
         ScoredById = scoredById;
         ScoredOn = scoredOn;
@@ -45,24 +47,29 @@ public sealed class ProjectScore : BaseAuditableEntity
     public Guid ProjectId { get; private init; }
 
     /// <summary>
-    /// The ID of the scoring model used, frozen at scoring time. This is a plain reference with no
-    /// foreign key — the model may later be archived, but this snapshot remains valid.
+    /// The ID of the scoring model version used, frozen at scoring time. This is a plain reference with no
+    /// foreign key — the version may later be superseded, but this snapshot remains valid.
     /// </summary>
     public Guid ScoringModelId { get; private init; }
 
     /// <summary>
-    /// The scoring model's human-readable key, frozen at scoring time.
+    /// The human-readable key of the version's family, which is the model's key, frozen at scoring time.
     /// </summary>
     public int ScoringModelKey { get; private init; }
 
     /// <summary>
-    /// The scoring model's name, frozen at scoring time.
+    /// The scoring model's name, from the version's family, frozen at scoring time.
     /// </summary>
     public string ScoringModelName
     {
         get;
         private set => field = Guard.Against.NullOrWhiteSpace(value, nameof(ScoringModelName)).Trim();
     } = default!;
+
+    /// <summary>
+    /// The version's number within its family, frozen at scoring time.
+    /// </summary>
+    public int ScoringModelVersion { get; private init; }
 
     /// <summary>
     /// The primary score value computed by the model's primary output.
@@ -106,7 +113,7 @@ public sealed class ProjectScore : BaseAuditableEntity
     /// values are copied from the supplied model and result; nothing references the model after this.
     /// </summary>
     /// <param name="projectId">The project being scored.</param>
-    /// <param name="model">The model that produced <paramref name="result"/> (read-only; not retained).</param>
+    /// <param name="model">The version that produced <paramref name="result"/>, read with its family (read-only; not retained).</param>
     /// <param name="result">The computed scoring result.</param>
     /// <param name="ratingValuesByCriterionId">The rating value used for each criterion.</param>
     /// <param name="selectedLevels">The selected (level id, label) per criterion for scale-based criteria.</param>
@@ -123,11 +130,13 @@ public sealed class ProjectScore : BaseAuditableEntity
         Instant scoredOn,
         long sequence)
     {
+        var family = model.RequireFamily();
         var score = new ProjectScore(
             projectId,
             model.Id,
-            model.Key,
-            model.Name,
+            family.Key,
+            family.Name,
+            model.Version,
             result.PrimaryValue,
             scoredById,
             scoredOn,

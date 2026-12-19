@@ -21,7 +21,7 @@ public class ScoringModelsController(ILogger<ScoringModelsController> logger, ID
     [MustHavePermission(ApplicationAction.View, ApplicationResource.ScoringModels)]
     [EndpointSummary("Get a list of scoring models — the formula-driven models portfolios score and rank their projects with.")]
     [EndpointDescription(
-        "Each carries its UUID `id`, numeric `key`, name, description, state (Proposed, Active, Archived), and how many criteria, scales and outputs it has. Filter with `state`; only an Active model can be assigned to a portfolio, so pass `Active` to find the UUID that Portfolios_AssignScoringModel takes. A portfolio's current model is on Portfolios_GetPortfolio, and a project's on Projects_GetScoringContext.")]
+        "Each carries its UUID `id`, numeric `key`, name, description, state (Proposed, Active, Archived), the `version` it is shown by — its current version, or its draft until one is activated — with that version's `versionId`, and how many criteria, scales and outputs the version has. Filter with `state`; only an Active model can be assigned to a portfolio, so pass `Active` to find the UUID that Portfolios_AssignScoringModel takes. A portfolio's current model is on Portfolios_GetPortfolio, and a project's on Projects_GetScoringContext.")]
     [McpTool("ScoringModels_GetScoringModels", "List scoring models")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -36,7 +36,7 @@ public class ScoringModelsController(ILogger<ScoringModelsController> logger, ID
     [MustHavePermission(ApplicationAction.View, ApplicationResource.ScoringModels)]
     [EndpointSummary("Get a scoring model with its criteria, rating scales and output formulas.")]
     [EndpointDescription(
-        "Criteria are what a project is rated on: one with a `scaleId` is rated by choosing a level of that scale, any other takes a number. Outputs are named formulas over the criteria's `token`s, and the one with `isPrimary` is the headline score; the formulas alone decide the score, so a criterion's `weight` is informational only. Accepts the model's UUID or numeric key.")]
+        "Criteria are what a project is rated on: one with a `scaleId` is rated by choosing a level of that scale, any other takes a number. Outputs are named formulas over the criteria's `token`s, and the one with `isPrimary` is the headline score; the formulas alone decide the score, so a criterion's `weight` is informational only. The criteria, scales and outputs are those of the model's current version, or of its draft until one is activated; `versionId` identifies that version and `version` numbers it. Accepts the model's UUID or numeric key.")]
     [McpTool("ScoringModels_GetScoringModel", "Get scoring model")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -108,7 +108,8 @@ public class ScoringModelsController(ILogger<ScoringModelsController> logger, ID
 
     [HttpPost("{id}/activate")]
     [MustHavePermission(ApplicationAction.Update, ApplicationResource.ScoringModels)]
-    [EndpointSummary("Activate a scoring model.")]
+    [EndpointSummary("Activate a scoring model version, making it the model's current version.")]
+    [EndpointDescription("Takes the `versionId` of a proposed version, not the model's `id`.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]
@@ -139,7 +140,8 @@ public class ScoringModelsController(ILogger<ScoringModelsController> logger, ID
     [HttpPost("{id}/evaluate")]
     [MustHavePermission(ApplicationAction.View, ApplicationResource.ScoringModels)]
     [ReadOnlyOperation]
-    [EndpointSummary("Evaluate (test) a scoring model against supplied criterion values.")]
+    [EndpointSummary("Evaluate (test) a scoring model version against supplied criterion values.")]
+    [EndpointDescription("Takes the version's `versionId`, not the model's `id`.")]
     [ProducesResponseType(typeof(ScoringModelEvaluationDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]
@@ -156,20 +158,20 @@ public class ScoringModelsController(ILogger<ScoringModelsController> logger, ID
 
     [HttpPost("{id}/criteria")]
     [MustHavePermission(ApplicationAction.Update, ApplicationResource.ScoringModels)]
-    [EndpointSummary("Add a criterion to a scoring model.")]
+    [EndpointSummary("Add a criterion to a proposed scoring model version.")]
     [ApiConventionMethod(typeof(WaydApiConventions), nameof(WaydApiConventions.CreateReturn201Guid))]
     public async Task<ActionResult<Guid>> AddCriterion(Guid id, [FromBody] ScoringModelCriterionRequest request, CancellationToken cancellationToken)
     {
         var result = await _dispatcher.Send(request.ToAddCommand(id), cancellationToken);
 
         return result.IsSuccess
-            ? CreatedAtAction(nameof(GetScoringModel), new { idOrKey = id.ToString() }, result.Value)
+            ? Created((string?)null, result.Value)
             : BadRequest(result.ToBadRequestObject(HttpContext));
     }
 
     [HttpPut("{id}/criteria/{criterionId}")]
     [MustHavePermission(ApplicationAction.Update, ApplicationResource.ScoringModels)]
-    [EndpointSummary("Update a criterion in a scoring model.")]
+    [EndpointSummary("Update a criterion in a proposed scoring model version.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]
@@ -184,7 +186,7 @@ public class ScoringModelsController(ILogger<ScoringModelsController> logger, ID
 
     [HttpDelete("{id}/criteria/{criterionId}")]
     [MustHavePermission(ApplicationAction.Update, ApplicationResource.ScoringModels)]
-    [EndpointSummary("Remove a criterion from a scoring model.")]
+    [EndpointSummary("Remove a criterion from a proposed scoring model version.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult> RemoveCriterion(Guid id, Guid criterionId, CancellationToken cancellationToken)
@@ -198,7 +200,7 @@ public class ScoringModelsController(ILogger<ScoringModelsController> logger, ID
 
     [HttpPost("{id}/criteria/reorder")]
     [MustHavePermission(ApplicationAction.Update, ApplicationResource.ScoringModels)]
-    [EndpointSummary("Reorder criteria in a scoring model.")]
+    [EndpointSummary("Reorder criteria in a proposed scoring model version.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]
@@ -217,20 +219,20 @@ public class ScoringModelsController(ILogger<ScoringModelsController> logger, ID
 
     [HttpPost("{id}/scales")]
     [MustHavePermission(ApplicationAction.Update, ApplicationResource.ScoringModels)]
-    [EndpointSummary("Add a rating scale to a scoring model.")]
+    [EndpointSummary("Add a rating scale to a proposed scoring model version.")]
     [ApiConventionMethod(typeof(WaydApiConventions), nameof(WaydApiConventions.CreateReturn201Guid))]
     public async Task<ActionResult<Guid>> AddScale(Guid id, [FromBody] ScoringScaleRequest request, CancellationToken cancellationToken)
     {
         var result = await _dispatcher.Send(request.ToAddCommand(id), cancellationToken);
 
         return result.IsSuccess
-            ? CreatedAtAction(nameof(GetScoringModel), new { idOrKey = id.ToString() }, result.Value)
+            ? Created((string?)null, result.Value)
             : BadRequest(result.ToBadRequestObject(HttpContext));
     }
 
     [HttpPut("{id}/scales/{scaleId}")]
     [MustHavePermission(ApplicationAction.Update, ApplicationResource.ScoringModels)]
-    [EndpointSummary("Rename a rating scale in a scoring model.")]
+    [EndpointSummary("Rename a rating scale in a proposed scoring model version.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]
@@ -245,7 +247,7 @@ public class ScoringModelsController(ILogger<ScoringModelsController> logger, ID
 
     [HttpDelete("{id}/scales/{scaleId}")]
     [MustHavePermission(ApplicationAction.Update, ApplicationResource.ScoringModels)]
-    [EndpointSummary("Remove a rating scale from a scoring model.")]
+    [EndpointSummary("Remove a rating scale from a proposed scoring model version.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult> RemoveScale(Guid id, Guid scaleId, CancellationToken cancellationToken)
@@ -259,7 +261,7 @@ public class ScoringModelsController(ILogger<ScoringModelsController> logger, ID
 
     [HttpPost("{id}/scales/reorder")]
     [MustHavePermission(ApplicationAction.Update, ApplicationResource.ScoringModels)]
-    [EndpointSummary("Reorder rating scales in a scoring model.")]
+    [EndpointSummary("Reorder rating scales in a proposed scoring model version.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]
@@ -285,7 +287,7 @@ public class ScoringModelsController(ILogger<ScoringModelsController> logger, ID
         var result = await _dispatcher.Send(request.ToAddCommand(id, scaleId), cancellationToken);
 
         return result.IsSuccess
-            ? CreatedAtAction(nameof(GetScoringModel), new { idOrKey = id.ToString() }, result.Value)
+            ? Created((string?)null, result.Value)
             : BadRequest(result.ToBadRequestObject(HttpContext));
     }
 
@@ -339,20 +341,20 @@ public class ScoringModelsController(ILogger<ScoringModelsController> logger, ID
 
     [HttpPost("{id}/outputs")]
     [MustHavePermission(ApplicationAction.Update, ApplicationResource.ScoringModels)]
-    [EndpointSummary("Add an output formula to a scoring model.")]
+    [EndpointSummary("Add an output formula to a proposed scoring model version.")]
     [ApiConventionMethod(typeof(WaydApiConventions), nameof(WaydApiConventions.CreateReturn201Guid))]
     public async Task<ActionResult<Guid>> AddOutput(Guid id, [FromBody] ScoringModelOutputRequest request, CancellationToken cancellationToken)
     {
         var result = await _dispatcher.Send(request.ToAddCommand(id), cancellationToken);
 
         return result.IsSuccess
-            ? CreatedAtAction(nameof(GetScoringModel), new { idOrKey = id.ToString() }, result.Value)
+            ? Created((string?)null, result.Value)
             : BadRequest(result.ToBadRequestObject(HttpContext));
     }
 
     [HttpPut("{id}/outputs/{outputId}")]
     [MustHavePermission(ApplicationAction.Update, ApplicationResource.ScoringModels)]
-    [EndpointSummary("Update an output formula in a scoring model.")]
+    [EndpointSummary("Update an output formula in a proposed scoring model version.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]
@@ -367,7 +369,7 @@ public class ScoringModelsController(ILogger<ScoringModelsController> logger, ID
 
     [HttpDelete("{id}/outputs/{outputId}")]
     [MustHavePermission(ApplicationAction.Update, ApplicationResource.ScoringModels)]
-    [EndpointSummary("Remove an output formula from a scoring model.")]
+    [EndpointSummary("Remove an output formula from a proposed scoring model version.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult> RemoveOutput(Guid id, Guid outputId, CancellationToken cancellationToken)
@@ -381,7 +383,7 @@ public class ScoringModelsController(ILogger<ScoringModelsController> logger, ID
 
     [HttpPost("{id}/outputs/reorder")]
     [MustHavePermission(ApplicationAction.Update, ApplicationResource.ScoringModels)]
-    [EndpointSummary("Reorder output formulas in a scoring model.")]
+    [EndpointSummary("Reorder output formulas in a proposed scoring model version.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]

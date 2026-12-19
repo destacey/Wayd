@@ -55,20 +55,20 @@ public sealed class AddScoringModelCriterionCommandHandler(
             .FirstOrDefaultAsync(r => r.Id == request.ScoringModelId, cancellationToken);
         if (model is null)
         {
-            _logger.LogInformation("Scoring Model {ScoringModelId} not found.", request.ScoringModelId);
+            _logger.LogInformation("Scoring Model version {ScoringModelVersionId} not found.", request.ScoringModelId);
             return Result.Failure<Guid>("Scoring Model not found.");
         }
 
         var addResult = model.AddCriterion(request.Name, request.Token, request.Description, request.Weight, request.ScaleId, EventActor.User(_currentUser.GetUserId(), _currentUser.GetEmployeeId()), _dateTimeProvider.Now);
         if (addResult.IsFailure)
         {
-            _logger.LogError("Unable to add criterion to Scoring Model {ScoringModelId}.  Error message: {Error}", request.ScoringModelId, addResult.Error);
+            _logger.LogError("Unable to add criterion to Scoring Model version {ScoringModelVersionId}.  Error message: {Error}", request.ScoringModelId, addResult.Error);
             return Result.Failure<Guid>(addResult.Error);
         }
 
         await _waydDbContext.SaveChangesAsync(cancellationToken);
 
-        _logger.LogInformation("Criterion {CriterionId} added to Scoring Model {ScoringModelId}.", addResult.Value.Id, request.ScoringModelId);
+        _logger.LogInformation("Criterion {CriterionId} added to Scoring Model version {ScoringModelVersionId}.", addResult.Value.Id, request.ScoringModelId);
 
         return Result.Success(addResult.Value.Id);
     }

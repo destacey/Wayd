@@ -132,7 +132,7 @@ const ScoringModelOutputsList = ({
         onOk: async () => {
           try {
             const response = await removeOutput({
-              scoringModelId: scoringModel.id,
+              versionId: scoringModel.versionId,
               outputId: output.id,
             })
             if (response.error) throw response.error
@@ -166,7 +166,7 @@ const ScoringModelOutputsList = ({
 
       try {
         const response = await reorderOutputs({
-          scoringModelId: scoringModel.id,
+          versionId: scoringModel.versionId,
           orderedOutputIds: ordered.map((o) => o.id),
         })
         if (response.error) throw response.error
@@ -216,7 +216,7 @@ const ScoringModelOutputsList = ({
     modal,
     removeOutput,
     reorderOutputs,
-    scoringModel.id,
+    scoringModel.versionId,
     messageApi,
   ])
 
@@ -287,7 +287,7 @@ const ScoringModelOutputsList = ({
       />
       {openAddForm && (
         <AddScoringModelOutputForm
-          scoringModelId={scoringModel.id}
+          versionId={scoringModel.versionId}
           availableTokens={availableTokens}
           initialValues={addInitialValues}
           onFormComplete={closeAddForm}
@@ -296,7 +296,7 @@ const ScoringModelOutputsList = ({
       )}
       {editingOutput && (
         <EditScoringModelOutputForm
-          scoringModelId={scoringModel.id}
+          versionId={scoringModel.versionId}
           output={editingOutput}
           availableTokens={availableTokens}
           onFormComplete={() => setEditingOutput(null)}

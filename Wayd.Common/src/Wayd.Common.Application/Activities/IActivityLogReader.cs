@@ -25,6 +25,25 @@ public interface IActivityLogReader : IScopedService
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Reads one page of an aggregate's activity entries together with those of its parts, newest first: records
+    /// of another type that are part of it and keep their own history, such as a scoring model's versions. A part's
+    /// entries are the record's own, not related ones.
+    /// </summary>
+    /// <param name="aggregateId">The aggregate root identifier.</param>
+    /// <param name="aggregateType">The aggregate type name.</param>
+    /// <param name="partType">The aggregate type name of its parts.</param>
+    /// <param name="partIds">The identifiers of its parts.</param>
+    /// <param name="paging">The page to read, already validated by the calling query; null for the first page at the default size.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<PagedResponse<ActivityLogDto>> ReadWithParts(
+        Guid aggregateId,
+        string aggregateType,
+        string partType,
+        IReadOnlyCollection<Guid> partIds,
+        PageRequest? paging = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Reads one page of the aggregate's activity entries of the given event types only, newest first.
     /// </summary>
     /// <remarks>

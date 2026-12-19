@@ -1,3 +1,4 @@
+using Wayd.Common.Domain.Scoring.Enums;
 using NodaTime;
 using Wayd.Common.Domain.StatusWorkflows.Enums;
 using Wayd.DemandManagement.Application.IntakeDesks.Dtos;
@@ -54,13 +55,15 @@ internal static class IntakeDeskReaderView
             ? []
             : await CountByDesk(open.Where(r => r.Estimate == null).Select(r => r.DeskId), cancellationToken);
 
-        // A score from a model the desk no longer uses does not rank with the rest, so it leaves a request unscored.
+        // A score from a model the desk no longer uses, or from an earlier version of it, does not rank with the rest,
+        // so it leaves a request unscored.
         var unscored = workedDeskIds.Length == 0
             ? []
             : await CountByDesk(
                 open.Join(dbContext.IntakeDesks, r => r.DeskId, d => d.Id, (r, d) => new { r, d })
-                    .Where(x => x.d.ScoringModelId != null
-                        && (x.r.CurrentScore == null || x.r.CurrentScore.ScoringModelId != x.d.ScoringModelId))
+                    .Where(x => x.d.ScoringModelFamilyId != null
+                        && (x.r.CurrentScore == null || !dbContext.ScoringModels.Any(m => m.Id == x.r.CurrentScore.ScoringModelId
+                            && m.FamilyId == x.d.ScoringModelFamilyId && m.State == ScoringModelVersionState.Active)))
                     .Select(x => x.r.DeskId),
                 cancellationToken);
 

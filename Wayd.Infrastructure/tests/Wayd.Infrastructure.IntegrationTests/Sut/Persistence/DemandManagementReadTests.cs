@@ -657,7 +657,9 @@ public sealed class DemandManagementReadTests(SqlServerDbContextFixture fixture)
         // Assert
         result.Should().NotBeNull();
         result!.ScoringModel!.Id.Should().Be(modelId);
+        result.ScoringModel.Version.Should().Be(1);
         result.ScoringModel.Criteria.Should().ContainSingle();
+        result.Scores.Should().OnlyContain(s => s.ScoringModel.Id == modelId && s.ScoringModelVersion == 1);
         result.CanScore.Should().BeTrue();
         result.Scores.Select(s => (s.Sequence, s.PrimaryValue)).Should().Equal((2L, 8m), (1L, 1m));
         result.Scores[0].ScoredBy.Id.Should().Be(scenario.Agent.Id);
@@ -699,12 +701,12 @@ public sealed class DemandManagementReadTests(SqlServerDbContextFixture fixture)
         var (modelId, second) = await ScorePrivateDesk(scenario, ct);
         await using (var arrange = _fixture.CreateContext())
         {
-            var replacement = ScoringModel.Create(UniqueName("Model"), "Replaces the first.", EventActor.System, Now,
+            var replacement = ScoringModelFamily.Create(UniqueName("Model"), "Replaces the first.", EventActor.System, Now,
                 criteria: [("Business Value", "BV", null, null, null)],
                 outputs: [("Score", "Score", "BV", true)]);
-            replacement.Activate(EventActor.System, Now).IsSuccess.Should().BeTrue();
-            arrange.ScoringModels.Add(replacement);
-            var current = await arrange.ScoringModels.AsNoTracking().SingleAsync(m => m.Id == modelId, ct);
+            replacement.Versions.Single().Activate(EventActor.System, Now).IsSuccess.Should().BeTrue();
+            arrange.ScoringModelFamilies.Add(replacement);
+            var current = await arrange.ScoringModelFamilies.AsNoTracking().SingleAsync(f => f.Id == modelId, ct);
             var desk = await arrange.IntakeDesks.SingleAsync(d => d.Id == scenario.Private.Id, ct);
             desk.ChangeScoringModel(replacement, current, EventActor.System, Now).IsSuccess.Should().BeTrue();
             arrange.IntakeRequests.Add(IntakeRequest.Create(UniqueName("Ask"), "Never scored", null, scenario.Requester.Id,
@@ -732,19 +734,20 @@ public sealed class DemandManagementReadTests(SqlServerDbContextFixture fixture)
 
     /// <summary>
     /// Has the private desk score with a one-criterion model, scores its seeded request Low then High, and a second
-    /// request Low; answers the model and the second request.
+    /// request Low; answers the model's family and the second request.
     /// </summary>
     private async Task<(Guid ModelId, Guid SecondRequestId)> ScorePrivateDesk(Scenario scenario, CancellationToken ct)
     {
         await using var context = _fixture.CreateContext();
-        var model = ScoringModel.Create(UniqueName("Model"), "Scores intake requests.", EventActor.System, Now,
+        var family = ScoringModelFamily.Create(UniqueName("Model"), "Scores intake requests.", EventActor.System, Now,
             scales: [("Impact", [("High", 8m), ("Low", 1m)])],
             criteria: [("Business Value", "BV", null, null, "Impact")],
             outputs: [("Score", "Score", "BV", true)]);
+        var model = family.Versions.Single();
         model.Activate(EventActor.System, Now).IsSuccess.Should().BeTrue();
-        context.ScoringModels.Add(model);
+        context.ScoringModelFamilies.Add(family);
         var desk = await context.IntakeDesks.SingleAsync(d => d.Id == scenario.Private.Id, ct);
-        desk.ChangeScoringModel(model, null, EventActor.System, Now).IsSuccess.Should().BeTrue();
+        desk.ChangeScoringModel(family, null, EventActor.System, Now).IsSuccess.Should().BeTrue();
         var channel = await context.IntakeChannels.FirstAsync(c => c.IsActive, ct);
         var second = IntakeRequest.Create(UniqueName("Ask"), "Another ask", null, scenario.Requester.Id, scenario.Requester.Id,
             desk, channel, null, null, IntakeStatuses.Submitted(), EventActor.System, Now).Value;
@@ -766,7 +769,7 @@ public sealed class DemandManagementReadTests(SqlServerDbContextFixture fixture)
         Score(second, "Low");
         await context.SaveChangesAsync(ct);
 
-        return (model.Id, second.Id);
+        return (family.Id, second.Id);
     }
 
     [Fact]

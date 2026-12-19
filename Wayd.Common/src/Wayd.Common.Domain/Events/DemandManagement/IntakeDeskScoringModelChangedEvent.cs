@@ -11,6 +11,10 @@ namespace Wayd.Common.Domain.Events.DemandManagement;
 /// clearing all leave it in one. A null <see cref="ToScoringModelId"/> stops new scoring on the desk. Scores
 /// already recorded are unaffected, since each froze the model it was scored against. Both ends are named as
 /// well as identified, so the entry stays readable after either model is renamed or archived.
+/// <para>
+/// The ids are scoring model families. A payload written before scoring models had versions holds a model's id,
+/// which is the id of the family that model became.
+/// </para>
 /// </remarks>
 public sealed record IntakeDeskScoringModelChangedEvent : DomainEvent<IntakeDeskScoringModelChangedEvent>, IDomainEventDescriptor, IDemandManagementEvent
 {

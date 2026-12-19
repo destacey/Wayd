@@ -37,7 +37,7 @@ public sealed class GetIntakeRequestScoringQueryHandler(
             {
                 r.DeskId,
                 r.StatusCategory,
-                DeskModelId = desks.Where(d => d.Id == r.DeskId).Select(d => d.ScoringModelId).First(),
+                DeskModelId = desks.Where(d => d.Id == r.DeskId).Select(d => d.ScoringModelFamilyId).First(),
                 CurrentValue = r.CurrentScore == null ? (decimal?)null : r.CurrentScore.Value,
                 CurrentModelId = r.CurrentScore == null ? (Guid?)null : r.CurrentScore.ScoringModelId,
             })
@@ -49,16 +49,18 @@ public sealed class GetIntakeRequestScoringQueryHandler(
             ? await _dbContext.FindForScoring(modelId, cancellationToken)
             : null;
         var isOpen = facts.StatusCategory is StatusCategory.Proposed or StatusCategory.Active;
+        var scoredWithDeskModel = model is not null && facts.CurrentModelId == model.Id;
 
         return new IntakeRequestScoringDto
         {
             ScoringModel = model?.Adapt<ScoringModelDetailsDto>(),
-            ScoringModelArchived = model?.State == ScoringModelState.Archived,
+            ScoringModelArchived = model?.Family!.State == ScoringModelFamilyState.Archived,
+            ScoredWithDeskModel = scoredWithDeskModel,
             CanScore = !_currentPrincipal.IsReadOnly && reader.EmployeeId is not null && reader.IsAgentOn(facts.DeskId)
                 && isOpen && model is not null,
             Scores = await Scores(request.Id, cancellationToken),
-            DeskRank = isOpen && facts.CurrentValue is { } value && facts.CurrentModelId == facts.DeskModelId
-                ? await DeskRank(readable, facts.DeskId, facts.DeskModelId!.Value, value, cancellationToken)
+            DeskRank = isOpen && facts.CurrentValue is { } value && scoredWithDeskModel
+                ? await DeskRank(readable, facts.DeskId, model!.Id, value, cancellationToken)
                 : null,
         };
     }
@@ -80,7 +82,14 @@ public sealed class GetIntakeRequestScoringQueryHandler(
                 ScoredBy = employees.Where(e => e.Id == s.ScoredById)
                     .Select(e => new EmployeeNavigationDto { Id = e.Id, Key = e.Key, Name = e.Name.FirstName + " " + e.Name.LastName })
                     .First(),
-                ScoringModel = new NavigationDto { Id = s.ScoringModelId, Key = s.ScoringModelKey, Name = s.ScoringModelName },
+                ScoringModel = new NavigationDto
+                {
+                    Id = _dbContext.ScoringModels.Where(m => m.Id == s.ScoringModelId).Select(m => (Guid?)m.FamilyId).FirstOrDefault()
+                        ?? s.ScoringModelId,
+                    Key = s.ScoringModelKey,
+                    Name = s.ScoringModelName,
+                },
+                ScoringModelVersion = s.ScoringModelVersion,
                 Ratings = s.Ratings.OrderBy(x => x.Order)
                     .Select(x => new IntakeRequestScoreRatingDto
                     {
@@ -108,16 +117,16 @@ public sealed class GetIntakeRequestScoringQueryHandler(
     }
 
     /// <summary>
-    /// The request's place among the open requests on its desk scored with the desk's model, over the requests
-    /// whose scores the reader may read.
+    /// The request's place among the open requests on its desk scored with the current version of the desk's model,
+    /// over the requests whose scores the reader may read.
     /// </summary>
     private static async Task<IntakeRequestDeskRankDto> DeskRank(IQueryable<Domain.Models.IntakeRequest> readable, Guid deskId,
-        Guid deskModelId, decimal value, CancellationToken cancellationToken)
+        Guid currentVersionId, decimal value, CancellationToken cancellationToken)
     {
         var ranked = readable.Where(r => r.DeskId == deskId
             && (r.StatusCategory == StatusCategory.Proposed || r.StatusCategory == StatusCategory.Active)
             && r.CurrentScore != null
-            && r.CurrentScore.ScoringModelId == deskModelId);
+            && r.CurrentScore.ScoringModelId == currentVersionId);
 
         return new IntakeRequestDeskRankDto
         {

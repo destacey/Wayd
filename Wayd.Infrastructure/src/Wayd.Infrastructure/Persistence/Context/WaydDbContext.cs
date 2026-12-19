@@ -296,6 +296,7 @@ public class WaydDbContext : BaseDbContext, IAppIntegrationDbContext, IDemandMan
     public DbSet<StrategicInitiative> StrategicInitiatives => Set<StrategicInitiative>();
     public DbSet<ProjectLifecycle> ProjectLifecycles => Set<ProjectLifecycle>();
     public DbSet<ProjectStage> ProjectStages => Set<ProjectStage>();
+    public DbSet<ScoringModelFamily> ScoringModelFamilies => Set<ScoringModelFamily>();
     public DbSet<ScoringModel> ScoringModels => Set<ScoringModel>();
 
     #endregion IProjectPortfolioManagementDbContext
@@ -315,6 +316,8 @@ public class WaydDbContext : BaseDbContext, IAppIntegrationDbContext, IDemandMan
 
     IQueryable<StatusTransition> IDemandManagementDbContext.IntakeRequestStatusTransitions =>
         StatusTransitions.AsNoTracking().Where(t => t.OwnerType == DemandManagementWorkflowOwners.IntakeRequest.Key);
+
+    IQueryable<ScoringModelFamily> IDemandManagementDbContext.ScoringModelFamilies => ScoringModelFamilies.AsNoTracking();
 
     IQueryable<ScoringModel> IDemandManagementDbContext.ScoringModels => ScoringModels.AsNoTracking();
 

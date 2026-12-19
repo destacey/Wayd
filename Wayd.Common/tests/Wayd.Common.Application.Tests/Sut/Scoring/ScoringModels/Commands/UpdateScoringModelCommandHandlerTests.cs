@@ -27,6 +27,7 @@ public class UpdateScoringModelCommandHandlerTests
     private ScoringModel SeedProposedModel()
     {
         var model = _faker.AsProposedWsjf();
+        _dbContext.ScoringModelFamilies.Add(model.Family!);
         _dbContext.ScoringModels.Add(model);
         return model;
     }
@@ -36,15 +37,15 @@ public class UpdateScoringModelCommandHandlerTests
     {
         // Arrange
         var model = SeedProposedModel();
-        var command = new UpdateScoringModelCommand(model.Id, "Renamed", "New description.");
+        var command = new UpdateScoringModelCommand(model.FamilyId, "Renamed", "New description.");
 
         // Act
         var result = await CreateHandler().Handle(command, TestContext.Current.CancellationToken);
 
         // Assert
         result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
-        model.Name.Should().Be("Renamed");
-        model.Description.Should().Be("New description.");
+        model.Family!.Name.Should().Be("Renamed");
+        model.Family.Description.Should().Be("New description.");
         _dbContext.SaveChangesCallCount.Should().Be(1);
     }
 
@@ -58,13 +59,13 @@ public class UpdateScoringModelCommandHandlerTests
         var employeeId = linked ? Guid.NewGuid() : (Guid?)null;
         _currentUser.Setup(u => u.GetUserId()).Returns("user-42");
         _currentUser.Setup(u => u.GetEmployeeId()).Returns(employeeId);
-        var command = new UpdateScoringModelCommand(model.Id, "Renamed", "New description.");
+        var command = new UpdateScoringModelCommand(model.FamilyId, "Renamed", "New description.");
 
         // Act
         await CreateHandler().Handle(command, TestContext.Current.CancellationToken);
 
         // Assert
-        var raised = model.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<ScoringModelDetailsUpdatedEvent>().Subject;
+        var raised = model.Family!.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<ScoringModelFamilyDetailsUpdatedEvent>().Subject;
         raised.Actor.Should().Be(EventActor.User("user-42", employeeId));
     }
 

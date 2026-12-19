@@ -1,4 +1,5 @@
-﻿using Ardalis.GuardClauses;
+using System.Linq.Expressions;
+using Ardalis.GuardClauses;
 using CSharpFunctionalExtensions;
 using NodaTime;
 using Wayd.Common.Domain.Data;
@@ -9,61 +10,66 @@ using Wayd.Common.Domain.Scoring.Enums;
 namespace Wayd.Common.Domain.Scoring;
 
 /// <summary>
-/// Represents a reusable scoring model defined by an administrator. A model is made up of rated
-/// <see cref="Criteria"/> (the inputs) and a set of named <see cref="Outputs"/> (formulas over criterion
-/// and earlier-output tokens). Exactly one output is the primary score; the rest are intermediate values
-/// (e.g. Cost of Delay) retained for display and ranking. Consumers assign an active model to score and
-/// rank items.
+/// One version of a scoring model: a full definition made up of rated <see cref="Criteria"/> (the inputs) and a set
+/// of named <see cref="Outputs"/> (formulas over criterion and earlier-output tokens). Exactly one output is the
+/// primary score; the rest are intermediate values (e.g. Cost of Delay) retained for display and ranking. The
+/// model's name, description and assignments belong to its <see cref="Family"/>.
 /// </summary>
 /// <remarks>
-/// Models follow a Proposed → Active → Archived lifecycle. Only Proposed models can be edited or
-/// deleted; once Active, a model is locked so that scores produced from it stay stable. To change an
-/// in-use model, archive it and create a new one.
+/// Versions follow a Proposed → Active → Superseded lifecycle. Only a Proposed version can be edited or deleted;
+/// once Active it is locked so that scores produced from it stay comparable, and it is the family's current version
+/// until a later one replaces it.
 /// </remarks>
 public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
 {
-    private const string NotProposedError = "Only proposed scoring models can be modified.";
-
     private readonly List<ScoringModelCriterion> _criteria = [];
     private readonly List<ScoringScale> _scales = [];
     private readonly List<ScoringModelOutput> _outputs = [];
 
     private ScoringModel() { }
 
-    private ScoringModel(string name, string description)
+    private ScoringModel(ScoringModelFamily family, int version, string? changeNote)
     {
-        Name = name;
-        Description = description;
-        State = ScoringModelState.Proposed;
+        FamilyId = family.Id;
+        Family = family;
+        Version = version;
+        ChangeNote = changeNote;
+        State = ScoringModelVersionState.Proposed;
     }
 
     /// <summary>
-    /// The unique auto-generated key of the scoring model. This is an alternate key to the Id.
+    /// The unique auto-generated key of the version. This is an alternate key to the Id.
     /// </summary>
     public int Key { get; private init; }
 
     /// <summary>
-    /// The name of the scoring model (e.g., "Weighted Criteria Matrix", "WSJF").
+    /// The family this is a version of.
     /// </summary>
-    public string Name
-    {
-        get;
-        private set => field = Guard.Against.NullOrWhiteSpace(value, nameof(Name)).Trim();
-    } = default!;
+    public Guid FamilyId { get; private init; }
 
     /// <summary>
-    /// A description of the model's purpose and recommended use cases.
+    /// The family this is a version of, which holds the model's name and description.
     /// </summary>
-    public string Description
-    {
-        get;
-        private set => field = Guard.Against.NullOrWhiteSpace(value, nameof(Description)).Trim();
-    } = default!;
+    public ScoringModelFamily? Family { get; private set; }
 
     /// <summary>
-    /// The current state of the scoring model (Proposed, Active, Archived).
+    /// The version's number within its family: 1, 2, 3 …
     /// </summary>
-    public ScoringModelState State { get; private set; }
+    public int Version { get; private init; }
+
+    /// <summary>
+    /// What the version changes, such as "Added Strategic Fit"; optional.
+    /// </summary>
+    public string? ChangeNote
+    {
+        get;
+        private set => field = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
+
+    /// <summary>
+    /// The current state of the version (Proposed, Active, Superseded).
+    /// </summary>
+    public ScoringModelVersionState State { get; private set; }
 
     /// <summary>
     /// The rated criteria (inputs) that make up this scoring model.
@@ -82,47 +88,41 @@ public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
     public IReadOnlyCollection<ScoringModelOutput> Outputs => _outputs.AsReadOnly();
 
     /// <summary>
-    /// Indicates whether the model can be deleted. Only proposed models can be deleted.
+    /// Selects, in a form a query translates, the version a family is shown by: its current (Active) version, or its
+    /// draft until a version has been activated. Exactly one version of every family matches.
     /// </summary>
-    public bool CanBeDeleted() => State is ScoringModelState.Proposed;
+    public static Expression<Func<ScoringModel, bool>> PresentsFamily =>
+        v => v.State == ScoringModelVersionState.Active
+            || (v.State == ScoringModelVersionState.Proposed
+                && !v.Family!.Versions.Any(x => x.State == ScoringModelVersionState.Active));
 
     /// <summary>
-    /// Updates the model details. Only allowed when the model is in the Proposed state.
+    /// Indicates whether the version can be deleted. Only proposed versions can be deleted.
     /// </summary>
-    public Result Update(string name, string description, EventActor actor, Instant timestamp)
-    {
-        if (State != ScoringModelState.Proposed)
-        {
-            return Result.Failure(NotProposedError);
-        }
-
-        // Compared after assignment, never against the arguments: the setters trim.
-        var before = new ScoringModelDetails(Name, Description);
-
-        Name = name;
-        Description = description;
-
-        var after = new ScoringModelDetails(Name, Description);
-        if (before != after)
-        {
-            AddKeyedDomainEvent(() => new ScoringModelDetailsUpdatedEvent(Id, Key, after.Name, after.Description, before, actor, timestamp));
-        }
-
-        return Result.Success();
-    }
+    public bool CanBeDeleted() => State is ScoringModelVersionState.Proposed;
 
     /// <summary>
-    /// Raises the deletion event, refusing a model that is not proposed. The caller removes the model in the
+    /// The family, refusing a version read without it: the snapshot of a score takes the model's name and key
+    /// from the family, and reading them off an unloaded navigation would record nothing.
+    /// </summary>
+    public ScoringModelFamily RequireFamily() =>
+        Family is { } family && family.Id == FamilyId
+            ? family
+            : throw new InvalidOperationException(
+                $"Scoring model version {Id} was read without its family. Include ScoringModel.Family before using it.");
+
+    /// <summary>
+    /// Raises the deletion event, refusing a version that is not proposed. The caller removes the version in the
     /// same save, which is what drains the event.
     /// </summary>
-    public Result Delete(EventActor actor, Instant timestamp)
+    internal Result Delete(EventActor actor, Instant timestamp)
     {
         if (!CanBeDeleted())
         {
             return Result.Failure("Only proposed scoring models can be deleted.");
         }
 
-        AddDomainEvent(new ScoringModelDeletedEvent(Id, Key, Name, actor, timestamp));
+        AddDomainEvent(new ScoringModelDeletedEventV2(Id, Key, FamilyId, Version, actor, timestamp));
 
         return Result.Success();
     }
@@ -130,13 +130,13 @@ public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
     #region State Transitions
 
     /// <summary>
-    /// Activates the model, making it available for assignment. Requires at least one criterion, every
+    /// Activates the version, making it the family's current version. Requires at least one criterion, every
     /// scale-referencing criterion to point at a scale with at least two levels, and a valid set of
     /// outputs with exactly one primary, where each output formula references only tokens defined before it.
     /// </summary>
     public Result Activate(EventActor actor, Instant timestamp)
     {
-        if (State != ScoringModelState.Proposed)
+        if (State != ScoringModelVersionState.Proposed)
         {
             return Result.Failure("Only proposed scoring models can be activated.");
         }
@@ -158,26 +158,9 @@ public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
             return outputsValidation;
         }
 
-        State = ScoringModelState.Active;
+        State = ScoringModelVersionState.Active;
 
         AddKeyedDomainEvent(() => new ScoringModelActivatedEvent(Id, Key, actor, timestamp));
-
-        return Result.Success();
-    }
-
-    /// <summary>
-    /// Archives the model, preventing it from being assigned. Existing scores and assignments are not affected.
-    /// </summary>
-    public Result Archive(EventActor actor, Instant timestamp)
-    {
-        if (State != ScoringModelState.Active)
-        {
-            return Result.Failure("Only active scoring models can be archived.");
-        }
-
-        State = ScoringModelState.Archived;
-
-        AddKeyedDomainEvent(() => new ScoringModelArchivedEvent(Id, Key, actor, timestamp));
 
         return Result.Success();
     }
@@ -192,7 +175,7 @@ public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
     /// </summary>
     public Result<ScoringModelCriterion> AddCriterion(string name, string token, string? description, decimal? weight, Guid? scaleId, EventActor actor, Instant timestamp)
     {
-        if (State != ScoringModelState.Proposed)
+        if (State != ScoringModelVersionState.Proposed)
         {
             return Result.Failure<ScoringModelCriterion>("Criteria can only be added to proposed scoring models.");
         }
@@ -227,7 +210,7 @@ public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
     /// </summary>
     public Result UpdateCriterion(Guid criterionId, string name, string token, string? description, decimal? weight, Guid? scaleId, EventActor actor, Instant timestamp)
     {
-        if (State != ScoringModelState.Proposed)
+        if (State != ScoringModelVersionState.Proposed)
         {
             return Result.Failure("Criteria can only be updated on proposed scoring models.");
         }
@@ -287,7 +270,7 @@ public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
     /// </summary>
     public Result RemoveCriterion(Guid criterionId, EventActor actor, Instant timestamp)
     {
-        if (State != ScoringModelState.Proposed)
+        if (State != ScoringModelVersionState.Proposed)
         {
             return Result.Failure("Criteria can only be removed from proposed scoring models.");
         }
@@ -316,7 +299,7 @@ public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
     {
         Guard.Against.Null(orderedCriterionIds, nameof(orderedCriterionIds));
 
-        if (State != ScoringModelState.Proposed)
+        if (State != ScoringModelVersionState.Proposed)
         {
             return Result.Failure("Criteria can only be reordered on proposed scoring models.");
         }
@@ -377,7 +360,7 @@ public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
     /// </summary>
     public Result<ScoringScale> AddScale(string name, EventActor actor, Instant timestamp)
     {
-        if (State != ScoringModelState.Proposed)
+        if (State != ScoringModelVersionState.Proposed)
         {
             return Result.Failure<ScoringScale>("Scales can only be added to proposed scoring models.");
         }
@@ -404,7 +387,7 @@ public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
     /// </summary>
     public Result UpdateScale(Guid scaleId, string name, EventActor actor, Instant timestamp)
     {
-        if (State != ScoringModelState.Proposed)
+        if (State != ScoringModelVersionState.Proposed)
         {
             return Result.Failure("Scales can only be updated on proposed scoring models.");
         }
@@ -444,7 +427,7 @@ public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
     /// </summary>
     public Result RemoveScale(Guid scaleId, EventActor actor, Instant timestamp)
     {
-        if (State != ScoringModelState.Proposed)
+        if (State != ScoringModelVersionState.Proposed)
         {
             return Result.Failure("Scales can only be removed from proposed scoring models.");
         }
@@ -478,7 +461,7 @@ public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
     {
         Guard.Against.Null(orderedScaleIds, nameof(orderedScaleIds));
 
-        if (State != ScoringModelState.Proposed)
+        if (State != ScoringModelVersionState.Proposed)
         {
             return Result.Failure("Scales can only be reordered on proposed scoring models.");
         }
@@ -536,7 +519,7 @@ public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
     /// </summary>
     public Result<ScoringRatingLevel> AddScaleLevel(Guid scaleId, string label, decimal value, EventActor actor, Instant timestamp)
     {
-        if (State != ScoringModelState.Proposed)
+        if (State != ScoringModelVersionState.Proposed)
         {
             return Result.Failure<ScoringRatingLevel>("Rating levels can only be added to proposed scoring models.");
         }
@@ -561,7 +544,7 @@ public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
     /// </summary>
     public Result UpdateScaleLevel(Guid scaleId, Guid levelId, string label, decimal value, EventActor actor, Instant timestamp)
     {
-        if (State != ScoringModelState.Proposed)
+        if (State != ScoringModelVersionState.Proposed)
         {
             return Result.Failure("Rating levels can only be updated on proposed scoring models.");
         }
@@ -608,7 +591,7 @@ public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
     /// </summary>
     public Result RemoveScaleLevel(Guid scaleId, Guid levelId, EventActor actor, Instant timestamp)
     {
-        if (State != ScoringModelState.Proposed)
+        if (State != ScoringModelVersionState.Proposed)
         {
             return Result.Failure("Rating levels can only be removed from proposed scoring models.");
         }
@@ -642,7 +625,7 @@ public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
     /// </summary>
     public Result ReorderScaleLevels(Guid scaleId, List<Guid> orderedLevelIds, EventActor actor, Instant timestamp)
     {
-        if (State != ScoringModelState.Proposed)
+        if (State != ScoringModelVersionState.Proposed)
         {
             return Result.Failure("Rating levels can only be reordered on proposed scoring models.");
         }
@@ -683,7 +666,7 @@ public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
     /// </summary>
     public Result<ScoringModelOutput> AddOutput(string name, string token, string formula, bool isPrimary, EventActor actor, Instant timestamp)
     {
-        if (State != ScoringModelState.Proposed)
+        if (State != ScoringModelVersionState.Proposed)
         {
             return Result.Failure<ScoringModelOutput>("Outputs can only be added to proposed scoring models.");
         }
@@ -729,7 +712,7 @@ public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
     /// </summary>
     public Result UpdateOutput(Guid outputId, string name, string token, string formula, bool isPrimary, EventActor actor, Instant timestamp)
     {
-        if (State != ScoringModelState.Proposed)
+        if (State != ScoringModelVersionState.Proposed)
         {
             return Result.Failure("Outputs can only be updated on proposed scoring models.");
         }
@@ -795,7 +778,7 @@ public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
     /// </summary>
     public Result RemoveOutput(Guid outputId, EventActor actor, Instant timestamp)
     {
-        if (State != ScoringModelState.Proposed)
+        if (State != ScoringModelVersionState.Proposed)
         {
             return Result.Failure("Outputs can only be removed from proposed scoring models.");
         }
@@ -836,7 +819,7 @@ public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
     {
         Guard.Against.Null(orderedOutputIds, nameof(orderedOutputIds));
 
-        if (State != ScoringModelState.Proposed)
+        if (State != ScoringModelVersionState.Proposed)
         {
             return Result.Failure("Outputs can only be reordered on proposed scoring models.");
         }
@@ -1096,25 +1079,25 @@ public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
     #endregion Validation Helpers
 
     /// <summary>
-    /// Creates a new scoring model in the Proposed state, optionally with initial scales, criteria, and
-    /// outputs. Criteria reference a scale by name (must match one of the supplied scales) or omit it for
-    /// free numeric entry.
+    /// Creates a family's version 1 as a proposed draft, optionally with initial scales, criteria, and outputs.
+    /// Criteria reference a scale by name (must match one of the supplied scales) or omit it for free numeric entry.
+    /// Called only by <see cref="ScoringModelFamily.Create"/>: a version 1 is never made without its family.
     /// </summary>
-    /// <param name="name">The name of the scoring model.</param>
-    /// <param name="description">A description of the model's purpose and use cases.</param>
+    /// <param name="family">The new family the version belongs to.</param>
+    /// <param name="actor">Who created it.</param>
+    /// <param name="timestamp">When it was created.</param>
     /// <param name="scales">Optional initial scales, each a name plus its ordered (label, value) levels.</param>
     /// <param name="criteria">Optional initial criteria, each as (name, token, description, weight, scaleName?).</param>
     /// <param name="outputs">Optional initial outputs, each as (name, token, formula, isPrimary).</param>
-    public static ScoringModel Create(
-        string name,
-        string description,
+    internal static ScoringModel CreateFirstVersion(
+        ScoringModelFamily family,
         EventActor actor,
         Instant timestamp,
         IEnumerable<(string Name, IEnumerable<(string Label, decimal Value)> Levels)>? scales = null,
         IEnumerable<(string Name, string Token, string? Description, decimal? Weight, string? ScaleName)>? criteria = null,
         IEnumerable<(string Name, string Token, string Formula, bool IsPrimary)>? outputs = null)
     {
-        var model = new ScoringModel(name, description);
+        var model = new ScoringModel(family, version: 1, changeNote: null);
 
         var scalesByName = new Dictionary<string, ScoringScale>(StringComparer.OrdinalIgnoreCase);
         if (scales is not null)
@@ -1163,7 +1146,7 @@ public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
             }
         }
 
-        model.RaiseCreated(actor, timestamp);
+        model.RaiseCreated(copiedFromId: null, actor, timestamp);
 
         return model;
     }
@@ -1172,9 +1155,9 @@ public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
     /// Raises the creation event once the first save has assigned <see cref="Key"/>. Everything else is
     /// captured now, so a caller that edits the model before that save does not rewrite its creation.
     /// </summary>
-    private void RaiseCreated(EventActor actor, Instant timestamp)
+    private void RaiseCreated(Guid? copiedFromId, EventActor actor, Instant timestamp)
     {
-        var (name, description) = (Name, Description);
+        var (familyId, version, changeNote) = (FamilyId, Version, ChangeNote);
         ScoringScaleValues[] scales = [.. _scales.OrderBy(s => s.Order).Select(s => new ScoringScaleValues(
             s.Id,
             s.Name,
@@ -1184,8 +1167,8 @@ public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
         ScoringOutputValues[] outputs = [.. _outputs.OrderBy(o => o.Order)
             .Select(o => new ScoringOutputValues(o.Id, o.Name, o.Token, o.Formula, o.IsPrimary, o.Order))];
 
-        AddPostPersistenceAction(() => AddDomainEvent(new ScoringModelCreatedEvent(
-            Id, Key, name, description, scales, criteria, outputs, actor, timestamp)));
+        AddPostPersistenceAction(() => AddDomainEvent(new ScoringModelCreatedEventV2(
+            Id, Key, familyId, version, copiedFromId, changeNote, scales, criteria, outputs, actor, timestamp)));
     }
 
     private static ScoringCriterionValues CriterionValues(ScoringModelCriterion c) =>

@@ -28,6 +28,7 @@ public class FakeStrategicManagementDbContext : IStrategicManagementDbContext, I
     private readonly List<OidcProvider> _oidcProviders = [];
     private readonly List<PersonalAccessToken> _personalAccessTokens = [];
     private readonly List<User> _waydUsers = [];
+    private readonly List<ScoringModelFamily> _scoringModelFamilies = [];
     private readonly List<ScoringModel> _scoringModels = [];
 
     // DbSet properties
@@ -40,6 +41,7 @@ public class FakeStrategicManagementDbContext : IStrategicManagementDbContext, I
     public DbSet<OidcProvider> OidcProviders => _oidcProviders.AsDbSet();
     public DbSet<PersonalAccessToken> PersonalAccessTokens => _personalAccessTokens.AsDbSet();
     public DbSet<User> WaydUsers => _waydUsers.AsDbSet();
+    public DbSet<ScoringModelFamily> ScoringModelFamilies => _scoringModelFamilies.AsDbSet();
     public DbSet<ScoringModel> ScoringModels => _scoringModels.AsDbSet();
 
     // Null: a ChangeTracker cannot exist without a real context, so a handler that reads it fails here.

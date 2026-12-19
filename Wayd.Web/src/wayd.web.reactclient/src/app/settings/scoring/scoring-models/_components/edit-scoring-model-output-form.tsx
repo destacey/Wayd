@@ -15,7 +15,7 @@ const { Item } = Form
 const { Text } = Typography
 
 export interface EditScoringModelOutputFormProps {
-  scoringModelId: string
+  versionId: string
   output: ScoringModelOutputDto
   availableTokens: string[]
   onFormComplete: () => void
@@ -41,7 +41,7 @@ const mapToRequestValues = (
 }
 
 const EditScoringModelOutputForm = ({
-  scoringModelId,
+  versionId,
   output,
   availableTokens,
   onFormComplete,
@@ -56,7 +56,7 @@ const EditScoringModelOutputForm = ({
       onSubmit: async (values: UpdateScoringModelOutputFormValues) => {
         const request = mapToRequestValues(values)
         const response = await updateScoringModelOutput({
-          scoringModelId,
+          versionId,
           outputId: output.id,
           ...request,
         })
@@ -102,7 +102,10 @@ const EditScoringModelOutputForm = ({
         <Item
           label="Name"
           name="name"
-          rules={[{ required: true, message: 'Name is required' }, { max: 128 }]}
+          rules={[
+            { required: true, message: 'Name is required' },
+            { max: 128 },
+          ]}
         >
           <Input showCount maxLength={128} />
         </Item>

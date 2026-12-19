@@ -82,12 +82,20 @@ public interface IDemandManagementDbContext
     IQueryable<StatusTransition> IntakeRequestStatusTransitions { get; }
 
     /// <summary>
-    /// The company's scoring models, read-only: a desk scores its requests with one, and a score copies what
-    /// it needs out of it.
+    /// The company's scoring models, read-only: a desk is assigned one, and scores with its current version.
     /// </summary>
     /// <remarks>
     /// Administered in Settings, never here. A no-tracking query, like <see cref="Employees"/>, so a model is
-    /// never attached to a desk as a navigation: a desk holds the model's id alone.
+    /// never attached to a desk as a navigation: a desk holds the family's id alone.
+    /// </remarks>
+    IQueryable<ScoringModelFamily> ScoringModelFamilies { get; }
+
+    /// <summary>
+    /// The versions of the company's scoring models, read-only: a score copies what it needs out of the version it
+    /// was taken with.
+    /// </summary>
+    /// <remarks>
+    /// A no-tracking query, for the reason <see cref="ScoringModelFamilies"/> is.
     /// </remarks>
     IQueryable<ScoringModel> ScoringModels { get; }
 

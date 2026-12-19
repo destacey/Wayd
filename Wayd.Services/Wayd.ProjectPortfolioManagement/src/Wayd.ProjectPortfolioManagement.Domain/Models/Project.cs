@@ -1965,7 +1965,7 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
     /// Records a new score on behalf of an actor who must be authorized to manage the project. Honours the
     /// domain-wide PPM administrator grant.
     /// </summary>
-    /// <param name="model">The active scoring model assigned to the project's portfolio.</param>
+    /// <param name="model">The current version of the scoring model assigned to the project's portfolio, read with its family.</param>
     /// <param name="ratingValuesByCriterionId">The numeric rating value for each criterion, keyed by criterion ID.</param>
     /// <param name="selectedLevels">For scale-rated criteria, the selected (level id, label) keyed by criterion ID.</param>
     /// <param name="actor">The acting employee and their administrator standing.</param>
@@ -2007,6 +2007,7 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
             return Result.Failure<ProjectScore>(calculation.Error);
         }
 
+        var family = model.RequireFamily();
         var sequence = _scores.Count == 0 ? 1 : _scores.Max(s => s.Sequence) + 1;
 
         var score = ProjectScore.CreateSnapshot(
@@ -2026,14 +2027,15 @@ public sealed class Project : BaseAuditableEntity, IHasIdAndKey<ProjectKey>, ISi
             timestamp,
             actor.EmployeeId,
             model.Id,
-            model.Name);
+            family.Name);
 
         Raise(new ProjectScoreRecordedEventV2(
             Id,
             Key,
             score.Id,
             model.Id,
-            model.Name,
+            family.Name,
+            model.Version,
             calculation.Value.PrimaryValue,
             sequence,
             actor.EmployeeId,

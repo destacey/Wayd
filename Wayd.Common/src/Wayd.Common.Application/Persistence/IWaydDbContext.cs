@@ -28,6 +28,7 @@ public interface IWaydDbContext
     DbSet<OidcProvider> OidcProviders { get; }
     DbSet<PersonalAccessToken> PersonalAccessTokens { get; }
     DbSet<User> WaydUsers { get; }
+    DbSet<ScoringModelFamily> ScoringModelFamilies { get; }
     DbSet<ScoringModel> ScoringModels { get; }
 }
 

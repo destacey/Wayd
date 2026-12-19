@@ -11,7 +11,7 @@ const { Item } = Form
 const { Text } = Typography
 
 export interface AddScoringModelOutputFormProps {
-  scoringModelId: string
+  versionId: string
   availableTokens: string[]
   initialValues?: Partial<AddScoringModelOutputFormValues>
   onFormComplete: () => void
@@ -37,7 +37,7 @@ const mapToRequestValues = (
 }
 
 const AddScoringModelOutputForm = ({
-  scoringModelId,
+  versionId,
   availableTokens,
   initialValues,
   onFormComplete,
@@ -52,7 +52,7 @@ const AddScoringModelOutputForm = ({
       onSubmit: async (values: AddScoringModelOutputFormValues) => {
         const request = mapToRequestValues(values)
         const response = await addScoringModelOutput({
-          scoringModelId,
+          versionId,
           ...request,
         })
         if (response.error) throw response.error
@@ -88,7 +88,10 @@ const AddScoringModelOutputForm = ({
         <Item
           label="Name"
           name="name"
-          rules={[{ required: true, message: 'Name is required' }, { max: 128 }]}
+          rules={[
+            { required: true, message: 'Name is required' },
+            { max: 128 },
+          ]}
         >
           <Input showCount maxLength={128} />
         </Item>

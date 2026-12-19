@@ -13,6 +13,7 @@ using Wayd.Common.Domain.Enums.DemandManagement;
 using Wayd.Common.Domain.Enums.ProjectPortfolioManagement;
 using Wayd.Common.Domain.Events;
 using Wayd.Common.Domain.Events.DemandManagement;
+using Wayd.Common.Domain.Scoring.Enums;
 using Wayd.Common.Domain.Scoring;
 using Wayd.Common.Domain.StatusWorkflows;
 using Wayd.Common.Domain.StatusWorkflows.Enums;
@@ -150,11 +151,11 @@ public sealed class IntakeScenario
         return model;
     }
 
-    /// <summary>Has the desk score its requests with the model, as already saved, raising nothing.</summary>
+    /// <summary>Has the desk score its requests with the model the version belongs to, as already saved, raising nothing.</summary>
     public IntakeDesk ScoresWith(IntakeDesk desk, ScoringModel? model)
     {
-        var current = DbContext.ScoringModels.SingleOrDefault(m => m.Id == desk.ScoringModelId);
-        desk.ChangeScoringModel(model, current, EventActor.System, Instant.MinValue);
+        var current = DbContext.ScoringModelFamilies.SingleOrDefault(f => f.Id == desk.ScoringModelFamilyId);
+        desk.ChangeScoringModel(model?.RequireFamily(), current, EventActor.System, Instant.MinValue);
         desk.ClearDomainEvents();
         return desk;
     }
@@ -194,7 +195,7 @@ public sealed class IntakeScenario
     public IntakeRequestScore Scored(IntakeRequest request, Employee scorer, decimal businessValue, decimal jobSize)
     {
         var desk = DbContext.IntakeDesks.Single(d => d.Id == request.DeskId);
-        var model = DbContext.ScoringModels.Single(m => m.Id == desk.ScoringModelId);
+        var model = DbContext.ScoringModels.Single(m => m.FamilyId == desk.ScoringModelFamilyId && m.State == ScoringModelVersionState.Active);
         var values = model.Criteria.ToDictionary(c => c.Id, c => c.Token == "BV" ? businessValue : jobSize);
         var score = request.RecordScore(desk, model, values, null,
             new IntakeRequestEditor(scorer.Id, IsDeskAgent: true, EventActor.System), Clock.Now).Value;

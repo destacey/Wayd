@@ -5,10 +5,10 @@ using Wayd.Common.Domain.Scoring;
 namespace Wayd.DemandManagement.Domain.Models.Scoring;
 
 /// <summary>
-/// An immutable, point-in-time snapshot of an intake request's score under its desk's scoring model. The
-/// model's id, key and name, every criterion rating and every computed output are frozen at scoring time, so
-/// the record stays meaningful after the model is archived or the request moves to a desk that scores with
-/// another. Substance tier.
+/// An immutable, point-in-time snapshot of an intake request's score under a version of its desk's scoring model.
+/// The version, the model's key and name, every criterion rating and every computed output are frozen at scoring
+/// time, so the record stays meaningful after the version is superseded, the model is archived or the request moves
+/// to a desk that scores with another. Substance tier.
 /// </summary>
 /// <remarks>
 /// Re-scoring adds a snapshot and overwrites nothing, which is how a request that sits for months shows how
@@ -27,6 +27,7 @@ public sealed class IntakeRequestScore : BaseAuditableEntity
         Guid scoringModelId,
         int scoringModelKey,
         string scoringModelName,
+        int scoringModelVersion,
         decimal primaryValue,
         Guid scoredById,
         Instant scoredOn,
@@ -36,6 +37,7 @@ public sealed class IntakeRequestScore : BaseAuditableEntity
         ScoringModelId = scoringModelId;
         ScoringModelKey = scoringModelKey;
         ScoringModelName = scoringModelName;
+        ScoringModelVersion = scoringModelVersion;
         PrimaryValue = primaryValue;
         ScoredById = scoredById;
         ScoredOn = scoredOn;
@@ -48,24 +50,29 @@ public sealed class IntakeRequestScore : BaseAuditableEntity
     public Guid RequestId { get; private init; }
 
     /// <summary>
-    /// The scoring model used, frozen at scoring time. A plain reference with no foreign key, because the
-    /// snapshot stays valid whatever later happens to the model.
+    /// The scoring model version used, frozen at scoring time. A plain reference with no foreign key, because the
+    /// snapshot stays valid whatever later happens to the version.
     /// </summary>
     public Guid ScoringModelId { get; private init; }
 
     /// <summary>
-    /// The scoring model's key, frozen at scoring time.
+    /// The key of the version's family, which is the model's key, frozen at scoring time.
     /// </summary>
     public int ScoringModelKey { get; private init; }
 
     /// <summary>
-    /// The scoring model's name, frozen at scoring time.
+    /// The scoring model's name, from the version's family, frozen at scoring time.
     /// </summary>
     public string ScoringModelName
     {
         get;
         private set => field = Guard.Against.NullOrWhiteSpace(value, nameof(ScoringModelName)).Trim();
     } = default!;
+
+    /// <summary>
+    /// The version's number within its family, frozen at scoring time.
+    /// </summary>
+    public int ScoringModelVersion { get; private init; }
 
     /// <summary>
     /// The value of the model's primary output, which is what requests are ranked on.
@@ -102,7 +109,7 @@ public sealed class IntakeRequestScore : BaseAuditableEntity
     /// Builds a snapshot from a calculated result, copying the criteria and outputs out of the model so
     /// nothing references it afterwards.
     /// </summary>
-    /// <param name="model">The model that produced <paramref name="result"/>; read, not retained.</param>
+    /// <param name="model">The version that produced <paramref name="result"/>, read with its family; read, not retained.</param>
     /// <param name="ratingValuesByCriterionId">The value used for each criterion.</param>
     /// <param name="selectedLevels">For scale-rated criteria, the chosen level's id and label.</param>
     internal static IntakeRequestScore CreateSnapshot(
@@ -115,7 +122,8 @@ public sealed class IntakeRequestScore : BaseAuditableEntity
         Instant scoredOn,
         long sequence)
     {
-        var score = new IntakeRequestScore(requestId, model.Id, model.Key, model.Name, result.PrimaryValue,
+        var family = model.RequireFamily();
+        var score = new IntakeRequestScore(requestId, model.Id, family.Key, family.Name, model.Version, result.PrimaryValue,
             scoredById, scoredOn, sequence);
 
         foreach (var criterion in model.Criteria.OrderBy(c => c.Order))

@@ -106,15 +106,16 @@ public sealed class ProjectPortfolio : BaseAuditableEntity, IHasIdAndKey
     public IReadOnlyCollection<StrategicInitiative> StrategicInitiatives => _strategicInitiatives;
 
     /// <summary>
-    /// The ID of the scoring model the portfolio's projects are scored with. Null when scoring is not
-    /// enabled for the portfolio. Assigning a model enables project scoring across the portfolio.
+    /// The ID of the scoring model family the portfolio's projects are scored with; each score is taken with the
+    /// family's current version. Null when scoring is not enabled for the portfolio. Assigning a model enables
+    /// project scoring across the portfolio.
     /// </summary>
-    public Guid? ScoringModelId { get; private set; }
+    public Guid? ScoringModelFamilyId { get; private set; }
 
     /// <summary>
-    /// The scoring model assigned to the portfolio, if any.
+    /// The scoring model family assigned to the portfolio, if any.
     /// </summary>
-    public ScoringModel? ScoringModel { get; private set; }
+    public ScoringModelFamily? ScoringModelFamily { get; private set; }
 
     /// <summary>
     /// Indicates whether the portfolio is readonly.
@@ -249,13 +250,14 @@ public sealed class ProjectPortfolio : BaseAuditableEntity, IHasIdAndKey
     #region Scoring
 
     /// <summary>
-    /// Assigns an active scoring model to the portfolio, enabling its projects to be scored. Existing
-    /// project scores are unaffected — they retain their own frozen model reference.
+    /// Assigns an active scoring model family to the portfolio, enabling its projects to be scored with the
+    /// family's current version. Existing project scores are unaffected — they retain their own frozen version
+    /// reference.
     /// </summary>
-    /// <param name="model">The scoring model to assign. Must be in the Active state.</param>
+    /// <param name="model">The scoring model family to assign: active, with an active version, read with its versions.</param>
     /// <param name="actor">The acting employee and their administrator standing.</param>
     /// <param name="timestamp">The timestamp indicating when the assignment occurred.</param>
-    public Result AssignScoringModel(ScoringModel model, PpmActor actor, Instant timestamp)
+    public Result AssignScoringModel(ScoringModelFamily model, PpmActor actor, Instant timestamp)
     {
         Guard.Against.Null(model, nameof(model));
 
@@ -269,19 +271,19 @@ public sealed class ProjectPortfolio : BaseAuditableEntity, IHasIdAndKey
             return Result.Failure(ReadOnlyErrorMessage);
         }
 
-        if (model.State != ScoringModelState.Active)
+        if (!model.IsAssignable)
         {
             return Result.Failure("Only active scoring models can be assigned to a portfolio.");
         }
 
-        if (ScoringModelId == model.Id)
+        if (ScoringModelFamilyId == model.Id)
         {
             return Result.Success();
         }
 
         var previous = CurrentScoringModel();
-        ScoringModelId = model.Id;
-        ScoringModel = model;
+        ScoringModelFamilyId = model.Id;
+        ScoringModelFamily = model;
 
         RaiseScoringModelChanged(previous, model, actor, timestamp);
 
@@ -306,14 +308,14 @@ public sealed class ProjectPortfolio : BaseAuditableEntity, IHasIdAndKey
             return Result.Failure(ReadOnlyErrorMessage);
         }
 
-        if (ScoringModelId is null)
+        if (ScoringModelFamilyId is null)
         {
             return Result.Success();
         }
 
         var previous = CurrentScoringModel();
-        ScoringModelId = null;
-        ScoringModel = null;
+        ScoringModelFamilyId = null;
+        ScoringModelFamily = null;
 
         RaiseScoringModelChanged(previous, null, actor, timestamp);
 
@@ -325,30 +327,30 @@ public sealed class ProjectPortfolio : BaseAuditableEntity, IHasIdAndKey
     /// </summary>
     /// <remarks>
     /// Throws rather than returning null when a model is assigned but was not loaded: the portfolio has to
-    /// be read with <c>.Include(p =&gt; p.ScoringModel)</c> before its model changes, and without this a
+    /// be read with <c>.Include(p =&gt; p.ScoringModelFamily)</c> before its model changes, and without this a
     /// missing include would publish the replaced model with a silently null name.
     /// </remarks>
-    private ScoringModel? CurrentScoringModel()
+    private ScoringModelFamily? CurrentScoringModel()
     {
-        if (ScoringModelId is null)
+        if (ScoringModelFamilyId is null)
         {
             return null;
         }
 
-        if (ScoringModel is null || ScoringModel.Id != ScoringModelId)
+        if (ScoringModelFamily is null || ScoringModelFamily.Id != ScoringModelFamilyId)
         {
             throw new InvalidOperationException(
-                $"Portfolio {Id} has scoring model {ScoringModelId} assigned, but it was not loaded. " +
-                "Include ProjectPortfolio.ScoringModel before changing it.");
+                $"Portfolio {Id} has scoring model {ScoringModelFamilyId} assigned, but it was not loaded. " +
+                "Include ProjectPortfolio.ScoringModelFamily before changing it.");
         }
 
-        return ScoringModel;
+        return ScoringModelFamily;
     }
 
     /// <summary>
     /// Records the move between models; a null on either side means the portfolio had, or now has, none.
     /// </summary>
-    private void RaiseScoringModelChanged(ScoringModel? previous, ScoringModel? current, PpmActor actor, Instant timestamp) =>
+    private void RaiseScoringModelChanged(ScoringModelFamily? previous, ScoringModelFamily? current, PpmActor actor, Instant timestamp) =>
         AddDomainEvent(new ProjectPortfolioScoringModelChangedEvent(
             Id, Key, previous?.Id, previous?.Name, current?.Id, current?.Name, actor.ToEventActor(), timestamp));
 

@@ -12,19 +12,23 @@ public class ScoringModelSeeder : ICustomSeeder
     {
         // Initial seed only: provide a starter WSJF model when no scoring models exist yet.
         // Once any model is present (seeded or admin-created) this seeder stays out of the way.
-        if (await dbContext.ScoringModels.AnyAsync(cancellationToken))
+        if (await dbContext.ScoringModelFamilies.AnyAsync(cancellationToken))
             return;
 
-        var model = CreateWsjfModel(dateTimeProvider.Now);
+        var family = CreateWsjfModel(dateTimeProvider.Now);
+        BaseAuditableEntity[] created = [family, .. family.Versions];
 
-        // The creation event waits for the key, so it is a post-persistence action. It is taken off the model so
-        // SaveChanges cannot publish it: Wolverine cannot route during InitializeDatabases, which runs before the
-        // host starts.
-        Action[] raiseCreationEvents = [.. model.PostPersistenceActions];
-        model.ClearDomainEvents();
-        model.ClearPostPersistenceActions();
+        // The creation events wait for the keys, so they are post-persistence actions. They are taken off the family
+        // and its version so SaveChanges cannot publish them: Wolverine cannot route during InitializeDatabases, which
+        // runs before the host starts.
+        var raiseCreationEvents = created.Select(entity => (Entity: entity, Raise: entity.PostPersistenceActions.ToArray())).ToArray();
+        foreach (var entity in created)
+        {
+            entity.ClearDomainEvents();
+            entity.ClearPostPersistenceActions();
+        }
 
-        dbContext.ScoringModels.Add(model);
+        dbContext.ScoringModelFamilies.Add(family);
 
         // One transaction: a model committed without its activity would stay that way, because any model
         // existing stops every later run from seeding.
@@ -35,19 +39,22 @@ public class ScoringModelSeeder : ICustomSeeder
 
             await dbContext.SaveChangesAsync(cancellationToken);
 
-            foreach (var raise in raiseCreationEvents)
-            {
-                raise();
-            }
-
             var ordinal = 0;
-            foreach (var domainEvent in model.DomainEvents)
+            foreach (var (entity, raise) in raiseCreationEvents)
             {
-                dbContext.ActivityLogs.Add(
-                    ActivityLogEntryFactory.CreateActivityLogEntry(domainEvent, model, ordinal++, correlationId: null));
-            }
+                foreach (var action in raise)
+                {
+                    action();
+                }
 
-            model.ClearDomainEvents();
+                foreach (var domainEvent in entity.DomainEvents)
+                {
+                    dbContext.ActivityLogs.Add(
+                        ActivityLogEntryFactory.CreateActivityLogEntry(domainEvent, entity, ordinal++, correlationId: null));
+                }
+
+                entity.ClearDomainEvents();
+            }
 
             await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -59,9 +66,9 @@ public class ScoringModelSeeder : ICustomSeeder
     /// Weighted Shortest Job First. Business Value, Time Criticality and Risk Reduction /
     /// Opportunity Enablement are rated on a shared relative scale and summed into the Cost of Delay;
     /// Job Size is rated on the same scale, and WSJF = Cost of Delay / Job Size is the primary score.
-    /// Seeded in the Proposed state so an admin can review and activate it.
+    /// Seeded as a family with a proposed version 1, so an admin can review and activate it.
     /// </summary>
-    private static ScoringModel CreateWsjfModel(Instant timestamp)
+    private static ScoringModelFamily CreateWsjfModel(Instant timestamp)
     {
         // Modified-Fibonacci relative scale, the conventional choice for WSJF inputs.
         (string Label, decimal Value)[] relativeScale =
@@ -75,7 +82,7 @@ public class ScoringModelSeeder : ICustomSeeder
             ("20", 20m),
         ];
 
-        return ScoringModel.Create(
+        return ScoringModelFamily.Create(
             "WSJF",
             "Weighted Shortest Job First. Prioritizes by Cost of Delay relative to Job Size; "
                 + "the highest WSJF score is the most economically valuable to deliver next.",

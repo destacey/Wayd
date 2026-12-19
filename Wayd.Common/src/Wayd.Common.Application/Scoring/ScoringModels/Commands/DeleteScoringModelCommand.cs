@@ -1,6 +1,7 @@
 ﻿using Wayd.Common.Application.Persistence;
 namespace Wayd.Common.Application.Scoring.ScoringModels.Commands;
 
+/// <summary>Deletes a scoring model that never had a version activated, with its draft; <c>Id</c> is its family's.</summary>
 public sealed record DeleteScoringModelCommand(Guid Id) : ICommand;
 
 public sealed class DeleteScoringModelCommandValidator : AbstractValidator<DeleteScoringModelCommand>
@@ -26,7 +27,8 @@ public sealed class DeleteScoringModelCommandHandler(
 
     public async Task<Result> Handle(DeleteScoringModelCommand request, CancellationToken cancellationToken)
     {
-        var model = await _waydDbContext.ScoringModels
+        var model = await _waydDbContext.ScoringModelFamilies
+            .Include(f => f.Versions)
             .FirstOrDefaultAsync(r => r.Id == request.Id, cancellationToken);
         if (model is null)
         {
@@ -41,7 +43,8 @@ public sealed class DeleteScoringModelCommandHandler(
             return Result.Failure("Scoring Model cannot be deleted.");
         }
 
-        _waydDbContext.ScoringModels.Remove(model);
+        _waydDbContext.ScoringModels.RemoveRange(model.Versions);
+        _waydDbContext.ScoringModelFamilies.Remove(model);
         await _waydDbContext.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation("Scoring Model {ScoringModelId} deleted.", request.Id);

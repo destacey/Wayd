@@ -30,6 +30,7 @@ using Wayd.Common.Domain.Events.StrategicManagement;
 using Wayd.Common.Domain.Events.WorkManagement.WorkIterations;
 using Wayd.Common.Domain.Identity;
 using Wayd.Common.Domain.Kpis;
+using Wayd.Common.Domain.Scoring.Enums;
 using Wayd.Common.Domain.StatusWorkflows.Enums;
 using Wayd.Common.Domain.Interfaces.Planning.Iterations;
 using Wayd.Common.Domain.Interfaces.ProjectPortfolioManagement;
@@ -1128,6 +1129,7 @@ public sealed class DomainEventSerializationTests
         restored.Transitions.Should().ContainSingle().Which.Conditions.Should().NotBeNull().And.BeEmpty();
     }
 
+#pragma warning disable CS0618 // retired, but payloads written as it must still round-trip
     [Fact]
     public void ScoringModelCreatedEvent_RoundTripsThroughDurableSerializer()
     {
@@ -1151,6 +1153,75 @@ public sealed class DomainEventSerializationTests
 
         // Assert
         roundTripped.Should().BeEquivalentTo(original);
+    }
+#pragma warning restore CS0618
+
+    [Fact]
+    public void ScoringModelCreatedEventV2_RoundTripsThroughDurableSerializer()
+    {
+        // Arrange - the family and version it belongs to, a nullable source and note, and nested scale levels.
+        var scaleId = Guid.NewGuid();
+        var original = new ScoringModelCreatedEventV2(
+            Guid.NewGuid(), 3, Guid.NewGuid(), 2, copiedFromId: Guid.NewGuid(), changeNote: "Reweighted risk.",
+            scales: [new ScoringScaleValues(scaleId, "Impact", 1, [new ScoringRatingLevelValues(Guid.NewGuid(), "High", 8.5m, 1)])],
+            criteria: [new ScoringCriterionValues(Guid.NewGuid(), "Business Value", "BV", null, 1.25m, scaleId, 1)],
+            outputs: [new ScoringOutputValues(Guid.NewGuid(), "WSJF", "WSJF", "BV", true, 1)],
+            EventActor.System,
+            Instant.FromUtc(2026, 3, 1, 12, 0, 0));
+
+        // Act
+        var roundTripped = RoundTrip(original);
+
+        // Assert
+        roundTripped.Should().BeEquivalentTo(original);
+    }
+
+    [Fact]
+    public void ScoringModelFamilyCreatedEvent_RoundTripsThroughDurableSerializer()
+    {
+        // Arrange
+        var original = new ScoringModelFamilyCreatedEvent(Guid.NewGuid(), 3, "WSJF", "Weighted shortest job first.",
+            ScoringModelFamilyState.Archived, Guid.NewGuid(), EventActor.System, Instant.FromUtc(2026, 3, 1, 12, 0, 0));
+
+        // Act
+        var roundTripped = RoundTrip(original);
+
+        // Assert
+        roundTripped.Should().BeEquivalentTo(original);
+    }
+
+    [Fact]
+    public void ProjectScoreRecordedEventV2_WrittenBeforeVersions_ReadsWithNoVersion()
+    {
+        // Arrange — a 2.0 payload, from before scoring models had versions
+        var original = new ProjectScoreRecordedEventV2(Guid.NewGuid(), new ProjectKey("APOLLO"), Guid.NewGuid(), Guid.NewGuid(),
+            "WSJF", 3, 42m, 1, Guid.NewGuid(), EventActor.System, Instant.FromUtc(2026, 10, 1, 8, 0, 0));
+        var payload = JsonNode.Parse(JsonSerializer.Serialize(original, Options))!.AsObject();
+        payload.Remove(nameof(ProjectScoreRecordedEventV2.ScoringModelVersion)).Should().BeTrue();
+
+        // Act
+        var read = JsonSerializer.Deserialize<ProjectScoreRecordedEventV2>(payload.ToJsonString(), Options)!;
+
+        // Assert
+        read.ScoringModelVersion.Should().BeNull();
+        read.ScoringModelName.Should().Be("WSJF");
+    }
+
+    [Fact]
+    public void IntakeRequestScoreRecordedEvent_WrittenBeforeVersions_ReadsWithNoVersion()
+    {
+        // Arrange — a 1.0 payload, from before scoring models had versions
+        var original = new IntakeRequestScoreRecordedEvent(Guid.NewGuid(), Guid.NewGuid(), 42, Guid.NewGuid(), "WSJF", 3, 4.5m, 1,
+            Guid.NewGuid(), EventActor.System, Instant.FromUtc(2026, 10, 1, 8, 0, 0));
+        var payload = JsonNode.Parse(JsonSerializer.Serialize(original, Options))!.AsObject();
+        payload.Remove(nameof(IntakeRequestScoreRecordedEvent.ScoringModelVersion)).Should().BeTrue();
+
+        // Act
+        var read = JsonSerializer.Deserialize<IntakeRequestScoreRecordedEvent>(payload.ToJsonString(), Options)!;
+
+        // Assert
+        read.ScoringModelVersion.Should().BeNull();
+        read.ScoringModelName.Should().Be("WSJF");
     }
 
     [Fact]

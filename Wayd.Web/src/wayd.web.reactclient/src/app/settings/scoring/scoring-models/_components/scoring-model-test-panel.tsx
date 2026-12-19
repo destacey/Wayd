@@ -31,7 +31,9 @@ export interface ScoringModelTestPanelProps {
 
 type CriterionValues = Record<string, number | null>
 
-const ScoringModelTestPanel = ({ scoringModel }: ScoringModelTestPanelProps) => {
+const ScoringModelTestPanel = ({
+  scoringModel,
+}: ScoringModelTestPanelProps) => {
   const messageApi = useMessage()
   const { token } = theme.useToken()
 
@@ -63,7 +65,7 @@ const ScoringModelTestPanel = ({ scoringModel }: ScoringModelTestPanelProps) => 
   const handleCalculate = async () => {
     try {
       const response = await evaluate({
-        scoringModelId: scoringModel.id,
+        versionId: scoringModel.versionId,
         criterionValues: sortedCriteria.map((c) => ({
           criterionId: c.id,
           value: values[c.id] as number,

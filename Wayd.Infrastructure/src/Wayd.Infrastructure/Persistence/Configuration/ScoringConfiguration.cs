@@ -6,6 +6,35 @@ using Wayd.Infrastructure.Persistence.Converters;
 
 namespace Wayd.Infrastructure.Persistence.Configuration;
 
+public class ScoringModelFamilyConfiguration : IEntityTypeConfiguration<ScoringModelFamily>
+{
+    public void Configure(EntityTypeBuilder<ScoringModelFamily> builder)
+    {
+        builder.ToTable("ScoringModelFamilies", SchemaNames.App);
+
+        builder.HasKey(f => f.Id);
+        builder.HasAlternateKey(f => f.Key);
+
+        builder.HasIndex(f => f.State);
+
+        builder.Property(f => f.Id).ValueGeneratedNever();
+        builder.Property(f => f.Key).ValueGeneratedOnAdd();
+        builder.Property(f => f.Name).HasMaxLength(128).IsRequired();
+        builder.Property(f => f.Description).HasMaxLength(1024).IsRequired();
+
+        builder.Property(f => f.State).IsRequired()
+            .HasConversion<EnumConverter<ScoringModelFamilyState>>()
+            .HasMaxLength(32)
+            .HasColumnType("varchar");
+
+        // Restrict: a family is deleted only with its versions, which the caller removes explicitly.
+        builder.HasMany(f => f.Versions)
+            .WithOne(v => v.Family)
+            .HasForeignKey(v => v.FamilyId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 public class ScoringModelConfiguration : IEntityTypeConfiguration<ScoringModel>
 {
     public void Configure(EntityTypeBuilder<ScoringModel> builder)
@@ -16,14 +45,25 @@ public class ScoringModelConfiguration : IEntityTypeConfiguration<ScoringModel>
         builder.HasAlternateKey(m => m.Key);
 
         builder.HasIndex(m => m.State);
+        builder.HasIndex(m => new { m.FamilyId, m.Version }).IsUnique();
+
+        // A family has at most one current version and at most one draft. The domain keeps to this; the indexes
+        // stop two concurrent activations or new-version requests from both succeeding.
+        builder.HasIndex(m => m.FamilyId, "IX_ScoringModels_FamilyId_Active")
+            .IsUnique()
+            .HasFilter("[State] = 'Active'");
+        builder.HasIndex(m => m.FamilyId, "IX_ScoringModels_FamilyId_Proposed")
+            .IsUnique()
+            .HasFilter("[State] = 'Proposed'");
 
         builder.Property(m => m.Id).ValueGeneratedNever();
         builder.Property(m => m.Key).ValueGeneratedOnAdd();
-        builder.Property(m => m.Name).HasMaxLength(128).IsRequired();
-        builder.Property(m => m.Description).HasMaxLength(1024).IsRequired();
+        builder.Property(m => m.FamilyId).IsRequired();
+        builder.Property(m => m.Version).IsRequired();
+        builder.Property(m => m.ChangeNote).HasMaxLength(256);
 
         builder.Property(m => m.State).IsRequired()
-            .HasConversion<EnumConverter<ScoringModelState>>()
+            .HasConversion<EnumConverter<ScoringModelVersionState>>()
             .HasMaxLength(32)
             .HasColumnType("varchar");
 

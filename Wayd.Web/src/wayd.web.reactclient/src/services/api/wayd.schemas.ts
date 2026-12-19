@@ -9670,7 +9670,7 @@ export interface IntakeRequestCurrentScoreDto {
   value: number;
   /** When the request was last scored. */
   scoredOn: string & { readonly __brand: 'Instant' };
-  /** The scoring model the score came from, as it was named then. */
+  /** The scoring model the score came from, as it was named then. Only the id and key are current. */
   scoringModel: NavigationDto;
   /**
      * Whether the score came from the model the request's desk scores with now. A score from an earlier model,
@@ -10127,8 +10127,13 @@ export interface IntakeRequestScoreDto {
   scoredOn: string & { readonly __brand: 'Instant' };
   /** The agent who rated the request. */
   scoredBy: EmployeeNavigationDto;
-  /** The scoring model the request was rated with, as it was named then. */
+  /**
+     * The scoring model the request was rated with, as it was named then. The version rated with is
+     * int IntakeRequestScoreDto.ScoringModelVersion.
+     */
   scoringModel: NavigationDto;
+  /** The number of the scoring model version the request was rated with, from 1. */
+  scoringModelVersion: number;
   /** Each criterion's rating, in the model's display order. */
   ratings: IntakeRequestScoreRatingDto[];
   /** Every computed output, in evaluation order. */
@@ -10222,11 +10227,12 @@ export interface ScoringModelOutputDto {
 }
 
 /**
- * A scoring model with its criteria, rating scales and outputs, each in display order. Returned by the get-scoring-
- * model endpoint.
+ * A scoring model: its family's identity with one version's criteria, rating scales and outputs, each in display
+ * order. Mapped from that version. The get-scoring-model endpoint returns the version the model is shown by — the
+ * current version, or the draft until one is activated.
  */
 export interface ScoringModelDetailsDto {
-  /** The scoring model's id. */
+  /** The scoring model's id: its family's, which portfolios and intake desks are assigned. */
   id: string;
   /** The scoring model's numeric key, unique across scoring models. */
   key: number;
@@ -10239,6 +10245,23 @@ export interface ScoringModelDetailsDto {
      * Archived, kept for reference.
      */
   state: SimpleNavigationDto;
+  /**
+     * The id of the version these criteria, scales and outputs belong to. The endpoints that edit, activate or
+     * evaluate a definition take this id.
+     */
+  versionId: string;
+  /** The version's number within the model, from 1. */
+  version: number;
+  /**
+     * The version's own lifecycle state: 1 Proposed, a draft; 2 Active, the model's current version; 3 Superseded,
+     * replaced by a later version.
+     */
+  versionState: SimpleNavigationDto;
+  /**
+     * What the version changes, as its author described it; null when none was given.
+     * @nullable
+     */
+  changeNote?: string | null;
   /** The criteria items are rated on, in display order. */
   criteria: ScoringModelCriterionDto[];
   /** The rating scales criteria can be rated against, in display order. */
@@ -10262,6 +10285,12 @@ export interface IntakeRequestScoringDto {
      * expected to replace it.
      */
   scoringModelArchived: boolean;
+  /**
+     * Whether the request's current score came from the version of the model its desk scores with now, which is
+     * what lets it rank. False when it has no score, the desk has no model, or the score came from another model
+     * or an earlier version of this one.
+     */
+  scoredWithDeskModel: boolean;
   /**
      * Whether the reader may score the request now: an agent on its desk, while the request is open and the
      * desk has a model.
@@ -10374,7 +10403,7 @@ export interface IntakeRequestTagListItemDto {
  * An active scoring model a desk can score its requests with.
  */
 export interface IntakeScoringModelChoiceDto {
-  /** The model's id. */
+  /** The model's id: its family's, which a desk is assigned. */
   id: string;
   /** The model's key. */
   key: number;
@@ -15175,12 +15204,14 @@ export interface ProjectScoreDetailsDto {
   projectId: string;
   /** The score's position in the project's score history, increasing with each score; the highest is the project's current score. */
   sequence: number;
-  /** The id of the scoring model used. The model may since have been changed or archived; the score keeps what it was scored against. */
+  /** The id of the scoring model version used. The version may since have been superseded or its model archived; the score keeps what it was scored against. */
   scoringModelId: string;
   /** The scoring model's numeric key, as it was at scoring time. */
   scoringModelKey: number;
   /** The scoring model's name, as it was at scoring time. */
   scoringModelName: string;
+  /** The number of the scoring model version used, from 1. */
+  scoringModelVersion: number;
   /** The value of the model's primary output: the project's headline score. */
   primaryValue: number;
   /** When the score was recorded. */
@@ -15202,12 +15233,14 @@ export interface ProjectScoreSummaryDto {
   id: string;
   /** The score's position in the project's score history, increasing with each score; the highest is the project's current score. */
   sequence: number;
-  /** The id of the scoring model used. The model may since have been changed or archived; the score keeps what it was scored against. */
+  /** The id of the scoring model version used. The version may since have been superseded or its model archived; the score keeps what it was scored against. */
   scoringModelId: string;
   /** The scoring model's numeric key, as it was at scoring time. */
   scoringModelKey: number;
   /** The scoring model's name, as it was at scoring time. */
   scoringModelName: string;
+  /** The number of the scoring model version used, from 1. */
+  scoringModelVersion: number;
   /** The value of the model's primary output: the project's headline score. */
   primaryValue: number;
   /** When the score was recorded. */
@@ -16883,10 +16916,12 @@ export interface ScoringModelEvaluationDto {
 }
 
 /**
- * A scoring model as listed, with counts of its parts in place of the parts themselves.
+ * A scoring model as listed: its family's identity with the version it is shown by — the current version, or the
+ * draft until one is activated — and counts of that version's parts in place of the parts themselves. Mapped from
+ * that version.
  */
 export interface ScoringModelListDto {
-  /** The scoring model's id. */
+  /** The scoring model's id: its family's, which portfolios and intake desks are assigned. */
   id: string;
   /** The scoring model's numeric key, unique across scoring models. */
   key: number;
@@ -16894,13 +16929,20 @@ export interface ScoringModelListDto {
   name: string;
   /** What the model is for and when to use it. */
   description: string;
-  /** The model's lifecycle state: 1 Proposed, 2 Active or 3 Archived. */
+  /**
+     * The model's lifecycle state: 1 Proposed, no version activated yet; 2 Active, available for scoring; 3
+     * Archived, no longer assignable.
+     */
   state: SimpleNavigationDto;
-  /** Number of criteria in the model. */
+  /** The id of the version shown: the model's current version, or its draft when none is active. */
+  versionId: string;
+  /** The shown version's number within the model, from 1. */
+  version: number;
+  /** Number of criteria in the shown version. */
   criterionCount: number;
-  /** Number of rating scales in the model. */
+  /** Number of rating scales in the shown version. */
   scaleCount: number;
-  /** Number of outputs in the model. */
+  /** Number of outputs in the shown version. */
   outputCount: number;
 }
 

@@ -6,6 +6,7 @@ namespace Wayd.Common.Domain.Events.Scoring;
 /// <summary>
 /// A scoring model's name or description was edited.
 /// </summary>
+[Obsolete("Superseded by ScoringModelFamilyDetailsUpdatedEvent: a scoring model's name and description belong to its family. Kept only to deserialize payloads already written as this type.")]
 public sealed record ScoringModelDetailsUpdatedEvent : DomainEvent<ScoringModelDetailsUpdatedEvent>, IDomainEventDescriptor, IAggregateEvent
 {
     public static ActivityCategory ActivityCategory => ActivityCategory.Updated;

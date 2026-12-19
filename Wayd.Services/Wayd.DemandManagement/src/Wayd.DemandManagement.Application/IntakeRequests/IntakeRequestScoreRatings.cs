@@ -1,3 +1,4 @@
+using Wayd.Common.Domain.Scoring.Enums;
 using Wayd.Common.Domain.Scoring;
 
 namespace Wayd.DemandManagement.Application.IntakeRequests;
@@ -75,15 +76,17 @@ internal static class IntakeRequestScoreRatings
         Result.Failure<(IReadOnlyDictionary<Guid, decimal>, IReadOnlyDictionary<Guid, (Guid, string)>)>(error);
 
     /// <summary>
-    /// The model with what scoring reads from it: criteria, scales with their levels, and outputs. Untracked, as
-    /// the module never changes a model.
+    /// The current version of a scoring model family with what scoring reads from it: its family, criteria, scales
+    /// with their levels, and outputs. Untracked, as the module never changes a model. Null when the family has no
+    /// active version.
     /// </summary>
-    public static Task<ScoringModel?> FindForScoring(this IDemandManagementDbContext dbContext, Guid id,
+    public static Task<ScoringModel?> FindForScoring(this IDemandManagementDbContext dbContext, Guid familyId,
         CancellationToken cancellationToken) =>
         dbContext.ScoringModels
             .AsSplitQuery()
+            .Include(m => m.Family)
             .Include(m => m.Criteria)
             .Include(m => m.Scales).ThenInclude(s => s.Levels)
             .Include(m => m.Outputs)
-            .FirstOrDefaultAsync(m => m.Id == id, cancellationToken);
+            .FirstOrDefaultAsync(m => m.FamilyId == familyId && m.State == ScoringModelVersionState.Active, cancellationToken);
 }

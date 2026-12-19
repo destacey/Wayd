@@ -59,20 +59,20 @@ public sealed class UpdateScoringModelCriterionCommandHandler(
             .FirstOrDefaultAsync(r => r.Id == request.ScoringModelId, cancellationToken);
         if (model is null)
         {
-            _logger.LogInformation("Scoring Model {ScoringModelId} not found.", request.ScoringModelId);
+            _logger.LogInformation("Scoring Model version {ScoringModelVersionId} not found.", request.ScoringModelId);
             return Result.Failure("Scoring Model not found.");
         }
 
         var updateResult = model.UpdateCriterion(request.CriterionId, request.Name, request.Token, request.Description, request.Weight, request.ScaleId, EventActor.User(_currentUser.GetUserId(), _currentUser.GetEmployeeId()), _dateTimeProvider.Now);
         if (updateResult.IsFailure)
         {
-            _logger.LogError("Unable to update criterion on Scoring Model {ScoringModelId}.  Error message: {Error}", request.ScoringModelId, updateResult.Error);
+            _logger.LogError("Unable to update criterion on Scoring Model version {ScoringModelVersionId}.  Error message: {Error}", request.ScoringModelId, updateResult.Error);
             return Result.Failure(updateResult.Error);
         }
 
         await _waydDbContext.SaveChangesAsync(cancellationToken);
 
-        _logger.LogInformation("Criterion {CriterionId} updated on Scoring Model {ScoringModelId}.", request.CriterionId, request.ScoringModelId);
+        _logger.LogInformation("Criterion {CriterionId} updated on Scoring Model version {ScoringModelVersionId}.", request.CriterionId, request.ScoringModelId);
 
         return Result.Success();
     }

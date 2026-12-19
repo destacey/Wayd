@@ -13,7 +13,7 @@ import { useModalForm } from '@/src/hooks'
 const { Item } = Form
 
 export interface EditScoringScaleFormProps {
-  scoringModelId: string
+  versionId: string
   scale: ScoringScaleDto
   onFormComplete: () => void
   onFormCancel: () => void
@@ -24,7 +24,7 @@ interface EditScoringScaleFormValues {
 }
 
 const EditScoringScaleForm = ({
-  scoringModelId,
+  versionId,
   scale,
   onFormComplete,
   onFormCancel,
@@ -37,11 +37,11 @@ const EditScoringScaleForm = ({
     useModalForm<EditScoringScaleFormValues>({
       onSubmit: async (values: EditScoringScaleFormValues) => {
         const response = await updateScoringScale({
-          scoringModelId,
+          versionId,
           scaleId: scale.id,
           name: values.name,
         } as {
-          scoringModelId: string
+          versionId: string
           scaleId: string
         } & ScoringScaleRequest)
         if (response.error) throw response.error
@@ -72,7 +72,12 @@ const EditScoringScaleForm = ({
       keyboard={false}
       destroyOnHidden
     >
-      <Form form={form} size="small" layout="vertical" name="update-scoring-scale-form">
+      <Form
+        form={form}
+        size="small"
+        layout="vertical"
+        name="update-scoring-scale-form"
+      >
         <Item
           label="Name"
           name="name"

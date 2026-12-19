@@ -92,12 +92,17 @@ export const scoringModelsApi = apiSlice.injectEndpoints({
         { type: QueryTags.ScoringModel, id: 'LIST' },
       ]),
     }),
-    activateScoringModel: builder.mutation<void, string>({
-      queryFn: (id) => fromApi(() => scoringModelsActivate(id)),
+    // Activates the version; `id` is its model's, which the model's queries are tagged by.
+    activateScoringModel: builder.mutation<
+      void,
+      { id: string; versionId: string }
+    >({
+      queryFn: ({ versionId }) =>
+        fromApi(() => scoringModelsActivate(versionId)),
       invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.ScoringModel, id: 'LIST' },
-        { type: QueryTags.ScoringModel, id: arg },
-        { type: QueryTags.ActivityLog, id: arg },
+        { type: QueryTags.ScoringModel, id: arg.id },
+        { type: QueryTags.ActivityLog, id: arg.id },
       ]),
     }),
     archiveScoringModel: builder.mutation<void, string>({
@@ -110,221 +115,160 @@ export const scoringModelsApi = apiSlice.injectEndpoints({
     }),
     addScoringModelCriterion: builder.mutation<
       string,
-      { scoringModelId: string } & ScoringModelCriterionRequest
+      { versionId: string } & ScoringModelCriterionRequest
     >({
-      queryFn: ({ scoringModelId, ...request }) =>
-        fromApi(() => scoringModelsAddCriterion(scoringModelId, request)),
-      invalidatesTags: unlessRefused((result, arg) => [
-        { type: QueryTags.ScoringModel },
-        { type: QueryTags.ActivityLog, id: arg.scoringModelId },
-      ]),
+      queryFn: ({ versionId, ...request }) =>
+        fromApi(() => scoringModelsAddCriterion(versionId, request)),
+      invalidatesTags: unlessRefused([{ type: QueryTags.ScoringModel }]),
     }),
     updateScoringModelCriterion: builder.mutation<
       void,
       {
-        scoringModelId: string
+        versionId: string
         criterionId: string
       } & ScoringModelCriterionRequest
     >({
-      queryFn: ({ scoringModelId, criterionId, ...request }) =>
+      queryFn: ({ versionId, criterionId, ...request }) =>
         fromApi(() =>
-          scoringModelsUpdateCriterion(scoringModelId, criterionId, request),
+          scoringModelsUpdateCriterion(versionId, criterionId, request),
         ),
-      invalidatesTags: unlessRefused((result, arg) => [
-        { type: QueryTags.ScoringModel },
-        { type: QueryTags.ActivityLog, id: arg.scoringModelId },
-      ]),
+      invalidatesTags: unlessRefused([{ type: QueryTags.ScoringModel }]),
     }),
     removeScoringModelCriterion: builder.mutation<
       void,
-      { scoringModelId: string; criterionId: string }
+      { versionId: string; criterionId: string }
     >({
-      queryFn: ({ scoringModelId, criterionId }) =>
-        fromApi(() =>
-          scoringModelsRemoveCriterion(scoringModelId, criterionId),
-        ),
-      invalidatesTags: unlessRefused((result, arg) => [
-        { type: QueryTags.ScoringModel },
-        { type: QueryTags.ActivityLog, id: arg.scoringModelId },
-      ]),
+      queryFn: ({ versionId, criterionId }) =>
+        fromApi(() => scoringModelsRemoveCriterion(versionId, criterionId)),
+      invalidatesTags: unlessRefused([{ type: QueryTags.ScoringModel }]),
     }),
     reorderScoringModelCriteria: builder.mutation<
       void,
-      { scoringModelId: string; orderedCriterionIds: string[] }
+      { versionId: string; orderedCriterionIds: string[] }
     >({
-      queryFn: ({ scoringModelId, orderedCriterionIds }) =>
+      queryFn: ({ versionId, orderedCriterionIds }) =>
         fromApi(() =>
-          scoringModelsReorderCriteria(scoringModelId, {
+          scoringModelsReorderCriteria(versionId, {
             orderedCriterionIds,
           }),
         ),
-      invalidatesTags: unlessRefused((result, arg) => [
-        { type: QueryTags.ScoringModel },
-        { type: QueryTags.ActivityLog, id: arg.scoringModelId },
-      ]),
+      invalidatesTags: unlessRefused([{ type: QueryTags.ScoringModel }]),
     }),
     addScoringScale: builder.mutation<
       string,
-      { scoringModelId: string } & ScoringScaleRequest
+      { versionId: string } & ScoringScaleRequest
     >({
-      queryFn: ({ scoringModelId, ...request }) =>
-        fromApi(() => scoringModelsAddScale(scoringModelId, request)),
-      invalidatesTags: unlessRefused((result, arg) => [
-        { type: QueryTags.ScoringModel },
-        { type: QueryTags.ActivityLog, id: arg.scoringModelId },
-      ]),
+      queryFn: ({ versionId, ...request }) =>
+        fromApi(() => scoringModelsAddScale(versionId, request)),
+      invalidatesTags: unlessRefused([{ type: QueryTags.ScoringModel }]),
     }),
     updateScoringScale: builder.mutation<
       void,
-      { scoringModelId: string; scaleId: string } & ScoringScaleRequest
+      { versionId: string; scaleId: string } & ScoringScaleRequest
     >({
-      queryFn: ({ scoringModelId, scaleId, ...request }) =>
-        fromApi(() =>
-          scoringModelsUpdateScale(scoringModelId, scaleId, request),
-        ),
-      invalidatesTags: unlessRefused((result, arg) => [
-        { type: QueryTags.ScoringModel },
-        { type: QueryTags.ActivityLog, id: arg.scoringModelId },
-      ]),
+      queryFn: ({ versionId, scaleId, ...request }) =>
+        fromApi(() => scoringModelsUpdateScale(versionId, scaleId, request)),
+      invalidatesTags: unlessRefused([{ type: QueryTags.ScoringModel }]),
     }),
     removeScoringScale: builder.mutation<
       void,
-      { scoringModelId: string; scaleId: string }
+      { versionId: string; scaleId: string }
     >({
-      queryFn: ({ scoringModelId, scaleId }) =>
-        fromApi(() => scoringModelsRemoveScale(scoringModelId, scaleId)),
-      invalidatesTags: unlessRefused((result, arg) => [
-        { type: QueryTags.ScoringModel },
-        { type: QueryTags.ActivityLog, id: arg.scoringModelId },
-      ]),
+      queryFn: ({ versionId, scaleId }) =>
+        fromApi(() => scoringModelsRemoveScale(versionId, scaleId)),
+      invalidatesTags: unlessRefused([{ type: QueryTags.ScoringModel }]),
     }),
     reorderScoringScales: builder.mutation<
       void,
-      { scoringModelId: string; orderedScaleIds: string[] }
+      { versionId: string; orderedScaleIds: string[] }
     >({
-      queryFn: ({ scoringModelId, orderedScaleIds }) =>
+      queryFn: ({ versionId, orderedScaleIds }) =>
         fromApi(() =>
-          scoringModelsReorderScales(scoringModelId, {
+          scoringModelsReorderScales(versionId, {
             orderedScaleIds,
           }),
         ),
-      invalidatesTags: unlessRefused((result, arg) => [
-        { type: QueryTags.ScoringModel },
-        { type: QueryTags.ActivityLog, id: arg.scoringModelId },
-      ]),
+      invalidatesTags: unlessRefused([{ type: QueryTags.ScoringModel }]),
     }),
     addScoringScaleLevel: builder.mutation<
       string,
-      { scoringModelId: string; scaleId: string } & ScoringScaleLevelRequest
+      { versionId: string; scaleId: string } & ScoringScaleLevelRequest
     >({
-      queryFn: ({ scoringModelId, scaleId, ...request }) =>
-        fromApi(() =>
-          scoringModelsAddScaleLevel(scoringModelId, scaleId, request),
-        ),
-      invalidatesTags: unlessRefused((result, arg) => [
-        { type: QueryTags.ScoringModel },
-        { type: QueryTags.ActivityLog, id: arg.scoringModelId },
-      ]),
+      queryFn: ({ versionId, scaleId, ...request }) =>
+        fromApi(() => scoringModelsAddScaleLevel(versionId, scaleId, request)),
+      invalidatesTags: unlessRefused([{ type: QueryTags.ScoringModel }]),
     }),
     updateScoringScaleLevel: builder.mutation<
       void,
       {
-        scoringModelId: string
+        versionId: string
         scaleId: string
         levelId: string
       } & ScoringScaleLevelRequest
     >({
-      queryFn: ({ scoringModelId, scaleId, levelId, ...request }) =>
+      queryFn: ({ versionId, scaleId, levelId, ...request }) =>
         fromApi(() =>
-          scoringModelsUpdateScaleLevel(
-            scoringModelId,
-            scaleId,
-            levelId,
-            request,
-          ),
+          scoringModelsUpdateScaleLevel(versionId, scaleId, levelId, request),
         ),
-      invalidatesTags: unlessRefused((result, arg) => [
-        { type: QueryTags.ScoringModel },
-        { type: QueryTags.ActivityLog, id: arg.scoringModelId },
-      ]),
+      invalidatesTags: unlessRefused([{ type: QueryTags.ScoringModel }]),
     }),
     removeScoringScaleLevel: builder.mutation<
       void,
-      { scoringModelId: string; scaleId: string; levelId: string }
+      { versionId: string; scaleId: string; levelId: string }
     >({
-      queryFn: ({ scoringModelId, scaleId, levelId }) =>
+      queryFn: ({ versionId, scaleId, levelId }) =>
         fromApi(() =>
-          scoringModelsRemoveScaleLevel(scoringModelId, scaleId, levelId),
+          scoringModelsRemoveScaleLevel(versionId, scaleId, levelId),
         ),
-      invalidatesTags: unlessRefused((result, arg) => [
-        { type: QueryTags.ScoringModel },
-        { type: QueryTags.ActivityLog, id: arg.scoringModelId },
-      ]),
+      invalidatesTags: unlessRefused([{ type: QueryTags.ScoringModel }]),
     }),
     reorderScoringScaleLevels: builder.mutation<
       void,
-      { scoringModelId: string; scaleId: string; orderedLevelIds: string[] }
+      { versionId: string; scaleId: string; orderedLevelIds: string[] }
     >({
-      queryFn: ({ scoringModelId, scaleId, orderedLevelIds }) =>
+      queryFn: ({ versionId, scaleId, orderedLevelIds }) =>
         fromApi(() =>
-          scoringModelsReorderScaleLevels(scoringModelId, scaleId, {
+          scoringModelsReorderScaleLevels(versionId, scaleId, {
             orderedLevelIds,
           }),
         ),
-      invalidatesTags: unlessRefused((result, arg) => [
-        { type: QueryTags.ScoringModel },
-        { type: QueryTags.ActivityLog, id: arg.scoringModelId },
-      ]),
+      invalidatesTags: unlessRefused([{ type: QueryTags.ScoringModel }]),
     }),
     addScoringModelOutput: builder.mutation<
       string,
-      { scoringModelId: string } & ScoringModelOutputRequest
+      { versionId: string } & ScoringModelOutputRequest
     >({
-      queryFn: ({ scoringModelId, ...request }) =>
-        fromApi(() => scoringModelsAddOutput(scoringModelId, request)),
-      invalidatesTags: unlessRefused((result, arg) => [
-        { type: QueryTags.ScoringModel },
-        { type: QueryTags.ActivityLog, id: arg.scoringModelId },
-      ]),
+      queryFn: ({ versionId, ...request }) =>
+        fromApi(() => scoringModelsAddOutput(versionId, request)),
+      invalidatesTags: unlessRefused([{ type: QueryTags.ScoringModel }]),
     }),
     updateScoringModelOutput: builder.mutation<
       void,
-      { scoringModelId: string; outputId: string } & ScoringModelOutputRequest
+      { versionId: string; outputId: string } & ScoringModelOutputRequest
     >({
-      queryFn: ({ scoringModelId, outputId, ...request }) =>
-        fromApi(() =>
-          scoringModelsUpdateOutput(scoringModelId, outputId, request),
-        ),
-      invalidatesTags: unlessRefused((result, arg) => [
-        { type: QueryTags.ScoringModel },
-        { type: QueryTags.ActivityLog, id: arg.scoringModelId },
-      ]),
+      queryFn: ({ versionId, outputId, ...request }) =>
+        fromApi(() => scoringModelsUpdateOutput(versionId, outputId, request)),
+      invalidatesTags: unlessRefused([{ type: QueryTags.ScoringModel }]),
     }),
     removeScoringModelOutput: builder.mutation<
       void,
-      { scoringModelId: string; outputId: string }
+      { versionId: string; outputId: string }
     >({
-      queryFn: ({ scoringModelId, outputId }) =>
-        fromApi(() => scoringModelsRemoveOutput(scoringModelId, outputId)),
-      invalidatesTags: unlessRefused((result, arg) => [
-        { type: QueryTags.ScoringModel },
-        { type: QueryTags.ActivityLog, id: arg.scoringModelId },
-      ]),
+      queryFn: ({ versionId, outputId }) =>
+        fromApi(() => scoringModelsRemoveOutput(versionId, outputId)),
+      invalidatesTags: unlessRefused([{ type: QueryTags.ScoringModel }]),
     }),
     reorderScoringModelOutputs: builder.mutation<
       void,
-      { scoringModelId: string; orderedOutputIds: string[] }
+      { versionId: string; orderedOutputIds: string[] }
     >({
-      queryFn: ({ scoringModelId, orderedOutputIds }) =>
+      queryFn: ({ versionId, orderedOutputIds }) =>
         fromApi(() =>
-          scoringModelsReorderOutputs(scoringModelId, {
+          scoringModelsReorderOutputs(versionId, {
             orderedOutputIds,
           }),
         ),
-      invalidatesTags: unlessRefused((result, arg) => [
-        { type: QueryTags.ScoringModel },
-        { type: QueryTags.ActivityLog, id: arg.scoringModelId },
-      ]),
+      invalidatesTags: unlessRefused([{ type: QueryTags.ScoringModel }]),
     }),
     getScoringModelActivities: builder.query<
       PagedResponseOfActivityLogDto,
@@ -337,16 +281,19 @@ export const scoringModelsApi = apiSlice.injectEndpoints({
             pageSize: pageSize,
           }),
         ),
+      // Also a ScoringModel tag: a definition change is made on a version, whose id the call has, while the history
+      // is read by the model's, so it reaches this through the type rather than an id.
       providesTags: (result, error, { idOrKey }) => [
         { type: QueryTags.ActivityLog, id: String(idOrKey) },
+        { type: QueryTags.ScoringModel, id: `activities-${idOrKey}` },
       ],
     }),
     evaluateScoringModel: builder.mutation<
       ScoringModelEvaluationDto,
-      { scoringModelId: string } & EvaluateScoringModelRequest
+      { versionId: string } & EvaluateScoringModelRequest
     >({
-      queryFn: ({ scoringModelId, ...request }) =>
-        fromApi(() => scoringModelsEvaluate(scoringModelId, request)),
+      queryFn: ({ versionId, ...request }) =>
+        fromApi(() => scoringModelsEvaluate(versionId, request)),
     }),
   }),
 })

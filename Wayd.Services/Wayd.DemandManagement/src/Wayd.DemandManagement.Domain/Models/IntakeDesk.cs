@@ -186,19 +186,22 @@ public sealed class IntakeDesk : BaseAuditableEntity, IHasIdAndKey
     }
 
     /// <summary>
-    /// The scoring model the desk's agents score its requests with, or null when the desk does not score them.
+    /// The scoring model family the desk's agents score its requests with, or null when the desk does not score
+    /// them. Each score is taken with the family's current version.
     /// </summary>
     /// <remarks>
-    /// A desk without one is a normal state, not a gap: its requests simply cannot be scored. Only an active
+    /// A desk without one is a normal state, not a gap: its requests simply cannot be scored. Only an assignable
     /// model can be assigned, but one archived afterwards stays assigned until a Desk Admin changes it. An id
     /// with no navigation, because the module reads scoring models but never tracks them.
     /// </remarks>
-    public Guid? ScoringModelId { get; private set; }
+    public Guid? ScoringModelFamilyId { get; private set; }
 
     /// <summary>
-    /// Whether the desk scores its requests with the model.
+    /// Whether the version is the one the desk scores its requests with now: the current (Active) version of the
+    /// desk's model.
     /// </summary>
-    public bool ScoresWith(ScoringModel model) => model is not null && ScoringModelId == model.Id;
+    public bool ScoresWith(ScoringModel model) =>
+        model is not null && ScoringModelFamilyId == model.FamilyId && model.State == ScoringModelVersionState.Active;
 
     /// <summary>
     /// Sets the scoring model the desk's requests are scored with, or stops scoring them with null.
@@ -207,25 +210,25 @@ public sealed class IntakeDesk : BaseAuditableEntity, IHasIdAndKey
     /// Scores already recorded keep the model they froze; this changes only what the next score uses, and which
     /// scores rank together on the desk.
     /// </remarks>
-    /// <param name="model">The model to score with, or null to stop scoring.</param>
+    /// <param name="model">The model to score with, read with its versions, or null to stop scoring.</param>
     /// <param name="current">
     /// The model the desk scores with now, loaded by the caller, or null when it has none. The change names it
     /// as the model it replaces.
     /// </param>
-    public Result ChangeScoringModel(ScoringModel? model, ScoringModel? current, EventActor actor, Instant timestamp)
+    public Result ChangeScoringModel(ScoringModelFamily? model, ScoringModelFamily? current, EventActor actor, Instant timestamp)
     {
-        if (current?.Id != ScoringModelId)
+        if (current?.Id != ScoringModelFamilyId)
             throw new ArgumentException("The current model must be the one the desk scores with.", nameof(current));
 
         // Keeping the model the desk has is no change, even once it has been archived.
         var toId = model?.Id;
-        if (toId == ScoringModelId)
+        if (toId == ScoringModelFamilyId)
             return Result.Success();
 
-        if (model is not null && model.State != ScoringModelState.Active)
+        if (model is not null && !model.IsAssignable)
             return Result.Failure("Only an active scoring model can be assigned to a desk.");
 
-        ScoringModelId = toId;
+        ScoringModelFamilyId = toId;
 
         RaiseWhenKeyed(() => new IntakeDeskScoringModelChangedEvent(Id, Key, current?.Id, current?.Name, model?.Id, model?.Name,
             actor, timestamp));

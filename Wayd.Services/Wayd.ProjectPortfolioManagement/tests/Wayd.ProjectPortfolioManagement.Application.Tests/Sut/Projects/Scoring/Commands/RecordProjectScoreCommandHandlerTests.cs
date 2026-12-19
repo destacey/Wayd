@@ -61,7 +61,7 @@ public class RecordProjectScoreCommandHandlerTests : IDisposable
         var portfolio = _portfolioFaker.WithId(portfolioId).Generate();
         if (withModel)
         {
-            portfolio.SetPrivate(p => p.ScoringModelId, (Guid?)model.Id);
+            portfolio.SetPrivate(p => p.ScoringModelFamilyId, (Guid?)model.FamilyId);
         }
 
         var roles = ownerIsActor

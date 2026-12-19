@@ -42,20 +42,20 @@ public sealed class RemoveScoringScaleLevelCommandHandler(
             .FirstOrDefaultAsync(r => r.Id == request.ScoringModelId, cancellationToken);
         if (model is null)
         {
-            _logger.LogInformation("Scoring Model {ScoringModelId} not found.", request.ScoringModelId);
+            _logger.LogInformation("Scoring Model version {ScoringModelVersionId} not found.", request.ScoringModelId);
             return Result.Failure("Scoring Model not found.");
         }
 
         var removeResult = model.RemoveScaleLevel(request.ScaleId, request.LevelId, EventActor.User(_currentUser.GetUserId(), _currentUser.GetEmployeeId()), _dateTimeProvider.Now);
         if (removeResult.IsFailure)
         {
-            _logger.LogError("Unable to remove rating level from Scoring Model {ScoringModelId}.  Error message: {Error}", request.ScoringModelId, removeResult.Error);
+            _logger.LogError("Unable to remove rating level from Scoring Model version {ScoringModelVersionId}.  Error message: {Error}", request.ScoringModelId, removeResult.Error);
             return Result.Failure(removeResult.Error);
         }
 
         await _waydDbContext.SaveChangesAsync(cancellationToken);
 
-        _logger.LogInformation("Rating level {LevelId} removed from scale {ScaleId} on Scoring Model {ScoringModelId}.", request.LevelId, request.ScaleId, request.ScoringModelId);
+        _logger.LogInformation("Rating level {LevelId} removed from scale {ScaleId} on Scoring Model version {ScoringModelVersionId}.", request.LevelId, request.ScaleId, request.ScoringModelId);
 
         return Result.Success();
     }

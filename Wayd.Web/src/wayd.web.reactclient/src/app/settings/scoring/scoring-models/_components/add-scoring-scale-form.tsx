@@ -9,7 +9,7 @@ import { useModalForm } from '@/src/hooks'
 const { Item } = Form
 
 export interface AddScoringScaleFormProps {
-  scoringModelId: string
+  versionId: string
   onFormComplete: () => void
   onFormCancel: () => void
 }
@@ -19,7 +19,7 @@ interface AddScoringScaleFormValues {
 }
 
 const AddScoringScaleForm = ({
-  scoringModelId,
+  versionId,
   onFormComplete,
   onFormCancel,
 }: AddScoringScaleFormProps) => {
@@ -31,9 +31,9 @@ const AddScoringScaleForm = ({
     useModalForm<AddScoringScaleFormValues>({
       onSubmit: async (values: AddScoringScaleFormValues) => {
         const response = await addScoringScale({
-          scoringModelId,
+          versionId,
           name: values.name,
-        } as { scoringModelId: string } & ScoringScaleRequest)
+        } as { versionId: string } & ScoringScaleRequest)
         if (response.error) throw response.error
         messageApi.success('Scale added successfully.')
         return true
@@ -57,7 +57,12 @@ const AddScoringScaleForm = ({
       keyboard={false}
       destroyOnHidden
     >
-      <Form form={form} size="small" layout="vertical" name="add-scoring-scale-form">
+      <Form
+        form={form}
+        size="small"
+        layout="vertical"
+        name="add-scoring-scale-form"
+      >
         <Item
           label="Name"
           name="name"

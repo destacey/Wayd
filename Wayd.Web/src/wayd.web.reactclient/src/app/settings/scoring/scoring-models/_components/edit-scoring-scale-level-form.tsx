@@ -13,7 +13,7 @@ import { useModalForm } from '@/src/hooks'
 const { Item } = Form
 
 export interface EditScoringScaleLevelFormProps {
-  scoringModelId: string
+  versionId: string
   scaleId: string
   level: ScoringRatingLevelDto
   onFormComplete: () => void
@@ -26,7 +26,7 @@ interface EditScoringScaleLevelFormValues {
 }
 
 const EditScoringScaleLevelForm = ({
-  scoringModelId,
+  versionId,
   scaleId,
   level,
   onFormComplete,
@@ -40,13 +40,13 @@ const EditScoringScaleLevelForm = ({
     useModalForm<EditScoringScaleLevelFormValues>({
       onSubmit: async (values: EditScoringScaleLevelFormValues) => {
         const response = await updateScoringScaleLevel({
-          scoringModelId,
+          versionId,
           scaleId,
           levelId: level.id,
           label: values.label,
           value: values.value,
         } as {
-          scoringModelId: string
+          versionId: string
           scaleId: string
           levelId: string
         } & ScoringScaleLevelRequest)
@@ -87,7 +87,10 @@ const EditScoringScaleLevelForm = ({
         <Item
           label="Label"
           name="label"
-          rules={[{ required: true, message: 'Label is required' }, { max: 64 }]}
+          rules={[
+            { required: true, message: 'Label is required' },
+            { max: 64 },
+          ]}
         >
           <Input showCount maxLength={64} />
         </Item>

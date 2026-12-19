@@ -31,7 +31,9 @@ const ChangeScoringModelStateForm = ({
 
   // `${stateAction}ing` would produce "Archiveing"; map to the correct gerund instead.
   const gerund =
-    stateAction === ScoringModelStateAction.Activate ? 'activating' : 'archiving'
+    stateAction === ScoringModelStateAction.Activate
+      ? 'activating'
+      : 'archiving'
 
   const [activateScoringModelMutation] = useActivateScoringModelMutation()
   const [archiveScoringModelMutation] = useArchiveScoringModelMutation()
@@ -40,7 +42,10 @@ const ChangeScoringModelStateForm = ({
     onSubmit: async () => {
       let response = null
       if (stateAction === ScoringModelStateAction.Activate) {
-        response = await activateScoringModelMutation(scoringModel.id)
+        response = await activateScoringModelMutation({
+          id: scoringModel.id,
+          versionId: scoringModel.versionId,
+        })
       } else if (stateAction === ScoringModelStateAction.Archive) {
         response = await archiveScoringModelMutation(scoringModel.id)
       }

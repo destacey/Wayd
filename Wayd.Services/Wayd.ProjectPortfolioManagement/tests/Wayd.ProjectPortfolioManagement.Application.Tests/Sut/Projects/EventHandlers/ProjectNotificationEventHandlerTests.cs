@@ -295,7 +295,7 @@ public sealed class ProjectNotificationEventHandlerTests : IDisposable
         nameof(ProjectRolesChangedEventV2) => new ProjectRolesChangedEventV2(project.Id, project.Key, [], [], [], Actor, Now),
         nameof(ProjectReparentedEventV2) => new ProjectReparentedEventV2(project.Id, project.Key, Guid.NewGuid(), null, Guid.NewGuid(), Actor, Now),
         nameof(ProjectScoreRecordedEventV2) => new ProjectScoreRecordedEventV2(
-            project.Id, project.Key, Guid.NewGuid(), Guid.NewGuid(), "Model", 42m, 1, Guid.NewGuid(), Actor, Now),
+            project.Id, project.Key, Guid.NewGuid(), Guid.NewGuid(), "Model", 1, 42m, 1, Guid.NewGuid(), Actor, Now),
         _ => throw new ArgumentOutOfRangeException(nameof(eventType), eventType, null),
     };
 

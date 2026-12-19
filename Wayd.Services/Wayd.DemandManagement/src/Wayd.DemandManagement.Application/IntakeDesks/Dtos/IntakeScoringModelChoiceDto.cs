@@ -5,7 +5,7 @@ namespace Wayd.DemandManagement.Application.IntakeDesks.Dtos;
 /// </summary>
 public sealed record IntakeScoringModelChoiceDto
 {
-    /// <summary>The model's id.</summary>
+    /// <summary>The model's id: its family's, which a desk is assigned.</summary>
     public Guid Id { get; init; }
 
     /// <summary>The model's key.</summary>

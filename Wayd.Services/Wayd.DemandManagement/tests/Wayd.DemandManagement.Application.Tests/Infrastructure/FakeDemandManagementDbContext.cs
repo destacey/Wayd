@@ -27,6 +27,7 @@ public sealed class FakeDemandManagementDbContext : IDemandManagementDbContext
     private readonly List<DemandProject> _projects = [];
     private readonly List<DemandProjectDeliverable> _deliverables = [];
     private readonly List<DemandEstimationScale> _estimationScales = [];
+    private readonly List<ScoringModelFamily> _scoringModelFamilies = [];
     private readonly List<ScoringModel> _scoringModels = [];
 
     public DbSet<IntakeChannel> IntakeChannels => _channels.AsDbSet();
@@ -50,6 +51,7 @@ public sealed class FakeDemandManagementDbContext : IDemandManagementDbContext
     }
     public IQueryable<Employee> Employees => _employees.AsDbSet();
     public IQueryable<StatusTransition> IntakeRequestStatusTransitions => _transitions.AsDbSet();
+    public IQueryable<ScoringModelFamily> ScoringModelFamilies => _scoringModelFamilies.AsDbSet();
     public IQueryable<ScoringModel> ScoringModels => _scoringModels.AsDbSet();
 
     /// <summary>
@@ -78,7 +80,12 @@ public sealed class FakeDemandManagementDbContext : IDemandManagementDbContext
     public void AddChannels(params IntakeChannel[] channels) => _channels.AddRange(channels);
     public void AddDesks(params IntakeDesk[] desks) => _desks.AddRange(desks);
     public void AddEmployees(params Employee[] employees) => _employees.AddRange(employees);
-    public void AddScoringModels(params ScoringModel[] models) => _scoringModels.AddRange(models);
+    /// <summary>Adds the versions and, once each, the families they belong to.</summary>
+    public void AddScoringModels(params ScoringModel[] models)
+    {
+        _scoringModels.AddRange(models);
+        _scoringModelFamilies.AddRange(models.Select(m => m.RequireFamily()).Distinct().Except(_scoringModelFamilies));
+    }
     public void AddTagCategories(params IntakeRequestTagCategory[] categories) => _tagCategories.AddRange(categories);
 
     /// <summary>

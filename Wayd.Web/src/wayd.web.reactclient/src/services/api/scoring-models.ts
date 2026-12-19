@@ -69,7 +69,7 @@ export const getScoringModelsGetScoringModelsUrl = (params?: ScoringModelsGetSco
 }
 
 /**
- * Each carries its UUID `id`, numeric `key`, name, description, state (Proposed, Active, Archived), and how many criteria, scales and outputs it has. Filter with `state`; only an Active model can be assigned to a portfolio, so pass `Active` to find the UUID that Portfolios_AssignScoringModel takes. A portfolio's current model is on Portfolios_GetPortfolio, and a project's on Projects_GetScoringContext.
+ * Each carries its UUID `id`, numeric `key`, name, description, state (Proposed, Active, Archived), the `version` it is shown by — its current version, or its draft until one is activated — with that version's `versionId`, and how many criteria, scales and outputs the version has. Filter with `state`; only an Active model can be assigned to a portfolio, so pass `Active` to find the UUID that Portfolios_AssignScoringModel takes. A portfolio's current model is on Portfolios_GetPortfolio, and a project's on Projects_GetScoringContext.
  * @summary Get a list of scoring models — the formula-driven models portfolios score and rank their projects with.
  */
 export const scoringModelsGetScoringModels = async (params?: ScoringModelsGetScoringModelsParams, options?: Parameters<typeof apiFetch>[1]): Promise<ScoringModelListDto[]> => {
@@ -114,7 +114,7 @@ export const getScoringModelsGetScoringModelUrl = (idOrKey: string,) => {
 }
 
 /**
- * Criteria are what a project is rated on: one with a `scaleId` is rated by choosing a level of that scale, any other takes a number. Outputs are named formulas over the criteria's `token`s, and the one with `isPrimary` is the headline score; the formulas alone decide the score, so a criterion's `weight` is informational only. Accepts the model's UUID or numeric key.
+ * Criteria are what a project is rated on: one with a `scaleId` is rated by choosing a level of that scale, any other takes a number. Outputs are named formulas over the criteria's `token`s, and the one with `isPrimary` is the headline score; the formulas alone decide the score, so a criterion's `weight` is informational only. The criteria, scales and outputs are those of the model's current version, or of its draft until one is activated; `versionId` identifies that version and `version` numbers it. Accepts the model's UUID or numeric key.
  * @summary Get a scoring model with its criteria, rating scales and output formulas.
  */
 export const scoringModelsGetScoringModel = async (idOrKey: string, options?: Parameters<typeof apiFetch>[1]): Promise<ScoringModelDetailsDto> => {
@@ -215,7 +215,8 @@ export const getScoringModelsActivateUrl = (id: string,) => {
 }
 
 /**
- * @summary Activate a scoring model.
+ * Takes the `versionId` of a proposed version, not the model's `id`.
+ * @summary Activate a scoring model version, making it the model's current version.
  */
 export const scoringModelsActivate = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
 
@@ -261,7 +262,8 @@ export const getScoringModelsEvaluateUrl = (id: string,) => {
 }
 
 /**
- * @summary Evaluate (test) a scoring model against supplied criterion values.
+ * Takes the version's `versionId`, not the model's `id`.
+ * @summary Evaluate (test) a scoring model version against supplied criterion values.
  */
 export const scoringModelsEvaluate = async (id: string,
     evaluateScoringModelRequest: EvaluateScoringModelRequest, options?: Parameters<typeof apiFetch>[1]): Promise<ScoringModelEvaluationDto> => {
@@ -283,7 +285,7 @@ export const getScoringModelsAddCriterionUrl = (id: string,) => {
 }
 
 /**
- * @summary Add a criterion to a scoring model.
+ * @summary Add a criterion to a proposed scoring model version.
  */
 export const scoringModelsAddCriterion = async (id: string,
     scoringModelCriterionRequest: ScoringModelCriterionRequest, options?: Parameters<typeof apiFetch>[1]): Promise<string> => {
@@ -306,7 +308,7 @@ export const getScoringModelsUpdateCriterionUrl = (id: string,
 }
 
 /**
- * @summary Update a criterion in a scoring model.
+ * @summary Update a criterion in a proposed scoring model version.
  */
 export const scoringModelsUpdateCriterion = async (id: string,
     criterionId: string,
@@ -330,7 +332,7 @@ export const getScoringModelsRemoveCriterionUrl = (id: string,
 }
 
 /**
- * @summary Remove a criterion from a scoring model.
+ * @summary Remove a criterion from a proposed scoring model version.
  */
 export const scoringModelsRemoveCriterion = async (id: string,
     criterionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
@@ -354,7 +356,7 @@ export const getScoringModelsReorderCriteriaUrl = (id: string,) => {
 }
 
 /**
- * @summary Reorder criteria in a scoring model.
+ * @summary Reorder criteria in a proposed scoring model version.
  */
 export const scoringModelsReorderCriteria = async (id: string,
     reorderScoringModelCriteriaRequest: ReorderScoringModelCriteriaRequest, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
@@ -376,7 +378,7 @@ export const getScoringModelsAddScaleUrl = (id: string,) => {
 }
 
 /**
- * @summary Add a rating scale to a scoring model.
+ * @summary Add a rating scale to a proposed scoring model version.
  */
 export const scoringModelsAddScale = async (id: string,
     scoringScaleRequest: ScoringScaleRequest, options?: Parameters<typeof apiFetch>[1]): Promise<string> => {
@@ -399,7 +401,7 @@ export const getScoringModelsUpdateScaleUrl = (id: string,
 }
 
 /**
- * @summary Rename a rating scale in a scoring model.
+ * @summary Rename a rating scale in a proposed scoring model version.
  */
 export const scoringModelsUpdateScale = async (id: string,
     scaleId: string,
@@ -423,7 +425,7 @@ export const getScoringModelsRemoveScaleUrl = (id: string,
 }
 
 /**
- * @summary Remove a rating scale from a scoring model.
+ * @summary Remove a rating scale from a proposed scoring model version.
  */
 export const scoringModelsRemoveScale = async (id: string,
     scaleId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
@@ -447,7 +449,7 @@ export const getScoringModelsReorderScalesUrl = (id: string,) => {
 }
 
 /**
- * @summary Reorder rating scales in a scoring model.
+ * @summary Reorder rating scales in a proposed scoring model version.
  */
 export const scoringModelsReorderScales = async (id: string,
     reorderScoringScalesRequest: ReorderScoringScalesRequest, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
@@ -570,7 +572,7 @@ export const getScoringModelsAddOutputUrl = (id: string,) => {
 }
 
 /**
- * @summary Add an output formula to a scoring model.
+ * @summary Add an output formula to a proposed scoring model version.
  */
 export const scoringModelsAddOutput = async (id: string,
     scoringModelOutputRequest: ScoringModelOutputRequest, options?: Parameters<typeof apiFetch>[1]): Promise<string> => {
@@ -593,7 +595,7 @@ export const getScoringModelsUpdateOutputUrl = (id: string,
 }
 
 /**
- * @summary Update an output formula in a scoring model.
+ * @summary Update an output formula in a proposed scoring model version.
  */
 export const scoringModelsUpdateOutput = async (id: string,
     outputId: string,
@@ -617,7 +619,7 @@ export const getScoringModelsRemoveOutputUrl = (id: string,
 }
 
 /**
- * @summary Remove an output formula from a scoring model.
+ * @summary Remove an output formula from a proposed scoring model version.
  */
 export const scoringModelsRemoveOutput = async (id: string,
     outputId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
@@ -641,7 +643,7 @@ export const getScoringModelsReorderOutputsUrl = (id: string,) => {
 }
 
 /**
- * @summary Reorder output formulas in a scoring model.
+ * @summary Reorder output formulas in a proposed scoring model version.
  */
 export const scoringModelsReorderOutputs = async (id: string,
     reorderScoringModelOutputsRequest: ReorderScoringModelOutputsRequest, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {

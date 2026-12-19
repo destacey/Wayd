@@ -19,7 +19,16 @@ public sealed class ActivityLogReader(IActivityLogDbContext dbContext, IKpisDbCo
         string? aggregateType = null,
         PageRequest? paging = null,
         CancellationToken cancellationToken = default) =>
-        Read(aggregateId, aggregateType, eventTypes: null, paging ?? new(), cancellationToken);
+        Read(aggregateId, aggregateType, eventTypes: null, parts: null, paging ?? new(), cancellationToken);
+
+    public Task<PagedResponse<ActivityLogDto>> ReadWithParts(
+        Guid aggregateId,
+        string aggregateType,
+        string partType,
+        IReadOnlyCollection<Guid> partIds,
+        PageRequest? paging = null,
+        CancellationToken cancellationToken = default) =>
+        Read(aggregateId, aggregateType, eventTypes: null, (partType, partIds), paging ?? new(), cancellationToken);
 
     public Task<PagedResponse<ActivityLogDto>> ReadEventTypes(
         Guid aggregateId,
@@ -27,12 +36,13 @@ public sealed class ActivityLogReader(IActivityLogDbContext dbContext, IKpisDbCo
         IReadOnlyCollection<string> eventTypes,
         PageRequest? paging = null,
         CancellationToken cancellationToken = default) =>
-        Read(aggregateId, aggregateType, eventTypes, paging ?? new(), cancellationToken);
+        Read(aggregateId, aggregateType, eventTypes, parts: null, paging ?? new(), cancellationToken);
 
     private async Task<PagedResponse<ActivityLogDto>> Read(
         Guid aggregateId,
         string? aggregateType,
         IReadOnlyCollection<string>? eventTypes,
+        (string Type, IReadOnlyCollection<Guid> Ids)? parts,
         PageRequest paging,
         CancellationToken cancellationToken)
     {
@@ -55,9 +65,20 @@ public sealed class ActivityLogReader(IActivityLogDbContext dbContext, IKpisDbCo
         // Two id sets unioned rather than one predicate ORing the entry's columns with an EXISTS over its
         // related rows. Each half can seek its own (AggregateId, AggregateType) index; the OR spans two
         // tables, so no single index answers it.
+        var ownIds = own.Select(o => o.Id);
+        string? partType = null;
+        Guid[] partIds = [];
+        if (parts is { } p)
+        {
+            (partType, partIds) = (p.Type, [.. p.Ids]);
+            ownIds = ownIds.Concat(_dbContext.ActivityLogs
+                .Where(a => a.AggregateType == partType && partIds.Contains(a.AggregateId))
+                .Select(a => a.Id));
+        }
+
         var query = _dbContext.ActivityLogs
             .AsNoTracking()
-            .Where(a => own.Select(o => o.Id).Concat(related.Select(r => r.Id)).Contains(a.Id));
+            .Where(a => ownIds.Concat(related.Select(r => r.Id)).Contains(a.Id));
 
         if (eventTypes is not null)
         {
@@ -84,12 +105,15 @@ public sealed class ActivityLogReader(IActivityLogDbContext dbContext, IKpisDbCo
             {
                 // Ignoring case to agree with the query, which matched the type under the database's case-insensitive
                 // collation; an ordinal compare marks a record's own entries related when the caller's casing differs.
-                IsRelated = entry.AggregateId != aggregateId
-                    || (hasType && !string.Equals(entry.AggregateType, aggregateType, StringComparison.OrdinalIgnoreCase)),
+                IsRelated = !IsPart(entry.AggregateId, entry.AggregateType) && (entry.AggregateId != aggregateId
+                    || (hasType && !string.Equals(entry.AggregateType, aggregateType, StringComparison.OrdinalIgnoreCase))),
             })
             .ToList();
 
         return new PagedResponse<ActivityLogDto>(await NameKpis(dtos, cancellationToken), totalCount, paging.Page, paging.PageSize);
+
+        bool IsPart(Guid id, string type) =>
+            partType is not null && partIds.Contains(id) && string.Equals(type, partType, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

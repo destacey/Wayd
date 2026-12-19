@@ -1,6 +1,7 @@
 ﻿using Wayd.Common.Application.Persistence;
 namespace Wayd.Common.Application.Scoring.ScoringModels.Commands;
 
+/// <summary>Activates a proposed version of a scoring model, making it the current one; <c>Id</c> is the version's.</summary>
 public sealed record ActivateScoringModelCommand(Guid Id) : ICommand;
 
 public sealed class ActivateScoringModelCommandValidator : AbstractValidator<ActivateScoringModelCommand>
@@ -33,21 +34,21 @@ public sealed class ActivateScoringModelCommandHandler(
             .FirstOrDefaultAsync(s => s.Id == request.Id, cancellationToken);
         if (model is null)
         {
-            _logger.LogInformation("Scoring Model {ScoringModelId} not found.", request.Id);
+            _logger.LogInformation("Scoring Model version {ScoringModelVersionId} not found.", request.Id);
             return Result.Failure("Scoring Model not found.");
         }
 
         var activateResult = model.Activate(EventActor.User(_currentUser.GetUserId(), _currentUser.GetEmployeeId()), _dateTimeProvider.Now);
         if (activateResult.IsFailure)
         {
-            _logger.LogError("Unable to activate Scoring Model {ScoringModelId}.  Error message: {Error}", request.Id, activateResult.Error);
+            _logger.LogError("Unable to activate Scoring Model version {ScoringModelVersionId}.  Error message: {Error}", request.Id, activateResult.Error);
 
             return Result.Failure(activateResult.Error);
         }
 
         await _waydDbContext.SaveChangesAsync(cancellationToken);
 
-        _logger.LogInformation("Scoring Model {ScoringModelId} activated.", request.Id);
+        _logger.LogInformation("Scoring Model version {ScoringModelVersionId} activated.", request.Id);
 
         return Result.Success();
     }

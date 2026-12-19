@@ -27,6 +27,7 @@ public class ActivateScoringModelCommandHandlerTests
     private ScoringModel SeedProposedModel()
     {
         var model = _faker.AsProposedWsjf();
+        _dbContext.ScoringModelFamilies.Add(model.Family!);
         _dbContext.ScoringModels.Add(model);
         return model;
     }
@@ -43,7 +44,7 @@ public class ActivateScoringModelCommandHandlerTests
 
         // Assert
         result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
-        model.State.Should().Be(ScoringModelState.Active);
+        model.State.Should().Be(ScoringModelVersionState.Active);
         _dbContext.SaveChangesCallCount.Should().Be(1);
     }
 
@@ -62,7 +63,7 @@ public class ActivateScoringModelCommandHandlerTests
         // Assert
         result.IsFailure.Should().BeTrue();
         result.Error.Should().Be("Only proposed scoring models can be activated.");
-        model.State.Should().Be(ScoringModelState.Active);
+        model.State.Should().Be(ScoringModelVersionState.Active);
         model.DomainEvents.Should().HaveCount(eventsBefore);
         _dbContext.SaveChangesCallCount.Should().Be(0);
     }

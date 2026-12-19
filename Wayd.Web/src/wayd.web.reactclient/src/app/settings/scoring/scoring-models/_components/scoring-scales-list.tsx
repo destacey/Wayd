@@ -70,7 +70,7 @@ const ScoringScalesList = ({
       onOk: async () => {
         try {
           const response = await removeScale({
-            scoringModelId: scoringModel.id,
+            versionId: scoringModel.versionId,
             scaleId: scale.id,
           })
           if (response.error) throw response.error
@@ -100,7 +100,7 @@ const ScoringScalesList = ({
         onOk: async () => {
           try {
             const response = await removeLevel({
-              scoringModelId: scoringModel.id,
+              versionId: scoringModel.versionId,
               scaleId: scale.id,
               levelId: level.id,
             })
@@ -127,11 +127,14 @@ const ScoringScalesList = ({
       if (index < 0) return
       const swapIndex = direction === 'up' ? index - 1 : index + 1
       if (swapIndex < 0 || swapIndex >= ordered.length) return
-      ;[ordered[index], ordered[swapIndex]] = [ordered[swapIndex], ordered[index]]
+      ;[ordered[index], ordered[swapIndex]] = [
+        ordered[swapIndex],
+        ordered[index],
+      ]
 
       try {
         const response = await reorderLevels({
-          scoringModelId: scoringModel.id,
+          versionId: scoringModel.versionId,
           scaleId: scale.id,
           orderedLevelIds: ordered.map((l) => l.id),
         })
@@ -146,9 +149,7 @@ const ScoringScalesList = ({
       }
     }
 
-    const getRowMenuItems = (
-      level: ScoringRatingLevelDto,
-    ): ItemType[] => {
+    const getRowMenuItems = (level: ScoringRatingLevelDto): ItemType[] => {
       const index = sortedLevels.findIndex((l) => l.id === level.id)
       const items: ItemType[] = [
         {
@@ -217,7 +218,8 @@ const ScoringScalesList = ({
           <Space>
             <Text strong>{scale.name}</Text>
             <Text type="secondary">
-              ({scale.levels.length} level{scale.levels.length === 1 ? '' : 's'})
+              ({scale.levels.length} level{scale.levels.length === 1 ? '' : 's'}
+              )
             </Text>
           </Space>
         }
@@ -273,14 +275,14 @@ const ScoringScalesList = ({
 
       {openAddScale && (
         <AddScoringScaleForm
-          scoringModelId={scoringModel.id}
+          versionId={scoringModel.versionId}
           onFormComplete={() => setOpenAddScale(false)}
           onFormCancel={() => setOpenAddScale(false)}
         />
       )}
       {editingScale && (
         <EditScoringScaleForm
-          scoringModelId={scoringModel.id}
+          versionId={scoringModel.versionId}
           scale={editingScale}
           onFormComplete={() => setEditingScale(null)}
           onFormCancel={() => setEditingScale(null)}
@@ -288,7 +290,7 @@ const ScoringScalesList = ({
       )}
       {addLevelScaleId && (
         <AddScoringScaleLevelForm
-          scoringModelId={scoringModel.id}
+          versionId={scoringModel.versionId}
           scaleId={addLevelScaleId}
           onFormComplete={() => setAddLevelScaleId(null)}
           onFormCancel={() => setAddLevelScaleId(null)}
@@ -296,7 +298,7 @@ const ScoringScalesList = ({
       )}
       {editingLevel && (
         <EditScoringScaleLevelForm
-          scoringModelId={scoringModel.id}
+          versionId={scoringModel.versionId}
           scaleId={editingLevel.scaleId}
           level={editingLevel.level}
           onFormComplete={() => setEditingLevel(null)}

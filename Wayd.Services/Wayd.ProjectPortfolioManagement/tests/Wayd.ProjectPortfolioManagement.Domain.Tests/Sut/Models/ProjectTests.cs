@@ -124,7 +124,8 @@ public class ProjectTests
         var raised = project.DomainEvents.OfType<ProjectScoreRecordedEventV2>().Should().ContainSingle().Subject;
         raised.ScoreId.Should().Be(result.Value.Id);
         raised.ScoringModelId.Should().Be(model.Id);
-        raised.ScoringModelName.Should().Be(model.Name, "a score outlives the model version that produced it");
+        raised.ScoringModelName.Should().Be(model.Family!.Name, "a score outlives the model version that produced it");
+        raised.ScoringModelVersion.Should().Be(1);
         raised.PrimaryValue.Should().Be(5m);
         raised.Sequence.Should().Be(result.Value.Sequence);
     }
@@ -3238,7 +3239,9 @@ public class ProjectTests
         result.Value.PrimaryValue.Should().Be(5m); // 10 / 2
         result.Value.ProjectId.Should().Be(project.Id);
         result.Value.ScoringModelId.Should().Be(model.Id);
-        result.Value.ScoringModelName.Should().Be(model.Name);
+        result.Value.ScoringModelKey.Should().Be(model.Family!.Key);
+        result.Value.ScoringModelName.Should().Be(model.Family.Name);
+        result.Value.ScoringModelVersion.Should().Be(1);
         result.Value.ScoredById.Should().Be(actorId);
         result.Value.ScoredOn.Should().Be(now);
         result.Value.Sequence.Should().Be(1);
@@ -3249,7 +3252,7 @@ public class ProjectTests
         project.CurrentScore.ScoredOn.Should().Be(now);
         project.CurrentScore.ScoredById.Should().Be(actorId);
         project.CurrentScore.ScoringModelId.Should().Be(model.Id);
-        project.CurrentScore.ScoringModelName.Should().Be(model.Name);
+        project.CurrentScore.ScoringModelName.Should().Be(model.Family.Name);
     }
 
     [Fact]

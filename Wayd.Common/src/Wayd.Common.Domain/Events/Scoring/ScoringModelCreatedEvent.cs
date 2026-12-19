@@ -9,6 +9,7 @@ namespace Wayd.Common.Domain.Events.Scoring;
 /// <remarks>
 /// Criteria reference their scale by id, so a consumer resolves it from <see cref="Scales"/> in the same payload.
 /// </remarks>
+[Obsolete("Superseded by ScoringModelCreatedEventV2. Kept only to deserialize payloads already written as this type.")]
 public sealed record ScoringModelCreatedEvent : DomainEvent<ScoringModelCreatedEvent>, IDomainEventDescriptor, IAggregateEvent
 {
     public static ActivityCategory ActivityCategory => ActivityCategory.Created;

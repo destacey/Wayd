@@ -17,7 +17,7 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261213160029_Add-Kpi-Sampling";
+    public override string LastMigrationId => "20261218144049_Backfill-Scoring-Model-Family-Baseline-Activity";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1907,21 +1907,18 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("Id")
                     .HasColumnType("uniqueidentifier");
 
-                b.Property<string>("Description")
-                    .IsRequired()
-                    .HasMaxLength(1024)
-                    .HasColumnType("nvarchar(1024)");
+                b.Property<string>("ChangeNote")
+                    .HasMaxLength(256)
+                    .HasColumnType("nvarchar(256)");
+
+                b.Property<Guid>("FamilyId")
+                    .HasColumnType("uniqueidentifier");
 
                 var key = b.Property<int>("Key")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("int");
 
                 SqlServerPropertyBuilderExtensions.UseIdentityColumn(key);
-
-                b.Property<string>("Name")
-                    .IsRequired()
-                    .HasMaxLength(128)
-                    .HasColumnType("nvarchar(128)");
 
                 b.Property<string>("State")
                     .IsRequired()
@@ -1942,11 +1939,25 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(450)
                     .HasColumnType("nvarchar(450)");
 
+                b.Property<int>("Version")
+                    .HasColumnType("int");
+
                 b.HasKey("Id");
 
                 b.HasAlternateKey("Key");
 
                 b.HasIndex("State");
+
+                b.HasIndex("FamilyId", "Version")
+                    .IsUnique();
+
+                b.HasIndex(new[] { "FamilyId" }, "IX_ScoringModels_FamilyId_Active")
+                    .IsUnique()
+                    .HasFilter("[State] = 'Active'");
+
+                b.HasIndex(new[] { "FamilyId" }, "IX_ScoringModels_FamilyId_Proposed")
+                    .IsUnique()
+                    .HasFilter("[State] = 'Proposed'");
 
                 b.ToTable("ScoringModels", "App");
             });
@@ -2003,6 +2014,55 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ScoringModelId");
 
                 b.ToTable("ScoringModelCriteria", "App");
+            });
+
+        modelBuilder.Entity("Wayd.Common.Domain.Scoring.ScoringModelFamily", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(1024)
+                    .HasColumnType("nvarchar(1024)");
+
+                var key = b.Property<int>("Key")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(key);
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("varchar");
+
+                b.Property<DateTime>("SystemCreated")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("SystemCreatedBy")
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)");
+
+                b.Property<DateTime>("SystemLastModified")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("SystemLastModifiedBy")
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)");
+
+                b.HasKey("Id");
+
+                b.HasAlternateKey("Key");
+
+                b.HasIndex("State");
+
+                b.ToTable("ScoringModelFamilies", "App");
             });
 
         modelBuilder.Entity("Wayd.Common.Domain.Scoring.ScoringModelOutput", b =>
@@ -2934,7 +2994,7 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
                     .IsConcurrencyToken()
                     .HasColumnType("int");
 
-                b.Property<Guid?>("ScoringModelId")
+                b.Property<Guid?>("ScoringModelFamilyId")
                     .HasColumnType("uniqueidentifier");
 
                 b.Property<DateTime>("SystemCreated")
@@ -2965,7 +3025,7 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("Name")
                     .IsUnique();
 
-                b.HasIndex("ScoringModelId");
+                b.HasIndex("ScoringModelFamilyId");
 
                 b.ToTable("IntakeDesks", "DemandManagement");
             });
@@ -3341,6 +3401,9 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(128)
                     .HasColumnType("nvarchar(128)");
+
+                b.Property<int>("ScoringModelVersion")
+                    .HasColumnType("int");
 
                 b.Property<long>("Sequence")
                     .HasColumnType("bigint");
@@ -7829,7 +7892,7 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(128)
                     .HasColumnType("nvarchar(128)");
 
-                b.Property<Guid?>("ScoringModelId")
+                b.Property<Guid?>("ScoringModelFamilyId")
                     .HasColumnType("uniqueidentifier");
 
                 b.Property<string>("Status")
@@ -7855,7 +7918,7 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
 
                 b.HasAlternateKey("Key");
 
-                b.HasIndex("ScoringModelId");
+                b.HasIndex("ScoringModelFamilyId");
 
                 b.HasIndex("Status");
 
@@ -8344,6 +8407,9 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(128)
                     .HasColumnType("nvarchar(128)");
+
+                b.Property<int>("ScoringModelVersion")
+                    .HasColumnType("int");
 
                 b.Property<long>("Sequence")
                     .HasColumnType("bigint");
@@ -10579,6 +10645,17 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("Wayd.Common.Domain.Scoring.ScoringModel", b =>
+            {
+                b.HasOne("Wayd.Common.Domain.Scoring.ScoringModelFamily", "Family")
+                    .WithMany("Versions")
+                    .HasForeignKey("FamilyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Family");
+            });
+
         modelBuilder.Entity("Wayd.Common.Domain.Scoring.ScoringModelCriterion", b =>
             {
                 b.HasOne("Wayd.Common.Domain.Scoring.ScoringScale", null)
@@ -10760,9 +10837,9 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("EstimationScaleVersionId")
                     .OnDelete(DeleteBehavior.Restrict);
 
-                b.HasOne("Wayd.Common.Domain.Scoring.ScoringModel", null)
+                b.HasOne("Wayd.Common.Domain.Scoring.ScoringModelFamily", null)
                     .WithMany()
-                    .HasForeignKey("ScoringModelId")
+                    .HasForeignKey("ScoringModelFamilyId")
                     .OnDelete(DeleteBehavior.NoAction);
             });
 
@@ -12439,9 +12516,9 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Wayd.ProjectPortfolioManagement.Domain.Models.ProjectPortfolio", b =>
             {
-                b.HasOne("Wayd.Common.Domain.Scoring.ScoringModel", "ScoringModel")
+                b.HasOne("Wayd.Common.Domain.Scoring.ScoringModelFamily", "ScoringModelFamily")
                     .WithMany()
-                    .HasForeignKey("ScoringModelId")
+                    .HasForeignKey("ScoringModelFamilyId")
                     .OnDelete(DeleteBehavior.NoAction);
 
                 b.OwnsOne("Wayd.Common.Models.FlexibleDateRange", "DateRange", b1 =>
@@ -12467,7 +12544,7 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
 
                 b.Navigation("DateRange");
 
-                b.Navigation("ScoringModel");
+                b.Navigation("ScoringModelFamily");
             });
 
         modelBuilder.Entity("Wayd.ProjectPortfolioManagement.Domain.Models.ProjectStage", b =>
@@ -13236,6 +13313,11 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Outputs");
 
                 b.Navigation("Scales");
+            });
+
+        modelBuilder.Entity("Wayd.Common.Domain.Scoring.ScoringModelFamily", b =>
+            {
+                b.Navigation("Versions");
             });
 
         modelBuilder.Entity("Wayd.Common.Domain.Scoring.ScoringScale", b =>

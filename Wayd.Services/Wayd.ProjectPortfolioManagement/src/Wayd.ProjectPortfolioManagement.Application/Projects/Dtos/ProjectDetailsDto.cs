@@ -273,9 +273,9 @@ public sealed record ProjectDetailsDto
             .Map(dest => dest.CanManageProject, src => isPpmAdministrator || (employeeId.HasValue &&
                 src.Roles.Any(r => r.EmployeeId == employeeId.Value &&
                     (r.Role == ProjectRole.Owner || r.Role == ProjectRole.Manager))))
-            .Map(dest => dest.PortfolioScoringModel, src => src.Portfolio!.ScoringModel == null
+            .Map(dest => dest.PortfolioScoringModel, src => src.Portfolio!.ScoringModelFamily == null
                 ? null
-                : NavigationDto.Create(src.Portfolio.ScoringModel.Id, src.Portfolio.ScoringModel.Key, src.Portfolio.ScoringModel.Name))
+                : NavigationDto.Create(src.Portfolio.ScoringModelFamily.Id, src.Portfolio.ScoringModelFamily.Key, src.Portfolio.ScoringModelFamily.Name))
             .Map(dest => dest.CurrentScore, src => src.CurrentScore == null ? null : new ScoreSummaryDto
             {
                 Value = src.CurrentScore.Value,

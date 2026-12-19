@@ -2468,8 +2468,9 @@ public sealed class IntakeRequestTests
         score.PrimaryValue.Should().Be(3m);
         score.Sequence.Should().Be(1);
         score.ScoringModelId.Should().Be(model.Id);
-        score.ScoringModelKey.Should().Be(model.Key);
-        score.ScoringModelName.Should().Be(model.Name);
+        score.ScoringModelKey.Should().Be(model.Family!.Key);
+        score.ScoringModelName.Should().Be(model.Family.Name);
+        score.ScoringModelVersion.Should().Be(1);
         score.ScoredById.Should().Be(scorer.EmployeeId!.Value);
         score.ScoredOn.Should().Be(now);
         score.Ratings.Select(r => (r.CriterionToken, r.RatingValue)).Should().Equal(("BV", 6m), ("JS", 4m));
@@ -2480,7 +2481,7 @@ public sealed class IntakeRequestTests
         sut.CurrentScore.ScoredOn.Should().Be(now);
         sut.CurrentScore.ScoredById.Should().Be(scorer.EmployeeId!.Value);
         sut.CurrentScore.ScoringModelId.Should().Be(model.Id);
-        sut.CurrentScore.ScoringModelName.Should().Be(model.Name);
+        sut.CurrentScore.ScoringModelName.Should().Be(model.Family.Name);
     }
 
     [Fact]
@@ -2500,7 +2501,8 @@ public sealed class IntakeRequestTests
         raised.Id.Should().Be(sut.Id);
         raised.Key.Should().Be(sut.Key);
         raised.ScoringModelId.Should().Be(model.Id);
-        raised.ScoringModelName.Should().Be(model.Name);
+        raised.ScoringModelName.Should().Be(model.Family!.Name);
+        raised.ScoringModelVersion.Should().Be(1);
         raised.PrimaryValue.Should().Be(3m);
         raised.Sequence.Should().Be(1);
         raised.ScoredById.Should().Be(scorer.EmployeeId!.Value);

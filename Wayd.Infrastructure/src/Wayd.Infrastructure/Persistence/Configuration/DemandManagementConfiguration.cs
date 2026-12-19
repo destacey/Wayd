@@ -56,10 +56,10 @@ public class IntakeDeskConfiguration : IEntityTypeConfiguration<IntakeDesk>
         builder.Property(d => d.OffersAllTagCategories).IsRequired();
         builder.Property(d => d.AllowsFreeTags).IsRequired();
 
-        builder.HasIndex(d => d.ScoringModelId);
-        builder.HasOne<ScoringModel>()
+        builder.HasIndex(d => d.ScoringModelFamilyId);
+        builder.HasOne<ScoringModelFamily>()
             .WithMany()
-            .HasForeignKey(d => d.ScoringModelId)
+            .HasForeignKey(d => d.ScoringModelFamilyId)
             .IsRequired(false)
             .OnDelete(DeleteBehavior.NoAction);
 
@@ -354,6 +354,7 @@ public class IntakeRequestScoreConfiguration : IEntityTypeConfiguration<IntakeRe
         builder.Property(s => s.ScoringModelId).IsRequired();
         builder.Property(s => s.ScoringModelKey).IsRequired();
         builder.Property(s => s.ScoringModelName).HasMaxLength(128).IsRequired();
+        builder.Property(s => s.ScoringModelVersion).IsRequired();
 
         builder.Property(s => s.PrimaryValue).HasColumnType("decimal(18,4)").IsRequired();
         builder.Property(s => s.ScoredOn).IsRequired();

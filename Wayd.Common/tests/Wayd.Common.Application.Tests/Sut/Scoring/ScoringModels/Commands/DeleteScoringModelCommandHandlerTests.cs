@@ -26,6 +26,7 @@ public class DeleteScoringModelCommandHandlerTests
     private ScoringModel SeedProposedModel()
     {
         var model = _faker.AsProposedWsjf();
+        _dbContext.ScoringModelFamilies.Add(model.Family!);
         _dbContext.ScoringModels.Add(model);
         return model;
     }
@@ -35,13 +36,14 @@ public class DeleteScoringModelCommandHandlerTests
     {
         // Arrange
         var model = SeedProposedModel();
-        var command = new DeleteScoringModelCommand(model.Id);
+        var command = new DeleteScoringModelCommand(model.FamilyId);
 
         // Act
         var result = await CreateHandler().Handle(command, TestContext.Current.CancellationToken);
 
         // Assert
         result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        (await _dbContext.ScoringModelFamilies.AnyAsync(TestContext.Current.CancellationToken)).Should().BeFalse();
         (await _dbContext.ScoringModels.AnyAsync(TestContext.Current.CancellationToken)).Should().BeFalse();
         _dbContext.SaveChangesCallCount.Should().Be(1);
     }
@@ -52,8 +54,9 @@ public class DeleteScoringModelCommandHandlerTests
         // Arrange — an active model cannot be deleted; the handler's CanBeDeleted guard should reject it
         // and leave the row in place.
         var model = _faker.AsActiveWsjf();
+        _dbContext.ScoringModelFamilies.Add(model.Family!);
         _dbContext.ScoringModels.Add(model);
-        var command = new DeleteScoringModelCommand(model.Id);
+        var command = new DeleteScoringModelCommand(model.FamilyId);
 
         // Act
         var result = await CreateHandler().Handle(command, TestContext.Current.CancellationToken);
@@ -61,6 +64,7 @@ public class DeleteScoringModelCommandHandlerTests
         // Assert
         result.IsFailure.Should().BeTrue();
         result.Error.Should().Contain("cannot be deleted");
+        (await _dbContext.ScoringModelFamilies.AnyAsync(TestContext.Current.CancellationToken)).Should().BeTrue();
         (await _dbContext.ScoringModels.AnyAsync(TestContext.Current.CancellationToken)).Should().BeTrue();
         _dbContext.SaveChangesCallCount.Should().Be(0);
     }

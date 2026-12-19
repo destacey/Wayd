@@ -143,7 +143,7 @@ const RecordProjectScoreForm = ({
     setIsPreviewing(true)
     try {
       const response = await evaluate({
-        scoringModelId: scoringModel.id,
+        versionId: scoringModel.versionId,
         criterionValues: sortedCriteria.map((c) => ({
           criterionId: c.id,
           value: ratings[c.id].value as number,
@@ -348,9 +348,7 @@ const RecordProjectScoreForm = ({
               </Space>
             ) : (
               !previewError && (
-                <Text type="secondary">
-                  Preview the outputs before saving.
-                </Text>
+                <Text type="secondary">Preview the outputs before saving.</Text>
               )
             )}
           </Flex>

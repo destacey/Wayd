@@ -56,12 +56,12 @@ public sealed class ScoreSummary
     public Employee? ScoredBy { get; private set; }
 
     /// <summary>
-    /// The ID of the scoring model that produced the most recent score, frozen at scoring time.
+    /// The ID of the scoring model version that produced the most recent score, frozen at scoring time.
     /// </summary>
     public Guid ScoringModelId { get; private init; }
 
     /// <summary>
-    /// The name of the scoring model that produced the most recent score, frozen at scoring time.
+    /// The name of the scoring model that produced the most recent score, from its family, frozen at scoring time.
     /// </summary>
     public string ScoringModelName { get; private init; } = default!;
 }

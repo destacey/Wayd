@@ -43,6 +43,7 @@ vi.mock(
 // Two numeric criteria, listed by order: Reach first, then Effort.
 const model = {
   id: 'model-1',
+  versionId: 'model-1-v1',
   key: 1,
   name: 'RICE',
   description: '',
@@ -123,7 +124,7 @@ describe('RecordProjectScoreForm', () => {
       // Assert
       expect(await screen.findByText(shown)).toBeInTheDocument()
       expect(mockEvaluate).toHaveBeenCalledWith({
-        scoringModelId: 'model-1',
+        versionId: 'model-1-v1',
         criterionValues: [
           { criterionId: 'c-reach', value: 5 },
           { criterionId: 'c-effort', value: 3 },

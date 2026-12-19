@@ -508,7 +508,7 @@ public sealed class DemandManagementPersistenceTests(SqlServerDbContextFixture f
             criteria: [("Business Value", "BV", null, null, "Impact")],
             outputs: [("Score", "Score", "BV", true)]);
         var model = family.Versions.Single();
-        model.Activate(EventActor.System, Now).IsSuccess.Should().BeTrue();
+        model.RequireFamily().ActivateVersion(model.Id, EventActor.System, Now).IsSuccess.Should().BeTrue();
         context.ScoringModelFamilies.Add(family);
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 

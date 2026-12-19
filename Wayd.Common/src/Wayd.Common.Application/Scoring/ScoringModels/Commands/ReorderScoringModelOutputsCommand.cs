@@ -50,7 +50,11 @@ public sealed class ReorderScoringModelOutputsCommandHandler(
             return Result.Failure(reorderResult.Error);
         }
 
-        await _waydDbContext.SaveChangesAsync(cancellationToken);
+        var saved = await ScoringModelSaves.Save(_waydDbContext, cancellationToken);
+        if (saved.IsFailure)
+        {
+            return saved;
+        }
 
         _logger.LogInformation("Outputs reordered on Scoring Model version {ScoringModelVersionId}.", request.ScoringModelId);
 

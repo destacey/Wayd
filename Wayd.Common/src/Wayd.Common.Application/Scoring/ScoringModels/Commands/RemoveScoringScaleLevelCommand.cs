@@ -53,7 +53,11 @@ public sealed class RemoveScoringScaleLevelCommandHandler(
             return Result.Failure(removeResult.Error);
         }
 
-        await _waydDbContext.SaveChangesAsync(cancellationToken);
+        var saved = await ScoringModelSaves.Save(_waydDbContext, cancellationToken);
+        if (saved.IsFailure)
+        {
+            return saved;
+        }
 
         _logger.LogInformation("Rating level {LevelId} removed from scale {ScaleId} on Scoring Model version {ScoringModelVersionId}.", request.LevelId, request.ScaleId, request.ScoringModelId);
 

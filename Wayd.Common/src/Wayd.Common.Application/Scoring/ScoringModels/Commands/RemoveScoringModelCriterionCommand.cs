@@ -48,7 +48,11 @@ public sealed class RemoveScoringModelCriterionCommandHandler(
             return Result.Failure(removeResult.Error);
         }
 
-        await _waydDbContext.SaveChangesAsync(cancellationToken);
+        var saved = await ScoringModelSaves.Save(_waydDbContext, cancellationToken);
+        if (saved.IsFailure)
+        {
+            return saved;
+        }
 
         _logger.LogInformation("Criterion {CriterionId} removed from Scoring Model version {ScoringModelVersionId}.", request.CriterionId, request.ScoringModelId);
 

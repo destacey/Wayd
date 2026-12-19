@@ -61,6 +61,13 @@ public sealed class ScoringModelFamily : BaseAuditableEntity, IHasIdAndKey
     public ScoringModelFamilyState State { get; private set; }
 
     /// <summary>
+    /// Advances with every change to the family, and with every change to which of its versions is current or
+    /// drafted. A save compares it, so two changes made from the same reading cannot both land: activating a version
+    /// while the family is archived, say, or two drafts created at once.
+    /// </summary>
+    public int Revision { get; private set; }
+
+    /// <summary>
     /// Every version of the model, the draft and superseded ones included. A family always has at least one.
     /// </summary>
     public IReadOnlyCollection<ScoringModel> Versions => _versions.AsReadOnly();
@@ -140,15 +147,20 @@ public sealed class ScoringModelFamily : BaseAuditableEntity, IHasIdAndKey
     }
 
     /// <summary>
-    /// Archives the family, preventing it from being assigned. Requires an activated version: a family that never
-    /// had one is deleted instead. Existing scores and assignments are not affected. Requires <see cref="Versions"/>
-    /// to be loaded.
+    /// Archives the family, preventing it from being assigned. Requires an activated version, since a family that
+    /// never had one is deleted instead, and no draft, which could never be activated afterwards. Existing scores and
+    /// assignments are not affected. Requires <see cref="Versions"/> to be loaded.
     /// </summary>
     public Result Archive(EventActor actor, Instant timestamp)
     {
         if (State != ScoringModelFamilyState.Active || CurrentVersion is null)
         {
             return Result.Failure("Only active scoring models can be archived.");
+        }
+
+        if (Draft is not null)
+        {
+            return Result.Failure("Delete the scoring model's draft version before archiving it.");
         }
 
         State = ScoringModelFamilyState.Archived;
@@ -182,6 +194,105 @@ public sealed class ScoringModelFamily : BaseAuditableEntity, IHasIdAndKey
         AddDomainEvent(new ScoringModelFamilyDeletedEvent(Id, Key, Name, actor, timestamp));
 
         return Result.Success();
+    }
+
+    /// <summary>
+    /// Creates the next version as a proposed draft, copied from the current version so it can be revised without
+    /// touching the scores taken with it. Refused on an archived family, before a version has been activated, and
+    /// while a draft exists. Requires <see cref="Versions"/> to be loaded, with the current version's scales, levels,
+    /// criteria and outputs.
+    /// </summary>
+    public Result<ScoringModel> CreateVersion(string? changeNote, EventActor actor, Instant timestamp)
+    {
+        if (State != ScoringModelFamilyState.Active)
+        {
+            return Result.Failure<ScoringModel>("Archived scoring models cannot have new versions.");
+        }
+
+        if (CurrentVersion is not { } current)
+        {
+            return Result.Failure<ScoringModel>("A scoring model needs an active version before a new one can be created; edit its draft instead.");
+        }
+
+        if (Draft is not null)
+        {
+            return Result.Failure<ScoringModel>("The scoring model already has a draft version.");
+        }
+
+        var version = ScoringModel.CreateNextVersion(this, current, _versions.Max(v => v.Version) + 1, changeNote, actor, timestamp);
+        _versions.Add(version);
+        Revision++;
+
+        return Result.Success(version);
+    }
+
+    /// <summary>
+    /// Activates the draft <paramref name="versionId"/>, making it the current version, and supersedes the version
+    /// it replaces in the same change, so the family never has two. Refused on an archived family. Requires
+    /// <see cref="Versions"/> to be loaded, with the draft's scales, levels, criteria and outputs.
+    /// </summary>
+    public Result ActivateVersion(Guid versionId, EventActor actor, Instant timestamp)
+    {
+        if (State != ScoringModelFamilyState.Active)
+        {
+            return Result.Failure("Archived scoring models cannot have a version activated.");
+        }
+
+        if (LoadedVersions().FirstOrDefault(v => v.Id == versionId) is not { } version)
+        {
+            return Result.Failure("The version does not belong to this scoring model.");
+        }
+
+        var previous = CurrentVersion;
+
+        var activated = version.Activate(actor, timestamp);
+        if (activated.IsFailure)
+        {
+            return activated;
+        }
+
+        if (previous is not null)
+        {
+            var superseded = previous.Supersede(version, actor, timestamp);
+            if (superseded.IsFailure)
+            {
+                return superseded;
+            }
+        }
+
+        Revision++;
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Raises the deletion of the draft <paramref name="versionId"/> and returns it for the caller to remove in the
+    /// same save. A family whose only version is its draft is deleted instead, since a family always has a version.
+    /// Requires <see cref="Versions"/> to be loaded.
+    /// </summary>
+    public Result<ScoringModel> DeleteVersion(Guid versionId, EventActor actor, Instant timestamp)
+    {
+        if (LoadedVersions().FirstOrDefault(v => v.Id == versionId) is not { } version)
+        {
+            return Result.Failure<ScoringModel>("The version does not belong to this scoring model.");
+        }
+
+        if (_versions.Count == 1)
+        {
+            return Result.Failure<ScoringModel>("This is the scoring model's only version; delete the scoring model instead.");
+        }
+
+        var deleted = version.Delete(actor, timestamp);
+        if (deleted.IsFailure)
+        {
+            return Result.Failure<ScoringModel>(deleted.Error);
+        }
+
+        _versions.Remove(version);
+        var (deletedId, deletedNumber) = (version.Id, version.Version);
+        AddKeyedDomainEvent(() => new ScoringModelVersionDeletedEvent(Id, Key, deletedId, deletedNumber, actor, timestamp));
+
+        return Result.Success(version);
     }
 
     /// <summary>
@@ -234,7 +345,8 @@ public sealed class ScoringModelFamily : BaseAuditableEntity, IHasIdAndKey
     }
 
     /// <summary>
-    /// Raises an event that carries <see cref="Key"/>, waiting for the first save to assign it.
+    /// Records a change: advances <see cref="Revision"/>, and raises an event that carries <see cref="Key"/>, waiting
+    /// for the first save to assign it.
     /// </summary>
     /// <remarks>
     /// The factory runs when the event is raised, so everything else it carries must be captured in locals by
@@ -242,6 +354,8 @@ public sealed class ScoringModelFamily : BaseAuditableEntity, IHasIdAndKey
     /// </remarks>
     private void AddKeyedDomainEvent(Func<DomainEvent> build)
     {
+        Revision++;
+
         if (Key == 0)
             AddPostPersistenceAction(() => AddDomainEvent(build()));
         else

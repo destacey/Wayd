@@ -17,7 +17,7 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218144049_Backfill-Scoring-Model-Family-Baseline-Activity";
+    public override string LastMigrationId => "20261219003416_Add-Scoring-Model-Revisions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1920,6 +1920,10 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
 
                 SqlServerPropertyBuilderExtensions.UseIdentityColumn(key);
 
+                b.Property<int>("Revision")
+                    .IsConcurrencyToken()
+                    .HasColumnType("int");
+
                 b.Property<string>("State")
                     .IsRequired()
                     .HasMaxLength(32)
@@ -2036,6 +2040,10 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(128)
                     .HasColumnType("nvarchar(128)");
+
+                b.Property<int>("Revision")
+                    .IsConcurrencyToken()
+                    .HasColumnType("int");
 
                 b.Property<string>("State")
                     .IsRequired()

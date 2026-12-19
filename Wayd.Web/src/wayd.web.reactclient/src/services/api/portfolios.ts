@@ -489,7 +489,7 @@ export const getPortfoliosGetRankingScoreboardUrl = (id: string,) => {
 }
 
 /**
- * A project's ratings and outputs are empty when it is unscored or its latest score came from a different or older model. Returns the score breakdown only — it does not include project names or rank positions, so pair it with Portfolios_GetPortfolioProjects and join on project ID.
+ * A project is left out when it is unscored or its latest score came from a different model. A score taken with an earlier version of the portfolio's model is included with `needsRescore` true and the `scoringModelVersion` it was taken with: it does not compare with scores from the current version until the project is scored again. Match ratings and outputs to the current definition by `criterionToken` and `token`, since an earlier version's criteria have their own ids. Returns the score breakdown only — it does not include project names or rank positions, so pair it with Portfolios_GetPortfolioProjects and join on project ID.
  * @summary Get the per-project score breakdown behind a portfolio's ranking board: the portfolio's current scoring model definition, plus each project's criterion ratings and output values.
  */
 export const portfoliosGetRankingScoreboard = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<PortfolioRankingScoreboardDto> => {

@@ -8,8 +8,8 @@ namespace Wayd.ProjectPortfolioManagement.Application.Portfolios.Ranking.Queries
 /// <summary>
 /// Loads the per-project score breakdown for a portfolio's ranking board: the portfolio's current
 /// scoring model definition (for column headers) and, per project, the criterion ratings and output
-/// values from its current score — only when that score was produced by the current model. Returns
-/// null when the portfolio does not exist.
+/// values from its current score — when that score was taken with the portfolio's model, flagged for a re-score
+/// when it was taken with an earlier version. Returns null when the portfolio does not exist.
 /// </summary>
 public sealed record GetPortfolioRankingScoreboardQuery(Guid PortfolioId)
     : IQuery<PortfolioRankingScoreboardDto?>;
@@ -59,15 +59,20 @@ public sealed class GetPortfolioRankingScoreboardQueryHandler(
         if (result.ScoringModel is null)
             return result;
 
-        // Only current scores produced by the model's current version: a project whose current score used another
-        // model or version is left out rather than shown with a stale score under mismatched headers.
+        // Current scores taken with any version of the portfolio's model; one from an earlier version is flagged
+        // rather than hidden. A score from another model shares nothing with these headers, so it is left out.
         var versionId = result.ScoringModel.VersionId;
+        var familyVersionIds = _ppmDbContext.ScoringModels
+            .Where(m => m.FamilyId == familyId)
+            .Select(m => m.Id);
         result.Projects = await _ppmDbContext.ProjectScores
             .AsSplitQuery()
-            .Where(s => currentScoreIds.Contains(s.Id) && s.ScoringModelId == versionId)
+            .Where(s => currentScoreIds.Contains(s.Id) && familyVersionIds.Contains(s.ScoringModelId))
             .Select(s => new ProjectRankingScoreDto
             {
                 ProjectId = s.ProjectId,
+                ScoringModelVersion = s.ScoringModelVersion,
+                NeedsRescore = s.ScoringModelId != versionId,
                 Ratings = s.Ratings
                     .OrderBy(r => r.Order)
                     .Select(r => new ProjectScoreRatingDto

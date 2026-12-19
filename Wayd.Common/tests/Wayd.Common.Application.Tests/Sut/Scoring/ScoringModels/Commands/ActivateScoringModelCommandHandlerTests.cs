@@ -3,7 +3,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using NodaTime;
 using NodaTime.Testing;
+using Microsoft.EntityFrameworkCore;
 using Wayd.Common.Application.Interfaces;
+using Wayd.Common.Application.Scoring.ScoringModels;
 using Wayd.Common.Application.Scoring.ScoringModels.Commands;
 using Wayd.Common.Application.Tests.Infrastructure;
 using Wayd.Common.Domain.Events;
@@ -53,7 +55,7 @@ public class ActivateScoringModelCommandHandlerTests
     {
         // Arrange
         var model = SeedProposedModel();
-        model.Activate(EventActor.System, _dateTimeProvider.Now).IsSuccess.Should().BeTrue();
+        model.RequireFamily().ActivateVersion(model.Id, EventActor.System, _dateTimeProvider.Now).IsSuccess.Should().BeTrue();
         var eventsBefore = model.DomainEvents.Count;
         var command = new ActivateScoringModelCommand(model.Id);
 
@@ -66,6 +68,41 @@ public class ActivateScoringModelCommandHandlerTests
         model.State.Should().Be(ScoringModelVersionState.Active);
         model.DomainEvents.Should().HaveCount(eventsBefore);
         _dbContext.SaveChangesCallCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Handle_SupersedesTheVersionTheDraftReplaces()
+    {
+        // Arrange
+        var current = _faker.AsActiveWsjf();
+        var family = current.RequireFamily();
+        var draft = family.CreateVersion("Revised", EventActor.System, _dateTimeProvider.Now).Value;
+        _dbContext.ScoringModelFamilies.Add(family);
+        _dbContext.ScoringModels.AddRange(current, draft);
+
+        // Act
+        var result = await CreateHandler().Handle(new ActivateScoringModelCommand(draft.Id), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        draft.State.Should().Be(ScoringModelVersionState.Active);
+        current.State.Should().Be(ScoringModelVersionState.Superseded);
+        _dbContext.SaveChangesCallCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Handle_AnswersConflict_WhenAnotherChangeWasSavedMeanwhile()
+    {
+        // Arrange
+        var model = SeedProposedModel();
+        _dbContext.FailNextSaveWith = new DbUpdateConcurrencyException("stale");
+
+        // Act
+        var result = await CreateHandler().Handle(new ActivateScoringModelCommand(model.Id), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        ScoringModelSaves.IsConflict(result.Error).Should().BeTrue();
     }
 
     [Fact]

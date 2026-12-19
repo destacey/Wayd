@@ -4,6 +4,8 @@ Every change here requires delivery leadership: an Owner or Manager of the proje
 
 A **scoring model** is assigned to a portfolio, and every project in that portfolio is scored against its criteria. A **score** is a frozen snapshot of the criterion ratings and computed outputs at scoring time. Re-scoring adds a new entry to the project's history, so an old score reflects the model as it was then, not as it is now.
 
+A model is revised in **versions**. Its current version is the one new scores are taken with, and each score records the `scoringModelVersion` it used. When an administrator activates a new version in Wayd's settings, the old one is superseded: scores taken with it stay, but no longer compare with scores from the new version until the project is scored again.
+
 ## Reading scores
 
 All four take **UUIDs only**, not project or portfolio keys.
@@ -14,6 +16,8 @@ All four take **UUIDs only**, not project or portfolio keys.
 | A project's scoring history (headline values only)             | `Projects_GetScores`              |
 | One score in full, every criterion rating and output           | `Projects_GetScore`               |
 | Score breakdown across a portfolio's ranking board             | `Portfolios_GetRankingScoreboard` |
+
+A model's versions, newest first, are on `ScoringModels_GetScoringModelVersions` (it takes the model's UUID or key). To show what an earlier score was scored on, read that version's criteria and formulas with `ScoringModels_GetScoringModelVersion` and its version UUID.
 
 For the headline number alone, read `currentScore` on `Projects_GetProject` or `Projects_GetProjects` instead of calling a scoring tool.
 
@@ -42,6 +46,7 @@ Each call adds a score to the history and makes it the current one; earlier scor
 ## Traps
 
 - **A null `scoringModel` from `Projects_GetScoringContext` means the portfolio has no model assigned**, so the project cannot be scored at all.
-- **A project missing from the scoreboard is not "scored zero".** It is either unscored or was last scored under a different or older model than the portfolio's current one; the scoreboard lists only projects whose current score uses the current model.
+- **A project missing from the scoreboard is not "scored zero".** It is either unscored or was last scored under a different model than the portfolio's current one.
+- **`needsRescore: true` on the scoreboard means the score came from an earlier version of the portfolio's model.** Never rank it against current-version scores or present it as current; tell the user it needs a re-score. Its `scoringModelVersion` says which version. Match its ratings and outputs to the model's columns by token (`criterionToken`, `token`), not criterion id: each version's criteria have their own ids.
 - **The scoreboard has no names or positions** — only project ids. Join it against `Portfolios_GetPortfolioProjects` to label rows.
 - **Never show `rank` to a user.** On project DTOs it is an opaque fractional sort key. The 1-based display position is `position`, populated only when results are scoped to a single portfolio.

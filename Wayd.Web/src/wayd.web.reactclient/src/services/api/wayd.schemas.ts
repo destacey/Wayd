@@ -14021,27 +14021,34 @@ export interface ProjectScoreOutputDto {
 }
 
 /**
- * A single project's current-model score breakdown for the ranking board.
+ * A single project's score breakdown for the ranking board, from its current score.
  */
 export interface ProjectRankingScoreDto {
   /** The id of the project this breakdown belongs to. */
   projectId: string;
-  /** Criterion ratings from the current-model score; empty when there is no matching score. */
+  /** The version of the portfolio's scoring model the score was taken with. */
+  scoringModelVersion: number;
+  /**
+     * Whether the score was taken with an earlier version of the portfolio's scoring model, so it does not compare
+     * with scores from the current version until the project is scored again.
+     */
+  needsRescore: boolean;
+  /** Criterion ratings from the score, in the order of the version it was taken with. */
   ratings: ProjectScoreRatingDto[];
-  /** Output values from the current-model score; empty when there is no matching score. */
+  /** Output values from the score, in the order of the version it was taken with. */
   outputs: ProjectScoreOutputDto[];
 }
 
 /**
  * Score breakdown for a portfolio's ranking board: the portfolio's current scoring model definition
- * plus, per project, the criterion ratings and output values from that project's current score — but
- * only when the current score was produced by the portfolio's current model. Projects scored under a
- * different or older model, or not yet scored, are left out.
+ * plus, per project, the criterion ratings and output values from that project's current score — when that
+ * score was taken with the portfolio's model, on its current version or an earlier one. A score from an earlier
+ * version is flagged as needing a re-score. Projects scored with a different model, or not yet scored, are left out.
  */
 export interface PortfolioRankingScoreboardDto {
   /** The portfolio's current scoring model definition, or null if no model is assigned. */
   scoringModel?: ScoringModelDetailsDto | null;
-  /** Per-project score breakdown for the current model; projects with no current-model score are omitted. */
+  /** Per-project score breakdown for the portfolio's model; projects with no score from it are omitted. */
   projects: ProjectRankingScoreDto[];
 }
 
@@ -16980,6 +16987,45 @@ export const ScoringModelState = {
   Active: 'Active',
   Archived: 'Archived',
 } as const;
+
+/**
+ * One version of a scoring model in its list of versions: its number, state and change note, with counts of its
+ * parts in place of the parts themselves.
+ */
+export interface ScoringModelVersionListDto {
+  /** The version's id, which the version endpoints take. */
+  id: string;
+  /** The version's number within the model, from 1. */
+  version: number;
+  /**
+     * The version's lifecycle state: 1 Proposed, a draft; 2 Active, the model's current version, which new scores are
+     * taken with; 3 Superseded, replaced by a later version and kept so older scores show what they were scored on.
+     */
+  state: SimpleNavigationDto;
+  /**
+     * What the version changes, as its author described it; null when none was given.
+     * @nullable
+     */
+  changeNote?: string | null;
+  /** How many criteria the version has. */
+  criterionCount: number;
+  /** How many rating scales the version has. */
+  scaleCount: number;
+  /** How many outputs the version has. */
+  outputCount: number;
+}
+
+/**
+ * What a scoring model version changes: given when it is created, and editable while it is a draft.
+ */
+export interface ScoringModelVersionRequest {
+  /**
+     * What the version changes, such as "Added Strategic Fit"; omit or leave empty for none.
+     * @maxLength 256
+     * @nullable
+     */
+  changeNote?: string | null;
+}
 
 /**
  * Adds a rating level to a scale of a proposed scoring model, or replaces an existing level's label and value.
@@ -22496,7 +22542,7 @@ export interface UpdateSchedulingSettingsRequest {
 }
 
 /**
- * Replaces a proposed scoring model's name and description; active and archived models cannot be changed.
+ * Replaces a scoring model's name and description; an archived model's cannot be changed.
  */
 export interface UpdateScoringModelRequest {
   /**

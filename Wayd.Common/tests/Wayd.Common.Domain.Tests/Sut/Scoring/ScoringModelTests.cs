@@ -105,7 +105,7 @@ public class ScoringModelTests
     {
         var model = CreateWsjfModel();
 
-        var result = model.Activate(EventActor.System, At);
+        var result = model.RequireFamily().ActivateVersion(model.Id, EventActor.System, At);
 
         result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
         model.State.Should().Be(ScoringModelVersionState.Active);
@@ -117,7 +117,7 @@ public class ScoringModelTests
         // Weighted model: no scales, criteria use free numeric entry.
         var model = _faker.AsProposedWith([], WeightedCriteria, WeightedOutputs);
 
-        var result = model.Activate(EventActor.System, At);
+        var result = model.RequireFamily().ActivateVersion(model.Id, EventActor.System, At);
 
         result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
     }
@@ -130,7 +130,7 @@ public class ScoringModelTests
             [("A", "A", null, "Skimpy"), ("B", "B", null, "Skimpy")],
             [("Out", "Out", "A + B", true)]);
 
-        var result = model.Activate(EventActor.System, At);
+        var result = model.RequireFamily().ActivateVersion(model.Id, EventActor.System, At);
 
         result.IsFailure.Should().BeTrue();
         result.Error.Should().Contain("at least two rating levels");
@@ -141,7 +141,7 @@ public class ScoringModelTests
     {
         var model = _faker.AsProposedWith(DefaultScales, WsjfCriteria, []);
 
-        var result = model.Activate(EventActor.System, At);
+        var result = model.RequireFamily().ActivateVersion(model.Id, EventActor.System, At);
 
         result.IsFailure.Should().BeTrue();
         result.Error.Should().Contain("at least one output");
@@ -152,7 +152,7 @@ public class ScoringModelTests
     {
         var model = _faker.AsProposedWith(DefaultScales, [], []);
 
-        var result = model.Activate(EventActor.System, At);
+        var result = model.RequireFamily().ActivateVersion(model.Id, EventActor.System, At);
 
         result.IsFailure.Should().BeTrue();
         result.Error.Should().Contain("at least one criterion");
@@ -166,7 +166,7 @@ public class ScoringModelTests
             [("Only", "X", null, "Impact")],
             [("Out", "Y", "X", true)]);
 
-        var result = model.Activate(EventActor.System, At);
+        var result = model.RequireFamily().ActivateVersion(model.Id, EventActor.System, At);
 
         result.IsSuccess.Should().BeTrue();
         model.State.Should().Be(ScoringModelVersionState.Active);
@@ -245,11 +245,118 @@ public class ScoringModelTests
         var model = CreateWsjfModel();
         model.CanBeDeleted().Should().BeTrue();
 
-        model.Activate(EventActor.System, At);
+        model.RequireFamily().ActivateVersion(model.Id, EventActor.System, At);
         model.CanBeDeleted().Should().BeFalse();
     }
 
     #endregion Editing gated by state
+
+    #region Change note
+
+    [Fact]
+    public void UpdateChangeNote_ChangesADraftsNote_AndRaisesBothEnds()
+    {
+        // Arrange
+        var model = CreateWsjfModel();
+        model.UpdateChangeNote("First", EventActor.System, At);
+        model.ClearDomainEvents();
+
+        // Act
+        var result = model.UpdateChangeNote(" Added Strategic Fit ", EventActor.System, At);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        model.ChangeNote.Should().Be("Added Strategic Fit");
+        var updated = model.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<ScoringModelChangeNoteUpdatedEvent>().Subject;
+        updated.Id.Should().Be(model.Id);
+        updated.ChangeNote.Should().Be("Added Strategic Fit");
+        updated.PreviousChangeNote.Should().Be("First");
+    }
+
+    [Fact]
+    public void UpdateChangeNote_RaisesNothing_WhenTheNoteIsUnchanged()
+    {
+        // Arrange
+        var model = CreateWsjfModel();
+        model.UpdateChangeNote("Note", EventActor.System, At);
+        model.ClearDomainEvents();
+        var revision = model.Revision;
+
+        // Act
+        var result = model.UpdateChangeNote(" Note ", EventActor.System, At);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        model.DomainEvents.Should().BeEmpty();
+        model.Revision.Should().Be(revision);
+    }
+
+    [Fact]
+    public void UpdateChangeNote_ClearsTheNote_WhenGivenBlank()
+    {
+        // Arrange
+        var model = CreateWsjfModel();
+        model.UpdateChangeNote("Note", EventActor.System, At);
+        model.ClearDomainEvents();
+
+        // Act
+        model.UpdateChangeNote("  ", EventActor.System, At);
+
+        // Assert
+        model.ChangeNote.Should().BeNull();
+        model.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<ScoringModelChangeNoteUpdatedEvent>()
+            .Which.ChangeNote.Should().BeNull();
+    }
+
+    [Fact]
+    public void UpdateChangeNote_IsRefused_WhenNotProposed()
+    {
+        // Arrange
+        var model = _faker.AsActiveWith(DefaultScales, WsjfCriteria, WsjfOutputs);
+
+        // Act
+        var result = model.UpdateChangeNote("Late", EventActor.System, At);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be("The change note can only be changed on a proposed version.");
+        model.ChangeNote.Should().BeNull();
+        model.DomainEvents.Should().BeEmpty();
+    }
+
+    #endregion Change note
+
+    #region Revision
+
+    [Fact]
+    public void ChangingTheContents_AdvancesTheRevision()
+    {
+        // Arrange
+        var model = CreateWsjfModel();
+        var revision = model.Revision;
+
+        // Act
+        model.AddCriterion("Strategic Fit", "SF", null, null, null, EventActor.System, At);
+
+        // Assert
+        model.Revision.Should().BeGreaterThan(revision);
+    }
+
+    [Fact]
+    public void ARefusedChange_LeavesTheRevision()
+    {
+        // Arrange
+        var model = _faker.AsActiveWith(DefaultScales, WsjfCriteria, WsjfOutputs);
+        var revision = model.Revision;
+
+        // Act
+        model.AddCriterion("Strategic Fit", "SF", null, null, null, EventActor.System, At);
+
+        // Assert
+        model.Revision.Should().Be(revision);
+    }
+
+    #endregion Revision
 
     #region Outputs
 
@@ -384,7 +491,7 @@ public class ScoringModelTests
         var model = SavedWsjfModel();
 
         // Act
-        model.Activate(EventActor.System, At);
+        model.RequireFamily().ActivateVersion(model.Id, EventActor.System, At);
 
         // Assert
         var activated = model.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<ScoringModelActivatedEvent>().Subject;
@@ -399,7 +506,7 @@ public class ScoringModelTests
         var model = Saved(_faker.AsProposedWith(DefaultScales, WsjfCriteria, []));
 
         // Act
-        var result = model.Activate(EventActor.System, At);
+        var result = model.RequireFamily().ActivateVersion(model.Id, EventActor.System, At);
 
         // Assert
         result.IsFailure.Should().BeTrue();

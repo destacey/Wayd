@@ -21,6 +21,7 @@ public class ScoringModelFamilyConfiguration : IEntityTypeConfiguration<ScoringM
         builder.Property(f => f.Key).ValueGeneratedOnAdd();
         builder.Property(f => f.Name).HasMaxLength(128).IsRequired();
         builder.Property(f => f.Description).HasMaxLength(1024).IsRequired();
+        builder.Property(f => f.Revision).IsConcurrencyToken();
 
         builder.Property(f => f.State).IsRequired()
             .HasConversion<EnumConverter<ScoringModelFamilyState>>()
@@ -61,6 +62,7 @@ public class ScoringModelConfiguration : IEntityTypeConfiguration<ScoringModel>
         builder.Property(m => m.FamilyId).IsRequired();
         builder.Property(m => m.Version).IsRequired();
         builder.Property(m => m.ChangeNote).HasMaxLength(256);
+        builder.Property(m => m.Revision).IsConcurrencyToken();
 
         builder.Property(m => m.State).IsRequired()
             .HasConversion<EnumConverter<ScoringModelVersionState>>()

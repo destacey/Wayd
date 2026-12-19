@@ -1,30 +1,32 @@
 import {
-  scoringModelsActivate,
-  scoringModelsAddCriterion,
-  scoringModelsAddOutput,
-  scoringModelsAddScale,
-  scoringModelsAddScaleLevel,
   scoringModelsArchive,
   scoringModelsCreate,
   scoringModelsDelete,
-  scoringModelsEvaluate,
   scoringModelsGetActivities,
   scoringModelsGetScoringModel,
   scoringModelsGetScoringModels,
-  scoringModelsRemoveCriterion,
-  scoringModelsRemoveOutput,
-  scoringModelsRemoveScale,
-  scoringModelsRemoveScaleLevel,
-  scoringModelsReorderCriteria,
-  scoringModelsReorderOutputs,
-  scoringModelsReorderScaleLevels,
-  scoringModelsReorderScales,
   scoringModelsUpdate,
-  scoringModelsUpdateCriterion,
-  scoringModelsUpdateOutput,
-  scoringModelsUpdateScale,
-  scoringModelsUpdateScaleLevel,
 } from '@/src/services/api/scoring-models'
+import {
+  scoringModelVersionsActivate,
+  scoringModelVersionsAddCriterion,
+  scoringModelVersionsAddOutput,
+  scoringModelVersionsAddScale,
+  scoringModelVersionsAddScaleLevel,
+  scoringModelVersionsEvaluate,
+  scoringModelVersionsRemoveCriterion,
+  scoringModelVersionsRemoveOutput,
+  scoringModelVersionsRemoveScale,
+  scoringModelVersionsRemoveScaleLevel,
+  scoringModelVersionsReorderCriteria,
+  scoringModelVersionsReorderOutputs,
+  scoringModelVersionsReorderScaleLevels,
+  scoringModelVersionsReorderScales,
+  scoringModelVersionsUpdateCriterion,
+  scoringModelVersionsUpdateOutput,
+  scoringModelVersionsUpdateScale,
+  scoringModelVersionsUpdateScaleLevel,
+} from '@/src/services/api/scoring-model-versions'
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
 import { fromApi, unlessRefused } from '../from-api'
@@ -98,7 +100,7 @@ export const scoringModelsApi = apiSlice.injectEndpoints({
       { id: string; versionId: string }
     >({
       queryFn: ({ versionId }) =>
-        fromApi(() => scoringModelsActivate(versionId)),
+        fromApi(() => scoringModelVersionsActivate(versionId)),
       invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.ScoringModel, id: 'LIST' },
         { type: QueryTags.ScoringModel, id: arg.id },
@@ -118,7 +120,7 @@ export const scoringModelsApi = apiSlice.injectEndpoints({
       { versionId: string } & ScoringModelCriterionRequest
     >({
       queryFn: ({ versionId, ...request }) =>
-        fromApi(() => scoringModelsAddCriterion(versionId, request)),
+        fromApi(() => scoringModelVersionsAddCriterion(versionId, request)),
       invalidatesTags: unlessRefused([{ type: QueryTags.ScoringModel }]),
     }),
     updateScoringModelCriterion: builder.mutation<
@@ -130,7 +132,7 @@ export const scoringModelsApi = apiSlice.injectEndpoints({
     >({
       queryFn: ({ versionId, criterionId, ...request }) =>
         fromApi(() =>
-          scoringModelsUpdateCriterion(versionId, criterionId, request),
+          scoringModelVersionsUpdateCriterion(versionId, criterionId, request),
         ),
       invalidatesTags: unlessRefused([{ type: QueryTags.ScoringModel }]),
     }),
@@ -139,7 +141,9 @@ export const scoringModelsApi = apiSlice.injectEndpoints({
       { versionId: string; criterionId: string }
     >({
       queryFn: ({ versionId, criterionId }) =>
-        fromApi(() => scoringModelsRemoveCriterion(versionId, criterionId)),
+        fromApi(() =>
+          scoringModelVersionsRemoveCriterion(versionId, criterionId),
+        ),
       invalidatesTags: unlessRefused([{ type: QueryTags.ScoringModel }]),
     }),
     reorderScoringModelCriteria: builder.mutation<
@@ -148,7 +152,7 @@ export const scoringModelsApi = apiSlice.injectEndpoints({
     >({
       queryFn: ({ versionId, orderedCriterionIds }) =>
         fromApi(() =>
-          scoringModelsReorderCriteria(versionId, {
+          scoringModelVersionsReorderCriteria(versionId, {
             orderedCriterionIds,
           }),
         ),
@@ -159,7 +163,7 @@ export const scoringModelsApi = apiSlice.injectEndpoints({
       { versionId: string } & ScoringScaleRequest
     >({
       queryFn: ({ versionId, ...request }) =>
-        fromApi(() => scoringModelsAddScale(versionId, request)),
+        fromApi(() => scoringModelVersionsAddScale(versionId, request)),
       invalidatesTags: unlessRefused([{ type: QueryTags.ScoringModel }]),
     }),
     updateScoringScale: builder.mutation<
@@ -167,7 +171,9 @@ export const scoringModelsApi = apiSlice.injectEndpoints({
       { versionId: string; scaleId: string } & ScoringScaleRequest
     >({
       queryFn: ({ versionId, scaleId, ...request }) =>
-        fromApi(() => scoringModelsUpdateScale(versionId, scaleId, request)),
+        fromApi(() =>
+          scoringModelVersionsUpdateScale(versionId, scaleId, request),
+        ),
       invalidatesTags: unlessRefused([{ type: QueryTags.ScoringModel }]),
     }),
     removeScoringScale: builder.mutation<
@@ -175,7 +181,7 @@ export const scoringModelsApi = apiSlice.injectEndpoints({
       { versionId: string; scaleId: string }
     >({
       queryFn: ({ versionId, scaleId }) =>
-        fromApi(() => scoringModelsRemoveScale(versionId, scaleId)),
+        fromApi(() => scoringModelVersionsRemoveScale(versionId, scaleId)),
       invalidatesTags: unlessRefused([{ type: QueryTags.ScoringModel }]),
     }),
     reorderScoringScales: builder.mutation<
@@ -184,7 +190,7 @@ export const scoringModelsApi = apiSlice.injectEndpoints({
     >({
       queryFn: ({ versionId, orderedScaleIds }) =>
         fromApi(() =>
-          scoringModelsReorderScales(versionId, {
+          scoringModelVersionsReorderScales(versionId, {
             orderedScaleIds,
           }),
         ),
@@ -195,7 +201,9 @@ export const scoringModelsApi = apiSlice.injectEndpoints({
       { versionId: string; scaleId: string } & ScoringScaleLevelRequest
     >({
       queryFn: ({ versionId, scaleId, ...request }) =>
-        fromApi(() => scoringModelsAddScaleLevel(versionId, scaleId, request)),
+        fromApi(() =>
+          scoringModelVersionsAddScaleLevel(versionId, scaleId, request),
+        ),
       invalidatesTags: unlessRefused([{ type: QueryTags.ScoringModel }]),
     }),
     updateScoringScaleLevel: builder.mutation<
@@ -208,7 +216,12 @@ export const scoringModelsApi = apiSlice.injectEndpoints({
     >({
       queryFn: ({ versionId, scaleId, levelId, ...request }) =>
         fromApi(() =>
-          scoringModelsUpdateScaleLevel(versionId, scaleId, levelId, request),
+          scoringModelVersionsUpdateScaleLevel(
+            versionId,
+            scaleId,
+            levelId,
+            request,
+          ),
         ),
       invalidatesTags: unlessRefused([{ type: QueryTags.ScoringModel }]),
     }),
@@ -218,7 +231,7 @@ export const scoringModelsApi = apiSlice.injectEndpoints({
     >({
       queryFn: ({ versionId, scaleId, levelId }) =>
         fromApi(() =>
-          scoringModelsRemoveScaleLevel(versionId, scaleId, levelId),
+          scoringModelVersionsRemoveScaleLevel(versionId, scaleId, levelId),
         ),
       invalidatesTags: unlessRefused([{ type: QueryTags.ScoringModel }]),
     }),
@@ -228,7 +241,7 @@ export const scoringModelsApi = apiSlice.injectEndpoints({
     >({
       queryFn: ({ versionId, scaleId, orderedLevelIds }) =>
         fromApi(() =>
-          scoringModelsReorderScaleLevels(versionId, scaleId, {
+          scoringModelVersionsReorderScaleLevels(versionId, scaleId, {
             orderedLevelIds,
           }),
         ),
@@ -239,7 +252,7 @@ export const scoringModelsApi = apiSlice.injectEndpoints({
       { versionId: string } & ScoringModelOutputRequest
     >({
       queryFn: ({ versionId, ...request }) =>
-        fromApi(() => scoringModelsAddOutput(versionId, request)),
+        fromApi(() => scoringModelVersionsAddOutput(versionId, request)),
       invalidatesTags: unlessRefused([{ type: QueryTags.ScoringModel }]),
     }),
     updateScoringModelOutput: builder.mutation<
@@ -247,7 +260,9 @@ export const scoringModelsApi = apiSlice.injectEndpoints({
       { versionId: string; outputId: string } & ScoringModelOutputRequest
     >({
       queryFn: ({ versionId, outputId, ...request }) =>
-        fromApi(() => scoringModelsUpdateOutput(versionId, outputId, request)),
+        fromApi(() =>
+          scoringModelVersionsUpdateOutput(versionId, outputId, request),
+        ),
       invalidatesTags: unlessRefused([{ type: QueryTags.ScoringModel }]),
     }),
     removeScoringModelOutput: builder.mutation<
@@ -255,7 +270,7 @@ export const scoringModelsApi = apiSlice.injectEndpoints({
       { versionId: string; outputId: string }
     >({
       queryFn: ({ versionId, outputId }) =>
-        fromApi(() => scoringModelsRemoveOutput(versionId, outputId)),
+        fromApi(() => scoringModelVersionsRemoveOutput(versionId, outputId)),
       invalidatesTags: unlessRefused([{ type: QueryTags.ScoringModel }]),
     }),
     reorderScoringModelOutputs: builder.mutation<
@@ -264,7 +279,7 @@ export const scoringModelsApi = apiSlice.injectEndpoints({
     >({
       queryFn: ({ versionId, orderedOutputIds }) =>
         fromApi(() =>
-          scoringModelsReorderOutputs(versionId, {
+          scoringModelVersionsReorderOutputs(versionId, {
             orderedOutputIds,
           }),
         ),
@@ -293,7 +308,7 @@ export const scoringModelsApi = apiSlice.injectEndpoints({
       { versionId: string } & EvaluateScoringModelRequest
     >({
       queryFn: ({ versionId, ...request }) =>
-        fromApi(() => scoringModelsEvaluate(versionId, request)),
+        fromApi(() => scoringModelVersionsEvaluate(versionId, request)),
     }),
   }),
 })

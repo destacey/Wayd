@@ -59,7 +59,11 @@ public sealed class UpdateScoringScaleLevelCommandHandler(
             return Result.Failure(updateResult.Error);
         }
 
-        await _waydDbContext.SaveChangesAsync(cancellationToken);
+        var saved = await ScoringModelSaves.Save(_waydDbContext, cancellationToken);
+        if (saved.IsFailure)
+        {
+            return saved;
+        }
 
         _logger.LogInformation("Rating level {LevelId} updated on scale {ScaleId} on Scoring Model version {ScoringModelVersionId}.", request.LevelId, request.ScaleId, request.ScoringModelId);
 

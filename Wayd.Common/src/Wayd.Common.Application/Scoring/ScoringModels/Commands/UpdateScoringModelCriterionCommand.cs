@@ -70,7 +70,11 @@ public sealed class UpdateScoringModelCriterionCommandHandler(
             return Result.Failure(updateResult.Error);
         }
 
-        await _waydDbContext.SaveChangesAsync(cancellationToken);
+        var saved = await ScoringModelSaves.Save(_waydDbContext, cancellationToken);
+        if (saved.IsFailure)
+        {
+            return saved;
+        }
 
         _logger.LogInformation("Criterion {CriterionId} updated on Scoring Model version {ScoringModelVersionId}.", request.CriterionId, request.ScoringModelId);
 

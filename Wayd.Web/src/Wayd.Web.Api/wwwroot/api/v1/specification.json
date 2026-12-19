@@ -22632,7 +22632,7 @@
           "Portfolios"
         ],
         "summary": "Get the per-project score breakdown behind a portfolio's ranking board: the portfolio's current scoring model definition, plus each project's criterion ratings and output values.",
-        "description": "A project's ratings and outputs are empty when it is unscored or its latest score came from a different or older model. Returns the score breakdown only — it does not include project names or rank positions, so pair it with Portfolios_GetPortfolioProjects and join on project ID.",
+        "description": "A project is left out when it is unscored or its latest score came from a different model. A score taken with an earlier version of the portfolio's model is included with `needsRescore` true and the `scoringModelVersion` it was taken with: it does not compare with scores from the current version until the project is scored again. Match ratings and outputs to the current definition by `criterionToken` and `token`, since an earlier version's criteria have their own ids. Returns the score breakdown only — it does not include project names or rank positions, so pair it with Portfolios_GetPortfolioProjects and join on project ID.",
         "operationId": "Portfolios_GetRankingScoreboard",
         "parameters": [
           {
@@ -54743,7 +54743,7 @@
           "ScoringModels"
         ],
         "summary": "Get a scoring model with its criteria, rating scales and output formulas.",
-        "description": "Criteria are what a project is rated on: one with a `scaleId` is rated by choosing a level of that scale, any other takes a number. Outputs are named formulas over the criteria's `token`s, and the one with `isPrimary` is the headline score; the formulas alone decide the score, so a criterion's `weight` is informational only. The criteria, scales and outputs are those of the model's current version, or of its draft until one is activated; `versionId` identifies that version and `version` numbers it. Accepts the model's UUID or numeric key.",
+        "description": "Criteria are what a project is rated on: one with a `scaleId` is rated by choosing a level of that scale, any other takes a number. Outputs are named formulas over the criteria's `token`s, and the one with `isPrimary` is the headline score; the formulas alone decide the score, so a criterion's `weight` is informational only. The criteria, scales and outputs are those of the model's current version, or of its draft until one is activated; `versionId` identifies that version and `version` numbers it; ScoringModels_GetScoringModelVersions lists the model's other versions. Accepts the model's UUID or numeric key.",
         "operationId": "ScoringModels_GetScoringModel",
         "parameters": [
           {
@@ -54900,6 +54900,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -54947,54 +54957,13 @@
                 }
               }
             }
-          }
-        },
-        "security": [
-          {
-            "ApiKey": [ ]
-          }
-        ]
-      }
-    },
-    "/api/scoring-models/{id}/activate": {
-      "post": {
-        "tags": [
-          "ScoringModels"
-        ],
-        "summary": "Activate a scoring model version, making it the model's current version.",
-        "description": "Takes the `versionId` of a proposed version, not the model's `id`.",
-        "operationId": "ScoringModels_Activate",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
           },
-          "400": {
-            "description": "Bad Request",
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Unprocessable Entity",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -55013,6 +54982,7 @@
           "ScoringModels"
         ],
         "summary": "Archive a scoring model.",
+        "description": "Stops it being assigned; portfolios and desks already using it keep scoring with its current version. Refused while it has a draft version, which could never be activated afterwards.",
         "operationId": "ScoringModels_Archive",
         "parameters": [
           {
@@ -55039,6 +55009,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -55057,14 +55037,368 @@
         ]
       }
     },
-    "/api/scoring-models/{id}/evaluate": {
+    "/api/scoring-models/{idOrKey}/versions": {
+      "get": {
+        "tags": [
+          "ScoringModels"
+        ],
+        "summary": "Get a scoring model's versions, newest first.",
+        "description": "Each version is a full definition of the model. One is Active, the current version new scores are taken with; at most one is Proposed, a draft being revised; the rest are Superseded, kept so the scores taken with them show what they were scored on. A score records the version it was taken with (`scoringModelVersion` on a project or intake request score). Read a version's criteria and outputs with ScoringModels_GetScoringModelVersion. Accepts the model's UUID or numeric key.",
+        "operationId": "ScoringModels_GetVersions",
+        "parameters": [
+          {
+            "name": "idOrKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ScoringModelVersionListDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/scoring-models/{id}/versions": {
       "post": {
         "tags": [
           "ScoringModels"
         ],
+        "summary": "Create the next version of a scoring model as a draft copied from its current version.",
+        "description": "Returns the new version's id, which the version endpoints take. Refused on an archived model, on one with no active version yet, and while it already has a draft. Another change to the model saved meanwhile answers 409.",
+        "operationId": "ScoringModels_CreateVersion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScoringModelVersionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/scoring-model-versions/{id}": {
+      "get": {
+        "tags": [
+          "ScoringModelVersions"
+        ],
+        "summary": "Get one version of a scoring model with its criteria, rating scales and output formulas.",
+        "description": "Any version: the draft, the current one, or a superseded one, which is what a score taken before the model's current version was scored on. Takes the version's UUID, from ScoringModels_GetScoringModelVersions; the model's identity, name and state come with it. Criteria and outputs read as on ScoringModels_GetScoringModel.",
+        "operationId": "ScoringModelVersions_GetVersion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScoringModelDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "ScoringModelVersions"
+        ],
+        "summary": "Change a draft scoring model version's change note.",
+        "operationId": "ScoringModelVersions_UpdateVersion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScoringModelVersionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "ScoringModelVersions"
+        ],
+        "summary": "Delete a draft scoring model version.",
+        "description": "A model whose only version is its draft is deleted as a whole instead.",
+        "operationId": "ScoringModelVersions_DeleteVersion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/scoring-model-versions/{id}/activate": {
+      "post": {
+        "tags": [
+          "ScoringModelVersions"
+        ],
+        "summary": "Activate a draft scoring model version, making it the model's current version.",
+        "description": "The version it replaces is superseded in the same change: scores taken with that version keep it, and no longer rank with scores taken with this one until they are scored again. Refused on an archived model. Another change to the model saved meanwhile answers 409.",
+        "operationId": "ScoringModelVersions_Activate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/scoring-model-versions/{id}/evaluate": {
+      "post": {
+        "tags": [
+          "ScoringModelVersions"
+        ],
         "summary": "Evaluate (test) a scoring model version against supplied criterion values.",
-        "description": "Takes the version's `versionId`, not the model's `id`.",
-        "operationId": "ScoringModels_Evaluate",
+        "operationId": "ScoringModelVersions_Evaluate",
         "parameters": [
           {
             "name": "id",
@@ -55125,13 +55459,13 @@
         ]
       }
     },
-    "/api/scoring-models/{id}/criteria": {
+    "/api/scoring-model-versions/{id}/criteria": {
       "post": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
         "summary": "Add a criterion to a proposed scoring model version.",
-        "operationId": "ScoringModels_AddCriterion",
+        "operationId": "ScoringModelVersions_AddCriterion",
         "parameters": [
           {
             "name": "id",
@@ -55165,6 +55499,26 @@
               }
             }
           },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -55183,13 +55537,13 @@
         ]
       }
     },
-    "/api/scoring-models/{id}/criteria/{criterionId}": {
+    "/api/scoring-model-versions/{id}/criteria/{criterionId}": {
       "put": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
         "summary": "Update a criterion in a proposed scoring model version.",
-        "operationId": "ScoringModels_UpdateCriterion",
+        "operationId": "ScoringModelVersions_UpdateCriterion",
         "parameters": [
           {
             "name": "id",
@@ -55234,6 +55588,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -55253,10 +55617,10 @@
       },
       "delete": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
         "summary": "Remove a criterion from a proposed scoring model version.",
-        "operationId": "ScoringModels_RemoveCriterion",
+        "operationId": "ScoringModelVersions_RemoveCriterion",
         "parameters": [
           {
             "name": "id",
@@ -55290,6 +55654,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -55299,13 +55673,13 @@
         ]
       }
     },
-    "/api/scoring-models/{id}/criteria/reorder": {
+    "/api/scoring-model-versions/{id}/criteria/reorder": {
       "post": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
         "summary": "Reorder criteria in a proposed scoring model version.",
-        "operationId": "ScoringModels_ReorderCriteria",
+        "operationId": "ScoringModelVersions_ReorderCriteria",
         "parameters": [
           {
             "name": "id",
@@ -55341,6 +55715,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -55359,13 +55743,13 @@
         ]
       }
     },
-    "/api/scoring-models/{id}/scales": {
+    "/api/scoring-model-versions/{id}/scales": {
       "post": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
         "summary": "Add a rating scale to a proposed scoring model version.",
-        "operationId": "ScoringModels_AddScale",
+        "operationId": "ScoringModelVersions_AddScale",
         "parameters": [
           {
             "name": "id",
@@ -55399,6 +55783,26 @@
               }
             }
           },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -55417,13 +55821,13 @@
         ]
       }
     },
-    "/api/scoring-models/{id}/scales/{scaleId}": {
+    "/api/scoring-model-versions/{id}/scales/{scaleId}": {
       "put": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
         "summary": "Rename a rating scale in a proposed scoring model version.",
-        "operationId": "ScoringModels_UpdateScale",
+        "operationId": "ScoringModelVersions_UpdateScale",
         "parameters": [
           {
             "name": "id",
@@ -55468,6 +55872,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -55487,10 +55901,10 @@
       },
       "delete": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
         "summary": "Remove a rating scale from a proposed scoring model version.",
-        "operationId": "ScoringModels_RemoveScale",
+        "operationId": "ScoringModelVersions_RemoveScale",
         "parameters": [
           {
             "name": "id",
@@ -55524,6 +55938,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -55533,13 +55957,13 @@
         ]
       }
     },
-    "/api/scoring-models/{id}/scales/reorder": {
+    "/api/scoring-model-versions/{id}/scales/reorder": {
       "post": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
         "summary": "Reorder rating scales in a proposed scoring model version.",
-        "operationId": "ScoringModels_ReorderScales",
+        "operationId": "ScoringModelVersions_ReorderScales",
         "parameters": [
           {
             "name": "id",
@@ -55575,6 +55999,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -55593,13 +56027,13 @@
         ]
       }
     },
-    "/api/scoring-models/{id}/scales/{scaleId}/levels": {
+    "/api/scoring-model-versions/{id}/scales/{scaleId}/levels": {
       "post": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
         "summary": "Add a rating level to a scale.",
-        "operationId": "ScoringModels_AddScaleLevel",
+        "operationId": "ScoringModelVersions_AddScaleLevel",
         "parameters": [
           {
             "name": "id",
@@ -55642,6 +56076,26 @@
               }
             }
           },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -55660,13 +56114,13 @@
         ]
       }
     },
-    "/api/scoring-models/{id}/scales/{scaleId}/levels/{levelId}": {
+    "/api/scoring-model-versions/{id}/scales/{scaleId}/levels/{levelId}": {
       "put": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
         "summary": "Update a rating level on a scale.",
-        "operationId": "ScoringModels_UpdateScaleLevel",
+        "operationId": "ScoringModelVersions_UpdateScaleLevel",
         "parameters": [
           {
             "name": "id",
@@ -55720,6 +56174,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -55739,10 +56203,10 @@
       },
       "delete": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
         "summary": "Remove a rating level from a scale.",
-        "operationId": "ScoringModels_RemoveScaleLevel",
+        "operationId": "ScoringModelVersions_RemoveScaleLevel",
         "parameters": [
           {
             "name": "id",
@@ -55785,6 +56249,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -55794,13 +56268,13 @@
         ]
       }
     },
-    "/api/scoring-models/{id}/scales/{scaleId}/levels/reorder": {
+    "/api/scoring-model-versions/{id}/scales/{scaleId}/levels/reorder": {
       "post": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
         "summary": "Reorder rating levels on a scale.",
-        "operationId": "ScoringModels_ReorderScaleLevels",
+        "operationId": "ScoringModelVersions_ReorderScaleLevels",
         "parameters": [
           {
             "name": "id",
@@ -55845,6 +56319,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -55863,13 +56347,13 @@
         ]
       }
     },
-    "/api/scoring-models/{id}/outputs": {
+    "/api/scoring-model-versions/{id}/outputs": {
       "post": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
         "summary": "Add an output formula to a proposed scoring model version.",
-        "operationId": "ScoringModels_AddOutput",
+        "operationId": "ScoringModelVersions_AddOutput",
         "parameters": [
           {
             "name": "id",
@@ -55903,6 +56387,26 @@
               }
             }
           },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -55921,13 +56425,13 @@
         ]
       }
     },
-    "/api/scoring-models/{id}/outputs/{outputId}": {
+    "/api/scoring-model-versions/{id}/outputs/{outputId}": {
       "put": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
         "summary": "Update an output formula in a proposed scoring model version.",
-        "operationId": "ScoringModels_UpdateOutput",
+        "operationId": "ScoringModelVersions_UpdateOutput",
         "parameters": [
           {
             "name": "id",
@@ -55972,6 +56476,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -55991,10 +56505,10 @@
       },
       "delete": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
         "summary": "Remove an output formula from a proposed scoring model version.",
-        "operationId": "ScoringModels_RemoveOutput",
+        "operationId": "ScoringModelVersions_RemoveOutput",
         "parameters": [
           {
             "name": "id",
@@ -56028,6 +56542,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -56037,13 +56561,13 @@
         ]
       }
     },
-    "/api/scoring-models/{id}/outputs/reorder": {
+    "/api/scoring-model-versions/{id}/outputs/reorder": {
       "post": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
         "summary": "Reorder output formulas in a proposed scoring model version.",
-        "operationId": "ScoringModels_ReorderOutputs",
+        "operationId": "ScoringModelVersions_ReorderOutputs",
         "parameters": [
           {
             "name": "id",
@@ -56071,6 +56595,16 @@
           },
           "400": {
             "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -82522,11 +83056,11 @@
             "items": {
               "$ref": "#/components/schemas/ProjectRankingScoreDto"
             },
-            "description": "Per-project score breakdown for the current model; projects with no current-model score are omitted."
+            "description": "Per-project score breakdown for the portfolio's model; projects with no score from it are omitted."
           }
         },
         "additionalProperties": false,
-        "description": "Score breakdown for a portfolio's ranking board: the portfolio's current scoring model definition\nplus, per project, the criterion ratings and output values from that project's current score — but\nonly when the current score was produced by the portfolio's current model. Projects scored under a\ndifferent or older model, or not yet scored, are left out."
+        "description": "Score breakdown for a portfolio's ranking board: the portfolio's current scoring model definition\nplus, per project, the criterion ratings and output values from that project's current score — when that\nscore was taken with the portfolio's model, on its current version or an earlier one. A score from an earlier\nversion is flagged as needing a re-score. Projects scored with a different model, or not yet scored, are left out."
       },
       "PostDiscussionMessageRequest": {
         "required": [
@@ -84970,6 +85504,8 @@
       "ProjectRankingScoreDto": {
         "required": [
           "projectId",
+          "scoringModelVersion",
+          "needsRescore",
           "ratings",
           "outputs"
         ],
@@ -84980,23 +85516,32 @@
             "description": "The id of the project this breakdown belongs to.",
             "format": "uuid"
           },
+          "scoringModelVersion": {
+            "type": "integer",
+            "description": "The version of the portfolio's scoring model the score was taken with.",
+            "format": "int32"
+          },
+          "needsRescore": {
+            "type": "boolean",
+            "description": "Whether the score was taken with an earlier version of the portfolio's scoring model, so it does not compare\nwith scores from the current version until the project is scored again."
+          },
           "ratings": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ProjectScoreRatingDto"
             },
-            "description": "Criterion ratings from the current-model score; empty when there is no matching score."
+            "description": "Criterion ratings from the score, in the order of the version it was taken with."
           },
           "outputs": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ProjectScoreOutputDto"
             },
-            "description": "Output values from the current-model score; empty when there is no matching score."
+            "description": "Output values from the score, in the order of the version it was taken with."
           }
         },
         "additionalProperties": false,
-        "description": "A single project's current-model score breakdown for the ranking board."
+        "description": "A single project's score breakdown for the ranking board, from its current score."
       },
       "ProjectScoreDetailsDto": {
         "required": [
@@ -89124,6 +89669,76 @@
           "Archived"
         ],
         "type": "string"
+      },
+      "ScoringModelVersionListDto": {
+        "required": [
+          "state",
+          "id",
+          "version",
+          "criterionCount",
+          "scaleCount",
+          "outputCount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The version's id, which the version endpoints take.",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "description": "The version's number within the model, from 1.",
+            "format": "int32"
+          },
+          "state": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SimpleNavigationDto"
+              }
+            ],
+            "description": "The version's lifecycle state: 1 Proposed, a draft; 2 Active, the model's current version, which new scores are\ntaken with; 3 Superseded, replaced by a later version and kept so older scores show what they were scored on."
+          },
+          "changeNote": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the version changes, as its author described it; null when none was given."
+          },
+          "criterionCount": {
+            "type": "integer",
+            "description": "How many criteria the version has.",
+            "format": "int32"
+          },
+          "scaleCount": {
+            "type": "integer",
+            "description": "How many rating scales the version has.",
+            "format": "int32"
+          },
+          "outputCount": {
+            "type": "integer",
+            "description": "How many outputs the version has.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "One version of a scoring model in its list of versions: its number, state and change note, with counts of its\nparts in place of the parts themselves."
+      },
+      "ScoringModelVersionRequest": {
+        "type": "object",
+        "properties": {
+          "changeNote": {
+            "maxLength": 256,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the version changes, such as \"Added Strategic Fit\"; omit or leave empty for none."
+          }
+        },
+        "additionalProperties": false,
+        "description": "What a scoring model version changes: given when it is created, and editable while it is a draft."
       },
       "ScoringRatingLevelDto": {
         "required": [
@@ -99636,7 +100251,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "Replaces a proposed scoring model's name and description; active and archived models cannot be changed."
+        "description": "Replaces a scoring model's name and description; an archived model's cannot be changed."
       },
       "UpdateSprintMetricsSettingsRequest": {
         "required": [
@@ -104375,6 +104990,9 @@
     },
     {
       "name": "Roles"
+    },
+    {
+      "name": "ScoringModelVersions"
     },
     {
       "name": "ScoringModels"

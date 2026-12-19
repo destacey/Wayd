@@ -4,10 +4,11 @@ using NodaTime;
 namespace Wayd.Common.Domain.Events.Scoring;
 
 /// <summary>
-/// A proposed scoring model was activated, locking its shape and making it assignable.
+/// A proposed scoring model version was activated, locking its shape and making it its model's current version.
 /// </summary>
 /// <remarks>
-/// Only a proposed model can be activated, so the type records both ends of the transition.
+/// Only a proposed version can be activated, so the type records both ends of the transition. The version it
+/// replaces, if any, raises <see cref="ScoringModelSupersededEvent"/> in the same change.
 /// </remarks>
 public sealed record ScoringModelActivatedEvent : DomainEvent<ScoringModelActivatedEvent>, IDomainEventDescriptor, IAggregateEvent
 {

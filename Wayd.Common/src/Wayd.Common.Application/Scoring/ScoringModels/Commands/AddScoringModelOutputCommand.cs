@@ -67,7 +67,11 @@ public sealed class AddScoringModelOutputCommandHandler(
             return Result.Failure<Guid>(addResult.Error);
         }
 
-        await _waydDbContext.SaveChangesAsync(cancellationToken);
+        var saved = await ScoringModelSaves.Save(_waydDbContext, cancellationToken);
+        if (saved.IsFailure)
+        {
+            return Result.Failure<Guid>(saved.Error);
+        }
 
         _logger.LogInformation("Output {OutputId} added to Scoring Model version {ScoringModelVersionId}.", addResult.Value.Id, request.ScoringModelId);
 

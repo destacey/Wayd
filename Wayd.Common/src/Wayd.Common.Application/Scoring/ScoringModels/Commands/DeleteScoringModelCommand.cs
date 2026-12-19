@@ -45,7 +45,11 @@ public sealed class DeleteScoringModelCommandHandler(
 
         _waydDbContext.ScoringModels.RemoveRange(model.Versions);
         _waydDbContext.ScoringModelFamilies.Remove(model);
-        await _waydDbContext.SaveChangesAsync(cancellationToken);
+        var saved = await ScoringModelSaves.Save(_waydDbContext, cancellationToken);
+        if (saved.IsFailure)
+        {
+            return saved;
+        }
 
         _logger.LogInformation("Scoring Model {ScoringModelId} deleted.", request.Id);
 

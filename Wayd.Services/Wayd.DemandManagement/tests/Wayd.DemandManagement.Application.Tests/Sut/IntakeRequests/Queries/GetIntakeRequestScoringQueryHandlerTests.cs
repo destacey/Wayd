@@ -187,4 +187,29 @@ public sealed class GetIntakeRequestScoringQueryHandlerTests
         result.ScoredWithDeskModel.Should().BeFalse();
         result.DeskRank.Should().BeNull();
     }
+
+    [Fact]
+    public async Task Handle_WhenTheCurrentScoreCameFromAnEarlierVersionOfTheDesksModel_DoesNotRank()
+    {
+        // Arrange — a revision of the desk's model leaves the scores taken before it behind
+        var agent = _scenario.Employee();
+        var model = _scenario.ScoringModel();
+        var desk = _scenario.ScoresWith(_scenario.Desk(agentIds: [agent.Id]), model);
+        var request = _scenario.Request(desk, _scenario.Employee());
+        _scenario.Scored(request, agent, 6m, 3m);
+        var next = _scenario.NextVersion(model);
+        _scenario.SignedInAs(agent);
+
+        // Act
+        var result = await CreateHandler().Handle(new GetIntakeRequestScoringQuery(request.Id), TestContext.Current.CancellationToken);
+
+        // Assert
+        result!.ScoringModel!.VersionId.Should().Be(next.Id);
+        result.ScoringModel.Version.Should().Be(2);
+        var score = result.Scores.Should().ContainSingle().Subject;
+        score.ScoringModel.Id.Should().Be(model.FamilyId, "the score is from the desk's model, only an earlier version of it");
+        score.ScoringModelVersion.Should().Be(1);
+        result.ScoredWithDeskModel.Should().BeFalse();
+        result.DeskRank.Should().BeNull();
+    }
 }

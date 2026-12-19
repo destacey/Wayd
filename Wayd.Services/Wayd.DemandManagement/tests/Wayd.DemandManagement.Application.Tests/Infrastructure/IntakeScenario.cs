@@ -151,6 +151,22 @@ public sealed class IntakeScenario
         return model;
     }
 
+    /// <summary>
+    /// Revises the model: its next version, copied from <paramref name="current"/> and activated over it, as already
+    /// saved. Scores taken with <paramref name="current"/> no longer rank with the next one's.
+    /// </summary>
+    public ScoringModel NextVersion(ScoringModel current)
+    {
+        var family = current.RequireFamily();
+        var next = family.CreateVersion(null, EventActor.System, Instant.MinValue).Value;
+        family.ActivateVersion(next.Id, EventActor.System, Instant.MinValue);
+        next.ClearPostPersistenceActions();
+        next.ClearDomainEvents();
+        current.ClearDomainEvents();
+        DbContext.AddScoringModels(next);
+        return next;
+    }
+
     /// <summary>Has the desk score its requests with the model the version belongs to, as already saved, raising nothing.</summary>
     public IntakeDesk ScoresWith(IntakeDesk desk, ScoringModel? model)
     {

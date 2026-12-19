@@ -72,6 +72,12 @@ public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
     public ScoringModelVersionState State { get; private set; }
 
     /// <summary>
+    /// Advances with every change to the version or its contents. A save compares it, so two changes made from the
+    /// same reading cannot both land: an edit to a draft racing its activation would otherwise change a locked version.
+    /// </summary>
+    public int Revision { get; private set; }
+
+    /// <summary>
     /// The rated criteria (inputs) that make up this scoring model.
     /// </summary>
     public IReadOnlyCollection<ScoringModelCriterion> Criteria => _criteria.AsReadOnly();
@@ -119,7 +125,7 @@ public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
     {
         if (!CanBeDeleted())
         {
-            return Result.Failure("Only proposed scoring models can be deleted.");
+            return Result.Failure("Only a draft version can be deleted.");
         }
 
         AddDomainEvent(new ScoringModelDeletedEventV2(Id, Key, FamilyId, Version, actor, timestamp));
@@ -130,11 +136,12 @@ public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
     #region State Transitions
 
     /// <summary>
-    /// Activates the version, making it the family's current version. Requires at least one criterion, every
-    /// scale-referencing criterion to point at a scale with at least two levels, and a valid set of
-    /// outputs with exactly one primary, where each output formula references only tokens defined before it.
+    /// Activates the version. Requires at least one criterion, every scale-referencing criterion to point at a scale
+    /// with at least two levels, and a valid set of outputs with exactly one primary, where each output formula
+    /// references only tokens defined before it. Called only by <see cref="ScoringModelFamily.ActivateVersion"/>,
+    /// which supersedes the version this one replaces.
     /// </summary>
-    public Result Activate(EventActor actor, Instant timestamp)
+    internal Result Activate(EventActor actor, Instant timestamp)
     {
         if (State != ScoringModelVersionState.Proposed)
         {
@@ -161,6 +168,48 @@ public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
         State = ScoringModelVersionState.Active;
 
         AddKeyedDomainEvent(() => new ScoringModelActivatedEvent(Id, Key, actor, timestamp));
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Supersedes the active version with <paramref name="replacement"/>, leaving it read-only so the scores taken
+    /// with it still show what they were scored on. Called only by <see cref="ScoringModelFamily.ActivateVersion"/>.
+    /// </summary>
+    internal Result Supersede(ScoringModel replacement, EventActor actor, Instant timestamp)
+    {
+        if (State != ScoringModelVersionState.Active)
+        {
+            return Result.Failure("Only the active version of a scoring model can be superseded.");
+        }
+
+        State = ScoringModelVersionState.Superseded;
+
+        var replacementId = replacement.Id;
+        AddKeyedDomainEvent(() => new ScoringModelSupersededEvent(Id, Key, replacementId, actor, timestamp));
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Changes the version's change note. Only a proposed version's: once active it describes a definition that no
+    /// longer changes.
+    /// </summary>
+    public Result UpdateChangeNote(string? changeNote, EventActor actor, Instant timestamp)
+    {
+        if (State != ScoringModelVersionState.Proposed)
+        {
+            return Result.Failure("The change note can only be changed on a proposed version.");
+        }
+
+        var previous = ChangeNote;
+        ChangeNote = changeNote;
+
+        var current = ChangeNote;
+        if (previous != current)
+        {
+            AddKeyedDomainEvent(() => new ScoringModelChangeNoteUpdatedEvent(Id, Key, current, previous, actor, timestamp));
+        }
 
         return Result.Success();
     }
@@ -1152,6 +1201,49 @@ public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
     }
 
     /// <summary>
+    /// Creates the next version of a family as a proposed draft copied from <paramref name="source"/>: its scales,
+    /// levels, criteria and outputs, each with a new id, and each criterion pointing at the copy of its scale.
+    /// Called only by <see cref="ScoringModelFamily.CreateVersion"/>.
+    /// </summary>
+    internal static ScoringModel CreateNextVersion(
+        ScoringModelFamily family,
+        ScoringModel source,
+        int version,
+        string? changeNote,
+        EventActor actor,
+        Instant timestamp)
+    {
+        var model = new ScoringModel(family, version, changeNote);
+
+        var scaleIds = new Dictionary<Guid, Guid>();
+        foreach (var sourceScale in source._scales.OrderBy(s => s.Order))
+        {
+            var scale = new ScoringScale(model.Id, sourceScale.Name, sourceScale.Order);
+            foreach (var level in sourceScale.Levels.OrderBy(l => l.Order))
+            {
+                scale.SeedLevel(level.Label, level.Value, level.Order);
+            }
+            model._scales.Add(scale);
+            scaleIds[sourceScale.Id] = scale.Id;
+        }
+
+        foreach (var c in source._criteria.OrderBy(c => c.Order))
+        {
+            Guid? scaleId = c.ScaleId is { } sourceScaleId ? scaleIds[sourceScaleId] : null;
+            model._criteria.Add(new ScoringModelCriterion(model.Id, c.Name, c.Token, c.Description, c.Weight, scaleId, c.Order));
+        }
+
+        foreach (var o in source._outputs.OrderBy(o => o.Order))
+        {
+            model._outputs.Add(new ScoringModelOutput(model.Id, o.Name, o.Token, o.Formula, o.IsPrimary, o.Order));
+        }
+
+        model.RaiseCreated(copiedFromId: source.Id, actor, timestamp);
+
+        return model;
+    }
+
+    /// <summary>
     /// Raises the creation event once the first save has assigned <see cref="Key"/>. Everything else is
     /// captured now, so a caller that edits the model before that save does not rewrite its creation.
     /// </summary>
@@ -1175,7 +1267,8 @@ public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
         new(c.Id, c.Name, c.Token, c.Description, c.Weight, c.ScaleId, c.Order);
 
     /// <summary>
-    /// Raises an event that carries <see cref="Key"/>, waiting for the first save to assign it.
+    /// Records a change: advances <see cref="Revision"/>, and raises an event that carries <see cref="Key"/>, waiting
+    /// for the first save to assign it.
     /// </summary>
     /// <remarks>
     /// The factory runs when the event is raised, so everything else it carries must be captured in locals by
@@ -1183,6 +1276,8 @@ public sealed class ScoringModel : BaseAuditableEntity, IHasIdAndKey
     /// </remarks>
     private void AddKeyedDomainEvent(Func<DomainEvent> build)
     {
+        Revision++;
+
         if (Key == 0)
             AddPostPersistenceAction(() => AddDomainEvent(build()));
         else

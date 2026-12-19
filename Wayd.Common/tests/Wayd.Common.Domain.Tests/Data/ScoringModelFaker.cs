@@ -105,7 +105,7 @@ public static class ScoringModelFakerExtensions
         (string Name, string Token, string Formula, bool IsPrimary)[] outputs)
     {
         var model = faker.AsProposedWith(scales, criteria, outputs);
-        model.Activate(EventActor.System, Timestamp);
+        model.RequireFamily().ActivateVersion(model.Id, EventActor.System, Timestamp);
         model.ClearDomainEvents();
         return model;
     }

@@ -704,7 +704,7 @@ public sealed class DemandManagementReadTests(SqlServerDbContextFixture fixture)
             var replacement = ScoringModelFamily.Create(UniqueName("Model"), "Replaces the first.", EventActor.System, Now,
                 criteria: [("Business Value", "BV", null, null, null)],
                 outputs: [("Score", "Score", "BV", true)]);
-            replacement.Versions.Single().Activate(EventActor.System, Now).IsSuccess.Should().BeTrue();
+            replacement.ActivateVersion(replacement.Versions.Single().Id, EventActor.System, Now).IsSuccess.Should().BeTrue();
             arrange.ScoringModelFamilies.Add(replacement);
             var current = await arrange.ScoringModelFamilies.AsNoTracking().SingleAsync(f => f.Id == modelId, ct);
             var desk = await arrange.IntakeDesks.SingleAsync(d => d.Id == scenario.Private.Id, ct);
@@ -744,7 +744,7 @@ public sealed class DemandManagementReadTests(SqlServerDbContextFixture fixture)
             criteria: [("Business Value", "BV", null, null, "Impact")],
             outputs: [("Score", "Score", "BV", true)]);
         var model = family.Versions.Single();
-        model.Activate(EventActor.System, Now).IsSuccess.Should().BeTrue();
+        model.RequireFamily().ActivateVersion(model.Id, EventActor.System, Now).IsSuccess.Should().BeTrue();
         context.ScoringModelFamilies.Add(family);
         var desk = await context.IntakeDesks.SingleAsync(d => d.Id == scenario.Private.Id, ct);
         desk.ChangeScoringModel(family, null, EventActor.System, Now).IsSuccess.Should().BeTrue();

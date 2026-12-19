@@ -96,7 +96,7 @@ public sealed class ScoringModelFamilyBaselineBackfillTests(SqlServerDbContextFi
 
         if (archived)
         {
-            family.Versions.Single().Activate(EventActor.System, Now).IsSuccess.Should().BeTrue();
+            family.ActivateVersion(family.Versions.Single().Id, EventActor.System, Now).IsSuccess.Should().BeTrue();
             family.Archive(EventActor.System, Now).IsSuccess.Should().BeTrue();
             await context.SaveChangesAsync(ct);
         }

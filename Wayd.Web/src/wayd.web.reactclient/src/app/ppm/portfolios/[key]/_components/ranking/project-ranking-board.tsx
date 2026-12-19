@@ -39,7 +39,7 @@ export interface ProjectRankingBoardProps {
   portfolioId: string
   portfolioKey: number
   projects: ProjectListDto[]
-  /** Current-model score breakdown per project + the model definition for criterion/output columns. */
+  /** Score breakdown per project from the portfolio's model + its current definition for criterion/output columns. */
   scoreboard?: PortfolioRankingScoreboardDto
   /** Whether the current user may rank: the portfolio Update permission and delivery leadership on it. */
   canManage: boolean
@@ -81,28 +81,47 @@ const DragHandleCell: FC<{ isDragEnabled: boolean }> = ({ isDragEnabled }) => {
   )
 }
 
-// Renders the primary output value (already gated to the current-model score via the column's
-// accessor) as a score action when the user may manage the project.
+// Renders the primary output value (already gated to a score from the portfolio's model via the column's
+// accessor) as a score action when the user may manage the project. A score from an earlier version of the
+// model is marked for a re-score: it does not compare with scores from the current version.
 const ScoreCell: FC<{
   project: ProjectListDto
   value: number | null | undefined
+  /**
+   * The version an earlier-version score was taken with; undefined when the score is current or there is none.
+   * Set even when `value` is null: that version may have had no output under the current primary's token.
+   */
+  rescoreVersion?: number
   isOpening: boolean
   onOpenScoreForm: (projectId: string) => void
-}> = ({ project, value, isOpening, onOpenScoreForm }) => {
+}> = ({ project, value, rescoreVersion, isOpening, onOpenScoreForm }) => {
   const hasScore = value != null
-  const label = hasScore ? value.toFixed(2) : 'Unscored'
+  const needsRescore = rescoreVersion !== undefined
+  const label = hasScore
+    ? value.toFixed(2)
+    : needsRescore
+      ? 'Needs re-score'
+      : 'Unscored'
+  const color = needsRescore ? 'warning' : hasScore ? 'blue' : 'default'
+  const staleNote = needsRescore
+    ? `Scored with version ${rescoreVersion} of the scoring model; re-score it to compare with the current version.`
+    : undefined
 
   if (!project.canManageProject) {
     return (
-      <Tag color={hasScore ? 'blue' : 'default'} style={{ marginInlineEnd: 0 }}>
-        {label}
-      </Tag>
+      <WaydTooltip title={staleNote}>
+        <Tag color={color} style={{ marginInlineEnd: 0 }}>
+          {label}
+        </Tag>
+      </WaydTooltip>
     )
   }
 
-  const actionTitle = hasScore
-    ? 'Click to re-score project'
-    : 'Click to score project'
+  const actionTitle = needsRescore
+    ? `${staleNote} Click to re-score project`
+    : hasScore
+      ? 'Click to re-score project'
+      : 'Click to score project'
   const openScore = () => onOpenScoreForm(project.id)
   const onScoreKeyDown = (event: KeyboardEvent<HTMLSpanElement>) => {
     if (event.key !== 'Enter' && event.key !== ' ') return
@@ -113,7 +132,7 @@ const ScoreCell: FC<{
   return (
     <WaydTooltip title={actionTitle}>
       <Tag
-        color={hasScore ? 'blue' : 'default'}
+        color={color}
         className={styles.scoreTagAction}
         role="button"
         tabIndex={0}
@@ -155,15 +174,16 @@ const ProjectRankingBoard = ({
       { skip: !scoreProjectId },
     )
 
-  // Per-project breakdown lookups keyed by project id: criterion values by criterionId, output values
-  // by token. Only projects whose current score matches the portfolio's current model are present, so
-  // a missing entry (different/older model, or unscored) yields blank breakdown cells.
+  // Per-project breakdown lookups keyed by project id, criterion and output values by token: a score from
+  // an earlier version of the model has its own criterion ids, but shares the tokens of whatever it has in
+  // common with the current version. Only projects scored with the portfolio's model are present, so a
+  // missing entry (another model, or unscored) yields blank breakdown cells.
   const criterionValuesByProject = useMemo(() => {
     const map = new Map<string, Map<string, number>>()
     for (const p of scoreboard?.projects ?? []) {
       map.set(
         p.projectId,
-        new Map(p.ratings.map((r) => [r.criterionId, r.ratingValue])),
+        new Map(p.ratings.map((r) => [r.criterionToken, r.ratingValue])),
       )
     }
     return map
@@ -237,176 +257,181 @@ const ProjectRankingBoard = ({
     }
   }
 
-  const columns = useMemo(
-    () =>
-      (context: GridColumnContext): ColumnDef<ProjectListDto, any>[] => [
-        {
-          id: 'actions',
-          header: '',
-          size: canManage ? 60 : 40,
-          enableSorting: false,
-          enableColumnFilter: false,
-          enableResizing: false,
-          enableGlobalFilter: false,
-          cell: ({ row }) => {
-            const menuItems: ItemType[] = [
-              {
-                key: 'view-details',
-                label: 'View Details',
-                onClick: () => openProjectDrawer(row.original.key),
-              },
-              {
-                key: 'open-project',
-                label: (
-                  <Link href={`/ppm/projects/${row.original.key}`}>
-                    Open Project
-                  </Link>
-                ),
-              },
-            ]
+  const columns = useMemo(() => {
+    const rescoreVersionByProject = new Map(
+      (scoreboard?.projects ?? [])
+        .filter((p) => p.needsRescore)
+        .map((p) => [p.projectId, p.scoringModelVersion]),
+    )
+    return (context: GridColumnContext): ColumnDef<ProjectListDto, any>[] => [
+      {
+        id: 'actions',
+        header: '',
+        size: canManage ? 60 : 40,
+        enableSorting: false,
+        enableColumnFilter: false,
+        enableResizing: false,
+        enableGlobalFilter: false,
+        cell: ({ row }) => {
+          const menuItems: ItemType[] = [
+            {
+              key: 'view-details',
+              label: 'View Details',
+              onClick: () => openProjectDrawer(row.original.key),
+            },
+            {
+              key: 'open-project',
+              label: (
+                <Link href={`/ppm/projects/${row.original.key}`}>
+                  Open Project
+                </Link>
+              ),
+            },
+          ]
 
-            return (
-              <Flex align="center" gap={2}>
-                {canManage && (
-                  <DragHandleCell isDragEnabled={context.isDragEnabled} />
-                )}
-                <Dropdown menu={{ items: menuItems }} trigger={['click']}>
-                  <Button type="text" size="small" icon={<MoreOutlined />} />
-                </Dropdown>
-              </Flex>
-            )
-          },
+          return (
+            <Flex align="center" gap={2}>
+              {canManage && (
+                <DragHandleCell isDragEnabled={context.isDragEnabled} />
+              )}
+              <Dropdown menu={{ items: menuItems }} trigger={['click']}>
+                <Button type="text" size="small" icon={<MoreOutlined />} />
+              </Dropdown>
+            </Flex>
+          )
         },
-        {
-          id: 'position',
-          accessorKey: 'position',
-          header: 'Rank',
-          size: 90,
+      },
+      {
+        id: 'position',
+        accessorKey: 'position',
+        header: 'Rank',
+        size: 90,
+        cell: ({ getValue }) => {
+          const value = getValue<number | null>()
+          return value == null ? '—' : String(value)
+        },
+      },
+      {
+        id: 'name',
+        accessorKey: 'name',
+        header: 'Project',
+        minSize: 240,
+        size: 240,
+        cell: ({ row }) => renderProjectLink(row.original),
+      },
+      {
+        id: 'program',
+        accessorKey: 'program.name',
+        header: 'Program',
+        size: 200,
+        meta: { filterEnableSet: true },
+        cell: ({ row }) => renderProgramLink(row.original.program),
+      },
+      {
+        id: 'status',
+        accessorKey: 'status.name',
+        header: 'Status',
+        size: 140,
+        meta: { filterType: 'set' },
+        cell: ({ row }) =>
+          row.original.status ? (
+            <LifecycleStatusTag status={row.original.status} />
+          ) : null,
+      },
+      // Model-derived columns: criteria (in model order), then outputs (in model order). Headers use
+      // the token, and values are placed by it. Values come from the project's current score when it was
+      // taken with the portfolio's model; blank when there's none, or its version lacks the token. The
+      // primary output renders as a badge to set it apart from the plain criterion/output value cells.
+      ...(scoreboard?.scoringModel?.criteria ?? []).map(
+        (criterion): ColumnDef<ProjectListDto, any> => ({
+          id: `criterion:${criterion.token}`,
+          accessorFn: (p) =>
+            criterionValuesByProject.get(p.id)?.get(criterion.token) ?? null,
+          header: criterion.token,
+          size: 120,
+          enableColumnFilter: false,
+          meta: {
+            headerTooltip: buildScoringColumnTooltip(
+              criterion.name,
+              criterion.description,
+            ),
+          },
           cell: ({ getValue }) => {
             const value = getValue<number | null>()
-            return value == null ? '—' : String(value)
+            return value == null ? '' : Number(value).toLocaleString()
           },
-        },
-        {
-          id: 'name',
-          accessorKey: 'name',
-          header: 'Project',
-          minSize: 240,
-          size: 240,
-          cell: ({ row }) => renderProjectLink(row.original),
-        },
-        {
-          id: 'program',
-          accessorKey: 'program.name',
-          header: 'Program',
-          size: 200,
-          meta: { filterEnableSet: true },
-          cell: ({ row }) => renderProgramLink(row.original.program),
-        },
-        {
-          id: 'status',
-          accessorKey: 'status.name',
-          header: 'Status',
-          size: 140,
-          meta: { filterType: 'set' },
-          cell: ({ row }) =>
-            row.original.status ? (
-              <LifecycleStatusTag status={row.original.status} />
-            ) : null,
-        },
-        // Model-derived columns: criteria (in model order), then outputs (in model order). Headers use
-        // the token. Values come from the project's current-model score; blank when there's no matching
-        // score. The primary output renders as a badge to set it apart from the plain criterion/output
-        // value cells.
-        ...(scoreboard?.scoringModel?.criteria ?? []).map(
-          (criterion): ColumnDef<ProjectListDto, any> => ({
-            id: `criterion:${criterion.id}`,
-            accessorFn: (p) =>
-              criterionValuesByProject.get(p.id)?.get(criterion.id) ?? null,
-            header: criterion.token,
-            size: 120,
-            enableColumnFilter: false,
-            meta: {
-              headerTooltip: buildScoringColumnTooltip(
-                criterion.name,
-                criterion.description,
-              ),
-            },
-            cell: ({ getValue }) => {
-              const value = getValue<number | null>()
-              return value == null ? '' : Number(value).toLocaleString()
-            },
-          }),
-        ),
-        ...(scoreboard?.scoringModel?.outputs ?? []).map(
-          (output): ColumnDef<ProjectListDto, any> => ({
-            id: `output:${output.token}`,
-            accessorFn: (p) =>
-              outputValuesByProject.get(p.id)?.get(output.token) ?? null,
-            header: output.token,
-            size: 120,
-            enableColumnFilter: false,
-            meta: {
-              headerTooltip: buildScoringColumnTooltip(
-                output.name,
-                `Formula: ${output.formula}`,
-              ),
-            },
-            cell: output.isPrimary
-              ? ({ row, getValue }) => (
-                  <ScoreCell
-                    project={row.original}
-                    value={getValue<number | null>()}
-                    isOpening={
-                      isScoringContextLoading &&
-                      row.original.id === scoreProjectId
-                    }
-                    onOpenScoreForm={openScoreForm}
-                  />
-                )
-              : ({ getValue }) => {
-                  const value = getValue<number | null>()
-                  return value == null ? '' : Number(value).toLocaleString()
-                },
-          }),
-        ),
-        {
-          id: 'start',
-          accessorKey: 'start',
-          header: 'Start',
-          size: 125,
-          meta: { columnType: 'dateOnly' },
-        },
-        {
-          id: 'end',
-          accessorKey: 'end',
-          header: 'End',
-          size: 125,
-          meta: { columnType: 'dateOnly' },
-        },
-        createCsvColumn<ProjectListDto>({
-          id: 'projectManagers',
-          header: 'PMs',
-          getValues: (row) => getSortedNameList(row.projectManagers ?? []),
         }),
-        createCsvColumn<ProjectListDto>({
-          id: 'projectOwners',
-          header: 'Owners',
-          getValues: (row) => getSortedNameList(row.projectOwners ?? []),
+      ),
+      ...(scoreboard?.scoringModel?.outputs ?? []).map(
+        (output): ColumnDef<ProjectListDto, any> => ({
+          id: `output:${output.token}`,
+          accessorFn: (p) =>
+            outputValuesByProject.get(p.id)?.get(output.token) ?? null,
+          header: output.token,
+          size: 120,
+          enableColumnFilter: false,
+          meta: {
+            headerTooltip: buildScoringColumnTooltip(
+              output.name,
+              `Formula: ${output.formula}`,
+            ),
+          },
+          cell: output.isPrimary
+            ? ({ row, getValue }) => (
+                <ScoreCell
+                  project={row.original}
+                  value={getValue<number | null>()}
+                  rescoreVersion={rescoreVersionByProject.get(row.original.id)}
+                  isOpening={
+                    isScoringContextLoading &&
+                    row.original.id === scoreProjectId
+                  }
+                  onOpenScoreForm={openScoreForm}
+                />
+              )
+            : ({ getValue }) => {
+                const value = getValue<number | null>()
+                return value == null ? '' : Number(value).toLocaleString()
+              },
         }),
-      ],
-    [
-      canManage,
-      openProjectDrawer,
-      openScoreForm,
-      isScoringContextLoading,
-      scoreProjectId,
-      scoreboard?.scoringModel?.criteria,
-      scoreboard?.scoringModel?.outputs,
-      criterionValuesByProject,
-      outputValuesByProject,
-    ],
-  )
+      ),
+      {
+        id: 'start',
+        accessorKey: 'start',
+        header: 'Start',
+        size: 125,
+        meta: { columnType: 'dateOnly' },
+      },
+      {
+        id: 'end',
+        accessorKey: 'end',
+        header: 'End',
+        size: 125,
+        meta: { columnType: 'dateOnly' },
+      },
+      createCsvColumn<ProjectListDto>({
+        id: 'projectManagers',
+        header: 'PMs',
+        getValues: (row) => getSortedNameList(row.projectManagers ?? []),
+      }),
+      createCsvColumn<ProjectListDto>({
+        id: 'projectOwners',
+        header: 'Owners',
+        getValues: (row) => getSortedNameList(row.projectOwners ?? []),
+      }),
+    ]
+  }, [
+    canManage,
+    openProjectDrawer,
+    openScoreForm,
+    isScoringContextLoading,
+    scoreProjectId,
+    scoreboard?.scoringModel?.criteria,
+    scoreboard?.scoringModel?.outputs,
+    criterionValuesByProject,
+    outputValuesByProject,
+    scoreboard?.projects,
+  ])
 
   return (
     <>

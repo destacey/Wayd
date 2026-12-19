@@ -43,7 +43,11 @@ public sealed class ArchiveScoringModelCommandHandler(
             return Result.Failure(archiveResult.Error);
         }
 
-        await _waydDbContext.SaveChangesAsync(cancellationToken);
+        var saved = await ScoringModelSaves.Save(_waydDbContext, cancellationToken);
+        if (saved.IsFailure)
+        {
+            return saved;
+        }
 
         _logger.LogInformation("Scoring Model {ScoringModelId} archived.", request.Id);
 

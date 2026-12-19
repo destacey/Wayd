@@ -50,7 +50,11 @@ public sealed class RemoveScoringScaleCommandHandler(
             return Result.Failure(removeResult.Error);
         }
 
-        await _waydDbContext.SaveChangesAsync(cancellationToken);
+        var saved = await ScoringModelSaves.Save(_waydDbContext, cancellationToken);
+        if (saved.IsFailure)
+        {
+            return saved;
+        }
 
         _logger.LogInformation("Scale {ScaleId} removed from Scoring Model version {ScoringModelVersionId}.", request.ScaleId, request.ScoringModelId);
 

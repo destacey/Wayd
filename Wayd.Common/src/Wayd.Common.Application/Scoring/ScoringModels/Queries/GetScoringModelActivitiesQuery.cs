@@ -46,8 +46,8 @@ public sealed class GetScoringModelActivitiesQueryHandler(
             return Result.Success<PagedResponse<ActivityLogDto>?>(null);
         }
 
-        // Versions that have been deleted leave entries behind under ids no version holds any more; they belonged
-        // to a draft that never scored anything, so the family's history is complete without them.
+        // A deleted draft's own entries stay behind under an id no version holds any more and are left out: it
+        // never scored anything, and the family records its deletion itself.
         var activities = await _activityLogReader.ReadWithParts(
             family.Id,
             aggregateType: "ScoringModelFamily",

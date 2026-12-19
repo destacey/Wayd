@@ -71,7 +71,11 @@ public sealed class UpdateScoringModelOutputCommandHandler(
             return Result.Failure(updateResult.Error);
         }
 
-        await _waydDbContext.SaveChangesAsync(cancellationToken);
+        var saved = await ScoringModelSaves.Save(_waydDbContext, cancellationToken);
+        if (saved.IsFailure)
+        {
+            return saved;
+        }
 
         _logger.LogInformation("Output {OutputId} updated on Scoring Model version {ScoringModelVersionId}.", request.OutputId, request.ScoringModelId);
 

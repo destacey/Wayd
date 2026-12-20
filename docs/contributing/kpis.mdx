@@ -1,6 +1,6 @@
 ---
 title: KPIs
-description: How the shared KPI model is built — subject types, the goal and its readings, authorization, persistence, metric-sourced KPIs — how to put KPIs on a new kind of record, and how to add a metric.
+description: How the shared KPI model is built — subject types, the goal and its readings, authorization, persistence, metric-sourced KPIs — how to put KPIs on a new kind of record, how to add a metric, and how records choose the metrics their pages show.
 sidebar_position: 7.9
 audience: [developer, agent]
 ---
@@ -24,6 +24,7 @@ The user-facing rules are in [Scorecards and KPIs](../user-guide/organizations/s
 | Tables (`Kpis` schema) | `Wayd.Infrastructure/Persistence/Configuration/KpisConfiguration.cs` |
 | Registration of every subject type | `Wayd.Infrastructure/Kpis/ConfigureServices.cs` |
 | Endpoints | `KpisController` (`/api/kpis/{subjectType}/{subjectId}`), `KpiCategoriesController`, `KpiImportsController` |
+| Metric sets | `MetricSet` in `Wayd.Common.Domain/Metrics/`, its commands and queries in `Wayd.Common.Application/Metrics/`, `MetricsController` (`/api/metrics/{subjectType}/{subjectId}`); see [Metric sets](#metric-sets) |
 | Metric catalogue — `MetricDescriptor`, `MetricCatalogue`, `TeamMetricRule`, `MetricWindowSetting` | `Wayd.Common.Domain/Metrics/` |
 | KPI metrics — `KpiMetricDescriptor`, `KpiMetrics` | `Wayd.Common.Domain/Kpis/` |
 | Metric contract and snapshots — `IKpiMetric`, `KpiSnapshotter`; the hourly `KpiSnapshots` job | `Wayd.Common.Application/Kpis/Metrics/` |
@@ -92,3 +93,24 @@ A metric belongs to the module that owns its data; the core never knows how one 
 No migration is needed: a metric is code, and a KPI stores only its code and, for a sampled metric, its sampling.
 
 Steps 2 to 4 are for a KPI metric. A metric only pages show needs step 1, its `Register()` call in `AddMetricCatalogue`, and step 6.
+
+## Metric sets
+
+A record's **metric set** is the metrics its page shows, in order, each with whether the home page shows it and how it is read (its window and, for a sampled metric, its sampling). It is a second use of the catalogue beside KPIs, keyed the same way: one `MetricSet` row per subject in `Kpis.MetricSets` (`Wayd.Common.Domain/Metrics/`), on `IKpisDbContext`, its choices a JSON column, its id derived from the subject so two first saves for one record collide on the key.
+
+- **The default is worked out, never stored.** A record with no row shows its default set, which its subject type works out each time it is read, so a change to the record (a team's methodology) or to the organization's defaults reaches it. Saving a set keeps it, even one equal to the default; returning to the default removes the row. There is no backfill.
+- **A setting left null follows the metric's default** (`MetricChoice.Window`, `MetricChoice.Sampling`), so a changed default reaches every record that never chose its own.
+- **What applies is the subject type's answer.** A saved metric that no longer applies is kept and marked (`applies: false`), never removed; a save may keep it, but may not add one.
+- **Who may change it is the subject type's rule**, through `MetricSubjectResolver`, which applies the KPI administrator's waiver (`Permissions.Kpis.Administer`) and a read-only token's limit once, as `KpiSubjectAccessResolver` does for KPIs.
+- **Activity.** `MetricSetCreatedEvent`, `MetricSetMetricsChangedEvent` and `MetricSetResetEvent` carry the set before and after, and relate to the subject's activity aggregate type, so a team's change shows on the team's Activity.
+
+Teams are the only subject type with a metric set so far (`TeamMetricSubjectType`). It reads with `Permissions.Teams.View` and changes with the KPI rule: membership of the team or of any team of teams above it today. Its default set is `TeamMetricDefaultsSettings.DefaultTeamSet` for the operating model in effect now, and a metric applies while any operating model the team has had up to today is one it applies to. A team of teams has no operating model to work a default from, so it has no metric set and is reported as not found.
+
+### Adding a subject type to metric sets
+
+1. **Register the KPI subject type** (see [Adding a subject type](#adding-a-subject-type)): metric sets reuse its key, name and activity aggregate type.
+2. **Implement `IMetricSubjectType`** in the module's Application project, public: who may read and change the set, the default set in order, and every metric that applies. Answer null for a record the caller cannot read, or a kind of record that takes no set.
+3. **Register it** with `services.AddScoped<IMetricSubjectType, YourMetricSubjectType>()` in `AddMetricCatalogue`. A subject type without one is refused by `MetricsController` (`/api/metrics/{subjectType}/{subjectId}`) with 400.
+4. **Give its metrics a scope**: a metric must apply to the subject type in the catalogue before the record can show it.
+
+No migration is needed: every subject type shares the table.

@@ -41,6 +41,8 @@ for its own scope with `WithCommandTimeout`, never globally. See
 
 A factory is opaque to codegen, so the two cannot drift apart quietly: dropping an allow-list entry fails `codegen write`. `DbContextScopeSharingTests` asserts the result against the booted container, which is the only place it is observable — unit fakes and hand-wired integration tests both pass one context to every role and so assume what is being tested.
 
+**An `IXxxDbContext` names a boundary, not an aggregate**: the tables that would move together if the context were ever split, with the schema they share. A new aggregate joins the interface and schema of the capability it belongs to (metric sets are on `IKpisDbContext`, in `Kpis`). Add an interface and schema only for a new capability, never for a new table, and never because a test fake would be smaller. See [One context, many interfaces](../docs/contributing/database.mdx#one-context-many-interfaces).
+
 ## Authentication
 
 Two methods, configured per deployment:

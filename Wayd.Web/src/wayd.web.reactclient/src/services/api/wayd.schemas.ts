@@ -12007,6 +12007,8 @@ export interface MetricSetMetricDto {
   sampling?: KpiSamplingDto | null;
   /** Whether the sampling is the metric's default, which follows any change to that default. */
   samplingIsDefault: boolean;
+  /** The metric's own sampling, which a set that chose none reads with; null for a metric that takes no sampling. */
+  defaultSampling?: KpiSamplingDto | null;
 }
 
 /**
@@ -12036,6 +12038,35 @@ export interface MetricSetDto {
   metrics: MetricSetMetricDto[];
   /** The metrics that apply to the record and are not in its set, by name: what it could add. */
   available: MetricOptionDto[];
+}
+
+/**
+ * One metric of a record's set, computed as the set reads it.
+ */
+export interface MetricValueDto {
+  /** The metric's code, as the record's metric set lists it. */
+  code: string;
+  /**
+     * The value in the metric's unit: a ratio as a fraction from 0 to 1, a duration in days, an amount in
+     * SizingMethod? MetricValueDto.SizingMethod. Null when there is none, with string? MetricValueDto.NoValueReason saying why.
+     * @nullable
+     */
+  value?: number | null;
+  /**
+     * The sizing method an amount or ratio of amounts was computed in, which labels it: story points, effort, size or
+     * items. Null for a metric whose unit does not follow sizing.
+     */
+  sizingMethod?: SizingMethod | null;
+  /**
+     * How many items, sprints or periods the value was computed over; null when it is not a sample.
+     * @nullable
+     */
+  sampleSize?: number | null;
+  /**
+     * Why there is no value, such as no sprint completed in the window; null when there is one.
+     * @nullable
+     */
+  noValueReason?: string | null;
 }
 
 /**

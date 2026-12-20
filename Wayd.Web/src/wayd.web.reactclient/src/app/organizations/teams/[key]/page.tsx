@@ -9,6 +9,10 @@ import { useDocumentTitle } from '@/src/hooks/use-document-title'
 import { useFeatureFlag } from '@/src/hooks'
 import { toApiResponseError } from '@/src/utils/problem-details'
 import { KpiSubjectTypes } from '@/src/store/features/common/kpis-api'
+import {
+  MetricSubjectTypes,
+  useGetMetricSetQuery,
+} from '@/src/store/features/common/metrics-api'
 import { TeamThroughputForecastReport } from '@/src/components/common/forecasting'
 import useAuth from '@/src/components/contexts/auth'
 import {
@@ -59,6 +63,8 @@ import {
 import TeamProducts from '@/src/app/product-management/products/_components/team-products'
 import ManageTeamProductsButton from '@/src/app/product-management/products/_components/manage-team-products-button'
 import useCanViewTeamProducts from '@/src/app/product-management/products/_components/use-can-view-team-products'
+
+import { parseCycleTimeReportStart } from '@/src/components/common/work/cycle-time-report.start'
 
 const CycleTimeReport = dynamic(
   () =>
@@ -179,6 +185,7 @@ const TeamDetailsPage = (props: { params: Promise<{ key: string }> }) => {
   const [openUpdateOperatingModelForm, setOpenUpdateOperatingModelForm] =
     useState<boolean>(false)
   const [includeClosedRisks, setIncludeClosedRisks] = useState<boolean>(false)
+  const [configuringMetrics, setConfiguringMetrics] = useState<boolean>(false)
 
   // Expensive sections do not fetch until their section is open — including on
   // arrival via a deep link, since this reads the URL rather than a click.
@@ -213,6 +220,13 @@ const TeamDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     {
       skip: !team?.id,
     },
+  )
+
+  // The same query the Overview's metrics read, so the two share one request;
+  // only the set knows whether this user may change the team's metrics.
+  const { data: metricSet } = useGetMetricSetQuery(
+    { subjectType: MetricSubjectTypes.Team, subjectId: team?.id ?? '' },
+    { skip: !team?.id },
   )
 
   const teamMembershipsQuery = useGetTeamMembershipsQuery(
@@ -324,14 +338,40 @@ const TeamDetailsPage = (props: { params: Promise<{ key: string }> }) => {
       })
     }
 
+    if (metricSet?.canManage) {
+      items.push({ type: 'divider', key: 'divider-metrics' })
+      items.push({
+        type: 'group',
+        label: 'Metrics',
+        children: [
+          {
+            key: 'configure-metrics',
+            label: 'Configure Metrics',
+            title: 'Chooses the metrics shown on the Overview',
+            // The drawer belongs to the Overview's metrics, so it opens there,
+            // where a change shows as it is made.
+            onClick: () => {
+              if (activeTab !== TeamTabs.Overview)
+                goToSection(TeamTabs.Overview)
+              setConfiguringMetrics(true)
+            },
+          },
+        ],
+      })
+    }
+
     // Reports are permanent entries in the rail's Reports group, so they are
     // not repeated here — the menu is for actions, not navigation.
 
     return items
   })()
   // Overview's metric tiles link through to the section each one summarises.
-  const goToSection = (sectionId: string) =>
-    router.replace(`${pathname}?section=${sectionId}`, { scroll: false })
+  // Extra parameters say how the section opens, such as a report's range.
+  const goToSection = (sectionId: string, params?: Record<string, string>) =>
+    router.replace(
+      `${pathname}?${new URLSearchParams({ section: sectionId, ...params })}`,
+      { scroll: false },
+    )
 
   const renderSectionContent = (activeTab: TeamTabs) => {
     switch (activeTab) {
@@ -342,6 +382,8 @@ const TeamDetailsPage = (props: { params: Promise<{ key: string }> }) => {
             hasEverBeenScrum={hasEverBeenScrum === true}
             onNavigateToSection={goToSection}
             capacityEnabled={capacityEnabled}
+            configuringMetrics={configuringMetrics}
+            onMetricsConfigured={() => setConfiguringMetrics(false)}
           />
         )
       case TeamTabs.Backlog:
@@ -413,7 +455,12 @@ const TeamDetailsPage = (props: { params: Promise<{ key: string }> }) => {
           />
         ) : null
       case TeamTabs.CycleTimeReport:
-        return <CycleTimeReport teamCode={team!.code} />
+        return (
+          <CycleTimeReport
+            teamCode={team!.code}
+            start={parseCycleTimeReportStart(searchParams)}
+          />
+        )
       case TeamTabs.BacklogHealth:
         return <BacklogHealthReport teamCode={team!.code} />
       case TeamTabs.ThroughputForecast:

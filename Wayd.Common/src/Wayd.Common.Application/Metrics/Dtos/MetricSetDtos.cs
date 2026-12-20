@@ -80,6 +80,9 @@ public sealed record MetricSetMetricDto
 
     /// <summary>Whether the sampling is the metric's default, which follows any change to that default.</summary>
     public required bool SamplingIsDefault { get; init; }
+
+    /// <summary>The metric's own sampling, which a set that chose none reads with; null for a metric that takes no sampling.</summary>
+    public KpiSamplingDto? DefaultSampling { get; init; }
 }
 
 /// <summary>A metric a record could add to its set, with the settings it takes.</summary>

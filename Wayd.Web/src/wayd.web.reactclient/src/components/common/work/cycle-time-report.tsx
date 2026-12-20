@@ -39,8 +39,19 @@ import { InfoCircleOutlined } from '@ant-design/icons'
 const { Title, Text } = Typography
 const { RangePicker } = DatePicker
 
+/** How the report opens, such as at a metric card's window and sampling; the user can change any of it. */
+export interface CycleTimeReportStart {
+  /** The done range, first and last day; left out, the API's default. */
+  range?: [CalendarDate, CalendarDate]
+  statistic?: CycleTimeStatistic
+  /** The percentage of items kept, 1 to 100. */
+  percentile?: number
+  outlierMethod?: CycleTimeOutlierMethod
+}
+
 export interface CycleTimeReportProps {
   teamCode: string
+  start?: CycleTimeReportStart
 }
 
 export interface EmployeeCycleTimeReportProps {
@@ -56,6 +67,7 @@ interface CycleTimeReportContentProps {
   timeZoneScope: string
   /** Column layout persistence key for the hosting page (see WaydGridProps). */
   persistStateKey?: string
+  start?: CycleTimeReportStart
 }
 
 const CycleTimeReportContent: FC<CycleTimeReportContentProps> = ({
@@ -63,15 +75,22 @@ const CycleTimeReportContent: FC<CycleTimeReportContentProps> = ({
   workItemsScope,
   timeZoneScope,
   persistStateKey,
+  start,
 }) => {
-  // Undefined until the user picks a range: the API then chooses the default, in a zone only it knows.
+  // Undefined until the user picks a range, unless the report opens at one: the API then chooses the default, in a zone only it knows.
   const [pickedRange, setPickedRange] = useState<
     [CalendarDate, CalendarDate] | undefined
-  >()
+  >(start?.range)
   const [chartWorkItems, setChartWorkItems] = useState<WorkItemListDto[]>([])
-  const [percentileInputValue, setPercentileInputValue] = useState<number>(100)
-  const [method, setMethod] = useState<CycleTimeOutlierMethod>('Balanced')
-  const [statistic, setStatistic] = useState<CycleTimeStatistic>('Average')
+  const [percentileInputValue, setPercentileInputValue] = useState<number>(
+    start?.percentile ?? 100,
+  )
+  const [method, setMethod] = useState<CycleTimeOutlierMethod>(
+    start?.outlierMethod ?? 'Balanced',
+  )
+  const [statistic, setStatistic] = useState<CycleTimeStatistic>(
+    start?.statistic ?? 'Average',
+  )
   const percentile = useDebounce(percentileInputValue, 500)
 
   const [from, to] = pickedRange ?? []
@@ -305,10 +324,14 @@ const CycleTimeReportContent: FC<CycleTimeReportContentProps> = ({
   )
 }
 
-export const CycleTimeReport: FC<CycleTimeReportProps> = ({ teamCode }) => {
+export const CycleTimeReport: FC<CycleTimeReportProps> = ({
+  teamCode,
+  start,
+}) => {
   return (
     <CycleTimeReportContent
       source={{ type: 'team', teamCode }}
+      start={start}
       workItemsScope="Shows work items owned by the selected team."
       timeZoneScope="the team's time zone at the end of the range"
       persistStateKey="team-cycle-time"

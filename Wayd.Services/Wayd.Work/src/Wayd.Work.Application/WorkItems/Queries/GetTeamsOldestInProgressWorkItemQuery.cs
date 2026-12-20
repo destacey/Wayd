@@ -1,5 +1,3 @@
-using Wayd.Common.Domain.Enums.Work;
-using Wayd.Common.Domain.StatusWorkflows.Enums;
 using Wayd.Work.Application.Persistence;
 using Wayd.Work.Application.WorkItems.Dtos;
 
@@ -26,10 +24,7 @@ public sealed class GetTeamsOldestInProgressWorkItemQueryHandler(IWorkDbContext 
             return new Dictionary<Guid, InProgressWorkItemDto>();
 
         // A team's work in progress is small, so its items are read and the oldest chosen here.
-        var items = await _workDbContext.WorkItems
-            .Where(w => w.TeamId.HasValue && teamIds.Contains(w.TeamId.Value))
-            .Where(w => w.Type.Level!.Tier == WorkTypeTier.Requirement)
-            .Where(w => w.StatusCategory == StatusCategory.Active)
+        var items = await FlowWorkItems.InProgress(_workDbContext.WorkItems.Where(w => w.TeamId.HasValue && teamIds.Contains(w.TeamId.Value)))
             .Where(w => w.ActivatedTimestamp != null)
             .Select(w => new
             {

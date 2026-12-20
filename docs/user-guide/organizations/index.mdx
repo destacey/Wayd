@@ -127,7 +127,8 @@ It follows the same rules as a team's operating model: setting a new model from 
 
 The operating model affects what the team sees in the UI:
 - **Scrum teams** see a **Current Sprint** card on their Overview. A team that has ever used Scrum keeps its **Sprints** section and **Sprint Metrics** report after moving to Kanban
-- **Kanban teams** do not see sprint-related UI; a Kanban team with a cadence sees a [Velocity report](#velocity-report) and an Overview card instead
+- **Kanban teams** do not see sprint-related UI; a Kanban team with a cadence sees a [Velocity report](#velocity-report)
+- The **Methodology** chooses the team's default [metrics](#metrics), until it saves a set of its own
 - The **Sizing Method** determines how work is measured in backlog views and metrics
 
 ### Team Members
@@ -260,12 +261,34 @@ Toggle it from the button at the right of the identity bar; below tablet width i
 
 The **Overview** section summarises the team at a glance:
 - Metric tiles for **Members**, **Capacity** (with **Team Capacity Management** turned on; see [Allocations](#allocations)), **Backlog**, **Dependencies**, and **Open Risks**, each linking to the section it counts. All but Members are left out when they would read zero
+- **Metrics** — A card for each of the team's [metrics](#metrics), in the order the team chose
 - **Current Sprint** — For Scrum teams, shows the current sprint with timeline progress, completion rate, velocity, in progress count, and average cycle time
-- **Sprint Metrics** — For teams that have used Scrum, the team's average velocity, predictability and say/do over its most recent completed standard sprints, each with its range. Select a card to open the [Sprint Metrics report](#sprint-metrics-report)
-- **Velocity** — For a Kanban team with a [cadence](#operating-model), its average velocity over its most recent cadence periods, with its range. Select the card to open the [Velocity report](#velocity-report)
 - **Members** — A card for each team member showing their name, job title and roles. Clicking a card opens the employee's detail page.
 
 A Team of Teams' Overview has tiles for **Teams** (its child teams whose membership has no end date), **Members** and, when there are any, **Open Risks**, then a **Teams** grid of those child teams with their Code, Type and current Methodology, and the member cards.
+
+#### Metrics
+
+The **Metrics** cards show the delivery metrics the team chose, each over the window it is read with, such as **Last 6 sprints** or **Last 90 days**, and for cycle time how its items are sampled, such as **Median**.
+
+| Metric | What it shows | Applies to |
+|---|---|---|
+| Velocity | The work completed in each recent sprint, or each period of a Kanban team's [cadence](#operating-model), averaged and shown whole | Scrum, or Kanban with a cadence |
+| Predictability | The work completed in each recent sprint over the work committed at its start, up to 100%, averaged | Scrum |
+| Say/Do | Of the work committed at the start of each recent sprint, the share completed in it, averaged | Scrum |
+| Cycle Time | Days from activated to done of the requirement-level items finished in the window, as an average or median, optionally leaving outliers out | All teams |
+| Throughput | The requirement-level work finished in the window, in the team's sizing method | All teams |
+| Work in Progress | The requirement-level work in progress now, in the team's sizing method | All teams |
+| Oldest Item Age | Days since the longest-running item in progress was activated | All teams |
+
+- **Units follow sizing.** Velocity, throughput and work in progress are counted in the team's sizing method now: story points, effort, size, or work items under **Count**. An item with no estimate adds nothing. Sprints sized another way are left out of the averages; until a sprint in the window is in the team's sizing method, all three sprint metrics are counted by work item together. A Kanban team with a cadence, or one that never ran Scrum, reads velocity over its cadence periods.
+- **The default set.** Until the team saves a set of its own, it shows its organization's [default set for its methodology](../settings/index.mdx#team-metrics), so changing the team's methodology, or the organization changing that default, changes its metrics.
+- **No value.** A card with nothing to measure shows a dash and why, such as no sprint completed in the window or nothing in progress.
+- **Metrics that stop applying.** A metric shows while the team has history it applies to, as sprint metrics stay on a team that has ever run Scrum. A metric the team saved that no longer applies is marked **No longer applies** and shows no value; it stays until someone removes it.
+- **Where a card leads.** Velocity, predictability and say/do open the [Sprint Metrics report](#sprint-metrics-report), or for a Kanban team with a cadence velocity opens the [Velocity report](#velocity-report). Cycle time opens the [Cycle Time report](#cycle-time-report-report) over the card's own days and with its sampling, so the two agree; oldest item age opens it at its default.
+- Teams of teams have no metric cards.
+
+Work counts for the team an item is on now.
 
 ### Scorecard
 
@@ -594,6 +617,17 @@ To correct the current model instead, open **Operating Model History** from the 
 Deactivating a team or team of teams also ends people's [allocations](#allocations) to it on the inactive date. With **Team Capacity Management** turned on, the dialog says so. This happens a moment after the team is deactivated. Each person's change is recorded in the [activity log](../activity-log.mdx) against whoever deactivated the team.
 
 > An inactive date in the past cuts allocations back to that date. Time people had on the team after it is removed, so the team's capacity for those days drops to nothing.
+
+### Configuring a Team's Metrics
+
+A member of the team, or of any team of teams above it, can choose its metrics; so can anyone with the KPI administrator permission. Every change is recorded in the team's [Activity](#activity), with the set before and after.
+
+1. On the team's page, open **Actions → Configure Metrics**. The **Overview** opens, if it is not already open, with the metrics drawer beside it
+2. Drag metrics to reorder them, remove one with its minus button, or add one from **Add a metric**, which lists the metrics that apply to the team and are not in its set
+3. For each metric, choose whether the home page shows it and, where it takes them, its window and, for cycle time, its statistic, the percentage of items kept and how outliers are removed. Leave a window blank, or enter the default, to follow the metric's default as it changes; **Use default** returns a sampling to the metric's
+4. Select **Save**. The team keeps the set from then on, even when its organization's default changes. A team on the default can save it unchanged to keep it as its own
+
+To follow the default set again, select **Return to default** in the drawer.
 
 ### Viewing Team Metrics
 

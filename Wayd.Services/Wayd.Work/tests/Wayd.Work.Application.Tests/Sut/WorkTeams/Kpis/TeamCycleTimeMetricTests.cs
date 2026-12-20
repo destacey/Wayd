@@ -184,6 +184,21 @@ public sealed class TeamCycleTimeMetricTests : IDisposable
     }
 
     [Fact]
+    public async Task Measure_ShouldSayWhy_WhenTheItemsFinishedNeverWentThroughActive()
+    {
+        // Arrange — no activation date, so no cycle time
+        AddItem(Instant.FromUtc(2026, 9, 10, 12, 0), null);
+        AddItem(Instant.FromUtc(2026, 9, 12, 12, 0), null);
+
+        // Act
+        var result = await Metric().Measure(_team.Id, September, null, TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Value.Should().BeNull();
+        result.NoValueReason.Should().Be("None of the 2 items finished from 2026-09-01 to 2026-09-30 went through Active, so none has a cycle time.");
+    }
+
+    [Fact]
     public async Task Measure_ShouldHaveNoValue_ForATeamOfTeams()
     {
         // Arrange

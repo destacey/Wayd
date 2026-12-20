@@ -6,6 +6,7 @@
  */
 import type {
   MetricSetDto,
+  MetricValueDto,
   SaveMetricSetRequest
 } from './wayd.schemas';
 
@@ -105,6 +106,32 @@ export const metricsResetMetricSet = async (subjectType: string,
   {
     ...options,
     method: 'DELETE'
+
+
+  }
+);}
+
+
+export const getMetricsGetMetricValuesUrl = (subjectType: string,
+    subjectId: string,) => {
+
+
+
+
+  return `/api/metrics/${encodeURIComponent(String(subjectType))}/${encodeURIComponent(String(subjectId))}/values`
+}
+
+/**
+ * `subjectType` names the kind of record — `organization.team` for a team; a team of teams has no metric set and returns 404 — and `subjectId` is the record's id. A `subjectType` that takes no metric set returns 400. Returns 404 when the record does not exist or you cannot read it. Computes each metric of the record's set, in the set's order, over the `window` and with the `sampling` Metrics_GetMetricSet gives it. `value` is in the metric's unit: a ratio (predictability, say/do) as a fraction from 0 to 1, a duration (cycle time, oldest item age) in days, an amount (velocity, throughput, work in progress) in `sizingMethod` — story points, effort, size, or items under `Count`. Amounts follow the team's sizing method now; sprints sized another way are left out. `sampleSize` is how many items, sprints or cadence periods the value was computed over. A metric with no value gives `noValueReason` instead, such as no sprint completed in the window or a metric that no longer applies. Work counts for the team an item is on now.
+ * @summary Get the values of a record's metrics, as its page shows them.
+ */
+export const metricsGetMetricValues = async (subjectType: string,
+    subjectId: string, options?: Parameters<typeof apiFetch>[1]): Promise<MetricValueDto[]> => {
+
+  return apiFetch<MetricValueDto[]>(getMetricsGetMetricValuesUrl(subjectType,subjectId),
+  {
+    ...options,
+    method: 'GET'
 
 
   }

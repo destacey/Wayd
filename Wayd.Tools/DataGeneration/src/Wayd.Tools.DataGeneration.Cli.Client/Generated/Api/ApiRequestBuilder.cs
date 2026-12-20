@@ -10,6 +10,7 @@ using Wayd.Tools.DataGeneration.Cli.Client.Api.Admin;
 using Wayd.Tools.DataGeneration.Cli.Client.Api.DemandManagement;
 using Wayd.Tools.DataGeneration.Cli.Client.Api.Imports;
 using Wayd.Tools.DataGeneration.Cli.Client.Api.KpiCategories;
+using Wayd.Tools.DataGeneration.Cli.Client.Api.Metrics;
 using Wayd.Tools.DataGeneration.Cli.Client.Api.Organization;
 using Wayd.Tools.DataGeneration.Cli.Client.Api.Ppm;
 using Wayd.Tools.DataGeneration.Cli.Client.Api.UserManagement;
@@ -40,6 +41,11 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Api
         public global::Wayd.Tools.DataGeneration.Cli.Client.Api.KpiCategories.KpiCategoriesRequestBuilder KpiCategories
         {
             get => new global::Wayd.Tools.DataGeneration.Cli.Client.Api.KpiCategories.KpiCategoriesRequestBuilder(PathParameters, RequestAdapter);
+        }
+        /// <summary>The metrics property</summary>
+        public global::Wayd.Tools.DataGeneration.Cli.Client.Api.Metrics.MetricsRequestBuilder Metrics
+        {
+            get => new global::Wayd.Tools.DataGeneration.Cli.Client.Api.Metrics.MetricsRequestBuilder(PathParameters, RequestAdapter);
         }
         /// <summary>The organization property</summary>
         public global::Wayd.Tools.DataGeneration.Cli.Client.Api.Organization.OrganizationRequestBuilder Organization

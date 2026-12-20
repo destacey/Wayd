@@ -52,6 +52,24 @@ public class MetricsController(IDispatcher dispatcher) : ControllerBase
         return result.Value is not null ? Ok(result.Value) : NotFound();
     }
 
+    [HttpGet("values")]
+    [McpTool("Metrics_GetMetricValues", "Get a team's metric values")]
+    [EndpointSummary("Get the values of a record's metrics, as its page shows them.")]
+    [EndpointDescription(
+        $"{SubjectDocs} Computes each metric of the record's set, in the set's order, over the `window` and with the `sampling` Metrics_GetMetricSet gives it. `value` is in the metric's unit: a ratio (predictability, say/do) as a fraction from 0 to 1, a duration (cycle time, oldest item age) in days, an amount (velocity, throughput, work in progress) in `sizingMethod` — story points, effort, size, or items under `Count`. Amounts follow the team's sizing method now; sprints sized another way are left out. `sampleSize` is how many items, sprints or cadence periods the value was computed over. A metric with no value gives `noValueReason` instead, such as no sprint completed in the window or a metric that no longer applies. Work counts for the team an item is on now.")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<List<MetricValueDto>>> GetMetricValues(string subjectType, Guid subjectId, CancellationToken cancellationToken)
+    {
+        var result = await _dispatcher.Send(new GetMetricValuesQuery(subjectType, subjectId), cancellationToken);
+
+        if (result.IsFailure)
+            return BadRequest(result.ToBadRequestObject(HttpContext));
+
+        return result.Value is not null ? Ok(result.Value) : NotFound();
+    }
+
     [HttpPut]
     [McpTool("Metrics_SaveMetricSet", "Choose a team's metrics")]
     [EndpointSummary("Choose the metrics a record shows, their order, and how each is read.")]

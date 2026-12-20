@@ -290,27 +290,25 @@ describe('MethodologyMetricSetEditor', () => {
 
     // Act
     await userEvent.click(
-      screen.getByRole('button', { name: "Return to Wayd's default" }),
+      screen.getByRole('button', { name: 'Reset to built-in default' }),
     )
-    await userEvent.click(
-      await screen.findByRole('button', { name: "Return to Wayd's" }),
-    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Reset' }))
 
     // Assert
     expect(mockReset).toHaveBeenCalledWith('Kanban')
     expect(mockSuccess).toHaveBeenCalledWith(
-      "Kanban default metric set returned to Wayd's.",
+      'Kanban default metric set reset to the built-in set.',
     )
   })
 
   it.each([
     [
       false,
-      'Teams that have not saved a set of their own show the set Wayd ships.',
+      'Teams that have not saved a set of their own show the built-in set.',
     ],
     [
       true,
-      'Teams that have not saved a set of their own show the set Wayd ships. Your unsaved changes are discarded.',
+      'Teams that have not saved a set of their own show the built-in set. Your unsaved changes are discarded.',
     ],
   ])(
     'warns of discarding unsaved changes on a return to the shipped set only when there are some (%s)',
@@ -324,7 +322,7 @@ describe('MethodologyMetricSetEditor', () => {
 
       // Act
       await userEvent.click(
-        screen.getByRole('button', { name: "Return to Wayd's default" }),
+        screen.getByRole('button', { name: 'Reset to built-in default' }),
       )
 
       // Assert
@@ -338,7 +336,7 @@ describe('MethodologyMetricSetEditor', () => {
 
     // Assert
     expect(
-      screen.queryByRole('button', { name: "Return to Wayd's default" }),
+      screen.queryByRole('button', { name: 'Reset to built-in default' }),
     ).not.toBeInTheDocument()
   })
 
@@ -420,13 +418,11 @@ describe('MethodologyMetricSetEditor', () => {
     )
     renderEditor({ set: { ...kanban, isCustomized: true } })
     await userEvent.click(
-      screen.getByRole('button', { name: "Return to Wayd's default" }),
+      screen.getByRole('button', { name: 'Reset to built-in default' }),
     )
 
     // Act
-    await userEvent.click(
-      await screen.findByRole('button', { name: "Return to Wayd's" }),
-    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Reset' }))
 
     // Assert
     expect(mockError).toHaveBeenCalledWith('These settings were changed.')

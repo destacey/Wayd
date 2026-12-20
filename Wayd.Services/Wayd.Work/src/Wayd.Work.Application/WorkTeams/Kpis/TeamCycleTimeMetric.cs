@@ -58,9 +58,14 @@ public sealed class TeamCycleTimeMetric(
 
         var days = items.Select(i => CycleTimes.Days(i.Activated, i.Done)).OfType<double>();
 
-        return CycleTimes.Sample(days, sampling) is { } sample
-            ? KpiMetricResult.Of(sample.Value, sample.SampleSize)
-            : KpiMetricResult.NoValue($"No items were finished from {period.Start:yyyy-MM-dd} to {period.End:yyyy-MM-dd}.");
+        if (CycleTimes.Sample(days, sampling) is { } sample)
+            return KpiMetricResult.Of(sample.Value, sample.SampleSize);
+
+        return KpiMetricResult.NoValue(items.Count == 0
+            ? $"No items were finished from {period.Start:yyyy-MM-dd} to {period.End:yyyy-MM-dd}."
+            : items.Count == 1
+                ? $"The one item finished from {period.Start:yyyy-MM-dd} to {period.End:yyyy-MM-dd} never went through Active, so it has no cycle time."
+                : $"None of the {items.Count} items finished from {period.Start:yyyy-MM-dd} to {period.End:yyyy-MM-dd} went through Active, so none has a cycle time.");
     }
 
     /// <inheritdoc/>

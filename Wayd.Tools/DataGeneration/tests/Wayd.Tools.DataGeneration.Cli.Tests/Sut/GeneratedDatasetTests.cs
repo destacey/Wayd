@@ -49,7 +49,7 @@ public class GeneratedDatasetTests : IDisposable
         // Assert — named rather than counted, so a file quietly dropped from the writer is caught
         Directory.GetFiles(_directory).Select(Path.GetFileName).Should().BeEquivalentTo(
         [
-            "employees.csv", "teams.csv", "team-memberships.csv", "members.csv",
+            "employees.csv", "teams.csv", "team-memberships.csv", "members.csv", "team-metric-sets.csv",
             "strategic-themes.csv", "portfolios.csv", "programs.csv", "projects.csv",
             "project-tasks.csv", "project-stages.csv", "strategic-initiatives.csv",
             "ppm-finalizations.csv",
@@ -80,7 +80,7 @@ public class GeneratedDatasetTests : IDisposable
 
         // Assert
         Directory.GetFiles(_directory).Select(Path.GetFileName).Should().BeEquivalentTo(
-            ["employees.csv", "teams.csv", "team-memberships.csv", "members.csv"]);
+            ["employees.csv", "teams.csv", "team-memberships.csv", "members.csv", "team-metric-sets.csv"]);
     }
 
     [Fact]

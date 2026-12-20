@@ -4849,6 +4849,75 @@
         ]
       }
     },
+    "/api/metrics/{subjectType}/{subjectId}/values": {
+      "get": {
+        "tags": [
+          "Metrics"
+        ],
+        "summary": "Get the values of a record's metrics, as its page shows them.",
+        "description": "`subjectType` names the kind of record — `organization.team` for a team; a team of teams has no metric set and returns 404 — and `subjectId` is the record's id. A `subjectType` that takes no metric set returns 400. Returns 404 when the record does not exist or you cannot read it. Computes each metric of the record's set, in the set's order, over the `window` and with the `sampling` Metrics_GetMetricSet gives it. `value` is in the metric's unit: a ratio (predictability, say/do) as a fraction from 0 to 1, a duration (cycle time, oldest item age) in days, an amount (velocity, throughput, work in progress) in `sizingMethod` — story points, effort, size, or items under `Count`. Amounts follow the team's sizing method now; sprints sized another way are left out. `sampleSize` is how many items, sprints or cadence periods the value was computed over. A metric with no value gives `noValueReason` instead, such as no sprint completed in the window or a metric that no longer applies. Work counts for the team an item is on now.",
+        "operationId": "Metrics_GetMetricValues",
+        "parameters": [
+          {
+            "name": "subjectType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subjectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MetricValueDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
     "/api/me/follows": {
       "get": {
         "tags": [
@@ -79069,6 +79138,17 @@
           "samplingIsDefault": {
             "type": "boolean",
             "description": "Whether the sampling is the metric's default, which follows any change to that default."
+          },
+          "defaultSampling": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KpiSamplingDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The metric's own sampling, which a set that chose none reads with; null for a metric that takes no sampling."
           }
         },
         "additionalProperties": false,
@@ -79099,6 +79179,54 @@
         },
         "additionalProperties": false,
         "description": "What a metric's values are counted in."
+      },
+      "MetricValueDto": {
+        "required": [
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The metric's code, as the record's metric set lists it."
+          },
+          "value": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The value in the metric's unit: a ratio as a fraction from 0 to 1, a duration in days, an amount in\nSizingMethod? MetricValueDto.SizingMethod. Null when there is none, with string? MetricValueDto.NoValueReason saying why.",
+            "format": "double"
+          },
+          "sizingMethod": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SizingMethod"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sizing method an amount or ratio of amounts was computed in, which labels it: story points, effort, size or\nitems. Null for a metric whose unit does not follow sizing."
+          },
+          "sampleSize": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How many items, sprints or periods the value was computed over; null when it is not a sample.",
+            "format": "int32"
+          },
+          "noValueReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why there is no value, such as no sprint completed in the window; null when there is one."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One metric of a record's set, computed as the set reads it."
       },
       "MetricWindowDto": {
         "required": [

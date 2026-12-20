@@ -10,6 +10,10 @@ public static class OrganizationArea
     public const string TeamHierarchy = "organization.team-hierarchy";
     public const string Roles = "organization.roles";
     public const string Staffing = "organization.staffing";
+    public const string MetricSets = "organization.metric-sets";
+
+    /// <summary>The subject type a team's metric set is saved under.</summary>
+    public const string TeamSubjectType = "organization.team";
 }
 
 /// <summary>
@@ -88,5 +92,32 @@ public sealed class StaffingArea() : SeedArea(
 
         var run = await context.Client.ImportTeamMembers(CsvFile.ToBytes(context.Org.Members), cancellationToken);
         context.Publish(Name, run.CreatedIdsByImportId);
+    }
+}
+
+/// <summary>
+/// Saves the metric sets of the teams that keep their own, one save per team. A save replaces the team's set, so
+/// seeding again leaves the same set.
+/// </summary>
+public sealed class TeamMetricSetsArea() : SeedArea(OrganizationArea.MetricSets, OrganizationArea.Teams)
+{
+    public override bool ShouldRun(SeedContext context) => context.Org.MetricSets.Count > 0;
+
+    public override async Task Run(SeedContext context, CancellationToken cancellationToken)
+    {
+        var sets = context.Org.MetricSets
+            .GroupBy(m => m.TeamCode, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        context.Log($"Saving the metric sets of {sets.Count} teams...");
+
+        foreach (var set in sets)
+        {
+            await context.Client.SaveMetricSet(
+                OrganizationArea.TeamSubjectType,
+                context.Id(OrganizationArea.Teams, set.Key),
+                [.. set.OrderBy(m => m.Position)],
+                cancellationToken);
+        }
     }
 }

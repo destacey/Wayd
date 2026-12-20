@@ -125,10 +125,7 @@ public sealed class GetKanbanTeamsWindowMetricsQueryHandler(
             return [];
 
         var teamIds = windows.Select(w => w.TeamId).ToList();
-        return await _workDbContext.WorkItems
-            .Where(w => w.TeamId.HasValue && teamIds.Contains(w.TeamId.Value))
-            .Where(w => w.Type.Level!.Tier == WorkTypeTier.Requirement)
-            .Where(w => w.StatusCategory == StatusCategory.Active)
+        return await FlowWorkItems.InProgress(_workDbContext.WorkItems.Where(w => w.TeamId.HasValue && teamIds.Contains(w.TeamId.Value)))
             .Select(w => new ActiveItem(w.TeamId!.Value, w.StoryPoints, w.Effort, w.Size))
             .ToListAsync(cancellationToken);
     }

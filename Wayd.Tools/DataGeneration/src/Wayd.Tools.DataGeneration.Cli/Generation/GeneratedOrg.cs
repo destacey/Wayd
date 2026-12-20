@@ -2,11 +2,15 @@ using Wayd.Tools.DataGeneration.Cli.Csv;
 
 namespace Wayd.Tools.DataGeneration.Cli.Generation;
 
-/// <summary>The generated organization, as the CSV row sets the API import endpoints consume.</summary>
+/// <summary>
+/// The generated organization, as the CSV row sets the API import endpoints consume, and the metrics of the delivery
+/// teams that keep a set of their own, team by team; a team with none shows the default set.
+/// </summary>
 public sealed record GeneratedOrg(
     IReadOnlyList<EmployeeCsvRow> Employees,
     IReadOnlyList<TeamCsvRow> Teams,
     IReadOnlyList<TeamMembershipCsvRow> TeamMemberships,
     IReadOnlyList<TeamMemberCsvRow> Members,
     IReadOnlyList<string> RoleNames,
-    OrgStructure Structure);
+    OrgStructure Structure,
+    IReadOnlyList<TeamMetricChoiceModel> MetricSets);

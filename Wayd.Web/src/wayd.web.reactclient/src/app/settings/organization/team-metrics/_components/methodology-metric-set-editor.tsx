@@ -278,7 +278,7 @@ const MethodologyMetricSetEditor: FC<MethodologyMetricSetEditorProps> = ({
     try {
       await resetTeamMetricDefaults(set.methodology).unwrap()
       messageApi.success(
-        `${set.methodology} default metric set returned to Wayd's.`,
+        `${set.methodology} default metric set reset to the built-in set.`,
       )
     } catch (error) {
       messageApi.error(
@@ -380,18 +380,16 @@ const MethodologyMetricSetEditor: FC<MethodologyMetricSetEditorProps> = ({
           )}
           {set.isCustomized && (
             <Popconfirm
-              title={`Return the ${set.methodology} default set to Wayd's?`}
+              title={`Reset the ${set.methodology} default set to the built-in set?`}
               description={
                 isDirty
-                  ? 'Teams that have not saved a set of their own show the set Wayd ships. Your unsaved changes are discarded.'
-                  : 'Teams that have not saved a set of their own show the set Wayd ships.'
+                  ? 'Teams that have not saved a set of their own show the built-in set. Your unsaved changes are discarded.'
+                  : 'Teams that have not saved a set of their own show the built-in set.'
               }
-              okText="Return to Wayd's"
+              okText="Reset"
               onConfirm={reset}
             >
-              <Button loading={isResetting}>
-                Return to Wayd&apos;s default
-              </Button>
+              <Button loading={isResetting}>Reset to built-in default</Button>
             </Popconfirm>
           )}
         </Flex>

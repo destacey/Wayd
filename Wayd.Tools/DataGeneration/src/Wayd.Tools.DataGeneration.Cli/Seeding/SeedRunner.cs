@@ -28,6 +28,7 @@ public sealed class SeedRunner(WaydSeedClient client, Action<string> log)
         new TeamHierarchyArea(),
         new RolesArea(),
         new StaffingArea(),
+        new TeamMetricSetsArea(),
         new PpmSettingsArea(),
         new StrategicThemesArea(),
         new PortfoliosArea(),

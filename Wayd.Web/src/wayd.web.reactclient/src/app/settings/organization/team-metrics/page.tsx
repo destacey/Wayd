@@ -86,7 +86,7 @@ const TeamMetricsSettingsPage = () => {
         >
           <ActivityLogTimeline
             {...activityLog.timelineProps}
-            emptyDescription="No changes yet. Until the first save, every methodology shows the set Wayd ships."
+            emptyDescription="No changes yet. Until the first save, every methodology shows the built-in set."
           />
         </Card>
       </Flex>

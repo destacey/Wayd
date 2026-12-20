@@ -106,11 +106,22 @@ A record's **metric set** is the metrics its page shows, in order, each with whe
 
 Teams are the only subject type with a metric set so far (`TeamMetricSubjectType`). It reads with `Permissions.Teams.View` and changes with the KPI rule: membership of the team or of any team of teams above it today. Its default set is `TeamMetricDefaultsSettings.DefaultTeamSet` for the operating model in effect now, and a metric applies while any operating model the team has had up to today is one it applies to. A team of teams has no operating model to work a default from, so it has no metric set and is reported as not found.
 
+### Computing the values
+
+`GetMetricValuesQuery` (`/api/metrics/{subjectType}/{subjectId}/values`, the `Metrics_GetMetricValues` tool) reads the set as `GetMetricSetQuery` does and hands every metric that applies to the `IMetricCalculator` registered for the subject type that says it `Computes` it, with the window and sampling the set reads it with. A metric that no longer applies, or that no calculator computes, gets no value and a reason; nothing is stored.
+
+- **One call per calculator**, with every metric it computes, so metrics that share work compute it once: `TeamMetricCalculator` (Work) runs the sprint metrics report once per window for velocity, predictability and say/do.
+- **Through the reports' own calculations**, so a card agrees with the report it opens: `GetTeamSprintMetricsQuery` for the sprint metrics, `GetTeamCadenceMetricsQuery` for velocity over cadence periods (a Kanban team with a cadence now, or one that never ran Scrum), `TeamCycleTimeMetric` (the cycle time KPI's measure) for cycle time, `CycleTimeWorkItems.Completed` and `FlowWorkItems.InProgress` for throughput and work in progress, `GetTeamsOldestInProgressWorkItemQuery` for the oldest item.
+- **Amounts in the sizing method now**, through `WorkItemEstimate.Of`; the sprint metrics fall back to item counts together while no sprint is in it, as the reports do, never one alone. `MetricValue.SizingMethod` says which, so the page can label it.
+
+A calculator is registered with `services.AddScoped<IMetricCalculator, YourCalculator>()` in `AddMetricCatalogue`, and must be public.
+
 ### Adding a subject type to metric sets
 
 1. **Register the KPI subject type** (see [Adding a subject type](#adding-a-subject-type)): metric sets reuse its key, name and activity aggregate type.
 2. **Implement `IMetricSubjectType`** in the module's Application project, public: who may read and change the set, the default set in order, and every metric that applies. Answer null for a record the caller cannot read, or a kind of record that takes no set.
 3. **Register it** with `services.AddScoped<IMetricSubjectType, YourMetricSubjectType>()` in `AddMetricCatalogue`. A subject type without one is refused by `MetricsController` (`/api/metrics/{subjectType}/{subjectId}`) with 400.
 4. **Give its metrics a scope**: a metric must apply to the subject type in the catalogue before the record can show it.
+5. **Compute its metrics**: implement `IMetricCalculator` for the subject type in the module that owns the data (see [Computing the values](#computing-the-values)); without one, every card shows no value.
 
 No migration is needed: every subject type shares the table.

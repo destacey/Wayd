@@ -33,6 +33,8 @@ export enum QueryTags {
   Kpi = 'Kpis.Kpi',
   KpiCategory = 'Kpis.Category',
   KpiScorecard = 'Kpis.Scorecard',
+  MetricSet = 'Kpis.MetricSet',
+  MetricValues = 'Kpis.MetricValues',
   Links = 'Common.Links',
   FollowStatus = 'Common.FollowStatus',
   MyFollows = 'Common.MyFollows',

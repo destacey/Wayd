@@ -545,6 +545,7 @@ Environments are **retired rather than deleted**, because historical deployments
 | `SystemSettings_SetTeamMetricDefaults` | Choose the metrics in a methodology's default team set and their order (`Permissions.SystemSettings.Update`) |
 | `SystemSettings_ResetTeamMetricDefaults` | Return a methodology's default team metric set to the one Wayd ships (`Permissions.SystemSettings.Update`) |
 | `Metrics_GetMetricSet` | A team's metric set: the metrics it shows in order, how each is read, whether it follows its default set, and the metrics it could add |
+| `Metrics_GetMetricValues` | The values of a team's metrics as its overview shows them: each over its window, in the team's sizing method, or why it has none |
 | `Metrics_SaveMetricSet` | Choose a team's metrics, their order, whether the home page shows each, and each one's window and sampling (a member of the team or of a team of teams above it, or `Permissions.Kpis.Administer`) |
 | `Metrics_ResetMetricSet` | Return a team to its default metric set, which it then follows as it changes (as for `Metrics_SaveMetricSet`) |
 
@@ -603,7 +604,7 @@ The endpoint also covers these areas:
 | `WorkProcesses_*`, `WorkTypes_*`, `WorkTypeLevels_*`, `WorkTypeTiers_*`, `WorkStatusCategories_*` | `work` | Read and manage the work processes, work types and backlog levels work items are organized by, and read each work type's workflow and its statuses |
 | `Teams_*`, `TeamsOfTeams_*` | `teams` | Create, update and deactivate teams and teams of teams; manage their members and team-of-teams memberships; read capacity, operating models, sprints, backlogs, work items, dependencies and risks, and record team risks |
 | `SystemSettings_*` | `teams` | Read the organization's default team metric set for each methodology, choose a methodology's set and its order, or return it to the one Wayd ships |
-| `Metrics_*` | `teams` | Read a team's metric set, choose its metrics and how each is read, or return it to its default set |
+| `Metrics_*` | `teams` | Read a team's metric set and its values, choose its metrics and how each is read, or return it to its default set |
 | `Employees_*` | `organization` | Look up employees, their managers and direct reports, release an employee from its people sync and activate one Wayd owns, and record or change time away |
 | `HolidayCalendars_*`, `TeamMemberRoles_*`, `TeamTypes_*` | `organization` | Manage holiday calendars and team member roles; list team types |
 | `Risks_*` | `organization` | List risks across teams or your own, read a risk and its history, create, update and delete risks, and list risk statuses, categories and grades |

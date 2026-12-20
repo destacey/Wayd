@@ -101,5 +101,6 @@ public static class MetricSetReading
         WindowSetting = MetricWindowSettingDto.FromOrNull(metric.Window, sprintMetrics),
         Sampling = KpiSamplingDto.FromOrNull(choice.Sampling ?? metric.DefaultSampling),
         SamplingIsDefault = choice.Sampling is null,
+        DefaultSampling = KpiSamplingDto.FromOrNull(metric.DefaultSampling),
     };
 }

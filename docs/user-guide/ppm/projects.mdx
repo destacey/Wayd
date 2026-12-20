@@ -244,9 +244,9 @@ If an action is missing from the menu, see [why an action might be unavailable](
 
 Project priority scores help portfolio and project leaders compare projects using a consistent, formula-driven model such as WSJF. Scoring is enabled at the [portfolio](./portfolios-programs.mdx#portfolio-project-scoring) level by assigning an active scoring model.
 
-When scoring is enabled, the project details page shows a **Priority Score** panel. The panel shows the latest score, the scoring model name, who scored it, when it was scored, and a **View history** link when score history exists.
+When scoring is enabled, the project details page shows a **Priority Score** panel. The panel shows the latest score, the scoring model name (with its version, when it is the portfolio's model), who scored it, when it was scored, and a **View history** link when score history exists. A score taken with anything but the current [version](../settings/scoring-models.mdx#versions) of the portfolio's model — an earlier version, or another model the portfolio used before — is flagged **Needs re-score**: it does not rank with the portfolio's other projects until the project is scored again.
 
-The portfolio [Ranking section](./portfolios-programs.mdx#portfolio-project-ranking) can also show the current scoring model's criterion and output columns for every ranked project. The primary output appears as the score badge. A blank score breakdown means the project is unscored or its current score was recorded with a different scoring model.
+The portfolio [Ranking section](./portfolios-programs.mdx#portfolio-project-ranking) can also show the current scoring model's criterion and output columns for every ranked project. The primary output appears as the score badge. A blank score breakdown means the project is unscored or its current score was recorded with a different scoring model. A score from an earlier version of the portfolio's model is shown, flagged for a re-score.
 
 ### Record or Update a Score
 
@@ -262,7 +262,7 @@ Each saved score is a new history entry. Re-scoring does not overwrite the previ
 
 Use **View history** in the **Priority Score** panel to review previous scores. Each score records:
 
-- The scoring model name and primary score value
+- The scoring model name and version, and the primary score value
 - The person who recorded the score and when it was recorded
 - The selected criterion ratings
 - Every calculated output value, with the primary output marked as the score

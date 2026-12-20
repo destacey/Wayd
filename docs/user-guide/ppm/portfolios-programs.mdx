@@ -67,9 +67,9 @@ stateDiagram-v2
 
 A portfolio can be assigned one active [scoring model](../settings/scoring-models.mdx). Assigning a model enables **Priority Score** on every project in the portfolio; clearing the assignment disables new scoring but does not delete existing project score history.
 
-Use **Actions → Set Scoring Model** on the portfolio detail page to assign or clear the model. Assigning and clearing take portfolio Owner or Manager (or [PPM administrator](../settings/permissions.mdx#ppm-administrator)), the same delivery leadership every other portfolio change takes. Only active scoring models can be assigned. If the assigned model is later archived, existing project scores stay intact, users can still see the recorded history, and new scores can still be recorded with it — the score form warns that the model is archived.
+Use **Actions → Set Scoring Model** on the portfolio detail page to assign or clear the model. Assigning and clearing take portfolio Owner or Manager (or [PPM administrator](../settings/permissions.mdx#ppm-administrator)), the same delivery leadership every other portfolio change takes. Only active scoring models can be assigned. Activating a [new version](../settings/scoring-models.mdx#versions) of the assigned model needs no reassignment: projects score with the new version from then on. If the assigned model is later archived, existing project scores stay intact, users can still see the recorded history, and new scores can still be recorded with it — the score form warns that the model is archived.
 
-Project scoring uses immutable snapshots: every recorded score stores the model name, each criterion rating, and every output value at the time it was recorded. This keeps prior scores meaningful even if the portfolio later switches to a different model.
+Project scoring uses immutable snapshots: every recorded score stores the model name and version, each criterion rating, and every output value at the time it was recorded. This keeps prior scores meaningful even if the portfolio later switches to a different model.
 
 ### Portfolio Project Ranking
 
@@ -79,7 +79,8 @@ Use the **Ranking** section on the portfolio detail page to review and adjust th
 
 - Display position, project name, program, status, dates, project managers, and owners
 - Score columns from the portfolio's current scoring model, when one is assigned
-- Criterion ratings and output values from each project's current score, but only when that score was recorded with the portfolio's current scoring model
+- Criterion ratings and output values from each project's current score, when that score was recorded with the portfolio's scoring model. Values are matched to the columns by token, so a score from an earlier [version](../settings/scoring-models.mdx#versions) of the model fills the columns it shares with the current one
+- A warning-coloured score badge on a score taken with an earlier version of the model, which no longer compares with scores from the current version. Its tooltip names the version; the badge reads **Needs re-score** when that version had no value for the current primary output
 - A score badge on the primary output column, which project managers can use to score or re-score a project
 
 Portfolio Owners and Managers — and [PPM administrators](../settings/permissions.mdx#ppm-administrator) — can drag one or more projects to reorder them. Dragging is available only when the board is in its natural rank order; clear sorting, filters, and search to enable ranking. Completed and Canceled projects are not shown in the Ranking section, but they keep their underlying rank so historical order remains stable.

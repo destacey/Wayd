@@ -11,6 +11,10 @@ const scoringModel = (
     name: 'WSJF',
     description: 'Weighted shortest job first',
     state: { id: 2, name: 'Active' },
+    versionId: 'c8d3e100-0000-0000-0000-000000000002',
+    version: 2,
+    versionState: { id: 2, name: 'Active' },
+    changeNote: null,
     criteria: [],
     scales: [],
     outputs: [],
@@ -34,10 +38,38 @@ describe('ScoringModelFacts', () => {
 
   it('omits an empty description', () => {
     // Arrange / Act
-    render(<ScoringModelFacts scoringModel={scoringModel({ description: '' })} />)
+    render(
+      <ScoringModelFacts scoringModel={scoringModel({ description: '' })} />,
+    )
 
     // Assert
     expect(screen.queryByText('Description')).not.toBeInTheDocument()
+  })
+
+  it('names the version on show and its state as people say it', () => {
+    // Arrange / Act
+    render(
+      <ScoringModelFacts
+        scoringModel={scoringModel({
+          version: 3,
+          versionState: { id: 1, name: 'Proposed' },
+          changeNote: 'Added Strategic Fit',
+        })}
+      />,
+    )
+
+    // Assert
+    expect(valueFor('Version')).toBe('3 · Draft')
+    expect(valueFor('Change Note')).toBe('Added Strategic Fit')
+  })
+
+  it('omits an empty change note', () => {
+    // Arrange / Act
+    render(<ScoringModelFacts scoringModel={scoringModel()} />)
+
+    // Assert
+    expect(valueFor('Version')).toBe('2 · Current')
+    expect(screen.queryByText('Change Note')).not.toBeInTheDocument()
   })
 
   it('tolerates a model with no state', () => {

@@ -78,15 +78,15 @@ const ProjectScoreHistoryDrawer: FC<ProjectScoreHistoryDrawerProps> = ({
             <WaydList.Item
               onClick={() => setSelectedScoreId(score.id)}
               style={{ cursor: 'pointer' }}
-              actions={[
-                <Typography.Link key="view">View</Typography.Link>,
-              ]}
+              actions={[<Typography.Link key="view">View</Typography.Link>]}
             >
               <WaydList.Item.Meta
                 title={
                   <>
                     <Text strong>{score.primaryValue}</Text>{' '}
-                    <Tag>{score.scoringModelName}</Tag>
+                    <Tag>
+                      {score.scoringModelName} v{score.scoringModelVersion}
+                    </Tag>
                   </>
                 }
                 description={

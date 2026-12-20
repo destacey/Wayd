@@ -89226,7 +89226,8 @@
           "scoringModelName",
           "value",
           "scoredOn",
-          "scoringModelId"
+          "scoringModelId",
+          "needsRescore"
         ],
         "type": "object",
         "properties": {
@@ -89259,6 +89260,18 @@
           "scoringModelName": {
             "type": "string",
             "description": "The scoring model's name, as it was at scoring time."
+          },
+          "scoringModelVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The version of the portfolio's scoring model the score was taken with; null when it was taken with another\nmodel, or the portfolio has none.",
+            "format": "int32"
+          },
+          "needsRescore": {
+            "type": "boolean",
+            "description": "Whether the score was taken with anything but the current version of the portfolio's scoring model (an\nearlier version, or another model), so it does not rank with the portfolio's other projects until the\nproject is scored again. False when the portfolio has no scoring model."
           }
         },
         "additionalProperties": false,

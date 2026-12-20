@@ -15,8 +15,11 @@ export enum ScoringModelStateAction {
 }
 
 export interface ChangeScoringModelStateFormProps {
+  /** The model, with the version to activate when activating. */
   scoringModel: ScoringModelDetailsDto
   stateAction: ScoringModelStateAction
+  /** The model's current version when activating a later one, which it supersedes. */
+  currentVersion?: number
   onFormComplete: () => void
   onFormCancel: () => void
 }
@@ -24,6 +27,7 @@ export interface ChangeScoringModelStateFormProps {
 const ChangeScoringModelStateForm = ({
   scoringModel,
   stateAction,
+  currentVersion,
   onFormComplete,
   onFormCancel,
 }: ChangeScoringModelStateFormProps) => {
@@ -56,7 +60,11 @@ const ChangeScoringModelStateForm = ({
         stateAction === ScoringModelStateAction.Activate
           ? 'activated'
           : 'archived'
-      messageApi.success(`Successfully ${pastTense} scoring model.`)
+      messageApi.success(
+        currentVersion === undefined
+          ? `Successfully ${pastTense} scoring model.`
+          : `Version ${scoringModel.version} is now the current version.`,
+      )
       return true
     },
     onComplete: onFormComplete,
@@ -67,7 +75,11 @@ const ChangeScoringModelStateForm = ({
 
   return (
     <Modal
-      title={`Are you sure you want to ${stateAction} this Scoring Model?`}
+      title={
+        currentVersion === undefined
+          ? `Are you sure you want to ${stateAction} this Scoring Model?`
+          : `Are you sure you want to activate version ${scoringModel.version}?`
+      }
       open={isOpen}
       onOk={handleOk}
       okText={stateAction}
@@ -80,9 +92,11 @@ const ChangeScoringModelStateForm = ({
         <div>
           {scoringModel?.key} - {scoringModel?.name}
         </div>
-        {stateAction === ScoringModelStateAction.Activate
-          ? 'Activating locks the model so it can no longer be edited.'
-          : 'This action cannot be undone.'}
+        {stateAction === ScoringModelStateAction.Archive
+          ? 'This action cannot be undone.'
+          : currentVersion === undefined
+            ? 'Activating locks the model so it can no longer be edited.'
+            : `Version ${scoringModel.version} becomes the current version and is locked. Version ${currentVersion} is superseded: scores taken with it are flagged for a re-score and no longer rank with new scores.`}
       </Space>
     </Modal>
   )

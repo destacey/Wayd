@@ -1,10 +1,12 @@
 import {
   scoringModelsArchive,
   scoringModelsCreate,
+  scoringModelsCreateVersion,
   scoringModelsDelete,
   scoringModelsGetActivities,
   scoringModelsGetScoringModel,
   scoringModelsGetScoringModels,
+  scoringModelsGetVersions,
   scoringModelsUpdate,
 } from '@/src/services/api/scoring-models'
 import {
@@ -13,7 +15,9 @@ import {
   scoringModelVersionsAddOutput,
   scoringModelVersionsAddScale,
   scoringModelVersionsAddScaleLevel,
+  scoringModelVersionsDeleteVersion,
   scoringModelVersionsEvaluate,
+  scoringModelVersionsGetVersion,
   scoringModelVersionsRemoveCriterion,
   scoringModelVersionsRemoveOutput,
   scoringModelVersionsRemoveScale,
@@ -26,6 +30,7 @@ import {
   scoringModelVersionsUpdateOutput,
   scoringModelVersionsUpdateScale,
   scoringModelVersionsUpdateScaleLevel,
+  scoringModelVersionsUpdateVersion,
 } from '@/src/services/api/scoring-model-versions'
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
@@ -40,6 +45,7 @@ import {
   ScoringModelListDto,
   ScoringModelOutputRequest,
   ScoringModelState,
+  ScoringModelVersionListDto,
   ScoringScaleLevelRequest,
   ScoringScaleRequest,
   UpdateScoringModelRequest,
@@ -70,6 +76,62 @@ export const scoringModelsApi = apiSlice.injectEndpoints({
         { type: QueryTags.ScoringModel, id: arg },
       ],
     }),
+    getScoringModelVersions: builder.query<
+      ScoringModelVersionListDto[],
+      string
+    >({
+      queryFn: (idOrKey) => fromApi(() => scoringModelsGetVersions(idOrKey)),
+      // Also VERSIONS: a call that adds or removes a version has the model's id, while this may be read by its key.
+      providesTags: (result, error, idOrKey) => [
+        { type: QueryTags.ScoringModel, id: `versions-${idOrKey}` },
+        { type: QueryTags.ScoringModel, id: 'VERSIONS' },
+      ],
+    }),
+    getScoringModelVersion: builder.query<ScoringModelDetailsDto, string>({
+      queryFn: (versionId) =>
+        fromApi(() => scoringModelVersionsGetVersion(versionId)),
+      // Also family-{model id}, for the model's own edits (name, state) shown on every version. Deleting a draft does
+      // not invalidate it, so the deleted version is not refetched while still on screen.
+      providesTags: (result, error, versionId) => [
+        { type: QueryTags.ScoringModel, id: `version-${versionId}` },
+        ...(result
+          ? [{ type: QueryTags.ScoringModel, id: `family-${result.id}` }]
+          : []),
+      ],
+    }),
+    createScoringModelVersion: builder.mutation<
+      string,
+      { id: string; changeNote?: string | null }
+    >({
+      queryFn: ({ id, changeNote }) =>
+        fromApi(() => scoringModelsCreateVersion(id, { changeNote })),
+      invalidatesTags: unlessRefused([{ type: QueryTags.ScoringModel }]),
+    }),
+    updateScoringModelVersion: builder.mutation<
+      void,
+      { versionId: string; changeNote?: string | null }
+    >({
+      queryFn: ({ versionId, changeNote }) =>
+        fromApi(() =>
+          scoringModelVersionsUpdateVersion(versionId, { changeNote }),
+        ),
+      invalidatesTags: unlessRefused([{ type: QueryTags.ScoringModel }]),
+    }),
+    // Deletes a draft; `id` is its model's. Not by type: that would refetch the deleted version, still on screen
+    // until the page moves off it, and fail.
+    deleteScoringModelVersion: builder.mutation<
+      void,
+      { id: string; versionId: string }
+    >({
+      queryFn: ({ versionId }) =>
+        fromApi(() => scoringModelVersionsDeleteVersion(versionId)),
+      invalidatesTags: unlessRefused((result, arg) => [
+        { type: QueryTags.ScoringModel, id: 'LIST' },
+        { type: QueryTags.ScoringModel, id: 'VERSIONS' },
+        { type: QueryTags.ScoringModel, id: arg.id },
+        { type: QueryTags.ActivityLog, id: arg.id },
+      ]),
+    }),
     createScoringModel: builder.mutation<string, CreateScoringModelRequest>({
       queryFn: (request) => fromApi(() => scoringModelsCreate(request)),
       invalidatesTags: unlessRefused([
@@ -85,6 +147,7 @@ export const scoringModelsApi = apiSlice.injectEndpoints({
       invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.ScoringModel, id: 'LIST' },
         { type: QueryTags.ScoringModel, id: arg.id },
+        { type: QueryTags.ScoringModel, id: `family-${arg.id}` },
         { type: QueryTags.ActivityLog, id: arg.id },
       ]),
     }),
@@ -94,7 +157,9 @@ export const scoringModelsApi = apiSlice.injectEndpoints({
         { type: QueryTags.ScoringModel, id: 'LIST' },
       ]),
     }),
-    // Activates the version; `id` is its model's, which the model's queries are tagged by.
+    // Activates the version; `id` is its model's, whose history it reaches. By type for the rest: the version it
+    // supersedes, and the model's version list, are tagged by ids the call does not have. Project scores taken with
+    // the superseded version now need a re-score, so every view that flags one reloads.
     activateScoringModel: builder.mutation<
       void,
       { id: string; versionId: string }
@@ -102,9 +167,12 @@ export const scoringModelsApi = apiSlice.injectEndpoints({
       queryFn: ({ versionId }) =>
         fromApi(() => scoringModelVersionsActivate(versionId)),
       invalidatesTags: unlessRefused((result, arg) => [
-        { type: QueryTags.ScoringModel, id: 'LIST' },
-        { type: QueryTags.ScoringModel, id: arg.id },
+        { type: QueryTags.ScoringModel },
         { type: QueryTags.ActivityLog, id: arg.id },
+        { type: QueryTags.Project },
+        { type: QueryTags.PortfolioProjects },
+        { type: QueryTags.ProgramProjects },
+        { type: QueryTags.PortfolioRankingScoreboard },
       ]),
     }),
     archiveScoringModel: builder.mutation<void, string>({
@@ -112,6 +180,7 @@ export const scoringModelsApi = apiSlice.injectEndpoints({
       invalidatesTags: unlessRefused((result, arg) => [
         { type: QueryTags.ScoringModel, id: 'LIST' },
         { type: QueryTags.ScoringModel, id: arg },
+        { type: QueryTags.ScoringModel, id: `family-${arg}` },
         { type: QueryTags.ActivityLog, id: arg },
       ]),
     }),
@@ -316,6 +385,11 @@ export const scoringModelsApi = apiSlice.injectEndpoints({
 export const {
   useGetScoringModelsQuery,
   useGetScoringModelQuery,
+  useGetScoringModelVersionsQuery,
+  useGetScoringModelVersionQuery,
+  useCreateScoringModelVersionMutation,
+  useUpdateScoringModelVersionMutation,
+  useDeleteScoringModelVersionMutation,
   useGetScoringModelActivitiesQuery,
   useLazyGetScoringModelActivitiesQuery,
   useCreateScoringModelMutation,

@@ -2,7 +2,8 @@
 
 import { useGetProjectScoringContextQuery } from '@/src/store/features/ppm/project-scores-api'
 import { NavigationDto, ScoreSummaryDto } from '@/src/services/api/wayd.schemas'
-import { Button, Card, Divider, Flex, Typography, theme } from 'antd'
+import { WaydTooltip } from '@/src/components/common'
+import { Button, Card, Divider, Flex, Tag, Typography, theme } from 'antd'
 import { FC, useState } from 'react'
 import dayjs from 'dayjs'
 import RecordProjectScoreForm from './record-project-score-form'
@@ -80,10 +81,27 @@ const ProjectScoreCard: FC<ProjectScoreCardProps> = ({
           >
             {currentScore.value.toFixed(2)}
           </Title>
+          {currentScore.needsRescore && (
+            <WaydTooltip
+              trigger={['hover', 'focus']}
+              title={
+                currentScore.scoringModelVersion != null
+                  ? `Scored with version ${currentScore.scoringModelVersion} of the scoring model; re-score it to compare with projects scored on the current version.`
+                  : "Scored with a scoring model other than the portfolio's; re-score it to rank it with the portfolio's projects."
+              }
+            >
+              {/* Focusable, and the tooltip opens on focus, so its explanation reaches keyboard users. */}
+              <Tag color="warning" tabIndex={0} style={{ marginInlineEnd: 0 }}>
+                Needs re-score
+              </Tag>
+            </WaydTooltip>
+          )}
           <Flex vertical>
             <Text style={{ lineHeight: 1.2 }}>
-              {currentScore.scoringModelName} ·{' '}
-              {dayjs(currentScore.scoredOn).format('MMM D, YYYY')}
+              {currentScore.scoringModelName}
+              {currentScore.scoringModelVersion != null &&
+                ` v${currentScore.scoringModelVersion}`}{' '}
+              · {dayjs(currentScore.scoredOn).format('MMM D, YYYY')}
             </Text>
             {currentScore.scoredBy && (
               <Text type="secondary" style={{ fontSize: 12, lineHeight: 1.2 }}>

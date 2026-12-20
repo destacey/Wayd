@@ -78,6 +78,11 @@ export interface ActivityLogTimelineProps {
    * Where the record a related entry was raised on lives. Omitted, the record is named without a link.
    */
   raisedOnHref?: (record: NavigationDto) => string
+  /**
+   * Which part of the record an entry belongs to, in words, shown beside its title; undefined for the record
+   * itself. A scoring model labels each entry with its version.
+   */
+  entryContext?: (activity: ActivityLogDto) => string | undefined
 }
 
 const formatFieldLabel = (key: string): string => {
@@ -363,6 +368,7 @@ export const ActivityLogTimeline: FC<ActivityLogTimelineProps> = ({
   showExportButton = false,
   emptyDescription = 'No activity has been recorded for this record.',
   raisedOnHref,
+  entryContext,
 }) => {
   const { token } = theme.useToken()
   const { message: messageApi } = App.useApp()
@@ -722,6 +728,19 @@ export const ActivityLogTimeline: FC<ActivityLogTimelineProps> = ({
                               via {clientHost(entry.clientId)}
                             </Text>
                           </Tooltip>
+                        )}
+
+                        {entryContext?.(entry) && (
+                          <Text
+                            type="secondary"
+                            ellipsis
+                            style={{
+                              fontSize: token.fontSizeSM,
+                              maxWidth: 200,
+                            }}
+                          >
+                            · {entryContext(entry)}
+                          </Text>
                         )}
 
                         {entry.isRelated && (

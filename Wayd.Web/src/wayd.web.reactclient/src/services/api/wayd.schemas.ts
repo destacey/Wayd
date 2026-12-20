@@ -14559,6 +14559,18 @@ export interface ScoreSummaryDto {
   scoredBy?: EmployeeNavigationDto | null;
   /** The scoring model's name, as it was at scoring time. */
   scoringModelName: string;
+  /**
+     * The version of the portfolio's scoring model the score was taken with; null when it was taken with another
+     * model, or the portfolio has none.
+     * @nullable
+     */
+  scoringModelVersion?: number | null;
+  /**
+     * Whether the score was taken with anything but the current version of the portfolio's scoring model (an
+     * earlier version, or another model), so it does not rank with the portfolio's other projects until the
+     * project is scored again. False when the portfolio has no scoring model.
+     */
+  needsRescore: boolean;
 }
 
 /**

@@ -767,6 +767,28 @@ describe('ActivityLogTimeline', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('labels an entry with the part of the record it belongs to', () => {
+    // Arrange
+    const activities = [
+      createActivity({ id: 2, aggregateId: 'version-2' }),
+      createActivity({ id: 1, aggregateId: 'record' }),
+    ]
+
+    // Act
+    render(
+      <ActivityLogTimeline
+        activities={activities}
+        isLoading={false}
+        entryContext={(entry) =>
+          entry.aggregateId === 'version-2' ? 'version 2' : undefined
+        }
+      />,
+    )
+
+    // Assert
+    expect(screen.getAllByText('· version 2')).toHaveLength(1)
+  })
+
   it('names and links the record a related entry was raised on', () => {
     render(
       <ActivityLogTimeline

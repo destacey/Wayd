@@ -12,8 +12,10 @@ using Wayd.Common.Domain.Scoring;
 using Wayd.Common.Domain.Scoring.Enums;
 using Wayd.Common.Domain.Tests.Data;
 using Wayd.Common.Models;
+using Mapster;
 using Wayd.Infrastructure.Persistence.Context;
 using Wayd.ProjectPortfolioManagement.Application.Portfolios.Ranking.Queries;
+using Wayd.ProjectPortfolioManagement.Application.Projects.Dtos;
 using Wayd.ProjectPortfolioManagement.Domain.Models;
 using Wayd.ProjectPortfolioManagement.Domain.Models.Authorization;
 using Wayd.ProjectPortfolioManagement.IntegrationTests.Infrastructure;
@@ -320,6 +322,75 @@ public sealed class ScoringModelVersionTests(SqlServerDbContextFixture fixture)
             .Should().Equal((staleId, 1, true, 4m), (freshId, 2, false, 5m));
         result.Projects.Single(p => p.ProjectId == staleId).Ratings.Select(r => r.CriterionToken)
             .Should().Equal(result.ScoringModel.Criteria.Select(c => c.Token), "an earlier version's values line up with the current columns by token");
+
+        // The project's own score summary, on its page and in project lists, carries the same flag.
+        var details = await query.Projects.Where(p => p.Id == staleId || p.Id == freshId)
+            .ProjectToType<ProjectDetailsDto>(ProjectDetailsDto.CreateTypeAdapterConfig(now, null, isPpmAdministrator: true))
+            .ToListAsync(ct);
+        details.OrderBy(p => p.CurrentScore!.ScoringModelVersion)
+            .Select(p => (p.Id, p.CurrentScore!.ScoringModelVersion, p.CurrentScore.NeedsRescore))
+            .Should().Equal((staleId, 1, true), (freshId, 2, false));
+        var list = await query.Projects.Where(p => p.Id == staleId)
+            .ProjectToType<ProjectListDto>(ProjectListDto.CreateTypeAdapterConfig(now, null, isPpmAdministrator: true))
+            .SingleAsync(ct);
+        (list.CurrentScore!.ScoringModelVersion, list.CurrentScore.NeedsRescore).Should().Be((1, true));
+    }
+
+    [Fact]
+    public async Task ProjectScoreSummary_FlagsAScoreFromAnotherModelForARescore()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        var previous = await SeedActiveModel(ct);
+        var now = SqlServerDbContextFixture.FixedNow;
+        Guid projectId;
+        await using (var context = _fixture.CreateContext())
+        {
+            var employee = Employee.Create(new PersonName("Ada", null, "Lovelace"), "E1000", hireDate: now,
+                new EmailAddress("ada.lovelace@acme.example"), jobTitle: null, department: null, officeLocation: null,
+                managerId: null, isActive: true, employeeType: null, EventActor.System, now);
+            context.Employees.Add(employee);
+            var scorer = new PpmActor(employee.Id, IsPpmAdministrator: true, "integration-test-user");
+            var category = ExpenditureCategory.Create("Capital", "Capital spend", isCapitalizable: true, requiresDepreciation: true);
+            context.ExpenditureCategories.Add(category);
+            var replacement = new ScoringModelFaker().AsUnsaved().AsActiveWith(
+                [], [("Value", "V", null, null)], [("Score", "S", "V", true)]);
+            context.ScoringModelFamilies.Add(replacement.Family!);
+            var portfolio = ProjectPortfolio.Create("Delivery", "Delivery portfolio", null, EventActor.System, now);
+            context.Portfolios.Add(portfolio);
+            await context.SaveChangesAsync(ct);
+            portfolio.Activate(PpmActor.System, now.InUtc().Date, now);
+            var project = portfolio.CreateProject("Moved", "Scored under the portfolio's earlier model", new ProjectKey("MVD"),
+                category.Id, null, null, null, null, null, null, now, PpmActor.System).Value;
+            await context.SaveChangesAsync(ct);
+
+            var previousFamily = await context.ScoringModelFamilies.Include(f => f.Versions)
+                .SingleAsync(f => f.Id == previous.FamilyId, ct);
+            portfolio.AssignScoringModel(previousFamily, PpmActor.System, now).IsSuccess.Should().BeTrue();
+            var v1 = await context.ScoringModels.Include(v => v.Criteria).Include(v => v.Outputs).Include(v => v.Scales)
+                .SingleAsync(v => v.Id == previous.Id, ct);
+            project.RecordScore(v1, Ratings(v1, ("BV", 8m), ("JS", 2m)), null, scorer, ProjectAncestryRoles.None, now)
+                .IsSuccess.Should().BeTrue();
+            await context.SaveChangesAsync(ct);
+
+            portfolio.AssignScoringModel(replacement.Family!, PpmActor.System, now).IsSuccess.Should().BeTrue();
+            await context.SaveChangesAsync(ct);
+            projectId = project.Id;
+        }
+
+        await using var query = _fixture.CreateContext();
+
+        // Act
+        var details = await query.Projects.Where(p => p.Id == projectId)
+            .ProjectToType<ProjectDetailsDto>(ProjectDetailsDto.CreateTypeAdapterConfig(now, null, isPpmAdministrator: true))
+            .SingleAsync(ct);
+        var list = await query.Projects.Where(p => p.Id == projectId)
+            .ProjectToType<ProjectListDto>(ProjectListDto.CreateTypeAdapterConfig(now, null, isPpmAdministrator: true))
+            .SingleAsync(ct);
+
+        // Assert
+        (details.CurrentScore!.ScoringModelVersion, details.CurrentScore.NeedsRescore).Should().Be(((int?)null, true));
+        (list.CurrentScore!.ScoringModelVersion, list.CurrentScore.NeedsRescore).Should().Be(((int?)null, true));
     }
 
     private static IReadOnlyDictionary<Guid, decimal> Ratings(ScoringModel version, params (string Token, decimal Value)[] values)

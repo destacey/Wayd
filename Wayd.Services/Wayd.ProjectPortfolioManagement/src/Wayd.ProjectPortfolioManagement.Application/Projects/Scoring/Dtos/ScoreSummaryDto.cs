@@ -24,4 +24,17 @@ public sealed record ScoreSummaryDto
     public EmployeeNavigationDto? ScoredBy { get; set; }
     /// <summary>The scoring model's name, as it was at scoring time.</summary>
     public required string ScoringModelName { get; set; }
+
+    /// <summary>
+    /// The version of the portfolio's scoring model the score was taken with; null when it was taken with another
+    /// model, or the portfolio has none.
+    /// </summary>
+    public int? ScoringModelVersion { get; set; }
+
+    /// <summary>
+    /// Whether the score was taken with anything but the current version of the portfolio's scoring model (an
+    /// earlier version, or another model), so it does not rank with the portfolio's other projects until the
+    /// project is scored again. False when the portfolio has no scoring model.
+    /// </summary>
+    public bool NeedsRescore { get; set; }
 }

@@ -87,7 +87,8 @@ public static class MetricSetReading
         };
     }
 
-    private static MetricSetMetricDto ToDto(MetricChoice choice, MetricDescriptor metric, MetricSubject subject, SprintMetricsSettings sprintMetrics) => new()
+    /// <summary>One metric of a record's set, with the settings <paramref name="choice"/> reads it with.</summary>
+    public static MetricSetMetricDto ToDto(MetricChoice choice, MetricDescriptor metric, MetricSubject subject, SprintMetricsSettings sprintMetrics) => new()
     {
         Code = metric.Code,
         Name = metric.Name,

@@ -345,16 +345,11 @@
   padding-top: 16px;
 }
 
-.teamFlowMetrics {
+/* A team's home metrics in My teams: as many to a row as fit, each wide enough for its window. */
+.teamMetrics {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 8px;
-}
-
-/* Lets a long title shrink to an ellipsis instead of pushing its age onto a new line. */
-.teamOldestTitle {
-  min-width: 0;
-  flex: 1 1 120px;
 }
 
 /* A team of teams' rows in the My teams of teams widget: status, name, then its signal. */

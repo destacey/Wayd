@@ -9,6 +9,9 @@ import {
 } from '@/src/services/api/wayd.schemas'
 import { sizingMethodMeasure } from '@/src/utils'
 
+/** A team's velocity, whose window counts sprints or cadence periods as the team works. */
+export const TEAM_VELOCITY = 'work.team-velocity'
+
 /** What a window's periods are called on the record: a Scrum team's sprints, a Kanban team's cadence periods. */
 export type PeriodNoun = 'sprints' | 'periods'
 

@@ -50,33 +50,11 @@ public sealed class GetMetricValuesQueryHandler(
             .FirstOrDefaultAsync(cancellationToken);
         var sprintMetrics = await _sprintMetrics.Get(cancellationToken);
 
-        var metrics = (saved ?? subject.Subject.DefaultChoices)
-            .Select(c => (Choice: c, Metric: MetricCatalogue.Resolve(c.Code)))
-            .Where(p => p.Metric.IsSuccess)
-            .Select(p => new MetricComputation(
-                p.Metric.Value,
-                p.Choice.Window ?? p.Metric.Value.Window?.Default(sprintMetrics),
-                p.Choice.Sampling ?? p.Metric.Value.DefaultSampling))
+        var metrics = MetricSetValues.Read(saved ?? subject.Subject.DefaultChoices, sprintMetrics)
+            .Select(m => m.Computation)
             .ToList();
 
-        var values = new Dictionary<string, MetricValue>(StringComparer.OrdinalIgnoreCase);
-        foreach (var metric in metrics.Where(m => !subject.Subject.Applies(m.Metric)))
-            values[metric.Metric.Code] = MetricValue.NoValue(metric.Metric.Code, $"{metric.Metric.Name} no longer applies to {subject.Subject.Name}.");
-
-        var applicable = metrics.Where(m => subject.Subject.Applies(m.Metric)).ToList();
-        foreach (var calculator in _calculators.Where(c => string.Equals(c.SubjectType, subject.SubjectType, StringComparison.OrdinalIgnoreCase)))
-        {
-            var mine = applicable.Where(m => !values.ContainsKey(m.Metric.Code) && calculator.Computes(m.Metric)).ToList();
-            if (mine.Count == 0)
-                continue;
-
-            var computed = await calculator.Compute(subject.SubjectId, mine, cancellationToken);
-            foreach (var value in computed)
-                values[value.Code] = value;
-        }
-
-        return Result.Success<List<MetricValueDto>?>([.. metrics.Select(m => MetricValueDto.From(
-            values.GetValueOrDefault(m.Metric.Code)
-                ?? MetricValue.NoValue(m.Metric.Code, $"{m.Metric.Name} is not computed for {subject.Descriptor.DisplayName.ToLowerInvariant()} records.")))]);
+        return Result.Success<List<MetricValueDto>?>(
+            await MetricSetValues.Compute(subject, metrics, _calculators, cancellationToken));
     }
 }

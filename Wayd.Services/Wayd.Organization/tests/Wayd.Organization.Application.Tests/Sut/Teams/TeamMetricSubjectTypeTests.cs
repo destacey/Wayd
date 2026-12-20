@@ -126,7 +126,7 @@ public sealed class TeamMetricSubjectTypeTests : IDisposable
     }
 
     [Fact]
-    public async Task Resolve_ShouldApplyEveryMetricTheTeamsHistoryAppliesTo()
+    public async Task Resolve_ShouldApplyOnlyTheMetricsTheCurrentModelAppliesTo_NotThoseOfAnEarlierOne()
     {
         // Arrange
         var team = TeamWith((ActiveDate, Methodology.Scrum, false), (new LocalDate(2026, 6, 1), Methodology.Kanban, true));
@@ -135,7 +135,8 @@ public sealed class TeamMetricSubjectTypeTests : IDisposable
         var subject = await CreateSut().Resolve(team.Id, TestContext.Current.CancellationToken);
 
         // Assert
-        Ours(subject!.Applicable).Should().BeEquivalentTo([Pace.Code, Flow.Code, Cadenced.Code]);
+        Ours(subject!.Applicable).Should().BeEquivalentTo([Flow.Code, Cadenced.Code]);
+        subject.Applies(Pace).Should().BeFalse("a team that has left Scrum no longer reads its sprint metrics on its cards");
     }
 
     [Fact]
@@ -234,7 +235,7 @@ public sealed class TeamMetricSubjectTypeTests : IDisposable
     }
 
     [Fact]
-    public async Task Resolve_ShouldApplyAModelThatHasBegunInItsOwnZone_AsTheDefaultSetDoes()
+    public async Task Resolve_ShouldApplyAModelThatHasBegunInItsOwnZone()
     {
         // Arrange: 12:00 UTC on 19 December is already 20 December in Kiritimati (UTC+14), and still the 19th in the
         // system calendar's zone.
@@ -247,7 +248,7 @@ public sealed class TeamMetricSubjectTypeTests : IDisposable
 
         // Assert
         Ours(subject!.DefaultSet).Should().Equal(Flow.Code, Cadenced.Code);
-        Ours(subject.Applicable).Should().BeEquivalentTo([Pace.Code, Flow.Code, Cadenced.Code]);
+        Ours(subject.Applicable).Should().BeEquivalentTo([Flow.Code, Cadenced.Code]);
     }
 
     [Fact]

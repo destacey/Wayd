@@ -1,5 +1,6 @@
 using System.Reflection;
 using AwesomeAssertions;
+using CSharpFunctionalExtensions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
@@ -10,11 +11,15 @@ using Wayd.Common.Application.Identity.Roles;
 using Wayd.Common.Application.Identity.Users;
 using Wayd.Common.Application.FeatureManagement;
 using Wayd.Common.Application.Interfaces;
+using Wayd.Common.Application.Metrics.Dtos;
+using Wayd.Common.Application.Metrics.Queries;
 using Wayd.Common.Application.Requests.Organization;
 using Wayd.Common.Domain.Authorization;
 using Wayd.Common.Domain.Enums.Organization;
 using Wayd.Common.Domain.Enums.Work;
 using Wayd.Common.Domain.FeatureManagement;
+using Wayd.Common.Domain.Kpis;
+using Wayd.Common.Domain.Metrics;
 using Wayd.Common.Domain.Models.Organizations;
 using Wayd.Common.Domain.StatusWorkflows.Enums;
 using Wayd.DemandManagement.Application.IntakeDesks.Dtos;
@@ -499,8 +504,28 @@ public sealed class MeControllerTests
         dispatcher
             .Setup(d => d.Send(It.IsAny<GetTeamsOpenRiskCountQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Dictionary<Guid, int>());
+        dispatcher
+            .Setup(d => d.Send(It.IsAny<GetHomeMetricsQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(new Dictionary<Guid, List<HomeMetricDto>>()));
         return dispatcher;
     }
+
+    private static HomeMetricDto HomeMetric(string code, double value) => new()
+    {
+        Metric = new MetricSetMetricDto
+        {
+            Code = code,
+            Name = code,
+            Description = $"{code} of the team.",
+            Kind = KpiMetricKind.Count,
+            Unit = new MetricUnitDto(null, CountsInSizing: true, FollowsSizing: true),
+            ShowOnHome = true,
+            Applies = true,
+            WindowIsDefault = true,
+            SamplingIsDefault = true,
+        },
+        Value = new MetricValueDto { Code = code, Value = value, SizingMethod = SizingMethod.StoryPoints },
+    };
 
     private static readonly string[] _allSummaryPermissions =
     [
@@ -554,60 +579,50 @@ public sealed class MeControllerTests
         var first = summary.Teams[0];
         first.Methodology.Should().Be(Methodology.Scrum);
         first.Sprint!.ActiveSprint.Should().Be(sprint);
-        first.Flow.Should().BeNull();
         summary.Teams[1].Sprint.Should().NotBeNull();
         summary.Teams[1].Sprint!.ActiveSprint.Should().BeNull();
         dispatcher.Verify(d => d.Send(It.IsAny<GetKanbanTeamsWindowMetricsQuery>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
-    public async Task GetTeamsSummary_KanbanTeamWithACadence_ReturnsItsFlowAndCurrentPeriod()
+    public async Task GetTeamsSummary_EachTeam_ReturnsTheMetricsItsSetMarksForHome()
     {
         // Arrange
-        var team = SummaryTeam("Flow");
-        var cadence = ReportingCadence.Create(2, new LocalDate(2026, 11, 2)).Value;
-        var oldest = new InProgressWorkItemDto { Id = Guid.NewGuid(), Key = "WAYD-7", WorkspaceKey = "WAYD", Title = "Old item", ActivatedOn = SummaryNow.Minus(Duration.FromDays(20)) };
-        var dispatcher = SummaryOf(SummaryNow, [team], new()
+        var kanban = SummaryTeam("Kanban");
+        var scrum = SummaryTeam("Scrum");
+        var dispatcher = SummaryOf(SummaryNow, [kanban, scrum], new()
         {
-            [team.Id] = [Model(new LocalDate(2026, 1, 1), null, Methodology.Kanban, cadence: cadence)],
+            [kanban.Id] = [Model(new LocalDate(2026, 1, 1), null, Methodology.Kanban)],
+            [scrum.Id] = [Model(new LocalDate(2026, 1, 1), null, Methodology.Scrum)],
         }, _allSummaryPermissions);
+        var throughput = HomeMetric("work.team.throughput", 9);
+        var velocity = HomeMetric("work.team.velocity", 21);
         dispatcher
-            .Setup(d => d.Send(It.IsAny<GetKanbanTeamsWindowMetricsQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync([new KanbanTeamWindowMetricsDto
+            .Setup(d => d.Send(It.IsAny<GetHomeMetricsQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(new Dictionary<Guid, List<HomeMetricDto>>
             {
-                Team = team,
-                TimeZone = "Etc/UTC",
-                CompletedWorkItems = 9,
-                InProgressWorkItems = 4,
-                MedianCycleTimeDays = 3.5,
-                CycleTime = CycleTimeSummary.Of([2, 3, 7]),
-            }]);
-        dispatcher
-            .Setup(d => d.Send(It.IsAny<GetTeamsOldestInProgressWorkItemQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<Guid, InProgressWorkItemDto> { [team.Id] = oldest });
+                [kanban.Id] = [throughput],
+                [scrum.Id] = [velocity],
+            }));
 
         // Act
         var summary = await GetSummary();
 
         // Assert
-        var flow = summary.Teams.Single().Flow!;
-        flow.CurrentPeriod.Should().Be(new MyTeamReportingPeriodResponse { Start = new LocalDate(2026, 11, 2), End = new LocalDate(2026, 11, 15) });
-        flow.InProgressCount.Should().Be(4);
-        flow.CompletedCount.Should().Be(9);
-        flow.CompletedSince.Should().Be(new LocalDate(2026, 10, 27));
-        flow.AverageCycleTimeDays.Should().Be(4);
-        flow.OldestInProgress.Should().Be(oldest);
-        summary.Teams.Single().Sprint.Should().BeNull();
+        summary.Teams.Single(t => t.Team.Id == kanban.Id).Metrics.Should().Equal(throughput);
+        summary.Teams.Single(t => t.Team.Id == scrum.Id).Metrics.Should().Equal(velocity);
         dispatcher.Verify(d => d.Send(
-            It.Is<GetKanbanTeamsWindowMetricsQuery>(q => q.Start == new LocalDate(2026, 10, 27) && q.End == new LocalDate(2026, 11, 9) && q.TeamIds.Single() == team.Id),
+            It.Is<GetHomeMetricsQuery>(q => q.SubjectType == TeamMetricRule.SubjectType && q.SubjectIds.Order().SequenceEqual(new[] { kanban.Id, scrum.Id }.Order())),
             It.IsAny<CancellationToken>()), Times.Once);
+        dispatcher.Verify(d => d.Send(It.IsAny<GetKanbanTeamsWindowMetricsQuery>(), It.IsAny<CancellationToken>()), Times.Never,
+            "a Kanban team's flow is read only for a rollup row");
     }
 
     [Fact]
-    public async Task GetTeamsSummary_KanbanTeamWithoutACadence_HasNoCurrentPeriod()
+    public async Task GetTeamsSummary_TeamTheQueryLeavesOut_HasNullMetrics()
     {
         // Arrange
-        var team = SummaryTeam("Flow");
+        var team = SummaryTeam("Hidden");
         SummaryOf(SummaryNow, [team], new()
         {
             [team.Id] = [Model(new LocalDate(2026, 1, 1), null, Methodology.Kanban)],
@@ -617,9 +632,77 @@ public sealed class MeControllerTests
         var summary = await GetSummary();
 
         // Assert
-        var flow = summary.Teams.Single().Flow!;
-        flow.CurrentPeriod.Should().BeNull();
-        flow.InProgressCount.Should().Be(0);
+        summary.Teams.Single().Metrics.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GetTeamsSummary_WhenTheHomeMetricsCannotBeRead_Throws_RatherThanReportingNoPermission()
+    {
+        // Arrange
+        var team = SummaryTeam("Broken");
+        var dispatcher = SummaryOf(SummaryNow, [team], new()
+        {
+            [team.Id] = [Model(new LocalDate(2026, 1, 1), null, Methodology.Kanban)],
+        }, _allSummaryPermissions);
+        dispatcher
+            .Setup(d => d.Send(It.IsAny<GetHomeMetricsQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Failure<Dictionary<Guid, List<HomeMetricDto>>>("Team records have no metric set."));
+
+        // Act
+        var act = () => GetSummary();
+
+        // Assert
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*Team records have no metric set.*");
+    }
+
+    /// <summary>The window a Kanban team in one of the caller's rollups is measured over, for the schedule given.</summary>
+    private Task<GetKanbanTeamsWindowMetricsQuery> RollupWindowOf(TeamNavigationDto team, params TeamSchedulePeriodDto[] schedule) =>
+        RollupWindowAt(SummaryNow, team, schedule);
+
+    /// <summary>The window a Kanban team in one of the caller's rollups is measured over at <paramref name="now"/>.</summary>
+    private async Task<GetKanbanTeamsWindowMetricsQuery> RollupWindowAt(Instant now, TeamNavigationDto team, params TeamSchedulePeriodDto[] schedule)
+    {
+        var train = SummaryTeamOfTeams("Train");
+        var dispatcher = SummaryOf(now, [], new() { [team.Id] = schedule }, _allSummaryPermissions);
+        TeamsOfTeamsAre(dispatcher, (train, Structure(train, (team, train))));
+
+        await GetSummary();
+
+        return dispatcher.Invocations
+            .Select(i => i.Arguments[0])
+            .OfType<GetKanbanTeamsWindowMetricsQuery>()
+            .Should().ContainSingle().Subject;
+    }
+
+    [Fact]
+    public async Task GetTeamsSummary_KanbanTeamInARollup_IsMeasuredOverTheLast14Days()
+    {
+        // Arrange
+        var team = SummaryTeam("Flow");
+
+        // Act
+        var window = await RollupWindowOf(team, Model(new LocalDate(2026, 1, 1), null, Methodology.Kanban));
+
+        // Assert
+        window.Start.Should().Be(new LocalDate(2026, 10, 27));
+        window.End.Should().Be(new LocalDate(2026, 11, 9));
+        window.TeamIds.Should().Equal(team.Id);
+    }
+
+    [Fact]
+    public async Task GetTeamsSummary_KanbanTeamInARollup_IsMeasuredToTodayInItsOwnTimeZone()
+    {
+        // Arrange
+        // 12:00 on 9 November in UTC is already 01:00 on 10 November in Auckland.
+        var now = Instant.FromUtc(2026, 11, 9, 12, 0);
+        var team = SummaryTeam("Auckland");
+
+        // Act
+        var window = await RollupWindowAt(now, team, Model(new LocalDate(2026, 1, 1), null, Methodology.Kanban, Auckland));
+
+        // Assert
+        window.End.Should().Be(new LocalDate(2026, 11, 10));
+        window.Start.Should().Be(new LocalDate(2026, 10, 28));
     }
 
     [Fact]
@@ -627,21 +710,14 @@ public sealed class MeControllerTests
     {
         // Arrange
         var team = SummaryTeam("Flow");
-        var dispatcher = SummaryOf(SummaryNow, [team], new()
-        {
-            [team.Id] = [
-                Model(new LocalDate(2026, 1, 1), new LocalDate(2026, 11, 4), Methodology.Scrum),
-                Model(new LocalDate(2026, 11, 5), null, Methodology.Kanban)],
-        }, _allSummaryPermissions);
 
         // Act
-        var summary = await GetSummary();
+        var window = await RollupWindowOf(team,
+            Model(new LocalDate(2026, 1, 1), new LocalDate(2026, 11, 4), Methodology.Scrum),
+            Model(new LocalDate(2026, 11, 5), null, Methodology.Kanban));
 
         // Assert
-        summary.Teams.Single().Flow!.CompletedSince.Should().Be(new LocalDate(2026, 11, 5));
-        dispatcher.Verify(d => d.Send(
-            It.Is<GetKanbanTeamsWindowMetricsQuery>(q => q.Start == new LocalDate(2026, 11, 5)),
-            It.IsAny<CancellationToken>()), Times.Once);
+        window.Start.Should().Be(new LocalDate(2026, 11, 5));
     }
 
     [Fact]
@@ -666,7 +742,6 @@ public sealed class MeControllerTests
         entry.Methodology.Should().Be(Methodology.Kanban);
         entry.TimeZone.Should().Be(Auckland);
         entry.Sprint.Should().BeNull();
-        entry.Flow!.CompletedSince.Should().Be(new LocalDate(2026, 11, 10));
     }
 
     [Fact]
@@ -674,22 +749,15 @@ public sealed class MeControllerTests
     {
         // Arrange
         var team = SummaryTeam("Flow");
-        var dispatcher = SummaryOf(SummaryNow, [team], new()
-        {
-            [team.Id] = [
-                Model(new LocalDate(2026, 1, 1), new LocalDate(2026, 6, 30), Methodology.Scrum),
-                Model(new LocalDate(2026, 7, 1), new LocalDate(2026, 11, 7), Methodology.Kanban),
-                Model(new LocalDate(2026, 11, 8), null, Methodology.Kanban)],
-        }, _allSummaryPermissions);
 
         // Act
-        var summary = await GetSummary();
+        var window = await RollupWindowOf(team,
+            Model(new LocalDate(2026, 1, 1), new LocalDate(2026, 6, 30), Methodology.Scrum),
+            Model(new LocalDate(2026, 7, 1), new LocalDate(2026, 11, 7), Methodology.Kanban),
+            Model(new LocalDate(2026, 11, 8), null, Methodology.Kanban));
 
         // Assert
-        summary.Teams.Single().Flow!.CompletedSince.Should().Be(new LocalDate(2026, 10, 27));
-        dispatcher.Verify(d => d.Send(
-            It.Is<GetKanbanTeamsWindowMetricsQuery>(q => q.Start == new LocalDate(2026, 10, 27)),
-            It.IsAny<CancellationToken>()), Times.Once);
+        window.Start.Should().Be(new LocalDate(2026, 10, 27));
     }
 
     [Fact]
@@ -720,19 +788,13 @@ public sealed class MeControllerTests
     {
         // Arrange
         var team = SummaryTeam("Stale");
-        var cadence = ReportingCadence.Create(2, new LocalDate(2026, 11, 2)).Value;
-        SummaryOf(SummaryNow, [team], new()
-        {
-            [team.Id] = [Model(new LocalDate(2026, 1, 1), null, Methodology.Kanban, "Mars/Olympus_Mons", cadence)],
-        }, _allSummaryPermissions);
 
         // Act
-        var summary = await GetSummary();
+        var window = await RollupWindowOf(team, Model(new LocalDate(2026, 1, 1), null, Methodology.Kanban, "Mars/Olympus_Mons"));
 
         // Assert
-        var flow = summary.Teams.Single().Flow!;
-        flow.CompletedSince.Should().Be(new LocalDate(2026, 10, 27));
-        flow.CurrentPeriod!.Start.Should().Be(new LocalDate(2026, 11, 2));
+        window.Start.Should().Be(new LocalDate(2026, 10, 27));
+        window.End.Should().Be(new LocalDate(2026, 11, 9));
     }
 
     [Fact]
@@ -759,7 +821,6 @@ public sealed class MeControllerTests
         var entry = summary.Teams.Single();
         entry.Methodology.Should().BeNull();
         entry.Sprint.Should().BeNull();
-        entry.Flow.Should().BeNull();
         entry.Dependencies.Should().Be(new TeamDependencyHealthDto { OpenCount = 3, AtRiskCount = 1, UnhealthyCount = 1 });
         entry.OpenRiskCount.Should().Be(5);
         summary.DependenciesAtRiskCount.Should().Be(2);
@@ -802,9 +863,7 @@ public sealed class MeControllerTests
 
         // Assert
         var scrumEntry = summary.Teams.Single(t => t.Team.Id == scrum.Id);
-        var kanbanEntry = summary.Teams.Single(t => t.Team.Id == kanban.Id);
         (scrumEntry.Sprint is null).Should().Be(missing == ApplicationResource.Iterations);
-        (kanbanEntry.Flow is null).Should().Be(missing == ApplicationResource.WorkItems);
         (scrumEntry.Dependencies is null).Should().Be(missing == ApplicationResource.WorkItems);
         (summary.DependenciesAtRiskCount is null).Should().Be(missing == ApplicationResource.WorkItems);
         (scrumEntry.OpenRiskCount is null).Should().Be(missing == ApplicationResource.Risks);

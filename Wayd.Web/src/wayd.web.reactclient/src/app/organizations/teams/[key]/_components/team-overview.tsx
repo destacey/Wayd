@@ -5,6 +5,7 @@ import { METRIC_CARD_FLEX, MetricCard } from '@/src/components/common/metrics'
 import ActiveTeamSprint from '@/src/components/common/planning/active-team-sprint'
 // From its file, not the folder's index, which would load the configure drawer with every metric card.
 import MetricSetSection from '@/src/components/common/metrics/metric-set/metric-set-section'
+import { TEAM_VELOCITY } from '@/src/components/common/metrics/metric-set/metric-readings'
 import TeamMemberCard from '@/src/app/organizations/teams/_components/team-member-card'
 import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
 import {
@@ -32,7 +33,7 @@ import { useMemo } from 'react'
 const { Text } = Typography
 
 // The team metrics a card can lead from to the report behind it, by code.
-const VELOCITY = 'work.team-velocity'
+const VELOCITY = TEAM_VELOCITY
 const SPRINT_METRICS = new Set([
   VELOCITY,
   'work.team-predictability',
@@ -134,10 +135,6 @@ const TeamOverview = ({
   const hasCadence =
     team.operatingModel?.methodology === Methodology.Kanban &&
     !!team.operatingModel?.cadenceWeeks
-  // Velocity is read over cadence periods for a Kanban team with a cadence,
-  // and for a team that never ran Scrum, whose velocity can only come from a
-  // cadence it had; the server's calculator decides by the same rule.
-  const velocityByCadence = hasCadence || (!isScrum && !hasEverBeenScrum)
 
   // Cycle time opens its report at the card's own window and sampling, so the
   // two show the same figure.
@@ -156,10 +153,10 @@ const TeamOverview = ({
   // A card leads to the report it summarises, where the team has one.
   const openMetric = (metric: MetricSetMetricDto) => {
     const section =
-      metric.code === VELOCITY && velocityByCadence
-        ? hasCadence
-          ? 'velocity'
-          : undefined
+      // Velocity is read over cadence periods for a Kanban team with a cadence,
+      // the only Kanban team it applies to, as the server's calculator decides.
+      metric.code === VELOCITY && hasCadence
+        ? 'velocity'
         : SPRINT_METRICS.has(metric.code) && hasEverBeenScrum
           ? 'sprint-metrics'
           : CYCLE_TIME_METRICS.has(metric.code)
@@ -228,7 +225,7 @@ const TeamOverview = ({
       <MetricSetSection
         subject={{ subjectType: MetricSubjectTypes.Team, subjectId: team.id }}
         periodNounFor={(code) =>
-          code === VELOCITY && velocityByCadence ? 'periods' : 'sprints'
+          code === VELOCITY && hasCadence ? 'periods' : 'sprints'
         }
         onOpenMetric={openMetric}
         configuring={configuringMetrics}

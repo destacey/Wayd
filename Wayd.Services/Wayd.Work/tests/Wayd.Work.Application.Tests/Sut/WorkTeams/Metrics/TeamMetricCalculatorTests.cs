@@ -238,36 +238,6 @@ public sealed class TeamMetricCalculatorTests : IDisposable
     }
 
     [Fact]
-    public async Task Compute_ShouldReadVelocityFromCadencePeriods_ForATeamThatNeverRanScrum_AndHasNoCadenceNow()
-    {
-        // Arrange — the cadence ended with the model it was on
-        History(
-            new TeamSchedulePeriodDto(new LocalDate(2026, 1, 1), new LocalDate(2026, 6, 30), "UTC", 1, SizingMethod.Count)
-            {
-                Methodology = Methodology.Kanban,
-                Cadence = ReportingCadence.Create(2, new LocalDate(2026, 1, 5)).Value,
-            },
-            new TeamSchedulePeriodDto(new LocalDate(2026, 7, 1), null, "UTC", 1, SizingMethod.Count) { Methodology = Methodology.Kanban });
-        _dispatcher
-            .Setup(d => d.Send(It.Is<GetTeamCadenceMetricsQuery>(q => q.TeamId == _team.Id && q.PeriodWindow == 5), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new TeamCadenceMetricsDto
-            {
-                TeamId = _team.Id,
-                PeriodWindow = 5,
-                SizingMethod = SizingMethod.Count,
-                ByEstimate = new CadenceVelocitySummaryDto(7, 5, 9, 1, 5),
-                Periods = [],
-            });
-
-        // Act
-        var values = await Compute(Over(WorkMetrics.TeamVelocity, 5, MetricWindowUnit.Periods));
-
-        // Assert
-        values.Should().ContainSingle().Which.Should().Be(MetricValue.Of(WorkMetrics.TeamVelocity.Code, 7, SizingMethod.Count, 5));
-        _dispatcher.Verify(d => d.Send(It.IsAny<GetTeamSprintMetricsQuery>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [Fact]
     public async Task Compute_ShouldMeasureCycleTime_OverTheDaysEndingToday_WithTheChosenSampling()
     {
         // Arrange — 2, 4 and 9 days, done inside the last 30 days; one done 31 days ago is outside

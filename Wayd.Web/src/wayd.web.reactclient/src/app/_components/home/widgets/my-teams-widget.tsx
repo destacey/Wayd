@@ -1,25 +1,24 @@
 'use client'
 
-import { MetricCard } from '@/src/components/common/metrics'
+// From their files, not the folder's index, which would load the configure drawer.
+import MetricSetCard from '@/src/components/common/metrics/metric-set/metric-set-card'
+import { TEAM_VELOCITY } from '@/src/components/common/metrics/metric-set/metric-readings'
 import ActiveTeamSprint from '@/src/components/common/planning/active-team-sprint'
 import {
   Methodology,
-  MyTeamFlowSummaryResponse,
   MyTeamSummaryResponse,
 } from '@/src/services/api/wayd.schemas'
-import { formatCalendarDate, teamUrl } from '@/src/utils'
+import { teamUrl } from '@/src/utils'
 import { Flex, Typography } from 'antd'
 import Link from 'next/link'
-import { FC } from 'react'
+import { CSSProperties, FC } from 'react'
 import WidgetCard, { WidgetEmpty, WidgetError } from '../widget-card'
 import { HomeWidgetProps } from '../widget-registry'
 import { showsBurnUp, TEAMS_HREF, useMyTeamsSummary } from './my-teams-tile'
-import { daysSince, plural } from './team-figures'
+import { plural } from './team-figures'
 import styles from '../home.module.css'
 
 const { Text } = Typography
-
-export { daysSince } from './team-figures'
 
 const TeamHeader: FC<{ summary: MyTeamSummaryResponse }> = ({ summary }) => (
   <Flex justify="space-between" align="baseline" gap="small" wrap>
@@ -43,53 +42,32 @@ const PartOf: FC<{ summary: MyTeamSummaryResponse }> = ({ summary }) =>
     </span>
   ) : null
 
-const Flow: FC<{ flow: MyTeamFlowSummaryResponse }> = ({ flow }) => {
-  const oldest = flow.oldestInProgress
+/** Fills its grid cell: the flex sizing a record's page uses would cap a lone card short of its row. */
+const GRID_CARD: CSSProperties = { minWidth: 0 }
+
+/**
+ * The metrics the team's set marks for the home page, drawn as its overview
+ * draws them. Velocity applies to a Kanban team only with a cadence, and is
+ * read over its periods; a card that no longer applies shows no window.
+ */
+const TeamMetrics: FC<{ summary: MyTeamSummaryResponse }> = ({ summary }) => {
+  const metrics = summary.metrics
+  if (!metrics?.length) return null
+  const isKanban = summary.methodology === Methodology.Kanban
   return (
-    <Flex vertical gap="small">
-      <div className={styles.teamFlowMetrics}>
-        <MetricCard
-          title="In Progress"
-          value={flow.inProgressCount}
-          tooltip="Backlog items in an In Progress status now."
+    <div className={styles.teamMetrics}>
+      {metrics.map(({ metric, value }) => (
+        <MetricSetCard
+          key={metric.code}
+          metric={metric}
+          value={value}
+          periodNoun={
+            metric.code === TEAM_VELOCITY && isKanban ? 'periods' : 'sprints'
+          }
+          cardStyle={GRID_CARD}
         />
-        <MetricCard
-          title="Done"
-          value={flow.completedCount}
-          tooltip={`Backlog items finished since ${formatCalendarDate(flow.completedSince)}, today included.`}
-        />
-        <MetricCard
-          title="Cycle Time"
-          value={flow.averageCycleTimeDays ?? '—'}
-          precision={flow.averageCycleTimeDays == null ? undefined : 1}
-          suffix={flow.averageCycleTimeDays == null ? undefined : 'days'}
-          tooltip="The average days from starting to finishing the items in Done."
-        />
-      </div>
-      {flow.currentPeriod ? (
-        <Text type="secondary">
-          Reporting period{' '}
-          {formatCalendarDate(flow.currentPeriod.start, 'MMM D')} –{' '}
-          {formatCalendarDate(flow.currentPeriod.end, 'MMM D')}
-        </Text>
-      ) : null}
-      {oldest ? (
-        <span className={styles.listItemMeta}>
-          <Text type="secondary">Oldest in progress</Text>
-          <Link
-            href={`/work/workspaces/${oldest.workspaceKey}/work-items/${oldest.key}`}
-          >
-            {oldest.key}
-          </Link>
-          <Text ellipsis className={styles.teamOldestTitle}>
-            {oldest.title}
-          </Text>
-          <Text type="secondary">
-            {plural(daysSince(oldest.activatedOn), 'day')}
-          </Text>
-        </span>
-      ) : null}
-    </Flex>
+      ))}
+    </div>
   )
 }
 
@@ -119,7 +97,10 @@ const TeamFooter: FC<{ summary: MyTeamSummaryResponse }> = ({ summary }) => {
   )
 }
 
-/** One team, drawn for how it works today, with its dependencies and risks underneath. */
+/**
+ * One team: a Scrum team's running sprint, then the metrics the team chose for
+ * the home page, with its dependencies and risks underneath.
+ */
 const TeamSection: FC<{
   summary: MyTeamSummaryResponse
   showBurnUp: boolean
@@ -148,9 +129,9 @@ const TeamSection: FC<{
               runs.
             </Text>
           ) : null}
-          {summary.flow ? <Flow flow={summary.flow} /> : null}
         </>
       )}
+      <TeamMetrics summary={summary} />
       <TeamFooter summary={summary} />
       <PartOf summary={summary} />
     </div>

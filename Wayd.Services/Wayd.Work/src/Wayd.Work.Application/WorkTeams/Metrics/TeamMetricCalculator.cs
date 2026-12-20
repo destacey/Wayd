@@ -53,7 +53,6 @@ public sealed class TeamMetricCalculator(
         var schedule = await _dispatcher.Send(new GetTeamScheduleHistoryQuery(subjectId), cancellationToken);
         run.Current = schedule.InEffectAt(run.Now);
         run.SizingMethod = (run.Current ?? schedule.LastOrDefault())?.SizingMethod ?? SizingMethod.Count;
-        run.HasEverBeenScrum = schedule.Any(p => p.Methodology == Methodology.Scrum);
 
         var values = new List<MetricValue>(metrics.Count);
         foreach (var metric in metrics)
@@ -77,16 +76,12 @@ public sealed class TeamMetricCalculator(
         /// <summary>The sizing method amounts are counted in: the one in effect now, or the latest the team had.</summary>
         public SizingMethod SizingMethod { get; set; }
 
-        /// <summary>Whether any of the team's operating models, past, present or planned, is Scrum.</summary>
-        public bool HasEverBeenScrum { get; set; }
-
         /// <summary>
-        /// Whether velocity is read over cadence periods: for a Kanban team with a cadence now, and for a team that
-        /// never ran Scrum, whose velocity can only come from a cadence it had. Kept in step with the team overview,
-        /// which labels the card's window by the same rule.
+        /// Whether velocity is read over cadence periods: for a Kanban team with a cadence now, the only Kanban team
+        /// velocity applies to. Kept in step with the team overview and the home page, which label the card's window by
+        /// the same rule.
         /// </summary>
-        private bool VelocityByCadence =>
-            Current is { Methodology: Methodology.Kanban, Cadence: not null } || !HasEverBeenScrum;
+        private bool VelocityByCadence => Current is { Methodology: Methodology.Kanban, Cadence: not null };
 
         public async Task<MetricValue> Compute(MetricComputation computation, CancellationToken cancellationToken)
         {

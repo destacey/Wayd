@@ -62,7 +62,7 @@ public sealed record MetricSetMetricDto
 
     /// <summary>
     /// Whether it applies to the record. A saved metric that no longer applies, such as predictability on a team that
-    /// has never run Scrum, is kept in the set and marked, never removed.
+    /// no longer runs Scrum, is kept in the set and marked, never removed.
     /// </summary>
     public required bool Applies { get; init; }
 

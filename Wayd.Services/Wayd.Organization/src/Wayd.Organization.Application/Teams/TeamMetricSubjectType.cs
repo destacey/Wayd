@@ -28,8 +28,10 @@ namespace Wayd.Organization.Application.Teams;
 /// model in effect has an empty default set.
 /// </para>
 /// <para>
-/// <strong>A metric applies</strong> while any operating model the team has had, up to today in that model's own time
-/// zone, is one it applies to, as a team's sprint metrics stay once it has run Scrum.
+/// <strong>A metric applies</strong> to the operating model in effect now, the one the default set is worked out from,
+/// so the cards describe how the team works today. A metric saved under an earlier model, such as predictability on a
+/// team that has left Scrum, is kept in the set and shows as no longer applying; the team's reports keep its history.
+/// A team with no operating model in effect has no metric that applies.
 /// </para>
 /// </remarks>
 public sealed class TeamMetricSubjectType(
@@ -78,17 +80,11 @@ public sealed class TeamMetricSubjectType(
             && await TeamHierarchyMembership.IsMemberOfTeamOrAbove(_dbContext, subjectId, id, today, cancellationToken);
 
         var metrics = MetricCatalogue.For(TeamMetricRule.SubjectType);
-        // Each model's own zone decides whether it has begun, as InEffectAt does, so a model in effect is never left
-        // out of the team's history.
-        var now = _dateTimeProvider.Now;
-        var history = models.Where(m => m.Start <= now.InZone(m.Zone()).Date).ToList();
-        var applicable = metrics
-            .Where(metric => history.Any(m => metric.AppliesToTeam(m.Methodology, m.Cadence is not null)))
-            .ToList();
-
+        IReadOnlyList<MetricDescriptor> applicable = [];
         IReadOnlyList<MetricDescriptor> defaultSet = [];
-        if (models.InEffectAt(now) is { } current)
+        if (models.InEffectAt(_dateTimeProvider.Now) is { } current)
         {
+            applicable = [.. metrics.Where(metric => metric.AppliesToTeam(current.Methodology, current.Cadence is not null))];
             var settings = await _defaults.Get(cancellationToken);
             defaultSet = settings.DefaultTeamSet(current.Methodology, current.Cadence is not null, metrics);
         }

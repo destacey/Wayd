@@ -1,20 +1,17 @@
 'use client'
 
-import { Card, Flex, Skeleton, Tag, Typography } from 'antd'
+import { Card, Flex, Skeleton, Typography } from 'antd'
 import { FC } from 'react'
 import { LoadFailedAlert, loadFailed } from '@/src/components/common'
-import {
-  MetricSetMetricDto,
-  MetricValueDto,
-} from '@/src/services/api/wayd.schemas'
+import { MetricSetMetricDto } from '@/src/services/api/wayd.schemas'
 import {
   MetricSubject,
   useGetMetricSetQuery,
   useGetMetricValuesQuery,
 } from '@/src/store/features/common/metrics-api'
-import MetricCard, { METRIC_CARD_FLEX } from '../metric-card'
 import MetricSetDrawer from './metric-set-drawer'
-import { metricReading, PeriodNoun, readingDetail } from './metric-readings'
+import MetricSetCard from './metric-set-card'
+import { PeriodNoun } from './metric-readings'
 
 const { Text } = Typography
 
@@ -28,65 +25,6 @@ export interface MetricSetSectionProps {
   configuring?: boolean
   /** Called when the configuring drawer closes. */
   onConfigured?: () => void
-}
-
-interface MetricSetCardProps {
-  metric: MetricSetMetricDto
-  value?: MetricValueDto
-  loading: boolean
-  periodNoun: PeriodNoun
-  onClick?: () => void
-}
-
-const MetricSetCard: FC<MetricSetCardProps> = ({
-  metric,
-  value,
-  loading,
-  periodNoun,
-  onClick,
-}) => {
-  const reading = metricReading(metric, value)
-  const detail = metric.applies ? readingDetail(metric, periodNoun) : undefined
-  // A card that opens a report names it with what it shows, which the
-  // visible title alone does not.
-  const shown =
-    reading.value === undefined
-      ? 'no value'
-      : [reading.value.toFixed(reading.precision), reading.suffix]
-          .filter(Boolean)
-          .join(reading.suffix === '%' ? '' : ' ')
-  const ariaLabel = onClick
-    ? `${metric.name}: ${shown}${detail ? `, ${detail.toLowerCase()}` : ''}. Open its report.`
-    : undefined
-
-  return (
-    <MetricCard
-      title={metric.name}
-      ariaLabel={ariaLabel}
-      tooltip={metric.description}
-      // A dash for no value: the number is known not to exist, which a
-      // skeleton would misstate as on its way.
-      value={reading.value ?? '—'}
-      precision={reading.value === undefined ? undefined : reading.precision}
-      suffix={reading.value === undefined ? undefined : reading.suffix}
-      loading={loading}
-      onClick={onClick}
-      cardStyle={METRIC_CARD_FLEX}
-      secondaryValue={
-        !metric.applies ? (
-          <Tag>No longer applies</Tag>
-        ) : reading.noValueReason ? (
-          <Text type="secondary" style={{ fontSize: 12 }}>
-            {reading.noValueReason}
-          </Text>
-        ) : (
-          <Text type="secondary" style={{ fontSize: 12 }}>
-            {detail}
-          </Text>
-        )
-      }
-    />
-  )
 }
 
 /**

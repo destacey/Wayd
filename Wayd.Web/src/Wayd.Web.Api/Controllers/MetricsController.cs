@@ -27,7 +27,7 @@ public class MetricsController(IDispatcher dispatcher) : ControllerBase
         "`subjectType` names the kind of record — `organization.team` for a team; a team of teams has no metric set and returns 404 — and `subjectId` is the record's id. A `subjectType` that takes no metric set returns 400. Returns 404 when the record does not exist or you cannot read it.";
 
     private const string SetDocs =
-        "A team shows its organization's default set for its methodology until it saves a set of its own, so a methodology change, or a change to the organization's defaults, changes its metrics; once saved, its set is kept until it returns to the default. A metric applies while the team has history it applies to, as sprint metrics stay on a team that has ever run Scrum.";
+        "A team shows its organization's default set for its methodology until it saves a set of its own, so a methodology change, or a change to the organization's defaults, changes its metrics; once saved, its set is kept until it returns to the default. A metric applies to the team's operating model in effect now: a saved sprint metric on a team that has left Scrum is marked as no longer applying and has no value, while the team's reports keep its history.";
 
     private const string ManageDocs =
         "Needs membership, in any role, of the team or of a team of teams above it, or `Permissions.Kpis.Administer`; returns 403 otherwise. Returns 409 when someone else changed the set at the same moment.";

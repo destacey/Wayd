@@ -269,7 +269,7 @@ A Team of Teams' Overview has tiles for **Teams** (its child teams whose members
 
 #### Metrics
 
-The **Metrics** cards show the delivery metrics the team chose, each over the window it is read with, such as **Last 6 sprints** or **Last 90 days**, and for cycle time how its items are sampled, such as **Median**.
+The **Metrics** cards show the delivery metrics the team chose, each over the window it is read with, such as **Last 6 sprints** or **Last 90 days**, and for cycle time how its items are sampled, such as **Median**. Those the team shows on the home page also appear in its members' [My teams](../home.mdx#side-column) widget, read the same way.
 
 | Metric | What it shows | Applies to |
 |---|---|---|
@@ -281,10 +281,10 @@ The **Metrics** cards show the delivery metrics the team chose, each over the wi
 | Work in Progress | The requirement-level work in progress now, in the team's sizing method | All teams |
 | Oldest Item Age | Days since the longest-running item in progress was activated | All teams |
 
-- **Units follow sizing.** Velocity, throughput and work in progress are counted in the team's sizing method now: story points, effort, size, or work items under **Count**. An item with no estimate adds nothing. Sprints sized another way are left out of the averages; until a sprint in the window is in the team's sizing method, all three sprint metrics are counted by work item together. A Kanban team with a cadence, or one that never ran Scrum, reads velocity over its cadence periods.
+- **Units follow sizing.** Velocity, throughput and work in progress are counted in the team's sizing method now: story points, effort, size, or work items under **Count**. An item with no estimate adds nothing. Sprints sized another way are left out of the averages; until a sprint in the window is in the team's sizing method, all three sprint metrics are counted by work item together. A Kanban team with a cadence reads velocity over its cadence periods.
 - **The default set.** Until the team saves a set of its own, it shows its organization's [default set for its methodology](../settings/index.mdx#team-metrics), so changing the team's methodology, or the organization changing that default, changes its metrics.
 - **No value.** A card with nothing to measure shows a dash and why, such as no sprint completed in the window or nothing in progress.
-- **Metrics that stop applying.** A metric shows while the team has history it applies to, as sprint metrics stay on a team that has ever run Scrum. A metric the team saved that no longer applies is marked **No longer applies** and shows no value; it stays until someone removes it.
+- **Metrics that stop applying.** A metric applies to how the team works now: its current methodology and whether it has a cadence. A metric the team saved that no longer applies, such as predictability once a Scrum team moves to Kanban, is marked **No longer applies** and shows no value; it stays until someone removes it, and comes back if the team returns to a way of working it applies to. The team's reports, such as Sprint Metrics, still show its past sprints.
 - **Where a card leads.** Velocity, predictability and say/do open the [Sprint Metrics report](#sprint-metrics-report), or for a Kanban team with a cadence velocity opens the [Velocity report](#velocity-report). Cycle time opens the [Cycle Time report](#cycle-time-report-report) over the card's own days and with its sampling, so the two agree; oldest item age opens it at its default.
 - Teams of teams have no metric cards.
 

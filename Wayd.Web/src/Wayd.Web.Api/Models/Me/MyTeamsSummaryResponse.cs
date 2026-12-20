@@ -1,4 +1,5 @@
 using Wayd.Common.Application.Dtos;
+using Wayd.Common.Application.Metrics.Dtos;
 using Wayd.Common.Domain.Enums.Organization;
 using Wayd.Common.Domain.Enums.Work;
 using Wayd.Organization.Application.Models;
@@ -65,8 +66,7 @@ public sealed record MyTeamSummaryResponse
 
     /// <summary>
     /// How the team works today, read from the operating model that covers today's date in the team's own time
-    /// zone. Null when no operating model covers today, in which case neither `sprint` nor
-    /// `flow` is returned.
+    /// zone. Null when no operating model covers today, in which case `sprint` is not returned.
     /// </summary>
     public Methodology? Methodology { get; init; }
 
@@ -76,8 +76,12 @@ public sealed record MyTeamSummaryResponse
     /// <summary>A Scrum team's sprint. Null for any other team, or without the View Iterations permission.</summary>
     public MyTeamSprintSummaryResponse? Sprint { get; init; }
 
-    /// <summary>A Kanban team's flow. Null for any other team, or without the View Work Items permission.</summary>
-    public MyTeamFlowSummaryResponse? Flow { get; init; }
+    /// <summary>
+    /// The metrics the team's metric set marks for the home page, in the set's order, each computed as the team's
+    /// overview computes it. A team that has not saved a set shows every metric of its default set; one with no
+    /// operating model today has none. Null without the View Teams permission.
+    /// </summary>
+    public IReadOnlyList<HomeMetricDto>? Metrics { get; init; }
 
     /// <summary>
     /// The team's open dependencies by planning health, counted as its Dependencies section lists them, including
@@ -94,44 +98,6 @@ public sealed record MyTeamSprintSummaryResponse
 {
     /// <summary>The sprint the team is running now, or null between sprints.</summary>
     public NavigationDto? ActiveSprint { get; init; }
-}
-
-/// <summary>A Kanban team's flow: what it has in progress, and what it finished lately.</summary>
-public sealed record MyTeamFlowSummaryResponse
-{
-    /// <summary>The team's current reporting period, or null when the team has no reporting cadence.</summary>
-    public MyTeamReportingPeriodResponse? CurrentPeriod { get; init; }
-
-    /// <summary>Requirement-tier work items in an In Progress-category status now.</summary>
-    public int InProgressCount { get; init; }
-
-    /// <summary>
-    /// The first day `completedCount` counts from, in the team's time zone: 13 days before today, or
-    /// the day the team became Kanban when that is later.
-    /// </summary>
-    public LocalDate CompletedSince { get; init; }
-
-    /// <summary>Requirement-tier work items finished from `completedSince` through today.</summary>
-    public int CompletedCount { get; init; }
-
-    /// <summary>
-    /// The average cycle time in days of the items `completedCount` counts, as the cycle time report shows by
-    /// default; null when none has one.
-    /// </summary>
-    public double? AverageCycleTimeDays { get; init; }
-
-    /// <summary>The work item in progress longest, or null when nothing in progress has a start time.</summary>
-    public InProgressWorkItemDto? OldestInProgress { get; init; }
-}
-
-/// <summary>A reporting period of a Kanban team's cadence.</summary>
-public sealed record MyTeamReportingPeriodResponse
-{
-    /// <summary>The period's first day.</summary>
-    public LocalDate Start { get; init; }
-
-    /// <summary>The period's last day, included in it.</summary>
-    public LocalDate End { get; init; }
 }
 
 /// <summary>

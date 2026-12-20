@@ -349,7 +349,7 @@ export const HomeWidgets: HomeWidget[] = [
     id: 'my-teams',
     title: 'My teams',
     description:
-      "Each team you are a member of: a Scrum team's active sprint or a Kanban team's flow, with its dependencies and risks.",
+      "Each team you are a member of: a Scrum team's active sprint, the metrics the team chose for the home page, and its dependencies and risks.",
     defaultColumn: 'side',
     defaultOrder: 20,
     requires: { linkedEmployee: true },

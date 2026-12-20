@@ -4538,7 +4538,7 @@
           "Me"
         ],
         "summary": "Get a summary of each team and team of teams you are a member of, for how it works today.",
-        "description": "`teams` has one entry per active team you are a member of, by name, with the methodology in effect today in the team's own time zone. A Scrum team has `sprint` with its active sprint, null between sprints; a Kanban team has `flow`: its current reporting period when it has a cadence, items in progress, items finished over the last 14 days with their median cycle time, and the item in progress longest. Every team has its open `dependencies` by planning health, its `openRiskCount`, and `partOf`, the team of teams it belongs to today. A team with no operating model today has neither `sprint` nor `flow`. `teamsOfTeams` has one rollup per active team of teams you are a member of directly (being on one of its teams does not count), by name: the planning interval running today with its objectives at risk, and one row per team or team of teams in it today, needing attention first. A Scrum row's `sprint` is a sprint started and left open past its end, or its running sprint's share done against the share its burn-down expects; a Kanban row's `flow` is its items in progress and when the oldest started; a nested team of teams counts the teams beneath it by status and takes the worst. Each row's `status` (OnTrack, Watch, NeedsAttention) is worked out here. Its `dependencies` are the open cross-team dependencies of every team beneath it, and its `risks` its own open risks and those of the teams beneath it. `teamIds` narrows `teams`, and `teamOfTeamsIds` narrows `teamsOfTeams`, to those you are still a member of; each count then covers only what its list holds. An id you are not a member of is ignored, and when none of the ids is yours the list is not narrowed. `allTeams` and `allTeamsOfTeams` list every one you are a member of, whatever was asked for. Each section is null without the permission it needs: View Iterations for `sprint`, View Work Items for `flow` and `dependencies`, View Risks for `openRiskCount` and `risks`, View Planning Intervals for `planningInterval` and View Planning Interval Objectives for its at-risk count. Returns 404 when your account is not linked to an employee.",
+        "description": "`teams` has one entry per active team you are a member of, by name, with the methodology in effect today in the team's own time zone. A Scrum team has `sprint` with its active sprint, null between sprints. Every team has `metrics`: the metrics its metric set marks for the home page, in the set's order, each with the settings it is read with and its value computed as the team's overview computes it (Metrics_GetMetricValues), amounts in the team's sizing method; a team that has not saved a set shows every metric of its default set. Every team also has its open `dependencies` by planning health, its `openRiskCount`, and `partOf`, the team of teams it belongs to today. A team with no operating model today has no `sprint` and no default metrics. `teamsOfTeams` has one rollup per active team of teams you are a member of directly (being on one of its teams does not count), by name: the planning interval running today with its objectives at risk, and one row per team or team of teams in it today, needing attention first. A Scrum row's `sprint` is a sprint started and left open past its end, or its running sprint's share done against the share its burn-down expects; a Kanban row's `flow` is its items in progress and when the oldest started; a nested team of teams counts the teams beneath it by status and takes the worst. Each row's `status` (OnTrack, Watch, NeedsAttention) is worked out here. Its `dependencies` are the open cross-team dependencies of every team beneath it, and its `risks` its own open risks and those of the teams beneath it. `teamIds` narrows `teams`, and `teamOfTeamsIds` narrows `teamsOfTeams`, to those you are still a member of; each count then covers only what its list holds. An id you are not a member of is ignored, and when none of the ids is yours the list is not narrowed. `allTeams` and `allTeamsOfTeams` list every one you are a member of, whatever was asked for. Each section is null without the permission it needs: View Teams for `metrics`, View Iterations for `sprint`, View Work Items for `dependencies` and a rollup row's `flow`, View Risks for `openRiskCount` and `risks`, View Planning Intervals for `planningInterval` and View Planning Interval Objectives for its at-risk count. Returns 404 when your account is not linked to an employee.",
         "operationId": "Me_GetTeamsSummary",
         "parameters": [
           {
@@ -4605,7 +4605,7 @@
           "Metrics"
         ],
         "summary": "Get a record's metric set.",
-        "description": "`subjectType` names the kind of record — `organization.team` for a team; a team of teams has no metric set and returns 404 — and `subjectId` is the record's id. A `subjectType` that takes no metric set returns 400. Returns 404 when the record does not exist or you cannot read it. A team shows its organization's default set for its methodology until it saves a set of its own, so a methodology change, or a change to the organization's defaults, changes its metrics; once saved, its set is kept until it returns to the default. A metric applies while the team has history it applies to, as sprint metrics stay on a team that has ever run Scrum. Returns whether you may change it (`canManage`), whether it follows the default set (`isDefault`), the metrics it shows in order and the ones it could add (`available`). Each metric gives its `code`, `unit`, whether the home page shows it (`showOnHome`), whether it still applies (`applies`), and the `window` and `sampling` it is read with, each flagged when it is the metric's default; `windowSetting` gives the windows it may be set to, and a metric with no `sampling` takes none.",
+        "description": "`subjectType` names the kind of record — `organization.team` for a team; a team of teams has no metric set and returns 404 — and `subjectId` is the record's id. A `subjectType` that takes no metric set returns 400. Returns 404 when the record does not exist or you cannot read it. A team shows its organization's default set for its methodology until it saves a set of its own, so a methodology change, or a change to the organization's defaults, changes its metrics; once saved, its set is kept until it returns to the default. A metric applies to the team's operating model in effect now: a saved sprint metric on a team that has left Scrum is marked as no longer applying and has no value, while the team's reports keep its history. Returns whether you may change it (`canManage`), whether it follows the default set (`isDefault`), the metrics it shows in order and the ones it could add (`available`). Each metric gives its `code`, `unit`, whether the home page shows it (`showOnHome`), whether it still applies (`applies`), and the `window` and `sampling` it is read with, each flagged when it is the metric's default; `windowSetting` gives the windows it may be set to, and a metric with no `sampling` takes none.",
         "operationId": "Metrics_GetMetricSet",
         "parameters": [
           {
@@ -4669,7 +4669,7 @@
           "Metrics"
         ],
         "summary": "Choose the metrics a record shows, their order, and how each is read.",
-        "description": "`subjectType` names the kind of record — `organization.team` for a team; a team of teams has no metric set and returns 404 — and `subjectId` is the record's id. A `subjectType` that takes no metric set returns 400. Returns 404 when the record does not exist or you cannot read it. A team shows its organization's default set for its methodology until it saves a set of its own, so a methodology change, or a change to the organization's defaults, changes its metrics; once saved, its set is kept until it returns to the default. A metric applies while the team has history it applies to, as sprint metrics stay on a team that has ever run Scrum. Replaces the set with `metrics`, in order: send every metric that stays, with its settings. Leave a metric's `window` or `sampling` out to read it with the metric's default. List the codes and the settings each takes with Metrics_GetMetricSet. Saving keeps the set even when it equals the default; use Metrics_ResetMetricSet to follow the default again. Needs membership, in any role, of the team or of a team of teams above it, or `Permissions.Kpis.Administer`; returns 403 otherwise. Returns 409 when someone else changed the set at the same moment.",
+        "description": "`subjectType` names the kind of record — `organization.team` for a team; a team of teams has no metric set and returns 404 — and `subjectId` is the record's id. A `subjectType` that takes no metric set returns 400. Returns 404 when the record does not exist or you cannot read it. A team shows its organization's default set for its methodology until it saves a set of its own, so a methodology change, or a change to the organization's defaults, changes its metrics; once saved, its set is kept until it returns to the default. A metric applies to the team's operating model in effect now: a saved sprint metric on a team that has left Scrum is marked as no longer applying and has no value, while the team's reports keep its history. Replaces the set with `metrics`, in order: send every metric that stays, with its settings. Leave a metric's `window` or `sampling` out to read it with the metric's default. List the codes and the settings each takes with Metrics_GetMetricSet. Saving keeps the set even when it equals the default; use Metrics_ResetMetricSet to follow the default again. Needs membership, in any role, of the team or of a team of teams above it, or `Permissions.Kpis.Administer`; returns 403 otherwise. Returns 409 when someone else changed the set at the same moment.",
         "operationId": "Metrics_SaveMetricSet",
         "parameters": [
           {
@@ -4766,7 +4766,7 @@
           "Metrics"
         ],
         "summary": "Return a record to its default metric set.",
-        "description": "`subjectType` names the kind of record — `organization.team` for a team; a team of teams has no metric set and returns 404 — and `subjectId` is the record's id. A `subjectType` that takes no metric set returns 400. Returns 404 when the record does not exist or you cannot read it. A team shows its organization's default set for its methodology until it saves a set of its own, so a methodology change, or a change to the organization's defaults, changes its metrics; once saved, its set is kept until it returns to the default. A metric applies while the team has history it applies to, as sprint metrics stay on a team that has ever run Scrum. Drops the record's saved set, so it shows its default set again and follows it as it changes. Succeeds, changing nothing, when it has no saved set. Needs membership, in any role, of the team or of a team of teams above it, or `Permissions.Kpis.Administer`; returns 403 otherwise. Returns 409 when someone else changed the set at the same moment.",
+        "description": "`subjectType` names the kind of record — `organization.team` for a team; a team of teams has no metric set and returns 404 — and `subjectId` is the record's id. A `subjectType` that takes no metric set returns 400. Returns 404 when the record does not exist or you cannot read it. A team shows its organization's default set for its methodology until it saves a set of its own, so a methodology change, or a change to the organization's defaults, changes its metrics; once saved, its set is kept until it returns to the default. A metric applies to the team's operating model in effect now: a saved sprint metric on a team that has left Scrum is marked as no longer applying and has no value, while the team's reports keep its history. Drops the record's saved set, so it shows its default set again and follows it as it changes. Succeeds, changing nothing, when it has no saved set. Needs membership, in any role, of the team or of a team of teams above it, or `Permissions.Kpis.Administer`; returns 403 otherwise. Returns 409 when someone else changed the set at the same moment.",
         "operationId": "Metrics_ResetMetricSet",
         "parameters": [
           {
@@ -69813,6 +69813,33 @@
         "additionalProperties": false,
         "description": "Where one widget sits on the home page, and whether it shows."
       },
+      "HomeMetricDto": {
+        "required": [
+          "metric",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "metric": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MetricSetMetricDto"
+              }
+            ],
+            "description": "The metric, with the settings the record reads it with."
+          },
+          "value": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MetricValueDto"
+              }
+            ],
+            "description": "The metric's value, computed as the record's own page computes it."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One metric a record's set shows on the home page, with its value."
+      },
       "HomeTeamsContextResponse": {
         "required": [
           "teamCount",
@@ -73921,42 +73948,6 @@
         },
         "additionalProperties": false,
         "description": "Sets up an Azure DevOps project on a connection for syncing by creating its Wayd workspace; `id` must match the connection id in the route."
-      },
-      "InProgressWorkItemDto": {
-        "required": [
-          "id",
-          "key",
-          "workspaceKey",
-          "title",
-          "activatedOn"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The work item's id.",
-            "format": "uuid"
-          },
-          "key": {
-            "type": "string",
-            "description": "The work item's key, such as `WAYD-123`, which its page is addressed by."
-          },
-          "workspaceKey": {
-            "type": "string",
-            "description": "The key of the workspace the work item is in, which its page is addressed under."
-          },
-          "title": {
-            "type": "string",
-            "description": "The work item's title."
-          },
-          "activatedOn": {
-            "type": "string",
-            "description": "When the work item first entered an In Progress-category status.",
-            "format": "date-time"
-          }
-        },
-        "additionalProperties": false,
-        "description": "A work item in progress, with when it started."
       },
       "InstantWindowDto": {
         "required": [
@@ -79096,7 +79087,7 @@
           },
           "applies": {
             "type": "boolean",
-            "description": "Whether it applies to the record. A saved metric that no longer applies, such as predictability on a team that\nhas never run Scrum, is kept in the set and marked, never removed."
+            "description": "Whether it applies to the record. A saved metric that no longer applies, such as predictability on a team that\nno longer runs Scrum, is kept in the set and marked, never removed."
           },
           "window": {
             "oneOf": [
@@ -79739,63 +79730,6 @@
         "additionalProperties": false,
         "description": "An open project task assigned to the caller, with the project it belongs to."
       },
-      "MyTeamFlowSummaryResponse": {
-        "required": [
-          "inProgressCount",
-          "completedSince",
-          "completedCount"
-        ],
-        "type": "object",
-        "properties": {
-          "currentPeriod": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/MyTeamReportingPeriodResponse"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The team's current reporting period, or null when the team has no reporting cadence."
-          },
-          "inProgressCount": {
-            "type": "integer",
-            "description": "Requirement-tier work items in an In Progress-category status now.",
-            "format": "int32"
-          },
-          "completedSince": {
-            "type": "string",
-            "description": "The first day `completedCount` counts from, in the team's time zone: 13 days before today, or\nthe day the team became Kanban when that is later.",
-            "format": "date"
-          },
-          "completedCount": {
-            "type": "integer",
-            "description": "Requirement-tier work items finished from `completedSince` through today.",
-            "format": "int32"
-          },
-          "averageCycleTimeDays": {
-            "type": [
-              "null",
-              "number"
-            ],
-            "description": "The average cycle time in days of the items `completedCount` counts, as the cycle time report shows by\ndefault; null when none has one.",
-            "format": "double"
-          },
-          "oldestInProgress": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/InProgressWorkItemDto"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The work item in progress longest, or null when nothing in progress has a start time."
-          }
-        },
-        "additionalProperties": false,
-        "description": "A Kanban team's flow: what it has in progress, and what it finished lately."
-      },
       "MyTeamOfTeamsDependenciesResponse": {
         "required": [
           "openCount",
@@ -80075,27 +80009,6 @@
         "additionalProperties": false,
         "description": "A team of teams the caller belongs to directly, rolled up from the teams beneath it: one row for each team or\nteam of teams in it today, with the ones needing attention first."
       },
-      "MyTeamReportingPeriodResponse": {
-        "required": [
-          "start",
-          "end"
-        ],
-        "type": "object",
-        "properties": {
-          "start": {
-            "type": "string",
-            "description": "The period's first day.",
-            "format": "date"
-          },
-          "end": {
-            "type": "string",
-            "description": "The period's last day, included in it.",
-            "format": "date"
-          }
-        },
-        "additionalProperties": false,
-        "description": "A reporting period of a Kanban team's cadence."
-      },
       "MyTeamSprintSummaryResponse": {
         "type": "object",
         "properties": {
@@ -80213,7 +80126,7 @@
                 "type": "null"
               }
             ],
-            "description": "How the team works today, read from the operating model that covers today's date in the team's own time\nzone. Null when no operating model covers today, in which case neither `sprint` nor\n`flow` is returned."
+            "description": "How the team works today, read from the operating model that covers today's date in the team's own time\nzone. Null when no operating model covers today, in which case `sprint` is not returned."
           },
           "timeZone": {
             "type": [
@@ -80233,16 +80146,15 @@
             ],
             "description": "A Scrum team's sprint. Null for any other team, or without the View Iterations permission."
           },
-          "flow": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/MyTeamFlowSummaryResponse"
-              },
-              {
-                "type": "null"
-              }
+          "metrics": {
+            "type": [
+              "null",
+              "array"
             ],
-            "description": "A Kanban team's flow. Null for any other team, or without the View Work Items permission."
+            "items": {
+              "$ref": "#/components/schemas/HomeMetricDto"
+            },
+            "description": "The metrics the team's metric set marks for the home page, in the set's order, each computed as the team's\noverview computes it. A team that has not saved a set shows every metric of its default set; one with no\noperating model today has none. Null without the View Teams permission."
           },
           "dependencies": {
             "oneOf": [

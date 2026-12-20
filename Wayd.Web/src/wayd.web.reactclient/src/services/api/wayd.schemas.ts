@@ -6852,6 +6852,150 @@ export interface HomeLayoutWidgetRequest {
   settings?: HomeLayoutWidgetRequestSettings;
 }
 
+export type KpiMetricKind = typeof KpiMetricKind[keyof typeof KpiMetricKind];
+
+
+export const KpiMetricKind = {
+  Count: 'Count',
+  Duration: 'Duration',
+  Ratio: 'Ratio',
+} as const;
+
+/**
+ * What a metric's values are counted in.
+ */
+export interface MetricUnitDto {
+  /**
+     * A fixed unit, such as `days`; null when the values are counted in the record's sizing method, or have no unit.
+     * @nullable
+     */
+  label?: string | null;
+  /** Whether values are amounts in the team's sizing method: story points, items, effort or size. */
+  countsInSizing: boolean;
+  /** Whether values are computed in the team's sizing method, as amounts or as a ratio of amounts. */
+  followsSizing: boolean;
+}
+
+export type MetricWindowUnit = typeof MetricWindowUnit[keyof typeof MetricWindowUnit];
+
+
+export const MetricWindowUnit = {
+  Days: 'Days',
+  Periods: 'Periods',
+} as const;
+
+/**
+ * The span a metric is computed over: the last Length days or periods.
+ */
+export interface MetricWindowDto {
+  /** How many days or periods. */
+  length: number;
+  /** What the length counts: `Days`, ending today in the record's time zone, or `Periods`, the record's most recent completed sprints or cadence periods. */
+  unit: MetricWindowUnit;
+}
+
+/**
+ * The windows a metric may be set to.
+ */
+export interface MetricWindowSettingDto {
+  /** What the window counts. */
+  unit: MetricWindowUnit;
+  /** The shortest it may be set to. */
+  minLength: number;
+  /** The longest it may be set to. */
+  maxLength: number;
+  /** The length it takes until one is chosen. */
+  defaultLength: number;
+  /** Whether the default length is the organization's sprint window, and follows it. */
+  followsSprintWindow: boolean;
+}
+
+/**
+ * How a metric measured over a sample of items turns their values into one.
+ */
+export interface KpiSamplingDto {
+  /** The statistic taken of the kept items. */
+  statistic: KpiSampleStatistic;
+  /** The share of the items kept, 1 to 100. */
+  percentile: number;
+  /** Which items are left out when Percentile is below 100. */
+  outlierMethod: KpiOutlierMethod;
+}
+
+/**
+ * One metric in a record's metric set, with the settings it is read with.
+ */
+export interface MetricSetMetricDto {
+  /** The metric's code. */
+  code: string;
+  /** What the metric is called. */
+  name: string;
+  /** What it measures and how. */
+  description: string;
+  /** What sort of quantity it measures. */
+  kind: KpiMetricKind;
+  /** What its values are counted in. */
+  unit: MetricUnitDto;
+  /** Whether the home page shows it as well as the record's own page. */
+  showOnHome: boolean;
+  /**
+     * Whether it applies to the record. A saved metric that no longer applies, such as predictability on a team that
+     * no longer runs Scrum, is kept in the set and marked, never removed.
+     */
+  applies: boolean;
+  /** The window it is computed over, chosen or its default; null for a metric with none. */
+  window?: MetricWindowDto | null;
+  /** Whether the window is the metric's default, which follows any change to that default. */
+  windowIsDefault: boolean;
+  /** The windows it may be set to; null for a metric with none. */
+  windowSetting?: MetricWindowSettingDto | null;
+  /** How its items are sampled, chosen or its default; null for a metric that takes no sampling. */
+  sampling?: KpiSamplingDto | null;
+  /** Whether the sampling is the metric's default, which follows any change to that default. */
+  samplingIsDefault: boolean;
+  /** The metric's own sampling, which a set that chose none reads with; null for a metric that takes no sampling. */
+  defaultSampling?: KpiSamplingDto | null;
+}
+
+/**
+ * One metric of a record's set, computed as the set reads it.
+ */
+export interface MetricValueDto {
+  /** The metric's code, as the record's metric set lists it. */
+  code: string;
+  /**
+     * The value in the metric's unit: a ratio as a fraction from 0 to 1, a duration in days, an amount in
+     * SizingMethod? MetricValueDto.SizingMethod. Null when there is none, with string? MetricValueDto.NoValueReason saying why.
+     * @nullable
+     */
+  value?: number | null;
+  /**
+     * The sizing method an amount or ratio of amounts was computed in, which labels it: story points, effort, size or
+     * items. Null for a metric whose unit does not follow sizing.
+     */
+  sizingMethod?: SizingMethod | null;
+  /**
+     * How many items, sprints or periods the value was computed over; null when it is not a sample.
+     * @nullable
+     */
+  sampleSize?: number | null;
+  /**
+     * Why there is no value, such as no sprint completed in the window; null when there is one.
+     * @nullable
+     */
+  noValueReason?: string | null;
+}
+
+/**
+ * One metric a record's set shows on the home page, with its value.
+ */
+export interface HomeMetricDto {
+  /** The metric, with the settings the record reads it with. */
+  metric: MetricSetMetricDto;
+  /** The metric's value, computed as the record's own page computes it. */
+  value: MetricValueDto;
+}
+
 export interface ProblemDetails {
   /** @nullable */
   type?: string | null;
@@ -9337,22 +9481,6 @@ export interface InitWorkspaceIntegrationRequest {
 }
 
 /**
- * A work item in progress, with when it started.
- */
-export interface InProgressWorkItemDto {
-  /** The work item's id. */
-  id: string;
-  /** The work item's key, such as `WAYD-123`, which its page is addressed by. */
-  key: string;
-  /** The key of the workspace the work item is in, which its page is addressed under. */
-  workspaceKey: string;
-  /** The work item's title. */
-  title: string;
-  /** When the work item first entered an In Progress-category status. */
-  activatedOn: string & { readonly __brand: 'Instant' };
-}
-
-/**
  * The moments from `earliest` to `latest`, both included. A null
  * `latest` means the window runs up to now, whenever the caller acts.
  */
@@ -10859,18 +10987,6 @@ export const KpiSource = {
 } as const;
 
 /**
- * How a metric measured over a sample of items turns their values into one.
- */
-export interface KpiSamplingDto {
-  /** The statistic taken of the kept items. */
-  statistic: KpiSampleStatistic;
-  /** The share of the items kept, 1 to 100. */
-  percentile: number;
-  /** Which items are left out when Percentile is below 100. */
-  outlierMethod: KpiOutlierMethod;
-}
-
-/**
  * The metric a KPI's values are computed from and the days they are taken as of.
  */
 export interface KpiMetricSourceDto {
@@ -11223,15 +11339,6 @@ export interface KpiMeasurementRequest {
      */
   note?: string | null;
 }
-
-export type KpiMetricKind = typeof KpiMetricKind[keyof typeof KpiMetricKind];
-
-
-export const KpiMetricKind = {
-  Count: 'Count',
-  Duration: 'Duration',
-  Ratio: 'Ratio',
-} as const;
 
 /**
  * A metric a KPI can take its values from.
@@ -11874,14 +11981,6 @@ export interface MethodologyMetricDefaultsDto {
   metrics: TeamMetricDefaultsMetricDto[];
 }
 
-export type MetricWindowUnit = typeof MetricWindowUnit[keyof typeof MetricWindowUnit];
-
-
-export const MetricWindowUnit = {
-  Days: 'Days',
-  Periods: 'Periods',
-} as const;
-
 /**
  * The span a metric is computed over.
  */
@@ -11916,37 +12015,6 @@ export interface MetricChoiceRequest {
 }
 
 /**
- * What a metric's values are counted in.
- */
-export interface MetricUnitDto {
-  /**
-     * A fixed unit, such as `days`; null when the values are counted in the record's sizing method, or have no unit.
-     * @nullable
-     */
-  label?: string | null;
-  /** Whether values are amounts in the team's sizing method: story points, items, effort or size. */
-  countsInSizing: boolean;
-  /** Whether values are computed in the team's sizing method, as amounts or as a ratio of amounts. */
-  followsSizing: boolean;
-}
-
-/**
- * The windows a metric may be set to.
- */
-export interface MetricWindowSettingDto {
-  /** What the window counts. */
-  unit: MetricWindowUnit;
-  /** The shortest it may be set to. */
-  minLength: number;
-  /** The longest it may be set to. */
-  maxLength: number;
-  /** The length it takes until one is chosen. */
-  defaultLength: number;
-  /** Whether the default length is the organization's sprint window, and follows it. */
-  followsSprintWindow: boolean;
-}
-
-/**
  * A metric a record could add to its set, with the settings it takes.
  */
 export interface MetricOptionDto {
@@ -11963,51 +12031,6 @@ export interface MetricOptionDto {
   /** The windows it may be set to and its default; null for a metric with none. */
   windowSetting?: MetricWindowSettingDto | null;
   /** The sampling it uses until one is chosen; null for a metric that takes no sampling. */
-  defaultSampling?: KpiSamplingDto | null;
-}
-
-/**
- * The span a metric is computed over: the last Length days or periods.
- */
-export interface MetricWindowDto {
-  /** How many days or periods. */
-  length: number;
-  /** What the length counts: `Days`, ending today in the record's time zone, or `Periods`, the record's most recent completed sprints or cadence periods. */
-  unit: MetricWindowUnit;
-}
-
-/**
- * One metric in a record's metric set, with the settings it is read with.
- */
-export interface MetricSetMetricDto {
-  /** The metric's code. */
-  code: string;
-  /** What the metric is called. */
-  name: string;
-  /** What it measures and how. */
-  description: string;
-  /** What sort of quantity it measures. */
-  kind: KpiMetricKind;
-  /** What its values are counted in. */
-  unit: MetricUnitDto;
-  /** Whether the home page shows it as well as the record's own page. */
-  showOnHome: boolean;
-  /**
-     * Whether it applies to the record. A saved metric that no longer applies, such as predictability on a team that
-     * has never run Scrum, is kept in the set and marked, never removed.
-     */
-  applies: boolean;
-  /** The window it is computed over, chosen or its default; null for a metric with none. */
-  window?: MetricWindowDto | null;
-  /** Whether the window is the metric's default, which follows any change to that default. */
-  windowIsDefault: boolean;
-  /** The windows it may be set to; null for a metric with none. */
-  windowSetting?: MetricWindowSettingDto | null;
-  /** How its items are sampled, chosen or its default; null for a metric that takes no sampling. */
-  sampling?: KpiSamplingDto | null;
-  /** Whether the sampling is the metric's default, which follows any change to that default. */
-  samplingIsDefault: boolean;
-  /** The metric's own sampling, which a set that chose none reads with; null for a metric that takes no sampling. */
   defaultSampling?: KpiSamplingDto | null;
 }
 
@@ -12038,35 +12061,6 @@ export interface MetricSetDto {
   metrics: MetricSetMetricDto[];
   /** The metrics that apply to the record and are not in its set, by name: what it could add. */
   available: MetricOptionDto[];
-}
-
-/**
- * One metric of a record's set, computed as the set reads it.
- */
-export interface MetricValueDto {
-  /** The metric's code, as the record's metric set lists it. */
-  code: string;
-  /**
-     * The value in the metric's unit: a ratio as a fraction from 0 to 1, a duration in days, an amount in
-     * SizingMethod? MetricValueDto.SizingMethod. Null when there is none, with string? MetricValueDto.NoValueReason saying why.
-     * @nullable
-     */
-  value?: number | null;
-  /**
-     * The sizing method an amount or ratio of amounts was computed in, which labels it: story points, effort, size or
-     * items. Null for a metric whose unit does not follow sizing.
-     */
-  sizingMethod?: SizingMethod | null;
-  /**
-     * How many items, sprints or periods the value was computed over; null when it is not a sample.
-     * @nullable
-     */
-  sampleSize?: number | null;
-  /**
-     * Why there is no value, such as no sprint completed in the window; null when there is one.
-     * @nullable
-     */
-  noValueReason?: string | null;
 }
 
 /**
@@ -12274,41 +12268,6 @@ export interface MyProjectTaskDto {
 }
 
 /**
- * A reporting period of a Kanban team's cadence.
- */
-export interface MyTeamReportingPeriodResponse {
-  /** The period's first day. */
-  start: string & { readonly __brand: 'CalendarDate' };
-  /** The period's last day, included in it. */
-  end: string & { readonly __brand: 'CalendarDate' };
-}
-
-/**
- * A Kanban team's flow: what it has in progress, and what it finished lately.
- */
-export interface MyTeamFlowSummaryResponse {
-  /** The team's current reporting period, or null when the team has no reporting cadence. */
-  currentPeriod?: MyTeamReportingPeriodResponse | null;
-  /** Requirement-tier work items in an In Progress-category status now. */
-  inProgressCount: number;
-  /**
-     * The first day `completedCount` counts from, in the team's time zone: 13 days before today, or
-     * the day the team became Kanban when that is later.
-     */
-  completedSince: string & { readonly __brand: 'CalendarDate' };
-  /** Requirement-tier work items finished from `completedSince` through today. */
-  completedCount: number;
-  /**
-     * The average cycle time in days of the items `completedCount` counts, as the cycle time report shows by
-     * default; null when none has one.
-     * @nullable
-     */
-  averageCycleTimeDays?: number | null;
-  /** The work item in progress longest, or null when nothing in progress has a start time. */
-  oldestInProgress?: InProgressWorkItemDto | null;
-}
-
-/**
  * A team of teams' open cross-team dependencies, by planning health.
  */
 export interface MyTeamOfTeamsDependenciesResponse {
@@ -12497,8 +12456,7 @@ export interface MyTeamSummaryResponse {
   partOf?: TeamNavigationDto | null;
   /**
      * How the team works today, read from the operating model that covers today's date in the team's own time
-     * zone. Null when no operating model covers today, in which case neither `sprint` nor
-     * `flow` is returned.
+     * zone. Null when no operating model covers today, in which case `sprint` is not returned.
      */
   methodology?: Methodology | null;
   /**
@@ -12508,8 +12466,13 @@ export interface MyTeamSummaryResponse {
   timeZone?: string | null;
   /** A Scrum team's sprint. Null for any other team, or without the View Iterations permission. */
   sprint?: MyTeamSprintSummaryResponse | null;
-  /** A Kanban team's flow. Null for any other team, or without the View Work Items permission. */
-  flow?: MyTeamFlowSummaryResponse | null;
+  /**
+     * The metrics the team's metric set marks for the home page, in the set's order, each computed as the team's
+     * overview computes it. A team that has not saved a set shows every metric of its default set; one with no
+     * operating model today has none. Null without the View Teams permission.
+     * @nullable
+     */
+  metrics?: HomeMetricDto[] | null;
   /**
      * The team's open dependencies by planning health, counted as its Dependencies section lists them, including
      * those within the team. Null without the View Work Items permission.

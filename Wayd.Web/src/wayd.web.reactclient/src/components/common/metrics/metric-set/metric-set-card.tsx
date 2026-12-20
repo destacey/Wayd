@@ -54,8 +54,14 @@ const MetricSetCard: FC<MetricSetCardProps> = ({
       ariaLabel={ariaLabel}
       tooltip={metric.description}
       // A dash for no value: the number is known not to exist, which a
-      // skeleton would misstate as on its way.
-      value={reading.value ?? '—'}
+      // skeleton would misstate as on its way. A value is rounded here because
+      // Statistic cuts extra decimals off rather than rounding them, so 97.6%
+      // would read 97% beside a report that says 98%.
+      value={
+        reading.value === undefined
+          ? '—'
+          : Number(reading.value.toFixed(reading.precision))
+      }
       precision={reading.value === undefined ? undefined : reading.precision}
       suffix={reading.value === undefined ? undefined : reading.suffix}
       loading={loading}

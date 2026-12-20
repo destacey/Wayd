@@ -87,7 +87,7 @@ public sealed class TeamKpiSubjectTypeTests(SqlServerDbContextFixture fixture)
     private static async Task<bool> CanManage(IOrganizationDbContext context, Guid teamId, Guid employeeId, CancellationToken cancellationToken)
     {
         var principal = new Mock<ICurrentPrincipal>();
-        principal.Setup(p => p.HoldsPermission(TeamKpiSubjectType.ViewPermission, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        principal.Setup(p => p.HoldsPermission(TeamAuthorization.ViewPermission, It.IsAny<CancellationToken>())).ReturnsAsync(true);
         principal.Setup(p => p.GetEmployeeId(It.IsAny<CancellationToken>())).ReturnsAsync(employeeId);
         var calendar = new TestingSystemCalendar(new TestingDateTimeProvider(new FakeClock(Instant.FromUtc(2026, 11, 16, 12, 0))));
 

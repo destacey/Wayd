@@ -11,6 +11,7 @@ using Wayd.Common.Domain.Attachments;
 using Wayd.Common.Domain.Discussions;
 using Wayd.Common.Domain.Employees;
 using Wayd.Common.Domain.Kpis;
+using Wayd.Common.Domain.Metrics;
 using Wayd.Common.Domain.Enums.Work;
 using Wayd.Common.Domain.FeatureManagement;
 using Wayd.Common.Domain.Following;
@@ -250,6 +251,12 @@ public class WaydDbContext : BaseDbContext, IAppIntegrationDbContext, IDemandMan
     public void DiscardUnsavedChanges() => ChangeTracker.Clear();
 
     #endregion Kpis
+
+    #region Metrics
+
+    public DbSet<MetricSet> MetricSets => Set<MetricSet>();
+
+    #endregion Metrics
 
     #region ProductManagement
 

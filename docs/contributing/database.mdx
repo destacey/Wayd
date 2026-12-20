@@ -35,6 +35,12 @@ narrow read-only set when a handler needs another module's data that no copy pro
 reach past the module. `IDemandManagementDbContext` is the first, and `DemandManagementBoundaryTests` fails
 the build if that module references `IWaydDbContext` or another module.
 
+**An interface names a boundary, not an aggregate.** Each one stands for the tables that would move together
+if the context were ever split, with the schema they share. A new aggregate joins the interface of the
+capability it belongs to: metric sets sit on `IKpisDbContext`, in `Kpis`, because they share the KPIs'
+catalogue, subject types, access rule and calculations. A new interface and schema need a new capability, never
+just a new table. A test fake does not justify one either: fake the boundary's interface, whatever it holds.
+
 They are **views over one context, not separate contexts**: a handler that takes two of them gets one change
 tracker and one save. Keeping that true takes two things, and either alone breaks it:
 

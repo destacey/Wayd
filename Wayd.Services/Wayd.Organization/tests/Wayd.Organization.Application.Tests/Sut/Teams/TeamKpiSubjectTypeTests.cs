@@ -27,7 +27,7 @@ public sealed class TeamKpiSubjectTypeTests : IDisposable
 
     public TeamKpiSubjectTypeTests()
     {
-        _currentPrincipal.Setup(p => p.HoldsPermission(TeamKpiSubjectType.ViewPermission, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _currentPrincipal.Setup(p => p.HoldsPermission(TeamAuthorization.ViewPermission, It.IsAny<CancellationToken>())).ReturnsAsync(true);
     }
 
     public void Dispose() => _dbContext.Dispose();
@@ -163,7 +163,7 @@ public sealed class TeamKpiSubjectTypeTests : IDisposable
         var (team, _, _) = ThreeLevels();
         var employee = SignedIn();
         team.AddMember(employee, [Guid.NewGuid()], EventActor.System, Timestamp).IsSuccess.Should().BeTrue();
-        _currentPrincipal.Setup(p => p.HoldsPermission(TeamKpiSubjectType.ViewPermission, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        _currentPrincipal.Setup(p => p.HoldsPermission(TeamAuthorization.ViewPermission, It.IsAny<CancellationToken>())).ReturnsAsync(false);
 
         // Act
         var access = await CreateSut().Resolve(team.Id, TestContext.Current.CancellationToken);

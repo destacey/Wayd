@@ -1,0 +1,64 @@
+using System.Text.Json.Serialization;
+using NodaTime;
+using Wayd.Common.Domain.Metrics;
+
+namespace Wayd.Common.Domain.Events.Metrics;
+
+/// <summary>
+/// A record saved a metric set of its own, such as a team choosing its metrics, in place of its default set.
+/// </summary>
+/// <remarks>
+/// Also listed on the record's own Activity, such as a team's, so the people who read its metrics see the change there.
+/// </remarks>
+public sealed record MetricSetCreatedEvent : DomainEvent<MetricSetCreatedEvent>, IDomainEventDescriptor, IRelatedAggregateEvent
+{
+    public static ActivityCategory ActivityCategory => ActivityCategory.Created;
+
+    public MetricSetCreatedEvent(
+        Guid id,
+        string subjectType,
+        string subjectAggregateType,
+        Guid subjectId,
+        IReadOnlyList<MetricChoice> fromMetrics,
+        IReadOnlyList<MetricChoice> toMetrics,
+        EventActor actor,
+        Instant timestamp)
+        : base(actor, "1.0")
+    {
+        Id = id;
+        SubjectType = subjectType;
+        SubjectAggregateType = subjectAggregateType;
+        SubjectId = subjectId;
+        FromMetrics = fromMetrics;
+        ToMetrics = toMetrics;
+
+        Timestamp = timestamp;
+    }
+
+    /// <summary>The metric set's id.</summary>
+    public Guid Id { get; }
+
+    /// <summary>The registered subject type of the record, such as <c>organization.team</c>.</summary>
+    public string SubjectType { get; }
+
+    /// <summary>The aggregate type the record's own activity is filed under, such as <c>Team</c>.</summary>
+    public string SubjectAggregateType { get; }
+
+    /// <summary>The record's id.</summary>
+    public Guid SubjectId { get; }
+
+    /// <summary>The default set the record showed until then, in order.</summary>
+    public IReadOnlyList<MetricChoice> FromMetrics { get; }
+
+    /// <summary>The metrics it chose, in order, with their settings.</summary>
+    public IReadOnlyList<MetricChoice> ToMetrics { get; }
+
+    [JsonIgnore]
+    public string AggregateType => "MetricSet";
+
+    [JsonIgnore]
+    public Guid AggregateId => Id;
+
+    [JsonIgnore]
+    public IReadOnlyCollection<AggregateReference> RelatedAggregates => [new(SubjectAggregateType, SubjectId)];
+}

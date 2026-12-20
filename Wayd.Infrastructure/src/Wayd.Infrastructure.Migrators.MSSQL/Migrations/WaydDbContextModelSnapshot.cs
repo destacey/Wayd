@@ -17,7 +17,7 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219003416_Add-Scoring-Model-Revisions";
+    public override string LastMigrationId => "20261220161321_Add-Metric-Sets";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1760,6 +1760,36 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("OwnerType", "OwnerId");
 
                 b.ToTable("Links", "Links");
+            });
+
+        modelBuilder.Entity("Wayd.Common.Domain.Metrics.MetricSet", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Metrics")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<Guid>("SubjectId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("SubjectType")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("varchar");
+
+                b.HasKey("Id");
+
+                b.HasIndex("SubjectType", "SubjectId")
+                    .IsUnique();
+
+                b.ToTable("MetricSets", "Kpis");
             });
 
         modelBuilder.Entity("Wayd.Common.Domain.Models.KeyValueObjectMetadata", b =>

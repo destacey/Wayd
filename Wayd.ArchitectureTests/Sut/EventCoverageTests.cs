@@ -20,6 +20,7 @@ using Wayd.Common.Domain.Notifications;
 using Wayd.Common.Domain.Identity;
 using Wayd.Common.Domain.Imports;
 using Wayd.Common.Domain.Kpis;
+using Wayd.Common.Domain.Metrics;
 using Wayd.Common.Domain.Scoring;
 using Wayd.Common.Domain.Settings;
 using Wayd.Common.Domain.StatusWorkflows;
@@ -87,6 +88,7 @@ public partial class EventCoverageTests
         typeof(Kpi),
         typeof(KpiCategory),
         typeof(Link),
+        typeof(MetricSet),
         typeof(OidcProvider),
         typeof(PersonalAccessToken),
         typeof(RecordType),

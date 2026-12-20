@@ -11874,6 +11874,170 @@ export interface MethodologyMetricDefaultsDto {
   metrics: TeamMetricDefaultsMetricDto[];
 }
 
+export type MetricWindowUnit = typeof MetricWindowUnit[keyof typeof MetricWindowUnit];
+
+
+export const MetricWindowUnit = {
+  Days: 'Days',
+  Periods: 'Periods',
+} as const;
+
+/**
+ * The span a metric is computed over.
+ */
+export interface MetricWindowRequest {
+  /** How many days or periods. */
+  length: number;
+  /** `Days`, ending today in the record's time zone, or `Periods`, its most recent completed sprints or cadence periods. */
+  unit: MetricWindowUnit;
+}
+
+/**
+ * One metric in a record's metric set, and how it is read.
+ */
+export interface MetricChoiceRequest {
+  /** The metric's code, as the get metric set endpoint lists it. */
+  code: string;
+  /**
+     * Whether the home page shows it as well as the record's own page. Left out: true.
+     * @nullable
+     */
+  showOnHome?: boolean | null;
+  /**
+     * The window it is computed over, in the unit and within the limits its `windowSetting` gives. Left out: the
+     * metric's default, which follows any change to it. Refused for a metric with no `windowSetting`.
+     */
+  window?: MetricWindowRequest | null;
+  /**
+     * How its items are sampled. Left out: the metric's default, which follows any change to it. Refused for a metric
+     * with no `defaultSampling`.
+     */
+  sampling?: KpiSamplingRequest | null;
+}
+
+/**
+ * What a metric's values are counted in.
+ */
+export interface MetricUnitDto {
+  /**
+     * A fixed unit, such as `days`; null when the values are counted in the record's sizing method, or have no unit.
+     * @nullable
+     */
+  label?: string | null;
+  /** Whether values are amounts in the team's sizing method: story points, items, effort or size. */
+  countsInSizing: boolean;
+  /** Whether values are computed in the team's sizing method, as amounts or as a ratio of amounts. */
+  followsSizing: boolean;
+}
+
+/**
+ * The windows a metric may be set to.
+ */
+export interface MetricWindowSettingDto {
+  /** What the window counts. */
+  unit: MetricWindowUnit;
+  /** The shortest it may be set to. */
+  minLength: number;
+  /** The longest it may be set to. */
+  maxLength: number;
+  /** The length it takes until one is chosen. */
+  defaultLength: number;
+  /** Whether the default length is the organization's sprint window, and follows it. */
+  followsSprintWindow: boolean;
+}
+
+/**
+ * A metric a record could add to its set, with the settings it takes.
+ */
+export interface MetricOptionDto {
+  /** The metric's code, as a set is saved with. */
+  code: string;
+  /** What the metric is called. */
+  name: string;
+  /** What it measures and how. */
+  description: string;
+  /** What sort of quantity it measures. */
+  kind: KpiMetricKind;
+  /** What its values are counted in. */
+  unit: MetricUnitDto;
+  /** The windows it may be set to and its default; null for a metric with none. */
+  windowSetting?: MetricWindowSettingDto | null;
+  /** The sampling it uses until one is chosen; null for a metric that takes no sampling. */
+  defaultSampling?: KpiSamplingDto | null;
+}
+
+/**
+ * The span a metric is computed over: the last Length days or periods.
+ */
+export interface MetricWindowDto {
+  /** How many days or periods. */
+  length: number;
+  /** What the length counts: `Days`, ending today in the record's time zone, or `Periods`, the record's most recent completed sprints or cadence periods. */
+  unit: MetricWindowUnit;
+}
+
+/**
+ * One metric in a record's metric set, with the settings it is read with.
+ */
+export interface MetricSetMetricDto {
+  /** The metric's code. */
+  code: string;
+  /** What the metric is called. */
+  name: string;
+  /** What it measures and how. */
+  description: string;
+  /** What sort of quantity it measures. */
+  kind: KpiMetricKind;
+  /** What its values are counted in. */
+  unit: MetricUnitDto;
+  /** Whether the home page shows it as well as the record's own page. */
+  showOnHome: boolean;
+  /**
+     * Whether it applies to the record. A saved metric that no longer applies, such as predictability on a team that
+     * has never run Scrum, is kept in the set and marked, never removed.
+     */
+  applies: boolean;
+  /** The window it is computed over, chosen or its default; null for a metric with none. */
+  window?: MetricWindowDto | null;
+  /** Whether the window is the metric's default, which follows any change to that default. */
+  windowIsDefault: boolean;
+  /** The windows it may be set to; null for a metric with none. */
+  windowSetting?: MetricWindowSettingDto | null;
+  /** How its items are sampled, chosen or its default; null for a metric that takes no sampling. */
+  sampling?: KpiSamplingDto | null;
+  /** Whether the sampling is the metric's default, which follows any change to that default. */
+  samplingIsDefault: boolean;
+}
+
+/**
+ * A record's metric set: the metrics it shows, in order, with how each is read, and the metrics it could add.
+ * Returned by the get metric set endpoint.
+ */
+export interface MetricSetDto {
+  /** The registered subject type of the record, such as `organization.team`. */
+  subjectType: string;
+  /** The record's id. */
+  subjectId: string;
+  /** The record's name. */
+  name: string;
+  /**
+     * The record's short code or key, when it has one.
+     * @nullable
+     */
+  code?: string | null;
+  /** Whether you may change the record's metric set. */
+  canManage: boolean;
+  /**
+     * Whether the record follows its default set, which changes with the record and the organization's defaults;
+     * false once it has saved a set of its own.
+     */
+  isDefault: boolean;
+  /** The metrics the record shows, in order. */
+  metrics: MetricSetMetricDto[];
+  /** The metrics that apply to the record and are not in its set, by name: what it could add. */
+  available: MetricOptionDto[];
+}
+
 /**
  * Moves a share of an employee's time from one team and role to another over a date range, as one change. Fails if the source has less than `percent` on any day of the range.
  */
@@ -16723,6 +16887,18 @@ export interface SaveDiscussionSettingsRequest {
      * the record can be mentioned. Can only be true where the kind of record allows it.
      */
   mentionsGrantAccess: boolean;
+}
+
+/**
+ * A record's metric set, replacing the one it shows.
+ */
+export interface SaveMetricSetRequest {
+  /**
+     * The metrics, in the order the record shows them: at least one and at most 20, each once. A metric newly added
+     * must apply to the record; one already in its set may stay though it no longer applies.
+     * @minItems 1
+     */
+  metrics: MetricChoiceRequest[];
 }
 
 /**

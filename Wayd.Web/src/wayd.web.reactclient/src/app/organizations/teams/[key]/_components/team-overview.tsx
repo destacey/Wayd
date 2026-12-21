@@ -21,12 +21,12 @@ import {
 } from '@/src/store/features/organizations/team-api'
 import { useGetTeamMembersQuery } from '@/src/store/features/organization/team-members-api'
 import { useGetTeamCapacityQuery } from '@/src/store/features/organization/team-capacity-api'
-import { cycleTimeReportStartParams } from '@/src/components/common/work/cycle-time-report.start'
 import {
-  addCalendarDays,
-  calendarDateInZone,
-  todayCalendarDate,
-} from '@/src/utils'
+  cycleTimeReadingStart,
+  cycleTimeReportStartParams,
+  TEAM_CYCLE_TIME,
+} from '@/src/components/common/work/cycle-time-report.start'
+import { calendarDateInZone, todayCalendarDate } from '@/src/utils'
 import { Card, Col, Flex, Row, Skeleton, Typography } from 'antd'
 import { useMemo } from 'react'
 
@@ -39,8 +39,10 @@ const SPRINT_METRICS = new Set([
   'work.team-predictability',
   'work.team-say-do',
 ])
-const CYCLE_TIME = 'work.team-cycle-time'
-const CYCLE_TIME_METRICS = new Set([CYCLE_TIME, 'work.team-oldest-item-age'])
+const CYCLE_TIME_METRICS = new Set([
+  TEAM_CYCLE_TIME,
+  'work.team-oldest-item-age',
+])
 
 export interface TeamOverviewProps {
   team: TeamDetailsDto
@@ -141,13 +143,10 @@ const TeamOverview = ({
   const cycleTimeStart = (
     metric: MetricSetMetricDto,
   ): Record<string, string> | undefined => {
-    if (metric.code !== CYCLE_TIME || !metric.window) return undefined
-    return cycleTimeReportStartParams({
-      range: [addCalendarDays(today, 1 - metric.window.length), today],
-      statistic: metric.sampling?.statistic,
-      percentile: metric.sampling?.percentile,
-      outlierMethod: metric.sampling?.outlierMethod,
-    })
+    if (metric.code !== TEAM_CYCLE_TIME || !metric.window) return undefined
+    return cycleTimeReportStartParams(
+      cycleTimeReadingStart(metric, timeZone ? today : undefined),
+    )
   }
 
   // A card leads to the report it summarises, where the team has one.

@@ -18,11 +18,19 @@ import { WorkItemListDto } from '@/src/services/api/wayd.schemas'
 import { useDebounce } from '@/src/hooks'
 import { formErrorFeedback } from '@/src/utils/problem-details'
 import {
+  MetricSubjectTypes,
+  useGetMetricSetQuery,
+} from '@/src/store/features/common/metrics-api'
+import {
   CalendarDate,
   parseCalendarDate,
   toCalendarDate,
   todayInZone,
 } from '@/src/utils/calendar-date'
+import {
+  mergeCycleTimeReportStarts,
+  teamCycleTimeStart,
+} from './cycle-time-report.start'
 import { CycleTimeAnalysisChart, WorkItemsGrid } from '.'
 import {
   applyBalancedPercentileFilter,
@@ -51,6 +59,11 @@ export interface CycleTimeReportStart {
 
 export interface CycleTimeReportProps {
   teamCode: string
+  /** The team's id, whose metric set the report starts on. */
+  teamId: string
+  /** The team's time zone, which the started range ends today in; without one, the API chooses the range. */
+  timeZone?: string | null
+  /** Where a link opens the report; each setting it gives wins over the team's. */
   start?: CycleTimeReportStart
 }
 
@@ -326,12 +339,28 @@ const CycleTimeReportContent: FC<CycleTimeReportContentProps> = ({
 
 export const CycleTimeReport: FC<CycleTimeReportProps> = ({
   teamCode,
+  teamId,
+  timeZone,
   start,
 }) => {
+  const { data: metricSet, isLoading } = useGetMetricSetQuery(
+    { subjectType: MetricSubjectTypes.Team, subjectId: teamId },
+    { skip: !teamId },
+  )
+
+  // The controls take their first values on mount, so they wait for the set.
+  // If it fails to load, the report opens without it.
+  if (isLoading) return <Skeleton active />
+
+  const today = timeZone ? todayInZone(timeZone) : undefined
+
   return (
     <CycleTimeReportContent
       source={{ type: 'team', teamCode }}
-      start={start}
+      start={mergeCycleTimeReportStarts(
+        start,
+        teamCycleTimeStart(metricSet, today),
+      )}
       workItemsScope="Shows work items owned by the selected team."
       timeZoneScope="the team's time zone at the end of the range"
       persistStateKey="team-cycle-time"

@@ -458,6 +458,8 @@ const TeamDetailsPage = (props: { params: Promise<{ key: string }> }) => {
         return (
           <CycleTimeReport
             teamCode={team!.code}
+            teamId={team!.id}
+            timeZone={team!.operatingModel?.timeZone}
             start={parseCycleTimeReportStart(searchParams)}
           />
         )

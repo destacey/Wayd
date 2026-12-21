@@ -48,11 +48,13 @@ The calculation rules, filters, chart, and grid behavior are the same for both s
 
 The report has four controls. Percentile, Method and Statistic are the same choices a [cycle time KPI](../organizations/scorecards.mdx#values-wayd-computes) takes, so a KPI set up with them reports the value the chart's **Overall** bar shows over the same days.
 
+A team's report starts on how the team reads its [cycle time metric](../organizations/index.mdx#configuring-a-teams-metrics): its window as the Done range, ending today, and its statistic, percentile and method. A team that has not configured its metrics, or has left cycle time out of them, starts on the metric's defaults, as the employee report does. A cycle time card on the team's overview opens the report at the card's own settings. Change any control to try other readings; the team's settings are not changed, and the report starts on them again next time.
+
 ### Done
 
 Filters work items completed within the selected date range. Both days are included in full.
 
-- Default: **Last 90 Days** — today and the 90 days before it
+- Default: on a team, its cycle time window, counting today as its last day; on an employee or a team with no operating model, **Last 90 Days**, today and the 90 days before it
 - Presets: **Last 30**, **60**, **90**, **120**, or **180 Days**, each counted back from today, with today included
 - The end date can't be before the start date or after today
 - Days are counted in the team's time zone, from its [operating model](../organizations/index.mdx#operating-model) in effect on the last day of the range. A team with no operating model, and the employee report, count in the [system time zone](../settings/index.mdx#general); an employee has no time zone of their own.
@@ -62,13 +64,13 @@ Filters work items completed within the selected date range. Both days are inclu
 
 Controls what percentage of work items to include after removing outliers.
 
-- Default: `100%`, which includes all eligible items
+- Default: the team's cycle time percentile; otherwise `100%`, which includes all eligible items
 - Lower values remove extreme cycle times that can skew averages
 - `0%` excludes all items
 
 ### Method
 
-Determines how outliers are removed when percentile is below `100%`. The default is **Balanced**.
+Determines how outliers are removed when percentile is below `100%`. The default is the team's cycle time method, otherwise **Balanced**.
 
 | Method | How It Works | Best For |
 |--------|--------------|----------|
@@ -82,7 +84,7 @@ Example: with 10 items sorted by cycle time as `1, 2, 3, 4, 5, 6, 7, 8, 9, 15` d
 
 ### Statistic
 
-What the chart shows of each group's cycle times. The default is **Average**.
+What the chart shows of each group's cycle times. The default is the team's cycle time statistic, otherwise **Average**.
 
 | Statistic | What It Shows | Best For |
 |-----------|---------------|----------|

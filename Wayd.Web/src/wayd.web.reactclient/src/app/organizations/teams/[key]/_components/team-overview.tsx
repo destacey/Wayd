@@ -26,6 +26,11 @@ import {
   cycleTimeReportStartParams,
   TEAM_CYCLE_TIME,
 } from '@/src/components/common/work/cycle-time-report.start'
+import {
+  metricWindowStartParams,
+  TEAM_PREDICTABILITY,
+  TEAM_SAY_DO,
+} from '@/src/components/common/work/team-metric-window.start'
 import { calendarDateInZone, todayCalendarDate } from '@/src/utils'
 import { Card, Col, Flex, Row, Skeleton, Typography } from 'antd'
 import { useMemo } from 'react'
@@ -34,11 +39,7 @@ const { Text } = Typography
 
 // The team metrics a card can lead from to the report behind it, by code.
 const VELOCITY = TEAM_VELOCITY
-const SPRINT_METRICS = new Set([
-  VELOCITY,
-  'work.team-predictability',
-  'work.team-say-do',
-])
+const SPRINT_METRICS = new Set([VELOCITY, TEAM_PREDICTABILITY, TEAM_SAY_DO])
 const CYCLE_TIME_METRICS = new Set([
   TEAM_CYCLE_TIME,
   'work.team-oldest-item-age',
@@ -138,11 +139,14 @@ const TeamOverview = ({
     team.operatingModel?.methodology === Methodology.Kanban &&
     !!team.operatingModel?.cadenceWeeks
 
-  // Cycle time opens its report at the card's own window and sampling, so the
-  // two show the same figure.
-  const cycleTimeStart = (
+  // A sprint metric or velocity card opens its report at its own window, and
+  // cycle time at its window and sampling, so the two show the same figure.
+  // Oldest item age opens the Cycle Time report at its default.
+  const reportStart = (
     metric: MetricSetMetricDto,
+    section: string,
   ): Record<string, string> | undefined => {
+    if (section !== 'cycle-time-report') return metricWindowStartParams(metric)
     if (metric.code !== TEAM_CYCLE_TIME || !metric.window) return undefined
     return cycleTimeReportStartParams(
       cycleTimeReadingStart(metric, timeZone ? today : undefined),
@@ -162,7 +166,7 @@ const TeamOverview = ({
             ? 'cycle-time-report'
             : undefined
     return section
-      ? () => onNavigateToSection(section, cycleTimeStart(metric))
+      ? () => onNavigateToSection(section, reportStart(metric, section))
       : undefined
   }
 

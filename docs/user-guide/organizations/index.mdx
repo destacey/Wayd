@@ -285,7 +285,7 @@ The **Metrics** cards show the delivery metrics the team chose, each over the wi
 - **The default set.** Until the team saves a set of its own, it shows its organization's [default set for its methodology](../settings/index.mdx#team-metrics), so changing the team's methodology, or the organization changing that default, changes its metrics.
 - **No value.** A card with nothing to measure shows a dash and why, such as no sprint completed in the window or nothing in progress.
 - **Metrics that stop applying.** A metric applies to how the team works now: its current methodology and whether it has a cadence. A metric the team saved that no longer applies, such as predictability once a Scrum team moves to Kanban, is marked **No longer applies** and shows no value; it stays until someone removes it, and comes back if the team returns to a way of working it applies to. The team's reports, such as Sprint Metrics, still show its past sprints.
-- **Where a card leads.** Velocity, predictability and say/do open the [Sprint Metrics report](#sprint-metrics-report), or for a Kanban team with a cadence velocity opens the [Velocity report](#velocity-report). Cycle time opens the [Cycle Time report](#cycle-time-report-report) over the card's own days and with its sampling, so the two agree; oldest item age opens it at its default.
+- **Where a card leads.** Velocity, predictability and say/do open the [Sprint Metrics report](#sprint-metrics-report) over the card's own window, or for a Kanban team with a cadence velocity opens the [Velocity report](#velocity-report) over its own number of periods. Cycle time opens the [Cycle Time report](#cycle-time-report-report) over the card's own days and with its sampling, so the two agree; oldest item age opens it at its default.
 - Teams of teams have no metric cards.
 
 Work counts for the team an item is on now.
@@ -456,6 +456,8 @@ A Team of Teams has the same report, showing the Start and End dates, Time Zone 
 
 Listed under **Reports** in the section rail, the **Sprint Metrics** report shows the team's velocity, predictability and say/do over its most recent completed standard sprints: the average and range of each, every sprint's own values, and the sprints left out with the reason. Non-standard sprints, sprints with incomplete history and sprints with nothing committed are left out.
 
+- **Window** — Opened from **Reports**, the report starts on the window the team's [metrics](#metrics) read velocity, predictability and say/do over, when the three share one; when they differ, or the team's metrics include none of them, on the organization's sprint window from the [Sprint Metrics settings](../settings/index.mdx#sprint-metrics). Opened from a metric card, it starts on that card's window. **Over the last** runs it over another, from 3 to 12 sprints, for that visit only.
+
 See [Team Sprint Metrics](../work-management/sprints.mdx#team-sprint-metrics) for which sprints count, how the averages are worked out, and what happens when a team changes its sizing method.
 
 ### Velocity (Report)
@@ -466,7 +468,7 @@ Listed under **Reports** in the section rail, the **Velocity** report shows a Ka
 
 - **Periods** — The current period comes first, then the ended ones, most recent first. Each period follows the cadence of the operating model it falls in, and stops where the cadence, time zone or sizing method changes.
 - **What is averaged** — Only ended, whole periods. The current period is marked **In progress**, and a period cut short where the cadence, time zone or sizing method changed inside it is marked **Partial**; both are shown but not averaged.
-- **Window** — The report opens at the organization's sprint window from the [Sprint Metrics settings](../settings/index.mdx), as a number of ended periods. Choose another number of periods for this visit only.
+- **Window** — The report starts on the number of ended periods the team's velocity [metric](#metrics) is read over, or the organization's sprint window from the [Sprint Metrics settings](../settings/index.mdx#sprint-metrics) when the team's metrics leave velocity out. A velocity window left at its default follows the organization's. Opened from the velocity metric card, it starts on that card's number of periods. Choose another number of periods for this visit only.
 - **Unit** — Velocity is shown in the team's sizing method, or switch to **Count** to count work items. A period measured in an earlier sizing method shows no estimate, and is left out of the estimate average, because estimates in different units are never averaged. **Unestimated** is how many completed items had no value in the sizing method.
 
 A team of teams has no cadence. A [planning interval](../planning/planning-intervals.mdx) slices every team by its own iteration dates, whatever a team's cadence.

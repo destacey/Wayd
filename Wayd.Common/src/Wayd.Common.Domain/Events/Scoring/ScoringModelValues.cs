@@ -52,3 +52,9 @@ public sealed record ScoringOutputValues(
     string Formula,
     bool IsPrimary,
     int Order);
+
+/// <summary>
+/// A scoring model family's editable details taken together, as
+/// <see cref="ScoringModelFamilyDetailsUpdatedEvent.Previous"/> records the values an edit replaced.
+/// </summary>
+public sealed record ScoringModelFamilyDetails(string Name, string Description);

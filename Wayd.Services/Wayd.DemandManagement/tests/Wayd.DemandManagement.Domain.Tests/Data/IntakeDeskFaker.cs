@@ -114,12 +114,18 @@ public static class IntakeDeskFakerExtensions
     /// <summary>
     /// Scores the desk's requests with the model.
     /// </summary>
-    public static IntakeDeskFaker WithScoringModel(this IntakeDeskFaker faker, ScoringModel scoringModel)
+    public static IntakeDeskFaker WithScoringModel(this IntakeDeskFaker faker, ScoringModelFamily scoringModel)
     {
-        faker.RuleFor(x => x.ScoringModelId, scoringModel.Id);
+        faker.RuleFor(x => x.ScoringModelFamilyId, scoringModel.Id);
 
         return faker;
     }
+
+    /// <summary>
+    /// Scores the desk's requests with the model <paramref name="version"/> belongs to.
+    /// </summary>
+    public static IntakeDeskFaker WithScoringModel(this IntakeDeskFaker faker, ScoringModel version)
+        => faker.WithScoringModel(version.RequireFamily());
 
     /// <summary>A desk pinned to <paramref name="version"/>.</summary>
     public static IntakeDeskFaker WithEstimationScaleVersion(this IntakeDeskFaker faker, DemandEstimationScaleVersion version)

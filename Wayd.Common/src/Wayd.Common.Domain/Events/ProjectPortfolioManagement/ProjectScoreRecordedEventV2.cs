@@ -29,18 +29,20 @@ public sealed record ProjectScoreRecordedEventV2 : DomainEvent<ProjectScoreRecor
         Guid scoreId,
         Guid scoringModelId,
         string scoringModelName,
+        int? scoringModelVersion,
         decimal primaryValue,
         long sequence,
         Guid scoredById,
         EventActor actor,
         Instant timestamp)
-        : base(actor, "2.0")
+        : base(actor, "2.1")
     {
         Id = id;
         Key = key;
         ScoreId = scoreId;
         ScoringModelId = scoringModelId;
         ScoringModelName = scoringModelName;
+        ScoringModelVersion = scoringModelVersion;
         PrimaryValue = primaryValue;
         Sequence = sequence;
         ScoredById = scoredById;
@@ -54,8 +56,17 @@ public sealed record ProjectScoreRecordedEventV2 : DomainEvent<ProjectScoreRecor
     /// <summary>The score this event is about.</summary>
     public Guid ScoreId { get; }
 
+    /// <summary>The scoring model version the project was scored with.</summary>
     public Guid ScoringModelId { get; }
+
+    /// <summary>The name of the version's family, which is the model's name.</summary>
     public string ScoringModelName { get; }
+
+    /// <summary>
+    /// The version's number within its family. Null on a payload written before scoring models had versions,
+    /// when every score was taken with what became its model's version 1.
+    /// </summary>
+    public int? ScoringModelVersion { get; }
 
     /// <summary>The headline number the model produced, which is what ranking reads.</summary>
     public decimal PrimaryValue { get; }

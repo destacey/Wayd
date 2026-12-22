@@ -1,6 +1,7 @@
 ﻿using Wayd.Common.Application.Persistence;
 namespace Wayd.Common.Application.Scoring.ScoringModels.Commands;
 
+/// <summary>Archives a scoring model so it can no longer be assigned; <c>Id</c> is its family's.</summary>
 public sealed record ArchiveScoringModelCommand(Guid Id) : ICommand;
 
 public sealed class ArchiveScoringModelCommandValidator : AbstractValidator<ArchiveScoringModelCommand>
@@ -26,7 +27,8 @@ public sealed class ArchiveScoringModelCommandHandler(
 
     public async Task<Result> Handle(ArchiveScoringModelCommand request, CancellationToken cancellationToken)
     {
-        var model = await _waydDbContext.ScoringModels
+        var model = await _waydDbContext.ScoringModelFamilies
+            .Include(f => f.Versions)
             .FirstOrDefaultAsync(s => s.Id == request.Id, cancellationToken);
         if (model is null)
         {
@@ -41,7 +43,11 @@ public sealed class ArchiveScoringModelCommandHandler(
             return Result.Failure(archiveResult.Error);
         }
 
-        await _waydDbContext.SaveChangesAsync(cancellationToken);
+        var saved = await ScoringModelSaves.Save(_waydDbContext, cancellationToken);
+        if (saved.IsFailure)
+        {
+            return saved;
+        }
 
         _logger.LogInformation("Scoring Model {ScoringModelId} archived.", request.Id);
 

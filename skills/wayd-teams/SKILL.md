@@ -1,6 +1,6 @@
 ---
 name: wayd-teams
-description: Read before calling the Wayd MCP tools named Teams_*, TeamsOfTeams_*, HolidayCalendars_*, TeamMemberRoles_*, TeamTypes_* or Risks_*. Guides agents working with Wayd teams, teams of teams and the organization settings behind them via the Wayd MCP server. Use when looking up teams or teams of teams, resolving a team name to its id, key, or code, creating, updating or deactivating a team or team of teams, arranging the team hierarchy, adding or removing members and their roles, setting or correcting a team's operating model (Scrum or Kanban, sizing, time zone, working week, holiday calendar, cadence), reading a team's capacity, backlog, work items, dependencies or sprints, reviewing a team's change history, assessing the health of a team's backlog, reporting a team's velocity, predictability and say/do across its recent sprints, forecasting a team's throughput, generating work distribution reports showing where completed work went by portfolio, program, project, strategic theme, or work type, analysing where cross-team dependencies ran over a period, managing holiday calendars, team member roles or team types, or listing, creating, updating, closing or deleting team risks.
+description: Read before calling the Wayd MCP tools named Teams_*, TeamsOfTeams_*, HolidayCalendars_*, TeamMemberRoles_*, TeamTypes_*, Risks_*, SystemSettings_* or Metrics_*. Guides agents working with Wayd teams, teams of teams and the organization settings behind them via the Wayd MCP server. Use when looking up teams or teams of teams, resolving a team name to its id, key, or code, creating, updating or deactivating a team or team of teams, arranging the team hierarchy, adding or removing members and their roles, setting or correcting a team's operating model (Scrum or Kanban, sizing, time zone, working week, holiday calendar, cadence), reading a team's capacity, backlog, work items, dependencies or sprints, reviewing a team's change history, assessing the health of a team's backlog, reporting a team's velocity, predictability and say/do across its recent sprints, forecasting a team's throughput, generating work distribution reports showing where completed work went by portfolio, program, project, strategic theme, or work type, analysing where cross-team dependencies ran over a period, managing holiday calendars, team member roles or team types, choosing the metrics in a methodology's default team metric set and their order, reading or choosing the metrics a team shows and how each is read, reading the values of a team's metrics, or listing, creating, updating, closing or deleting team risks.
 ---
 
 # Wayd Teams
@@ -17,7 +17,7 @@ Read the matching file before working in these areas. The rules on this page sti
 | [reference/changing-teams.md](reference/changing-teams.md) | Creating, updating or deactivating a team or team of teams, changing the team hierarchy, managing members and their roles, or reading, setting, correcting or deleting an operating model |
 | [reference/capacity.md](reference/capacity.md) | Reading a team's or team of teams' capacity, capacity report or plan, or proposing allocations |
 | [reference/risks.md](reference/risks.md) | Listing, reading, creating, updating, closing, reopening or deleting risks, or looking up risk statuses, categories and grades |
-| [reference/organization-settings.md](reference/organization-settings.md) | Managing holiday calendars and their holidays, team member roles, or reading team types |
+| [reference/organization-settings.md](reference/organization-settings.md) | Managing holiday calendars and their holidays, team member roles, or reading team types; reading or choosing the default team metric set for a methodology |
 
 ## Team identifiers
 
@@ -65,6 +65,18 @@ These list Requirement-tier work only (user stories, bugs and the like), never e
 - **Readiness checks cover only the top of the backlog.** Missing Estimate, Oversized, No Parent and No Project look at `readinessWindowWorkItems` top-ranked items, not the whole backlog.
 - **Estimates are in the team's `sizingMethod`.** `totalEstimate`, `oversizedEstimate` and each work item's `estimate` are Story Points, Effort or Size as the response's `sizingMethod` says — name the unit. A work item with no value in that estimate is missing one even if it has another; 0 is an estimate. For a team that sizes by `Count`, Missing Estimate and Oversized are `Not Applicable`.
 - **Rank Inversion compares only dependencies within the team.** Cross-team dependencies are not ranked against each other.
+
+## Team metric sets
+
+A team's metric set is the metrics its overview shows, in order. `Metrics_GetMetricSet`, `Metrics_SaveMetricSet` and `Metrics_ResetMetricSet` take `subjectType` `organization.team` and the team's UUID `subjectId`. A team of teams has none, and returns 404.
+
+- **Default or saved.** `isDefault: true` means the team shows its organization's default set for its methodology and follows it as it changes, including a methodology change. Saving any set, even one equal to the default, keeps it from then on; `Metrics_ResetMetricSet` returns the team to the default. Say which the team has before you change it.
+- **Send the whole set.** `Metrics_SaveMetricSet` replaces the set with `metrics`, in order. Start from the current `metrics` and change only what the user asked for, keeping every other metric and its settings as they are.
+- **Leave settings out to follow the default.** A metric's `window` or `sampling` flagged `windowIsDefault` or `samplingIsDefault` follows the metric's default. Send a setting only when the user chose one, within the metric's `windowSetting`. A metric with no `windowSetting` takes no window, and one with no `sampling` takes no sampling.
+- **A metric that no longer applies.** `applies: false` marks a saved metric that does not apply to how the team works now, such as predictability on a team that has moved from Scrum to Kanban; it has no value, though the team's reports keep its history. It stays until someone removes it; mention it rather than dropping it unasked. Only a metric in `available` can be added.
+- **Who may change it.** `canManage` says whether you may: a member of the team or of a team of teams above it, or `Permissions.Kpis.Administer`. Otherwise tell the user who can, rather than trying.
+- **Changes are recorded** in the team's activity (`Teams_GetActivities`), with the set before and after.
+- **Values.** `Metrics_GetMetricValues` computes each metric of the set, in its order, as the overview shows it. `value` is in the metric's unit: a ratio (predictability, say/do) is a fraction from 0 to 1, so report it as a percentage; cycle time and oldest item age are days; velocity, throughput and work in progress are amounts in `sizingMethod`, which is items under `Count`. Name the unit and the window (from `Metrics_GetMetricSet`) when you report a value, and give `noValueReason` rather than a zero when there is no `value`. For the per-sprint figures behind velocity, predictability and say/do, use `Teams_GetSprintMetrics`.
 
 ## Sprint metrics
 

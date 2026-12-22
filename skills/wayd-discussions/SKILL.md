@@ -53,7 +53,7 @@ Each record has one conversation. A **top-level message** may carry a `subject` 
 
 ## Incidents
 
-- Needs the `product-management` and `incident-management` feature flags. Everyone who can view incidents reads its conversation, and those of them with a linked employee and an account that is not read-only post in it. There are **no internal notes**: `canPostInternal` is always false.
+- Needs the Product Management module and the `incident-management` feature flag. Everyone who can view incidents reads its conversation, and those of them with a linked employee and an account that is not read-only post in it. There are **no internal notes**: `canPostInternal` is always false.
 - **Moderating** — locking the conversation and deleting anyone's message — needs permission to update incidents. `canModerate` says whether the caller has it.
 - Any active employee can be mentioned. A mention only notifies: it gives no access, and someone who cannot view incidents is never shown the notification.
 - A message tells the incident's commander and followers, the people it mentions, and for a reply everyone who started or replied in its thread.

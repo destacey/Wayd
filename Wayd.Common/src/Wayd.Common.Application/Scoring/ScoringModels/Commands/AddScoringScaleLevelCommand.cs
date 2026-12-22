@@ -44,20 +44,24 @@ public sealed class AddScoringScaleLevelCommandHandler(
             .FirstOrDefaultAsync(r => r.Id == request.ScoringModelId, cancellationToken);
         if (model is null)
         {
-            _logger.LogInformation("Scoring Model {ScoringModelId} not found.", request.ScoringModelId);
+            _logger.LogInformation("Scoring Model version {ScoringModelVersionId} not found.", request.ScoringModelId);
             return Result.Failure<Guid>("Scoring Model not found.");
         }
 
         var addResult = model.AddScaleLevel(request.ScaleId, request.Label, request.Value, EventActor.User(_currentUser.GetUserId(), _currentUser.GetEmployeeId()), _dateTimeProvider.Now);
         if (addResult.IsFailure)
         {
-            _logger.LogError("Unable to add rating level to Scoring Model {ScoringModelId}.  Error message: {Error}", request.ScoringModelId, addResult.Error);
+            _logger.LogError("Unable to add rating level to Scoring Model version {ScoringModelVersionId}.  Error message: {Error}", request.ScoringModelId, addResult.Error);
             return Result.Failure<Guid>(addResult.Error);
         }
 
-        await _waydDbContext.SaveChangesAsync(cancellationToken);
+        var saved = await ScoringModelSaves.Save(_waydDbContext, cancellationToken);
+        if (saved.IsFailure)
+        {
+            return Result.Failure<Guid>(saved.Error);
+        }
 
-        _logger.LogInformation("Rating level {LevelId} added to scale {ScaleId} on Scoring Model {ScoringModelId}.", addResult.Value.Id, request.ScaleId, request.ScoringModelId);
+        _logger.LogInformation("Rating level {LevelId} added to scale {ScaleId} on Scoring Model version {ScoringModelVersionId}.", addResult.Value.Id, request.ScaleId, request.ScoringModelId);
 
         return Result.Success(addResult.Value.Id);
     }

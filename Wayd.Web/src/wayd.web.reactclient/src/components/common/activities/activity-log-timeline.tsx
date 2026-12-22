@@ -78,6 +78,11 @@ export interface ActivityLogTimelineProps {
    * Where the record a related entry was raised on lives. Omitted, the record is named without a link.
    */
   raisedOnHref?: (record: NavigationDto) => string
+  /**
+   * Which part of the record an entry belongs to, in words, shown beside its title; undefined for the record
+   * itself. A scoring model labels each entry with its version.
+   */
+  entryContext?: (activity: ActivityLogDto) => string | undefined
 }
 
 const formatFieldLabel = (key: string): string => {
@@ -151,6 +156,24 @@ const eventBadges: Record<ActivityCategory, { color: string; label: string }> =
   }
 
 // A category added to the API before the client is redeployed still renders, as the most general kind.
+/**
+ * Whether a baseline sits above earlier history of its own record, so the timeline marks where that record's
+ * tracking started. A timeline that merges several records (a scoring model and its versions) can show a
+ * baseline above another record's complete history; that history is not the baseline's to call incomplete.
+ * With older entries still to load, a baseline with only its own record's entries below may yet have more.
+ */
+const precedesOwnHistory = (
+  baseline: ActivityLogDto,
+  older: ActivityLogDto[],
+  canLoadMore: boolean,
+): boolean => {
+  const isOwn = (entry: ActivityLogDto) =>
+    entry.aggregateType === baseline.aggregateType &&
+    entry.aggregateId === baseline.aggregateId
+
+  return older.some(isOwn) || (canLoadMore && older.every(isOwn))
+}
+
 const getEventBadge = (category: ActivityCategory) =>
   eventBadges[category] ?? eventBadges[ActivityCategory.Updated]
 
@@ -345,6 +368,7 @@ export const ActivityLogTimeline: FC<ActivityLogTimelineProps> = ({
   showExportButton = false,
   emptyDescription = 'No activity has been recorded for this record.',
   raisedOnHref,
+  entryContext,
 }) => {
   const { token } = theme.useToken()
   const { message: messageApi } = App.useApp()
@@ -565,7 +589,11 @@ export const ActivityLogTimeline: FC<ActivityLogTimelineProps> = ({
                 const timestampDayjs = dayjs(entry.timestamp)
                 const marksTrackingStart =
                   entry.category === ActivityCategory.Baseline &&
-                  (index < filteredActivities.length - 1 || canLoadMore)
+                  precedesOwnHistory(
+                    entry,
+                    filteredActivities.slice(index + 1),
+                    canLoadMore,
+                  )
 
                 return (
                   <Fragment key={entry.id}>
@@ -700,6 +728,19 @@ export const ActivityLogTimeline: FC<ActivityLogTimelineProps> = ({
                               via {clientHost(entry.clientId)}
                             </Text>
                           </Tooltip>
+                        )}
+
+                        {entryContext?.(entry) && (
+                          <Text
+                            type="secondary"
+                            ellipsis
+                            style={{
+                              fontSize: token.fontSizeSM,
+                              maxWidth: 200,
+                            }}
+                          >
+                            · {entryContext(entry)}
+                          </Text>
                         )}
 
                         {entry.isRelated && (

@@ -9,7 +9,7 @@ namespace Wayd.DemandManagement.Domain.Models.Scoring;
 /// <remarks>
 /// A cache of the highest-sequence <see cref="IntakeRequestScore"/>, written only by
 /// <see cref="IntakeRequest.RecordScore"/>, so the two cannot disagree. <see cref="ScoringModelId"/> is what
-/// lets a ranking count only scores recorded with the desk's current model.
+/// lets a ranking count only scores recorded with the current version of the desk's model.
 /// </remarks>
 public sealed class IntakeRequestScoreSummary
 {
@@ -40,12 +40,12 @@ public sealed class IntakeRequestScoreSummary
     public Guid ScoredById { get; private init; }
 
     /// <summary>
-    /// The model that produced the latest score.
+    /// The scoring model version that produced the latest score.
     /// </summary>
     public Guid ScoringModelId { get; private init; }
 
     /// <summary>
-    /// The name of the model that produced the latest score, frozen at scoring time.
+    /// The name of the scoring model that produced the latest score, from its family, frozen at scoring time.
     /// </summary>
     public string ScoringModelName { get; private init; } = default!;
 }

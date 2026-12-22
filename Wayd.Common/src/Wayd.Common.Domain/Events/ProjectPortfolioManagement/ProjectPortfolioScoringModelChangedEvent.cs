@@ -20,6 +20,10 @@ namespace Wayd.Common.Domain.Events.ProjectPortfolioManagement;
 /// its own — and the model it replaced is the one most likely to have been renamed or retired by the time
 /// anyone reads the entry.
 /// </para>
+/// <para>
+/// The ids are scoring model families. A payload written before scoring models had versions holds a model's id,
+/// which is the id of the family that model became.
+/// </para>
 /// </remarks>
 public sealed record ProjectPortfolioScoringModelChangedEvent : DomainEvent<ProjectPortfolioScoringModelChangedEvent>, IDomainEventDescriptor, IPpmEvent
 {

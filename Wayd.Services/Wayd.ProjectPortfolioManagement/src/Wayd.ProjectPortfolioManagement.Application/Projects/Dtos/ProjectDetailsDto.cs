@@ -1,5 +1,6 @@
 ﻿using Wayd.Common.Application.Dtos;
 using Wayd.Common.Application.Employees.Dtos;
+using Wayd.Common.Domain.Scoring.Enums;
 using Wayd.ProjectPortfolioManagement.Application.Projects.Scoring.Dtos;
 using Wayd.ProjectPortfolioManagement.Domain.Enums;
 using Wayd.ProjectPortfolioManagement.Domain.Models;
@@ -273,9 +274,9 @@ public sealed record ProjectDetailsDto
             .Map(dest => dest.CanManageProject, src => isPpmAdministrator || (employeeId.HasValue &&
                 src.Roles.Any(r => r.EmployeeId == employeeId.Value &&
                     (r.Role == ProjectRole.Owner || r.Role == ProjectRole.Manager))))
-            .Map(dest => dest.PortfolioScoringModel, src => src.Portfolio!.ScoringModel == null
+            .Map(dest => dest.PortfolioScoringModel, src => src.Portfolio!.ScoringModelFamily == null
                 ? null
-                : NavigationDto.Create(src.Portfolio.ScoringModel.Id, src.Portfolio.ScoringModel.Key, src.Portfolio.ScoringModel.Name))
+                : NavigationDto.Create(src.Portfolio.ScoringModelFamily.Id, src.Portfolio.ScoringModelFamily.Key, src.Portfolio.ScoringModelFamily.Name))
             .Map(dest => dest.CurrentScore, src => src.CurrentScore == null ? null : new ScoreSummaryDto
             {
                 Value = src.CurrentScore.Value,
@@ -285,6 +286,15 @@ public sealed record ProjectDetailsDto
                     ? null
                     : EmployeeNavigationDto.From(src.CurrentScore.ScoredBy),
                 ScoringModelName = src.CurrentScore.ScoringModelName,
+                ScoringModelVersion = src.Portfolio!.ScoringModelFamily == null
+                    ? null
+                    : src.Portfolio.ScoringModelFamily.Versions
+                        .Where(v => v.Id == src.CurrentScore.ScoringModelId)
+                        .Select(v => (int?)v.Version)
+                        .FirstOrDefault(),
+                NeedsRescore = src.Portfolio!.ScoringModelFamily != null
+                    && !src.Portfolio.ScoringModelFamily.Versions.Any(v =>
+                        v.Id == src.CurrentScore.ScoringModelId && v.State == ScoringModelVersionState.Active),
             });
 
         return cfg;

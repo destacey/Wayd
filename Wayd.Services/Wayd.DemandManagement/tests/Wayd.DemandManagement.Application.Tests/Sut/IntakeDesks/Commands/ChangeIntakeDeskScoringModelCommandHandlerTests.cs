@@ -26,13 +26,13 @@ public sealed class ChangeIntakeDeskScoringModelCommandHandlerTests
         _scenario.SignedInAs(deskAdmin);
 
         // Act
-        var result = await CreateHandler().Handle(new ChangeIntakeDeskScoringModelCommand(desk.Id, model.Id), TestContext.Current.CancellationToken);
+        var result = await CreateHandler().Handle(new ChangeIntakeDeskScoringModelCommand(desk.Id, model.FamilyId), TestContext.Current.CancellationToken);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        desk.ScoringModelId.Should().Be(model.Id);
+        desk.ScoringModelFamilyId.Should().Be(model.FamilyId);
         var raised = desk.DomainEvents.OfType<IntakeDeskScoringModelChangedEvent>().Should().ContainSingle().Subject;
-        raised.ToScoringModelName.Should().Be(model.Name);
+        raised.ToScoringModelName.Should().Be(model.Family!.Name);
         _scenario.DbContext.SaveChangesCallCount.Should().Be(1);
     }
 
@@ -47,14 +47,14 @@ public sealed class ChangeIntakeDeskScoringModelCommandHandlerTests
         _scenario.SignedInAs(deskAdmin);
 
         // Act
-        var result = await CreateHandler().Handle(new ChangeIntakeDeskScoringModelCommand(desk.Id, to.Id), TestContext.Current.CancellationToken);
+        var result = await CreateHandler().Handle(new ChangeIntakeDeskScoringModelCommand(desk.Id, to.FamilyId), TestContext.Current.CancellationToken);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
         var raised = desk.DomainEvents.OfType<IntakeDeskScoringModelChangedEvent>().Should().ContainSingle().Subject;
-        raised.FromScoringModelId.Should().Be(from.Id);
-        raised.FromScoringModelName.Should().Be(from.Name);
-        raised.ToScoringModelId.Should().Be(to.Id);
+        raised.FromScoringModelId.Should().Be(from.FamilyId);
+        raised.FromScoringModelName.Should().Be(from.Family!.Name);
+        raised.ToScoringModelId.Should().Be(to.FamilyId);
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public sealed class ChangeIntakeDeskScoringModelCommandHandlerTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        desk.ScoringModelId.Should().BeNull();
+        desk.ScoringModelFamilyId.Should().BeNull();
     }
 
     [Fact]
@@ -82,11 +82,11 @@ public sealed class ChangeIntakeDeskScoringModelCommandHandlerTests
         _scenario.SignedInAs(_scenario.Employee(), IntakeScenario.Administer);
 
         // Act
-        var result = await CreateHandler().Handle(new ChangeIntakeDeskScoringModelCommand(desk.Id, model.Id), TestContext.Current.CancellationToken);
+        var result = await CreateHandler().Handle(new ChangeIntakeDeskScoringModelCommand(desk.Id, model.FamilyId), TestContext.Current.CancellationToken);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        desk.ScoringModelId.Should().Be(model.Id);
+        desk.ScoringModelFamilyId.Should().Be(model.FamilyId);
     }
 
     [Fact]
@@ -99,12 +99,12 @@ public sealed class ChangeIntakeDeskScoringModelCommandHandlerTests
         _scenario.SignedInAs(agent);
 
         // Act
-        var result = await CreateHandler().Handle(new ChangeIntakeDeskScoringModelCommand(desk.Id, model.Id), TestContext.Current.CancellationToken);
+        var result = await CreateHandler().Handle(new ChangeIntakeDeskScoringModelCommand(desk.Id, model.FamilyId), TestContext.Current.CancellationToken);
 
         // Assert
         result.IsFailure.Should().BeTrue();
         result.Error.Should().Be(IntakeDeskAccess.NotADeskAdminError);
-        desk.ScoringModelId.Should().BeNull();
+        desk.ScoringModelFamilyId.Should().BeNull();
         _scenario.DbContext.SaveChangesCallCount.Should().Be(0);
     }
 
@@ -135,11 +135,11 @@ public sealed class ChangeIntakeDeskScoringModelCommandHandlerTests
         _scenario.SignedInAs(deskAdmin);
 
         // Act
-        var result = await CreateHandler().Handle(new ChangeIntakeDeskScoringModelCommand(desk.Id, model.Id), TestContext.Current.CancellationToken);
+        var result = await CreateHandler().Handle(new ChangeIntakeDeskScoringModelCommand(desk.Id, model.FamilyId), TestContext.Current.CancellationToken);
 
         // Assert
         result.IsFailure.Should().BeTrue();
-        desk.ScoringModelId.Should().BeNull();
+        desk.ScoringModelFamilyId.Should().BeNull();
         _scenario.DbContext.SaveChangesCallCount.Should().Be(0);
     }
 
@@ -151,7 +151,7 @@ public sealed class ChangeIntakeDeskScoringModelCommandHandlerTests
 
         // Act
         var result = await CreateHandler().Handle(
-            new ChangeIntakeDeskScoringModelCommand(Guid.NewGuid(), _scenario.ScoringModel().Id), TestContext.Current.CancellationToken);
+            new ChangeIntakeDeskScoringModelCommand(Guid.NewGuid(), _scenario.ScoringModel().FamilyId), TestContext.Current.CancellationToken);
 
         // Assert
         result.IsFailure.Should().BeTrue();
@@ -169,7 +169,7 @@ public sealed class ChangeIntakeDeskScoringModelCommandHandlerTests
 
         // Act
         var result = await CreateHandler().Handle(
-            new ChangeIntakeDeskScoringModelCommand(desk.Id, _scenario.ScoringModel().Id), TestContext.Current.CancellationToken);
+            new ChangeIntakeDeskScoringModelCommand(desk.Id, _scenario.ScoringModel().FamilyId), TestContext.Current.CancellationToken);
 
         // Assert
         result.IsFailure.Should().BeTrue();

@@ -18,11 +18,19 @@ import { WorkItemListDto } from '@/src/services/api/wayd.schemas'
 import { useDebounce } from '@/src/hooks'
 import { formErrorFeedback } from '@/src/utils/problem-details'
 import {
+  MetricSubjectTypes,
+  useGetMetricSetQuery,
+} from '@/src/store/features/common/metrics-api'
+import {
   CalendarDate,
   parseCalendarDate,
   toCalendarDate,
   todayInZone,
 } from '@/src/utils/calendar-date'
+import {
+  mergeCycleTimeReportStarts,
+  teamCycleTimeStart,
+} from './cycle-time-report.start'
 import { CycleTimeAnalysisChart, WorkItemsGrid } from '.'
 import {
   applyBalancedPercentileFilter,
@@ -39,8 +47,24 @@ import { InfoCircleOutlined } from '@ant-design/icons'
 const { Title, Text } = Typography
 const { RangePicker } = DatePicker
 
+/** How the report opens, such as at a metric card's window and sampling; the user can change any of it. */
+export interface CycleTimeReportStart {
+  /** The done range, first and last day; left out, the API's default. */
+  range?: [CalendarDate, CalendarDate]
+  statistic?: CycleTimeStatistic
+  /** The percentage of items kept, 1 to 100. */
+  percentile?: number
+  outlierMethod?: CycleTimeOutlierMethod
+}
+
 export interface CycleTimeReportProps {
   teamCode: string
+  /** The team's id, whose metric set the report starts on. */
+  teamId: string
+  /** The team's time zone, which the started range ends today in; without one, the API chooses the range. */
+  timeZone?: string | null
+  /** Where a link opens the report; each setting it gives wins over the team's. */
+  start?: CycleTimeReportStart
 }
 
 export interface EmployeeCycleTimeReportProps {
@@ -56,6 +80,7 @@ interface CycleTimeReportContentProps {
   timeZoneScope: string
   /** Column layout persistence key for the hosting page (see WaydGridProps). */
   persistStateKey?: string
+  start?: CycleTimeReportStart
 }
 
 const CycleTimeReportContent: FC<CycleTimeReportContentProps> = ({
@@ -63,15 +88,22 @@ const CycleTimeReportContent: FC<CycleTimeReportContentProps> = ({
   workItemsScope,
   timeZoneScope,
   persistStateKey,
+  start,
 }) => {
-  // Undefined until the user picks a range: the API then chooses the default, in a zone only it knows.
+  // Undefined until the user picks a range, unless the report opens at one: the API then chooses the default, in a zone only it knows.
   const [pickedRange, setPickedRange] = useState<
     [CalendarDate, CalendarDate] | undefined
-  >()
+  >(start?.range)
   const [chartWorkItems, setChartWorkItems] = useState<WorkItemListDto[]>([])
-  const [percentileInputValue, setPercentileInputValue] = useState<number>(100)
-  const [method, setMethod] = useState<CycleTimeOutlierMethod>('Balanced')
-  const [statistic, setStatistic] = useState<CycleTimeStatistic>('Average')
+  const [percentileInputValue, setPercentileInputValue] = useState<number>(
+    start?.percentile ?? 100,
+  )
+  const [method, setMethod] = useState<CycleTimeOutlierMethod>(
+    start?.outlierMethod ?? 'Balanced',
+  )
+  const [statistic, setStatistic] = useState<CycleTimeStatistic>(
+    start?.statistic ?? 'Average',
+  )
   const percentile = useDebounce(percentileInputValue, 500)
 
   const [from, to] = pickedRange ?? []
@@ -305,10 +337,30 @@ const CycleTimeReportContent: FC<CycleTimeReportContentProps> = ({
   )
 }
 
-export const CycleTimeReport: FC<CycleTimeReportProps> = ({ teamCode }) => {
+export const CycleTimeReport: FC<CycleTimeReportProps> = ({
+  teamCode,
+  teamId,
+  timeZone,
+  start,
+}) => {
+  const { data: metricSet, isLoading } = useGetMetricSetQuery(
+    { subjectType: MetricSubjectTypes.Team, subjectId: teamId },
+    { skip: !teamId },
+  )
+
+  // The controls take their first values on mount, so they wait for the set.
+  // If it fails to load, the report opens without it.
+  if (isLoading) return <Skeleton active />
+
+  const today = timeZone ? todayInZone(timeZone) : undefined
+
   return (
     <CycleTimeReportContent
       source={{ type: 'team', teamCode }}
+      start={mergeCycleTimeReportStarts(
+        start,
+        teamCycleTimeStart(metricSet, today),
+      )}
       workItemsScope="Shows work items owned by the selected team."
       timeZoneScope="the team's time zone at the end of the range"
       persistStateKey="team-cycle-time"

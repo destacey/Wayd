@@ -51,14 +51,14 @@ public class AssignPortfolioScoringModelCommandHandlerTests : IDisposable
         _dbContext.AddPortfolio(portfolio);
         _dbContext.AddScoringModel(model);
 
-        var command = new AssignPortfolioScoringModelCommand(portfolio.Id, model.Id);
+        var command = new AssignPortfolioScoringModelCommand(portfolio.Id, model.FamilyId);
 
         // Act
         var result = await _handler.Handle(command, TestContext.Current.CancellationToken);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        portfolio.ScoringModelId.Should().Be(model.Id);
+        portfolio.ScoringModelFamilyId.Should().Be(model.FamilyId);
         _dbContext.SaveChangesCallCount.Should().Be(1);
     }
 
@@ -69,7 +69,7 @@ public class AssignPortfolioScoringModelCommandHandlerTests : IDisposable
         var model = _scoringModelFaker.AsActiveWsjf();
         _dbContext.AddScoringModel(model);
 
-        var command = new AssignPortfolioScoringModelCommand(Guid.NewGuid(), model.Id);
+        var command = new AssignPortfolioScoringModelCommand(Guid.NewGuid(), model.FamilyId);
 
         // Act
         var result = await _handler.Handle(command, TestContext.Current.CancellationToken);
@@ -95,7 +95,7 @@ public class AssignPortfolioScoringModelCommandHandlerTests : IDisposable
         // Assert
         result.IsFailure.Should().BeTrue();
         result.Error.Should().Contain("Scoring Model not found");
-        portfolio.ScoringModelId.Should().BeNull();
+        portfolio.ScoringModelFamilyId.Should().BeNull();
         _dbContext.SaveChangesCallCount.Should().Be(0);
     }
 
@@ -104,9 +104,9 @@ public class AssignPortfolioScoringModelCommandHandlerTests : IDisposable
     {
         // Arrange
         var portfolio = _portfolioFaker.AsActive(_dateTimeProvider);
-        var proposedModel = ScoringModel.Create("Proposed", "Not active yet.", EventActor.System, _dateTimeProvider.Now);
+        var proposedModel = ScoringModelFamily.Create("Proposed", "Not active yet.", EventActor.System, _dateTimeProvider.Now);
         _dbContext.AddPortfolio(portfolio);
-        _dbContext.AddScoringModel(proposedModel);
+        _dbContext.AddScoringModel(proposedModel.Versions.Single());
 
         var command = new AssignPortfolioScoringModelCommand(portfolio.Id, proposedModel.Id);
 
@@ -116,7 +116,7 @@ public class AssignPortfolioScoringModelCommandHandlerTests : IDisposable
         // Assert
         result.IsFailure.Should().BeTrue();
         result.Error.Should().Contain("active");
-        portfolio.ScoringModelId.Should().BeNull();
+        portfolio.ScoringModelFamilyId.Should().BeNull();
         _dbContext.SaveChangesCallCount.Should().Be(0);
     }
 

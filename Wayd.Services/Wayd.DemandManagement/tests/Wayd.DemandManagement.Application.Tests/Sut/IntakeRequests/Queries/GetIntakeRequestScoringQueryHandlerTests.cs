@@ -31,14 +31,19 @@ public sealed class GetIntakeRequestScoringQueryHandlerTests
 
         // Assert
         result.Should().NotBeNull();
-        result!.ScoringModel!.Id.Should().Be(model.Id);
+        result!.ScoringModel!.Id.Should().Be(model.FamilyId);
+        result.ScoringModel.VersionId.Should().Be(model.Id);
+        result.ScoringModel.Version.Should().Be(1);
         result.ScoringModel.Criteria.Select(c => c.Token).Should().Equal("BV", "JS");
         result.ScoringModelArchived.Should().BeFalse();
         result.CanScore.Should().BeTrue();
         result.Scores.Select(s => (s.Sequence, s.PrimaryValue)).Should().Equal((2L, 2m), (1L, 0.5m));
         var current = result.Scores[0];
         current.ScoredBy.Id.Should().Be(agent.Id);
-        current.ScoringModel.Name.Should().Be(model.Name);
+        current.ScoringModel.Id.Should().Be(model.FamilyId, "a score names the model, as the scoring model does");
+        current.ScoringModel.Key.Should().Be(model.Family!.Key);
+        current.ScoringModel.Name.Should().Be(model.Family.Name);
+        current.ScoringModelVersion.Should().Be(1);
         current.Ratings.Select(r => (r.CriterionToken, r.RatingValue)).Should().Equal(("BV", 8m), ("JS", 4m));
         current.Outputs.Select(o => (o.Token, o.Value, o.IsPrimary)).Should().Equal(("CoD", 16m, false), ("Score", 2m, true));
     }
@@ -106,7 +111,7 @@ public sealed class GetIntakeRequestScoringQueryHandlerTests
         var agent = _scenario.Employee();
         var model = _scenario.ScoringModel();
         var request = _scenario.Request(_scenario.ScoresWith(_scenario.Desk(agentIds: [agent.Id]), model), _scenario.Employee());
-        model.Archive(EventActor.System, _scenario.Clock.Now);
+        model.Family!.Archive(EventActor.System, _scenario.Clock.Now);
         _scenario.SignedInAs(agent);
 
         // Act
@@ -157,7 +162,8 @@ public sealed class GetIntakeRequestScoringQueryHandlerTests
         var result = await CreateHandler().Handle(new GetIntakeRequestScoringQuery(request.Id), TestContext.Current.CancellationToken);
 
         // Assert
-        result!.DeskRank.Should().NotBeNull();
+        result!.ScoredWithDeskModel.Should().BeTrue();
+        result.DeskRank.Should().NotBeNull();
         result.DeskRank!.Position.Should().Be(2);
         result.DeskRank.Of.Should().Be(3);
     }
@@ -178,6 +184,32 @@ public sealed class GetIntakeRequestScoringQueryHandlerTests
 
         // Assert
         result!.Scores.Should().ContainSingle();
+        result.ScoredWithDeskModel.Should().BeFalse();
+        result.DeskRank.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheCurrentScoreCameFromAnEarlierVersionOfTheDesksModel_DoesNotRank()
+    {
+        // Arrange — a revision of the desk's model leaves the scores taken before it behind
+        var agent = _scenario.Employee();
+        var model = _scenario.ScoringModel();
+        var desk = _scenario.ScoresWith(_scenario.Desk(agentIds: [agent.Id]), model);
+        var request = _scenario.Request(desk, _scenario.Employee());
+        _scenario.Scored(request, agent, 6m, 3m);
+        var next = _scenario.NextVersion(model);
+        _scenario.SignedInAs(agent);
+
+        // Act
+        var result = await CreateHandler().Handle(new GetIntakeRequestScoringQuery(request.Id), TestContext.Current.CancellationToken);
+
+        // Assert
+        result!.ScoringModel!.VersionId.Should().Be(next.Id);
+        result.ScoringModel.Version.Should().Be(2);
+        var score = result.Scores.Should().ContainSingle().Subject;
+        score.ScoringModel.Id.Should().Be(model.FamilyId, "the score is from the desk's model, only an earlier version of it");
+        score.ScoringModelVersion.Should().Be(1);
+        result.ScoredWithDeskModel.Should().BeFalse();
         result.DeskRank.Should().BeNull();
     }
 }

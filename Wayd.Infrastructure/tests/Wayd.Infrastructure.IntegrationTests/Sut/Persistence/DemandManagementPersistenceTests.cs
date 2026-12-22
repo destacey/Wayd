@@ -340,7 +340,7 @@ public sealed class DemandManagementPersistenceTests(SqlServerDbContextFixture f
         {
             var (desk, _) = await SeedDeskAndChannel(context);
             deskId = desk.Id;
-            modelId = (await SeedActiveScoringModel(context)).Id;
+            modelId = (await SeedActiveScoringModel(context)).FamilyId;
         }
 
         // Act
@@ -348,15 +348,16 @@ public sealed class DemandManagementPersistenceTests(SqlServerDbContextFixture f
         {
             IDemandManagementDbContext module = context;
             var desk = await module.IntakeDesks.SingleAsync(d => d.Id == deskId, ct);
-            var model = await module.ScoringModels.SingleAsync(m => m.Id == modelId, ct);
+            var model = await module.ScoringModelFamilies.Include(f => f.Versions).SingleAsync(f => f.Id == modelId, ct);
             desk.ChangeScoringModel(model, null, EventActor.System, Now).IsSuccess.Should().BeTrue();
             await context.SaveChangesAsync(ct);
         }
 
         // Assert
         await using var reader = _fixture.CreateContext();
-        (await reader.IntakeDesks.AsNoTracking().SingleAsync(d => d.Id == deskId, ct)).ScoringModelId.Should().Be(modelId);
-        (await reader.ScoringModels.CountAsync(m => m.Id == modelId, ct)).Should().Be(1);
+        (await reader.IntakeDesks.AsNoTracking().SingleAsync(d => d.Id == deskId, ct)).ScoringModelFamilyId.Should().Be(modelId);
+        (await reader.ScoringModelFamilies.CountAsync(f => f.Id == modelId, ct)).Should().Be(1);
+        (await reader.ScoringModels.CountAsync(m => m.FamilyId == modelId, ct)).Should().Be(1);
         (await reader.ActivityLogs.AsNoTracking()
             .AnyAsync(a => a.AggregateId == deskId && a.EventType == nameof(IntakeDeskScoringModelChangedEvent), ct))
             .Should().BeTrue();
@@ -376,7 +377,7 @@ public sealed class DemandManagementPersistenceTests(SqlServerDbContextFixture f
             var (desk, channel) = await SeedDeskAndChannel(context);
             var model = await SeedActiveScoringModel(context);
             var agent = await SeedEmployee(context);
-            desk.ChangeScoringModel(model, null, EventActor.System, Now).IsSuccess.Should().BeTrue();
+            desk.ChangeScoringModel(model.Family, null, EventActor.System, Now).IsSuccess.Should().BeTrue();
             var request = IntakeRequest.Create("Export invoices", "Finance needs a CSV export", null, agent.Id, agent.Id,
                 desk, channel, null, null, IntakeStatuses.Submitted(), EventActor.System, Now).Value;
             context.IntakeRequests.Add(request);
@@ -392,6 +393,7 @@ public sealed class DemandManagementPersistenceTests(SqlServerDbContextFixture f
             var request = await module.IntakeRequests.Include(r => r.Scores).SingleAsync(r => r.Id == requestId, ct);
             var desk = await module.IntakeDesks.SingleAsync(d => d.Id == deskId, ct);
             var model = await module.ScoringModels
+                .Include(m => m.Family)
                 .Include(m => m.Criteria).Include(m => m.Scales).ThenInclude(s => s.Levels).Include(m => m.Outputs)
                 .SingleAsync(m => m.Id == modelId, ct);
             var level = model.Scales.Single().Levels.Single(l => l.Label == value);
@@ -417,6 +419,7 @@ public sealed class DemandManagementPersistenceTests(SqlServerDbContextFixture f
         saved.CurrentScore.Should().NotBeNull();
         saved.CurrentScore!.Value.Should().Be(8m);
         saved.CurrentScore.ScoringModelId.Should().Be(modelId);
+        saved.Scores.Should().OnlyContain(s => s.ScoringModelVersion == 1);
         saved.CurrentScore.ScoredById.Should().Be(agentId);
         (await reader.ActivityLogs.AsNoTracking()
             .CountAsync(a => a.AggregateId == requestId && a.EventType == nameof(IntakeRequestScoreRecordedEvent), ct))
@@ -500,12 +503,13 @@ public sealed class DemandManagementPersistenceTests(SqlServerDbContextFixture f
 
     private static async Task<ScoringModel> SeedActiveScoringModel(WaydDbContext context)
     {
-        var model = ScoringModel.Create(UniqueName("Model"), "Scores intake requests.", EventActor.System, Now,
+        var family = ScoringModelFamily.Create(UniqueName("Model"), "Scores intake requests.", EventActor.System, Now,
             scales: [("Impact", [("High", 8m), ("Low", 1m)])],
             criteria: [("Business Value", "BV", null, null, "Impact")],
             outputs: [("Score", "Score", "BV", true)]);
-        model.Activate(EventActor.System, Now).IsSuccess.Should().BeTrue();
-        context.ScoringModels.Add(model);
+        var model = family.Versions.Single();
+        model.RequireFamily().ActivateVersion(model.Id, EventActor.System, Now).IsSuccess.Should().BeTrue();
+        context.ScoringModelFamilies.Add(family);
         await context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         return model;

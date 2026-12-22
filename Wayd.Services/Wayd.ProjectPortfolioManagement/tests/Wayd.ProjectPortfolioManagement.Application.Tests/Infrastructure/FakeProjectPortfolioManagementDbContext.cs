@@ -34,6 +34,7 @@ public class FakeProjectPortfolioManagementDbContext : IProjectPortfolioManageme
     private readonly List<StrategicInitiative> _strategicInitiatives = [];
     private readonly List<ProjectLifecycle> _projectLifecycles = [];
     private readonly List<ProjectStage> _projectStages = [];
+    private readonly List<ScoringModelFamily> _scoringModelFamilies = [];
     private readonly List<ScoringModel> _scoringModels = [];
 
     // Common domain entities
@@ -62,6 +63,7 @@ public class FakeProjectPortfolioManagementDbContext : IProjectPortfolioManageme
     public DbSet<StrategicInitiative> StrategicInitiatives => _strategicInitiatives.AsDbSet();
     public DbSet<ProjectLifecycle> ProjectLifecycles => _projectLifecycles.AsDbSet();
     public DbSet<ProjectStage> ProjectStages => _projectStages.AsDbSet();
+    public DbSet<ScoringModelFamily> ScoringModelFamilies => _scoringModelFamilies.AsDbSet();
     public DbSet<ScoringModel> ScoringModels => _scoringModels.AsDbSet();
     public DbSet<Employee> Employees => _employees.AsDbSet();
     public DbSet<ExternalEmployeeBlacklistItem> ExternalEmployeeBlacklistItems => _externalEmployeeBlacklistItems.AsDbSet();
@@ -169,8 +171,16 @@ public class FakeProjectPortfolioManagementDbContext : IProjectPortfolioManageme
     public void AddProjectStage(ProjectStage stage) => _projectStages.Add(stage);
     public void AddProjectStages(IEnumerable<ProjectStage> stages) => _projectStages.AddRange(stages);
 
-    public void AddScoringModel(ScoringModel model) => _scoringModels.Add(model);
-    public void AddScoringModels(IEnumerable<ScoringModel> models) => _scoringModels.AddRange(models);
+    /// <summary>Adds the version and, if not already there, the family it belongs to.</summary>
+    public void AddScoringModel(ScoringModel model) => AddScoringModels([model]);
+
+    /// <summary>Adds the versions and, once each, the families they belong to.</summary>
+    public void AddScoringModels(IEnumerable<ScoringModel> models)
+    {
+        var added = models.ToList();
+        _scoringModels.AddRange(added);
+        _scoringModelFamilies.AddRange(added.Select(m => m.RequireFamily()).Distinct().Except(_scoringModelFamilies));
+    }
 
     public void AddEmployee(Employee employee) => _employees.Add(employee);
     public void AddEmployees(IEnumerable<Employee> employees) => _employees.AddRange(employees);

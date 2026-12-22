@@ -15,7 +15,7 @@ const { TextArea } = Input
 const { Item } = Form
 
 export interface EditScoringModelCriterionFormProps {
-  scoringModelId: string
+  versionId: string
   scales: ScoringScaleDto[]
   criterion: ScoringModelCriterionDto
   onFormComplete: () => void
@@ -43,7 +43,7 @@ const mapToRequestValues = (
 }
 
 const EditScoringModelCriterionForm = ({
-  scoringModelId,
+  versionId,
   scales,
   criterion,
   onFormComplete,
@@ -51,15 +51,14 @@ const EditScoringModelCriterionForm = ({
 }: EditScoringModelCriterionFormProps) => {
   const messageApi = useMessage()
 
-  const [updateScoringModelCriterion] =
-    useUpdateScoringModelCriterionMutation()
+  const [updateScoringModelCriterion] = useUpdateScoringModelCriterionMutation()
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<UpdateScoringModelCriterionFormValues>({
       onSubmit: async (values: UpdateScoringModelCriterionFormValues) => {
         const request = mapToRequestValues(values)
         const response = await updateScoringModelCriterion({
-          scoringModelId,
+          versionId,
           criterionId: criterion.id,
           ...request,
         })
@@ -106,7 +105,10 @@ const EditScoringModelCriterionForm = ({
         <Item
           label="Name"
           name="name"
-          rules={[{ required: true, message: 'Name is required' }, { max: 128 }]}
+          rules={[
+            { required: true, message: 'Name is required' },
+            { max: 128 },
+          ]}
         >
           <Input showCount maxLength={128} />
         </Item>

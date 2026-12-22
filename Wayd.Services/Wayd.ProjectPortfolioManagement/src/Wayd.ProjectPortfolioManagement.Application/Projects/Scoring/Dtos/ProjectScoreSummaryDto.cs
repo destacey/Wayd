@@ -14,12 +14,14 @@ public sealed record ProjectScoreSummaryDto : IMapFrom<ProjectScore>
     public Guid Id { get; set; }
     /// <summary>The score's position in the project's score history, increasing with each score; the highest is the project's current score.</summary>
     public long Sequence { get; set; }
-    /// <summary>The id of the scoring model used. The model may since have been changed or archived; the score keeps what it was scored against.</summary>
+    /// <summary>The id of the scoring model version used. The version may since have been superseded or its model archived; the score keeps what it was scored against.</summary>
     public Guid ScoringModelId { get; set; }
     /// <summary>The scoring model's numeric key, as it was at scoring time.</summary>
     public int ScoringModelKey { get; set; }
     /// <summary>The scoring model's name, as it was at scoring time.</summary>
     public required string ScoringModelName { get; set; }
+    /// <summary>The number of the scoring model version used, from 1.</summary>
+    public int ScoringModelVersion { get; set; }
     /// <summary>The value of the model's primary output: the project's headline score.</summary>
     public decimal PrimaryValue { get; set; }
     /// <summary>When the score was recorded.</summary>

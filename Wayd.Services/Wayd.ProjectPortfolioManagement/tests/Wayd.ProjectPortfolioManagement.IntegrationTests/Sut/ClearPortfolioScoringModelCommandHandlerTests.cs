@@ -24,7 +24,7 @@ namespace Wayd.ProjectPortfolioManagement.IntegrationTests.Sut;
 /// container.
 /// <para>
 /// The event names the model being cleared, which the handler can only know if its query loads
-/// <c>ProjectPortfolio.ScoringModel</c>. Against the in-memory fake, <c>.Include</c> is a no-op and the test
+/// <c>ProjectPortfolio.ScoringModelFamily</c>. Against the in-memory fake, <c>.Include</c> is a no-op and the test
 /// sets the navigation by hand, so the unit test cannot tell whether the query loads it.
 /// </para>
 /// </summary>
@@ -60,7 +60,7 @@ public sealed class ClearPortfolioScoringModelCommandHandlerTests
             "clearing the portfolio's model must not touch the model itself");
 
         await using var verify = _fixture.CreateContext();
-        (await verify.Portfolios.SingleAsync(p => p.Id == seed.PortfolioId, ct)).ScoringModelId.Should().BeNull();
+        (await verify.Portfolios.SingleAsync(p => p.Id == seed.PortfolioId, ct)).ScoringModelFamilyId.Should().BeNull();
         (await verify.ScoringModels.CountAsync(ct)).Should().Be(1);
 
         // Selected by actor, not by time: the seed raises its own scoring-model event, attributed to the
@@ -71,8 +71,8 @@ public sealed class ClearPortfolioScoringModelCommandHandlerTests
                 && a.EventType == nameof(ProjectPortfolioScoringModelChangedEvent)
                 && a.ActorKind == EventActorKind.User, ct);
         var payload = JsonDocument.Parse(entry.Payload).RootElement;
-        payload.GetProperty("previousScoringModelId").GetGuid().Should().Be(seed.Model.Id);
-        payload.GetProperty("previousScoringModelName").GetString().Should().Be(seed.Model.Name,
+        payload.GetProperty("previousScoringModelId").GetGuid().Should().Be(seed.Model.FamilyId);
+        payload.GetProperty("previousScoringModelName").GetString().Should().Be(seed.Model.Family!.Name,
             "the name has to come from the model the query loaded");
         payload.GetProperty("scoringModelId").ValueKind.Should().Be(JsonValueKind.Null);
     }
@@ -101,14 +101,14 @@ public sealed class ClearPortfolioScoringModelCommandHandlerTests
             SqlServerDbContextFixture.FixedNow);
         await context.Employees.AddAsync(employee, cancellationToken);
 
-        // Key is an identity column, so the faker's random value is cleared for SQL Server to assign.
-        var model = new ScoringModelFaker().WithKey(0).AsActiveWsjf();
-        await context.ScoringModels.AddAsync(model, cancellationToken);
+        // Key is an identity column, so the faker leaves it for SQL Server to assign.
+        var model = new ScoringModelFaker().AsUnsaved().AsActiveWsjf();
+        await context.ScoringModelFamilies.AddAsync(model.Family!, cancellationToken);
 
         var portfolio = ProjectPortfolio.Create(
             "Delivery", "Delivery portfolio", null, EventActor.System, SqlServerDbContextFixture.FixedNow);
         portfolio.Activate(PpmActor.System, SqlServerDbContextFixture.FixedNow.InUtc().Date, SqlServerDbContextFixture.FixedNow);
-        portfolio.AssignScoringModel(model, PpmActor.System, SqlServerDbContextFixture.FixedNow);
+        portfolio.AssignScoringModel(model.Family!, PpmActor.System, SqlServerDbContextFixture.FixedNow);
 
         await context.Portfolios.AddAsync(portfolio, cancellationToken);
         await context.SaveChangesAsync(cancellationToken);

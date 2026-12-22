@@ -1,7 +1,12 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ApiResponseError } from '@/src/services/api-response-error'
-import { CycleTimeReport } from './cycle-time-report'
+import {
+  cycleTime,
+  metricSet,
+} from '@/src/components/common/metrics/metric-set/test-data'
+import type { MetricSetDto } from '@/src/services/api/wayd.schemas'
+import { CycleTimeReport, EmployeeCycleTimeReport } from './cycle-time-report'
 
 // The chart and grid have their own suites; this one is about the controls and
 // the error alert. The chart shows only the statistic it was given.
@@ -15,16 +20,33 @@ vi.mock(import('.'), async (importOriginal) => ({
 
 let mockError: unknown
 let mockData: unknown
+let mockMetricSet: MetricSetDto | undefined
+let mockMetricSetLoading: boolean
+let mockTeamQueryArgs: { from?: string; to?: string } | undefined
+vi.mock(
+  import('@/src/store/features/common/metrics-api'),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    useGetMetricSetQuery: (() => ({
+      data: mockMetricSet,
+      isLoading: mockMetricSetLoading,
+    })) as unknown as typeof import('@/src/store/features/common/metrics-api').useGetMetricSetQuery,
+  }),
+)
+
 vi.mock(
   import('@/src/store/features/organizations/team-api'),
   async (importOriginal) => ({
     ...(await importOriginal()),
-    useGetTeamCycleTimeWorkItemsQuery: (() => ({
-      data: mockData,
-      isFetching: false,
-      error: mockError,
-      refetch: vi.fn(),
-    })) as unknown as typeof import('@/src/store/features/organizations/team-api').useGetTeamCycleTimeWorkItemsQuery,
+    useGetTeamCycleTimeWorkItemsQuery: ((args: typeof mockTeamQueryArgs) => {
+      mockTeamQueryArgs = args
+      return {
+        data: mockData,
+        isFetching: false,
+        error: mockError,
+        refetch: vi.fn(),
+      }
+    }) as unknown as typeof import('@/src/store/features/organizations/team-api').useGetTeamCycleTimeWorkItemsQuery,
   }),
 )
 
@@ -54,12 +76,15 @@ describe('CycleTimeReport', () => {
   beforeEach(() => {
     mockError = undefined
     mockData = undefined
+    mockMetricSet = undefined
+    mockMetricSetLoading = false
+    mockTeamQueryArgs = undefined
   })
 
   it('charts the average by default, and the median once chosen', async () => {
     // Arrange
     mockData = { workItems: [] }
-    render(<CycleTimeReport teamCode="ATL" />)
+    render(<CycleTimeReport teamCode="ATL" teamId="team-1" />)
     expect(screen.getByTestId('chart')).toHaveTextContent('Average')
 
     // Act
@@ -79,7 +104,7 @@ describe('CycleTimeReport', () => {
     })
 
     // Act
-    render(<CycleTimeReport teamCode="ATL" />)
+    render(<CycleTimeReport teamCode="ATL" teamId="team-1" />)
 
     // Assert
     expect(
@@ -92,10 +117,129 @@ describe('CycleTimeReport', () => {
     mockError = refused({ status: 500, detail: 'SqlException: timeout' })
 
     // Act
-    render(<CycleTimeReport teamCode="ATL" />)
+    render(<CycleTimeReport teamCode="ATL" teamId="team-1" />)
 
     // Assert
     expect(screen.getByText('Error loading work items')).toBeInTheDocument()
     expect(screen.queryByText('SqlException: timeout')).not.toBeInTheDocument()
+  })
+
+  it("starts on the team's cycle time settings", () => {
+    // Arrange
+    mockData = { workItems: [] }
+    mockMetricSet = metricSet({
+      metrics: [
+        cycleTime({
+          sampling: {
+            statistic: 'Median',
+            percentile: 85,
+            outlierMethod: 'Forecasting',
+          },
+        }),
+      ],
+    })
+
+    // Act
+    render(<CycleTimeReport teamCode="ATL" teamId="team-1" />)
+
+    // Assert
+    expect(screen.getByTestId('chart')).toHaveTextContent('Median')
+    expect(screen.getByRole('spinbutton')).toHaveValue('85')
+    expect(screen.getByTitle('Forecasting')).toBeInTheDocument()
+  })
+
+  it("waits for the team's metric set before setting its controls", () => {
+    // Arrange
+    mockData = { workItems: [] }
+    mockMetricSetLoading = true
+
+    // Act
+    render(<CycleTimeReport teamCode="ATL" teamId="team-1" />)
+
+    // Assert
+    expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument()
+    expect(mockTeamQueryArgs).toBeUndefined()
+  })
+
+  it("asks for the team's window, ending today in the team's zone", () => {
+    // Arrange
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-20T12:00:00Z'))
+    mockData = { workItems: [] }
+    mockMetricSet = metricSet({
+      metrics: [cycleTime({ window: { length: 30, unit: 'Days' } })],
+    })
+
+    try {
+      // Act
+      render(
+        <CycleTimeReport
+          teamCode="ATL"
+          teamId="team-1"
+          timeZone="Pacific/Auckland"
+        />,
+      )
+
+      // Assert
+      expect(mockTeamQueryArgs).toMatchObject({
+        from: '2026-11-22',
+        to: '2026-12-21',
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('leaves the range to the API for a team with no time zone', () => {
+    // Arrange
+    mockData = { workItems: [] }
+    mockMetricSet = metricSet({ metrics: [cycleTime()] })
+
+    // Act
+    render(<CycleTimeReport teamCode="ATL" teamId="team-1" />)
+
+    // Assert
+    expect(mockTeamQueryArgs).toMatchObject({ from: undefined, to: undefined })
+  })
+
+  it("lets a link's settings win over the team's", () => {
+    // Arrange
+    mockData = { workItems: [] }
+    mockMetricSet = metricSet({
+      metrics: [
+        cycleTime({
+          sampling: {
+            statistic: 'Median',
+            percentile: 85,
+            outlierMethod: 'Forecasting',
+          },
+        }),
+      ],
+    })
+
+    // Act
+    render(
+      <CycleTimeReport
+        teamCode="ATL"
+        teamId="team-1"
+        start={{ statistic: 'Average' }}
+      />,
+    )
+
+    // Assert
+    expect(screen.getByTestId('chart')).toHaveTextContent('Average')
+    expect(screen.getByRole('spinbutton')).toHaveValue('85')
+  })
+})
+
+describe('EmployeeCycleTimeReport', () => {
+  it("starts on the cycle time metric's defaults", () => {
+    // Act
+    render(<EmployeeCycleTimeReport employeeId="employee-1" />)
+
+    // Assert
+    expect(screen.getByRole('spinbutton')).toHaveValue('100')
+    expect(screen.getByTitle('Balanced')).toBeInTheDocument()
+    expect(screen.getByTitle('Average')).toBeInTheDocument()
   })
 })

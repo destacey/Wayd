@@ -26,6 +26,7 @@ public class AddScoringModelCriterionCommandHandlerTests
     private ScoringModel SeedEmptyModel()
     {
         var model = _faker.AsProposedWith([], [], []);
+        _dbContext.ScoringModelFamilies.Add(model.Family!);
         _dbContext.ScoringModels.Add(model);
         return model;
     }
@@ -55,6 +56,7 @@ public class AddScoringModelCriterionCommandHandlerTests
         // Arrange — the model already has a "BV" criterion; adding another must surface the domain
         // failure and not save.
         var model = _faker.AsProposedWsjf();
+        _dbContext.ScoringModelFamilies.Add(model.Family!);
         _dbContext.ScoringModels.Add(model);
         var command = new AddScoringModelCriterionCommand(
             model.Id, "Duplicate", "BV", null, null, ScaleId: null);

@@ -133,7 +133,7 @@ const ScoringModelCriteriaList = ({
         onOk: async () => {
           try {
             const response = await removeCriterion({
-              scoringModelId: scoringModel.id,
+              versionId: scoringModel.versionId,
               criterionId: criterion.id,
             })
             if (response.error) throw response.error
@@ -167,7 +167,7 @@ const ScoringModelCriteriaList = ({
 
       try {
         const response = await reorderCriteria({
-          scoringModelId: scoringModel.id,
+          versionId: scoringModel.versionId,
           orderedCriterionIds: ordered.map((c) => c.id),
         })
         if (response.error) throw response.error
@@ -235,7 +235,7 @@ const ScoringModelCriteriaList = ({
     modal,
     removeCriterion,
     reorderCriteria,
-    scoringModel.id,
+    scoringModel.versionId,
     scoringModel.scales,
     messageApi,
   ])
@@ -279,7 +279,7 @@ const ScoringModelCriteriaList = ({
       />
       {openAddForm && (
         <AddScoringModelCriterionForm
-          scoringModelId={scoringModel.id}
+          versionId={scoringModel.versionId}
           scales={scoringModel.scales ?? []}
           onFormComplete={() => setOpenAddForm(false)}
           onFormCancel={() => setOpenAddForm(false)}
@@ -287,7 +287,7 @@ const ScoringModelCriteriaList = ({
       )}
       {editingCriterion && (
         <EditScoringModelCriterionForm
-          scoringModelId={scoringModel.id}
+          versionId={scoringModel.versionId}
           scales={scoringModel.scales ?? []}
           criterion={editingCriterion}
           onFormComplete={() => setEditingCriterion(null)}

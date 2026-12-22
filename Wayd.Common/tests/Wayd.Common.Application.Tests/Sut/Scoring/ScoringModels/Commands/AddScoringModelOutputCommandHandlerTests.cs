@@ -35,6 +35,7 @@ public class AddScoringModelOutputCommandHandlerTests
     private ScoringModel SeedModelWithoutOutputs()
     {
         var model = _faker.AsProposedWith(Scales, Criteria, []);
+        _dbContext.ScoringModelFamilies.Add(model.Family!);
         _dbContext.ScoringModels.Add(model);
         return model;
     }

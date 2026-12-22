@@ -11,6 +11,10 @@ import {
 } from '@/src/store/features/organizations/team-api'
 import { useGetTeamMembersQuery } from '@/src/store/features/organization/team-members-api'
 import { useGetTeamCapacityQuery } from '@/src/store/features/organization/team-capacity-api'
+import {
+  useGetMetricSetQuery,
+  useGetMetricValuesQuery,
+} from '@/src/store/features/common/metrics-api'
 
 vi.mock('@/src/store/features/organizations/team-api', () => ({
   useGetTeamBacklogQuery: vi.fn(),
@@ -26,13 +30,23 @@ vi.mock('@/src/store/features/organization/team-capacity-api', () => ({
   useGetTeamCapacityQuery: vi.fn(),
 }))
 
+vi.mock('@/src/store/features/common/metrics-api', () => ({
+  MetricSubjectTypes: { Team: 'organization.team' },
+  useGetMetricSetQuery: vi.fn(),
+  useGetMetricValuesQuery: vi.fn(),
+  useSaveMetricSetMutation: () => [vi.fn(), { isLoading: false }],
+  useResetMetricSetMutation: () => [vi.fn(), { isLoading: false }],
+}))
+
 const mockBacklog = useGetTeamBacklogQuery as unknown as Mock
 const mockDependencies = useGetTeamDependenciesQuery as unknown as Mock
 const mockRisks = useGetTeamRisksQuery as unknown as Mock
 const mockMembers = useGetTeamMembersQuery as unknown as Mock
 const mockCapacity = useGetTeamCapacityQuery as unknown as Mock
+const mockMetricSet = useGetMetricSetQuery as unknown as Mock
+const mockMetricValues = useGetMetricValuesQuery as unknown as Mock
 
-// No operating model, so the sprint and cadence summaries stay out of the way.
+// No operating model, so no card reads its periods as cadence periods.
 const team = { id: 'team-1', key: 7, name: 'Platform Core' } as TeamDetailsDto
 
 const navigate = vi.fn()
@@ -57,6 +71,8 @@ describe('TeamOverview', () => {
     mockRisks.mockReturnValue({ data: [], isLoading: false })
     mockMembers.mockReturnValue({ data: [], isLoading: false })
     mockCapacity.mockReturnValue({ currentData: undefined, isFetching: false })
+    mockMetricSet.mockReturnValue({ data: undefined, isLoading: false })
+    mockMetricValues.mockReturnValue({ data: undefined, isFetching: false })
   })
 
   afterEach(() => {
@@ -176,5 +192,138 @@ describe('TeamOverview', () => {
     // Assert
     expect(screen.queryByRole('button', { name: 'Capacity' })).toBeNull()
     expect(mockCapacity.mock.calls[0][1].skip).toBe(true)
+  })
+
+  describe('metrics', () => {
+    const metric = (code: string, name: string) => ({
+      code,
+      name,
+      description: `${name}.`,
+      kind: 'Count' as const,
+      unit: { label: null, countsInSizing: true, followsSizing: true },
+      showOnHome: true,
+      applies: true,
+      window: { length: 5, unit: 'Periods' as const },
+      windowIsDefault: true,
+      samplingIsDefault: true,
+    })
+
+    const showsVelocity = () => {
+      mockMetricSet.mockReturnValue({
+        data: {
+          subjectType: 'organization.team',
+          subjectId: 'team-1',
+          name: 'Platform Core',
+          canManage: false,
+          isDefault: true,
+          metrics: [metric('work.team-velocity', 'Velocity')],
+          available: [],
+        },
+        isLoading: false,
+      })
+      mockMetricValues.mockReturnValue({
+        data: [
+          {
+            code: 'work.team-velocity',
+            value: 21,
+            sizingMethod: 'StoryPoints',
+            sampleSize: 5,
+          },
+        ],
+        isFetching: false,
+      })
+    }
+
+    it("opens the sprint metrics report at a Scrum team's velocity window", async () => {
+      // Arrange
+      showsVelocity()
+      render(
+        <TeamOverview
+          team={team}
+          hasEverBeenScrum
+          onNavigateToSection={navigate}
+        />,
+      )
+
+      // Act
+      await userEvent.click(screen.getByRole('button', { name: /^Velocity:/ }))
+
+      // Assert
+      expect(screen.getByText('Last 5 sprints')).toBeInTheDocument()
+      expect(navigate).toHaveBeenCalledWith('sprint-metrics', { window: '5' })
+    })
+
+    it("reads a Kanban team's velocity over its cadence periods, and opens the velocity report at that window", async () => {
+      // Arrange
+      showsVelocity()
+      const kanban = {
+        ...team,
+        operatingModel: { methodology: 'Kanban', cadenceWeeks: 2 },
+      } as TeamDetailsDto
+      render(<TeamOverview team={kanban} onNavigateToSection={navigate} />)
+
+      // Act
+      await userEvent.click(screen.getByRole('button', { name: /^Velocity:/ }))
+
+      // Assert
+      expect(screen.getByText('Last 5 periods')).toBeInTheDocument()
+      expect(navigate).toHaveBeenCalledWith('velocity', { window: '5' })
+    })
+
+    it('opens the cycle time report at the card’s own window and sampling', async () => {
+      // Arrange
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-20T12:00:00Z'))
+      mockMetricSet.mockReturnValue({
+        data: {
+          subjectType: 'organization.team',
+          subjectId: 'team-1',
+          name: 'Platform Core',
+          canManage: false,
+          isDefault: false,
+          metrics: [
+            {
+              ...metric('work.team-cycle-time', 'Cycle Time'),
+              kind: 'Duration' as const,
+              window: { length: 30, unit: 'Days' as const },
+              sampling: {
+                statistic: 'Median' as const,
+                percentile: 85,
+                outlierMethod: 'Forecasting' as const,
+              },
+            },
+          ],
+          available: [],
+        },
+        isLoading: false,
+      })
+      mockMetricValues.mockReturnValue({
+        data: [{ code: 'work.team-cycle-time', value: 4, sampleSize: 9 }],
+        isFetching: false,
+      })
+      const utc = {
+        ...team,
+        operatingModel: { methodology: 'Kanban', timeZone: 'UTC' },
+      } as TeamDetailsDto
+      render(<TeamOverview team={utc} onNavigateToSection={navigate} />)
+
+      try {
+        // Act
+        await userEvent.click(
+          screen.getByRole('button', { name: /^Cycle Time:/ }),
+        )
+
+        // Assert — the 30 days ending today, as the card counts them
+        expect(navigate).toHaveBeenCalledWith('cycle-time-report', {
+          from: '2026-11-21',
+          to: '2026-12-20',
+          statistic: 'Median',
+          percentile: '85',
+          outliers: 'Forecasting',
+        })
+      } finally {
+        vi.useRealTimers()
+      }
+    })
   })
 })

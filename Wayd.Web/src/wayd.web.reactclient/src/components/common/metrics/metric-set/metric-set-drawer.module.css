@@ -1,0 +1,54 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ant-margin-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  background: var(--ant-color-bg-container);
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: var(--ant-border-radius);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--ant-margin-xs);
+  padding: var(--ant-padding-xs);
+}
+
+.dragging {
+  opacity: 0.4;
+}
+
+.handle.handle {
+  color: var(--ant-color-text-tertiary);
+  cursor: grab;
+  touch-action: none;
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ant-margin-xxs) var(--ant-margin-xs);
+}
+
+.description {
+  font-size: var(--ant-font-size-sm);
+}
+
+/* Indented past the drag handle, so the settings read as the metric's own. */
+.settings {
+  padding: 0 var(--ant-padding-xs) var(--ant-padding-xs) 32px;
+}

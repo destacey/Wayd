@@ -1,5 +1,5 @@
 {
-  "descriptionHash": "D08AEB5E3E0F5FFCD8D61801D6A69E6CD7C4D8BF5118BBAD94F3260253C361541DCD5969F04161C1D927A66A375557C5F4CEE2E10255B46FCF94D531FF2EA583",
+  "descriptionHash": "991920F0F6A6A26F5A11E4A019F82BF6124A867D30BF8BFEB004CE972E56F7A3D439918F304417254A4D6CEEFA49C04AA596D586A68F6F0710D58277DA79556D",
   "descriptionLocation": "../../../../../Wayd.Web/src/Wayd.Web.Api/wwwroot/api/v1/specification.json",
   "lockFileVersion": "1.0.0",
   "kiotaVersion": "1.38.0",
@@ -46,6 +46,7 @@
     "/api/imports/{id}#GET",
     "/api/imports/{id}/rows#GET",
     "/api/kpi-categories#GET,POST",
+    "/api/metrics/{subjectType}/{subjectId}#PUT",
     "/api/organization/team-member-roles#GET,POST",
     "/api/ppm/expenditure-categories#GET,POST",
     "/api/ppm/project-lifecycles#GET,POST",

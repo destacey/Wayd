@@ -1,5 +1,4 @@
 using Wayd.Common.Application.Links;
-using Wayd.Common.Domain.Authorization;
 using Wayd.Organization.Domain;
 
 namespace Wayd.Organization.Application.Teams;
@@ -17,10 +16,10 @@ public sealed class TeamLinkOwnerType(IOrganizationDbContext dbContext, ICurrent
     public override string OwnerType => OrganizationLinkOwners.Team.Key;
 
     /// <inheritdoc/>
-    protected override string ViewPermission { get; } = ApplicationPermission.NameFor(ApplicationAction.View, ApplicationResource.Teams);
+    protected override string ViewPermission => TeamAuthorization.ViewPermission;
 
     /// <inheritdoc/>
-    protected override string ManagePermission { get; } = ApplicationPermission.NameFor(ApplicationAction.Update, ApplicationResource.Teams);
+    protected override string ManagePermission => TeamAuthorization.UpdatePermission;
 
     /// <inheritdoc/>
     protected override Task<bool> Exists(Guid ownerId, CancellationToken cancellationToken) =>

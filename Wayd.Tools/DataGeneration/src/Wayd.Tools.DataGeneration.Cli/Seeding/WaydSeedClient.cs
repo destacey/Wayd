@@ -255,6 +255,34 @@ public sealed class WaydSeedClient : IDisposable
             secondFieldName: "measurementsFile", secondCsv: measurementsCsv, secondFileName: "kpi-measurements.csv",
             thirdFieldName: "checkpointsFile", thirdCsv: checkpointsCsv, thirdFileName: "kpi-checkpoints.csv");
 
+    /// <summary>Saves a record's metric set, replacing the one it had, in the order given.</summary>
+    public Task SaveMetricSet(
+        string subjectType, Guid subjectId, IReadOnlyList<TeamMetricChoiceModel> metrics, CancellationToken cancellationToken) =>
+        _api.Api.Metrics[subjectType][subjectId].PutAsync(ToSaveMetricSetRequest(metrics), cancellationToken: cancellationToken);
+
+    /// <summary>
+    /// The request that saves <paramref name="metrics"/> in the order given, a window or sampling left out where the
+    /// model leaves it to the metric's default.
+    /// </summary>
+    internal static SaveMetricSetRequest ToSaveMetricSetRequest(IEnumerable<TeamMetricChoiceModel> metrics) => new()
+    {
+        Metrics = [.. metrics.Select(m => new MetricChoiceRequest
+        {
+            Code = m.MetricCode,
+            ShowOnHome = m.ShowOnHome,
+            Window = m.WindowDays is { } days
+                ? new MetricWindowRequest { Length = days, Unit = MetricWindowUnit.Days }
+                : null,
+            Sampling = m.SamplingStatistic is { } statistic
+                ? new KpiSamplingRequest
+                {
+                    Statistic = Enum.Parse<KpiSampleStatistic>(statistic),
+                    Percentile = m.SamplingPercentile,
+                }
+                : null,
+        })],
+    };
+
     /// <summary>
     /// Ensures each KPI category exists, creating the missing ones at the end of the list, and answers with every
     /// category's id by name.

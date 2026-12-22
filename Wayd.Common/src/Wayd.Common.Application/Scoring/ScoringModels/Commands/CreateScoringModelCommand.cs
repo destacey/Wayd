@@ -3,6 +3,7 @@ using Wayd.Common.Application.Persistence;
 
 namespace Wayd.Common.Application.Scoring.ScoringModels.Commands;
 
+/// <summary>Creates a scoring model: a family with its version 1 as a proposed draft. Returns the family's id.</summary>
 public sealed record CreateScoringModelCommand(
     string Name,
     string Description,
@@ -128,7 +129,7 @@ public sealed class CreateScoringModelCommandHandler(
             .Select(o => (o.Name, o.Token, o.Formula, o.IsPrimary))
             .ToList();
 
-        var model = ScoringModel.Create(
+        var family = ScoringModelFamily.Create(
             request.Name,
             request.Description,
             EventActor.User(_currentUser.GetUserId(), _currentUser.GetEmployeeId()),
@@ -137,11 +138,11 @@ public sealed class CreateScoringModelCommandHandler(
             criteria,
             outputs);
 
-        await _waydDbContext.ScoringModels.AddAsync(model, cancellationToken);
+        await _waydDbContext.ScoringModelFamilies.AddAsync(family, cancellationToken);
         await _waydDbContext.SaveChangesAsync(cancellationToken);
 
-        _logger.LogInformation("Scoring Model {ScoringModelId} created.", model.Id);
+        _logger.LogInformation("Scoring Model {ScoringModelId} created.", family.Id);
 
-        return Result.Success(model.Id);
+        return Result.Success(family.Id);
     }
 }

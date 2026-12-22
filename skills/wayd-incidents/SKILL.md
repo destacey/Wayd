@@ -5,7 +5,7 @@ description: Read before calling the Wayd MCP tools named Incidents_* or Inciden
 
 # Wayd incidents
 
-Tools prefixed **`Incidents_`** and **`IncidentSeveritySets_`**, in the `incidents` toolset. Requires the `product-management` and `incident-management` feature flags.
+Tools prefixed **`Incidents_`** and **`IncidentSeveritySets_`**, in the `incidents` toolset. Requires the Product Management module and the `incident-management` feature flag.
 
 ## Before any change
 

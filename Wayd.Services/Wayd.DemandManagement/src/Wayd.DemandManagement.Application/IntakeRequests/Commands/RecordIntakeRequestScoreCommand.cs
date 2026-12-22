@@ -60,11 +60,11 @@ public sealed class RecordIntakeRequestScoreCommandHandler(
             return Result.Failure<Guid>(IntakeRequestAuthorization.NotAnAgentError);
 
         var desk = await _dbContext.IntakeDesks.AsNoTracking().FirstAsync(d => d.Id == intakeRequest.DeskId, cancellationToken);
-        if (desk.ScoringModelId is not { } modelId)
+        if (desk.ScoringModelFamilyId is not { } familyId)
             return Result.Failure<Guid>(IntakeRequest.DeskDoesNotScoreError);
 
-        var model = await _dbContext.FindForScoring(modelId, cancellationToken)
-            ?? throw new InvalidOperationException($"Desk {desk.Id} scores with model {modelId}, which does not exist.");
+        var model = await _dbContext.FindForScoring(familyId, cancellationToken)
+            ?? throw new InvalidOperationException($"Desk {desk.Id} scores with model {familyId}, which has no active version.");
 
         var ratings = IntakeRequestScoreRatings.Resolve(model, request.Ratings);
         if (ratings.IsFailure)

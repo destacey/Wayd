@@ -50,13 +50,13 @@ public sealed class ChangeIntakeDeskScoringModelCommandHandler(
             return Result.Failure(IntakeDeskAccess.NotADeskAdminError);
 
         var model = request.ScoringModelId is { } modelId
-            ? await _dbContext.ScoringModels.FirstOrDefaultAsync(m => m.Id == modelId, cancellationToken)
+            ? await _dbContext.ScoringModelFamilies.Include(f => f.Versions).FirstOrDefaultAsync(m => m.Id == modelId, cancellationToken)
             : null;
         if (request.ScoringModelId is not null && model is null)
             return Result.Failure(ScoringModelNotFoundError);
 
-        var current = desk.ScoringModelId is { } currentId
-            ? await _dbContext.ScoringModels.FirstAsync(m => m.Id == currentId, cancellationToken)
+        var current = desk.ScoringModelFamilyId is { } currentId
+            ? await _dbContext.ScoringModelFamilies.FirstAsync(m => m.Id == currentId, cancellationToken)
             : null;
 
         var result = desk.ChangeScoringModel(model, current,

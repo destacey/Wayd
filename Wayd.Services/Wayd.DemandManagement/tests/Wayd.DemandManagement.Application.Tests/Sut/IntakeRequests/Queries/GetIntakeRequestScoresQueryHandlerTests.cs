@@ -32,8 +32,8 @@ public sealed class GetIntakeRequestScoresQueryHandlerTests
         var score = result.Should().ContainSingle().Subject;
         score.RequestId.Should().Be(scored.Id);
         score.Value.Should().Be(3m);
-        score.ScoringModel.Id.Should().Be(model.Id);
-        score.ScoringModel.Key.Should().Be(model.Key);
+        score.ScoringModel.Id.Should().Be(model.FamilyId);
+        score.ScoringModel.Key.Should().Be(model.Family!.Key);
         score.IsDeskModel.Should().BeTrue();
     }
 

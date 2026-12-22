@@ -6,21 +6,13 @@
  */
 import type {
   CreateScoringModelRequest,
-  EvaluateScoringModelRequest,
   PagedResponseOfActivityLogDto,
-  ReorderScoringModelCriteriaRequest,
-  ReorderScoringModelOutputsRequest,
-  ReorderScoringScaleLevelsRequest,
-  ReorderScoringScalesRequest,
-  ScoringModelCriterionRequest,
   ScoringModelDetailsDto,
-  ScoringModelEvaluationDto,
   ScoringModelListDto,
-  ScoringModelOutputRequest,
+  ScoringModelVersionListDto,
+  ScoringModelVersionRequest,
   ScoringModelsGetActivitiesParams,
   ScoringModelsGetScoringModelsParams,
-  ScoringScaleLevelRequest,
-  ScoringScaleRequest,
   UpdateScoringModelRequest
 } from './wayd.schemas';
 
@@ -69,7 +61,7 @@ export const getScoringModelsGetScoringModelsUrl = (params?: ScoringModelsGetSco
 }
 
 /**
- * Each carries its UUID `id`, numeric `key`, name, description, state (Proposed, Active, Archived), and how many criteria, scales and outputs it has. Filter with `state`; only an Active model can be assigned to a portfolio, so pass `Active` to find the UUID that Portfolios_AssignScoringModel takes. A portfolio's current model is on Portfolios_GetPortfolio, and a project's on Projects_GetScoringContext.
+ * Each carries its UUID `id`, numeric `key`, name, description, state (Proposed, Active, Archived), the `version` it is shown by — its current version, or its draft until one is activated — with that version's `versionId`, and how many criteria, scales and outputs the version has. Filter with `state`; only an Active model can be assigned to a portfolio, so pass `Active` to find the UUID that Portfolios_AssignScoringModel takes. A portfolio's current model is on Portfolios_GetPortfolio, and a project's on Projects_GetScoringContext.
  * @summary Get a list of scoring models — the formula-driven models portfolios score and rank their projects with.
  */
 export const scoringModelsGetScoringModels = async (params?: ScoringModelsGetScoringModelsParams, options?: Parameters<typeof apiFetch>[1]): Promise<ScoringModelListDto[]> => {
@@ -114,7 +106,7 @@ export const getScoringModelsGetScoringModelUrl = (idOrKey: string,) => {
 }
 
 /**
- * Criteria are what a project is rated on: one with a `scaleId` is rated by choosing a level of that scale, any other takes a number. Outputs are named formulas over the criteria's `token`s, and the one with `isPrimary` is the headline score; the formulas alone decide the score, so a criterion's `weight` is informational only. Accepts the model's UUID or numeric key.
+ * Criteria are what a project is rated on: one with a `scaleId` is rated by choosing a level of that scale, any other takes a number. Outputs are named formulas over the criteria's `token`s, and the one with `isPrimary` is the headline score; the formulas alone decide the score, so a criterion's `weight` is informational only. The criteria, scales and outputs are those of the model's current version, or of its draft until one is activated; `versionId` identifies that version and `version` numbers it; ScoringModels_GetScoringModelVersions lists the model's other versions. Accepts the model's UUID or numeric key.
  * @summary Get a scoring model with its criteria, rating scales and output formulas.
  */
 export const scoringModelsGetScoringModel = async (idOrKey: string, options?: Parameters<typeof apiFetch>[1]): Promise<ScoringModelDetailsDto> => {
@@ -206,29 +198,6 @@ export const scoringModelsDelete = async (id: string, options?: Parameters<typeo
 );}
 
 
-export const getScoringModelsActivateUrl = (id: string,) => {
-
-
-
-
-  return `/api/scoring-models/${encodeURIComponent(String(id))}/activate`
-}
-
-/**
- * @summary Activate a scoring model.
- */
-export const scoringModelsActivate = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
-
-  return apiFetch<void>(getScoringModelsActivateUrl(id),
-  {
-    ...options,
-    method: 'POST'
-
-
-  }
-);}
-
-
 export const getScoringModelsArchiveUrl = (id: string,) => {
 
 
@@ -238,6 +207,7 @@ export const getScoringModelsArchiveUrl = (id: string,) => {
 }
 
 /**
+ * Stops it being assigned; portfolios and desks already using it keep scoring with its current version. Refused while it has a draft version, which could never be activated afterwards.
  * @summary Archive a scoring model.
  */
 export const scoringModelsArchive = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
@@ -252,404 +222,49 @@ export const scoringModelsArchive = async (id: string, options?: Parameters<type
 );}
 
 
-export const getScoringModelsEvaluateUrl = (id: string,) => {
+export const getScoringModelsGetVersionsUrl = (idOrKey: string,) => {
 
 
 
 
-  return `/api/scoring-models/${encodeURIComponent(String(id))}/evaluate`
+  return `/api/scoring-models/${encodeURIComponent(String(idOrKey))}/versions`
 }
 
 /**
- * @summary Evaluate (test) a scoring model against supplied criterion values.
+ * Each version is a full definition of the model. One is Active, the current version new scores are taken with; at most one is Proposed, a draft being revised; the rest are Superseded, kept so the scores taken with them show what they were scored on. A score records the version it was taken with (`scoringModelVersion` on a project or intake request score). Read a version's criteria and outputs with ScoringModels_GetScoringModelVersion. Accepts the model's UUID or numeric key.
+ * @summary Get a scoring model's versions, newest first.
  */
-export const scoringModelsEvaluate = async (id: string,
-    evaluateScoringModelRequest: EvaluateScoringModelRequest, options?: Parameters<typeof apiFetch>[1]): Promise<ScoringModelEvaluationDto> => {
+export const scoringModelsGetVersions = async (idOrKey: string, options?: Parameters<typeof apiFetch>[1]): Promise<ScoringModelVersionListDto[]> => {
 
-  return apiFetch<ScoringModelEvaluationDto>(getScoringModelsEvaluateUrl(id),
+  return apiFetch<ScoringModelVersionListDto[]>(getScoringModelsGetVersionsUrl(idOrKey),
   {
     ...options,
-    ...jsonRequestOptions('POST', evaluateScoringModelRequest, options?.headers)
-  }
-);}
-
-
-export const getScoringModelsAddCriterionUrl = (id: string,) => {
-
-
-
-
-  return `/api/scoring-models/${encodeURIComponent(String(id))}/criteria`
-}
-
-/**
- * @summary Add a criterion to a scoring model.
- */
-export const scoringModelsAddCriterion = async (id: string,
-    scoringModelCriterionRequest: ScoringModelCriterionRequest, options?: Parameters<typeof apiFetch>[1]): Promise<string> => {
-
-  return apiFetch<string>(getScoringModelsAddCriterionUrl(id),
-  {
-    ...options,
-    ...jsonRequestOptions('POST', scoringModelCriterionRequest, options?.headers)
-  }
-);}
-
-
-export const getScoringModelsUpdateCriterionUrl = (id: string,
-    criterionId: string,) => {
-
-
-
-
-  return `/api/scoring-models/${encodeURIComponent(String(id))}/criteria/${encodeURIComponent(String(criterionId))}`
-}
-
-/**
- * @summary Update a criterion in a scoring model.
- */
-export const scoringModelsUpdateCriterion = async (id: string,
-    criterionId: string,
-    scoringModelCriterionRequest: ScoringModelCriterionRequest, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
-
-  return apiFetch<void>(getScoringModelsUpdateCriterionUrl(id,criterionId),
-  {
-    ...options,
-    ...jsonRequestOptions('PUT', scoringModelCriterionRequest, options?.headers)
-  }
-);}
-
-
-export const getScoringModelsRemoveCriterionUrl = (id: string,
-    criterionId: string,) => {
-
-
-
-
-  return `/api/scoring-models/${encodeURIComponent(String(id))}/criteria/${encodeURIComponent(String(criterionId))}`
-}
-
-/**
- * @summary Remove a criterion from a scoring model.
- */
-export const scoringModelsRemoveCriterion = async (id: string,
-    criterionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
-
-  return apiFetch<void>(getScoringModelsRemoveCriterionUrl(id,criterionId),
-  {
-    ...options,
-    method: 'DELETE'
+    method: 'GET'
 
 
   }
 );}
 
 
-export const getScoringModelsReorderCriteriaUrl = (id: string,) => {
+export const getScoringModelsCreateVersionUrl = (id: string,) => {
 
 
 
 
-  return `/api/scoring-models/${encodeURIComponent(String(id))}/criteria/reorder`
+  return `/api/scoring-models/${encodeURIComponent(String(id))}/versions`
 }
 
 /**
- * @summary Reorder criteria in a scoring model.
+ * Returns the new version's id, which the version endpoints take. Refused on an archived model, on one with no active version yet, and while it already has a draft. Another change to the model saved meanwhile answers 409.
+ * @summary Create the next version of a scoring model as a draft copied from its current version.
  */
-export const scoringModelsReorderCriteria = async (id: string,
-    reorderScoringModelCriteriaRequest: ReorderScoringModelCriteriaRequest, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+export const scoringModelsCreateVersion = async (id: string,
+    scoringModelVersionRequest: ScoringModelVersionRequest, options?: Parameters<typeof apiFetch>[1]): Promise<string> => {
 
-  return apiFetch<void>(getScoringModelsReorderCriteriaUrl(id),
+  return apiFetch<string>(getScoringModelsCreateVersionUrl(id),
   {
     ...options,
-    ...jsonRequestOptions('POST', reorderScoringModelCriteriaRequest, options?.headers)
-  }
-);}
-
-
-export const getScoringModelsAddScaleUrl = (id: string,) => {
-
-
-
-
-  return `/api/scoring-models/${encodeURIComponent(String(id))}/scales`
-}
-
-/**
- * @summary Add a rating scale to a scoring model.
- */
-export const scoringModelsAddScale = async (id: string,
-    scoringScaleRequest: ScoringScaleRequest, options?: Parameters<typeof apiFetch>[1]): Promise<string> => {
-
-  return apiFetch<string>(getScoringModelsAddScaleUrl(id),
-  {
-    ...options,
-    ...jsonRequestOptions('POST', scoringScaleRequest, options?.headers)
-  }
-);}
-
-
-export const getScoringModelsUpdateScaleUrl = (id: string,
-    scaleId: string,) => {
-
-
-
-
-  return `/api/scoring-models/${encodeURIComponent(String(id))}/scales/${encodeURIComponent(String(scaleId))}`
-}
-
-/**
- * @summary Rename a rating scale in a scoring model.
- */
-export const scoringModelsUpdateScale = async (id: string,
-    scaleId: string,
-    scoringScaleRequest: ScoringScaleRequest, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
-
-  return apiFetch<void>(getScoringModelsUpdateScaleUrl(id,scaleId),
-  {
-    ...options,
-    ...jsonRequestOptions('PUT', scoringScaleRequest, options?.headers)
-  }
-);}
-
-
-export const getScoringModelsRemoveScaleUrl = (id: string,
-    scaleId: string,) => {
-
-
-
-
-  return `/api/scoring-models/${encodeURIComponent(String(id))}/scales/${encodeURIComponent(String(scaleId))}`
-}
-
-/**
- * @summary Remove a rating scale from a scoring model.
- */
-export const scoringModelsRemoveScale = async (id: string,
-    scaleId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
-
-  return apiFetch<void>(getScoringModelsRemoveScaleUrl(id,scaleId),
-  {
-    ...options,
-    method: 'DELETE'
-
-
-  }
-);}
-
-
-export const getScoringModelsReorderScalesUrl = (id: string,) => {
-
-
-
-
-  return `/api/scoring-models/${encodeURIComponent(String(id))}/scales/reorder`
-}
-
-/**
- * @summary Reorder rating scales in a scoring model.
- */
-export const scoringModelsReorderScales = async (id: string,
-    reorderScoringScalesRequest: ReorderScoringScalesRequest, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
-
-  return apiFetch<void>(getScoringModelsReorderScalesUrl(id),
-  {
-    ...options,
-    ...jsonRequestOptions('POST', reorderScoringScalesRequest, options?.headers)
-  }
-);}
-
-
-export const getScoringModelsAddScaleLevelUrl = (id: string,
-    scaleId: string,) => {
-
-
-
-
-  return `/api/scoring-models/${encodeURIComponent(String(id))}/scales/${encodeURIComponent(String(scaleId))}/levels`
-}
-
-/**
- * @summary Add a rating level to a scale.
- */
-export const scoringModelsAddScaleLevel = async (id: string,
-    scaleId: string,
-    scoringScaleLevelRequest: ScoringScaleLevelRequest, options?: Parameters<typeof apiFetch>[1]): Promise<string> => {
-
-  return apiFetch<string>(getScoringModelsAddScaleLevelUrl(id,scaleId),
-  {
-    ...options,
-    ...jsonRequestOptions('POST', scoringScaleLevelRequest, options?.headers)
-  }
-);}
-
-
-export const getScoringModelsUpdateScaleLevelUrl = (id: string,
-    scaleId: string,
-    levelId: string,) => {
-
-
-
-
-  return `/api/scoring-models/${encodeURIComponent(String(id))}/scales/${encodeURIComponent(String(scaleId))}/levels/${encodeURIComponent(String(levelId))}`
-}
-
-/**
- * @summary Update a rating level on a scale.
- */
-export const scoringModelsUpdateScaleLevel = async (id: string,
-    scaleId: string,
-    levelId: string,
-    scoringScaleLevelRequest: ScoringScaleLevelRequest, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
-
-  return apiFetch<void>(getScoringModelsUpdateScaleLevelUrl(id,scaleId,levelId),
-  {
-    ...options,
-    ...jsonRequestOptions('PUT', scoringScaleLevelRequest, options?.headers)
-  }
-);}
-
-
-export const getScoringModelsRemoveScaleLevelUrl = (id: string,
-    scaleId: string,
-    levelId: string,) => {
-
-
-
-
-  return `/api/scoring-models/${encodeURIComponent(String(id))}/scales/${encodeURIComponent(String(scaleId))}/levels/${encodeURIComponent(String(levelId))}`
-}
-
-/**
- * @summary Remove a rating level from a scale.
- */
-export const scoringModelsRemoveScaleLevel = async (id: string,
-    scaleId: string,
-    levelId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
-
-  return apiFetch<void>(getScoringModelsRemoveScaleLevelUrl(id,scaleId,levelId),
-  {
-    ...options,
-    method: 'DELETE'
-
-
-  }
-);}
-
-
-export const getScoringModelsReorderScaleLevelsUrl = (id: string,
-    scaleId: string,) => {
-
-
-
-
-  return `/api/scoring-models/${encodeURIComponent(String(id))}/scales/${encodeURIComponent(String(scaleId))}/levels/reorder`
-}
-
-/**
- * @summary Reorder rating levels on a scale.
- */
-export const scoringModelsReorderScaleLevels = async (id: string,
-    scaleId: string,
-    reorderScoringScaleLevelsRequest: ReorderScoringScaleLevelsRequest, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
-
-  return apiFetch<void>(getScoringModelsReorderScaleLevelsUrl(id,scaleId),
-  {
-    ...options,
-    ...jsonRequestOptions('POST', reorderScoringScaleLevelsRequest, options?.headers)
-  }
-);}
-
-
-export const getScoringModelsAddOutputUrl = (id: string,) => {
-
-
-
-
-  return `/api/scoring-models/${encodeURIComponent(String(id))}/outputs`
-}
-
-/**
- * @summary Add an output formula to a scoring model.
- */
-export const scoringModelsAddOutput = async (id: string,
-    scoringModelOutputRequest: ScoringModelOutputRequest, options?: Parameters<typeof apiFetch>[1]): Promise<string> => {
-
-  return apiFetch<string>(getScoringModelsAddOutputUrl(id),
-  {
-    ...options,
-    ...jsonRequestOptions('POST', scoringModelOutputRequest, options?.headers)
-  }
-);}
-
-
-export const getScoringModelsUpdateOutputUrl = (id: string,
-    outputId: string,) => {
-
-
-
-
-  return `/api/scoring-models/${encodeURIComponent(String(id))}/outputs/${encodeURIComponent(String(outputId))}`
-}
-
-/**
- * @summary Update an output formula in a scoring model.
- */
-export const scoringModelsUpdateOutput = async (id: string,
-    outputId: string,
-    scoringModelOutputRequest: ScoringModelOutputRequest, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
-
-  return apiFetch<void>(getScoringModelsUpdateOutputUrl(id,outputId),
-  {
-    ...options,
-    ...jsonRequestOptions('PUT', scoringModelOutputRequest, options?.headers)
-  }
-);}
-
-
-export const getScoringModelsRemoveOutputUrl = (id: string,
-    outputId: string,) => {
-
-
-
-
-  return `/api/scoring-models/${encodeURIComponent(String(id))}/outputs/${encodeURIComponent(String(outputId))}`
-}
-
-/**
- * @summary Remove an output formula from a scoring model.
- */
-export const scoringModelsRemoveOutput = async (id: string,
-    outputId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
-
-  return apiFetch<void>(getScoringModelsRemoveOutputUrl(id,outputId),
-  {
-    ...options,
-    method: 'DELETE'
-
-
-  }
-);}
-
-
-export const getScoringModelsReorderOutputsUrl = (id: string,) => {
-
-
-
-
-  return `/api/scoring-models/${encodeURIComponent(String(id))}/outputs/reorder`
-}
-
-/**
- * @summary Reorder output formulas in a scoring model.
- */
-export const scoringModelsReorderOutputs = async (id: string,
-    reorderScoringModelOutputsRequest: ReorderScoringModelOutputsRequest, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
-
-  return apiFetch<void>(getScoringModelsReorderOutputsUrl(id),
-  {
-    ...options,
-    ...jsonRequestOptions('POST', reorderScoringModelOutputsRequest, options?.headers)
+    ...jsonRequestOptions('POST', scoringModelVersionRequest, options?.headers)
   }
 );}
 

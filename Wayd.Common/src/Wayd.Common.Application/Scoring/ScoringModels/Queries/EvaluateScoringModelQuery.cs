@@ -46,7 +46,7 @@ public sealed class EvaluateScoringModelQueryHandler(
             .FirstOrDefaultAsync(s => s.Id == request.Id, cancellationToken);
         if (model is null)
         {
-            _logger.LogInformation("Scoring Model {ScoringModelId} not found.", request.Id);
+            _logger.LogInformation("Scoring Model version {ScoringModelVersionId} not found.", request.Id);
             return Result.Failure<ScoringModelEvaluationDto>("Scoring Model not found.");
         }
 

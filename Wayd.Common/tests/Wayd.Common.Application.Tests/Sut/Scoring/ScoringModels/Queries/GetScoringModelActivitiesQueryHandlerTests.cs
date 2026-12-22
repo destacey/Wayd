@@ -35,14 +35,16 @@ public class GetScoringModelActivitiesQueryHandlerTests : IDisposable
         // Assert
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().BeNull();
-        _activityLogReader.Verify(r => r.Read(It.IsAny<Guid>(), It.IsAny<string?>(), It.IsAny<PageRequest?>(), It.IsAny<CancellationToken>()), Times.Never);
+        _activityLogReader.Verify(r => r.ReadWithParts(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(),
+            It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<PageRequest?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
-    public async Task Handle_ReadsTheScoringModelAggregateType_WhenScoringModelExists()
+    public async Task Handle_ReadsTheFamilyWithItsVersions_WhenScoringModelExists()
     {
         // Arrange
         var model = _faker.AsProposedWsjf();
+        _dbContext.ScoringModelFamilies.Add(model.Family!);
         _dbContext.ScoringModels.Add(model);
 
         var expectedActivities = new List<ActivityLogDto>
@@ -64,12 +66,14 @@ public class GetScoringModelActivitiesQueryHandlerTests : IDisposable
         var expectedResponse = new PagedResponse<ActivityLogDto>(expectedActivities, 1, 1, 50);
 
         _activityLogReader
-            .Setup(r => r.Read(model.Id, "ScoringModel", new PageRequest(), It.IsAny<CancellationToken>()))
+            .Setup(r => r.ReadWithParts(model.FamilyId, "ScoringModelFamily", "ScoringModel",
+                It.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { model.Id })),
+                new PageRequest(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(expectedResponse);
 
         // Act
         var result = await _handler.Handle(
-            new GetScoringModelActivitiesQuery(new IdOrKey(model.Key), new PageRequest()),
+            new GetScoringModelActivitiesQuery(new IdOrKey(model.Family!.Key), new PageRequest()),
             TestContext.Current.CancellationToken);
 
         // Assert

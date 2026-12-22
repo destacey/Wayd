@@ -119,6 +119,36 @@ public class WaydSeedClientTests
         match.Should().Throw<SeedException>().WithMessage("*'Flow'*inactive*");
     }
 
+    [Fact]
+    public void ToSaveMetricSetRequest_SendsEachMetricInOrder_LeavingOutTheSettingsLeftToTheDefault()
+    {
+        // Arrange
+        TeamMetricChoiceModel[] metrics =
+        [
+            new("T1", 0, "work.team-cycle-time", true, 60, "Median", 85),
+            new("T1", 1, "work.team-work-in-progress", false),
+        ];
+
+        // Act
+        var request = WaydSeedClient.ToSaveMetricSetRequest(metrics);
+
+        // Assert
+        request.Metrics.Should().HaveCount(2);
+        var cycleTime = request.Metrics![0];
+        cycleTime.Code.Should().Be("work.team-cycle-time");
+        cycleTime.ShowOnHome.Should().BeTrue();
+        cycleTime.Window!.Length.Should().Be(60);
+        cycleTime.Window.Unit.Should().Be(MetricWindowUnit.Days);
+        cycleTime.Sampling!.Statistic.Should().Be(KpiSampleStatistic.Median);
+        cycleTime.Sampling.Percentile.Should().Be(85);
+
+        var wip = request.Metrics[1];
+        wip.Code.Should().Be("work.team-work-in-progress");
+        wip.ShowOnHome.Should().BeFalse();
+        wip.Window.Should().BeNull();
+        wip.Sampling.Should().BeNull();
+    }
+
     /// <summary>Items that become done on the given check of the run, counting every check of any item.</summary>
     private sealed class Arrivals(Dictionary<int, int> doneFromCheck)
     {

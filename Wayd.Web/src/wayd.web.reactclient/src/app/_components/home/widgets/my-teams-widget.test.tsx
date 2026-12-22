@@ -1,12 +1,16 @@
 import type { Mock } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import MyTeamsWidget, { daysSince } from './my-teams-widget'
+import MyTeamsWidget from './my-teams-widget'
 import {
   HomeContextResponse,
   Methodology,
   MyTeamSummaryResponse,
   MyTeamsSummaryResponse,
 } from '@/src/services/api/wayd.schemas'
+import {
+  cycleTime,
+  setMetric,
+} from '@/src/components/common/metrics/metric-set/test-data'
 import { homeContext } from '../home-context-test-utils'
 import { renderReportingWidget } from '../widget-display-test-utils'
 
@@ -44,8 +48,6 @@ vi.mock('@/src/components/common/planning/active-team-sprint', () => ({
 }))
 
 import { useGetMyTeamsSummaryQuery } from '@/src/store/features/user-management/me-api'
-import { asCalendarDate } from '@/src/utils/calendar-date'
-import { asInstant } from '@/src/utils/instant'
 
 const mockSummary = useGetMyTeamsSummaryQuery as Mock
 
@@ -69,17 +71,6 @@ const loaded = (summary: Partial<MyTeamsSummaryResponse>) => ({
   data: { teams: [], teamsOfTeams: [], dependenciesAtRiskCount: 0, ...summary },
   isLoading: false,
   isError: false,
-})
-
-describe('daysSince', () => {
-  it('counts whole days, never below zero', () => {
-    // Arrange
-    const now = new Date('2026-11-09T12:00:00Z')
-
-    // Act / Assert
-    expect(daysSince(asInstant('2026-11-06T13:00:00Z'), now)).toBe(2)
-    expect(daysSince(asInstant('2026-11-10T00:00:00Z'), now)).toBe(0)
-  })
 })
 
 describe('MyTeamsWidget', () => {
@@ -157,30 +148,27 @@ describe('MyTeamsWidget', () => {
     )
   })
 
-  it("shows a Kanban team's flow and the item in progress longest", () => {
+  it("shows a Kanban team's home metrics in their order, velocity over cadence periods", () => {
     // Arrange
     mockSummary.mockReturnValue(
       loaded({
         teams: [
           team('a', {
             methodology: Methodology.Kanban,
-            flow: {
-              currentPeriod: {
-                start: asCalendarDate('2026-11-02'),
-                end: asCalendarDate('2026-11-15'),
+            metrics: [
+              {
+                metric: cycleTime(),
+                value: { code: 'work.team-cycle-time', value: 3.46 },
               },
-              inProgressCount: 4,
-              completedSince: asCalendarDate('2026-10-27'),
-              completedCount: 9,
-              averageCycleTimeDays: 3.5,
-              oldestInProgress: {
-                id: 'w',
-                key: 'WAYD-7',
-                workspaceKey: 'WAYD',
-                title: 'Long-running item',
-                activatedOn: asInstant('2026-10-01T00:00:00Z'),
+              {
+                metric: setMetric(),
+                value: {
+                  code: 'work.team-velocity',
+                  value: 21,
+                  sizingMethod: 'StoryPoints',
+                },
               },
-            },
+            ],
           }),
         ],
       }),
@@ -190,14 +178,147 @@ describe('MyTeamsWidget', () => {
     render(<MyTeamsWidget title="My teams" />)
 
     // Assert
-    expect(
-      screen.getByText('Reporting period Nov 2 – Nov 15'),
-    ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'WAYD-7' })).toHaveAttribute(
-      'href',
-      '/work/workspaces/WAYD/work-items/WAYD-7',
+    const titles = screen
+      .getAllByText(/^(Cycle Time|Velocity)$/)
+      .map((t) => t.textContent)
+    expect(titles).toEqual(['Cycle Time', 'Velocity'])
+    expect(screen.getByText('Average · Last 90 days')).toBeInTheDocument()
+    expect(screen.getByText('Last 6 periods')).toBeInTheDocument()
+    expect(screen.getByText('story points')).toBeInTheDocument()
+  })
+
+  it('shows a metric without a value with the reason', () => {
+    // Arrange
+    mockSummary.mockReturnValue(
+      loaded({
+        teams: [
+          team('a', {
+            methodology: Methodology.Kanban,
+            metrics: [
+              {
+                metric: cycleTime(),
+                value: {
+                  code: 'work.team-cycle-time',
+                  noValueReason: 'No items were finished in the last 90 days.',
+                },
+              },
+            ],
+          }),
+        ],
+      }),
     )
-    expect(screen.getByText('Long-running item')).toBeInTheDocument()
+
+    // Act
+    render(<MyTeamsWidget title="My teams" />)
+
+    // Assert
+    expect(screen.getByText('—')).toBeInTheDocument()
+    expect(
+      screen.getByText('No items were finished in the last 90 days.'),
+    ).toBeInTheDocument()
+  })
+
+  it("shows a Scrum team's home metrics under its sprint card, velocity over sprints", () => {
+    // Arrange
+    mockSummary.mockReturnValue(
+      loaded({
+        teams: [
+          team('a', {
+            methodology: Methodology.Scrum,
+            sprint: { activeSprint: { id: 's', key: 3, name: 'Sprint 3' } },
+            metrics: [
+              {
+                metric: setMetric(),
+                value: { code: 'work.team-velocity', value: 18 },
+              },
+            ],
+          }),
+        ],
+      }),
+    )
+
+    // Act
+    render(<MyTeamsWidget title="My teams" />)
+
+    // Assert
+    expect(screen.getByTestId('active-sprint')).toBeInTheDocument()
+    expect(screen.getByText('Velocity')).toBeInTheDocument()
+    expect(screen.getByText('Last 6 sprints')).toBeInTheDocument()
+  })
+
+  it("shows a Scrum team's home metrics between sprints, under the note that none is running", () => {
+    // Arrange
+    mockSummary.mockReturnValue(
+      loaded({
+        teams: [
+          team('a', {
+            methodology: Methodology.Scrum,
+            sprint: { activeSprint: null },
+            metrics: [
+              {
+                metric: setMetric(),
+                value: { code: 'work.team-velocity', value: 18 },
+              },
+            ],
+          }),
+        ],
+      }),
+    )
+
+    // Act
+    render(<MyTeamsWidget title="My teams" />)
+
+    // Assert
+    expect(screen.queryByTestId('active-sprint')).not.toBeInTheDocument()
+    expect(screen.getByText(/No active sprint/)).toBeInTheDocument()
+    expect(screen.getByText('Velocity')).toBeInTheDocument()
+    expect(screen.getByText('Last 6 sprints')).toBeInTheDocument()
+  })
+
+  it('marks a home metric that no longer applies, with no value or window', () => {
+    // Arrange
+    mockSummary.mockReturnValue(
+      loaded({
+        teams: [
+          team('a', {
+            methodology: Methodology.Kanban,
+            metrics: [
+              {
+                metric: setMetric({ name: 'Predictability', applies: false }),
+                value: {
+                  code: 'work.team-velocity',
+                  noValueReason: 'Predictability no longer applies to Team a.',
+                },
+              },
+            ],
+          }),
+        ],
+      }),
+    )
+
+    // Act
+    render(<MyTeamsWidget title="My teams" />)
+
+    // Assert
+    expect(screen.getByText('No longer applies')).toBeInTheDocument()
+    expect(screen.getByText('—')).toBeInTheDocument()
+    expect(screen.queryByText(/^Last /)).not.toBeInTheDocument()
+  })
+
+  it('shows no metric cards for a team whose set marks none for the home page', () => {
+    // Arrange
+    mockSummary.mockReturnValue(
+      loaded({
+        teams: [team('a', { methodology: Methodology.Kanban, metrics: [] })],
+      }),
+    )
+
+    // Act
+    const { container } = render(<MyTeamsWidget title="My teams" />)
+
+    // Assert
+    expect(container.querySelector('.ant-statistic')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Team a' })).toBeInTheDocument()
   })
 
   it('links the footer to the team page’s dependencies and risks, with how many are at risk', () => {

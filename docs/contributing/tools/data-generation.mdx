@@ -63,8 +63,8 @@ dotnet run --project Wayd.Tools/DataGeneration/src/Wayd.Tools.DataGeneration.Cli
 The API base URL is shown in the Aspire dashboard when you run the stack
 (`cd Wayd.AppHost && dotnet run`).
 
-`generate` writes one file per import, named for it: `employees.csv`, `teams.csv`, `team-memberships.csv`
-and `members.csv` for the organization; `strategic-themes.csv`, `portfolios.csv`, `programs.csv`,
+`generate` writes one file per import, named for it: `employees.csv`, `teams.csv`, `team-memberships.csv`,
+`members.csv` and `team-metric-sets.csv` for the organization; `strategic-themes.csv`, `portfolios.csv`, `programs.csv`,
 `projects.csv`, `project-tasks.csv`, `project-stages.csv`, `strategic-initiatives.csv`
 and `ppm-finalizations.csv` for PPM; `deployment-environments.csv`,
 `products.csv`, `product-dependencies.csv`, `versions.csv`, `release-packages.csv`,
@@ -463,6 +463,16 @@ since a handful of teams rarely has one.
 - **Value Stream** — a VP of Engineering and a VP of Product.
 - **Executive** — a CEO with a CTO and CPO. The management tree mirrors the delivery hierarchy
   (team EM → ART lead → VP → CTO/CPO → CEO).
+
+### Team metric sets
+
+About a third of the delivery teams keep a [metric set](../kpis.mdx#metric-sets) of their own, so the Overview shows
+teams that changed their metrics beside teams on the default. Every seeded team is Kanban, so a set is two to four
+of cycle time, throughput, work in progress and oldest item age, in the team's order, usually led by cycle time.
+Some read cycle time or throughput over another window, and some sample cycle time by median or average, a few
+keeping the 85th percentile. Teams of teams keep none. Each team's set is one save of the metric set endpoint, which
+replaces the set, so seeding again leaves it as it was. The sets draw from a stream of their own
+(`organization.metric-sets`), so the organization is the same with or without them.
 
 ### The rest of the company
 
@@ -888,7 +898,7 @@ call at.
 The areas, and what each one waits on:
 
 ```
-teams → team hierarchy
+teams → team hierarchy, team metric sets
 employees + teams + team member roles (created as needed) → team staffing
 
 employees → portfolios → programs (+ strategic themes)

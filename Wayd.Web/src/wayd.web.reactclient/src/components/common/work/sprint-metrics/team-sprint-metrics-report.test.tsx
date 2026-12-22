@@ -1,14 +1,19 @@
 import { render, screen, within } from '@testing-library/react'
 import {
+  MetricSetDto,
+  MetricSetMetricDto,
   SizingMethod,
   SprintMetricsExclusion,
   TeamSprintMetricsDto,
   TeamSprintMetricsSprintDto,
 } from '@/src/services/api/wayd.schemas'
 import {
+  TeamSprintMetricsReport,
   TeamSprintMetricsReportView,
   TeamSprintMetricsReportViewProps,
 } from './team-sprint-metrics-report'
+import { useGetMetricSetQuery } from '@/src/store/features/common/metrics-api'
+import { useGetTeamSprintMetricsQuery } from '@/src/store/features/organizations/team-api'
 import { asCalendarDate } from '@/src/utils/calendar-date'
 
 vi.mock('next/link', () => {
@@ -20,6 +25,52 @@ vi.mock('next/link', () => {
 vi.mock('@/src/store/features/organizations/team-api', () => ({
   useGetTeamSprintMetricsQuery: vi.fn(),
 }))
+
+vi.mock('@/src/store/features/common/metrics-api', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@/src/store/features/common/metrics-api')
+  >()),
+  useGetMetricSetQuery: vi.fn(),
+}))
+
+const reading = (
+  code: string,
+  length: number,
+  windowIsDefault = false,
+): MetricSetMetricDto => ({
+  code,
+  name: code,
+  description: '',
+  kind: 'Count',
+  unit: { label: null, countsInSizing: true, followsSizing: true },
+  showOnHome: false,
+  applies: true,
+  window: { length, unit: 'Periods' },
+  windowIsDefault,
+  windowSetting: {
+    unit: 'Periods',
+    minLength: 3,
+    maxLength: 12,
+    defaultLength: 6,
+    followsSprintWindow: true,
+  },
+  sampling: null,
+  samplingIsDefault: true,
+})
+
+const showsMetricSet = (...metrics: MetricSetMetricDto[]) =>
+  vi.mocked(useGetMetricSetQuery).mockReturnValue({
+    data: {
+      subjectType: 'organization.team',
+      subjectId: 'team-1',
+      name: 'Platform Core',
+      canManage: false,
+      isDefault: false,
+      metrics,
+      available: [],
+    } satisfies MetricSetDto,
+    isLoading: false,
+  } as unknown as ReturnType<typeof useGetMetricSetQuery>)
 
 const sprint = (
   key: number,
@@ -247,12 +298,13 @@ describe('TeamSprintMetricsReportView', () => {
     ).toBeInTheDocument()
   })
 
-  it('marks the organization default among the windows and shows the one in use', () => {
+  it('shows the window in use, marking none as a default', () => {
     // Arrange / Act
     renderView()
 
     // Assert
-    expect(screen.getByText('7 sprints (default)')).toBeInTheDocument()
+    expect(screen.getByText('7 sprints')).toBeInTheDocument()
+    expect(screen.queryByText(/\(default\)/)).not.toBeInTheDocument()
   })
 
   it('says so when there is nothing to measure, and still lists what was left out', () => {
@@ -293,5 +345,99 @@ describe('TeamSprintMetricsReportView', () => {
     expect(
       screen.getByText("The team's sprint metrics could not be loaded."),
     ).toBeInTheDocument()
+  })
+})
+
+describe('TeamSprintMetricsReport', () => {
+  beforeEach(() => {
+    vi.mocked(useGetTeamSprintMetricsQuery).mockReturnValue({
+      data: createMetrics(),
+      isFetching: false,
+      error: undefined,
+    } as unknown as ReturnType<typeof useGetTeamSprintMetricsQuery>)
+  })
+
+  it('starts on the window the team reads its sprint metrics over', () => {
+    // Arrange
+    showsMetricSet(
+      reading('work.team-velocity', 4),
+      reading('work.team-predictability', 4),
+      reading('work.team-say-do', 4),
+    )
+
+    // Act
+    render(<TeamSprintMetricsReport teamId="team-1" velocityBySprints />)
+
+    // Assert
+    expect(useGetTeamSprintMetricsQuery).toHaveBeenLastCalledWith(
+      { teamId: 'team-1', sprintWindow: 4 },
+      { skip: false },
+    )
+  })
+
+  it("starts on the organization's window when the team's windows differ", () => {
+    // Arrange
+    showsMetricSet(
+      reading('work.team-velocity', 4),
+      reading('work.team-say-do', 5),
+    )
+
+    // Act
+    render(<TeamSprintMetricsReport teamId="team-1" velocityBySprints />)
+
+    // Assert
+    expect(useGetTeamSprintMetricsQuery).toHaveBeenLastCalledWith(
+      { teamId: 'team-1', sprintWindow: undefined },
+      { skip: false },
+    )
+  })
+
+  it("opens at a link's window over the team's", () => {
+    // Arrange
+    showsMetricSet(reading('work.team-velocity', 4))
+
+    // Act
+    render(
+      <TeamSprintMetricsReport teamId="team-1" velocityBySprints start={9} />,
+    )
+
+    // Assert
+    expect(useGetTeamSprintMetricsQuery).toHaveBeenLastCalledWith(
+      { teamId: 'team-1', sprintWindow: 9 },
+      { skip: false },
+    )
+  })
+
+  it("starts on the organization's window when the metric set fails to load", () => {
+    // Arrange
+    vi.mocked(useGetMetricSetQuery).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+    } as unknown as ReturnType<typeof useGetMetricSetQuery>)
+
+    // Act
+    render(<TeamSprintMetricsReport teamId="team-1" velocityBySprints />)
+
+    // Assert
+    expect(useGetTeamSprintMetricsQuery).toHaveBeenLastCalledWith(
+      { teamId: 'team-1', sprintWindow: undefined },
+      { skip: false },
+    )
+  })
+
+  it('waits for the metric set before asking for the metrics', () => {
+    // Arrange
+    vi.mocked(useGetMetricSetQuery).mockReturnValue({
+      data: undefined,
+      isLoading: true,
+    } as unknown as ReturnType<typeof useGetMetricSetQuery>)
+    vi.mocked(useGetTeamSprintMetricsQuery).mockClear()
+
+    // Act
+    render(<TeamSprintMetricsReport teamId="team-1" velocityBySprints />)
+
+    // Assert
+    expect(useGetTeamSprintMetricsQuery).not.toHaveBeenCalled()
   })
 })

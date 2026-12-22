@@ -4538,7 +4538,7 @@
           "Me"
         ],
         "summary": "Get a summary of each team and team of teams you are a member of, for how it works today.",
-        "description": "`teams` has one entry per active team you are a member of, by name, with the methodology in effect today in the team's own time zone. A Scrum team has `sprint` with its active sprint, null between sprints; a Kanban team has `flow`: its current reporting period when it has a cadence, items in progress, items finished over the last 14 days with their median cycle time, and the item in progress longest. Every team has its open `dependencies` by planning health, its `openRiskCount`, and `partOf`, the team of teams it belongs to today. A team with no operating model today has neither `sprint` nor `flow`. `teamsOfTeams` has one rollup per active team of teams you are a member of directly (being on one of its teams does not count), by name: the planning interval running today with its objectives at risk, and one row per team or team of teams in it today, needing attention first. A Scrum row's `sprint` is a sprint started and left open past its end, or its running sprint's share done against the share its burn-down expects; a Kanban row's `flow` is its items in progress and when the oldest started; a nested team of teams counts the teams beneath it by status and takes the worst. Each row's `status` (OnTrack, Watch, NeedsAttention) is worked out here. Its `dependencies` are the open cross-team dependencies of every team beneath it, and its `risks` its own open risks and those of the teams beneath it. `teamIds` narrows `teams`, and `teamOfTeamsIds` narrows `teamsOfTeams`, to those you are still a member of; each count then covers only what its list holds. An id you are not a member of is ignored, and when none of the ids is yours the list is not narrowed. `allTeams` and `allTeamsOfTeams` list every one you are a member of, whatever was asked for. Each section is null without the permission it needs: View Iterations for `sprint`, View Work Items for `flow` and `dependencies`, View Risks for `openRiskCount` and `risks`, View Planning Intervals for `planningInterval` and View Planning Interval Objectives for its at-risk count. Returns 404 when your account is not linked to an employee.",
+        "description": "`teams` has one entry per active team you are a member of, by name, with the methodology in effect today in the team's own time zone. A Scrum team has `sprint` with its active sprint, null between sprints. Every team has `metrics`: the metrics its metric set marks for the home page, in the set's order, each with the settings it is read with and its value computed as the team's overview computes it (Metrics_GetMetricValues), amounts in the team's sizing method; a team that has not saved a set shows every metric of its default set. Every team also has its open `dependencies` by planning health, its `openRiskCount`, and `partOf`, the team of teams it belongs to today. A team with no operating model today has no `sprint` and no default metrics. `teamsOfTeams` has one rollup per active team of teams you are a member of directly (being on one of its teams does not count), by name: the planning interval running today with its objectives at risk, and one row per team or team of teams in it today, needing attention first. A Scrum row's `sprint` is a sprint started and left open past its end, or its running sprint's share done against the share its burn-down expects; a Kanban row's `flow` is its items in progress and when the oldest started; a nested team of teams counts the teams beneath it by status and takes the worst. Each row's `status` (OnTrack, Watch, NeedsAttention) is worked out here. Its `dependencies` are the open cross-team dependencies of every team beneath it, and its `risks` its own open risks and those of the teams beneath it. `teamIds` narrows `teams`, and `teamOfTeamsIds` narrows `teamsOfTeams`, to those you are still a member of; each count then covers only what its list holds. An id you are not a member of is ignored, and when none of the ids is yours the list is not narrowed. `allTeams` and `allTeamsOfTeams` list every one you are a member of, whatever was asked for. Each section is null without the permission it needs: View Teams for `metrics`, View Iterations for `sprint`, View Work Items for `dependencies` and a rollup row's `flow`, View Risks for `openRiskCount` and `risks`, View Planning Intervals for `planningInterval` and View Planning Interval Objectives for its at-risk count. Returns 404 when your account is not linked to an employee.",
         "operationId": "Me_GetTeamsSummary",
         "parameters": [
           {
@@ -4577,6 +4577,325 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MyTeamsSummaryResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/metrics/{subjectType}/{subjectId}": {
+      "get": {
+        "tags": [
+          "Metrics"
+        ],
+        "summary": "Get a record's metric set.",
+        "description": "`subjectType` names the kind of record — `organization.team` for a team; a team of teams has no metric set and returns 404 — and `subjectId` is the record's id. A `subjectType` that takes no metric set returns 400. Returns 404 when the record does not exist or you cannot read it. A team shows its organization's default set for its methodology until it saves a set of its own, so a methodology change, or a change to the organization's defaults, changes its metrics; once saved, its set is kept until it returns to the default. A metric applies to the team's operating model in effect now: a saved sprint metric on a team that has left Scrum is marked as no longer applying and has no value, while the team's reports keep its history. Returns whether you may change it (`canManage`), whether it follows the default set (`isDefault`), the metrics it shows in order and the ones it could add (`available`). Each metric gives its `code`, `unit`, whether the home page shows it (`showOnHome`), whether it still applies (`applies`), and the `window` and `sampling` it is read with, each flagged when it is the metric's default; `windowSetting` gives the windows it may be set to, and a metric with no `sampling` takes none.",
+        "operationId": "Metrics_GetMetricSet",
+        "parameters": [
+          {
+            "name": "subjectType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subjectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricSetDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Metrics"
+        ],
+        "summary": "Choose the metrics a record shows, their order, and how each is read.",
+        "description": "`subjectType` names the kind of record — `organization.team` for a team; a team of teams has no metric set and returns 404 — and `subjectId` is the record's id. A `subjectType` that takes no metric set returns 400. Returns 404 when the record does not exist or you cannot read it. A team shows its organization's default set for its methodology until it saves a set of its own, so a methodology change, or a change to the organization's defaults, changes its metrics; once saved, its set is kept until it returns to the default. A metric applies to the team's operating model in effect now: a saved sprint metric on a team that has left Scrum is marked as no longer applying and has no value, while the team's reports keep its history. Replaces the set with `metrics`, in order: send every metric that stays, with its settings. Leave a metric's `window` or `sampling` out to read it with the metric's default. List the codes and the settings each takes with Metrics_GetMetricSet. Saving keeps the set even when it equals the default; use Metrics_ResetMetricSet to follow the default again. Needs membership, in any role, of the team or of a team of teams above it, or `Permissions.Kpis.Administer`; returns 403 otherwise. Returns 409 when someone else changed the set at the same moment.",
+        "operationId": "Metrics_SaveMetricSet",
+        "parameters": [
+          {
+            "name": "subjectType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subjectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveMetricSetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Metrics"
+        ],
+        "summary": "Return a record to its default metric set.",
+        "description": "`subjectType` names the kind of record — `organization.team` for a team; a team of teams has no metric set and returns 404 — and `subjectId` is the record's id. A `subjectType` that takes no metric set returns 400. Returns 404 when the record does not exist or you cannot read it. A team shows its organization's default set for its methodology until it saves a set of its own, so a methodology change, or a change to the organization's defaults, changes its metrics; once saved, its set is kept until it returns to the default. A metric applies to the team's operating model in effect now: a saved sprint metric on a team that has left Scrum is marked as no longer applying and has no value, while the team's reports keep its history. Drops the record's saved set, so it shows its default set again and follows it as it changes. Succeeds, changing nothing, when it has no saved set. Needs membership, in any role, of the team or of a team of teams above it, or `Permissions.Kpis.Administer`; returns 403 otherwise. Returns 409 when someone else changed the set at the same moment.",
+        "operationId": "Metrics_ResetMetricSet",
+        "parameters": [
+          {
+            "name": "subjectType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subjectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/metrics/{subjectType}/{subjectId}/values": {
+      "get": {
+        "tags": [
+          "Metrics"
+        ],
+        "summary": "Get the values of a record's metrics, as its page shows them.",
+        "description": "`subjectType` names the kind of record — `organization.team` for a team; a team of teams has no metric set and returns 404 — and `subjectId` is the record's id. A `subjectType` that takes no metric set returns 400. Returns 404 when the record does not exist or you cannot read it. Computes each metric of the record's set, in the set's order, over the `window` and with the `sampling` Metrics_GetMetricSet gives it. `value` is in the metric's unit: a ratio (predictability, say/do) as a fraction from 0 to 1, a duration (cycle time, oldest item age) in days, an amount (velocity, throughput, work in progress) in `sizingMethod` — story points, effort, size, or items under `Count`. Amounts follow the team's sizing method now; sprints sized another way are left out. `sampleSize` is how many items, sprints or cadence periods the value was computed over. A metric with no value gives `noValueReason` instead, such as no sprint completed in the window or a metric that no longer applies. Work counts for the team an item is on now.",
+        "operationId": "Metrics_GetMetricValues",
+        "parameters": [
+          {
+            "name": "subjectType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subjectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MetricValueDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -22657,7 +22976,7 @@
           "Portfolios"
         ],
         "summary": "Get the per-project score breakdown behind a portfolio's ranking board: the portfolio's current scoring model definition, plus each project's criterion ratings and output values.",
-        "description": "A project's ratings and outputs are empty when it is unscored or its latest score came from a different or older model. Returns the score breakdown only — it does not include project names or rank positions, so pair it with Portfolios_GetPortfolioProjects and join on project ID.",
+        "description": "A project is left out when it is unscored or its latest score came from a different model. A score taken with an earlier version of the portfolio's model is included with `needsRescore` true and the `scoringModelVersion` it was taken with: it does not compare with scores from the current version until the project is scored again. Match ratings and outputs to the current definition by `criterionToken` and `token`, since an earlier version's criteria have their own ids. Returns the score breakdown only — it does not include project names or rank positions, so pair it with Portfolios_GetPortfolioProjects and join on project ID.",
         "operationId": "Portfolios_GetRankingScoreboard",
         "parameters": [
           {
@@ -54831,7 +55150,7 @@
           "ScoringModels"
         ],
         "summary": "Get a list of scoring models — the formula-driven models portfolios score and rank their projects with.",
-        "description": "Each carries its UUID `id`, numeric `key`, name, description, state (Proposed, Active, Archived), and how many criteria, scales and outputs it has. Filter with `state`; only an Active model can be assigned to a portfolio, so pass `Active` to find the UUID that Portfolios_AssignScoringModel takes. A portfolio's current model is on Portfolios_GetPortfolio, and a project's on Projects_GetScoringContext.",
+        "description": "Each carries its UUID `id`, numeric `key`, name, description, state (Proposed, Active, Archived), the `version` it is shown by — its current version, or its draft until one is activated — with that version's `versionId`, and how many criteria, scales and outputs the version has. Filter with `state`; only an Active model can be assigned to a portfolio, so pass `Active` to find the UUID that Portfolios_AssignScoringModel takes. A portfolio's current model is on Portfolios_GetPortfolio, and a project's on Projects_GetScoringContext.",
         "operationId": "ScoringModels_GetScoringModels",
         "parameters": [
           {
@@ -54932,7 +55251,7 @@
           "ScoringModels"
         ],
         "summary": "Get a scoring model with its criteria, rating scales and output formulas.",
-        "description": "Criteria are what a project is rated on: one with a `scaleId` is rated by choosing a level of that scale, any other takes a number. Outputs are named formulas over the criteria's `token`s, and the one with `isPrimary` is the headline score; the formulas alone decide the score, so a criterion's `weight` is informational only. Accepts the model's UUID or numeric key.",
+        "description": "Criteria are what a project is rated on: one with a `scaleId` is rated by choosing a level of that scale, any other takes a number. Outputs are named formulas over the criteria's `token`s, and the one with `isPrimary` is the headline score; the formulas alone decide the score, so a criterion's `weight` is informational only. The criteria, scales and outputs are those of the model's current version, or of its draft until one is activated; `versionId` identifies that version and `version` numbers it; ScoringModels_GetScoringModelVersions lists the model's other versions. Accepts the model's UUID or numeric key.",
         "operationId": "ScoringModels_GetScoringModel",
         "parameters": [
           {
@@ -55089,6 +55408,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -55136,53 +55465,13 @@
                 }
               }
             }
-          }
-        },
-        "security": [
-          {
-            "ApiKey": [ ]
-          }
-        ]
-      }
-    },
-    "/api/scoring-models/{id}/activate": {
-      "post": {
-        "tags": [
-          "ScoringModels"
-        ],
-        "summary": "Activate a scoring model.",
-        "operationId": "ScoringModels_Activate",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
           },
-          "400": {
-            "description": "Bad Request",
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Unprocessable Entity",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -55201,6 +55490,7 @@
           "ScoringModels"
         ],
         "summary": "Archive a scoring model.",
+        "description": "Stops it being assigned; portfolios and desks already using it keep scoring with its current version. Refused while it has a draft version, which could never be activated afterwards.",
         "operationId": "ScoringModels_Archive",
         "parameters": [
           {
@@ -55227,6 +55517,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -55245,13 +55545,368 @@
         ]
       }
     },
-    "/api/scoring-models/{id}/evaluate": {
+    "/api/scoring-models/{idOrKey}/versions": {
+      "get": {
+        "tags": [
+          "ScoringModels"
+        ],
+        "summary": "Get a scoring model's versions, newest first.",
+        "description": "Each version is a full definition of the model. One is Active, the current version new scores are taken with; at most one is Proposed, a draft being revised; the rest are Superseded, kept so the scores taken with them show what they were scored on. A score records the version it was taken with (`scoringModelVersion` on a project or intake request score). Read a version's criteria and outputs with ScoringModels_GetScoringModelVersion. Accepts the model's UUID or numeric key.",
+        "operationId": "ScoringModels_GetVersions",
+        "parameters": [
+          {
+            "name": "idOrKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ScoringModelVersionListDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/scoring-models/{id}/versions": {
       "post": {
         "tags": [
           "ScoringModels"
         ],
-        "summary": "Evaluate (test) a scoring model against supplied criterion values.",
-        "operationId": "ScoringModels_Evaluate",
+        "summary": "Create the next version of a scoring model as a draft copied from its current version.",
+        "description": "Returns the new version's id, which the version endpoints take. Refused on an archived model, on one with no active version yet, and while it already has a draft. Another change to the model saved meanwhile answers 409.",
+        "operationId": "ScoringModels_CreateVersion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScoringModelVersionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/scoring-model-versions/{id}": {
+      "get": {
+        "tags": [
+          "ScoringModelVersions"
+        ],
+        "summary": "Get one version of a scoring model with its criteria, rating scales and output formulas.",
+        "description": "Any version: the draft, the current one, or a superseded one, which is what a score taken before the model's current version was scored on. Takes the version's UUID, from ScoringModels_GetScoringModelVersions; the model's identity, name and state come with it. Criteria and outputs read as on ScoringModels_GetScoringModel.",
+        "operationId": "ScoringModelVersions_GetVersion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScoringModelDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "ScoringModelVersions"
+        ],
+        "summary": "Change a draft scoring model version's change note.",
+        "operationId": "ScoringModelVersions_UpdateVersion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScoringModelVersionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "ScoringModelVersions"
+        ],
+        "summary": "Delete a draft scoring model version.",
+        "description": "A model whose only version is its draft is deleted as a whole instead.",
+        "operationId": "ScoringModelVersions_DeleteVersion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/scoring-model-versions/{id}/activate": {
+      "post": {
+        "tags": [
+          "ScoringModelVersions"
+        ],
+        "summary": "Activate a draft scoring model version, making it the model's current version.",
+        "description": "The version it replaces is superseded in the same change: scores taken with that version keep it, and no longer rank with scores taken with this one until they are scored again. Refused on an archived model. Another change to the model saved meanwhile answers 409.",
+        "operationId": "ScoringModelVersions_Activate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/scoring-model-versions/{id}/evaluate": {
+      "post": {
+        "tags": [
+          "ScoringModelVersions"
+        ],
+        "summary": "Evaluate (test) a scoring model version against supplied criterion values.",
+        "operationId": "ScoringModelVersions_Evaluate",
         "parameters": [
           {
             "name": "id",
@@ -55312,13 +55967,13 @@
         ]
       }
     },
-    "/api/scoring-models/{id}/criteria": {
+    "/api/scoring-model-versions/{id}/criteria": {
       "post": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
-        "summary": "Add a criterion to a scoring model.",
-        "operationId": "ScoringModels_AddCriterion",
+        "summary": "Add a criterion to a proposed scoring model version.",
+        "operationId": "ScoringModelVersions_AddCriterion",
         "parameters": [
           {
             "name": "id",
@@ -55352,6 +56007,26 @@
               }
             }
           },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -55370,13 +56045,13 @@
         ]
       }
     },
-    "/api/scoring-models/{id}/criteria/{criterionId}": {
+    "/api/scoring-model-versions/{id}/criteria/{criterionId}": {
       "put": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
-        "summary": "Update a criterion in a scoring model.",
-        "operationId": "ScoringModels_UpdateCriterion",
+        "summary": "Update a criterion in a proposed scoring model version.",
+        "operationId": "ScoringModelVersions_UpdateCriterion",
         "parameters": [
           {
             "name": "id",
@@ -55421,6 +56096,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -55440,10 +56125,10 @@
       },
       "delete": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
-        "summary": "Remove a criterion from a scoring model.",
-        "operationId": "ScoringModels_RemoveCriterion",
+        "summary": "Remove a criterion from a proposed scoring model version.",
+        "operationId": "ScoringModelVersions_RemoveCriterion",
         "parameters": [
           {
             "name": "id",
@@ -55477,6 +56162,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -55486,13 +56181,13 @@
         ]
       }
     },
-    "/api/scoring-models/{id}/criteria/reorder": {
+    "/api/scoring-model-versions/{id}/criteria/reorder": {
       "post": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
-        "summary": "Reorder criteria in a scoring model.",
-        "operationId": "ScoringModels_ReorderCriteria",
+        "summary": "Reorder criteria in a proposed scoring model version.",
+        "operationId": "ScoringModelVersions_ReorderCriteria",
         "parameters": [
           {
             "name": "id",
@@ -55528,6 +56223,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -55546,13 +56251,13 @@
         ]
       }
     },
-    "/api/scoring-models/{id}/scales": {
+    "/api/scoring-model-versions/{id}/scales": {
       "post": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
-        "summary": "Add a rating scale to a scoring model.",
-        "operationId": "ScoringModels_AddScale",
+        "summary": "Add a rating scale to a proposed scoring model version.",
+        "operationId": "ScoringModelVersions_AddScale",
         "parameters": [
           {
             "name": "id",
@@ -55586,6 +56291,26 @@
               }
             }
           },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -55604,13 +56329,13 @@
         ]
       }
     },
-    "/api/scoring-models/{id}/scales/{scaleId}": {
+    "/api/scoring-model-versions/{id}/scales/{scaleId}": {
       "put": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
-        "summary": "Rename a rating scale in a scoring model.",
-        "operationId": "ScoringModels_UpdateScale",
+        "summary": "Rename a rating scale in a proposed scoring model version.",
+        "operationId": "ScoringModelVersions_UpdateScale",
         "parameters": [
           {
             "name": "id",
@@ -55655,6 +56380,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -55674,10 +56409,10 @@
       },
       "delete": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
-        "summary": "Remove a rating scale from a scoring model.",
-        "operationId": "ScoringModels_RemoveScale",
+        "summary": "Remove a rating scale from a proposed scoring model version.",
+        "operationId": "ScoringModelVersions_RemoveScale",
         "parameters": [
           {
             "name": "id",
@@ -55711,6 +56446,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -55720,13 +56465,13 @@
         ]
       }
     },
-    "/api/scoring-models/{id}/scales/reorder": {
+    "/api/scoring-model-versions/{id}/scales/reorder": {
       "post": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
-        "summary": "Reorder rating scales in a scoring model.",
-        "operationId": "ScoringModels_ReorderScales",
+        "summary": "Reorder rating scales in a proposed scoring model version.",
+        "operationId": "ScoringModelVersions_ReorderScales",
         "parameters": [
           {
             "name": "id",
@@ -55762,6 +56507,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -55780,13 +56535,13 @@
         ]
       }
     },
-    "/api/scoring-models/{id}/scales/{scaleId}/levels": {
+    "/api/scoring-model-versions/{id}/scales/{scaleId}/levels": {
       "post": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
         "summary": "Add a rating level to a scale.",
-        "operationId": "ScoringModels_AddScaleLevel",
+        "operationId": "ScoringModelVersions_AddScaleLevel",
         "parameters": [
           {
             "name": "id",
@@ -55829,6 +56584,26 @@
               }
             }
           },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -55847,13 +56622,13 @@
         ]
       }
     },
-    "/api/scoring-models/{id}/scales/{scaleId}/levels/{levelId}": {
+    "/api/scoring-model-versions/{id}/scales/{scaleId}/levels/{levelId}": {
       "put": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
         "summary": "Update a rating level on a scale.",
-        "operationId": "ScoringModels_UpdateScaleLevel",
+        "operationId": "ScoringModelVersions_UpdateScaleLevel",
         "parameters": [
           {
             "name": "id",
@@ -55907,6 +56682,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -55926,10 +56711,10 @@
       },
       "delete": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
         "summary": "Remove a rating level from a scale.",
-        "operationId": "ScoringModels_RemoveScaleLevel",
+        "operationId": "ScoringModelVersions_RemoveScaleLevel",
         "parameters": [
           {
             "name": "id",
@@ -55972,6 +56757,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -55981,13 +56776,13 @@
         ]
       }
     },
-    "/api/scoring-models/{id}/scales/{scaleId}/levels/reorder": {
+    "/api/scoring-model-versions/{id}/scales/{scaleId}/levels/reorder": {
       "post": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
         "summary": "Reorder rating levels on a scale.",
-        "operationId": "ScoringModels_ReorderScaleLevels",
+        "operationId": "ScoringModelVersions_ReorderScaleLevels",
         "parameters": [
           {
             "name": "id",
@@ -56032,6 +56827,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -56050,13 +56855,13 @@
         ]
       }
     },
-    "/api/scoring-models/{id}/outputs": {
+    "/api/scoring-model-versions/{id}/outputs": {
       "post": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
-        "summary": "Add an output formula to a scoring model.",
-        "operationId": "ScoringModels_AddOutput",
+        "summary": "Add an output formula to a proposed scoring model version.",
+        "operationId": "ScoringModelVersions_AddOutput",
         "parameters": [
           {
             "name": "id",
@@ -56090,6 +56895,26 @@
               }
             }
           },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -56108,13 +56933,13 @@
         ]
       }
     },
-    "/api/scoring-models/{id}/outputs/{outputId}": {
+    "/api/scoring-model-versions/{id}/outputs/{outputId}": {
       "put": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
-        "summary": "Update an output formula in a scoring model.",
-        "operationId": "ScoringModels_UpdateOutput",
+        "summary": "Update an output formula in a proposed scoring model version.",
+        "operationId": "ScoringModelVersions_UpdateOutput",
         "parameters": [
           {
             "name": "id",
@@ -56159,6 +56984,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Unprocessable Entity",
             "content": {
@@ -56178,10 +57013,10 @@
       },
       "delete": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
-        "summary": "Remove an output formula from a scoring model.",
-        "operationId": "ScoringModels_RemoveOutput",
+        "summary": "Remove an output formula from a proposed scoring model version.",
+        "operationId": "ScoringModelVersions_RemoveOutput",
         "parameters": [
           {
             "name": "id",
@@ -56215,6 +57050,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -56224,13 +57069,13 @@
         ]
       }
     },
-    "/api/scoring-models/{id}/outputs/reorder": {
+    "/api/scoring-model-versions/{id}/outputs/reorder": {
       "post": {
         "tags": [
-          "ScoringModels"
+          "ScoringModelVersions"
         ],
-        "summary": "Reorder output formulas in a scoring model.",
-        "operationId": "ScoringModels_ReorderOutputs",
+        "summary": "Reorder output formulas in a proposed scoring model version.",
+        "operationId": "ScoringModelVersions_ReorderOutputs",
         "parameters": [
           {
             "name": "id",
@@ -56258,6 +57103,16 @@
           },
           "400": {
             "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -57861,6 +58716,197 @@
         ],
         "summary": "Get the product tag settings' change history.",
         "operationId": "SystemSettings_GetProductTagSettingsActivities",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResponseOfActivityLogDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/admin/settings/team-metric-defaults": {
+      "get": {
+        "tags": [
+          "SystemSettings"
+        ],
+        "summary": "Get the organization's default team metric set for each methodology.",
+        "description": "A methodology's default team metric set is what a team of that methodology shows until it saves a set of its own, and in what order. Until an admin chooses one it is the set Wayd ships; a change reaches every team that has not saved its own set, and a team that has keeps it. Only membership and order are chosen: every metric that applies to a methodology stays available to its teams. A metric that needs a reporting cadence, such as velocity on Kanban, is left out for a team without one. Returns, for each methodology, whether the organization has chosen its set (`isCustomized`) and every metric that applies to it: those in the set first with their `position`, then the rest by name with none. Needs `Permissions.SystemSettings.View`.",
+        "operationId": "SystemSettings_GetTeamMetricDefaults",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamMetricDefaultsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/admin/settings/team-metric-defaults/{methodology}": {
+      "put": {
+        "tags": [
+          "SystemSettings"
+        ],
+        "summary": "Choose the metrics in a methodology's default team set, and their order.",
+        "description": "A methodology's default team metric set is what a team of that methodology shows until it saves a set of its own, and in what order. Until an admin chooses one it is the set Wayd ships; a change reaches every team that has not saved its own set, and a team that has keeps it. Only membership and order are chosen: every metric that applies to a methodology stays available to its teams. A metric that needs a reporting cadence, such as velocity on Kanban, is left out for a team without one. Replaces the methodology's set with `metrics`, in order: at least one code, each once, each a metric that applies to the methodology, and at least one that teams without a reporting cadence can show. List the codes with SystemSettings_GetTeamMetricDefaults. Every other metric that applies is left out, and stays out; a metric Wayd adds later joins the set at its end only when Wayd ships it in that methodology's default set. Needs `Permissions.SystemSettings.Update`.",
+        "operationId": "SystemSettings_SetTeamMetricDefaults",
+        "parameters": [
+          {
+            "name": "methodology",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Methodology"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetTeamMetricDefaultsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "SystemSettings"
+        ],
+        "summary": "Return a methodology's default team metric set to the one Wayd ships.",
+        "description": "A methodology's default team metric set is what a team of that methodology shows until it saves a set of its own, and in what order. Until an admin chooses one it is the set Wayd ships; a change reaches every team that has not saved its own set, and a team that has keeps it. Only membership and order are chosen: every metric that applies to a methodology stays available to its teams. A metric that needs a reporting cadence, such as velocity on Kanban, is left out for a team without one. Drops the organization's choice for the methodology, so its teams without a set of their own show the set Wayd ships again. Succeeds, changing nothing, when there is no choice to drop. Needs `Permissions.SystemSettings.Update`.",
+        "operationId": "SystemSettings_ResetTeamMetricDefaults",
+        "parameters": [
+          {
+            "name": "methodology",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Methodology"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/admin/settings/team-metric-defaults/activities": {
+      "get": {
+        "tags": [
+          "SystemSettings"
+        ],
+        "summary": "Get the default team metric sets' change history.",
+        "operationId": "SystemSettings_GetTeamMetricDefaultsActivities",
         "parameters": [
           {
             "name": "page",
@@ -68963,6 +70009,33 @@
         "additionalProperties": false,
         "description": "Where one widget sits on the home page, and whether it shows."
       },
+      "HomeMetricDto": {
+        "required": [
+          "metric",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "metric": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MetricSetMetricDto"
+              }
+            ],
+            "description": "The metric, with the settings the record reads it with."
+          },
+          "value": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MetricValueDto"
+              }
+            ],
+            "description": "The metric's value, computed as the record's own page computes it."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One metric a record's set shows on the home page, with its value."
+      },
       "HomeTeamsContextResponse": {
         "required": [
           "teamCount",
@@ -73072,42 +74145,6 @@
         "additionalProperties": false,
         "description": "Sets up an Azure DevOps project on a connection for syncing by creating its Wayd workspace; `id` must match the connection id in the route."
       },
-      "InProgressWorkItemDto": {
-        "required": [
-          "id",
-          "key",
-          "workspaceKey",
-          "title",
-          "activatedOn"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The work item's id.",
-            "format": "uuid"
-          },
-          "key": {
-            "type": "string",
-            "description": "The work item's key, such as `WAYD-123`, which its page is addressed by."
-          },
-          "workspaceKey": {
-            "type": "string",
-            "description": "The key of the workspace the work item is in, which its page is addressed under."
-          },
-          "title": {
-            "type": "string",
-            "description": "The work item's title."
-          },
-          "activatedOn": {
-            "type": "string",
-            "description": "When the work item first entered an In Progress-category status.",
-            "format": "date-time"
-          }
-        },
-        "additionalProperties": false,
-        "description": "A work item in progress, with when it started."
-      },
       "InstantWindowDto": {
         "required": [
           "earliest"
@@ -73699,7 +74736,7 @@
                 "$ref": "#/components/schemas/NavigationDto"
               }
             ],
-            "description": "The scoring model the score came from, as it was named then."
+            "description": "The scoring model the score came from, as it was named then. Only the id and key are current."
           },
           "isDeskModel": {
             "type": "boolean",
@@ -74401,7 +75438,8 @@
           "id",
           "sequence",
           "primaryValue",
-          "scoredOn"
+          "scoredOn",
+          "scoringModelVersion"
         ],
         "type": "object",
         "properties": {
@@ -74439,7 +75477,12 @@
                 "$ref": "#/components/schemas/NavigationDto"
               }
             ],
-            "description": "The scoring model the request was rated with, as it was named then."
+            "description": "The scoring model the request was rated with, as it was named then. The version rated with is\nint IntakeRequestScoreDto.ScoringModelVersion."
+          },
+          "scoringModelVersion": {
+            "type": "integer",
+            "description": "The number of the scoring model version the request was rated with, from 1.",
+            "format": "int32"
           },
           "ratings": {
             "type": "array",
@@ -74551,6 +75594,7 @@
         "required": [
           "scores",
           "scoringModelArchived",
+          "scoredWithDeskModel",
           "canScore"
         ],
         "type": "object",
@@ -74569,6 +75613,10 @@
           "scoringModelArchived": {
             "type": "boolean",
             "description": "Whether the desk's model has been archived since it was assigned. It still scores, but an admin is\nexpected to replace it."
+          },
+          "scoredWithDeskModel": {
+            "type": "boolean",
+            "description": "Whether the request's current score came from the version of the model its desk scores with now, which is\nwhat lets it rank. False when it has no score, the desk has no model, or the score came from another model\nor an earlier version of this one."
           },
           "canScore": {
             "type": "boolean",
@@ -75000,7 +76048,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "The model's id.",
+            "description": "The model's id: its family's, which a desk is assigned.",
             "format": "uuid"
           },
           "key": {
@@ -77991,6 +79039,478 @@
         ],
         "type": "string"
       },
+      "MethodologyMetricDefaultsDto": {
+        "required": [
+          "methodology",
+          "isCustomized",
+          "metrics"
+        ],
+        "type": "object",
+        "properties": {
+          "methodology": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Methodology"
+              }
+            ],
+            "description": "The methodology."
+          },
+          "isCustomized": {
+            "type": "boolean",
+            "description": "Whether the organization has chosen this methodology's default set; false while it is the one Wayd ships."
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamMetricDefaultsMetricDto"
+            },
+            "description": "Every metric that applies to teams of the methodology: those in the default set first, by position, then the\nrest by name."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One methodology's default team metric set, and the metrics that apply to it but are left out."
+      },
+      "MetricChoiceRequest": {
+        "required": [
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The metric's code, as the get metric set endpoint lists it."
+          },
+          "showOnHome": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether the home page shows it as well as the record's own page. Left out: true."
+          },
+          "window": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MetricWindowRequest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The window it is computed over, in the unit and within the limits its `windowSetting` gives. Left out: the\nmetric's default, which follows any change to it. Refused for a metric with no `windowSetting`."
+          },
+          "sampling": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KpiSamplingRequest"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How its items are sampled. Left out: the metric's default, which follows any change to it. Refused for a metric\nwith no `defaultSampling`."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One metric in a record's metric set, and how it is read."
+      },
+      "MetricOptionDto": {
+        "required": [
+          "code",
+          "name",
+          "description",
+          "kind",
+          "unit"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The metric's code, as a set is saved with."
+          },
+          "name": {
+            "type": "string",
+            "description": "What the metric is called."
+          },
+          "description": {
+            "type": "string",
+            "description": "What it measures and how."
+          },
+          "kind": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KpiMetricKind"
+              }
+            ],
+            "description": "What sort of quantity it measures."
+          },
+          "unit": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MetricUnitDto"
+              }
+            ],
+            "description": "What its values are counted in."
+          },
+          "windowSetting": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MetricWindowSettingDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The windows it may be set to and its default; null for a metric with none."
+          },
+          "defaultSampling": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KpiSamplingDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sampling it uses until one is chosen; null for a metric that takes no sampling."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A metric a record could add to its set, with the settings it takes."
+      },
+      "MetricSetDto": {
+        "required": [
+          "subjectType",
+          "subjectId",
+          "name",
+          "canManage",
+          "isDefault",
+          "metrics",
+          "available"
+        ],
+        "type": "object",
+        "properties": {
+          "subjectType": {
+            "type": "string",
+            "description": "The registered subject type of the record, such as `organization.team`."
+          },
+          "subjectId": {
+            "type": "string",
+            "description": "The record's id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The record's name."
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The record's short code or key, when it has one."
+          },
+          "canManage": {
+            "type": "boolean",
+            "description": "Whether you may change the record's metric set."
+          },
+          "isDefault": {
+            "type": "boolean",
+            "description": "Whether the record follows its default set, which changes with the record and the organization's defaults;\nfalse once it has saved a set of its own."
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetricSetMetricDto"
+            },
+            "description": "The metrics the record shows, in order."
+          },
+          "available": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetricOptionDto"
+            },
+            "description": "The metrics that apply to the record and are not in its set, by name: what it could add."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A record's metric set: the metrics it shows, in order, with how each is read, and the metrics it could add.\nReturned by the get metric set endpoint."
+      },
+      "MetricSetMetricDto": {
+        "required": [
+          "code",
+          "name",
+          "description",
+          "kind",
+          "unit",
+          "showOnHome",
+          "applies",
+          "windowIsDefault",
+          "samplingIsDefault"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The metric's code."
+          },
+          "name": {
+            "type": "string",
+            "description": "What the metric is called."
+          },
+          "description": {
+            "type": "string",
+            "description": "What it measures and how."
+          },
+          "kind": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KpiMetricKind"
+              }
+            ],
+            "description": "What sort of quantity it measures."
+          },
+          "unit": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MetricUnitDto"
+              }
+            ],
+            "description": "What its values are counted in."
+          },
+          "showOnHome": {
+            "type": "boolean",
+            "description": "Whether the home page shows it as well as the record's own page."
+          },
+          "applies": {
+            "type": "boolean",
+            "description": "Whether it applies to the record. A saved metric that no longer applies, such as predictability on a team that\nno longer runs Scrum, is kept in the set and marked, never removed."
+          },
+          "window": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MetricWindowDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The window it is computed over, chosen or its default; null for a metric with none."
+          },
+          "windowIsDefault": {
+            "type": "boolean",
+            "description": "Whether the window is the metric's default, which follows any change to that default."
+          },
+          "windowSetting": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MetricWindowSettingDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The windows it may be set to; null for a metric with none."
+          },
+          "sampling": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KpiSamplingDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How its items are sampled, chosen or its default; null for a metric that takes no sampling."
+          },
+          "samplingIsDefault": {
+            "type": "boolean",
+            "description": "Whether the sampling is the metric's default, which follows any change to that default."
+          },
+          "defaultSampling": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KpiSamplingDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The metric's own sampling, which a set that chose none reads with; null for a metric that takes no sampling."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One metric in a record's metric set, with the settings it is read with."
+      },
+      "MetricUnitDto": {
+        "required": [
+          "countsInSizing",
+          "followsSizing"
+        ],
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A fixed unit, such as `days`; null when the values are counted in the record's sizing method, or have no unit."
+          },
+          "countsInSizing": {
+            "type": "boolean",
+            "description": "Whether values are amounts in the team's sizing method: story points, items, effort or size."
+          },
+          "followsSizing": {
+            "type": "boolean",
+            "description": "Whether values are computed in the team's sizing method, as amounts or as a ratio of amounts."
+          }
+        },
+        "additionalProperties": false,
+        "description": "What a metric's values are counted in."
+      },
+      "MetricValueDto": {
+        "required": [
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The metric's code, as the record's metric set lists it."
+          },
+          "value": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The value in the metric's unit: a ratio as a fraction from 0 to 1, a duration in days, an amount in\nSizingMethod? MetricValueDto.SizingMethod. Null when there is none, with string? MetricValueDto.NoValueReason saying why.",
+            "format": "double"
+          },
+          "sizingMethod": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SizingMethod"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sizing method an amount or ratio of amounts was computed in, which labels it: story points, effort, size or\nitems. Null for a metric whose unit does not follow sizing."
+          },
+          "sampleSize": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How many items, sprints or periods the value was computed over; null when it is not a sample.",
+            "format": "int32"
+          },
+          "noValueReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why there is no value, such as no sprint completed in the window; null when there is one."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One metric of a record's set, computed as the set reads it."
+      },
+      "MetricWindowDto": {
+        "required": [
+          "length",
+          "unit"
+        ],
+        "type": "object",
+        "properties": {
+          "length": {
+            "type": "integer",
+            "description": "How many days or periods.",
+            "format": "int32"
+          },
+          "unit": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MetricWindowUnit"
+              }
+            ],
+            "description": "What the length counts: `Days`, ending today in the record's time zone, or `Periods`, the record's most recent completed sprints or cadence periods."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The span a metric is computed over: the last Length days or periods."
+      },
+      "MetricWindowRequest": {
+        "required": [
+          "length",
+          "unit"
+        ],
+        "type": "object",
+        "properties": {
+          "length": {
+            "type": "integer",
+            "description": "How many days or periods.",
+            "format": "int32"
+          },
+          "unit": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MetricWindowUnit"
+              }
+            ],
+            "description": "`Days`, ending today in the record's time zone, or `Periods`, its most recent completed sprints or cadence periods."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The span a metric is computed over."
+      },
+      "MetricWindowSettingDto": {
+        "required": [
+          "unit",
+          "minLength",
+          "maxLength",
+          "defaultLength",
+          "followsSprintWindow"
+        ],
+        "type": "object",
+        "properties": {
+          "unit": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MetricWindowUnit"
+              }
+            ],
+            "description": "What the window counts."
+          },
+          "minLength": {
+            "type": "integer",
+            "description": "The shortest it may be set to.",
+            "format": "int32"
+          },
+          "maxLength": {
+            "type": "integer",
+            "description": "The longest it may be set to.",
+            "format": "int32"
+          },
+          "defaultLength": {
+            "type": "integer",
+            "description": "The length it takes until one is chosen.",
+            "format": "int32"
+          },
+          "followsSprintWindow": {
+            "type": "boolean",
+            "description": "Whether the default length is the organization's sprint window, and follows it."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The windows a metric may be set to."
+      },
+      "MetricWindowUnit": {
+        "enum": [
+          "Days",
+          "Periods"
+        ],
+        "type": "string"
+      },
       "ModuleDto": {
         "required": [
           "name",
@@ -78478,63 +79998,6 @@
         "additionalProperties": false,
         "description": "An open project task assigned to the caller, with the project it belongs to."
       },
-      "MyTeamFlowSummaryResponse": {
-        "required": [
-          "inProgressCount",
-          "completedSince",
-          "completedCount"
-        ],
-        "type": "object",
-        "properties": {
-          "currentPeriod": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/MyTeamReportingPeriodResponse"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The team's current reporting period, or null when the team has no reporting cadence."
-          },
-          "inProgressCount": {
-            "type": "integer",
-            "description": "Requirement-tier work items in an In Progress-category status now.",
-            "format": "int32"
-          },
-          "completedSince": {
-            "type": "string",
-            "description": "The first day `completedCount` counts from, in the team's time zone: 13 days before today, or\nthe day the team became Kanban when that is later.",
-            "format": "date"
-          },
-          "completedCount": {
-            "type": "integer",
-            "description": "Requirement-tier work items finished from `completedSince` through today.",
-            "format": "int32"
-          },
-          "averageCycleTimeDays": {
-            "type": [
-              "null",
-              "number"
-            ],
-            "description": "The average cycle time in days of the items `completedCount` counts, as the cycle time report shows by\ndefault; null when none has one.",
-            "format": "double"
-          },
-          "oldestInProgress": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/InProgressWorkItemDto"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The work item in progress longest, or null when nothing in progress has a start time."
-          }
-        },
-        "additionalProperties": false,
-        "description": "A Kanban team's flow: what it has in progress, and what it finished lately."
-      },
       "MyTeamOfTeamsDependenciesResponse": {
         "required": [
           "openCount",
@@ -78814,27 +80277,6 @@
         "additionalProperties": false,
         "description": "A team of teams the caller belongs to directly, rolled up from the teams beneath it: one row for each team or\nteam of teams in it today, with the ones needing attention first."
       },
-      "MyTeamReportingPeriodResponse": {
-        "required": [
-          "start",
-          "end"
-        ],
-        "type": "object",
-        "properties": {
-          "start": {
-            "type": "string",
-            "description": "The period's first day.",
-            "format": "date"
-          },
-          "end": {
-            "type": "string",
-            "description": "The period's last day, included in it.",
-            "format": "date"
-          }
-        },
-        "additionalProperties": false,
-        "description": "A reporting period of a Kanban team's cadence."
-      },
       "MyTeamSprintSummaryResponse": {
         "type": "object",
         "properties": {
@@ -78952,7 +80394,7 @@
                 "type": "null"
               }
             ],
-            "description": "How the team works today, read from the operating model that covers today's date in the team's own time\nzone. Null when no operating model covers today, in which case neither `sprint` nor\n`flow` is returned."
+            "description": "How the team works today, read from the operating model that covers today's date in the team's own time\nzone. Null when no operating model covers today, in which case `sprint` is not returned."
           },
           "timeZone": {
             "type": [
@@ -78972,16 +80414,15 @@
             ],
             "description": "A Scrum team's sprint. Null for any other team, or without the View Iterations permission."
           },
-          "flow": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/MyTeamFlowSummaryResponse"
-              },
-              {
-                "type": "null"
-              }
+          "metrics": {
+            "type": [
+              "null",
+              "array"
             ],
-            "description": "A Kanban team's flow. Null for any other team, or without the View Work Items permission."
+            "items": {
+              "$ref": "#/components/schemas/HomeMetricDto"
+            },
+            "description": "The metrics the team's metric set marks for the home page, in the set's order, each computed as the team's\noverview computes it. A team that has not saved a set shows every metric of its default set; one with no\noperating model today has none. Null without the View Teams permission."
           },
           "dependencies": {
             "oneOf": [
@@ -82555,11 +83996,11 @@
             "items": {
               "$ref": "#/components/schemas/ProjectRankingScoreDto"
             },
-            "description": "Per-project score breakdown for the current model; projects with no current-model score are omitted."
+            "description": "Per-project score breakdown for the portfolio's model; projects with no score from it are omitted."
           }
         },
         "additionalProperties": false,
-        "description": "Score breakdown for a portfolio's ranking board: the portfolio's current scoring model definition\nplus, per project, the criterion ratings and output values from that project's current score — but\nonly when the current score was produced by the portfolio's current model. Projects scored under a\ndifferent or older model, or not yet scored, are left out."
+        "description": "Score breakdown for a portfolio's ranking board: the portfolio's current scoring model definition\nplus, per project, the criterion ratings and output values from that project's current score — when that\nscore was taken with the portfolio's model, on its current version or an earlier one. A score from an earlier\nversion is flagged as needing a re-score. Projects scored with a different model, or not yet scored, are left out."
       },
       "PostDiscussionMessageRequest": {
         "required": [
@@ -85003,6 +86444,8 @@
       "ProjectRankingScoreDto": {
         "required": [
           "projectId",
+          "scoringModelVersion",
+          "needsRescore",
           "ratings",
           "outputs"
         ],
@@ -85013,23 +86456,32 @@
             "description": "The id of the project this breakdown belongs to.",
             "format": "uuid"
           },
+          "scoringModelVersion": {
+            "type": "integer",
+            "description": "The version of the portfolio's scoring model the score was taken with.",
+            "format": "int32"
+          },
+          "needsRescore": {
+            "type": "boolean",
+            "description": "Whether the score was taken with an earlier version of the portfolio's scoring model, so it does not compare\nwith scores from the current version until the project is scored again."
+          },
           "ratings": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ProjectScoreRatingDto"
             },
-            "description": "Criterion ratings from the current-model score; empty when there is no matching score."
+            "description": "Criterion ratings from the score, in the order of the version it was taken with."
           },
           "outputs": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ProjectScoreOutputDto"
             },
-            "description": "Output values from the current-model score; empty when there is no matching score."
+            "description": "Output values from the score, in the order of the version it was taken with."
           }
         },
         "additionalProperties": false,
-        "description": "A single project's current-model score breakdown for the ranking board."
+        "description": "A single project's score breakdown for the ranking board, from its current score."
       },
       "ProjectScoreDetailsDto": {
         "required": [
@@ -85041,6 +86493,7 @@
           "sequence",
           "scoringModelId",
           "scoringModelKey",
+          "scoringModelVersion",
           "primaryValue",
           "scoredOn"
         ],
@@ -85063,7 +86516,7 @@
           },
           "scoringModelId": {
             "type": "string",
-            "description": "The id of the scoring model used. The model may since have been changed or archived; the score keeps what it was scored against.",
+            "description": "The id of the scoring model version used. The version may since have been superseded or its model archived; the score keeps what it was scored against.",
             "format": "uuid"
           },
           "scoringModelKey": {
@@ -85074,6 +86527,11 @@
           "scoringModelName": {
             "type": "string",
             "description": "The scoring model's name, as it was at scoring time."
+          },
+          "scoringModelVersion": {
+            "type": "integer",
+            "description": "The number of the scoring model version used, from 1.",
+            "format": "int32"
           },
           "primaryValue": {
             "type": "number",
@@ -85210,6 +86668,7 @@
           "sequence",
           "scoringModelId",
           "scoringModelKey",
+          "scoringModelVersion",
           "primaryValue",
           "scoredOn"
         ],
@@ -85227,7 +86686,7 @@
           },
           "scoringModelId": {
             "type": "string",
-            "description": "The id of the scoring model used. The model may since have been changed or archived; the score keeps what it was scored against.",
+            "description": "The id of the scoring model version used. The version may since have been superseded or its model archived; the score keeps what it was scored against.",
             "format": "uuid"
           },
           "scoringModelKey": {
@@ -85238,6 +86697,11 @@
           "scoringModelName": {
             "type": "string",
             "description": "The scoring model's name, as it was at scoring time."
+          },
+          "scoringModelVersion": {
+            "type": "integer",
+            "description": "The number of the scoring model version used, from 1.",
+            "format": "int32"
           },
           "primaryValue": {
             "type": "number",
@@ -88485,6 +89949,24 @@
         "additionalProperties": false,
         "description": "How conversations should behave in one scope, such as an intake desk, or by default for a kind of record."
       },
+      "SaveMetricSetRequest": {
+        "required": [
+          "metrics"
+        ],
+        "type": "object",
+        "properties": {
+          "metrics": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MetricChoiceRequest"
+            },
+            "description": "The metrics, in the order the record shows them: at least one and at most 20, each once. A metric newly added\nmust apply to the record; one already in its set may stay though it no longer applies."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A record's metric set, replacing the one it shows."
+      },
       "ScaleChangeEstimateHandling": {
         "enum": [
           "Keep",
@@ -88702,7 +90184,8 @@
           "scoringModelName",
           "value",
           "scoredOn",
-          "scoringModelId"
+          "scoringModelId",
+          "needsRescore"
         ],
         "type": "object",
         "properties": {
@@ -88735,6 +90218,18 @@
           "scoringModelName": {
             "type": "string",
             "description": "The scoring model's name, as it was at scoring time."
+          },
+          "scoringModelVersion": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The version of the portfolio's scoring model the score was taken with; null when it was taken with another\nmodel, or the portfolio has none.",
+            "format": "int32"
+          },
+          "needsRescore": {
+            "type": "boolean",
+            "description": "Whether the score was taken with anything but the current version of the portfolio's scoring model (an\nearlier version, or another model), so it does not rank with the portfolio's other projects until the\nproject is scored again. False when the portfolio has no scoring model."
           }
         },
         "additionalProperties": false,
@@ -88846,17 +90341,20 @@
           "name",
           "description",
           "state",
+          "versionState",
           "criteria",
           "scales",
           "outputs",
           "id",
-          "key"
+          "key",
+          "versionId",
+          "version"
         ],
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
-            "description": "The scoring model's id.",
+            "description": "The scoring model's id: its family's, which portfolios and intake desks are assigned.",
             "format": "uuid"
           },
           "key": {
@@ -88879,6 +90377,31 @@
               }
             ],
             "description": "The model's lifecycle state: 1 Proposed, still being defined and editable; 2 Active, available for scoring; 3\nArchived, kept for reference."
+          },
+          "versionId": {
+            "type": "string",
+            "description": "The id of the version these criteria, scales and outputs belong to. The endpoints that edit, activate or\nevaluate a definition take this id.",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "description": "The version's number within the model, from 1.",
+            "format": "int32"
+          },
+          "versionState": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SimpleNavigationDto"
+              }
+            ],
+            "description": "The version's own lifecycle state: 1 Proposed, a draft; 2 Active, the model's current version; 3 Superseded,\nreplaced by a later version."
+          },
+          "changeNote": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the version changes, as its author described it; null when none was given."
           },
           "criteria": {
             "type": "array",
@@ -88903,7 +90426,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "A scoring model with its criteria, rating scales and outputs, each in display order. Returned by the get-scoring-\nmodel endpoint."
+        "description": "A scoring model: its family's identity with one version's criteria, rating scales and outputs, each in display\norder. Mapped from that version. The get-scoring-model endpoint returns the version the model is shown by — the\ncurrent version, or the draft until one is activated."
       },
       "ScoringModelEvaluationDto": {
         "required": [
@@ -88935,6 +90458,8 @@
           "state",
           "id",
           "key",
+          "versionId",
+          "version",
           "criterionCount",
           "scaleCount",
           "outputCount"
@@ -88943,7 +90468,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "The scoring model's id.",
+            "description": "The scoring model's id: its family's, which portfolios and intake desks are assigned.",
             "format": "uuid"
           },
           "key": {
@@ -88965,26 +90490,36 @@
                 "$ref": "#/components/schemas/SimpleNavigationDto"
               }
             ],
-            "description": "The model's lifecycle state: 1 Proposed, 2 Active or 3 Archived."
+            "description": "The model's lifecycle state: 1 Proposed, no version activated yet; 2 Active, available for scoring; 3\nArchived, no longer assignable."
+          },
+          "versionId": {
+            "type": "string",
+            "description": "The id of the version shown: the model's current version, or its draft when none is active.",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "description": "The shown version's number within the model, from 1.",
+            "format": "int32"
           },
           "criterionCount": {
             "type": "integer",
-            "description": "Number of criteria in the model.",
+            "description": "Number of criteria in the shown version.",
             "format": "int32"
           },
           "scaleCount": {
             "type": "integer",
-            "description": "Number of rating scales in the model.",
+            "description": "Number of rating scales in the shown version.",
             "format": "int32"
           },
           "outputCount": {
             "type": "integer",
-            "description": "Number of outputs in the model.",
+            "description": "Number of outputs in the shown version.",
             "format": "int32"
           }
         },
         "additionalProperties": false,
-        "description": "A scoring model as listed, with counts of its parts in place of the parts themselves."
+        "description": "A scoring model as listed: its family's identity with the version it is shown by — the current version, or the\ndraft until one is activated — and counts of that version's parts in place of the parts themselves. Mapped from\nthat version."
       },
       "ScoringModelOutputDto": {
         "required": [
@@ -89105,6 +90640,76 @@
           "Archived"
         ],
         "type": "string"
+      },
+      "ScoringModelVersionListDto": {
+        "required": [
+          "state",
+          "id",
+          "version",
+          "criterionCount",
+          "scaleCount",
+          "outputCount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The version's id, which the version endpoints take.",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "description": "The version's number within the model, from 1.",
+            "format": "int32"
+          },
+          "state": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SimpleNavigationDto"
+              }
+            ],
+            "description": "The version's lifecycle state: 1 Proposed, a draft; 2 Active, the model's current version, which new scores are\ntaken with; 3 Superseded, replaced by a later version and kept so older scores show what they were scored on."
+          },
+          "changeNote": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the version changes, as its author described it; null when none was given."
+          },
+          "criterionCount": {
+            "type": "integer",
+            "description": "How many criteria the version has.",
+            "format": "int32"
+          },
+          "scaleCount": {
+            "type": "integer",
+            "description": "How many rating scales the version has.",
+            "format": "int32"
+          },
+          "outputCount": {
+            "type": "integer",
+            "description": "How many outputs the version has.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "One version of a scoring model in its list of versions: its number, state and change note, with counts of its\nparts in place of the parts themselves."
+      },
+      "ScoringModelVersionRequest": {
+        "type": "object",
+        "properties": {
+          "changeNote": {
+            "maxLength": 256,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the version changes, such as \"Added Strategic Fit\"; omit or leave empty for none."
+          }
+        },
+        "additionalProperties": false,
+        "description": "What a scoring model version changes: given when it is created, and editable while it is a draft."
       },
       "ScoringRatingLevelDto": {
         "required": [
@@ -89819,6 +91424,25 @@
         },
         "additionalProperties": false,
         "description": "The complete set of personas tagged on a story map task; it replaces the current set."
+      },
+      "SetTeamMetricDefaultsRequest": {
+        "required": [
+          "metrics"
+        ],
+        "type": "object",
+        "properties": {
+          "metrics": {
+            "type": "array",
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "description": "The codes of the metrics in the default set, in the order teams show them: at least one, each once, each a\nmetric that applies to teams of the methodology, and at least one that teams without a reporting cadence can\nshow. Every other metric that applies is left out."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The metrics in a methodology's default team set, in order, replacing the current choice for it."
       },
       "SetTeamOfTeamsOperatingModelRequest": {
         "required": [
@@ -95428,6 +97052,60 @@
         "additionalProperties": false,
         "description": "A dated membership of a team or team of teams in a parent team of teams."
       },
+      "TeamMetricDefaultsDto": {
+        "required": [
+          "methodologies"
+        ],
+        "type": "object",
+        "properties": {
+          "methodologies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MethodologyMetricDefaultsDto"
+            },
+            "description": "One entry per methodology, in the methodologies' order."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The organization's default team metric set for each methodology: what a team shows until it saves a set of its\nown. Returned by the get team metric defaults endpoint."
+      },
+      "TeamMetricDefaultsMetricDto": {
+        "required": [
+          "code",
+          "name",
+          "description",
+          "requiresCadence"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The metric's code, as the set is saved with."
+          },
+          "name": {
+            "type": "string",
+            "description": "What the metric is called."
+          },
+          "description": {
+            "type": "string",
+            "description": "What it measures and how."
+          },
+          "requiresCadence": {
+            "type": "boolean",
+            "description": "Whether it applies only to teams of the methodology that have a reporting cadence; a team without one does not\nshow it, in the default set or not."
+          },
+          "position": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Its position, from 1, in the default set; null when it is not in it.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A metric that applies to teams of a methodology, and its place in that methodology's default set."
+      },
       "TeamNavigationDto": {
         "allOf": [
           {
@@ -99568,7 +101246,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "Replaces a proposed scoring model's name and description; active and archived models cannot be changed."
+        "description": "Replaces a scoring model's name and description; an archived model's cannot be changed."
       },
       "UpdateSprintMetricsSettingsRequest": {
         "required": [
@@ -104225,6 +105903,9 @@
       "name": "Messaging"
     },
     {
+      "name": "Metrics"
+    },
+    {
       "name": "Modules"
     },
     {
@@ -104310,6 +105991,9 @@
     },
     {
       "name": "Roles"
+    },
+    {
+      "name": "ScoringModelVersions"
     },
     {
       "name": "ScoringModels"

@@ -11,8 +11,10 @@ namespace Wayd.Common.Domain.Settings;
 /// </para>
 /// <para>
 /// <see cref="Key"/> and the property names are stored, so neither can be renamed once shipped: a rename
-/// orphans the saved values and silently reverts them to the defaults. Properties must be value-comparable
-/// (no collections), because a save that changes nothing is detected by record equality.
+/// orphans the saved values and silently reverts them to the defaults. Properties must be value-comparable,
+/// because a save that changes nothing is detected by record equality: a section holding a collection overrides
+/// <c>Equals</c> and <c>GetHashCode</c> to compare it element by element, as
+/// <see cref="TeamMetricDefaultsSettings"/> does.
 /// </para>
 /// </remarks>
 public interface ISettingsSection<TSelf> : IEquatable<TSelf>

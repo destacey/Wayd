@@ -144,6 +144,7 @@ public sealed class SqlServerDbContextFixture : IAsyncLifetime
         await context.Database.ExecuteSqlRawAsync("DELETE FROM [App].[ScoringScales];", cancellationToken);
         await context.Database.ExecuteSqlRawAsync("DELETE FROM [App].[ScoringModelOutputs];", cancellationToken);
         await context.Database.ExecuteSqlRawAsync("DELETE FROM [App].[ScoringModels];", cancellationToken);
+        await context.Database.ExecuteSqlRawAsync("DELETE FROM [App].[ScoringModelFamilies];", cancellationToken);
         await context.Database.ExecuteSqlRawAsync("DELETE FROM [Ppm].[ExpenditureCategories];", cancellationToken);
         await context.Database.ExecuteSqlRawAsync("DELETE FROM [Organization].[Employees];", cancellationToken);
     }

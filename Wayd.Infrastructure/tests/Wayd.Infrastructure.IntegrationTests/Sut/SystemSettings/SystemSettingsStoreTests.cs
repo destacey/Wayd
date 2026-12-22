@@ -57,6 +57,13 @@ public sealed class SystemSettingsStoreTests(SqlServerDbContextFixture fixture)
         public int Days { get; init; } = 1;
     }
 
+    private sealed record UpdatedSettings : ISettingsSection<UpdatedSettings>
+    {
+        public static string Key => "test-updated";
+        public int Days { get; init; } = 1;
+        public string Zone { get; init; } = "UTC";
+    }
+
     private sealed class ValidatedSettingsValidator : AbstractValidator<ValidatedSettings>
     {
         public ValidatedSettingsValidator()
@@ -188,5 +195,48 @@ public sealed class SystemSettingsStoreTests(SqlServerDbContextFixture fixture)
 
         // Assert
         await act.Should().ThrowAsync<DbUpdateConcurrencyException>();
+    }
+
+    [Fact]
+    public async Task Update_ChangesTheStoredValues_NotThoseCachedBeforeAnotherInstanceSaved()
+    {
+        // Arrange — this instance cached the defaults, then another instance saved
+        var ct = TestContext.Current.CancellationToken;
+        await using var context = _fixture.CreateContext();
+        var sut = CreateStore(context);
+        (await sut.Get<UpdatedSettings>(ct)).Days.Should().Be(1);
+
+        await using (var other = _fixture.CreateContext())
+        {
+            (await CreateStore(other).Save(new UpdatedSettings { Days = 4 }, Actor, ct)).IsSuccess.Should().BeTrue();
+        }
+
+        // Act
+        var result = await sut.Update<UpdatedSettings>(s => s with { Zone = "Europe/London" }, Actor, ct);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : null);
+        await using var verify = _fixture.CreateContext();
+        var id = SystemSettingsSection.IdFor<UpdatedSettings>();
+        var stored = await verify.SystemSettingsSections.SingleAsync(s => s.Id == id, ct);
+        SystemSettingsSection.Read<UpdatedSettings>(stored).Should().Be(new UpdatedSettings { Days = 4, Zone = "Europe/London" });
+        (await sut.Get<UpdatedSettings>(ct)).Should().Be(new UpdatedSettings { Days = 4, Zone = "Europe/London" });
+    }
+
+    [Fact]
+    public async Task Update_Fails_AndStoresNothing_WhenTheChangedValuesAreInvalid()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        await using var context = _fixture.CreateContext();
+        var sut = CreateStore(context);
+
+        // Act
+        var result = await sut.Update<ValidatedSettings>(s => s with { Days = 99 }, Actor, ct);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        var id = SystemSettingsSection.IdFor<ValidatedSettings>();
+        (await context.SystemSettingsSections.AnyAsync(s => s.Id == id, ct)).Should().BeFalse();
     }
 }

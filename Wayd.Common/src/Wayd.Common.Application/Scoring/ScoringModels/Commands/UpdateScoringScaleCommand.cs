@@ -43,20 +43,24 @@ public sealed class UpdateScoringScaleCommandHandler(
             .FirstOrDefaultAsync(r => r.Id == request.ScoringModelId, cancellationToken);
         if (model is null)
         {
-            _logger.LogInformation("Scoring Model {ScoringModelId} not found.", request.ScoringModelId);
+            _logger.LogInformation("Scoring Model version {ScoringModelVersionId} not found.", request.ScoringModelId);
             return Result.Failure("Scoring Model not found.");
         }
 
         var updateResult = model.UpdateScale(request.ScaleId, request.Name, EventActor.User(_currentUser.GetUserId(), _currentUser.GetEmployeeId()), _dateTimeProvider.Now);
         if (updateResult.IsFailure)
         {
-            _logger.LogError("Unable to update scale on Scoring Model {ScoringModelId}.  Error message: {Error}", request.ScoringModelId, updateResult.Error);
+            _logger.LogError("Unable to update scale on Scoring Model version {ScoringModelVersionId}.  Error message: {Error}", request.ScoringModelId, updateResult.Error);
             return Result.Failure(updateResult.Error);
         }
 
-        await _waydDbContext.SaveChangesAsync(cancellationToken);
+        var saved = await ScoringModelSaves.Save(_waydDbContext, cancellationToken);
+        if (saved.IsFailure)
+        {
+            return saved;
+        }
 
-        _logger.LogInformation("Scale {ScaleId} updated on Scoring Model {ScoringModelId}.", request.ScaleId, request.ScoringModelId);
+        _logger.LogInformation("Scale {ScaleId} updated on Scoring Model version {ScoringModelVersionId}.", request.ScaleId, request.ScoringModelId);
 
         return Result.Success();
     }

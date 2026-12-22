@@ -1,15 +1,16 @@
 using Wayd.Common.Domain.Employees;
 using Wayd.Common.Domain.Kpis;
+using Wayd.Common.Domain.Metrics;
 
 namespace Wayd.Common.Application.Persistence;
 
 /// <summary>
-/// The tables of the <c>Kpis</c> schema: every KPI and its measurements across every subject type, and the
-/// organization's categories.
+/// The tables of the <c>Kpis</c> schema: every KPI and its measurements across every subject type, the organization's
+/// categories, and the metric sets records have chosen.
 /// </summary>
 /// <remarks>
-/// Separate from <see cref="IWaydDbContext"/> for the same reason as <see cref="IDiscussionsDbContext"/>: a module's
-/// subject type reads it alongside its own context, and its test fake should not owe the whole global interface.
+/// The boundary of measuring a record, over the one metric catalogue: KPIs and metric sets share its subject types,
+/// access rule and calculations, so they would move to a context of their own together.
 /// </remarks>
 public interface IKpisDbContext
 {
@@ -31,6 +32,12 @@ public interface IKpisDbContext
 
     /// <summary>The organization's KPI categories, one list for every subject type.</summary>
     DbSet<KpiCategory> KpiCategories { get; }
+
+    /// <summary>
+    /// Every saved metric set, one per record that has chosen its own. Read through this set only after the subject
+    /// type has said the caller may see the record.
+    /// </summary>
+    DbSet<MetricSet> MetricSets { get; }
 
     /// <summary>The shared employee table, for naming who took a measurement.</summary>
     DbSet<Employee> Employees { get; }

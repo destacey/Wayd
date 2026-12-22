@@ -5,10 +5,13 @@ using Microsoft.FeatureManagement.Mvc;
 using Wayd.Common.Application.Dtos;
 using Wayd.Common.Application.FeatureManagement;
 using Wayd.Common.Application.Interfaces;
+using Wayd.Common.Application.Metrics.Dtos;
+using Wayd.Common.Application.Metrics.Queries;
 using Wayd.Common.Application.Requests.Organization;
 using Wayd.Common.Domain.Enums.Organization;
 using Wayd.Common.Domain.Enums.Work;
 using Wayd.Common.Domain.FeatureManagement;
+using Wayd.Common.Domain.Metrics;
 using Wayd.Common.Domain.StatusWorkflows.Enums;
 using Wayd.Common.Extensions;
 using Wayd.DemandManagement.Application.IntakeDesks.Dtos;
@@ -39,7 +42,6 @@ using Wayd.Work.Application.WorkItems.Dtos;
 using Wayd.Work.Application.WorkItems.Queries;
 using Wayd.Work.Application.WorkTeams.Dtos;
 using Wayd.Work.Application.WorkTeams.Queries;
-using Wayd.Work.Domain.Models.CadenceMetrics;
 using Wayd.Work.Domain.Models.Flow;
 
 namespace Wayd.Web.Api.Controllers;
@@ -246,10 +248,10 @@ public class MeController(IDispatcher dispatcher, IUserService userService, ICur
     [HttpGet("teams/summary")]
     [EndpointSummary("Get a summary of each team and team of teams you are a member of, for how it works today.")]
     [EndpointDescription(
-        "`teams` has one entry per active team you are a member of, by name, with the methodology in effect today in the team's own time zone. A Scrum team has `sprint` with its active sprint, null between sprints; a Kanban team has `flow`: its current reporting period when it has a cadence, items in progress, items finished over the last 14 days with their median cycle time, and the item in progress longest. Every team has its open `dependencies` by planning health, its `openRiskCount`, and `partOf`, the team of teams it belongs to today. A team with no operating model today has neither `sprint` nor `flow`. "
+        "`teams` has one entry per active team you are a member of, by name, with the methodology in effect today in the team's own time zone. A Scrum team has `sprint` with its active sprint, null between sprints. Every team has `metrics`: the metrics its metric set marks for the home page, in the set's order, each with the settings it is read with and its value computed as the team's overview computes it (Metrics_GetMetricValues), amounts in the team's sizing method; a team that has not saved a set shows every metric of its default set. Every team also has its open `dependencies` by planning health, its `openRiskCount`, and `partOf`, the team of teams it belongs to today. A team with no operating model today has no `sprint` and no default metrics. "
         + "`teamsOfTeams` has one rollup per active team of teams you are a member of directly (being on one of its teams does not count), by name: the planning interval running today with its objectives at risk, and one row per team or team of teams in it today, needing attention first. A Scrum row's `sprint` is a sprint started and left open past its end, or its running sprint's share done against the share its burn-down expects; a Kanban row's `flow` is its items in progress and when the oldest started; a nested team of teams counts the teams beneath it by status and takes the worst. Each row's `status` (OnTrack, Watch, NeedsAttention) is worked out here. Its `dependencies` are the open cross-team dependencies of every team beneath it, and its `risks` its own open risks and those of the teams beneath it. "
         + "`teamIds` narrows `teams`, and `teamOfTeamsIds` narrows `teamsOfTeams`, to those you are still a member of; each count then covers only what its list holds. An id you are not a member of is ignored, and when none of the ids is yours the list is not narrowed. `allTeams` and `allTeamsOfTeams` list every one you are a member of, whatever was asked for. "
-        + "Each section is null without the permission it needs: View Iterations for `sprint`, View Work Items for `flow` and `dependencies`, View Risks for `openRiskCount` and `risks`, View Planning Intervals for `planningInterval` and View Planning Interval Objectives for its at-risk count. Returns 404 when your account is not linked to an employee.")]
+        + "Each section is null without the permission it needs: View Teams for `metrics`, View Iterations for `sprint`, View Work Items for `dependencies` and a rollup row's `flow`, View Risks for `openRiskCount` and `risks`, View Planning Intervals for `planningInterval` and View Planning Interval Objectives for its at-risk count. Returns 404 when your account is not linked to an employee.")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<MyTeamsSummaryResponse>> GetTeamsSummary(
@@ -317,10 +319,21 @@ public class MeController(IDispatcher dispatcher, IUserService userService, ICur
             ? await _dispatcher.Send(new GetTeamsSprintSignalQuery(rollupScrumTeamIds), cancellationToken)
             : (IReadOnlyDictionary<Guid, TeamSprintSignalDto>)new Dictionary<Guid, TeamSprintSignalDto>();
 
-        var kanbanTeamIds = Following(signalTeamIds, Methodology.Kanban);
-        var flows = access.WorkItems && kanbanTeamIds.Count > 0
-            ? await LoadFlows(kanbanTeamIds, schedules, models, now, cancellationToken)
+        var rollupKanbanTeamIds = Following(rollupTeamIds, Methodology.Kanban);
+        var flows = access.WorkItems && rollupKanbanTeamIds.Count > 0
+            ? await LoadFlows(rollupKanbanTeamIds, schedules, models, now, cancellationToken)
             : new Dictionary<Guid, KanbanFlow>();
+
+        Dictionary<Guid, List<HomeMetricDto>>? homeMetrics = null;
+        if (scopedTeamIds.Count > 0)
+        {
+            var read = await _dispatcher.Send(new GetHomeMetricsQuery(TeamMetricRule.SubjectType, scopedTeamIds), cancellationToken);
+            // The query fails only for a subject type that takes no metric set, which a team always does: a failure is
+            // a fault, never a team the caller may not see, which `metrics: null` would report.
+            if (read.IsFailure)
+                throw new InvalidOperationException($"Could not read the teams' home metrics: {read.Error}");
+            homeMetrics = read.Value;
+        }
 
         var dependencies = access.WorkItems && scopedTeamIds.Count > 0
             ? await _dispatcher.Send(new GetTeamsDependencyHealthQuery(scopedTeamIds), cancellationToken)
@@ -367,7 +380,7 @@ public class MeController(IDispatcher dispatcher, IUserService userService, ICur
                     Sprint = access.Iterations && model?.Methodology == Methodology.Scrum
                         ? new MyTeamSprintSummaryResponse { ActiveSprint = activeSprints.GetValueOrDefault(team.Id) }
                         : null,
-                    Flow = flows.GetValueOrDefault(team.Id)?.Summary,
+                    Metrics = homeMetrics?.GetValueOrDefault(team.Id),
                     Dependencies = dependencies is null ? null : dependencies.Teams.GetValueOrDefault(team.Id) ?? new TeamDependencyHealthDto(),
                     OpenRiskCount = riskCounts is null ? null : riskCounts.GetValueOrDefault(team.Id),
                 };
@@ -410,10 +423,10 @@ public class MeController(IDispatcher dispatcher, IUserService userService, ICur
         Instant Now);
 
     /// <summary>
-    /// A Kanban team's flow as its row shows it, with the median cycle time its aging is weighed against: the median,
-    /// not the average shown, so one long-stuck item does not raise the bar the next is measured by.
+    /// A Kanban team's flow as its rollup row shows it, with the median cycle time its aging is weighed against: the
+    /// median, so one long-stuck item does not raise the bar the next is measured by.
     /// </summary>
-    private sealed record KanbanFlow(MyTeamFlowSummaryResponse Summary, double? MedianCycleTimeDays);
+    private sealed record KanbanFlow(int InProgressCount, Instant? OldestInProgressSince, double? MedianCycleTimeDays);
 
     /// <summary>Whether the caller holds the View permission on <paramref name="resource"/>.</summary>
     private async Task<bool> CanView(string resource, CancellationToken cancellationToken) =>
@@ -500,8 +513,8 @@ public class MeController(IDispatcher dispatcher, IUserService userService, ICur
                     Sprint = methodology == Methodology.Scrum ? signals.Sprints.GetValueOrDefault(child.Id) : null,
                     Flow = flow is null ? null : new MyTeamOfTeamsFlowResponse
                     {
-                        InProgressCount = flow.Summary.InProgressCount,
-                        OldestInProgressSince = flow.Summary.OldestInProgress?.ActivatedOn,
+                        InProgressCount = flow.InProgressCount,
+                        OldestInProgressSince = flow.OldestInProgressSince,
                         MedianCycleTimeDays = flow.MedianCycleTimeDays,
                     },
                     Status = TeamStatus(child.Id, signals),
@@ -546,14 +559,15 @@ public class MeController(IDispatcher dispatcher, IUserService userService, ICur
         {
             Methodology.Scrum => signals.Sprints.GetValueOrDefault(teamId)?.Status ?? AttentionStatus.OnTrack,
             Methodology.Kanban when signals.Flows.GetValueOrDefault(teamId) is { } flow => FlowAging.Assess(
-                flow.Summary.OldestInProgress is { } oldest ? (signals.Now - oldest.ActivatedOn).TotalDays : null,
+                flow.OldestInProgressSince is { } since ? (signals.Now - since).TotalDays : null,
                 flow.MedianCycleTimeDays),
             _ => AttentionStatus.OnTrack,
         };
 
     /// <summary>
-    /// The flow of each Kanban team: completions over the last <see cref="RecentFlowDays"/> days in the team's own
-    /// zone, counted only from the day it became Kanban, so teams that share those dates are measured in one query.
+    /// The flow of each Kanban team in a rollup: completions over the last <see cref="RecentFlowDays"/> days in the
+    /// team's own zone, counted only from the day it became Kanban, so teams that share those dates are measured in one
+    /// query.
     /// </summary>
     private async Task<Dictionary<Guid, KanbanFlow>> LoadFlows(
         List<Guid> kanbanTeamIds,
@@ -580,16 +594,10 @@ public class MeController(IDispatcher dispatcher, IUserService userService, ICur
         return windows.ToDictionary(w => w.TeamId, w =>
         {
             var measured = metrics.FirstOrDefault(m => m.Team.Id == w.TeamId);
-            var summary = new MyTeamFlowSummaryResponse
-            {
-                CurrentPeriod = CurrentPeriod(schedules.GetValueOrDefault(w.TeamId) ?? [], now),
-                InProgressCount = measured?.InProgressWorkItems ?? 0,
-                CompletedSince = w.Start,
-                CompletedCount = measured?.CompletedWorkItems ?? 0,
-                AverageCycleTimeDays = measured?.CycleTime.AverageCycleTimeDays,
-                OldestInProgress = oldest.GetValueOrDefault(w.TeamId),
-            };
-            return new KanbanFlow(summary, measured?.MedianCycleTimeDays);
+            return new KanbanFlow(
+                measured?.InProgressWorkItems ?? 0,
+                oldest.GetValueOrDefault(w.TeamId)?.ActivatedOn,
+                measured?.MedianCycleTimeDays);
         });
     }
 
@@ -609,20 +617,6 @@ public class MeController(IDispatcher dispatcher, IUserService userService, ICur
         }
 
         return since;
-    }
-
-    /// <summary>The reporting period running now, as the team's Velocity report counts it; null without a cadence.</summary>
-    private static MyTeamReportingPeriodResponse? CurrentPeriod(IReadOnlyList<TeamSchedulePeriodDto> schedule, Instant now)
-    {
-        var current = CadencePeriod.Recent(
-                schedule
-                    .Where(p => p.Cadence is not null)
-                    .Select(p => new CadenceSchedulePeriod(p.Start, p.End, p.TimeZone, p.SizingMethod, p.Cadence!)),
-                now,
-                window: 1)
-            .FirstOrDefault(p => p.IsCurrent);
-
-        return current is null ? null : new MyTeamReportingPeriodResponse { Start = current.Start, End = current.End };
     }
 
     private NotFoundObjectResult NotLinked() =>

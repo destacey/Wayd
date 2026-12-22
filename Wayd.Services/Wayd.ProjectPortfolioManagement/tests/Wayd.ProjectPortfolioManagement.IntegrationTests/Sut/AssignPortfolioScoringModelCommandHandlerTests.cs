@@ -25,7 +25,7 @@ namespace Wayd.ProjectPortfolioManagement.IntegrationTests.Sut;
 /// <para>
 /// These need the container because the handler's correctness is a change-tracking question. It loads the
 /// incoming model tracked and hands it to the portfolio as its navigation, and it loads the model being
-/// replaced through <c>Include</c> so the event can name it. <c>ScoringModel.Id</c> is never generated, so
+/// replaced through <c>Include</c> so the event can name it. <c>ScoringModelFamily.Id</c> is never generated, so
 /// an untracked model reached through that navigation would be inserted as a new row, and a model EF
 /// wrongly thought changed would be rewritten. The in-memory fake models neither, so a unit test passes
 /// either way.
@@ -54,7 +54,7 @@ public sealed class AssignPortfolioScoringModelCommandHandlerTests
         await using (var context = _fixture.CreateContext(recorder))
         {
             result = await Handler(context, seed.EmployeeId)
-                .Handle(new AssignPortfolioScoringModelCommand(seed.PortfolioId, seed.First.Id), ct);
+                .Handle(new AssignPortfolioScoringModelCommand(seed.PortfolioId, seed.First.FamilyId), ct);
         }
 
         // Assert
@@ -64,19 +64,19 @@ public sealed class AssignPortfolioScoringModelCommandHandlerTests
             "assigning a model must neither insert it nor rewrite it");
 
         await using var verify = _fixture.CreateContext();
-        (await verify.Portfolios.SingleAsync(p => p.Id == seed.PortfolioId, ct)).ScoringModelId.Should().Be(seed.First.Id);
+        (await verify.Portfolios.SingleAsync(p => p.Id == seed.PortfolioId, ct)).ScoringModelFamilyId.Should().Be(seed.First.FamilyId);
         (await verify.ScoringModels.CountAsync(ct)).Should().Be(2);
 
         var payload = await ScoringModelChangedPayload(verify, seed.PortfolioId, ct);
         payload.GetProperty("previousScoringModelId").ValueKind.Should().Be(JsonValueKind.Null);
-        payload.GetProperty("scoringModelId").GetGuid().Should().Be(seed.First.Id);
-        payload.GetProperty("scoringModelName").GetString().Should().Be(seed.First.Name);
+        payload.GetProperty("scoringModelId").GetGuid().Should().Be(seed.First.FamilyId);
+        payload.GetProperty("scoringModelName").GetString().Should().Be(seed.First.Family!.Name);
     }
 
     [Fact]
     public async Task Handle_ReplacingAModel_NamesBothModelsWithoutWritingToEither()
     {
-        // Arrange — the replaced model is loaded through Include(p => p.ScoringModel), the incoming one
+        // Arrange — the replaced model is loaded through Include(p => p.ScoringModelFamily), the incoming one
         // tracked on its own, so both are in the change tracker when the portfolio saves
         var ct = TestContext.Current.CancellationToken;
         var seed = await Seed(assignFirst: true, ct);
@@ -87,7 +87,7 @@ public sealed class AssignPortfolioScoringModelCommandHandlerTests
         await using (var context = _fixture.CreateContext(recorder))
         {
             result = await Handler(context, seed.EmployeeId)
-                .Handle(new AssignPortfolioScoringModelCommand(seed.PortfolioId, seed.Second.Id), ct);
+                .Handle(new AssignPortfolioScoringModelCommand(seed.PortfolioId, seed.Second.FamilyId), ct);
         }
 
         // Assert
@@ -96,15 +96,15 @@ public sealed class AssignPortfolioScoringModelCommandHandlerTests
             "neither the replaced model nor the incoming one may be inserted or rewritten");
 
         await using var verify = _fixture.CreateContext();
-        (await verify.Portfolios.SingleAsync(p => p.Id == seed.PortfolioId, ct)).ScoringModelId.Should().Be(seed.Second.Id);
+        (await verify.Portfolios.SingleAsync(p => p.Id == seed.PortfolioId, ct)).ScoringModelFamilyId.Should().Be(seed.Second.FamilyId);
         (await verify.ScoringModels.CountAsync(ct)).Should().Be(2);
 
         var payload = await ScoringModelChangedPayload(verify, seed.PortfolioId, ct);
-        payload.GetProperty("previousScoringModelId").GetGuid().Should().Be(seed.First.Id);
-        payload.GetProperty("previousScoringModelName").GetString().Should().Be(seed.First.Name,
+        payload.GetProperty("previousScoringModelId").GetGuid().Should().Be(seed.First.FamilyId);
+        payload.GetProperty("previousScoringModelName").GetString().Should().Be(seed.First.Family!.Name,
             "the name has to come from the model the query loaded, not from a navigation left empty");
-        payload.GetProperty("scoringModelId").GetGuid().Should().Be(seed.Second.Id);
-        payload.GetProperty("scoringModelName").GetString().Should().Be(seed.Second.Name);
+        payload.GetProperty("scoringModelId").GetGuid().Should().Be(seed.Second.FamilyId);
+        payload.GetProperty("scoringModelName").GetString().Should().Be(seed.Second.Family!.Name);
     }
 
     /// <summary>
@@ -132,17 +132,17 @@ public sealed class AssignPortfolioScoringModelCommandHandlerTests
             SqlServerDbContextFixture.FixedNow);
         await context.Employees.AddAsync(employee, cancellationToken);
 
-        // Key is an identity column, so the faker's random value is cleared for SQL Server to assign.
-        var first = new ScoringModelFaker().WithKey(0).AsActiveWsjf();
-        var second = new ScoringModelFaker().WithKey(0).AsActiveWsjf();
-        await context.ScoringModels.AddRangeAsync([first, second], cancellationToken);
+        // Key is an identity column, so the faker leaves it for SQL Server to assign.
+        var first = new ScoringModelFaker().AsUnsaved().AsActiveWsjf();
+        var second = new ScoringModelFaker().AsUnsaved().AsActiveWsjf();
+        await context.ScoringModelFamilies.AddRangeAsync([first.Family!, second.Family!], cancellationToken);
 
         var portfolio = ProjectPortfolio.Create(
             "Delivery", "Delivery portfolio", null, EventActor.System, SqlServerDbContextFixture.FixedNow);
         portfolio.Activate(PpmActor.System, SqlServerDbContextFixture.FixedNow.InUtc().Date, SqlServerDbContextFixture.FixedNow);
         if (assignFirst)
         {
-            portfolio.AssignScoringModel(first, PpmActor.System, SqlServerDbContextFixture.FixedNow);
+            portfolio.AssignScoringModel(first.Family!, PpmActor.System, SqlServerDbContextFixture.FixedNow);
         }
 
         await context.Portfolios.AddAsync(portfolio, cancellationToken);

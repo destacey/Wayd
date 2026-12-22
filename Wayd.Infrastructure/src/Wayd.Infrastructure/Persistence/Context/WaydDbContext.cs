@@ -11,6 +11,7 @@ using Wayd.Common.Domain.Attachments;
 using Wayd.Common.Domain.Discussions;
 using Wayd.Common.Domain.Employees;
 using Wayd.Common.Domain.Kpis;
+using Wayd.Common.Domain.Metrics;
 using Wayd.Common.Domain.Enums.Work;
 using Wayd.Common.Domain.FeatureManagement;
 using Wayd.Common.Domain.ModuleManagement;
@@ -253,6 +254,12 @@ public class WaydDbContext : BaseDbContext, IAppIntegrationDbContext, IDemandMan
 
     #endregion Kpis
 
+    #region Metrics
+
+    public DbSet<MetricSet> MetricSets => Set<MetricSet>();
+
+    #endregion Metrics
+
     #region ProductManagement
 
     public DbSet<ProductType> ProductTypes => Set<ProductType>();
@@ -298,6 +305,7 @@ public class WaydDbContext : BaseDbContext, IAppIntegrationDbContext, IDemandMan
     public DbSet<StrategicInitiative> StrategicInitiatives => Set<StrategicInitiative>();
     public DbSet<ProjectLifecycle> ProjectLifecycles => Set<ProjectLifecycle>();
     public DbSet<ProjectStage> ProjectStages => Set<ProjectStage>();
+    public DbSet<ScoringModelFamily> ScoringModelFamilies => Set<ScoringModelFamily>();
     public DbSet<ScoringModel> ScoringModels => Set<ScoringModel>();
 
     #endregion IProjectPortfolioManagementDbContext
@@ -317,6 +325,8 @@ public class WaydDbContext : BaseDbContext, IAppIntegrationDbContext, IDemandMan
 
     IQueryable<StatusTransition> IDemandManagementDbContext.IntakeRequestStatusTransitions =>
         StatusTransitions.AsNoTracking().Where(t => t.OwnerType == DemandManagementWorkflowOwners.IntakeRequest.Key);
+
+    IQueryable<ScoringModelFamily> IDemandManagementDbContext.ScoringModelFamilies => ScoringModelFamilies.AsNoTracking();
 
     IQueryable<ScoringModel> IDemandManagementDbContext.ScoringModels => ScoringModels.AsNoTracking();
 

@@ -17,7 +17,7 @@ public sealed record IntakeRequestCurrentScoreDto
     /// <summary>When the request was last scored.</summary>
     public Instant ScoredOn { get; init; }
 
-    /// <summary>The scoring model the score came from, as it was named then.</summary>
+    /// <summary>The scoring model the score came from, as it was named then. Only the id and key are current.</summary>
     public required NavigationDto ScoringModel { get; init; }
 
     /// <summary>

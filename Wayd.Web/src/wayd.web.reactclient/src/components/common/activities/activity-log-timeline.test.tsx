@@ -225,6 +225,54 @@ describe('ActivityLogTimeline', () => {
     ).toBeInTheDocument()
   })
 
+  it('does not mark tracking started above another record’s history', () => {
+    const version = {
+      aggregateType: 'ScoringModel',
+      aggregateId: '33333333-3333-3333-3333-333333333333',
+    }
+    render(
+      <ActivityLogTimeline
+        activities={[
+          createActivity({
+            id: 3,
+            eventType: 'ScoringModelFamilyBaselinedEvent',
+            summary: 'Scoring Model Family Baselined',
+            category: ActivityCategory.Baseline,
+            aggregateType: 'ScoringModelFamily',
+            aggregateId: '44444444-4444-4444-4444-444444444444',
+            timestamp: asInstant('2026-12-18T09:00:00Z'),
+          }),
+          createActivity({
+            id: 2,
+            ...version,
+            eventType: 'ScoringModelActivatedEvent',
+            summary: 'Scoring Model Activated',
+            category: ActivityCategory.StatusChanged,
+            timestamp: asInstant('2026-06-02T09:00:00Z'),
+          }),
+          createActivity({
+            id: 1,
+            ...version,
+            eventType: 'ScoringModelCreatedEvent',
+            summary: 'Scoring Model Created',
+            category: ActivityCategory.Created,
+            timestamp: asInstant('2026-06-01T09:00:00Z'),
+          }),
+        ]}
+        isLoading={false}
+        totalCount={3}
+        hasMore={true}
+        onLoadMore={vi.fn()}
+      />,
+    )
+
+    expect(
+      screen.queryByText(
+        'Tracking started. Earlier entries may be incomplete.',
+      ),
+    ).not.toBeInTheDocument()
+  })
+
   it('selects the first activity by default and displays its properties in the inspector pane', () => {
     const activities = [
       createActivity({
@@ -717,6 +765,28 @@ describe('ActivityLogTimeline', () => {
     expect(
       screen.queryByRole('button', { name: /Compare changes/i }),
     ).not.toBeInTheDocument()
+  })
+
+  it('labels an entry with the part of the record it belongs to', () => {
+    // Arrange
+    const activities = [
+      createActivity({ id: 2, aggregateId: 'version-2' }),
+      createActivity({ id: 1, aggregateId: 'record' }),
+    ]
+
+    // Act
+    render(
+      <ActivityLogTimeline
+        activities={activities}
+        isLoading={false}
+        entryContext={(entry) =>
+          entry.aggregateId === 'version-2' ? 'version 2' : undefined
+        }
+      />,
+    )
+
+    // Assert
+    expect(screen.getAllByText('· version 2')).toHaveLength(1)
   })
 
   it('names and links the record a related entry was raised on', () => {

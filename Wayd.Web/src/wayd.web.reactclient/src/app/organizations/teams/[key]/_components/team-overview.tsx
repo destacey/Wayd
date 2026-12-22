@@ -3,12 +3,17 @@
 import { WaydEmpty } from '@/src/components/common'
 import { METRIC_CARD_FLEX, MetricCard } from '@/src/components/common/metrics'
 import ActiveTeamSprint from '@/src/components/common/planning/active-team-sprint'
-// From its file, not the folder's index, which would pull the lazily loaded report in with it.
-import TeamSprintMetricsSummary from '@/src/components/common/work/sprint-metrics/team-sprint-metrics-summary'
-import TeamCadenceMetricsSummary from '@/src/components/common/work/cadence-metrics/team-cadence-metrics-summary'
+// From its file, not the folder's index, which would load the configure drawer with every metric card.
+import MetricSetSection from '@/src/components/common/metrics/metric-set/metric-set-section'
+import { TEAM_VELOCITY } from '@/src/components/common/metrics/metric-set/metric-readings'
 import TeamMemberCard from '@/src/app/organizations/teams/_components/team-member-card'
 import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
-import { Methodology, TeamDetailsDto } from '@/src/services/api/wayd.schemas'
+import {
+  MetricSetMetricDto,
+  Methodology,
+  TeamDetailsDto,
+} from '@/src/services/api/wayd.schemas'
+import { MetricSubjectTypes } from '@/src/store/features/common/metrics-api'
 import {
   useGetTeamBacklogQuery,
   useGetTeamDependenciesQuery,
@@ -16,20 +21,48 @@ import {
 } from '@/src/store/features/organizations/team-api'
 import { useGetTeamMembersQuery } from '@/src/store/features/organization/team-members-api'
 import { useGetTeamCapacityQuery } from '@/src/store/features/organization/team-capacity-api'
+import {
+  cycleTimeReadingStart,
+  cycleTimeReportStartParams,
+  TEAM_CYCLE_TIME,
+} from '@/src/components/common/work/cycle-time-report.start'
+import {
+  metricWindowStartParams,
+  TEAM_PREDICTABILITY,
+  TEAM_SAY_DO,
+} from '@/src/components/common/work/team-metric-window.start'
 import { calendarDateInZone, todayCalendarDate } from '@/src/utils'
 import { Card, Col, Flex, Row, Skeleton, Typography } from 'antd'
 import { useMemo } from 'react'
 
 const { Text } = Typography
 
+// The team metrics a card can lead from to the report behind it, by code.
+const VELOCITY = TEAM_VELOCITY
+const SPRINT_METRICS = new Set([VELOCITY, TEAM_PREDICTABILITY, TEAM_SAY_DO])
+const CYCLE_TIME_METRICS = new Set([
+  TEAM_CYCLE_TIME,
+  'work.team-oldest-item-age',
+])
+
 export interface TeamOverviewProps {
   team: TeamDetailsDto
   /** Whether the team has ever run Scrum, so it may have sprints to measure. */
   hasEverBeenScrum?: boolean
-  /** Navigates to a section by id, so section ids stay defined on the page. */
-  onNavigateToSection: (sectionId: string) => void
+  /**
+   * Navigates to a section by id, so section ids stay defined on the page,
+   * with any parameters saying how it opens.
+   */
+  onNavigateToSection: (
+    sectionId: string,
+    params?: Record<string, string>,
+  ) => void
   /** Whether capacity management is on, which the Capacity tile reports on. */
   capacityEnabled?: boolean
+  /** Whether the page's Configure Metrics action has opened the metrics drawer. */
+  configuringMetrics?: boolean
+  /** Called when the metrics drawer closes. */
+  onMetricsConfigured?: () => void
 }
 
 /**
@@ -43,6 +76,8 @@ const TeamOverview = ({
   hasEverBeenScrum,
   onNavigateToSection,
   capacityEnabled = false,
+  configuringMetrics = false,
+  onMetricsConfigured,
 }: TeamOverviewProps) => {
   const { data: members, isLoading: membersLoading } = useGetTeamMembersQuery(
     { teamId: team.id },
@@ -99,6 +134,41 @@ const TeamOverview = ({
   const fte = Math.round(allocatedPercent / 10) / 10
 
   const isScrum = team.operatingModel?.methodology === Methodology.Scrum
+  // A Kanban team with a cadence has a Velocity report over its periods.
+  const hasCadence =
+    team.operatingModel?.methodology === Methodology.Kanban &&
+    !!team.operatingModel?.cadenceWeeks
+
+  // A sprint metric or velocity card opens its report at its own window, and
+  // cycle time at its window and sampling, so the two show the same figure.
+  // Oldest item age opens the Cycle Time report at its default.
+  const reportStart = (
+    metric: MetricSetMetricDto,
+    section: string,
+  ): Record<string, string> | undefined => {
+    if (section !== 'cycle-time-report') return metricWindowStartParams(metric)
+    if (metric.code !== TEAM_CYCLE_TIME || !metric.window) return undefined
+    return cycleTimeReportStartParams(
+      cycleTimeReadingStart(metric, timeZone ? today : undefined),
+    )
+  }
+
+  // A card leads to the report it summarises, where the team has one.
+  const openMetric = (metric: MetricSetMetricDto) => {
+    const section =
+      // Velocity is read over cadence periods for a Kanban team with a cadence,
+      // the only Kanban team it applies to, as the server's calculator decides.
+      metric.code === VELOCITY && hasCadence
+        ? 'velocity'
+        : SPRINT_METRICS.has(metric.code) && hasEverBeenScrum
+          ? 'sprint-metrics'
+          : CYCLE_TIME_METRICS.has(metric.code)
+            ? 'cycle-time-report'
+            : undefined
+    return section
+      ? () => onNavigateToSection(section, reportStart(metric, section))
+      : undefined
+  }
 
   return (
     <Flex vertical gap="large">
@@ -155,6 +225,16 @@ const TeamOverview = ({
         )}
       </Flex>
 
+      <MetricSetSection
+        subject={{ subjectType: MetricSubjectTypes.Team, subjectId: team.id }}
+        periodNounFor={(code) =>
+          code === VELOCITY && hasCadence ? 'periods' : 'sprints'
+        }
+        onOpenMetric={openMetric}
+        configuring={configuringMetrics}
+        onConfigured={onMetricsConfigured}
+      />
+
       {/* Only Scrum teams run sprints, so a Kanban team gets no empty card. */}
       {isScrum && team.operatingModel && (
         <Flex vertical gap="small">
@@ -164,21 +244,6 @@ const TeamOverview = ({
           <ActiveTeamSprint teamId={team.id} />
         </Flex>
       )}
-
-      {/* A team that has moved off Scrum still has past sprints worth reading. */}
-      {hasEverBeenScrum && (
-        <TeamSprintMetricsSummary
-          teamId={team.id}
-          onOpenReport={() => onNavigateToSection('sprint-metrics')}
-        />
-      )}
-
-      {team.operatingModel?.cadenceWeeks ? (
-        <TeamCadenceMetricsSummary
-          teamId={team.id}
-          onOpenReport={() => onNavigateToSection('velocity')}
-        />
-      ) : null}
 
       <Flex vertical gap="small">
         <Text strong style={{ fontSize: 14 }}>

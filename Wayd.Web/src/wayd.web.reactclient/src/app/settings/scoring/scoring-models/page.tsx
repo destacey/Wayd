@@ -66,6 +66,12 @@ const ScoringModelsPage = () => {
         meta: { filterType: 'set' },
       },
       {
+        id: 'version',
+        accessorKey: 'version',
+        header: 'Version',
+        size: 100,
+      },
+      {
         id: 'criterionCount',
         accessorKey: 'criterionCount',
         header: 'Criteria',

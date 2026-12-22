@@ -1,4 +1,5 @@
 ﻿using Wayd.Common.Application.Scoring.ScoringModels.Dtos;
+using Wayd.Common.Domain.Scoring.Enums;
 using Wayd.ProjectPortfolioManagement.Application.Portfolios.Ranking.Dtos;
 using Wayd.ProjectPortfolioManagement.Application.Projects.Scoring.Dtos;
 
@@ -7,8 +8,8 @@ namespace Wayd.ProjectPortfolioManagement.Application.Portfolios.Ranking.Queries
 /// <summary>
 /// Loads the per-project score breakdown for a portfolio's ranking board: the portfolio's current
 /// scoring model definition (for column headers) and, per project, the criterion ratings and output
-/// values from its current score — only when that score was produced by the current model. Returns
-/// null when the portfolio does not exist.
+/// values from its current score — when that score was taken with the portfolio's model, flagged for a re-score
+/// when it was taken with an earlier version. Returns null when the portfolio does not exist.
 /// </summary>
 public sealed record GetPortfolioRankingScoreboardQuery(Guid PortfolioId)
     : IQuery<PortfolioRankingScoreboardDto?>;
@@ -23,7 +24,7 @@ public sealed class GetPortfolioRankingScoreboardQueryHandler(
     {
         var portfolio = await _ppmDbContext.Portfolios
             .Where(p => p.Id == request.PortfolioId)
-            .Select(p => new { p.ScoringModelId })
+            .Select(p => new { p.ScoringModelFamilyId })
             .FirstOrDefaultAsync(cancellationToken);
 
         if (portfolio is null)
@@ -32,12 +33,12 @@ public sealed class GetPortfolioRankingScoreboardQueryHandler(
         var result = new PortfolioRankingScoreboardDto();
 
         // No assigned model → no breakdown columns; the board still renders rank/name/status.
-        if (portfolio.ScoringModelId is not { } modelId)
+        if (portfolio.ScoringModelFamilyId is not { } familyId)
             return result;
 
         result.ScoringModel = await _ppmDbContext.ScoringModels
             .AsSplitQuery()
-            .Where(m => m.Id == modelId)
+            .Where(m => m.FamilyId == familyId && m.State == ScoringModelVersionState.Active)
             .ProjectToType<ScoringModelDetailsDto>()
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -55,14 +56,23 @@ public sealed class GetPortfolioRankingScoreboardQueryHandler(
             .Select(g => g.OrderByDescending(s => s.Sequence).First().Id)
             .ToListAsync(cancellationToken);
 
-        // Only current scores produced by the current model: a project whose current score used another
-        // model is left out rather than shown with a stale score under mismatched headers.
+        if (result.ScoringModel is null)
+            return result;
+
+        // Current scores taken with any version of the portfolio's model; one from an earlier version is flagged
+        // rather than hidden. A score from another model shares nothing with these headers, so it is left out.
+        var versionId = result.ScoringModel.VersionId;
+        var familyVersionIds = _ppmDbContext.ScoringModels
+            .Where(m => m.FamilyId == familyId)
+            .Select(m => m.Id);
         result.Projects = await _ppmDbContext.ProjectScores
             .AsSplitQuery()
-            .Where(s => currentScoreIds.Contains(s.Id) && s.ScoringModelId == modelId)
+            .Where(s => currentScoreIds.Contains(s.Id) && familyVersionIds.Contains(s.ScoringModelId))
             .Select(s => new ProjectRankingScoreDto
             {
                 ProjectId = s.ProjectId,
+                ScoringModelVersion = s.ScoringModelVersion,
+                NeedsRescore = s.ScoringModelId != versionId,
                 Ratings = s.Ratings
                     .OrderBy(r => r.Order)
                     .Select(r => new ProjectScoreRatingDto

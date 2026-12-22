@@ -24,8 +24,14 @@ public sealed record IntakeRequestScoreDto
     /// <summary>The agent who rated the request.</summary>
     public required EmployeeNavigationDto ScoredBy { get; init; }
 
-    /// <summary>The scoring model the request was rated with, as it was named then.</summary>
+    /// <summary>
+    /// The scoring model the request was rated with, as it was named then. The version rated with is
+    /// <see cref="ScoringModelVersion"/>.
+    /// </summary>
     public required NavigationDto ScoringModel { get; init; }
+
+    /// <summary>The number of the scoring model version the request was rated with, from 1.</summary>
+    public int ScoringModelVersion { get; init; }
 
     /// <summary>Each criterion's rating, in the model's display order.</summary>
     public required IReadOnlyList<IntakeRequestScoreRatingDto> Ratings { get; init; }

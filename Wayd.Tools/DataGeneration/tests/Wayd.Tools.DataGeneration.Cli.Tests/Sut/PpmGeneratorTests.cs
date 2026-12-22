@@ -18,9 +18,9 @@ public class PpmGeneratorTests
     private static GenerationContext ContextOf(int seed) =>
         new() { AsOf = _asOf, Seed = seed };
 
-    private static GeneratedPpm Generate(PpmOptions? ppmOptions = null, OrgOptions? orgOptions = null)
+    private static GeneratedPpm Generate(PpmOptions? ppmOptions = null, OrgOptions? orgOptions = null, int seed = 1234)
     {
-        var context = ContextOf(1234);
+        var context = ContextOf(seed);
         var org = new OrgGenerator(orgOptions ?? new OrgOptions { ValueStreams = 3, Teams = 15 }, context).Generate();
         return new PpmGenerator(org.Structure, ppmOptions ?? new PpmOptions(), context).Generate();
     }
@@ -201,12 +201,11 @@ public class PpmGeneratorTests
         // be dated from that start and claim it was proposed then. A future project was still proposed by
         // now, and a status history showing "Proposed" as a future event is plainly wrong.
         var ppm = Generate();
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
         // Act
-        var future = ppm.Projects.Where(p => p.CreatedOn > today).Select(p => p.Key)
-            .Concat(ppm.Programs.Where(p => p.CreatedOn > today).Select(p => p.Name))
-            .Concat(ppm.Portfolios.Where(p => p.CreatedOn > today).Select(p => p.Name))
+        var future = ppm.Projects.Where(p => p.CreatedOn > _asOf).Select(p => p.Key)
+            .Concat(ppm.Programs.Where(p => p.CreatedOn > _asOf).Select(p => p.Name))
+            .Concat(ppm.Portfolios.Where(p => p.CreatedOn > _asOf).Select(p => p.Name))
             .ToList();
 
         // Assert
@@ -272,23 +271,27 @@ public class PpmGeneratorTests
     {
         // Arrange — a program is imported active whatever it ends up as, because it cannot close until
         // its projects are. The finalize file is the only thing that finishes the job, so a program the
-        // timeline says is over but that emits no row stays active forever.
-        var ppm = Generate();
-
-        var shouldClose = ppm.Programs
-            .Where(p => p.End is { } end && end < DateOnly.FromDateTime(DateTime.UtcNow))
-            .Select(p => p.Name)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // timeline says is over but that emits no row stays active forever. Program windows are drawn at
+        // random against today, so one seed can leave every program running on some days; several cannot.
+        var runs = Enumerable.Range(1234, 5).Select(seed => Generate(seed: seed)).ToList();
 
         // Act
-        var finalized = ppm.Finalizations
-            .Where(f => f.Type == "Program")
-            .Select(f => f.Name)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var outcomes = runs
+            .Select(ppm => (
+                ShouldClose: ppm.Programs
+                    .Where(p => p.End is { } end && end < _asOf)
+                    .Select(p => p.Name)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase),
+                Finalized: ppm.Finalizations
+                    .Where(f => f.Type == "Program")
+                    .Select(f => f.Name)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase)))
+            .ToList();
 
         // Assert
-        shouldClose.Should().NotBeEmpty("the four-year window puts some programs in the past");
-        finalized.Should().BeEquivalentTo(shouldClose);
+        outcomes.SelectMany(o => o.ShouldClose).Should()
+            .NotBeEmpty("the four-year window puts some programs in the past");
+        outcomes.Should().AllSatisfy(o => o.Finalized.Should().BeEquivalentTo(o.ShouldClose));
     }
 
     [Fact]

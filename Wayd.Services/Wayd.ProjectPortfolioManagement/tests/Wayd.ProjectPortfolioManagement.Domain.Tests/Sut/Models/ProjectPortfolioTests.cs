@@ -245,7 +245,7 @@ public class ProjectPortfolioTests
     {
         // Arrange
         var portfolio = _portfolioFaker.AsActive(_dateTimeProvider);
-        var model = _scoringModelFaker.AsActiveWsjf();
+        var model = _scoringModelFaker.AsActiveWsjf().Family!;
         portfolio.ClearDomainEvents();
 
         // Act
@@ -265,8 +265,8 @@ public class ProjectPortfolioTests
     {
         // Arrange
         var portfolio = _portfolioFaker.AsActive(_dateTimeProvider);
-        var current = _scoringModelFaker.AsActiveWsjf();
-        var replacement = _scoringModelFaker.AsActiveWsjf();
+        var current = _scoringModelFaker.AsActiveWsjf().Family!;
+        var replacement = _scoringModelFaker.AsActiveWsjf().Family!;
         portfolio.AssignScoringModel(current, AnAuthorizedActor(), _dateTimeProvider.Now);
         portfolio.ClearDomainEvents();
 
@@ -287,17 +287,17 @@ public class ProjectPortfolioTests
     [InlineData(false)]
     public void ChangingTheScoringModel_OfAPortfolioLoadedWithoutIt_FailsLoudly(bool replacing)
     {
-        // Arrange — the model is assigned but was never loaded, as when a query omits Include(p => p.ScoringModel)
+        // Arrange — the model is assigned but was never loaded, as when a query omits Include(p => p.ScoringModelFamily)
         var portfolio = _portfolioFaker.AsActive(_dateTimeProvider);
-        portfolio.SetPrivate(p => p.ScoringModelId, (Guid?)Guid.NewGuid());
+        portfolio.SetPrivate(p => p.ScoringModelFamilyId, (Guid?)Guid.NewGuid());
 
         // Act
         Action act = replacing
-            ? () => portfolio.AssignScoringModel(_scoringModelFaker.AsActiveWsjf(), AnAuthorizedActor(), _dateTimeProvider.Now)
+            ? () => portfolio.AssignScoringModel(_scoringModelFaker.AsActiveWsjf().Family!, AnAuthorizedActor(), _dateTimeProvider.Now)
             : () => portfolio.ClearScoringModel(AnAuthorizedActor(), _dateTimeProvider.Now);
 
         // Assert — the event names the model being replaced, and a silently null name is the failure this prevents
-        act.Should().Throw<InvalidOperationException>().WithMessage("*Include ProjectPortfolio.ScoringModel*");
+        act.Should().Throw<InvalidOperationException>().WithMessage("*Include ProjectPortfolio.ScoringModelFamily*");
         portfolio.DomainEvents.Should().BeEmpty();
     }
 
@@ -306,7 +306,7 @@ public class ProjectPortfolioTests
     {
         // Arrange
         var portfolio = _portfolioFaker.AsActive(_dateTimeProvider);
-        var model = _scoringModelFaker.AsActiveWsjf();
+        var model = _scoringModelFaker.AsActiveWsjf().Family!;
         portfolio.ClearDomainEvents();
 
         // Act
@@ -314,7 +314,7 @@ public class ProjectPortfolioTests
 
         // Assert
         result.IsFailure.Should().BeTrue();
-        portfolio.ScoringModelId.Should().BeNull();
+        portfolio.ScoringModelFamilyId.Should().BeNull();
         portfolio.DomainEvents.Should().BeEmpty();
     }
 
@@ -323,7 +323,7 @@ public class ProjectPortfolioTests
     {
         // Arrange
         var portfolio = _portfolioFaker.AsActive(_dateTimeProvider);
-        var model = _scoringModelFaker.AsActiveWsjf();
+        var model = _scoringModelFaker.AsActiveWsjf().Family!;
         portfolio.AssignScoringModel(model, AnAuthorizedActor(), _dateTimeProvider.Now);
         portfolio.ClearDomainEvents();
 
@@ -344,7 +344,7 @@ public class ProjectPortfolioTests
     {
         // Arrange
         var portfolio = _portfolioFaker.AsActive(_dateTimeProvider);
-        var model = _scoringModelFaker.AsActiveWsjf();
+        var model = _scoringModelFaker.AsActiveWsjf().Family!;
         portfolio.ClearDomainEvents();
 
         // Act
@@ -1609,14 +1609,14 @@ public class ProjectPortfolioTests
     {
         // Arrange
         var portfolio = _portfolioFaker.AsActive(_dateTimeProvider);
-        var model = _scoringModelFaker.AsActiveWsjf();
+        var model = _scoringModelFaker.AsActiveWsjf().Family!;
 
         // Act
         var result = portfolio.AssignScoringModel(model, AnAuthorizedActor(), _dateTimeProvider.Now);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        portfolio.ScoringModelId.Should().Be(model.Id);
+        portfolio.ScoringModelFamilyId.Should().Be(model.Id);
     }
 
     [Fact]
@@ -1624,7 +1624,7 @@ public class ProjectPortfolioTests
     {
         // Arrange
         var portfolio = _portfolioFaker.AsActive(_dateTimeProvider);
-        var proposedModel = ScoringModel.Create("Proposed", "Not yet active.", EventActor.System, _dateTimeProvider.Now);
+        var proposedModel = ScoringModelFamily.Create("Proposed", "Not yet active.", EventActor.System, _dateTimeProvider.Now);
 
         // Act
         var result = portfolio.AssignScoringModel(proposedModel, AnAuthorizedActor(), _dateTimeProvider.Now);
@@ -1632,7 +1632,7 @@ public class ProjectPortfolioTests
         // Assert
         result.IsFailure.Should().BeTrue();
         result.Error.Should().Contain("active");
-        portfolio.ScoringModelId.Should().BeNull();
+        portfolio.ScoringModelFamilyId.Should().BeNull();
     }
 
     [Fact]
@@ -1640,14 +1640,14 @@ public class ProjectPortfolioTests
     {
         // Arrange
         var portfolio = _portfolioFaker.AsArchived(_dateTimeProvider);
-        var model = _scoringModelFaker.AsActiveWsjf();
+        var model = _scoringModelFaker.AsActiveWsjf().Family!;
 
         // Act
         var result = portfolio.AssignScoringModel(model, AnAuthorizedActor(), _dateTimeProvider.Now);
 
         // Assert
         result.IsFailure.Should().BeTrue();
-        portfolio.ScoringModelId.Should().BeNull();
+        portfolio.ScoringModelFamilyId.Should().BeNull();
     }
 
     [Fact]
@@ -1655,7 +1655,7 @@ public class ProjectPortfolioTests
     {
         // Arrange
         var portfolio = _portfolioFaker.AsActive(_dateTimeProvider);
-        var model = _scoringModelFaker.AsActiveWsjf();
+        var model = _scoringModelFaker.AsActiveWsjf().Family!;
         portfolio.AssignScoringModel(model, AnAuthorizedActor(), _dateTimeProvider.Now);
 
         // Act
@@ -1663,7 +1663,7 @@ public class ProjectPortfolioTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        portfolio.ScoringModelId.Should().BeNull();
+        portfolio.ScoringModelFamilyId.Should().BeNull();
     }
 
     [Fact]

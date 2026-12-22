@@ -9,11 +9,11 @@ audience: [user, agent]
 
 A **scoring model** defines how items are scored and ranked — for example, prioritizing a backlog by [WSJF](#worked-example-wsjf) (Weighted Shortest Job First). Each model is a set of **rated criteria** combined by one or more **output formulas**, with one formula designated as the primary **score**.
 
-Scoring models are managed under **Settings → PPM → Scoring Models**. Viewing and testing them needs `Permissions.ScoringModels.View`; creating one needs `.Create`; editing a model, activating it and archiving it need `.Update`; deleting one needs `.Delete`. Active models can be assigned to [PPM portfolios](../ppm/portfolios-programs.mdx#portfolio-project-scoring) so projects in that portfolio can be scored consistently.
+Scoring models are managed under **Settings → PPM → Scoring Models**. Viewing and testing them needs `Permissions.ScoringModels.View`; creating one needs `.Create`; editing a model, working with its [versions](#versions), activating it and archiving it need `.Update`; deleting one needs `.Delete`. Active models can be assigned to [PPM portfolios](../ppm/portfolios-programs.mdx#portfolio-project-scoring) so projects in that portfolio can be scored consistently.
 
 ## How a model is built
 
-A scoring model is assembled from four kinds of building blocks. Criteria, rating scales and outputs each have their own section of the model detail page; the model's state and description sit in the details panel beside them.
+A scoring model is assembled from four kinds of building blocks. Criteria, rating scales and outputs belong to one [version](#versions) of the model, and each has its own section of the model detail page; the model's state, description and the version on show sit in the details panel beside them.
 
 ### Criteria
 
@@ -50,7 +50,7 @@ Formulas support standard arithmetic (`+`, `-`, `*`, `/`, parentheses) over deci
 
 ### The Weighted Sum helper
 
-"Weighted sum" is **not** a separate model type — it is a convenience for getting started. On a Proposed model where at least two criteria have a weight above zero, the **Outputs** section offers **Generate Weighted Formula**. It opens the add-output form pre-filled with a primary output named *Weighted Score* (token `Score`) whose formula is the **normalized** weighted sum of the weighted criteria:
+"Weighted sum" is **not** a separate model type — it is a convenience for getting started. On a draft version where at least two criteria have a weight above zero, the **Outputs** section offers **Generate Weighted Formula**. It opens the add-output form pre-filled with a primary output named *Weighted Score* (token `Score`) whose formula is the **normalized** weighted sum of the weighted criteria:
 
 ```
 (BV * w1 + TC * w2 + ...) / (w1 + w2 + ...)
@@ -60,7 +60,7 @@ The form writes the sum of the weights as a single number, so `BV` at 30 and `TC
 
 ## Worked example: WSJF
 
-Wayd seeds a starter **WSJF** model (in the Proposed state) on first run when no scoring models exist yet. It illustrates the building blocks working together:
+Wayd seeds a starter **WSJF** model (Proposed, with a draft version 1) on first run when no scoring models exist yet. It illustrates the building blocks working together:
 
 - **Scale:** *Relative (Fibonacci)* — `1, 2, 3, 5, 8, 13, 20`.
 - **Criteria** (all rated on the Fibonacci scale):
@@ -93,29 +93,54 @@ Testing requires only the View permission. You can preview a model in any state,
 
 A scoring model moves through a simple lifecycle:
 
-| State | Editable? | Meaning |
-|-------|-----------|---------|
-| **Proposed** | Yes | Being designed. The name and description can be edited, and criteria, scales, and outputs can be added, edited, reordered, and removed. |
-| **Active** | No | Published and locked. The definition, name, and description are frozen so that scores and rankings stay stable. |
-| **Archived** | No | Retired from use: it can no longer be assigned to a portfolio. A portfolio already using it keeps it, and its projects can still be scored with it. |
+| State | Meaning |
+|-------|---------|
+| **Proposed** | Being designed: no version has been activated yet, so it cannot be assigned. |
+| **Active** | Has a current version, and can be assigned to portfolios and desks. |
+| **Archived** | Retired from use: it can no longer be assigned. A portfolio or desk already using it keeps it, and scores with its current version. |
 
-**State actions** are available from the **Actions** menu on the model detail page:
+The model's name and description can be edited at any time until it is archived. Editing them changes no version, so scores already taken stay comparable.
 
-- **Activate** — move a Proposed model to Active. Once active, the model is locked: its criteria, scales, and outputs can no longer be changed (this protects the stability of any rankings built on it). Activation is refused unless the model has at least one criterion, every scale a criterion uses has at least two levels, there is at least one output with exactly one primary, and every formula is valid.
-- **Archive** — retire an Active model.
-- **Delete** — only available while a model is Proposed.
+**Actions** on the model detail page:
 
-Because activation freezes the definition, use the [Test report](#testing-a-model) to validate the model thoroughly while it is still Proposed.
+- **Edit** — change the model's name and description.
+- **Activate** — activate a draft version. Activating the first version moves the model from Proposed to Active.
+- **Archive** — retire an Active model. A model with an open draft cannot be archived: delete the draft first.
+- **Delete** — delete the whole model; only while it is Proposed.
+
+## Versions
+
+A model's criteria, rating scales and outputs belong to a **version**. Versions are numbered from 1, and each is in one of three states:
+
+| Version state | Editable? | Meaning |
+|---------------|-----------|---------|
+| **Draft** | Yes | Being designed. Criteria, scales and outputs can be added, edited, reordered and removed. A model has at most one draft. |
+| **Current** | No | The version the model scores with. Locked, so that scores and rankings taken with it stay comparable. |
+| **Superseded** | No | Replaced by a later version. Kept read-only so the scores taken with it can show what they were scored on. |
+
+The detail page shows the current version, or the draft until one is activated. When a model has more than one version, a picker beside its name switches to any other; the details panel shows the version on show, its state and its change note, and the actions that apply to a draft appear only while it is on show.
+
+To change a model that is in use:
+
+1. Choose **Actions → New Version**. The new draft is a copy of the current version, with an optional **change note** saying what it changes (such as *Added Strategic Fit*). The current version stays current meanwhile.
+2. Edit the draft's criteria, scales and outputs, and check it with the [Test report](#testing-a-model). **Edit Change Note** changes the note; **Delete Version** discards the draft.
+3. Choose **Activate Version N**. The draft becomes the current version and is locked, and the previous one is superseded. Portfolios and desks using the model score with the new version from then on, with nothing to reassign.
+
+Activation is refused unless the version has at least one criterion, every scale a criterion uses has at least two levels, there is at least one output with exactly one primary, and every formula is valid. Because activation locks the version, test it thoroughly while it is still a draft.
+
+Scores taken with a superseded version are kept, but no longer rank with scores taken with the current one: the portfolio [ranking board](../ppm/portfolios-programs.mdx#portfolio-project-ranking) shows them in the warning colour, the project's [Priority Score](../ppm/projects.mdx#project-priority-scores) flags them **Needs re-score**, and a request's score [stops ranking on its desk](../demand-management/index.mdx#scoring-a-request) until it is scored again.
+
+If two people change a model at the same moment — say, one edits a draft while another activates it — the second change is refused with a message to reload and try again, rather than overwriting the first.
 
 ## Activity
 
-A model's detail page carries an **Activity** section holding its recorded history, with who made each change and when: the model created, its name or description edited, activated, archived or deleted, and each change made to it while Proposed — criteria, scales, levels and outputs added, edited, reordered and removed, and the primary output moving from one output to another. An edit that changes several parts at once records one entry per part, so renaming a criterion and changing its weight shows as two entries. A model that existed before this history was recorded begins with a **Baseline** entry: the model as it stood when recording began. See [Activity Log](../activity-log.mdx).
+A model's detail page carries an **Activity** section holding the recorded history of the model and all its versions, with who made each change and when: the model created, its name or description edited, archived or deleted; versions created, activated, superseded and deleted; and each change made to a draft — its change note, criteria, scales, levels and outputs added, edited, reordered and removed, and the primary output moving from one output to another. Each entry raised on a version is labelled with its number. An edit that changes several parts at once records one entry per part, so renaming a criterion and changing its weight shows as two entries. A model that existed before this history was recorded begins with a **Baseline** entry: the model as it stood when recording began. See [Activity Log](../activity-log.mdx).
 
 ## Using models in PPM
 
 Only **Active** scoring models can be assigned to portfolios, from **Actions → Set Scoring Model** on the portfolio page. Once a model is assigned, scores are recorded on that portfolio's projects by people who hold `Permissions.Projects.Update` and lead the project as an Owner or Manager on it or an ancestor. See [Portfolio Project Scoring](../ppm/portfolios-programs.mdx#portfolio-project-scoring) and [Project Priority Scores](../ppm/projects.mdx#project-priority-scores).
 
-Recorded project scores are snapshots: Wayd stores the model name, criterion ratings, calculated outputs, scorer, and timestamp with each score, so old scores stay readable if the model is later archived or the portfolio is assigned a different model.
+Recorded project scores are snapshots: Wayd stores the model name and version, criterion ratings, calculated outputs, scorer, and timestamp with each score, so old scores stay readable if a later version is activated, the model is archived, or the portfolio is assigned a different model.
 
 ## Using models in Demand Management
 

@@ -22,14 +22,19 @@ export interface ProjectScoreDetailProps {
 const ProjectScoreDetail: FC<ProjectScoreDetailProps> = ({ score }) => {
   const { token } = theme.useToken()
 
-  const sortedRatings = [...(score.ratings ?? [])].sort((a, b) => a.order - b.order)
-  const sortedOutputs = [...(score.outputs ?? [])].sort((a, b) => a.order - b.order)
+  const sortedRatings = [...(score.ratings ?? [])].sort(
+    (a, b) => a.order - b.order,
+  )
+  const sortedOutputs = [...(score.outputs ?? [])].sort(
+    (a, b) => a.order - b.order,
+  )
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       <Descriptions size="small" column={1}>
         <Descriptions.Item label="Model">
-          {score.scoringModelName} (#{score.scoringModelKey})
+          {score.scoringModelName} (#{score.scoringModelKey}), version{' '}
+          {score.scoringModelVersion}
         </Descriptions.Item>
         <Descriptions.Item label="Scored on">
           {dayjs(score.scoredOn).format('MMM D, YYYY h:mm A')}

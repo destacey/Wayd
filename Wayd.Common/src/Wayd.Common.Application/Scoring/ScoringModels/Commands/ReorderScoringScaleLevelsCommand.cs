@@ -42,20 +42,24 @@ public sealed class ReorderScoringScaleLevelsCommandHandler(
             .FirstOrDefaultAsync(r => r.Id == request.ScoringModelId, cancellationToken);
         if (model is null)
         {
-            _logger.LogInformation("Scoring Model {ScoringModelId} not found.", request.ScoringModelId);
+            _logger.LogInformation("Scoring Model version {ScoringModelVersionId} not found.", request.ScoringModelId);
             return Result.Failure("Scoring Model not found.");
         }
 
         var reorderResult = model.ReorderScaleLevels(request.ScaleId, request.OrderedLevelIds, EventActor.User(_currentUser.GetUserId(), _currentUser.GetEmployeeId()), _dateTimeProvider.Now);
         if (reorderResult.IsFailure)
         {
-            _logger.LogError("Unable to reorder rating levels on Scoring Model {ScoringModelId}.  Error message: {Error}", request.ScoringModelId, reorderResult.Error);
+            _logger.LogError("Unable to reorder rating levels on Scoring Model version {ScoringModelVersionId}.  Error message: {Error}", request.ScoringModelId, reorderResult.Error);
             return Result.Failure(reorderResult.Error);
         }
 
-        await _waydDbContext.SaveChangesAsync(cancellationToken);
+        var saved = await ScoringModelSaves.Save(_waydDbContext, cancellationToken);
+        if (saved.IsFailure)
+        {
+            return saved;
+        }
 
-        _logger.LogInformation("Rating levels reordered on scale {ScaleId} on Scoring Model {ScoringModelId}.", request.ScaleId, request.ScoringModelId);
+        _logger.LogInformation("Rating levels reordered on scale {ScaleId} on Scoring Model version {ScoringModelVersionId}.", request.ScaleId, request.ScoringModelId);
 
         return Result.Success();
     }

@@ -40,6 +40,15 @@ export const deskRankText = (rank: IntakeRequestScoringDto['deskRank']) => {
   return `${n}${suffix} of ${rank.of} open ${rank.of === 1 ? 'request' : 'requests'} on this desk`
 }
 
+/** Why a request's current score does not rank on its desk: an earlier version of the desk's model, or another model. */
+export const notRankingText = (
+  score: IntakeRequestScoreDto,
+  deskModel: NonNullable<IntakeRequestScoringDto['scoringModel']>,
+) =>
+  score.scoringModel.id === deskModel.id
+    ? `Scored with version ${score.scoringModelVersion} of ${score.scoringModel.name}, but this desk now scores with version ${deskModel.version}, so it does not rank with the desk's other requests until it is scored again.`
+    : `Scored with ${score.scoringModel.name}, which this desk no longer uses, so it does not rank with the desk's other requests.`
+
 const ScoreBreakdown: FC<{ score: IntakeRequestScoreDto }> = ({ score }) => (
   <Flex vertical gap="middle">
     <Space size="large" wrap>
@@ -152,15 +161,13 @@ const IntakeRequestScore: FC<IntakeRequestScoreProps> = ({
               <Text strong>{deskRankText(scoring.deskRank)}</Text>
             )}
           </Flex>
-          {isOpen &&
-            scoring.scoringModel &&
-            current.scoringModel.id !== scoring.scoringModel.id && (
-              <Alert
-                type="info"
-                showIcon
-                title={`Scored with ${current.scoringModel.name}, which this desk no longer uses, so it does not rank with the desk's other requests.`}
-              />
-            )}
+          {isOpen && scoring.scoringModel && !scoring.scoredWithDeskModel && (
+            <Alert
+              type="info"
+              showIcon
+              title={notRankingText(current, scoring.scoringModel)}
+            />
+          )}
           <Descriptions size="small" column={1}>
             <Descriptions.Item label="Model">
               {current.scoringModel.name}

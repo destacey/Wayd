@@ -68,18 +68,21 @@ public sealed class OrgGenerator
         SimulateAttrition();
         AssignEmployeeTypes();
 
+        var structure = new OrgStructure(
+            _valueStreamNodes,
+            _ceo.EmployeeNumber,
+            _cto.EmployeeNumber,
+            _cpo.EmployeeNumber,
+            Positions());
+
         return new GeneratedOrg(
             _people.Select(p => p.ToRow(_context.AsOf.AddYears(AccessYearsAhead))).ToList(),
             _teams,
             _teamMemberships,
             _members,
             _roleNames.ToList(),
-            new OrgStructure(
-                _valueStreamNodes,
-                _ceo.EmployeeNumber,
-                _cto.EmployeeNumber,
-                _cpo.EmployeeNumber,
-                Positions()));
+            structure,
+            new TeamMetricSetGenerator(structure, _context).Generate());
     }
 
     private Dictionary<string, IReadOnlyList<Tenure>> Positions()

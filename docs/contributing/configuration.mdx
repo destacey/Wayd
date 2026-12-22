@@ -618,7 +618,9 @@ after 24 hours), `employee-access-end` (deactivates Wayd-owned employees past th
 ## System settings
 
 Organization-wide settings that administrators change at runtime live in the database, not in configuration
-files, and are edited under **Settings → System**. Each is part of a **section**: a record in code, stored as
+files, and are edited under **Settings**: in the System group when they are global to the platform, and
+in the group of their area when they are about one, as Sprint Metrics is under Work Management and Team
+Metrics under Organization. Each is part of a **section**: a record in code, stored as
 one JSON row in `App.SystemSettings`. There is no table per setting and no column per setting.
 
 ```csharp
@@ -646,8 +648,11 @@ orphans the saved value and silently reverts it to the default. Moving a setting
 too: carry the saved value across once at startup through the store, as `SystemTimeZoneSeeder` does for the
 time zone that left `SchedulingSettings`, and never reuse the old property name. `ISettingsSection.SchemaVersion` is recorded
 with the row for the rare change a fallback to defaults cannot absorb; bump it and transform the older rows
-when reading them. Properties must be value-comparable (no collections), because a save that changes nothing
-is detected by record equality.
+when reading them. Properties must be value-comparable, because a save that changes nothing is detected by
+record equality: a record compares a collection by reference, so a section holding one overrides `Equals` and
+`GetHashCode` to compare it element by element, and its own elements too, as `TeamMetricDefaultsSettings` and
+`MethodologyMetricSet` do. Give such a property an `init` that turns a null into an empty list, so stored JSON
+holding `null` reads as empty.
 
 **Reading.** Depend on `ISettings<TSection>` and call `Get`. Modules depend on the section record, never on
 keys or JSON. Reads are cached in memory for five minutes; a save clears the entry on the instance that made
@@ -665,13 +670,24 @@ it, so another API instance serves the old values for at most that long.
   `SystemSettingsSection`, with an id derived from the scope and key (`SystemSettingsSection.IdFor<T>()`),
   so a section's history can be read before its row exists.
 
+A command that changes part of a section, such as one methodology's entry in `TeamMetricDefaultsSettings`,
+calls `ISystemSettingsStore.Update` with a function from the current values to the new ones instead. It
+applies the function to the stored row, not to a cached read, and then saves as `Save` does: building on
+`Get` would put back whatever another instance saved in the last five minutes.
+
+The validator runs on the whole section at every save, so keep in it only the rules that hold whatever else
+changes. A rule that depends on the metric catalogue or another module goes in the command and checks only
+what the command changes: in the validator, a release that changed that catalogue or module would block
+every save of the section until someone repaired an unrelated part of it.
+
 `Scope` is always `System` today. It is there so per-organization or per-tenant overrides can be added
 without reshaping the table.
 
 **Adding a section:** add the record next to `GeneralSettings` in `Wayd.Common.Domain/Settings/`, its
 validator in `Wayd.Common.Application/SystemSettings/`, a query, command and activities query that go through
-the store, endpoints on `SystemSettingsController` guarded by `SystemSettings.View`/`.Update`, and a page under
-**Settings → System**. `SprintMetricsSettings` is the smallest example: one value and no cross-module check.
+the store, endpoints on `SystemSettingsController` guarded by `SystemSettings.View`/`.Update`, and a page in
+the Settings group of the area the section is about, or System when it is global. `SprintMetricsSettings` is the
+smallest example: one value and no cross-module check.
 
 ## Public URL
 

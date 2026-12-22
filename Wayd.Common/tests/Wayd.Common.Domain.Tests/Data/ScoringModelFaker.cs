@@ -1,53 +1,76 @@
 using NodaTime;
 using Wayd.Common.Domain.Events;
 using Wayd.Common.Domain.Scoring;
-using Wayd.Common.Domain.Scoring.Enums;
 using Wayd.Tests.Shared.Data;
+using Wayd.Tests.Shared.Extensions;
 using Wayd.TestData.Core;
 
 namespace Wayd.Common.Domain.Tests.Data;
 
+/// <summary>
+/// Generates a scoring model version 1 together with its family, made through
+/// <see cref="ScoringModelFamily.Create"/> so the two agree; the family is <see cref="ScoringModel.Family"/>. Each
+/// gets a key of its own, as a save would give them, and the events raised while building them are cleared.
+/// </summary>
 public sealed class ScoringModelFaker : PrivateConstructorFaker<ScoringModel>
 {
+    private static readonly Instant Timestamp = Instant.FromUtc(2026, 1, 15, 9, 30);
+
+    internal string? Name { get; set; }
+    internal string? Description { get; set; }
+    internal int? Key { get; set; }
+    internal bool Unsaved { get; set; }
+
     public ScoringModelFaker()
     {
-        RuleFor(x => x.Id, f => f.Random.Guid());
-        RuleFor(x => x.Key, f => f.Random.Int(1, 10000));
-        RuleFor(x => x.Name, f => f.Commerce.ProductName());
-        RuleFor(x => x.Description, f => f.Lorem.Paragraph());
-        RuleFor(x => x.State, f => ScoringModelState.Proposed);
+        CustomInstantiator(f =>
+        {
+            var family = ScoringModelFamily.Create(Name ?? f.Commerce.ProductName(), Description ?? f.Lorem.Paragraph(),
+                EventActor.System, Timestamp);
+            var version = family.Versions.Single();
+            if (!Unsaved)
+            {
+                family.SetPrivate(x => x.Key, Key ?? f.Random.Int(1, 10000));
+                version.SetPrivate(x => x.Key, f.Random.Int(10001, 20000));
+            }
+
+            family.ClearPostPersistenceActions();
+            version.ClearPostPersistenceActions();
+            return version;
+        });
     }
 }
 
 public static class ScoringModelFakerExtensions
 {
-    public static ScoringModelFaker WithId(this ScoringModelFaker faker, Guid id)
-    {
-        faker.RuleFor(x => x.Id, id);
-        return faker;
-    }
-
+    /// <summary>Gives the family this key.</summary>
     public static ScoringModelFaker WithKey(this ScoringModelFaker faker, int key)
     {
-        faker.RuleFor(x => x.Key, key);
+        faker.Key = key;
         return faker;
     }
 
+    /// <summary>
+    /// Leaves the family and its version without keys, for a test that saves them to SQL Server, whose identity
+    /// columns assign them.
+    /// </summary>
+    public static ScoringModelFaker AsUnsaved(this ScoringModelFaker faker)
+    {
+        faker.Unsaved = true;
+        return faker;
+    }
+
+    /// <summary>Names the family.</summary>
     public static ScoringModelFaker WithName(this ScoringModelFaker faker, string name)
     {
-        faker.RuleFor(x => x.Name, name);
+        faker.Name = name;
         return faker;
     }
 
+    /// <summary>Describes the family.</summary>
     public static ScoringModelFaker WithDescription(this ScoringModelFaker faker, string description)
     {
-        faker.RuleFor(x => x.Description, description);
-        return faker;
-    }
-
-    public static ScoringModelFaker WithState(this ScoringModelFaker faker, ScoringModelState state)
-    {
-        faker.RuleFor(x => x.State, state);
+        faker.Description = description;
         return faker;
     }
 
@@ -82,7 +105,7 @@ public static class ScoringModelFakerExtensions
         (string Name, string Token, string Formula, bool IsPrimary)[] outputs)
     {
         var model = faker.AsProposedWith(scales, criteria, outputs);
-        model.Activate(EventActor.System, Timestamp);
+        model.RequireFamily().ActivateVersion(model.Id, EventActor.System, Timestamp);
         model.ClearDomainEvents();
         return model;
     }

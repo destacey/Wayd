@@ -8,17 +8,17 @@ using Wayd.Common.Domain.Scoring;
 namespace Wayd.Common.Application.Scoring.ScoringModels.Queries;
 
 /// <summary>
-/// Retrieves activity history for a scoring model, newest first.
+/// Retrieves activity history for a scoring model, newest first: its family's and every version's.
 /// </summary>
 public sealed record GetScoringModelActivitiesQuery : IQuery<Result<PagedResponse<ActivityLogDto>?>>, IPagedQuery
 {
     public GetScoringModelActivitiesQuery(IdOrKey idOrKey, PageRequest paging)
     {
-        IdOrKeyFilter = idOrKey.CreateFilter<ScoringModel>();
+        IdOrKeyFilter = idOrKey.CreateFilter<ScoringModelFamily>();
         Paging = paging;
     }
 
-    public Expression<Func<ScoringModel, bool>> IdOrKeyFilter { get; }
+    public Expression<Func<ScoringModelFamily, bool>> IdOrKeyFilter { get; }
     public PageRequest Paging { get; }
 }
 
@@ -36,19 +36,23 @@ public sealed class GetScoringModelActivitiesQueryHandler(
     public async Task<Result<PagedResponse<ActivityLogDto>?>> Handle(
         GetScoringModelActivitiesQuery request, CancellationToken cancellationToken)
     {
-        var scoringModelId = await _waydDbContext.ScoringModels
+        var family = await _waydDbContext.ScoringModelFamilies
             .Where(request.IdOrKeyFilter)
-            .Select(m => (Guid?)m.Id)
+            .Select(f => new { f.Id, VersionIds = f.Versions.Select(v => v.Id).ToList() })
             .FirstOrDefaultAsync(cancellationToken);
 
-        if (scoringModelId is null)
+        if (family is null)
         {
             return Result.Success<PagedResponse<ActivityLogDto>?>(null);
         }
 
-        var activities = await _activityLogReader.Read(
-            scoringModelId.Value,
-            aggregateType: "ScoringModel",
+        // A deleted draft's own entries stay behind under an id no version holds any more and are left out: it
+        // never scored anything, and the family records its deletion itself.
+        var activities = await _activityLogReader.ReadWithParts(
+            family.Id,
+            aggregateType: "ScoringModelFamily",
+            partType: "ScoringModel",
+            partIds: family.VersionIds,
             paging: request.Paging,
             cancellationToken: cancellationToken);
 

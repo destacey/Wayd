@@ -34,7 +34,7 @@ public sealed class ClearPortfolioScoringModelCommandHandler(
         // The assigned model is loaded because the event names the model being cleared.
         var portfolio = await _ppmDbContext.Portfolios
             .Include(p => p.Roles)
-            .Include(p => p.ScoringModel)
+            .Include(p => p.ScoringModelFamily)
             .FirstOrDefaultAsync(p => p.Id == request.PortfolioId, cancellationToken);
         if (portfolio is null)
         {

@@ -74,7 +74,7 @@ public class ProjectPortfolioConfiguration : IEntityTypeConfiguration<ProjectPor
         builder.HasAlternateKey(p => p.Key);
 
         builder.HasIndex(p => p.Status);
-        builder.HasIndex(p => p.ScoringModelId);
+        builder.HasIndex(p => p.ScoringModelFamilyId);
 
         builder.Property(p => p.Id).ValueGeneratedNever();
         builder.Property(p => p.Key).ValueGeneratedOnAdd();
@@ -84,7 +84,7 @@ public class ProjectPortfolioConfiguration : IEntityTypeConfiguration<ProjectPor
             .HasConversion<EnumConverter<ProjectPortfolioStatus>>()
             .HasMaxLength(32)
             .HasColumnType("varchar");
-        builder.Property(p => p.ScoringModelId);
+        builder.Property(p => p.ScoringModelFamilyId);
 
         // Value Objects
         builder.OwnsOne(r => r.DateRange, options =>
@@ -99,9 +99,9 @@ public class ProjectPortfolioConfiguration : IEntityTypeConfiguration<ProjectPor
             .HasForeignKey(p => p.PortfolioId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasOne(p => p.ScoringModel)
+        builder.HasOne(p => p.ScoringModelFamily)
             .WithMany()
-            .HasForeignKey(p => p.ScoringModelId)
+            .HasForeignKey(p => p.ScoringModelFamilyId)
             .OnDelete(DeleteBehavior.NoAction);
 
         builder.HasMany(p => p.Programs)
@@ -438,6 +438,7 @@ public class ProjectScoreConfiguration : IEntityTypeConfiguration<ProjectScore>
         builder.Property(s => s.ScoringModelId).IsRequired();
         builder.Property(s => s.ScoringModelKey).IsRequired();
         builder.Property(s => s.ScoringModelName).HasMaxLength(128).IsRequired();
+        builder.Property(s => s.ScoringModelVersion).IsRequired();
 
         builder.Property(s => s.PrimaryValue).HasColumnType("decimal(18,4)").IsRequired();
         builder.Property(s => s.ScoredOn).IsRequired();

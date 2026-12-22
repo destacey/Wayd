@@ -33,6 +33,12 @@ export interface RecordLayoutProps {
   facts?: ReactNode
   /** Actions for the active section, shown beside its heading. */
   sectionActions?: ReactNode
+  /**
+   * Query parameters a link opens a section with, such as where a report
+   * starts. Dropped on a change of section, so they start only the visit they
+   * were given for and never a later one reached from the rail.
+   */
+  startParams?: readonly string[]
   children: (activeSection: string) => ReactNode
 }
 
@@ -45,6 +51,7 @@ const RecordLayoutInner = ({
   record,
   facts,
   sectionActions,
+  startParams,
   children,
 }: RecordLayoutProps) => {
   const screens = useBreakpoint()
@@ -77,6 +84,7 @@ const RecordLayoutInner = ({
       // the URL from the section alone silently drops the others, resetting
       // them every time the user changes section.
       const next = new URLSearchParams(query)
+      if (id !== activeSection) startParams?.forEach((p) => next.delete(p))
       if (id === defaultSection) {
         next.delete('section')
       } else {
@@ -89,7 +97,7 @@ const RecordLayoutInner = ({
         scroll: false,
       })
     },
-    [defaultSection, query, pathname, router],
+    [activeSection, defaultSection, startParams, query, pathname, router],
   )
 
   const active = all.find((s) => s.id === activeSection)

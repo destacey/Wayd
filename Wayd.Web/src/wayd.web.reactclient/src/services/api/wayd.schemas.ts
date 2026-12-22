@@ -6859,6 +6859,150 @@ export interface HomeLayoutWidgetRequest {
   settings?: HomeLayoutWidgetRequestSettings;
 }
 
+export type KpiMetricKind = typeof KpiMetricKind[keyof typeof KpiMetricKind];
+
+
+export const KpiMetricKind = {
+  Count: 'Count',
+  Duration: 'Duration',
+  Ratio: 'Ratio',
+} as const;
+
+/**
+ * What a metric's values are counted in.
+ */
+export interface MetricUnitDto {
+  /**
+     * A fixed unit, such as `days`; null when the values are counted in the record's sizing method, or have no unit.
+     * @nullable
+     */
+  label?: string | null;
+  /** Whether values are amounts in the team's sizing method: story points, items, effort or size. */
+  countsInSizing: boolean;
+  /** Whether values are computed in the team's sizing method, as amounts or as a ratio of amounts. */
+  followsSizing: boolean;
+}
+
+export type MetricWindowUnit = typeof MetricWindowUnit[keyof typeof MetricWindowUnit];
+
+
+export const MetricWindowUnit = {
+  Days: 'Days',
+  Periods: 'Periods',
+} as const;
+
+/**
+ * The span a metric is computed over: the last Length days or periods.
+ */
+export interface MetricWindowDto {
+  /** How many days or periods. */
+  length: number;
+  /** What the length counts: `Days`, ending today in the record's time zone, or `Periods`, the record's most recent completed sprints or cadence periods. */
+  unit: MetricWindowUnit;
+}
+
+/**
+ * The windows a metric may be set to.
+ */
+export interface MetricWindowSettingDto {
+  /** What the window counts. */
+  unit: MetricWindowUnit;
+  /** The shortest it may be set to. */
+  minLength: number;
+  /** The longest it may be set to. */
+  maxLength: number;
+  /** The length it takes until one is chosen. */
+  defaultLength: number;
+  /** Whether the default length is the organization's sprint window, and follows it. */
+  followsSprintWindow: boolean;
+}
+
+/**
+ * How a metric measured over a sample of items turns their values into one.
+ */
+export interface KpiSamplingDto {
+  /** The statistic taken of the kept items. */
+  statistic: KpiSampleStatistic;
+  /** The share of the items kept, 1 to 100. */
+  percentile: number;
+  /** Which items are left out when Percentile is below 100. */
+  outlierMethod: KpiOutlierMethod;
+}
+
+/**
+ * One metric in a record's metric set, with the settings it is read with.
+ */
+export interface MetricSetMetricDto {
+  /** The metric's code. */
+  code: string;
+  /** What the metric is called. */
+  name: string;
+  /** What it measures and how. */
+  description: string;
+  /** What sort of quantity it measures. */
+  kind: KpiMetricKind;
+  /** What its values are counted in. */
+  unit: MetricUnitDto;
+  /** Whether the home page shows it as well as the record's own page. */
+  showOnHome: boolean;
+  /**
+     * Whether it applies to the record. A saved metric that no longer applies, such as predictability on a team that
+     * no longer runs Scrum, is kept in the set and marked, never removed.
+     */
+  applies: boolean;
+  /** The window it is computed over, chosen or its default; null for a metric with none. */
+  window?: MetricWindowDto | null;
+  /** Whether the window is the metric's default, which follows any change to that default. */
+  windowIsDefault: boolean;
+  /** The windows it may be set to; null for a metric with none. */
+  windowSetting?: MetricWindowSettingDto | null;
+  /** How its items are sampled, chosen or its default; null for a metric that takes no sampling. */
+  sampling?: KpiSamplingDto | null;
+  /** Whether the sampling is the metric's default, which follows any change to that default. */
+  samplingIsDefault: boolean;
+  /** The metric's own sampling, which a set that chose none reads with; null for a metric that takes no sampling. */
+  defaultSampling?: KpiSamplingDto | null;
+}
+
+/**
+ * One metric of a record's set, computed as the set reads it.
+ */
+export interface MetricValueDto {
+  /** The metric's code, as the record's metric set lists it. */
+  code: string;
+  /**
+     * The value in the metric's unit: a ratio as a fraction from 0 to 1, a duration in days, an amount in
+     * SizingMethod? MetricValueDto.SizingMethod. Null when there is none, with string? MetricValueDto.NoValueReason saying why.
+     * @nullable
+     */
+  value?: number | null;
+  /**
+     * The sizing method an amount or ratio of amounts was computed in, which labels it: story points, effort, size or
+     * items. Null for a metric whose unit does not follow sizing.
+     */
+  sizingMethod?: SizingMethod | null;
+  /**
+     * How many items, sprints or periods the value was computed over; null when it is not a sample.
+     * @nullable
+     */
+  sampleSize?: number | null;
+  /**
+     * Why there is no value, such as no sprint completed in the window; null when there is one.
+     * @nullable
+     */
+  noValueReason?: string | null;
+}
+
+/**
+ * One metric a record's set shows on the home page, with its value.
+ */
+export interface HomeMetricDto {
+  /** The metric, with the settings the record reads it with. */
+  metric: MetricSetMetricDto;
+  /** The metric's value, computed as the record's own page computes it. */
+  value: MetricValueDto;
+}
+
 export interface ProblemDetails {
   /** @nullable */
   type?: string | null;
@@ -9344,22 +9488,6 @@ export interface InitWorkspaceIntegrationRequest {
 }
 
 /**
- * A work item in progress, with when it started.
- */
-export interface InProgressWorkItemDto {
-  /** The work item's id. */
-  id: string;
-  /** The work item's key, such as `WAYD-123`, which its page is addressed by. */
-  key: string;
-  /** The key of the workspace the work item is in, which its page is addressed under. */
-  workspaceKey: string;
-  /** The work item's title. */
-  title: string;
-  /** When the work item first entered an In Progress-category status. */
-  activatedOn: string & { readonly __brand: 'Instant' };
-}
-
-/**
  * The moments from `earliest` to `latest`, both included. A null
  * `latest` means the window runs up to now, whenever the caller acts.
  */
@@ -9677,7 +9805,7 @@ export interface IntakeRequestCurrentScoreDto {
   value: number;
   /** When the request was last scored. */
   scoredOn: string & { readonly __brand: 'Instant' };
-  /** The scoring model the score came from, as it was named then. */
+  /** The scoring model the score came from, as it was named then. Only the id and key are current. */
   scoringModel: NavigationDto;
   /**
      * Whether the score came from the model the request's desk scores with now. A score from an earlier model,
@@ -10134,8 +10262,13 @@ export interface IntakeRequestScoreDto {
   scoredOn: string & { readonly __brand: 'Instant' };
   /** The agent who rated the request. */
   scoredBy: EmployeeNavigationDto;
-  /** The scoring model the request was rated with, as it was named then. */
+  /**
+     * The scoring model the request was rated with, as it was named then. The version rated with is
+     * int IntakeRequestScoreDto.ScoringModelVersion.
+     */
   scoringModel: NavigationDto;
+  /** The number of the scoring model version the request was rated with, from 1. */
+  scoringModelVersion: number;
   /** Each criterion's rating, in the model's display order. */
   ratings: IntakeRequestScoreRatingDto[];
   /** Every computed output, in evaluation order. */
@@ -10229,11 +10362,12 @@ export interface ScoringModelOutputDto {
 }
 
 /**
- * A scoring model with its criteria, rating scales and outputs, each in display order. Returned by the get-scoring-
- * model endpoint.
+ * A scoring model: its family's identity with one version's criteria, rating scales and outputs, each in display
+ * order. Mapped from that version. The get-scoring-model endpoint returns the version the model is shown by — the
+ * current version, or the draft until one is activated.
  */
 export interface ScoringModelDetailsDto {
-  /** The scoring model's id. */
+  /** The scoring model's id: its family's, which portfolios and intake desks are assigned. */
   id: string;
   /** The scoring model's numeric key, unique across scoring models. */
   key: number;
@@ -10246,6 +10380,23 @@ export interface ScoringModelDetailsDto {
      * Archived, kept for reference.
      */
   state: SimpleNavigationDto;
+  /**
+     * The id of the version these criteria, scales and outputs belong to. The endpoints that edit, activate or
+     * evaluate a definition take this id.
+     */
+  versionId: string;
+  /** The version's number within the model, from 1. */
+  version: number;
+  /**
+     * The version's own lifecycle state: 1 Proposed, a draft; 2 Active, the model's current version; 3 Superseded,
+     * replaced by a later version.
+     */
+  versionState: SimpleNavigationDto;
+  /**
+     * What the version changes, as its author described it; null when none was given.
+     * @nullable
+     */
+  changeNote?: string | null;
   /** The criteria items are rated on, in display order. */
   criteria: ScoringModelCriterionDto[];
   /** The rating scales criteria can be rated against, in display order. */
@@ -10269,6 +10420,12 @@ export interface IntakeRequestScoringDto {
      * expected to replace it.
      */
   scoringModelArchived: boolean;
+  /**
+     * Whether the request's current score came from the version of the model its desk scores with now, which is
+     * what lets it rank. False when it has no score, the desk has no model, or the score came from another model
+     * or an earlier version of this one.
+     */
+  scoredWithDeskModel: boolean;
   /**
      * Whether the reader may score the request now: an agent on its desk, while the request is open and the
      * desk has a model.
@@ -10381,7 +10538,7 @@ export interface IntakeRequestTagListItemDto {
  * An active scoring model a desk can score its requests with.
  */
 export interface IntakeScoringModelChoiceDto {
-  /** The model's id. */
+  /** The model's id: its family's, which a desk is assigned. */
   id: string;
   /** The model's key. */
   key: number;
@@ -10837,18 +10994,6 @@ export const KpiSource = {
 } as const;
 
 /**
- * How a metric measured over a sample of items turns their values into one.
- */
-export interface KpiSamplingDto {
-  /** The statistic taken of the kept items. */
-  statistic: KpiSampleStatistic;
-  /** The share of the items kept, 1 to 100. */
-  percentile: number;
-  /** Which items are left out when Percentile is below 100. */
-  outlierMethod: KpiOutlierMethod;
-}
-
-/**
  * The metric a KPI's values are computed from and the days they are taken as of.
  */
 export interface KpiMetricSourceDto {
@@ -11201,15 +11346,6 @@ export interface KpiMeasurementRequest {
      */
   note?: string | null;
 }
-
-export type KpiMetricKind = typeof KpiMetricKind[keyof typeof KpiMetricKind];
-
-
-export const KpiMetricKind = {
-  Count: 'Count',
-  Duration: 'Duration',
-  Ratio: 'Ratio',
-} as const;
 
 /**
  * A metric a KPI can take its values from.
@@ -11816,6 +11952,125 @@ export const Methodology = {
 } as const;
 
 /**
+ * A metric that applies to teams of a methodology, and its place in that methodology's default set.
+ */
+export interface TeamMetricDefaultsMetricDto {
+  /** The metric's code, as the set is saved with. */
+  code: string;
+  /** What the metric is called. */
+  name: string;
+  /** What it measures and how. */
+  description: string;
+  /**
+     * Whether it applies only to teams of the methodology that have a reporting cadence; a team without one does not
+     * show it, in the default set or not.
+     */
+  requiresCadence: boolean;
+  /**
+     * Its position, from 1, in the default set; null when it is not in it.
+     * @nullable
+     */
+  position?: number | null;
+}
+
+/**
+ * One methodology's default team metric set, and the metrics that apply to it but are left out.
+ */
+export interface MethodologyMetricDefaultsDto {
+  /** The methodology. */
+  methodology: Methodology;
+  /** Whether the organization has chosen this methodology's default set; false while it is the one Wayd ships. */
+  isCustomized: boolean;
+  /**
+     * Every metric that applies to teams of the methodology: those in the default set first, by position, then the
+     * rest by name.
+     */
+  metrics: TeamMetricDefaultsMetricDto[];
+}
+
+/**
+ * The span a metric is computed over.
+ */
+export interface MetricWindowRequest {
+  /** How many days or periods. */
+  length: number;
+  /** `Days`, ending today in the record's time zone, or `Periods`, its most recent completed sprints or cadence periods. */
+  unit: MetricWindowUnit;
+}
+
+/**
+ * One metric in a record's metric set, and how it is read.
+ */
+export interface MetricChoiceRequest {
+  /** The metric's code, as the get metric set endpoint lists it. */
+  code: string;
+  /**
+     * Whether the home page shows it as well as the record's own page. Left out: true.
+     * @nullable
+     */
+  showOnHome?: boolean | null;
+  /**
+     * The window it is computed over, in the unit and within the limits its `windowSetting` gives. Left out: the
+     * metric's default, which follows any change to it. Refused for a metric with no `windowSetting`.
+     */
+  window?: MetricWindowRequest | null;
+  /**
+     * How its items are sampled. Left out: the metric's default, which follows any change to it. Refused for a metric
+     * with no `defaultSampling`.
+     */
+  sampling?: KpiSamplingRequest | null;
+}
+
+/**
+ * A metric a record could add to its set, with the settings it takes.
+ */
+export interface MetricOptionDto {
+  /** The metric's code, as a set is saved with. */
+  code: string;
+  /** What the metric is called. */
+  name: string;
+  /** What it measures and how. */
+  description: string;
+  /** What sort of quantity it measures. */
+  kind: KpiMetricKind;
+  /** What its values are counted in. */
+  unit: MetricUnitDto;
+  /** The windows it may be set to and its default; null for a metric with none. */
+  windowSetting?: MetricWindowSettingDto | null;
+  /** The sampling it uses until one is chosen; null for a metric that takes no sampling. */
+  defaultSampling?: KpiSamplingDto | null;
+}
+
+/**
+ * A record's metric set: the metrics it shows, in order, with how each is read, and the metrics it could add.
+ * Returned by the get metric set endpoint.
+ */
+export interface MetricSetDto {
+  /** The registered subject type of the record, such as `organization.team`. */
+  subjectType: string;
+  /** The record's id. */
+  subjectId: string;
+  /** The record's name. */
+  name: string;
+  /**
+     * The record's short code or key, when it has one.
+     * @nullable
+     */
+  code?: string | null;
+  /** Whether you may change the record's metric set. */
+  canManage: boolean;
+  /**
+     * Whether the record follows its default set, which changes with the record and the organization's defaults;
+     * false once it has saved a set of its own.
+     */
+  isDefault: boolean;
+  /** The metrics the record shows, in order. */
+  metrics: MetricSetMetricDto[];
+  /** The metrics that apply to the record and are not in its set, by name: what it could add. */
+  available: MetricOptionDto[];
+}
+
+/**
  * Another module, named where one module refers to it.
  */
 export interface ModuleReferenceDto {
@@ -12051,41 +12306,6 @@ export interface MyProjectTaskDto {
 }
 
 /**
- * A reporting period of a Kanban team's cadence.
- */
-export interface MyTeamReportingPeriodResponse {
-  /** The period's first day. */
-  start: string & { readonly __brand: 'CalendarDate' };
-  /** The period's last day, included in it. */
-  end: string & { readonly __brand: 'CalendarDate' };
-}
-
-/**
- * A Kanban team's flow: what it has in progress, and what it finished lately.
- */
-export interface MyTeamFlowSummaryResponse {
-  /** The team's current reporting period, or null when the team has no reporting cadence. */
-  currentPeriod?: MyTeamReportingPeriodResponse | null;
-  /** Requirement-tier work items in an In Progress-category status now. */
-  inProgressCount: number;
-  /**
-     * The first day `completedCount` counts from, in the team's time zone: 13 days before today, or
-     * the day the team became Kanban when that is later.
-     */
-  completedSince: string & { readonly __brand: 'CalendarDate' };
-  /** Requirement-tier work items finished from `completedSince` through today. */
-  completedCount: number;
-  /**
-     * The average cycle time in days of the items `completedCount` counts, as the cycle time report shows by
-     * default; null when none has one.
-     * @nullable
-     */
-  averageCycleTimeDays?: number | null;
-  /** The work item in progress longest, or null when nothing in progress has a start time. */
-  oldestInProgress?: InProgressWorkItemDto | null;
-}
-
-/**
  * A team of teams' open cross-team dependencies, by planning health.
  */
 export interface MyTeamOfTeamsDependenciesResponse {
@@ -12274,8 +12494,7 @@ export interface MyTeamSummaryResponse {
   partOf?: TeamNavigationDto | null;
   /**
      * How the team works today, read from the operating model that covers today's date in the team's own time
-     * zone. Null when no operating model covers today, in which case neither `sprint` nor
-     * `flow` is returned.
+     * zone. Null when no operating model covers today, in which case `sprint` is not returned.
      */
   methodology?: Methodology | null;
   /**
@@ -12285,8 +12504,13 @@ export interface MyTeamSummaryResponse {
   timeZone?: string | null;
   /** A Scrum team's sprint. Null for any other team, or without the View Iterations permission. */
   sprint?: MyTeamSprintSummaryResponse | null;
-  /** A Kanban team's flow. Null for any other team, or without the View Work Items permission. */
-  flow?: MyTeamFlowSummaryResponse | null;
+  /**
+     * The metrics the team's metric set marks for the home page, in the set's order, each computed as the team's
+     * overview computes it. A team that has not saved a set shows every metric of its default set; one with no
+     * operating model today has none. Null without the View Teams permission.
+     * @nullable
+     */
+  metrics?: HomeMetricDto[] | null;
   /**
      * The team's open dependencies by planning health, counted as its Dependencies section lists them, including
      * those within the team. Null without the View Work Items permission.
@@ -13993,27 +14217,34 @@ export interface ProjectScoreOutputDto {
 }
 
 /**
- * A single project's current-model score breakdown for the ranking board.
+ * A single project's score breakdown for the ranking board, from its current score.
  */
 export interface ProjectRankingScoreDto {
   /** The id of the project this breakdown belongs to. */
   projectId: string;
-  /** Criterion ratings from the current-model score; empty when there is no matching score. */
+  /** The version of the portfolio's scoring model the score was taken with. */
+  scoringModelVersion: number;
+  /**
+     * Whether the score was taken with an earlier version of the portfolio's scoring model, so it does not compare
+     * with scores from the current version until the project is scored again.
+     */
+  needsRescore: boolean;
+  /** Criterion ratings from the score, in the order of the version it was taken with. */
   ratings: ProjectScoreRatingDto[];
-  /** Output values from the current-model score; empty when there is no matching score. */
+  /** Output values from the score, in the order of the version it was taken with. */
   outputs: ProjectScoreOutputDto[];
 }
 
 /**
  * Score breakdown for a portfolio's ranking board: the portfolio's current scoring model definition
- * plus, per project, the criterion ratings and output values from that project's current score — but
- * only when the current score was produced by the portfolio's current model. Projects scored under a
- * different or older model, or not yet scored, are left out.
+ * plus, per project, the criterion ratings and output values from that project's current score — when that
+ * score was taken with the portfolio's model, on its current version or an earlier one. A score from an earlier
+ * version is flagged as needing a re-score. Projects scored with a different model, or not yet scored, are left out.
  */
 export interface PortfolioRankingScoreboardDto {
   /** The portfolio's current scoring model definition, or null if no model is assigned. */
   scoringModel?: ScoringModelDetailsDto | null;
-  /** Per-project score breakdown for the current model; projects with no current-model score are omitted. */
+  /** Per-project score breakdown for the portfolio's model; projects with no score from it are omitted. */
   projects: ProjectRankingScoreDto[];
 }
 
@@ -14524,6 +14755,18 @@ export interface ScoreSummaryDto {
   scoredBy?: EmployeeNavigationDto | null;
   /** The scoring model's name, as it was at scoring time. */
   scoringModelName: string;
+  /**
+     * The version of the portfolio's scoring model the score was taken with; null when it was taken with another
+     * model, or the portfolio has none.
+     * @nullable
+     */
+  scoringModelVersion?: number | null;
+  /**
+     * Whether the score was taken with anything but the current version of the portfolio's scoring model (an
+     * earlier version, or another model), so it does not rank with the portfolio's other projects until the
+     * project is scored again. False when the portfolio has no scoring model.
+     */
+  needsRescore: boolean;
 }
 
 /**
@@ -15176,12 +15419,14 @@ export interface ProjectScoreDetailsDto {
   projectId: string;
   /** The score's position in the project's score history, increasing with each score; the highest is the project's current score. */
   sequence: number;
-  /** The id of the scoring model used. The model may since have been changed or archived; the score keeps what it was scored against. */
+  /** The id of the scoring model version used. The version may since have been superseded or its model archived; the score keeps what it was scored against. */
   scoringModelId: string;
   /** The scoring model's numeric key, as it was at scoring time. */
   scoringModelKey: number;
   /** The scoring model's name, as it was at scoring time. */
   scoringModelName: string;
+  /** The number of the scoring model version used, from 1. */
+  scoringModelVersion: number;
   /** The value of the model's primary output: the project's headline score. */
   primaryValue: number;
   /** When the score was recorded. */
@@ -15203,12 +15448,14 @@ export interface ProjectScoreSummaryDto {
   id: string;
   /** The score's position in the project's score history, increasing with each score; the highest is the project's current score. */
   sequence: number;
-  /** The id of the scoring model used. The model may since have been changed or archived; the score keeps what it was scored against. */
+  /** The id of the scoring model version used. The version may since have been superseded or its model archived; the score keeps what it was scored against. */
   scoringModelId: string;
   /** The scoring model's numeric key, as it was at scoring time. */
   scoringModelKey: number;
   /** The scoring model's name, as it was at scoring time. */
   scoringModelName: string;
+  /** The number of the scoring model version used, from 1. */
+  scoringModelVersion: number;
   /** The value of the model's primary output: the project's headline score. */
   primaryValue: number;
   /** When the score was recorded. */
@@ -16675,6 +16922,18 @@ export interface SaveDiscussionSettingsRequest {
 }
 
 /**
+ * A record's metric set, replacing the one it shows.
+ */
+export interface SaveMetricSetRequest {
+  /**
+     * The metrics, in the order the record shows them: at least one and at most 20, each once. A metric newly added
+     * must apply to the record; one already in its set may stay though it no longer applies.
+     * @minItems 1
+     */
+  metrics: MetricChoiceRequest[];
+}
+
+/**
  * Organization-wide scheduling defaults: working week, working day length, holiday calendar and sprint commitment
  * timing. Returned by the get scheduling settings endpoint.
  */
@@ -16884,10 +17143,12 @@ export interface ScoringModelEvaluationDto {
 }
 
 /**
- * A scoring model as listed, with counts of its parts in place of the parts themselves.
+ * A scoring model as listed: its family's identity with the version it is shown by — the current version, or the
+ * draft until one is activated — and counts of that version's parts in place of the parts themselves. Mapped from
+ * that version.
  */
 export interface ScoringModelListDto {
-  /** The scoring model's id. */
+  /** The scoring model's id: its family's, which portfolios and intake desks are assigned. */
   id: string;
   /** The scoring model's numeric key, unique across scoring models. */
   key: number;
@@ -16895,13 +17156,20 @@ export interface ScoringModelListDto {
   name: string;
   /** What the model is for and when to use it. */
   description: string;
-  /** The model's lifecycle state: 1 Proposed, 2 Active or 3 Archived. */
+  /**
+     * The model's lifecycle state: 1 Proposed, no version activated yet; 2 Active, available for scoring; 3
+     * Archived, no longer assignable.
+     */
   state: SimpleNavigationDto;
-  /** Number of criteria in the model. */
+  /** The id of the version shown: the model's current version, or its draft when none is active. */
+  versionId: string;
+  /** The shown version's number within the model, from 1. */
+  version: number;
+  /** Number of criteria in the shown version. */
   criterionCount: number;
-  /** Number of rating scales in the model. */
+  /** Number of rating scales in the shown version. */
   scaleCount: number;
-  /** Number of outputs in the model. */
+  /** Number of outputs in the shown version. */
   outputCount: number;
 }
 
@@ -16939,6 +17207,45 @@ export const ScoringModelState = {
   Active: 'Active',
   Archived: 'Archived',
 } as const;
+
+/**
+ * One version of a scoring model in its list of versions: its number, state and change note, with counts of its
+ * parts in place of the parts themselves.
+ */
+export interface ScoringModelVersionListDto {
+  /** The version's id, which the version endpoints take. */
+  id: string;
+  /** The version's number within the model, from 1. */
+  version: number;
+  /**
+     * The version's lifecycle state: 1 Proposed, a draft; 2 Active, the model's current version, which new scores are
+     * taken with; 3 Superseded, replaced by a later version and kept so older scores show what they were scored on.
+     */
+  state: SimpleNavigationDto;
+  /**
+     * What the version changes, as its author described it; null when none was given.
+     * @nullable
+     */
+  changeNote?: string | null;
+  /** How many criteria the version has. */
+  criterionCount: number;
+  /** How many rating scales the version has. */
+  scaleCount: number;
+  /** How many outputs the version has. */
+  outputCount: number;
+}
+
+/**
+ * What a scoring model version changes: given when it is created, and editable while it is a draft.
+ */
+export interface ScoringModelVersionRequest {
+  /**
+     * What the version changes, such as "Added Strategic Fit"; omit or leave empty for none.
+     * @maxLength 256
+     * @nullable
+     */
+  changeNote?: string | null;
+}
 
 /**
  * Adds a rating level to a scale of a proposed scoring model, or replaces an existing level's label and value.
@@ -17321,6 +17628,20 @@ export interface SetTaskDescriptionRequest {
 export interface SetTaskPersonasRequest {
   /** Every persona tagged on the task, replacing the current set. */
   personaIds: string[];
+}
+
+/**
+ * The metrics in a methodology's default team set, in order, replacing the current choice for it.
+ */
+export interface SetTeamMetricDefaultsRequest {
+  /**
+     * The codes of the metrics in the default set, in the order teams show them: at least one, each once, each a
+     * metric that applies to teams of the methodology, and at least one that teams without a reporting cadence can
+     * show. Every other metric that applies is left out.
+     * @items.minLength 1
+     * @items.maxLength 64
+     */
+  metrics: string[];
 }
 
 /**
@@ -19879,6 +20200,15 @@ export interface TeamMembershipDto {
   end?: string & { readonly __brand: 'CalendarDate' } | null;
   /** Where the membership stands today: Past, Active or Future. */
   state: string;
+}
+
+/**
+ * The organization's default team metric set for each methodology: what a team shows until it saves a set of its
+ * own. Returned by the get team metric defaults endpoint.
+ */
+export interface TeamMetricDefaultsDto {
+  /** One entry per methodology, in the methodologies' order. */
+  methodologies: MethodologyMetricDefaultsDto[];
 }
 
 /**
@@ -22446,7 +22776,7 @@ export interface UpdateSchedulingSettingsRequest {
 }
 
 /**
- * Replaces a proposed scoring model's name and description; active and archived models cannot be changed.
+ * Replaces a scoring model's name and description; an archived model's cannot be changed.
  */
 export interface UpdateScoringModelRequest {
   /**
@@ -25310,6 +25640,11 @@ export type SystemSettingsGetKpiMetricsSettingsActivitiesParams = {
 };
 
 export type SystemSettingsGetProductTagSettingsActivitiesParams = {
+  page?: number;
+  pageSize?: number;
+};
+
+export type SystemSettingsGetTeamMetricDefaultsActivitiesParams = {
   page?: number;
   pageSize?: number;
 };

@@ -862,7 +862,7 @@ public sealed class IntakeDeskTests
     public void ChangeScoringModel_ToAnActiveModel_AssignsItAndRaisesTheChange()
     {
         // Arrange
-        var model = _scoringModelFaker.AsActiveWsjf();
+        var model = _scoringModelFaker.AsActiveWsjf().Family!;
         var sut = new IntakeDeskFaker().Generate();
         var revision = sut.Revision;
 
@@ -871,8 +871,8 @@ public sealed class IntakeDeskTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        sut.ScoringModelId.Should().Be(model.Id);
-        sut.ScoresWith(model).Should().BeTrue();
+        sut.ScoringModelFamilyId.Should().Be(model.Id);
+        sut.ScoresWith(model.CurrentVersion!).Should().BeTrue();
         sut.Revision.Should().Be(revision + 1);
         var raised = sut.DomainEvents.OfType<IntakeDeskScoringModelChangedEvent>().Should().ContainSingle().Subject;
         raised.FromScoringModelId.Should().BeNull();
@@ -885,8 +885,8 @@ public sealed class IntakeDeskTests
     public void ChangeScoringModel_ToAnotherModel_CarriesBothEnds()
     {
         // Arrange
-        var from = _scoringModelFaker.AsActiveWsjf();
-        var to = _scoringModelFaker.AsActiveWsjf();
+        var from = _scoringModelFaker.AsActiveWsjf().Family!;
+        var to = _scoringModelFaker.AsActiveWsjf().Family!;
         var sut = new IntakeDeskFaker().WithScoringModel(from).Generate();
 
         // Act
@@ -894,7 +894,7 @@ public sealed class IntakeDeskTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        sut.ScoringModelId.Should().Be(to.Id);
+        sut.ScoringModelFamilyId.Should().Be(to.Id);
         var raised = sut.DomainEvents.OfType<IntakeDeskScoringModelChangedEvent>().Should().ContainSingle().Subject;
         raised.FromScoringModelId.Should().Be(from.Id);
         raised.FromScoringModelName.Should().Be(from.Name);
@@ -905,7 +905,7 @@ public sealed class IntakeDeskTests
     public void ChangeScoringModel_ToNull_StopsScoring()
     {
         // Arrange
-        var from = _scoringModelFaker.AsActiveWsjf();
+        var from = _scoringModelFaker.AsActiveWsjf().Family!;
         var sut = new IntakeDeskFaker().WithScoringModel(from).Generate();
 
         // Act
@@ -913,7 +913,7 @@ public sealed class IntakeDeskTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        sut.ScoringModelId.Should().BeNull();
+        sut.ScoringModelFamilyId.Should().BeNull();
         var raised = sut.DomainEvents.OfType<IntakeDeskScoringModelChangedEvent>().Should().ContainSingle().Subject;
         raised.FromScoringModelId.Should().Be(from.Id);
         raised.ToScoringModelId.Should().BeNull();
@@ -923,7 +923,7 @@ public sealed class IntakeDeskTests
     public void ChangeScoringModel_ToTheSameModel_ChangesNothing()
     {
         // Arrange
-        var model = _scoringModelFaker.AsActiveWsjf();
+        var model = _scoringModelFaker.AsActiveWsjf().Family!;
         var sut = new IntakeDeskFaker().WithScoringModel(model).Generate();
         var revision = sut.Revision;
 
@@ -940,7 +940,7 @@ public sealed class IntakeDeskTests
     public void ChangeScoringModel_KeepingAModelArchivedSinceItWasChosen_ChangesNothing()
     {
         // Arrange — the settings form offers the desk's archived model, and saving it untouched must not fail
-        var model = _scoringModelFaker.AsActiveWsjf();
+        var model = _scoringModelFaker.AsActiveWsjf().Family!;
         var sut = new IntakeDeskFaker().WithScoringModel(model).Generate();
         model.Archive(EventActor.System, _dateTimeProvider.Now);
 
@@ -949,7 +949,7 @@ public sealed class IntakeDeskTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
-        sut.ScoringModelId.Should().Be(model.Id);
+        sut.ScoringModelFamilyId.Should().Be(model.Id);
         sut.DomainEvents.Should().BeEmpty();
     }
 
@@ -959,7 +959,7 @@ public sealed class IntakeDeskTests
     public void ChangeScoringModel_ToAModelThatIsNotActive_Fails(ScoringModelState state)
     {
         // Arrange
-        var model = state == ScoringModelState.Proposed ? _scoringModelFaker.AsProposedWsjf() : _scoringModelFaker.AsActiveWsjf();
+        var model = state == ScoringModelState.Proposed ? _scoringModelFaker.AsProposedWsjf().Family! : _scoringModelFaker.AsActiveWsjf().Family!;
         if (state == ScoringModelState.Archived)
             model.Archive(EventActor.System, _dateTimeProvider.Now);
         var sut = new IntakeDeskFaker().Generate();
@@ -969,7 +969,7 @@ public sealed class IntakeDeskTests
 
         // Assert
         result.IsFailure.Should().BeTrue();
-        sut.ScoringModelId.Should().BeNull();
+        sut.ScoringModelFamilyId.Should().BeNull();
         sut.DomainEvents.Should().BeEmpty();
     }
 
@@ -977,13 +977,30 @@ public sealed class IntakeDeskTests
     public void ChangeScoringModel_WhenTheCurrentModelIsNotTheDesks_Throws()
     {
         // Arrange
-        var sut = new IntakeDeskFaker().WithScoringModel(_scoringModelFaker.AsActiveWsjf()).Generate();
+        var sut = new IntakeDeskFaker().WithScoringModel(_scoringModelFaker.AsActiveWsjf().Family!).Generate();
 
         // Act
         Action act = () => sut.ChangeScoringModel(null, null, EventActor.System, _dateTimeProvider.Now);
 
         // Assert
         act.Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
+    public void ScoresWith_OnlyTheCurrentVersionOfTheDesksModel()
+    {
+        // Arrange — a draft of the desk's model, and the current version of another model
+        var draft = _scoringModelFaker.AsProposedWsjf();
+        var other = _scoringModelFaker.AsActiveWsjf();
+        var sut = new IntakeDeskFaker().WithScoringModel(draft.Family!).Generate();
+
+        // Act
+        var scoresWithDraft = sut.ScoresWith(draft);
+        var scoresWithOther = sut.ScoresWith(other);
+
+        // Assert
+        scoresWithDraft.Should().BeFalse("a draft is not what the desk's requests are scored with");
+        scoresWithOther.Should().BeFalse();
     }
 
     #endregion Scoring model

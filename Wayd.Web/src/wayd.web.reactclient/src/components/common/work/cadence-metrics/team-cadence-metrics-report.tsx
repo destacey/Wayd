@@ -6,6 +6,7 @@ import {
   Flex,
   Segmented,
   Select,
+  Skeleton,
   Space,
   Spin,
   Table,
@@ -20,12 +21,17 @@ import {
   TeamCadencePeriodDto,
 } from '@/src/services/api/wayd.schemas'
 import { useGetTeamCadenceMetricsQuery } from '@/src/store/features/organizations/team-api'
+import {
+  MetricSubjectTypes,
+  useGetMetricSetQuery,
+} from '@/src/store/features/common/metrics-api'
 import { useLocalStorageState } from '@/src/hooks'
 import { sizingMethodLabel, sizingMethodMeasure } from '@/src/utils'
 import { formatReportingCadence } from '../../scheduling/reporting-cadence-fields'
 import { METRIC_CARD_FLEX, MetricCard } from '../../metrics'
 import WaydEmpty from '../../wayd-empty'
 import WaydTooltip from '../../wayd-tooltip'
+import { teamCadenceWindowStart } from '../team-metric-window.start'
 import {
   formatVelocity,
   formatVelocityAverage,
@@ -57,7 +63,7 @@ export interface TeamCadenceMetricsReportViewProps {
   metrics?: TeamCadenceMetricsDto
   isLoading: boolean
   error?: unknown
-  /** The window shown: the viewer's choice, or the organization's until they make one. */
+  /** The window shown: the viewer's choice or the one the report started on; undefined, the organization's. */
   periodWindow?: number
   onPeriodWindowChange: (periodWindow: number) => void
   byCount: boolean
@@ -225,10 +231,7 @@ export const TeamCadenceMetricsReportView: FC<
             popupMatchSelectWidth={false}
             options={WINDOW_OPTIONS.map((value) => ({
               value,
-              label:
-                value === metrics?.defaultPeriodWindow
-                  ? `${value} periods (default)`
-                  : `${value} periods`,
+              label: `${value} periods`,
             }))}
           />
         </Space>
@@ -255,16 +258,41 @@ export const TeamCadenceMetricsReportView: FC<
 
 export interface TeamCadenceMetricsReportProps {
   teamId: string
+  /** The window a link opens the report at, which wins over the team's. */
+  start?: number
 }
 
 /**
- * A Kanban team's velocity over its reporting cadence. It opens at the
- * organization's window every time: another range is for this visit only.
+ * A Kanban team's velocity over its reporting cadence. It opens at the window
+ * a link gives, or else the one the team's velocity metric reads: another
+ * window is for this visit only.
  */
 export const TeamCadenceMetricsReport: FC<TeamCadenceMetricsReportProps> = ({
   teamId,
+  start,
 }) => {
-  const [periodWindow, setPeriodWindow] = useState<number | undefined>()
+  const { data: metricSet, isLoading } = useGetMetricSetQuery(
+    { subjectType: MetricSubjectTypes.Team, subjectId: teamId },
+    { skip: !teamId },
+  )
+
+  // The window takes its first value on mount, so it waits for the set. If it
+  // fails to load, the report opens at the organization's window.
+  if (isLoading) return <Skeleton active />
+
+  return (
+    <TeamCadenceMetricsReportContent
+      teamId={teamId}
+      initialPeriodWindow={start ?? teamCadenceWindowStart(metricSet)}
+    />
+  )
+}
+
+const TeamCadenceMetricsReportContent: FC<{
+  teamId: string
+  initialPeriodWindow?: number
+}> = ({ teamId, initialPeriodWindow }) => {
+  const [periodWindow, setPeriodWindow] = useState(initialPeriodWindow)
   // Shared with the sprint metrics, so both stay in the unit last chosen.
   const [byCount, setByCount] = useLocalStorageState(
     'sprint-overview-by-count',

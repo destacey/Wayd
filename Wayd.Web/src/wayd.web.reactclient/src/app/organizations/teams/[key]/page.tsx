@@ -64,7 +64,25 @@ import TeamProducts from '@/src/app/product-management/products/_components/team
 import ManageTeamProductsButton from '@/src/app/product-management/products/_components/manage-team-products-button'
 import useCanViewTeamProducts from '@/src/app/product-management/products/_components/use-can-view-team-products'
 
-import { parseCycleTimeReportStart } from '@/src/components/common/work/cycle-time-report.start'
+import {
+  CYCLE_TIME_REPORT_START_PARAMS,
+  parseCycleTimeReportStart,
+} from '@/src/components/common/work/cycle-time-report.start'
+import {
+  parseMetricWindowStart,
+  WINDOW_PARAM,
+} from '@/src/components/common/work/team-metric-window.start'
+import {
+  MAX_SPRINT_WINDOW,
+  MIN_SPRINT_WINDOW,
+} from '@/src/components/common/work/sprint-metrics/team-sprint-metrics-formatting'
+import {
+  MAX_PERIOD_WINDOW,
+  MIN_PERIOD_WINDOW,
+} from '@/src/components/common/work/cadence-metrics/team-cadence-metrics-formatting'
+
+// Where a metric card opens a report; they belong to that one visit.
+const REPORT_START_PARAMS = [...CYCLE_TIME_REPORT_START_PARAMS, WINDOW_PARAM]
 
 const CycleTimeReport = dynamic(
   () =>
@@ -468,9 +486,28 @@ const TeamDetailsPage = (props: { params: Promise<{ key: string }> }) => {
       case TeamTabs.ThroughputForecast:
         return <TeamThroughputForecastReport teamCode={team!.code} />
       case TeamTabs.SprintMetrics:
-        return <TeamSprintMetricsReport teamId={team!.id!} />
+        return (
+          <TeamSprintMetricsReport
+            teamId={team!.id!}
+            velocityBySprints={isScrumTeam}
+            start={parseMetricWindowStart(
+              searchParams,
+              MIN_SPRINT_WINDOW,
+              MAX_SPRINT_WINDOW,
+            )}
+          />
+        )
       case TeamTabs.Velocity:
-        return <TeamCadenceMetricsReport teamId={team!.id!} />
+        return (
+          <TeamCadenceMetricsReport
+            teamId={team!.id!}
+            start={parseMetricWindowStart(
+              searchParams,
+              MIN_PERIOD_WINDOW,
+              MAX_PERIOD_WINDOW,
+            )}
+          />
+        )
       case TeamTabs.WorkDistribution:
         return (
           // A new zone changes the report's default range, which it reads once.
@@ -655,6 +692,7 @@ const TeamDetailsPage = (props: { params: Promise<{ key: string }> }) => {
         sections={sections}
         reports={reports}
         defaultSection={TeamTabs.Overview}
+        startParams={REPORT_START_PARAMS}
         record={{
           name: team.name,
           subtitle: 'Team Details',

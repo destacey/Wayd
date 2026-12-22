@@ -234,7 +234,7 @@ describe('TeamOverview', () => {
       })
     }
 
-    it("opens the sprint metrics report from a Scrum team's velocity", async () => {
+    it("opens the sprint metrics report at a Scrum team's velocity window", async () => {
       // Arrange
       showsVelocity()
       render(
@@ -250,10 +250,10 @@ describe('TeamOverview', () => {
 
       // Assert
       expect(screen.getByText('Last 5 sprints')).toBeInTheDocument()
-      expect(navigate).toHaveBeenCalledWith('sprint-metrics', undefined)
+      expect(navigate).toHaveBeenCalledWith('sprint-metrics', { window: '5' })
     })
 
-    it("reads a Kanban team's velocity over its cadence periods", async () => {
+    it("reads a Kanban team's velocity over its cadence periods, and opens the velocity report at that window", async () => {
       // Arrange
       showsVelocity()
       const kanban = {
@@ -267,7 +267,7 @@ describe('TeamOverview', () => {
 
       // Assert
       expect(screen.getByText('Last 5 periods')).toBeInTheDocument()
-      expect(navigate).toHaveBeenCalledWith('velocity', undefined)
+      expect(navigate).toHaveBeenCalledWith('velocity', { window: '5' })
     })
 
     it('opens the cycle time report at the card’s own window and sampling', async () => {

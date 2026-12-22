@@ -140,6 +140,52 @@ describe('RecordLayout', () => {
     )
   })
 
+  it('drops the start parameters when leaving the section they opened', async () => {
+    // Arrange
+    mockParams = new URLSearchParams(
+      'section=cycle-time&from=2026-01-01&programStatus=2',
+    )
+    renderLayout({ startParams: ['from', 'window'] })
+
+    // Act
+    await userEvent.click(screen.getByRole('tab', { name: /Backlog/ }))
+
+    // Assert
+    expect(mockReplace).toHaveBeenCalledWith(
+      '/organizations/teams/14?section=backlog&programStatus=2',
+      { scroll: false },
+    )
+  })
+
+  it('drops the start parameters when returning to the default section', async () => {
+    // Arrange
+    mockParams = new URLSearchParams('section=backlog&window=5')
+    renderLayout({ startParams: ['window'] })
+
+    // Act
+    await userEvent.click(screen.getByRole('tab', { name: /Overview/ }))
+
+    // Assert
+    expect(mockReplace).toHaveBeenCalledWith('/organizations/teams/14', {
+      scroll: false,
+    })
+  })
+
+  it('keeps the start parameters when the active section is chosen again', async () => {
+    // Arrange
+    mockParams = new URLSearchParams('section=backlog&window=5')
+    renderLayout({ startParams: ['window'] })
+
+    // Act
+    await userEvent.click(screen.getByRole('tab', { name: /Backlog/ }))
+
+    // Assert
+    expect(mockReplace).not.toHaveBeenCalledWith(
+      '/organizations/teams/14?section=backlog',
+      expect.anything(),
+    )
+  })
+
   it('addresses reports the same way as sections', async () => {
     // Arrange
     renderLayout()

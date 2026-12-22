@@ -31,6 +31,15 @@ const calendarDate = (value: string | null) => {
   }
 }
 
+/** The URL search parameters a link opens the report with. */
+export const CYCLE_TIME_REPORT_START_PARAMS = [
+  'from',
+  'to',
+  'statistic',
+  'percentile',
+  'outliers',
+] as const
+
 /** A start as URL search parameters, so a link can open the report at it. */
 export const cycleTimeReportStartParams = (
   start: CycleTimeReportStart,

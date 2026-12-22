@@ -6,6 +6,7 @@ import {
   Flex,
   Segmented,
   Select,
+  Skeleton,
   Space,
   Spin,
   Table,
@@ -22,6 +23,10 @@ import {
   TeamSprintMetricsSprintDto,
 } from '@/src/services/api/wayd.schemas'
 import { useGetTeamSprintMetricsQuery } from '@/src/store/features/organizations/team-api'
+import {
+  MetricSubjectTypes,
+  useGetMetricSetQuery,
+} from '@/src/store/features/common/metrics-api'
 import { useLocalStorageState } from '@/src/hooks'
 import { sizingMethodLabel, sizingMethodMeasure } from '@/src/utils'
 import {
@@ -31,6 +36,7 @@ import {
 import { METRIC_CARD_FLEX, MetricCard } from '../../metrics'
 import WaydEmpty from '../../wayd-empty'
 import WaydTooltip from '../../wayd-tooltip'
+import { teamSprintWindowStart } from '../team-metric-window.start'
 import {
   EXCLUSION_DESCRIPTIONS,
   EXCLUSION_LABELS,
@@ -69,7 +75,7 @@ export interface TeamSprintMetricsReportViewProps {
   metrics?: TeamSprintMetricsDto
   isLoading: boolean
   error?: unknown
-  /** The window shown: the viewer's choice, or the organization's until they make one. */
+  /** The window shown: the viewer's choice or the one the report started on; undefined, the organization's. */
   sprintWindow?: number
   onSprintWindowChange: (sprintWindow: number) => void
   byCount: boolean
@@ -258,10 +264,7 @@ export const TeamSprintMetricsReportView: FC<
             popupMatchSelectWidth={false}
             options={WINDOW_OPTIONS.map((value) => ({
               value,
-              label:
-                value === metrics?.defaultSprintWindow
-                  ? `${value} sprints (default)`
-                  : `${value} sprints`,
+              label: `${value} sprints`,
             }))}
           />
         </Space>
@@ -288,18 +291,47 @@ export const TeamSprintMetricsReportView: FC<
 
 export interface TeamSprintMetricsReportProps {
   teamId: string
+  /** Whether the team's velocity is read over its sprints rather than cadence periods, so its window counts sprints. */
+  velocityBySprints: boolean
+  /** The window a link opens the report at, which wins over the team's. */
+  start?: number
 }
 
 /**
  * A team's velocity, predictability and say/do over its last completed standard
- * sprints. It opens at the organization's sprint window every time: another
- * range is for this visit only, so two people looking at a team start from the
- * same figures.
+ * sprints. It opens at the window a link gives, or else the one the team's
+ * metric set reads the three over: another window is for this visit only, so
+ * two people looking at a team start from the same figures.
  */
 export const TeamSprintMetricsReport: FC<TeamSprintMetricsReportProps> = ({
   teamId,
+  velocityBySprints,
+  start,
 }) => {
-  const [sprintWindow, setSprintWindow] = useState<number | undefined>()
+  const { data: metricSet, isLoading } = useGetMetricSetQuery(
+    { subjectType: MetricSubjectTypes.Team, subjectId: teamId },
+    { skip: !teamId },
+  )
+
+  // The window takes its first value on mount, so it waits for the set. If it
+  // fails to load, the report opens at the organization's window.
+  if (isLoading) return <Skeleton active />
+
+  return (
+    <TeamSprintMetricsReportContent
+      teamId={teamId}
+      initialSprintWindow={
+        start ?? teamSprintWindowStart(metricSet, velocityBySprints)
+      }
+    />
+  )
+}
+
+const TeamSprintMetricsReportContent: FC<{
+  teamId: string
+  initialSprintWindow?: number
+}> = ({ teamId, initialSprintWindow }) => {
+  const [sprintWindow, setSprintWindow] = useState(initialSprintWindow)
   // Shared with the sprint page, so both stay in the unit last chosen.
   const [byCount, setByCount] = useLocalStorageState(
     'sprint-overview-by-count',

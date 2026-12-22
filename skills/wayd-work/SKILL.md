@@ -149,4 +149,4 @@ Work configuration classifies work items so they compare across teams and tools.
 
 ## Feature-gated tools
 
-`Workspaces_GetWorkItemForecast` needs the delivery-forecasting feature flag, and `Sprints_GetCapacity` the team-capacity-management flag. With the flag off, each answers 404: when the record exists, say the feature is turned off rather than reporting the record missing.
+`Workspaces_GetWorkItemForecast` needs the delivery-forecasting feature flag, and `Sprints_GetCapacity` the team-capacity-management flag. With its flag off, each is not offered: say the feature is turned off rather than that the record has none.

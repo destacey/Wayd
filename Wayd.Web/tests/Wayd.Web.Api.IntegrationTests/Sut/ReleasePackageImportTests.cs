@@ -4,6 +4,7 @@ using Wayd.Common.Application.Imports.Commands;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Domain.Enums.Imports;
 using Wayd.Common.Domain.Enums.ProductManagement;
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Infrastructure.Auth;
 using Wayd.ProductManagement.Application;
 using Wayd.ProductManagement.Application.Products.Commands;
@@ -18,11 +19,15 @@ namespace Wayd.Web.Api.IntegrationTests.Sut;
 /// keeps out only itself and its manifest, not the rest of the file.
 /// </summary>
 [Collection(SqlServerApiTestCollection.Name)]
-public sealed class ReleasePackageImportTests(WaydSqlServerApiFactory factory)
+public sealed class ReleasePackageImportTests(WaydSqlServerApiFactory factory) : IAsyncLifetime
 {
     private const string UserId = "release-package-import-test";
 
     private readonly WaydSqlServerApiFactory _factory = factory;
+
+    public async ValueTask InitializeAsync() => await ModuleState.Set(_factory, Modules.Names.ProductManagement, true);
+
+    public async ValueTask DisposeAsync() => await ModuleState.Set(_factory, Modules.Names.ProductManagement, false);
 
     [Fact]
     public async Task Import_KeepsOutARejectedPackageWithItsManifest_AndKeepsTheOtherPackages()

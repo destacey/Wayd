@@ -7,7 +7,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Wayd.Common.Application.FeatureManagement;
 using Wayd.Common.Application.FeatureManagement.Commands;
 using Wayd.Common.Application.Interfaces;
-using Wayd.Common.Application.ModuleManagement.Commands;
 using Wayd.Common.Application.Models;
 using Wayd.Common.Application.Persistence;
 using Wayd.Common.Domain.Authorization;
@@ -562,12 +561,5 @@ public sealed class DemandManagementEndpointTests(WaydSqlServerApiFactory factor
         return employee.Id;
     }
 
-    private async Task SetFlag(bool enabled)
-    {
-        using var scope = _factory.Services.CreateScope();
-        await scope.ActAsHarnessAdministrator();
-        var toggled = await scope.ServiceProvider.GetRequiredService<IDispatcher>().Send(
-            new SetModuleStateCommand(Modules.Names.DemandManagement, enabled), TestContext.Current.CancellationToken);
-        Assert.True(toggled.IsSuccess, toggled.IsFailure ? toggled.Error : null);
-    }
+    private Task SetFlag(bool enabled) => ModuleState.Set(_factory, Modules.Names.DemandManagement, enabled);
 }

@@ -69881,7 +69881,7 @@
                 "$ref": "#/components/schemas/EmployeeIntakeInvolvementDto"
               }
             ],
-            "description": "The intake desks the caller is named on and the open requests they raised. Zero when the\ndemand-management feature flag is off."
+            "description": "The intake desks the caller is named on and the open requests they raised. Zero when the\nDemand Management module is off."
           },
           "assignedRiskCount": {
             "type": "integer",
@@ -69890,7 +69890,7 @@
           },
           "teamProductCount": {
             "type": "integer",
-            "description": "How many proposed or active products the caller's teams are linked to, each counted once. Zero when the\nproduct-management feature flag is off.",
+            "description": "How many proposed or active products the caller's teams are linked to, each counted once. Zero when the\nProduct Management module is off.",
             "format": "int32"
           },
           "ownedRoadmapCount": {
@@ -91602,7 +91602,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The keys of the modules to turn on; every other module is turned off. Omitted, each module keeps the state it\ndeclares for a new instance. Refused when a chosen module requires one that is not chosen."
+            "description": "The keys of the modules to turn on; every other module is turned off. Omitted, no module is\nchanged, which on a new instance leaves every module off. Refused when a chosen module requires one that is not chosen."
           }
         },
         "additionalProperties": false,

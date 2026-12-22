@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Wayd.Common.Application.Imports;
 using Wayd.Common.Application.Imports.Commands;
 using Wayd.Common.Domain.Enums.Imports;
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Infrastructure.Auth;
 using Wayd.ProductManagement.Application;
 using Wayd.ProductManagement.Application.Products.Commands;
@@ -23,11 +24,15 @@ namespace Wayd.Web.Api.IntegrationTests.Sut;
 /// or not anything matches, so asking each one about an id nothing has is enough to prove it.
 /// </remarks>
 [Collection(SqlServerApiTestCollection.Name)]
-public sealed class ImportRecordLinkTests(WaydSqlServerApiFactory factory)
+public sealed class ImportRecordLinkTests(WaydSqlServerApiFactory factory) : IAsyncLifetime
 {
     private const string UserId = "import-record-link-test";
 
     private readonly WaydSqlServerApiFactory _factory = factory;
+
+    public async ValueTask InitializeAsync() => await ModuleState.Set(_factory, Modules.Names.ProductManagement, true);
+
+    public async ValueTask DisposeAsync() => await ModuleState.Set(_factory, Modules.Names.ProductManagement, false);
 
     private IServiceScope Scope()
     {

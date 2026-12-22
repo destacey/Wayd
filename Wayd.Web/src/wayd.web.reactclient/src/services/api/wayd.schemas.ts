@@ -6771,14 +6771,14 @@ export interface HomeContextResponse {
   projects: MyProjectsSummaryDto;
   /**
      * The intake desks the caller is named on and the open requests they raised. Zero when the
-     * demand-management feature flag is off.
+     * Demand Management module is off.
      */
   intake: EmployeeIntakeInvolvementDto;
   /** How many open risks are assigned to the caller. */
   assignedRiskCount: number;
   /**
      * How many proposed or active products the caller's teams are linked to, each counted once. Zero when the
-     * product-management feature flag is off.
+     * Product Management module is off.
      */
   teamProductCount: number;
   /** How many active roadmaps the caller is an owner of; archived roadmaps never count. */
@@ -17728,8 +17728,8 @@ export interface SetupRequest {
   /** The administrator's password: at least 8 characters with an uppercase letter, a lowercase letter and a digit. */
   password: string;
   /**
-     * The keys of the modules to turn on; every other module is turned off. Omitted, each module keeps the state it
-     * declares for a new instance. Refused when a chosen module requires one that is not chosen.
+     * The keys of the modules to turn on; every other module is turned off. Omitted, no module is
+     * changed, which on a new instance leaves every module off. Refused when a chosen module requires one that is not chosen.
      * @nullable
      */
   modules?: string[] | null;

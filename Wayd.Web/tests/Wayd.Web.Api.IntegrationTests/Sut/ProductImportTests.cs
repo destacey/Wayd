@@ -7,6 +7,7 @@ using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Application.Persistence;
 using Wayd.Common.Domain.Enums.Imports;
 using Wayd.Common.Domain.Imports;
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Common.Domain.Models.Organizations;
 using Wayd.Infrastructure.Auth;
 using Wayd.Organization.Application.Teams.Commands;
@@ -28,11 +29,15 @@ namespace Wayd.Web.Api.IntegrationTests.Sut;
 /// earlier chunk committed, shows a tree arriving whole.
 /// </remarks>
 [Collection(SqlServerApiTestCollection.Name)]
-public sealed class ProductImportTests(WaydSqlServerApiFactory factory)
+public sealed class ProductImportTests(WaydSqlServerApiFactory factory) : IAsyncLifetime
 {
     private const string UserId = "product-import-test";
 
     private readonly WaydSqlServerApiFactory _factory = factory;
+
+    public async ValueTask InitializeAsync() => await ModuleState.Set(_factory, Modules.Names.ProductManagement, true);
+
+    public async ValueTask DisposeAsync() => await ModuleState.Set(_factory, Modules.Names.ProductManagement, false);
 
     private IServiceScope Scope()
     {

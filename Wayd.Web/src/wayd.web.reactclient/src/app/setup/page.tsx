@@ -52,6 +52,7 @@ export default function SetupPage() {
   // off, so none is chosen until the administrator ticks it.
   const [modules, setModules] = useState<ModuleDto[]>([])
   const [chosenModules, setChosenModules] = useState<string[]>([])
+  const [modulesFailed, setModulesFailed] = useState(false)
   const checkStarted = useRef(false)
 
   useEffect(() => {
@@ -82,6 +83,7 @@ export default function SetupPage() {
             )
           } catch {
             // Without the list setup still works, with every module off.
+            setModulesFailed(true)
           }
           setStatus('ready')
         } else if (status === 409) {
@@ -116,6 +118,23 @@ export default function SetupPage() {
       setConfirmFieldError('')
     }
   }
+
+  // Unticking a module also unticks those that require it, which setup would
+  // otherwise refuse.
+  const toggleModule = (name: string, checked: boolean) =>
+    setChosenModules((current) => {
+      if (checked) return [...current, name]
+      const removed = new Set([name])
+      let size = 0
+      while (size !== removed.size) {
+        size = removed.size
+        for (const other of modules) {
+          if (other.requiredModules.some((r) => removed.has(r.name)))
+            removed.add(other.name)
+        }
+      }
+      return current.filter((n) => !removed.has(n))
+    })
 
   const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -339,11 +358,7 @@ export default function SetupPage() {
                             checked={checked}
                             disabled={!checked && missing.length > 0}
                             onChange={(e) =>
-                              setChosenModules((current) =>
-                                e.target.checked
-                                  ? [...current, module.name]
-                                  : current.filter((n) => n !== module.name),
-                              )
+                              toggleModule(module.name, e.target.checked)
                             }
                           />
                           <span>
@@ -360,6 +375,14 @@ export default function SetupPage() {
                       )
                     })}
                   </fieldset>
+                )}
+
+                {modulesFailed && (
+                  <div style={styles.moduleLegend} role="status">
+                    The list of modules could not be loaded. You can finish
+                    setup with every module off, and turn them on later in
+                    Settings → System → Modules.
+                  </div>
                 )}
 
                 {error && (

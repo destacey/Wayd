@@ -48,6 +48,7 @@ public sealed class SetModuleStateCommandHandlerTests
         moduleSwitch.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<ModuleTurnedOnEvent>()
             .Which.Actor.UserId.Should().Be("admin");
         _dbContext.SaveChangesCallCount.Should().Be(1);
+        _dbContext.CommitCallCount.Should().Be(1);
         _cacheInvalidator.Verify(c => c.InvalidateCache(), Times.Once);
     }
 
@@ -64,6 +65,7 @@ public sealed class SetModuleStateCommandHandlerTests
         // Assert
         result.IsSuccess.Should().BeTrue();
         _dbContext.SaveChangesCallCount.Should().Be(0);
+        _dbContext.CommitCallCount.Should().Be(0);
         _cacheInvalidator.Verify(c => c.InvalidateCache(), Times.Never);
     }
 

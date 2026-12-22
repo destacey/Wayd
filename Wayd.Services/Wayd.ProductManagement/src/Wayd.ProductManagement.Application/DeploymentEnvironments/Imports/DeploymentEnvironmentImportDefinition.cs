@@ -1,8 +1,10 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using Wayd.Common.Application.FeatureManagement;
 using Wayd.Common.Application.Imports;
 using Wayd.Common.Domain.Authorization;
 using Wayd.Common.Domain.Enums.Imports;
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.ProductManagement.Application.DeploymentEnvironments.Dtos;
 using Wayd.ProductManagement.Domain.Models;
 
@@ -19,6 +21,7 @@ public sealed class DeploymentEnvironmentImportDefinition(
     IProductManagementDbContext productManagementDbContext,
     ICurrentUser currentUser,
     IDateTimeProvider dateTimeProvider,
+    IFeatureFlags featureFlags,
     IImportPayloadSerializer serializer) : ImportDefinition<ImportDeploymentEnvironmentDto>(serializer)
 {
     public const string ImportKey = "product-management.deployment-environments";
@@ -26,6 +29,7 @@ public sealed class DeploymentEnvironmentImportDefinition(
     private readonly IProductManagementDbContext _productManagementDbContext = productManagementDbContext;
     private readonly ICurrentUser _currentUser = currentUser;
     private readonly IDateTimeProvider _dateTimeProvider = dateTimeProvider;
+    private readonly IFeatureFlags _featureFlags = featureFlags;
 
     public override string Key => ImportKey;
 
@@ -51,6 +55,10 @@ public sealed class DeploymentEnvironmentImportDefinition(
     public override int MaxRows => 10_000;
 
     protected override string? GroupKey(ImportDeploymentEnvironmentDto row) => Normalize(row.Name);
+
+    /// <inheritdoc />
+    public override Task<bool> IsEnabled(CancellationToken cancellationToken) =>
+        _featureFlags.IsEnabled(Modules.Names.ProductManagement, cancellationToken);
 
     protected override IReadOnlyList<ImportPass<ImportDeploymentEnvironmentDto>> Steps =>
     [

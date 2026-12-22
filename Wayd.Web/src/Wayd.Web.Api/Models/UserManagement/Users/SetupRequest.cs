@@ -19,8 +19,8 @@ public sealed record SetupRequest
     public string Password { get; set; } = null!;
 
     /// <summary>
-    /// The keys of the modules to turn on; every other module is turned off. Omitted, each module keeps the state it
-    /// declares for a new instance. Refused when a chosen module requires one that is not chosen.
+    /// The keys of the modules to turn on; every other module is turned off. Omitted, no module is
+    /// changed, which on a new instance leaves every module off. Refused when a chosen module requires one that is not chosen.
     /// </summary>
     public List<string>? Modules { get; set; }
 }

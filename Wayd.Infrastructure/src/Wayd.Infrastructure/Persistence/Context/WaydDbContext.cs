@@ -359,6 +359,23 @@ public class WaydDbContext : BaseDbContext, IAppIntegrationDbContext, IDemandMan
     public DbSet<WorkTeam> WorkTeams => Set<WorkTeam>();
     public DbSet<WorkType> WorkTypes => Set<WorkType>();
 
+    async Task<IUnitOfWork> IFeatureManagementDbContext.BeginModuleSwitchChange(CancellationToken cancellationToken)
+    {
+        var unitOfWork = await BeginUnitOfWork(cancellationToken);
+
+        // Held as a range, so a switch another request is adding is waited for too.
+        if (Database.IsRelational())
+        {
+            await Database
+                .SqlQuery<Guid>($@"
+                    SELECT [Id] AS [Value]
+                    FROM [FeatureManagement].[ModuleSwitches] WITH (UPDLOCK, HOLDLOCK)")
+                .ToListAsync(cancellationToken);
+        }
+
+        return unitOfWork;
+    }
+
     async Task<IUnitOfWork> IWorkDbContext.BeginUnitOfWork(CancellationToken cancellationToken) =>
         await BeginUnitOfWork(cancellationToken);
 

@@ -16,7 +16,7 @@ namespace Wayd.DemandManagement.Application.IntakeRequests;
 
 /// <summary>
 /// Who may read an intake request, by the rule its page applies: the summary tier of
-/// <see cref="IntakeRequestReader"/>, behind the Demand Management feature flag.
+/// <see cref="IntakeRequestReader"/>, while the Demand Management module is on.
 /// </summary>
 /// <remarks>
 /// A request rerouted to a private desk the reader is not on, a participant removed from a private desk's

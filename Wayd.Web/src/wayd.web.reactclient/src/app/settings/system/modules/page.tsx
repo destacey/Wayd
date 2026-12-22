@@ -62,6 +62,9 @@ const ModulesPage = () => {
         `${module.displayName} turned ${isEnabled ? 'on' : 'off'}.`,
       )
     } catch (error) {
+      // A refusal can mean another administrator changed a module since this
+      // page loaded, and the mutation refetches nothing when it is refused.
+      modulesQuery.refetch()
       messageApi.error(
         apiErrorMessage(
           error,

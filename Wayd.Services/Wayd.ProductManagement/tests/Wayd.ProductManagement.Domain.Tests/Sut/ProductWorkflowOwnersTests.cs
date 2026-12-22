@@ -2,6 +2,8 @@ using AwesomeAssertions;
 using NodaTime;
 using Wayd.Common.Domain.Enums.ProductManagement;
 using Wayd.Common.Domain.Events;
+using Wayd.Common.Domain.FeatureManagement;
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Common.Domain.StatusWorkflows;
 using Wayd.Common.Domain.StatusWorkflows.Enums;
 using Wayd.ProductManagement.Domain.Tests.Data;
@@ -80,6 +82,18 @@ public sealed class ProductWorkflowOwnersTests
 
         // Assert
         result.IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public void FeatureFlag_ShouldBeTheSwitchEachOwnersRecordsSitBehind()
+    {
+        // Act
+        var flags = ProductWorkflowOwners.All.ToDictionary(o => o.Key, o => o.FeatureFlag);
+
+        // Assert
+        flags.Remove(ProductWorkflowOwners.Incident.Key, out var incident).Should().BeTrue();
+        incident.Should().Be(FeatureFlags.Names.IncidentManagement);
+        flags.Values.Should().HaveCount(5).And.AllBe(Modules.Names.ProductManagement);
     }
 
     #region Categories

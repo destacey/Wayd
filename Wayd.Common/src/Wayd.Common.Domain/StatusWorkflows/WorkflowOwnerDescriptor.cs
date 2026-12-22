@@ -59,7 +59,7 @@ public sealed class WorkflowOwnerDescriptor
     /// given. See <see cref="Moves"/>.
     /// </param>
     /// <param name="featureFlag">
-    /// The feature flag the owning module is released behind, or null when it is always available. See
+    /// The module or feature flag these records sit behind, or null when they are always available. See
     /// <see cref="FeatureFlag"/>.
     /// </param>
     /// <param name="categoryLabels">
@@ -231,12 +231,12 @@ public sealed class WorkflowOwnerDescriptor
     public string DisplayName { get; }
 
     /// <summary>
-    /// The feature flag the owning module is released behind, or null when it is always available.
+    /// The name of the module or feature flag these records sit behind, or null when they are always available.
     /// </summary>
     /// <remarks>
-    /// While the flag is off, workflow administration treats the owner type as absent: its workflows and
+    /// While it is off, workflow administration treats the owner type as absent: its workflows and
     /// assignments are left out of every list and read as not found, and none can be created, cloned or
-    /// reassigned. The workflows are still seeded and still resolve, so switching the module on needs
+    /// reassigned. The workflows are still seeded and still resolve, so switching it on needs
     /// nothing else.
     /// </remarks>
     public string? FeatureFlag { get; }

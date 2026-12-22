@@ -1,11 +1,14 @@
 using System.Globalization;
 using Wayd.Common.Application.Activities;
 using Wayd.Common.Application.Activities.Dtos;
+using Wayd.Common.Application.FeatureManagement;
 using Wayd.Common.Application.Models;
 using Wayd.Common.Application.Records;
 using Wayd.Common.Domain.Authorization;
 using Wayd.Common.Domain.Enums;
 using Wayd.Common.Domain.Enums.ProductManagement;
+using Wayd.Common.Domain.FeatureManagement;
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Common.Domain.Notifications;
 using Wayd.Common.Domain.StatusWorkflows.Enums;
 using Wayd.ProductManagement.Domain;
@@ -13,11 +16,13 @@ using Wayd.ProductManagement.Domain;
 namespace Wayd.ProductManagement.Application.Incidents;
 
 /// <summary>
-/// Who may read an incident, by the rule the incident endpoints apply: the View Incidents permission.
+/// Who may read an incident, by the rule the incident endpoints apply: the View Incidents permission, while the
+/// Product Management module and the Incident Management flag are on.
 /// </summary>
 public sealed class IncidentReadRule(
     IProductManagementDbContext productManagementDbContext,
-    ICurrentPrincipal currentPrincipal) : IRecordReadRule
+    ICurrentPrincipal currentPrincipal,
+    IFeatureFlags featureFlags) : IRecordReadRule
 {
     /// <summary>The permission the incident read endpoints require.</summary>
     public static readonly string ViewPermission =
@@ -28,6 +33,7 @@ public sealed class IncidentReadRule(
 
     private readonly IProductManagementDbContext _productManagementDbContext = productManagementDbContext;
     private readonly ICurrentPrincipal _currentPrincipal = currentPrincipal;
+    private readonly IFeatureFlags _featureFlags = featureFlags;
 
     /// <inheritdoc/>
     public string OwnerType => ProductManagementFollowOwners.Incident.Key;
@@ -44,8 +50,18 @@ public sealed class IncidentReadRule(
             : LifecycleCategory.Active;
 
     /// <inheritdoc/>
+    /// <remarks>
+    /// Null while incidents are switched off, as their endpoints answer 404 then, so follows and notifications of
+    /// them stop showing and come back when they are switched on again.
+    /// </remarks>
     public async Task<IQueryable<RecordFacts>?> Readable(string? search, CancellationToken cancellationToken)
     {
+        if (!await _featureFlags.IsEnabled(Modules.Names.ProductManagement, cancellationToken)
+            || !await _featureFlags.IsEnabled(FeatureFlags.Names.IncidentManagement, cancellationToken))
+        {
+            return null;
+        }
+
         if (!await _currentPrincipal.HasPermission(ViewPermission, cancellationToken))
         {
             return null;

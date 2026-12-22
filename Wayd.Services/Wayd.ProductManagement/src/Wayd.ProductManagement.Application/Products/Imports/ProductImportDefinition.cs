@@ -3,6 +3,7 @@ using CSharpFunctionalExtensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NodaTime;
+using Wayd.Common.Application.FeatureManagement;
 using Wayd.Common.Application.Imports;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Application.Requests.Organization;
@@ -10,6 +11,7 @@ using Wayd.Common.Domain.Authorization;
 using Wayd.Common.Domain.Enums.Imports;
 using Wayd.Common.Domain.Events;
 using Wayd.Common.Domain.Interfaces.Organization;
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Common.Domain.StatusWorkflows;
 using Wayd.ProductManagement.Application.Products.Dtos;
 using Wayd.ProductManagement.Domain;
@@ -33,6 +35,7 @@ public sealed class ProductImportDefinition(
     IStatusResolver statusResolver,
     ICurrentUser currentUser,
     IDateTimeProvider dateTimeProvider,
+    IFeatureFlags featureFlags,
     ILogger<ProductImportDefinition> logger,
     IImportPayloadSerializer serializer,
     IDispatcher dispatcher) : ImportDefinition<ImportProductDto>(serializer)
@@ -43,6 +46,7 @@ public sealed class ProductImportDefinition(
     private readonly IStatusResolver _statusResolver = statusResolver;
     private readonly ICurrentUser _currentUser = currentUser;
     private readonly IDateTimeProvider _dateTimeProvider = dateTimeProvider;
+    private readonly IFeatureFlags _featureFlags = featureFlags;
     private readonly ILogger<ProductImportDefinition> _logger = logger;
     private readonly IDispatcher _dispatcher = dispatcher;
     private readonly ProductTeamCopies _teams = new(productManagementDbContext, dispatcher, dateTimeProvider, logger);
@@ -101,6 +105,10 @@ public sealed class ProductImportDefinition(
             return canonical[current];
         })];
     }
+
+    /// <inheritdoc />
+    public override Task<bool> IsEnabled(CancellationToken cancellationToken) =>
+        _featureFlags.IsEnabled(Modules.Names.ProductManagement, cancellationToken);
 
     protected override IReadOnlyList<ImportPass<ImportProductDto>> Steps =>
     [

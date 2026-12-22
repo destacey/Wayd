@@ -3,12 +3,14 @@ using CSharpFunctionalExtensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NodaTime;
+using Wayd.Common.Application.FeatureManagement;
 using Wayd.Common.Application.Imports;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Domain.Authorization;
 using Wayd.Common.Domain.Enums.Imports;
 using Wayd.Common.Domain.Enums.ProductManagement;
 using Wayd.Common.Domain.Events;
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Common.Domain.StatusWorkflows;
 using Wayd.ProductManagement.Application.Versions.Dtos;
 using Wayd.ProductManagement.Domain;
@@ -44,6 +46,7 @@ public sealed class VersionImportDefinition(
     IStatusResolver statusResolver,
     ICurrentUser currentUser,
     IDateTimeProvider dateTimeProvider,
+    IFeatureFlags featureFlags,
     ILogger<VersionImportDefinition> logger,
     IImportPayloadSerializer serializer) : ImportDefinition<ImportVersionDto>(serializer)
 {
@@ -53,6 +56,7 @@ public sealed class VersionImportDefinition(
     private readonly IStatusResolver _statusResolver = statusResolver;
     private readonly ICurrentUser _currentUser = currentUser;
     private readonly IDateTimeProvider _dateTimeProvider = dateTimeProvider;
+    private readonly IFeatureFlags _featureFlags = featureFlags;
     private readonly ILogger<VersionImportDefinition> _logger = logger;
 
     public override string Key => ImportKey;
@@ -83,6 +87,10 @@ public sealed class VersionImportDefinition(
     // Formatted the one way a Guid formats by default, so two rows naming a product in different casing still
     // land in the same group.
     protected override string? GroupKey(ImportVersionDto row) => row.ProductId.ToString();
+
+    /// <inheritdoc />
+    public override Task<bool> IsEnabled(CancellationToken cancellationToken) =>
+        _featureFlags.IsEnabled(Modules.Names.ProductManagement, cancellationToken);
 
     protected override IReadOnlyList<ImportPass<ImportVersionDto>> Steps =>
     [

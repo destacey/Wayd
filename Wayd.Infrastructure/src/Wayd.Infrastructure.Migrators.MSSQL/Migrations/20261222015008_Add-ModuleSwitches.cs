@@ -16,6 +16,29 @@ public partial class AddModuleSwitches : Migration
         new("product-management", FormerFlag: "product-management"),
         new("demand-management", FormerFlag: "demand-management"));
 
+    /// <summary>
+    /// Gives each module's former flag the module's state, creating the flag where the instance never had it, so the
+    /// earlier version switches the module as it was left and upgrading again seeds it the same. The earlier version
+    /// brings the names, descriptions and groups written here in line with its own definitions as it starts.
+    /// </summary>
+    public const string RestoreFormerFlagsSql = """
+        UPDATE f SET [IsEnabled] = s.[IsEnabled], [IsArchived] = 0
+        FROM [FeatureManagement].[FeatureFlags] f
+        INNER JOIN [FeatureManagement].[ModuleSwitches] s ON s.[Name] = f.[Name]
+        WHERE s.[Name] IN (N'product-management', N'demand-management');
+
+        INSERT INTO [FeatureManagement].[FeatureFlags]
+            ([Name], [DisplayName], [Module], [IsEnabled], [IsArchived], [SystemCreated], [SystemLastModified])
+        SELECT
+            s.[Name],
+            CASE s.[Name] WHEN N'product-management' THEN N'Product Management' ELSE N'Demand Management' END,
+            CASE s.[Name] WHEN N'product-management' THEN N'ProductManagement' ELSE N'DemandManagement' END,
+            s.[IsEnabled], 0, SYSUTCDATETIME(), SYSUTCDATETIME()
+        FROM [FeatureManagement].[ModuleSwitches] s
+        WHERE s.[Name] IN (N'product-management', N'demand-management')
+            AND NOT EXISTS (SELECT 1 FROM [FeatureManagement].[FeatureFlags] f WHERE f.[Name] = s.[Name]);
+        """;
+
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
@@ -55,6 +78,8 @@ public partial class AddModuleSwitches : Migration
     /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
+        migrationBuilder.Sql(RestoreFormerFlagsSql);
+
         migrationBuilder.DropTable(
             name: "ModuleSwitches",
             schema: "FeatureManagement");

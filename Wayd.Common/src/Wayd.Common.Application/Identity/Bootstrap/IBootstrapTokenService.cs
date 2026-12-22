@@ -17,8 +17,8 @@ public interface IBootstrapTokenService
     /// consuming a generated token in the same transaction. Concurrent calls, on any instance, create at most one.
     /// </summary>
     /// <param name="modules">
-    /// The keys of the modules to turn on, every other module being turned off, in the same transaction; null leaves
-    /// each module in the state it declares for a new instance. Refused when the modules cannot be on together.
+    /// The keys of the modules to turn on, every other module being turned off, in the same transaction; null changes
+    /// none, which on a new instance leaves every module off. Refused when the modules cannot be on together.
     /// </param>
     /// <returns>The new administrator's user id, or why setup was refused.</returns>
     Task<Result<string, FirstRunSetupError>> CompleteSetup(string token, CreateUserCommand command, IReadOnlyCollection<string>? modules, CancellationToken cancellationToken);

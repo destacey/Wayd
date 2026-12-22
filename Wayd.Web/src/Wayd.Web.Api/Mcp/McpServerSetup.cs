@@ -15,7 +15,8 @@ public static class McpServerSetup
 
     /// <summary>
     /// Registers the MCP server, the tool catalogue it serves, and the prompts generated from the skills
-    /// (<see cref="SkillPrompt"/>), which every connection is offered whatever toolsets it chose, except the skills of a module or flag that is off.
+    /// (<see cref="SkillPrompt"/>), which every connection is offered whatever toolsets it chose,
+    /// except the skills of a module or flag that is off.
     /// </summary>
     public static IServiceCollection AddWaydMcp(this IServiceCollection services)
     {

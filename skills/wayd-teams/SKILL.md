@@ -103,7 +103,7 @@ A team's metric set is the metrics its overview shows, in order. `Metrics_GetMet
 
 ## Delivery forecasts
 
-Monte Carlo forecasts from each team's recent daily throughput (10,000 trials, history ending yesterday UTC). They need the `delivery-forecasting` feature flag; a 404 on an item you know exists means the flag is off — say so rather than reporting the record missing.
+Monte Carlo forecasts from each team's recent daily throughput (10,000 trials, history ending yesterday UTC). They need the `delivery-forecasting` feature flag; while it is off the forecast tools are not offered — say the feature is turned off rather than that there is no forecast.
 
 | Question                                                     | Tool                                     | Identifies the work by                                                                   |
 | ------------------------------------------------------------ | ---------------------------------------- | ---------------------------------------------------------------------------------------- |

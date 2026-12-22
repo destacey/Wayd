@@ -182,7 +182,7 @@
       "properties": {
         "enabled": {
           "type": "boolean",
-          "description": "Whether the area is generated at all. Seeding it enables the product-management feature flag.",
+          "description": "Whether the area is generated at all. Seeding it turns the product-management module on.",
           "x-cli-flag": "--skip-product-management",
           "x-cli-flag-negates": true
         },

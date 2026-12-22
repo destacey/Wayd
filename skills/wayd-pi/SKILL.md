@@ -94,7 +94,7 @@ Planning Interval (PI)
 
 `PlanningIntervals_GetDependencies` lists the dependencies where the predecessor (`source`) or the successor (`target`) is planned in one of the PI's sprints; the other end may be outside the PI, in a later sprint or a team not in the PI. Intra-Team dependencies are left out, so `scope` is Cross-Team, or Unknown when an end has no team — report those as a planning gap. It returns To Do, In Progress and Done; the open ones are To Do and In Progress. A Done dependency's `health` is `Closed`, so read health only for the open ones. A dependency whose predecessor was removed is left out. Kanban work is in no sprint, so a dependency between two Kanban items never appears — use `Teams_GetDependencies` for those.
 
-`PlanningIntervals_GetMetrics` rolls up cycle time, predictability and objective counts per team across every mapped sprint; only teams with mapped sprints appear. A 404 means the PI was not found, or a mapped sprint's team no longer resolves to a team with a code. `PlanningIntervals_GetCapacity` needs the `team-capacity-management` feature flag (404 when it is off): each team's person-days for the whole PI and per iteration, after holidays, time away and team days off. A team of teams counts its own allocations plus those of the teams beneath it, so never add a team-of-teams row to its teams' rows.
+`PlanningIntervals_GetMetrics` rolls up cycle time, predictability and objective counts per team across every mapped sprint; only teams with mapped sprints appear. A 404 means the PI was not found, or a mapped sprint's team no longer resolves to a team with a code. `PlanningIntervals_GetCapacity` needs the `team-capacity-management` feature flag (not offered when it is off): each team's person-days for the whole PI and per iteration, after holidays, time away and team days off. A team of teams counts its own allocations plus those of the teams beneath it, so never add a team-of-teams row to its teams' rows.
 
 A Scrum team's sprints are mapped automatically when it joins a PI, each to the iteration holding most of its days, and only where the team had no mapping. In `PlanningIntervals_GetActivities` those mappings have `actorKind` `Automation`, and `employee` is whoever added the team, not someone who chose the mappings (none for a PI import). An iteration with no sprint for a Scrum team means no sprint lined up with it, the sprint was already mapped elsewhere, or the sprint or iteration was created after the team joined.
 
@@ -110,7 +110,7 @@ Kanban teams have no sprints, so each one in the PI appears in `dateMeasuredTeam
 - Resolve objective status values: `PlanningIntervals_GetObjectiveStatuses`
 - Work items linked to an objective: `PlanningIntervals_GetObjectiveWorkItems` (returns work item list and `progressSummary` with Proposed, Active, Done, and Total counts)
 - Daily work item metrics for an objective (CFD): `PlanningIntervals_GetObjectiveWorkItemMetrics` (returns daily rollups of Proposed, Active, Done, and Total from PI start to today/PI end — Cumulative Flow Diagram data)
-- When an objective's work will be done, and its chance of finishing by the objective's target date (else the PI's end): `PlanningIntervals_GetObjectiveForecast`. Requires the `delivery-forecasting` feature flag (404 when it is off); see the `wayd-teams` skill for reading forecasts.
+- When an objective's work will be done, and its chance of finishing by the objective's target date (else the PI's end): `PlanningIntervals_GetObjectiveForecast`. Requires the `delivery-forecasting` feature flag (not offered when it is off); see the `wayd-teams` skill for reading forecasts.
 
 ### Health report and per-objective health checks
 
@@ -156,7 +156,7 @@ Each step names what to look for in its part, and the tool that reads that part 
    - Read the `outcome` first, as the `wayd-teams` skill describes; only `Forecast` carries dates.
    - Check `chanceOfFinishingByTargetDate` and the 85% confidence date against the objective's target date (or PI end).
    - Identify pacing blockers from `dependencies[].shareOfTrialsSettingFinish`.
-   - **A 404 on an objective you just read means the `delivery-forecasting` flag is off.** Continue without a forecast, judge on progress and CFD alone, and say in the rationale that no forecast was available.
+   - **The tool is not offered while the `delivery-forecasting` flag is off.** Continue then without a forecast, judge on progress and CFD alone, and say in the rationale that no forecast was available.
 5. **Past health check history:** `PlanningIntervals_GetObjectiveHealthChecks`.
    - Inspect the most recent check: status, `reportedOn` timestamp, expiration, and previous `note`.
 6. **Activity history since last check:** `PlanningIntervals_GetObjectiveActivities`.

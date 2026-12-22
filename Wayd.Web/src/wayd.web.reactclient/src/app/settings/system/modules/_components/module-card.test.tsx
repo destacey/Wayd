@@ -76,6 +76,57 @@ describe('ModuleCard', () => {
     expect(onChange).toHaveBeenCalledWith(on, false)
   })
 
+  it.each([false, true])(
+    'keeps keyboard focus on the switch when a change from %s is saved',
+    async (startsOn) => {
+      // Arrange
+      const card = (isEnabled: boolean, isSaving: boolean) => (
+        <ModuleCard
+          module={{ ...demand, isEnabled }}
+          canUpdate
+          isSaving={isSaving}
+          onChange={vi.fn()}
+        />
+      )
+      const { rerender } = render(card(startsOn, false))
+      const toggle = screen.getByRole('switch')
+      toggle.focus()
+
+      // Act — a browser drops focus from the switch while it is disabled
+      rerender(card(startsOn, true))
+      toggle.blur()
+      rerender(card(!startsOn, false))
+
+      // Assert
+      expect(screen.getByRole('switch')).toBe(toggle)
+      expect(toggle).toHaveFocus()
+    },
+  )
+
+  it('leaves focus alone when the viewer has moved on', () => {
+    // Arrange
+    const card = (isSaving: boolean) => (
+      <>
+        <button>Elsewhere</button>
+        <ModuleCard
+          module={demand}
+          canUpdate
+          isSaving={isSaving}
+          onChange={vi.fn()}
+        />
+      </>
+    )
+    const { rerender } = render(card(true))
+    const elsewhere = screen.getByRole('button', { name: 'Elsewhere' })
+    elsewhere.focus()
+
+    // Act
+    rerender(card(false))
+
+    // Assert
+    expect(elsewhere).toHaveFocus()
+  })
+
   it('names the modules that require it', () => {
     // Arrange / Act
     render(

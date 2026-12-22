@@ -59,7 +59,6 @@ internal sealed class BootstrapTokenService(
                 return new FirstRunSetupError(FirstRunSetupFailure.InvalidModules, together.Error);
         }
 
-
         var submittedHash = Hash((token ?? string.Empty).Trim());
 
         // Leaving the block without committing rolls back, taking any account created in it with it.

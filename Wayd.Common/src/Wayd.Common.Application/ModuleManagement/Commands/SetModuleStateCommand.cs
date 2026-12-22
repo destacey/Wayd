@@ -39,6 +39,9 @@ public sealed class SetModuleStateCommandHandler(
         if (module is null)
             return Result.Failure($"No module is named '{request.Name}'.");
 
+        // Two changes checked at once could each pass and together leave a module on without one it requires.
+        await using var unitOfWork = await _dbContext.BeginModuleSwitchChange(cancellationToken);
+
         var switches = await _dbContext.ModuleSwitches.ToListAsync(cancellationToken);
         var enabled = switches.Where(s => s.IsEnabled).Select(s => s.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
@@ -69,6 +72,7 @@ public sealed class SetModuleStateCommandHandler(
             return Result.Success();
 
         await _dbContext.SaveChangesAsync(cancellationToken);
+        await unitOfWork.CommitAsync(cancellationToken);
         _cacheInvalidator.InvalidateCache();
 
         _logger.LogInformation("Module {ModuleName} turned {State}.", module.Name, request.IsEnabled ? "on" : "off");

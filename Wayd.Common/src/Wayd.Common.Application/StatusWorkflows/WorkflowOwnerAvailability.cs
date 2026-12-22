@@ -8,8 +8,8 @@ namespace Wayd.Common.Application.StatusWorkflows;
 /// Which owner types workflow administration may show and change right now.
 /// </summary>
 /// <remarks>
-/// An owner type whose module is released behind a feature flag (<see cref="WorkflowOwnerDescriptor.FeatureFlag"/>)
-/// is absent while the flag is off: its workflows and assignments appear in no list and read as not found,
+/// An owner type behind a module or a feature flag (<see cref="WorkflowOwnerDescriptor.FeatureFlag"/>)
+/// is absent while that is off: its workflows and assignments appear in no list and read as not found,
 /// and none can be created, cloned or reassigned, so an unreleased module shows nowhere in Settings. Edits
 /// to one workflow by id are not checked: they need an id that no read hands out while the flag is off.
 /// Only administration asks this. A sync keeping managed workflows does not, since its source changes

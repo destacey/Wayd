@@ -49,7 +49,7 @@ Tasks may also have:
 - **Archived maps** — the list excludes archived maps unless `includeArchived: true`. An archived map can be read and deleted, and its owners, editors, visibility and edit access can still change; its name, description and content cannot
 - **Linked employee** — every story map change needs the user's account to be linked to an employee. When a call fails for that reason, say so: it is not something another tool can fix
 - **Private maps** — a Private map the user is not on is missing from the list and reads as not found
-- **Feature flag** — story maps are gated by the `StoryMaps` feature flag; if the instance has it disabled the endpoints return 404
+- **Feature flag** — story maps are gated by the `StoryMaps` feature flag; if the instance has it disabled, neither the story map tools nor this skill is offered
 - **Ordering** — `newOrder` values are zero-based positions among siblings
 - **Persona tags: patch** — `StoryMaps_PatchGoalPersonas` / `StoryMaps_PatchStepPersonas` / `StoryMaps_PatchTaskPersonas` tag one more persona with `[{ "op": "add", "path": "/personaIds/-", "value": "<personaId>" }]` and keep the rest; to untag, `replace` `/personaIds` with the ids that stay
 - **Persona sets replace** — otherwise `StoryMaps_SetGoalPersonas` / `StoryMaps_SetStepPersonas` / `StoryMaps_SetTaskPersonas` replace the full tag set; include every persona ID that should remain

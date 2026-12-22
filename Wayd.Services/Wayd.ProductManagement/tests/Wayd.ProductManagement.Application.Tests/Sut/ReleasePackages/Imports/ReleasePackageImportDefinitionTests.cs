@@ -3,6 +3,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using Moq;
 using NodaTime;
+using Wayd.Common.Application.FeatureManagement;
 using Wayd.Common.Application.Imports;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Application.StatusWorkflows;
@@ -10,6 +11,7 @@ using Wayd.Common.Domain.Enums.Imports;
 using Wayd.Common.Domain.Enums.ProductManagement;
 using Wayd.Common.Domain.Events;
 using Wayd.Common.Domain.Imports;
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Common.Domain.StatusWorkflows;
 using Wayd.Common.Domain.StatusWorkflows.Enums;
 using Wayd.ProductManagement.Application.ReleasePackages.Dtos;
@@ -42,6 +44,7 @@ public sealed class ReleasePackageImportDefinitionTests
     private readonly WorkflowStatus _assembled;
     private readonly WorkflowStatus _released;
     private readonly ProductType _productType;
+    private readonly Mock<IFeatureFlags> _featureFlags = new();
     private readonly ReleasePackageImportDefinition _definition;
 
     public ReleasePackageImportDefinitionTests()
@@ -73,6 +76,7 @@ public sealed class ReleasePackageImportDefinitionTests
             _statusResolver.Object,
             _currentUser.Object,
             _dateTimeProvider.Object,
+            _featureFlags.Object,
             Mock.Of<ILogger<ReleasePackageImportDefinition>>(),
             new ImportPayloadSerializer());
     }
@@ -383,5 +387,22 @@ public sealed class ReleasePackageImportDefinitionTests
         var component = _dbContext.ReleasePackages.Single().Components.Single();
         component.Version.Should().Be("4.10.0");
         component.VersionId.Should().Be(version.Id);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task IsEnabled_FollowsTheProductManagementModule(bool moduleIsOn)
+    {
+        // Arrange
+        _featureFlags
+            .Setup(f => f.IsEnabled(Modules.Names.ProductManagement, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(moduleIsOn);
+
+        // Act
+        var enabled = await _definition.IsEnabled(TestContext.Current.CancellationToken);
+
+        // Assert
+        enabled.Should().Be(moduleIsOn);
     }
 }

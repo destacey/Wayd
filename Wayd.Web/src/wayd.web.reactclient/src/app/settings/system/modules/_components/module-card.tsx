@@ -1,6 +1,7 @@
 'use client'
 
 import { Card, Flex, Popconfirm, Switch, Tag, Typography } from 'antd'
+import { useEffect, useRef } from 'react'
 import type { ModuleDto } from '@/src/services/api/wayd.schemas'
 
 const { Text, Paragraph } = Typography
@@ -25,8 +26,21 @@ const ModuleCard = ({
   isSaving,
   onChange,
 }: ModuleCardProps) => {
+  const switchRef = useRef<HTMLButtonElement>(null)
+  const wasSaving = useRef(false)
+
+  // The switch is disabled while it saves, which drops keyboard focus to the
+  // page; give it back unless the viewer has moved on to something else.
+  useEffect(() => {
+    if (wasSaving.current && !isSaving) {
+      if (document.activeElement === document.body) switchRef.current?.focus()
+    }
+    wasSaving.current = isSaving
+  }, [isSaving])
+
   const toggle = (
     <Switch
+      ref={switchRef}
       checked={module.isEnabled}
       loading={isSaving}
       disabled={!canUpdate}
@@ -49,19 +63,20 @@ const ModuleCard = ({
         </Flex>
       }
       extra={
-        module.isEnabled && canUpdate ? (
-          <Popconfirm
-            title={`Turn off ${module.displayName}?`}
-            description="Its pages, menus, endpoints, MCP tools, imports and jobs stop for everyone. Its data is kept and returns when you turn it back on."
-            okText="Turn off"
-            okButtonProps={{ danger: true }}
-            onConfirm={() => onChange(module, false)}
-          >
-            {toggle}
-          </Popconfirm>
-        ) : (
-          toggle
-        )
+        <Popconfirm
+          disabled={!module.isEnabled || !canUpdate}
+          title={`Turn off ${module.displayName}?`}
+          description="Its pages, menus, endpoints, MCP tools, imports and jobs stop for everyone. Its data is kept and returns when you turn it back on."
+          okText="Turn off"
+          okButtonProps={{ danger: true }}
+          onConfirm={() => {
+            // Before the popup closes and takes the focused button with it.
+            switchRef.current?.focus()
+            onChange(module, false)
+          }}
+        >
+          {toggle}
+        </Popconfirm>
       }
     >
       <Paragraph style={{ marginBottom: 8 }}>{module.description}</Paragraph>

@@ -24,7 +24,7 @@ public sealed record HomeContextResponse
 
     /// <summary>
     /// The intake desks the caller is named on and the open requests they raised. Zero when the
-    /// demand-management feature flag is off.
+    /// Demand Management module is off.
     /// </summary>
     public EmployeeIntakeInvolvementDto Intake { get; init; } = new();
 
@@ -33,7 +33,7 @@ public sealed record HomeContextResponse
 
     /// <summary>
     /// How many proposed or active products the caller's teams are linked to, each counted once. Zero when the
-    /// product-management feature flag is off.
+    /// Product Management module is off.
     /// </summary>
     public int TeamProductCount { get; init; }
 

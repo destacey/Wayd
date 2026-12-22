@@ -19,6 +19,11 @@ public sealed partial class ImportFormats
     /// <summary>Every import, by key, in key order.</summary>
     public IReadOnlyDictionary<string, ImportFormat> All { get; }
 
+    /// <summary>These imports without the ones whose keys are in <paramref name="keys"/>.</summary>
+    public ImportFormats Without(IReadOnlySet<string> keys) =>
+        new(new SortedDictionary<string, ImportFormat>(
+            All.Where(f => !keys.Contains(f.Key)).ToDictionary(f => f.Key, f => f.Value), StringComparer.Ordinal));
+
     /// <summary>Reads every import out of <paramref name="document"/>.</summary>
     /// <exception cref="InvalidOperationException">The document describes an import inconsistently.</exception>
     public static ImportFormats From(JsonObject document)

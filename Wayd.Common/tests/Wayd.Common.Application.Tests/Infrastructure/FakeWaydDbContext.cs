@@ -114,6 +114,23 @@ public class FakeWaydDbContext : IWaydDbContext, IStatusWorkflowDbContext, INoti
         return Task.FromResult(count);
     }
 
+    /// <summary>How many units of work were committed, so a test can tell a saved change from a rolled-back one.</summary>
+    public int CommitCallCount { get; private set; }
+
+    public Task<IUnitOfWork> BeginModuleSwitchChange(CancellationToken cancellationToken) =>
+        Task.FromResult<IUnitOfWork>(new FakeUnitOfWork(this));
+
+    private sealed class FakeUnitOfWork(FakeWaydDbContext context) : IUnitOfWork
+    {
+        public Task CommitAsync(CancellationToken cancellationToken)
+        {
+            context.CommitCallCount++;
+            return Task.CompletedTask;
+        }
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
     public EntityEntry<TEntity> Entry<TEntity>(TEntity entity) where TEntity : class
     {
         throw new NotImplementedException("Entry tracking is not needed for unit tests. If you need this, consider using integration tests with a real DbContext.");

@@ -3,6 +3,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using Moq;
 using NodaTime;
+using Wayd.Common.Application.FeatureManagement;
 using Wayd.Common.Application.Imports;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Application.StatusWorkflows;
@@ -11,6 +12,7 @@ using Wayd.Common.Domain.Enums.ProductManagement;
 using Wayd.Common.Domain.Events;
 using Wayd.Common.Domain.Events.ProductManagement;
 using Wayd.Common.Domain.Imports;
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Common.Domain.StatusWorkflows;
 using Wayd.Common.Domain.StatusWorkflows.Enums;
 using Wayd.ProductManagement.Application.Deployments.Dtos;
@@ -47,6 +49,7 @@ public sealed class DeploymentImportDefinitionTests
     private readonly WorkflowStatus _succeeded;
     private readonly WorkflowStatus _failed;
     private readonly WorkflowStatus _rolledBack;
+    private readonly Mock<IFeatureFlags> _featureFlags = new();
     private readonly DeploymentImportDefinition _definition;
 
     public DeploymentImportDefinitionTests()
@@ -84,6 +87,7 @@ public sealed class DeploymentImportDefinitionTests
             _statusResolver.Object,
             _currentUser.Object,
             _dateTimeProvider.Object,
+            _featureFlags.Object,
             Mock.Of<ILogger<DeploymentImportDefinition>>(),
             new ImportPayloadSerializer());
     }
@@ -544,5 +548,22 @@ public sealed class DeploymentImportDefinitionTests
         result.IsFailure.Should().BeTrue();
         result.Error.Should().Contain("RolledBack");
         _dbContext.Deployments.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task IsEnabled_FollowsTheProductManagementModule(bool moduleIsOn)
+    {
+        // Arrange
+        _featureFlags
+            .Setup(f => f.IsEnabled(Modules.Names.ProductManagement, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(moduleIsOn);
+
+        // Act
+        var enabled = await _definition.IsEnabled(TestContext.Current.CancellationToken);
+
+        // Assert
+        enabled.Should().Be(moduleIsOn);
     }
 }

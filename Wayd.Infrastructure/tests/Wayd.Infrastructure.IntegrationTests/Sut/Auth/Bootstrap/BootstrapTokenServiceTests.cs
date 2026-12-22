@@ -5,12 +5,16 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
+using Wayd.Common.Application.FeatureManagement;
 using Wayd.Common.Application.Identity;
 using Wayd.Common.Application.Identity.Bootstrap;
 using Wayd.Common.Application.Identity.OidcProviders;
 using Wayd.Common.Application.Identity.Users;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Domain.Authorization;
+using Wayd.Common.Domain.Events;
+using Wayd.Common.Domain.Events.ModuleManagement;
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Infrastructure.Auth.Bootstrap;
 using Wayd.Infrastructure.Auth.Local;
 using Wayd.Infrastructure.Identity;
@@ -33,6 +37,7 @@ public sealed class BootstrapTokenServiceTests(SqlServerDbContextFixture fixture
     private readonly SqlServerDbContextFixture _fixture = fixture;
     private readonly TestingDateTimeProvider _clock = new(new DateTime(2026, 12, 6, 9, 0, 0, DateTimeKind.Utc));
     private readonly TokenLog _log = new();
+    private readonly Mock<IFeatureFlagCacheInvalidator> _featureFlagCache = new();
 
     [Fact]
     public async Task PrepareFirstRunSetup_IssuesOneToken_ThatEveryInstanceAcceptsAfterARestart()
@@ -175,6 +180,73 @@ public sealed class BootstrapTokenServiceTests(SqlServerDbContextFixture fixture
         results.Should().ContainSingle(r => r.IsFailure && r.Error.Reason == FirstRunSetupFailure.AlreadyCompleted);
         await using var context = _fixture.CreateContext();
         (await context.Users.CountAsync(ct)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task CompleteSetup_TurnsOnOnlyTheChosenModules_AsTheNewAdministrator()
+    {
+        // Arrange — one module stored off, as startup leaves it, and one on that is not chosen
+        var ct = TestContext.Current.CancellationToken;
+        await ResetToEmptyInstall(ct);
+        await StoreModules(productManagement: false, demandManagement: true, ct);
+        await using var instance = Instance();
+        await instance.Service.PrepareFirstRunSetup(ct);
+
+        // Act
+        var result = await instance.Service.CompleteSetup(
+            _log.Tokens.Single(), Administrator("first@acme.example"), [Modules.Names.ProductManagement], ct);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error.Message : null);
+        (await ModuleStates(ct)).Should().BeEquivalentTo(new Dictionary<string, bool>
+        {
+            [Modules.Names.ProductManagement] = true,
+            [Modules.Names.DemandManagement] = false,
+        });
+        _featureFlagCache.Verify(c => c.InvalidateCache(), Times.Once);
+        await using var context = _fixture.CreateContext();
+        var turnedOn = await context.ActivityLogs.AsNoTracking().SingleAsync(
+            a => a.AggregateId == ModuleSwitch.IdFor(Modules.Names.ProductManagement) && a.EventType == nameof(ModuleTurnedOnEvent), ct);
+        turnedOn.UserId.Should().Be(result.Value);
+    }
+
+    [Fact]
+    public async Task CompleteSetup_ChangesNoModule_WhenTheAccountIsRefused()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        await ResetToEmptyInstall(ct);
+        await StoreModules(productManagement: false, demandManagement: false, ct);
+        await using var instance = Instance();
+        await instance.Service.PrepareFirstRunSetup(ct);
+
+        // Act
+        var refused = await instance.Service.CompleteSetup(
+            _log.Tokens.Single(), Administrator("first@acme.example", password: "weak"), [Modules.Names.ProductManagement], ct);
+
+        // Assert
+        refused.Error.Reason.Should().Be(FirstRunSetupFailure.InvalidAccount);
+        (await ModuleStates(ct)).Values.Should().HaveCount(2).And.AllBeEquivalentTo(false);
+        _featureFlagCache.Verify(c => c.InvalidateCache(), Times.Never);
+    }
+
+    [Fact]
+    public async Task CompleteSetup_RefusesAnUnknownModule_AndKeepsTheTokenValid()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        await ResetToEmptyInstall(ct);
+        await using var instance = Instance();
+        await instance.Service.PrepareFirstRunSetup(ct);
+        var token = _log.Tokens.Single();
+
+        // Act
+        var refused = await instance.Service.CompleteSetup(token, Administrator("first@acme.example"), ["no-such-module"], ct);
+        var accepted = await instance.Service.CompleteSetup(token, Administrator("first@acme.example"), [], ct);
+
+        // Assert
+        refused.Error.Reason.Should().Be(FirstRunSetupFailure.InvalidModules);
+        accepted.IsSuccess.Should().BeTrue(accepted.IsFailure ? accepted.Error.Message : null);
     }
 
     [Fact]
@@ -358,6 +430,23 @@ public sealed class BootstrapTokenServiceTests(SqlServerDbContextFixture fixture
         }
     }
 
+    /// <summary>Stores both declared modules in the given states, with no history but that.</summary>
+    private async Task StoreModules(bool productManagement, bool demandManagement, CancellationToken cancellationToken)
+    {
+        await using var context = _fixture.CreateContext();
+        await context.ModuleSwitches.ExecuteDeleteAsync(cancellationToken);
+        await context.ActivityLogs.Where(a => a.AggregateType == nameof(ModuleSwitch)).ExecuteDeleteAsync(cancellationToken);
+        context.ModuleSwitches.Add(ModuleSwitch.Seed(Modules.ProductManagement, productManagement, EventActor.System, _clock.Now));
+        context.ModuleSwitches.Add(ModuleSwitch.Seed(Modules.DemandManagement, demandManagement, EventActor.System, _clock.Now));
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task<Dictionary<string, bool>> ModuleStates(CancellationToken cancellationToken)
+    {
+        await using var context = _fixture.CreateContext();
+        return await context.ModuleSwitches.AsNoTracking().ToDictionaryAsync(m => m.Name, m => m.IsEnabled, cancellationToken);
+    }
+
     /// <summary>One instance of the API: a context and services of its own over the shared database.</summary>
     private ApiInstance Instance(string? configuredToken = null)
     {
@@ -394,7 +483,7 @@ public sealed class BootstrapTokenServiceTests(SqlServerDbContextFixture fixture
             users,
             Options.Create(new BootstrapSettings { Token = configuredToken }),
             _clock,
-            new Mock<Wayd.Common.Application.FeatureManagement.IFeatureFlagCacheInvalidator>().Object,
+            _featureFlagCache.Object,
             _log);
 
         return new ApiInstance(service, users, db, provider, scope);

@@ -19,8 +19,8 @@ namespace Wayd.Infrastructure.IntegrationTests.Sut.Persistence;
 /// data, a module seeded on turns on what it requires, and a stored switch is left alone.
 /// </summary>
 /// <remarks>
-/// Every case runs on an instance with users, which is what an existing instance is; the fixture's database is shared,
-/// so the modules here have names no declared module has, and their data is a feature flag row each test controls.
+/// A case runs on an instance with users, which is what an existing instance is, unless it says otherwise. The rules
+/// are tried on modules with names no declared module has, whose data is a feature flag row each test controls.
 /// </remarks>
 [Collection(nameof(SqlServerTestCollection))]
 public sealed class ModuleSwitchSeedTests(SqlServerDbContextFixture fixture)
@@ -29,6 +29,10 @@ public sealed class ModuleSwitchSeedTests(SqlServerDbContextFixture fixture)
     private const string Required = "seed-test-required";
     private const string Flag = "seed-test-former-flag";
     private const string Marker = "seed-test-data";
+
+    /// <summary>Every module and flag these tests store, cleared before each.</summary>
+    private static readonly string[] Names =
+        [Module, Required, Flag, Marker, Modules.Names.ProductManagement, Modules.Names.DemandManagement];
 
     private static readonly string DataThatCounts =
         $"SELECT 1 FROM [FeatureManagement].[FeatureFlags] WHERE [Name] = N'{Marker}'";
@@ -156,25 +160,92 @@ public sealed class ModuleSwitchSeedTests(SqlServerDbContextFixture fixture)
     }
 
     [Fact]
-    public void SeedExistingInstancesSql_SeedsProductAndDemandManagementFromTheirFormerFlags()
+    public async Task Sql_StoresNothing_OnAnInstanceWithNoUsers()
     {
+        // Arrange — a new instance, whose modules the startup seeder stores off
+        var ct = TestContext.Current.CancellationToken;
+        await Reset(ct);
+        await _fixture.ResetIdentityData(ct);
+        await AddFlag(Flag, true, ct);
+
         // Act
-        var sql = AddModuleSwitches.SeedExistingInstancesSql;
+        await Run(ModuleSwitchSeed.Sql(new ModuleSwitchSeed(Module, FormerFlag: Flag)), ct);
 
         // Assert
-        sql.Should().Contain($"[Name] = N'{Modules.Names.ProductManagement}'")
-            .And.Contain($"[Name] = N'{Modules.Names.DemandManagement}'")
-            .And.Contain($"'{ModuleSwitch.IdFor(Modules.Names.ProductManagement)}'")
-            .And.Contain($"'{ModuleSwitch.IdFor(Modules.Names.DemandManagement)}'");
+        (await States(ct)).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task SeedExistingInstancesSql_GivesEachModuleItsFormerFlagsState(bool productManagement, bool demandManagement)
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        await Reset(ct);
+        await AddFlag(Modules.Names.ProductManagement, productManagement, ct);
+        await AddFlag(Modules.Names.DemandManagement, demandManagement, ct);
+
+        // Act
+        await Run(AddModuleSwitches.SeedExistingInstancesSql, ct);
+
+        // Assert
+        var states = await States(ct);
+        states[Modules.Names.ProductManagement].Should().Be(productManagement);
+        states[Modules.Names.DemandManagement].Should().Be(demandManagement);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RestoreFormerFlagsSql_KeepsEachModulesState_ThroughARollbackAndASecondUpgrade(bool flagsWereStored)
+    {
+        // Arrange — the current version archived the former flags, or the instance is newer than they are
+        var ct = TestContext.Current.CancellationToken;
+        await Reset(ct);
+        await using (var setup = _fixture.CreateContext())
+        {
+            setup.ModuleSwitches.Add(ModuleSwitch.Seed(Modules.ProductManagement, true, EventActor.System, Instant.FromUtc(2026, 1, 1, 0, 0)));
+            setup.ModuleSwitches.Add(ModuleSwitch.Seed(Modules.DemandManagement, false, EventActor.System, Instant.FromUtc(2026, 1, 1, 0, 0)));
+            await setup.SaveChangesAsync(ct);
+        }
+        if (flagsWereStored)
+        {
+            await AddFlag(Modules.Names.ProductManagement, false, ct, archived: true);
+            await AddFlag(Modules.Names.DemandManagement, false, ct, archived: true);
+        }
+
+        // Act
+        await Run(AddModuleSwitches.RestoreFormerFlagsSql, ct);
+
+        // Assert
+        await using (var context = _fixture.CreateContext())
+        {
+            var flags = await context.FeatureFlags.AsNoTracking()
+                .Where(f => f.Name == Modules.Names.ProductManagement || f.Name == Modules.Names.DemandManagement)
+                .ToDictionaryAsync(f => f.Name, ct);
+            flags[Modules.Names.ProductManagement].IsEnabled.Should().BeTrue();
+            flags[Modules.Names.DemandManagement].IsEnabled.Should().BeFalse();
+            flags.Values.Should().OnlyContain(f => !f.IsArchived);
+            flags[Modules.Names.ProductManagement].Module.Should().Be(FeatureFlagModule.ProductManagement);
+            flags[Modules.Names.DemandManagement].Module.Should().Be(FeatureFlagModule.DemandManagement);
+
+            // The rollback drops the table; upgrading again seeds it from the flags.
+            await context.ModuleSwitches.Where(m => Names.Contains(m.Name)).ExecuteDeleteAsync(ct);
+        }
+        await Run(AddModuleSwitches.SeedExistingInstancesSql, ct);
+        var states = await States(ct);
+        states[Modules.Names.ProductManagement].Should().BeTrue();
+        states[Modules.Names.DemandManagement].Should().BeFalse();
     }
 
     private async Task Reset(CancellationToken ct)
     {
         await using var context = _fixture.CreateContext();
-        var ids = new[] { ModuleSwitch.IdFor(Module), ModuleSwitch.IdFor(Required) };
+        var ids = Names.Select(ModuleSwitch.IdFor).ToArray();
         await context.ActivityLogs.Where(a => ids.Contains(a.AggregateId)).ExecuteDeleteAsync(ct);
-        await context.ModuleSwitches.Where(m => m.Name == Module || m.Name == Required).ExecuteDeleteAsync(ct);
-        await context.FeatureFlags.Where(f => f.Name == Flag || f.Name == Marker).ExecuteDeleteAsync(ct);
+        await context.ModuleSwitches.Where(m => Names.Contains(m.Name)).ExecuteDeleteAsync(ct);
+        await context.FeatureFlags.Where(f => Names.Contains(f.Name)).ExecuteDeleteAsync(ct);
 
         if (!await context.Set<ApplicationUser>().AnyAsync(ct))
         {
@@ -212,11 +283,14 @@ public sealed class ModuleSwitchSeedTests(SqlServerDbContextFixture fixture)
             .Should().BeTrue($"the seeded payload {entry.Payload} should match the serialized event {expected.Payload}");
     }
 
-    private async Task AddFlag(string name, bool isEnabled, CancellationToken ct)
+    private async Task AddFlag(string name, bool isEnabled, CancellationToken ct, bool archived = false)
     {
         await using var context = _fixture.CreateContext();
-        context.FeatureFlags.Add(FeatureFlag.Create(new FeatureFlagDefinition(
-            name, name, "A flag for this test.", FeatureFlagModule.Platform, DefaultEnabled: isEnabled)).Value);
+        var group = Modules.Find(name)?.FlagGroup ?? FeatureFlagModule.Platform;
+        var flag = FeatureFlag.Create(new FeatureFlagDefinition(name, name, "A flag for this test.", group, DefaultEnabled: isEnabled)).Value;
+        if (archived)
+            flag.Archive();
+        context.FeatureFlags.Add(flag);
         await context.SaveChangesAsync(ct);
     }
 
@@ -224,7 +298,7 @@ public sealed class ModuleSwitchSeedTests(SqlServerDbContextFixture fixture)
     {
         await using var context = _fixture.CreateContext();
         return await context.ModuleSwitches.AsNoTracking()
-            .Where(m => m.Name == Module || m.Name == Required)
+            .Where(m => Names.Contains(m.Name))
             .ToDictionaryAsync(m => m.Name, m => m.IsEnabled, ct);
     }
 

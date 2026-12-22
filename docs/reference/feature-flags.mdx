@@ -41,8 +41,11 @@ While a module is off:
 - its pages, menu items and API endpoints are gone, and its endpoints answer 404;
 - its MCP tools are not offered, and a skill whose tools are all hidden is not offered either;
 - every flag in its group is off, whatever its own switch says;
-- whatever runs on its own (sync, jobs, notifications) checks the module and does nothing;
-- its data is kept, untouched and hidden. Turning the module back on shows it again.
+- its imports are refused, a run already queued included, and its records drop out of Following and notifications;
+- whatever runs on its own to do the module's work checks the module and does nothing;
+- its data is kept and hidden. Turning the module back on shows it again.
+
+**Internal copies are the exception.** A module keeps copies of records other areas own: Demand Management of projects, project deliverables and estimation scales, Product Management of teams. The event handlers and jobs that keep them current run whether or not the module is on. Nobody sees the copies while it is off, and stopping them would leave the module showing old names and states when it came back on, until a full sync had run.
 
 ### Requirements
 
@@ -64,7 +67,7 @@ Requirements are held to the code by `ModuleRequirementTests` in `Wayd.Architect
 - `DataThatCounts`: T-SQL queries that find the module's data; with no former flag, the module is on when any returns a row;
 - `RequiredModules`: every module it requires, transitively; a module seeded on turns each of them on.
 
-The seed acts only on an instance that already has users, stores nothing for a module that already has a switch, and records each switch it stores or turns on in the activity log as the event a live change raises (`ModuleSwitchSeedTests` holds the hand-written entries to `ActivityLogEntryFactory`'s). Product Management and Demand Management are seeded in `Add-ModuleSwitches` from their former `product-management` and `demand-management` flags.
+The seed acts only on an instance that already has users, stores nothing for a module that already has a switch, and records each switch it stores or turns on in the activity log as the event a live change raises (`ModuleSwitchSeedTests` holds the hand-written entries to `ActivityLogEntryFactory`'s). Product Management and Demand Management are seeded in `Add-ModuleSwitches` from their former `product-management` and `demand-management` flags, and rolling that migration back returns each module's state to its flag.
 
 A new module therefore comes with a migration that seeds it:
 

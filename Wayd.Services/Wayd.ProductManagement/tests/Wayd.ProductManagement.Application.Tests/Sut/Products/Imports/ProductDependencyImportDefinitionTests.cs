@@ -2,11 +2,13 @@ using CSharpFunctionalExtensions;
 using AwesomeAssertions;
 using Moq;
 using NodaTime;
+using Wayd.Common.Application.FeatureManagement;
 using Wayd.Common.Application.Imports;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Domain.Enums.Imports;
 using Wayd.Common.Domain.Enums.ProductManagement;
 using Wayd.Common.Domain.Imports;
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.ProductManagement.Application.Products.Dtos;
 using Wayd.ProductManagement.Application.Products.Imports;
 using Wayd.ProductManagement.Application.Tests.Infrastructure;
@@ -28,6 +30,7 @@ public sealed class ProductDependencyImportDefinitionTests
     private static readonly LocalDate Today = new(2026, 4, 1);
 
     private readonly FakeProductManagementDbContext _dbContext = new();
+    private readonly Mock<IFeatureFlags> _featureFlags = new();
     private readonly ProductDependencyImportDefinition _definition;
 
     public ProductDependencyImportDefinitionTests()
@@ -39,7 +42,7 @@ public sealed class ProductDependencyImportDefinitionTests
         dateTimeProvider.SetupGet(d => d.Now).Returns(Now);
 
         _definition = new ProductDependencyImportDefinition(
-            _dbContext, currentUser.Object, dateTimeProvider.Object, new TestingSystemCalendar(dateTimeProvider.Object), new ImportPayloadSerializer());
+            _dbContext, currentUser.Object, dateTimeProvider.Object, _featureFlags.Object, new TestingSystemCalendar(dateTimeProvider.Object), new ImportPayloadSerializer());
     }
 
     private Product SeedProduct(Guid? parentId = null)
@@ -257,5 +260,22 @@ public sealed class ProductDependencyImportDefinitionTests
         Outcome(result, "s1").Failed.Should().BeTrue();
         Outcome(result, "b1").Failed.Should().BeFalse();
         billing.Dependencies.Should().ContainSingle();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task IsEnabled_FollowsTheProductManagementModule(bool moduleIsOn)
+    {
+        // Arrange
+        _featureFlags
+            .Setup(f => f.IsEnabled(Modules.Names.ProductManagement, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(moduleIsOn);
+
+        // Act
+        var enabled = await _definition.IsEnabled(TestContext.Current.CancellationToken);
+
+        // Assert
+        enabled.Should().Be(moduleIsOn);
     }
 }

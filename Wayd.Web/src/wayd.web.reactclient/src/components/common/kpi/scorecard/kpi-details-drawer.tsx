@@ -49,7 +49,7 @@ import {
 } from '../kpi-status-tags'
 import KpiBackfillForm from './kpi-backfill-form'
 import KpiCheckpointPlanForm from './kpi-checkpoint-plan-form'
-import KpiConfirmForm from './kpi-confirm-form'
+import ConfirmForm from '../../forms/confirm-form'
 import KpiCorrectionForm from './kpi-correction-form'
 import KpiForm from './kpi-form'
 import {
@@ -672,7 +672,7 @@ const KpiDetailsDrawer = ({
         />
       )}
       {kpi && dialog?.dialog === 'reset' && (
-        <KpiConfirmForm
+        <ConfirmForm
           title="Reset to the computed value?"
           okText="Reset"
           onConfirm={() =>
@@ -696,10 +696,10 @@ const KpiDetailsDrawer = ({
             kpi.suffix,
           )}{' '}
           Wayd computed, and recalculating may change it again.
-        </KpiConfirmForm>
+        </ConfirmForm>
       )}
       {kpi && dialog?.dialog === 'confirm-recalculation' && (
-        <KpiConfirmForm
+        <ConfirmForm
           title="Replace settled values?"
           okText="Replace"
           onConfirm={() =>
@@ -721,7 +721,7 @@ const KpiDetailsDrawer = ({
             prefix={kpi.prefix}
             suffix={kpi.suffix}
           />
-        </KpiConfirmForm>
+        </ConfirmForm>
       )}
       {kpi && dialog?.dialog === 'source' && (
         <KpiSourceForm
@@ -741,7 +741,7 @@ const KpiDetailsDrawer = ({
         />
       )}
       {kpi && dialog?.dialog === 'remove-measurement' && (
-        <KpiConfirmForm
+        <ConfirmForm
           title="Remove this measurement?"
           okText="Remove"
           danger
@@ -758,10 +758,10 @@ const KpiDetailsDrawer = ({
         >
           {formatKpiValue(dialog.measurement.value, kpi.prefix, kpi.suffix)},{' '}
           {describeMeasurementTime(dialog.measurement, kpi.window)}
-        </KpiConfirmForm>
+        </ConfirmForm>
       )}
       {kpi && dialog?.dialog === 'close' && (
-        <KpiConfirmForm
+        <ConfirmForm
           title="Close this KPI?"
           okText="Close KPI"
           onConfirm={() => closeKpi(target).unwrap()}
@@ -772,10 +772,10 @@ const KpiDetailsDrawer = ({
         >
           It leaves the scorecard and keeps its measurements as history. Reopen
           it to measure it again.
-        </KpiConfirmForm>
+        </ConfirmForm>
       )}
       {kpi && dialog?.dialog === 'reopen' && (
-        <KpiConfirmForm
+        <ConfirmForm
           title="Reopen this KPI?"
           okText="Reopen"
           onConfirm={() => reopenKpi(target).unwrap()}
@@ -785,10 +785,10 @@ const KpiDetailsDrawer = ({
           onFormCancel={closeDialog}
         >
           It returns to the scorecard and takes measurements again.
-        </KpiConfirmForm>
+        </ConfirmForm>
       )}
       {kpi && dialog?.dialog === 'remove' && (
-        <KpiConfirmForm
+        <ConfirmForm
           title="Remove this KPI for good?"
           okText="Remove"
           danger
@@ -803,7 +803,7 @@ const KpiDetailsDrawer = ({
         >
           {kpi.name} and its {data?.measurements.length ?? 0} measurement(s) are
           deleted. Close it instead to keep its history.
-        </KpiConfirmForm>
+        </ConfirmForm>
       )}
     </Drawer>
   )

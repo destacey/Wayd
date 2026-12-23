@@ -13,7 +13,7 @@ vi.mock('@/src/store/features/common/kpis-api', () => ({
 }))
 
 vi.mock('./kpi-category-form', () => ({ default: () => null }))
-vi.mock('@/src/components/common/kpi/scorecard/kpi-confirm-form', () => ({
+vi.mock('@/src/components/common/forms/confirm-form', () => ({
   default: () => null,
 }))
 

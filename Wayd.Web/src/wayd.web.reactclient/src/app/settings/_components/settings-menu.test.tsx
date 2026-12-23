@@ -116,6 +116,30 @@ describe('SettingsMenu', () => {
       expect(screen.queryByText('Product Tags')).not.toBeInTheDocument()
     })
 
+    it.each([
+      ['a manager', ['View', 'Manage'], true, true],
+      ['someone who may only view the tree', ['View'], true, false],
+      ['a manager who may not view the tree', ['Manage'], true, false],
+      ['a manager while the feature is off', ['View', 'Manage'], false, false],
+    ])(
+      'offers the business level labels to %s: %s',
+      (_, actions, flag, offered) => {
+        // Arrange
+        mockFlags['business-organizations'] = flag
+        allowOnly(
+          ...actions.map((a) => `Permissions.BusinessOrganizations.${a}`),
+        )
+
+        // Act
+        renderMenu()
+
+        // Assert
+        expect(screen.queryAllByText('Business Level Labels')).toHaveLength(
+          offered ? 1 : 0,
+        )
+      },
+    )
+
     it('does not offer environments, which live in the Product Management area', () => {
       // Arrange — an environment is a record with an activity trail, a deployment count and a
       // retire lifecycle, not a setting, so it sits with the rest of delivery.

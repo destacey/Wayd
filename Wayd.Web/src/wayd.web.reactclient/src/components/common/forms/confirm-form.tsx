@@ -5,10 +5,12 @@ import { useConfirmModal } from '@/src/hooks'
 import { Modal } from 'antd'
 import { ReactNode } from 'react'
 
-export interface KpiConfirmFormProps {
+export interface ConfirmFormProps {
   title: string
   children: ReactNode
   okText: string
+  /** Names the way out where "Cancel" could be read as the change itself. */
+  cancelText?: string
   danger?: boolean
   /** Wider than the default for a dialog that lists what it changes. */
   width?: number
@@ -22,15 +24,15 @@ export interface KpiConfirmFormProps {
 }
 
 /**
- * A confirmation for a KPI or KPI category change that takes no input:
- * closing, reopening or removing a KPI, removing a measurement, or
- * activating, deactivating or deleting a category. A 400 or 409 shows the
- * server's reason; any other failure shows `failureMessage`.
+ * A confirmation for a change that takes no input, such as deleting or
+ * deactivating a record. A 400 or 409 shows the server's reason; any other
+ * failure shows `failureMessage`.
  */
-const KpiConfirmForm = ({
+const ConfirmForm = ({
   title,
   children,
   okText,
+  cancelText,
   danger = false,
   width,
   onConfirm,
@@ -38,7 +40,7 @@ const KpiConfirmForm = ({
   failureMessage,
   onFormComplete,
   onFormCancel,
-}: KpiConfirmFormProps) => {
+}: ConfirmFormProps) => {
   const messageApi = useMessage()
 
   const { isOpen, isSaving, handleOk, handleCancel } = useConfirmModal({
@@ -58,6 +60,7 @@ const KpiConfirmForm = ({
       open={isOpen}
       onOk={handleOk}
       okText={okText}
+      cancelText={cancelText}
       okType={danger ? 'danger' : 'primary'}
       confirmLoading={isSaving}
       onCancel={handleCancel}
@@ -70,4 +73,4 @@ const KpiConfirmForm = ({
   )
 }
 
-export default KpiConfirmForm
+export default ConfirmForm

@@ -16,6 +16,7 @@ import {
 } from '@/src/app/_components/menu/menu-helper'
 
 interface SettingsMenuOptions {
+  businessLevelLabels: boolean
   planningPoker: boolean
   productManagement: boolean
   incidentManagement: boolean
@@ -64,6 +65,16 @@ const buildSettingsMenuItems = (
   ]),
 
   restrictedMenuSection('Organization', 'organization', undefined, undefined, [
+    ...(options.businessLevelLabels
+      ? [
+          restrictedPermissionMenuItem(
+            'Permissions.BusinessOrganizations.Manage',
+            'Business Level Labels',
+            'organization.business-level-labels',
+            '/settings/organization/business-level-labels',
+          ),
+        ]
+      : []),
     restrictedPermissionMenuItem(
       'Permissions.HolidayCalendars.View',
       'Holiday Calendars',
@@ -381,6 +392,9 @@ export const settingsLocation = (
  */
 export const useSettingsMenuItems = () => {
   const { hasClaim } = useAuth()
+  const { isEnabled: businessOrganizations } = useFeatureFlag(
+    'business-organizations',
+  )
   const { isEnabled: planningPoker } = useFeatureFlag('planning-poker')
   const { isEnabled: productManagement } = useFeatureFlag('product-management')
   const { isEnabled: incidentManagement } = useFeatureFlag(
@@ -398,6 +412,10 @@ export const useSettingsMenuItems = () => {
   })
 
   const items = buildSettingsMenuItems({
+    // The entry checks Manage, which does not include the View the page's list needs.
+    businessLevelLabels:
+      businessOrganizations &&
+      hasClaim('Permission', 'Permissions.BusinessOrganizations.View'),
     planningPoker,
     productManagement,
     incidentManagement,

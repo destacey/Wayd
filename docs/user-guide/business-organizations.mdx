@@ -1,0 +1,87 @@
+---
+title: Business Organizations
+description: The structure of the company as a dated tree — viewing it on any day, creating, moving, correcting and ending organizations, and the level labels that describe them.
+sidebar_position: 0.6
+audience: [user, agent]
+---
+
+# Business Organizations
+
+A **business organization** is a part of the company that is accountable for work, such as a division, a business unit or a department. Together they form one tree for the whole company, and Wayd remembers how that tree looked on every day.
+
+A business organization is not a [team or a team of teams](./organizations/index.mdx), and it is not connected to an employee's **Department**, which is text from the people system. It restricts nothing: it never decides who can see or change a record.
+
+Business organizations are part of the Wayd platform. They appear once an administrator turns on the **Business Organizations** [feature flag](../reference/feature-flags.mdx). Until then there is no menu item, page or setting for them.
+
+## The tree
+
+- **One top.** Wayd creates the top of the tree, named **Company**, the first time it runs. Rename it and change its code to match your company. It has no parent, and cannot be moved, ended or deleted.
+- **One parent at a time.** Every other organization is beneath exactly one parent on every day it is in the tree.
+- **At most seven levels**, counting the top. Wayd checks every day a change touches, so a change is refused if it would make the tree too deep next year.
+- **Dates may be past or future.** Plan a reorganization ahead, or record one that already happened.
+
+An organization's state comes from its dates: **Planned** before its first day, **Active** while it is in the tree, and **Ended** after its last day.
+
+## Business Organizations page
+
+Open **Organizations > Business Organizations**. The page has two views:
+
+- **Tree** — Each organization beneath its parent on one day, with its Code, Level Label and Level. **As at** chooses the day, and **Back to today** returns to today. The day is part of the page's address, so a link you share opens on the same day.
+- **List** — Every organization that is active or planned, with its State, Parent Today, Start Date and Last Day. Turn on **Include Ended** in the grid's control menu to list the ended ones too.
+
+## Business organization page
+
+Click a name to open the organization. The details panel shows its Key, Level Label, Level, Start Date, Last Day and Parent.
+
+- **Overview** — Its description, the organizations above it, and those directly beneath it today
+- **Parent History** — Every parent it has had, has and will have, with dates. The top of the tree has none
+- **Activity** — What changed, who changed it and when, including organizations joining and leaving it. See [Activity Log](./activity-log.mdx)
+
+## Creating and editing
+
+Select **Create Business Organization** on the page, or **Add Organization Beneath** in an organization's **Actions** menu, and give:
+
+- **Name** — Up to 128 characters. Two organizations may share a name
+- **Code** — 2 to 10 letters and numbers, stored in upper case. No other organization, ended ones included, may have it
+- **Start Date** and **Parent** — The first day it is in the tree, and the organization it is beneath. The parents offered are those in the tree on the start date
+- **Level Label** — Optional. See [Level labels](#level-labels)
+- **Description** — Optional
+
+An organization cannot be created beneath one that has a last day, because it would outlast its parent. **Edit** changes the name, code, level label and description. Moving and ending are separate actions.
+
+## Moving, correcting and canceling
+
+These three look alike and mean different things:
+
+| What happened | Use | What it does |
+| --- | --- | --- |
+| The organization moved, or will move | **Move** in the **Actions** menu | Starts a new parent on the **Effective Date**. The history keeps the parent it had until then |
+| The parent or start date was recorded wrongly | **Correct** on the row in **Parent History** | Rewrites that period. A new start date also changes when the period before it ends |
+| A recorded move will not happen, or never did | **Cancel Move** on the row in **Parent History** | Removes the move, so the organization stays beneath the parent before it |
+
+Everything beneath an organization moves with it. A parent that has no level left beneath it is shown, but cannot be chosen.
+
+## Ending, reinstating and deleting
+
+- **End** sets the organization's **Last Day**. Anything beneath it must be moved or ended by then, or the change is refused with the name of what is still there. To end it before a move already recorded, cancel that move first. Its history is kept.
+- **Correct Last Day** changes a last day that was recorded wrongly.
+- **Remove Last Day** takes back a planned end. Once the organization has ended, the same action is called **Reinstate**.
+- **Delete** is for an organization created by mistake. It is offered only while nothing has ever been, or is planned to be, beneath it. End any other organization instead.
+
+## Level labels
+
+A level label is what your company calls a kind of organization, such as Division or Department. It is a description only: it does not decide how deep an organization sits, and organizations on the same level can have different labels.
+
+Keep the list in **Settings > Organization > Business Level Labels**:
+
+1. Select **Add Label** and give it a unique **Name** and, optionally, a **Description**
+2. Drag the rows into the order in which the labels are offered
+3. **Deactivate** a label from its row menu to stop offering it. Organizations that have it keep it
+4. **Delete** a label that no organization has
+
+## Permissions
+
+- `Permissions.BusinessOrganizations.View` — See the pages
+- `Permissions.BusinessOrganizations.Manage` — Create, edit, move, correct, end, reinstate and delete organizations, and keep the level labels. Needs `Permissions.BusinessOrganizations.View` as well
+
+AI assistants can read and change the tree through the [MCP server](../getting-started/mcp-server.mdx), with the same permissions.

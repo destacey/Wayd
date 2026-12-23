@@ -37,6 +37,7 @@ const menuIcons = {
 }
 
 interface MenuOptions {
+  businessOrganizations: boolean
   planningPoker: boolean
   storyMaps: boolean
   productManagement: boolean
@@ -51,10 +52,20 @@ interface MenuOptions {
 
 const buildMenuItems = (options: MenuOptions): (Item | MenuItem)[] => [
   menuItem('Home', 'home', '/', menuIcons.home),
-  // Employees lead Organizations, apart from the team pages: they belong to the platform, which
-  // every area refers to, rather than to teams.
+  // Employees and business organizations lead Organizations, apart from the team pages: they belong
+  // to the platform, which every area refers to, rather than to teams.
   menuItem('Organizations', 'org', undefined, menuIcons.org, [
     menuItem('Employees', 'org.employees', '/organizations/employees'),
+    ...(options.businessOrganizations
+      ? [
+          restrictedPermissionMenuItem(
+            'Permissions.BusinessOrganizations.View',
+            'Business Organizations',
+            'org.business-organizations',
+            '/organizations/business-organizations',
+          ),
+        ]
+      : []),
     { key: 'org-settings-divider-0', type: 'divider' },
     {
       ...menuItem('Teams', 'org.teams', '/organizations/teams'),
@@ -302,6 +313,9 @@ const buildMenuItems = (options: MenuOptions): (Item | MenuItem)[] => [
 const useAppMenuItems = () => {
   const { hasClaim } = useAuth()
   const { hasLinkedEmployee } = useLinkedEmployee()
+  const { isEnabled: businessOrganizations } = useFeatureFlag(
+    'business-organizations',
+  )
   const { isEnabled: planningPoker } = useFeatureFlag('planning-poker')
   const { isEnabled: storyMaps } = useFeatureFlag('story-maps')
   const { isEnabled: productManagement } = useFeatureFlag('product-management')
@@ -309,6 +323,7 @@ const useAppMenuItems = () => {
   const { isEnabled: demandManagement } = useFeatureFlag('demand-management')
 
   const items = buildMenuItems({
+    businessOrganizations,
     planningPoker,
     storyMaps,
     productManagement,

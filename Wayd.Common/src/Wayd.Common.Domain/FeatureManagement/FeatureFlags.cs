@@ -11,6 +11,8 @@ public static class FeatureFlags
 {
     /// <summary>Following records, the Following list and in-app notifications.</summary>
     public static readonly FeatureFlagDefinition Following = new(Names.Following, "Following", "Follow projects, programs, PI objectives and intake requests, with a Following list and in-app notifications when they change.", FeatureFlagModule.Platform);
+    /// <summary>The tree of business organizations, and every owner, home organization and report that uses it.</summary>
+    public static readonly FeatureFlagDefinition BusinessOrganizations = new(Names.BusinessOrganizations, "Business Organizations", "The top of the company as a dated tree of business organizations, which say who is accountable for work.", FeatureFlagModule.Platform);
     /// <summary>KPIs and the scorecards that read them.</summary>
     public static readonly FeatureFlagDefinition Kpis = new(Names.Kpis, "KPIs and Scorecards", "KPIs with baselines, targets and measurements on teams, teams of teams, portfolios, programs, projects and strategic initiatives, read together as each one's scorecard.", FeatureFlagModule.Platform);
     /// <summary>The hosted MCP endpoint.</summary>
@@ -48,6 +50,7 @@ public static class FeatureFlags
         public const string Following = "following";
         public const string IncidentManagement = "incident-management";
         public const string Kpis = "kpis";
+        public const string BusinessOrganizations = "business-organizations";
     }
 }
 

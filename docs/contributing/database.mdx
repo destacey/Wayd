@@ -26,7 +26,7 @@ Application code never sees `WaydDbContext` — `DatabaseContextTests` fails an 
 references it. Each module reads and writes through its own interface (`IWorkDbContext`,
 `IOrganizationDbContext`, `IProjectPortfolioManagementDbContext`, …), and shared concerns have theirs
 (`IImportDbContext`, `IStatusWorkflowDbContext`, `INotificationsDbContext`, `IActivityLogDbContext`,
-`IFeatureManagementDbContext`). They
+`IFeatureManagementDbContext`, `IBusinessOrganizationsDbContext`). They
 sit beside `IWaydDbContext`, which exposes the database facade, the change tracker and the shared tables
 (employees, users, scoring models), and which the older module interfaces extend.
 
@@ -299,8 +299,8 @@ On startup, `app.Services.InitializeDatabases()` runs `DatabaseInitializer`, whi
 3. Seeds the built-in roles and the Admin role's permissions, then runs every `ICustomSeeder` (in
    `Persistence/Initialization/`) — feature flags, estimation scales, product types, scoring models, the
    Product Management, PPM and Demand Management status workflows, intake channels, intake request tag
-   categories, incident severity sets, the workflow alias-name lookup, the work type level scheme, and the
-   system time zone
+   categories, incident severity sets, the workflow alias-name lookup, the work type level scheme, the
+   system time zone, and the root business organization
 4. Re-saves any connection whose secrets are still plaintext so they are encrypted (`ConnectionSecretBackfill`)
 
 `ExternalSystemBackfill` runs separately, from a hosted service once the host has started, because the events it

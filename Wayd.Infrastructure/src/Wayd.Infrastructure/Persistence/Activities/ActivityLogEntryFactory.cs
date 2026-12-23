@@ -95,6 +95,9 @@ internal static partial class ActivityLogEntryFactory
     {
         if (@namespace.Contains("ProjectPortfolioManagement"))
             return "Ppm";
+        // Before Organization, the teams module, which this platform namespace also contains.
+        if (@namespace.Contains("BusinessOrganizations"))
+            return "BusinessOrganizations";
         if (@namespace.Contains("Organization"))
             return "Organization";
         if (@namespace.Contains("ProductManagement"))

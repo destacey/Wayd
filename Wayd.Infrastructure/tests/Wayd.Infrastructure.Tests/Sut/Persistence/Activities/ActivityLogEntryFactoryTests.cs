@@ -1,4 +1,6 @@
-﻿using NodaTime;
+using Wayd.Common.Domain.BusinessOrganizations;
+using Wayd.Common.Domain.Events.BusinessOrganizations;
+using NodaTime;
 using Wayd.Common.Domain.Enums.Planning;
 using Wayd.Common.Domain.Events;
 using Wayd.Common.Domain.Events.Planning.Iterations;
@@ -102,6 +104,21 @@ public sealed class ActivityLogEntryFactoryTests
 
         // Assert
         entry.DomainArea.Should().Be("Work");
+    }
+
+    [Fact]
+    public void CreateActivityLogEntry_ForABusinessOrganization_IsNotFiledUnderTheTeamsModule()
+    {
+        // Arrange
+        var timestamp = Instant.FromUtc(2026, 10, 2, 9, 0);
+        var root = BusinessOrganization.CreateRoot("Company", new BusinessOrganizationCode("COMPANY"), null, EventActor.System, timestamp).Value;
+        var raised = new BusinessOrganizationCreatedEvent(root.Id, 1, root.Name, root.Code, null, null, null, null, EventActor.System, timestamp);
+
+        // Act
+        var entry = ActivityLogEntryFactory.CreateActivityLogEntry(raised, root, ordinal: 0, correlationId: null);
+
+        // Assert
+        entry.DomainArea.Should().Be("BusinessOrganizations");
     }
 
     [Theory]

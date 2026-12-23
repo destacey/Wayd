@@ -33,6 +33,21 @@ Every employee is **Managed** or **Owned**:
 
 ---
 
+## Business Organizations (Platform)
+
+A business organization (`BusinessOrganization`, in `Wayd.Common.Domain/BusinessOrganizations`) is a part of the company that is accountable for work, such as a division or department. There is one tree for the whole company, above any module's own hierarchy. It is part of the platform beside Employee, behind the `business-organizations` feature flag (seeded off). It restricts nothing: access never depends on it. It is not a team, and is not connected to an employee's free-text department.
+
+- **Root** — created on first run whether or not the flag is on; has no parent, and is never moved, ended or deleted.
+- **Parent periods** — each organization's place is a run of dated periods with no gaps, first and last day inclusive, past or future. Names, codes and labels are not dated.
+- **State** — Planned, Active or Ended, worked out from the periods for a day; nothing is stored.
+- **Shape rules**, checked on every day a change touches: at most seven levels counting the root (`BusinessOrganizationTree.MaxLevels`), no loops, and a parent that is in the tree for the whole period.
+- **Move** gives a new parent from a day and keeps history; **correct** rewrites a period, or a last day, recorded wrongly; **cancel** takes back a move; **end** and **reinstate** set and clear its last day. Only one nothing has ever been beneath can be **deleted**.
+- **Level labels** — admin-kept names such as Division. Nothing depends on them.
+
+Permissions: `Permissions.BusinessOrganizations.View` and `.Manage` (labels included).
+
+---
+
 ## Organization Domain
 
 ### Teams

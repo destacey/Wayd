@@ -52501,6 +52501,1311 @@
         ]
       }
     },
+    "/api/business-organization-level-labels": {
+      "get": {
+        "tags": [
+          "BusinessOrganizationLevelLabels"
+        ],
+        "summary": "Get the level labels.",
+        "description": "Returns the labels in order, such as Division and Department, each with how many business organizations have it. Inactive ones are left out unless `includeInactive` is true. A label describes an organization; it does not decide how deep it sits.",
+        "operationId": "BusinessOrganizationLevelLabels_GetList",
+        "parameters": [
+          {
+            "name": "includeInactive",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BusinessOrganizationLevelLabelDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "BusinessOrganizationLevelLabels"
+        ],
+        "summary": "Create a level label.",
+        "description": "Adds an active label, last in the list, and returns its id. Names are unique, ignoring case.",
+        "operationId": "BusinessOrganizationLevelLabels_Create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BusinessOrganizationLevelLabelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/business-organization-level-labels/{id}": {
+      "put": {
+        "tags": [
+          "BusinessOrganizationLevelLabels"
+        ],
+        "summary": "Change a level label's name and description.",
+        "description": "Sets both from the request, so an omitted `description` is cleared. Every organization with the label shows the new name.",
+        "operationId": "BusinessOrganizationLevelLabels_Update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BusinessOrganizationLevelLabelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "BusinessOrganizationLevelLabels"
+        ],
+        "summary": "Delete a level label no business organization has.",
+        "description": "Refused while any organization has it, ended ones included: deactivate it instead.",
+        "operationId": "BusinessOrganizationLevelLabels_Delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/business-organization-level-labels/{id}/activate": {
+      "post": {
+        "tags": [
+          "BusinessOrganizationLevelLabels"
+        ],
+        "summary": "Offer a level label again.",
+        "description": "Refused when it is already active.",
+        "operationId": "BusinessOrganizationLevelLabels_Activate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/business-organization-level-labels/{id}/deactivate": {
+      "post": {
+        "tags": [
+          "BusinessOrganizationLevelLabels"
+        ],
+        "summary": "Stop offering a level label.",
+        "description": "Organizations that have it keep it. Refused when it is already inactive.",
+        "operationId": "BusinessOrganizationLevelLabels_Deactivate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/business-organization-level-labels/order": {
+      "put": {
+        "tags": [
+          "BusinessOrganizationLevelLabels"
+        ],
+        "summary": "Put the level labels in a new order.",
+        "description": "`labelIds` lists every label, active and inactive, each once.",
+        "operationId": "BusinessOrganizationLevelLabels_Reorder",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderBusinessOrganizationLevelLabelsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/business-organizations": {
+      "get": {
+        "tags": [
+          "BusinessOrganizations"
+        ],
+        "summary": "Get the business organizations.",
+        "description": "Returns every planned and active business organization by name, as they stand today: `state` (Planned, Active, Ended), today's `parent`, and the first and last days they are in the tree. Ended ones are left out unless `includeEnded` is true. A business organization says which part of the company is accountable; it is not a team or a team of teams. Use BusinessOrganizations_GetTree for the hierarchy.",
+        "operationId": "BusinessOrganizations_GetList",
+        "parameters": [
+          {
+            "name": "includeEnded",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BusinessOrganizationListDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "BusinessOrganizations"
+        ],
+        "summary": "Create a business organization.",
+        "description": "Places it beneath `parentId` from `startsOn`, which may be past or future; the parent must be in the tree from that day on, with no end. `code` is 2 to 10 letters and digits, unique among business organizations, ended ones included. The tree has at most seven levels counting the root, on every day. Returns the new id and key.",
+        "operationId": "BusinessOrganizations_Create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBusinessOrganizationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectIdAndKey"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/business-organizations/tree": {
+      "get": {
+        "tags": [
+          "BusinessOrganizations"
+        ],
+        "summary": "Get the tree of business organizations on a day.",
+        "description": "`asAt` is a `YYYY-MM-DD` day, past or future; omit it for today. Returns only the organizations in the tree that day, each parent before its children, with its `parentId` and `level` (the root is 1). Names, codes and labels are today's: only the place in the tree is dated.",
+        "operationId": "BusinessOrganizations_GetTree",
+        "parameters": [
+          {
+            "name": "asAt",
+            "in": "query",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ],
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessOrganizationTreeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/business-organizations/{idOrKey}": {
+      "get": {
+        "tags": [
+          "BusinessOrganizations"
+        ],
+        "summary": "Get one business organization.",
+        "description": "Takes the UUID `id` or integer `key`. Returns its details, `state`, `ancestors` and `children` today, and `parentPeriods`: every parent it has had, has and will have. A period's `id` is what correcting it or canceling the move that opened it takes. `canBeDeleted` is false once anything has been, or is planned to be, beneath it; end it instead.",
+        "operationId": "BusinessOrganizations_Get",
+        "parameters": [
+          {
+            "name": "idOrKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessOrganizationDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/business-organizations/{idOrKey}/activities": {
+      "get": {
+        "tags": [
+          "BusinessOrganizations"
+        ],
+        "summary": "Get a business organization's activity history, newest first.",
+        "description": "Takes the UUID `id` or integer `key`. Covers its own creation, detail changes, moves, corrections, canceled moves, end and reinstatement. Entries with `isRelated` are another organization's, named in `raisedOn`, that joined, left or changed its days beneath this one, or was deleted from beneath it (`raisedOn` is then null). A future move or end is recorded when it is entered, not on the day it takes effect. Each entry has a `category`, the acting `employee` when there is one, a `timestamp`, a `summary` and a `payload` carrying the values before and after. Paged.",
+        "operationId": "BusinessOrganizations_GetActivities",
+        "parameters": [
+          {
+            "name": "idOrKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResponseOfActivityLogDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/business-organizations/{id}": {
+      "put": {
+        "tags": [
+          "BusinessOrganizations"
+        ],
+        "summary": "Change a business organization's name, code, description and level label.",
+        "description": "Sets all four from the request, so an omitted `description` or `levelLabelId` is cleared: read the organization first and send back what should stay. Its place in the tree is not changed; use BusinessOrganizations_Move or BusinessOrganizations_CorrectParentPeriod for that. The root can be renamed too.",
+        "operationId": "BusinessOrganizations_Update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateBusinessOrganizationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "BusinessOrganizations"
+        ],
+        "summary": "Delete a business organization nothing has ever referred to.",
+        "description": "For one created by mistake. Refused for the root and for any that has been, or is planned to be, a parent: use BusinessOrganizations_End for those.",
+        "operationId": "BusinessOrganizations_Delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/business-organizations/{id}/move": {
+      "post": {
+        "tags": [
+          "BusinessOrganizations"
+        ],
+        "summary": "Move a business organization beneath another parent from a day.",
+        "description": "For a real reorganisation, past or planned: the period covering `effectiveOn` closes the day before and a new one opens beneath `parentId`, so history keeps the old parent. Everything beneath it moves with it. To fix a parent or date that was recorded wrongly, use BusinessOrganizations_CorrectParentPeriod. Refused for the root, and when any day would then have a loop, more than seven levels, or a parent that is not in the tree.",
+        "operationId": "BusinessOrganizations_Move",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveBusinessOrganizationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/business-organizations/{id}/parent-periods/{periodId}": {
+      "put": {
+        "tags": [
+          "BusinessOrganizations"
+        ],
+        "summary": "Rewrite a parent period that was recorded wrongly.",
+        "description": "Replaces the period's parent and start, as though it had been entered right; history no longer shows the mistake, though the activity does. The period before it is lengthened or shortened to meet the new `start`, and a period given its neighbour's parent becomes part of that neighbour. For a real change of parent use BusinessOrganizations_Move. `periodId` comes from `parentPeriods` on BusinessOrganizations_Get.",
+        "operationId": "BusinessOrganizations_CorrectParentPeriod",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "periodId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectBusinessOrganizationParentPeriodRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "BusinessOrganizations"
+        ],
+        "summary": "Take back a move.",
+        "description": "Removes the period the move opened and lets the one before it run on, whether the move is planned or already took effect. When the next move goes back to the same parent, that one is taken back with it. `periodId` is the period the move opened, from `parentPeriods` on BusinessOrganizations_Get. The first period is not a move: correct it instead.",
+        "operationId": "BusinessOrganizations_CancelMove",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "periodId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/business-organizations/{id}/end": {
+      "post": {
+        "tags": [
+          "BusinessOrganizations"
+        ],
+        "summary": "End a business organization.",
+        "description": "`lastDay` is its last day in the tree, past or future. It keeps its history and its code stays taken. Refused for the root, while another organization is still beneath it after that day (move or end those first), and when a move is planned for later (cancel it first).",
+        "operationId": "BusinessOrganizations_End",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndBusinessOrganizationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "BusinessOrganizations"
+        ],
+        "summary": "Rewrite a business organization's last day that was recorded wrongly.",
+        "description": "For one that has an end, past or planned: replaces its last day with `lastDay`. Refused when it has no end (use BusinessOrganizations_End), when another organization is beneath it after that day, and when its parent is not in the tree until then.",
+        "operationId": "BusinessOrganizations_CorrectEnd",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndBusinessOrganizationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/business-organizations/{id}/reinstate": {
+      "post": {
+        "tags": [
+          "BusinessOrganizations"
+        ],
+        "summary": "Take back a business organization's end.",
+        "description": "It stays beneath its last parent as though it had never ended, with no gap. Refused when it has no end, when that parent has an end, and when any day would then have more than seven levels. To change the last day rather than remove it, use BusinessOrganizations_CorrectEnd.",
+        "operationId": "BusinessOrganizations_Reinstate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
     "/api/app-integrations/connections/azure-devops/{id}/sync-organization": {
       "post": {
         "tags": [
@@ -61686,6 +62991,435 @@
         "additionalProperties": false,
         "description": "Per-user outcome of a bulk staging run. `stagedUserIds` are the users whose\nmigration was staged; `skipped` lists the ones that no longer qualified, each with\na human-readable reason. Eligibility is re-checked on the server, so a submitted list\nthat has gone stale shows up as skipped users."
       },
+      "BusinessOrganizationDetailsDto": {
+        "required": [
+          "id",
+          "key",
+          "code",
+          "name",
+          "isRoot",
+          "state",
+          "ancestors",
+          "children",
+          "parentPeriods",
+          "canBeDeleted"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The organization's id.",
+            "format": "uuid"
+          },
+          "key": {
+            "type": "integer",
+            "description": "Its number, used in its URL.",
+            "format": "int32"
+          },
+          "code": {
+            "minLength": 1,
+            "type": "string",
+            "description": "Its short code."
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string",
+            "description": "What it is called."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it is for."
+          },
+          "levelLabelId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its level label's id; null when it has none.",
+            "format": "uuid"
+          },
+          "levelLabel": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of its level label, such as Division; null when it has none."
+          },
+          "isRoot": {
+            "type": "boolean",
+            "description": "Whether it is the top of the tree, which has no parent and cannot be ended or deleted."
+          },
+          "state": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BusinessOrganizationState"
+              }
+            ],
+            "description": "Whether it is planned, active or ended today."
+          },
+          "level": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How deep it sits today, the root being 1; null when it is not in the tree today.",
+            "format": "int32"
+          },
+          "startsOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first day it is in the tree; null for the root, which always is.",
+            "format": "date"
+          },
+          "endsOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day it is in the tree; null when it has no end.",
+            "format": "date"
+          },
+          "ancestors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BusinessOrganizationReferenceDto"
+            },
+            "description": "The organizations above it today, root first; the last is its parent."
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BusinessOrganizationReferenceDto"
+            },
+            "description": "The organizations directly beneath it today, by name."
+          },
+          "parentPeriods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BusinessOrganizationParentPeriodDto"
+            },
+            "description": "Every parent it has had, has and will have, in date order. Empty for the root."
+          },
+          "canBeDeleted": {
+            "type": "boolean",
+            "description": "Whether it can be deleted: nothing has ever been, or is planned to be, beneath it. Any other is ended instead."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One business organization in full, with its place in the tree today and over time."
+      },
+      "BusinessOrganizationLevelLabelDto": {
+        "required": [
+          "id",
+          "name",
+          "order",
+          "isActive",
+          "organizationCount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The label's id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "What the label is called."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it is for."
+          },
+          "order": {
+            "type": "integer",
+            "description": "Its position in the list, lowest first.",
+            "format": "int32"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether it is offered to organizations that do not have it."
+          },
+          "organizationCount": {
+            "type": "integer",
+            "description": "How many business organizations have it, ended ones included.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A name the organization gives a level of the business tree, such as Division."
+      },
+      "BusinessOrganizationLevelLabelRequest": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string",
+            "description": "What the label is called, such as Division; unique, ignoring case. Required; at most 64 characters."
+          },
+          "description": {
+            "maxLength": 512,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it is for; at most 512 characters."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A level label's name and description."
+      },
+      "BusinessOrganizationListDto": {
+        "required": [
+          "id",
+          "key",
+          "code",
+          "name",
+          "isRoot",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The organization's id.",
+            "format": "uuid"
+          },
+          "key": {
+            "type": "integer",
+            "description": "Its number, used in its URL.",
+            "format": "int32"
+          },
+          "code": {
+            "minLength": 1,
+            "type": "string",
+            "description": "Its short code."
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string",
+            "description": "What it is called."
+          },
+          "levelLabel": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of its level label, such as Division; null when it has none."
+          },
+          "isRoot": {
+            "type": "boolean",
+            "description": "Whether it is the top of the tree."
+          },
+          "state": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BusinessOrganizationState"
+              }
+            ],
+            "description": "Whether it is planned, active or ended today."
+          },
+          "parent": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BusinessOrganizationReferenceDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The organization it is beneath today; null for the root and when it is not in the tree today."
+          },
+          "startsOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first day it is in the tree; null for the root, which always is.",
+            "format": "date"
+          },
+          "endsOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day it is in the tree; null when it has no end.",
+            "format": "date"
+          }
+        },
+        "additionalProperties": false,
+        "description": "One business organization in a list, as it stands today."
+      },
+      "BusinessOrganizationParentPeriodDto": {
+        "required": [
+          "id",
+          "parent",
+          "start"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The period's id, which correcting it or canceling the move that opened it takes.",
+            "format": "uuid"
+          },
+          "parent": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BusinessOrganizationReferenceDto"
+              }
+            ],
+            "description": "The parent."
+          },
+          "start": {
+            "type": "string",
+            "description": "The first day beneath the parent.",
+            "format": "date"
+          },
+          "end": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day beneath the parent, inclusive; null when none is planned.",
+            "format": "date"
+          }
+        },
+        "additionalProperties": false,
+        "description": "The days a business organization is beneath one parent."
+      },
+      "BusinessOrganizationReferenceDto": {
+        "required": [
+          "id",
+          "key",
+          "code",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The organization's id.",
+            "format": "uuid"
+          },
+          "key": {
+            "type": "integer",
+            "description": "Its number, used in its URL.",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string",
+            "description": "Its short code."
+          },
+          "name": {
+            "type": "string",
+            "description": "What it is called."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A business organization as another one names it."
+      },
+      "BusinessOrganizationState": {
+        "enum": [
+          "Planned",
+          "Active",
+          "Ended"
+        ],
+        "type": "string"
+      },
+      "BusinessOrganizationTreeDto": {
+        "required": [
+          "asAt",
+          "maxLevels",
+          "organizations"
+        ],
+        "type": "object",
+        "properties": {
+          "asAt": {
+            "type": "string",
+            "description": "The day the tree is shown on.",
+            "format": "date"
+          },
+          "maxLevels": {
+            "type": "integer",
+            "description": "The most levels the tree can have, counting the root.",
+            "format": "int32"
+          },
+          "organizations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BusinessOrganizationTreeNodeDto"
+            },
+            "description": "Every organization in the tree that day, each parent before its children and children by name."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The tree of business organizations on one day."
+      },
+      "BusinessOrganizationTreeNodeDto": {
+        "required": [
+          "id",
+          "key",
+          "code",
+          "name",
+          "level"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The organization's id.",
+            "format": "uuid"
+          },
+          "key": {
+            "type": "integer",
+            "description": "Its number, used in its URL.",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string",
+            "description": "Its short code."
+          },
+          "name": {
+            "type": "string",
+            "description": "What it is called."
+          },
+          "levelLabel": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of its level label, such as Division; null when it has none."
+          },
+          "parentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The organization it is beneath that day; null for the root.",
+            "format": "uuid"
+          },
+          "level": {
+            "type": "integer",
+            "description": "How deep it sits that day, the root being 1.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "One organization's place in the tree on a day."
+      },
       "CadenceVelocitySummaryDto": {
         "required": [
           "average",
@@ -62880,6 +64614,27 @@
         "additionalProperties": false,
         "description": "A copy of an existing roadmap, with its description, dates and every item, under a new name, owners and\nvisibility. The source's color legend is not copied."
       },
+      "CorrectBusinessOrganizationParentPeriodRequest": {
+        "required": [
+          "parentId",
+          "start"
+        ],
+        "type": "object",
+        "properties": {
+          "parentId": {
+            "type": "string",
+            "description": "The id of the parent the period should name.",
+            "format": "uuid"
+          },
+          "start": {
+            "type": "string",
+            "description": "The day the period should start, as `YYYY-MM-DD`.",
+            "format": "date"
+          }
+        },
+        "additionalProperties": false,
+        "description": "What a mistaken parent period should have said."
+      },
       "CorrectKpiMeasurementRequest": {
         "required": [
           "value"
@@ -63092,6 +64847,55 @@
           }
         ],
         "description": "Creates an Azure OpenAI connection; send it with the type discriminator `azure-openai`."
+      },
+      "CreateBusinessOrganizationRequest": {
+        "required": [
+          "name",
+          "code",
+          "parentId",
+          "startsOn"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string",
+            "description": "What the organization is called. Required; at most 128 characters."
+          },
+          "code": {
+            "type": "string",
+            "description": "Its short code: 2 to 10 letters and digits, stored in upper case, unique among business organizations."
+          },
+          "description": {
+            "maxLength": 1024,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it is for; at most 1024 characters."
+          },
+          "levelLabelId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of an active level label, such as Division, or null for none.",
+            "format": "uuid"
+          },
+          "parentId": {
+            "type": "string",
+            "description": "The id of the organization it sits beneath.",
+            "format": "uuid"
+          },
+          "startsOn": {
+            "type": "string",
+            "description": "The first day it is in the tree, as `YYYY-MM-DD`, past or future.",
+            "format": "date"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Creates a business organization beneath a parent from a day."
       },
       "CreateConnectionRequest": {
         "required": [
@@ -68195,6 +69999,21 @@
         },
         "additionalProperties": false,
         "description": "A stretch of days an employee is away from every team they are allocated to: leave, business travel, training."
+      },
+      "EndBusinessOrganizationRequest": {
+        "required": [
+          "lastDay"
+        ],
+        "type": "object",
+        "properties": {
+          "lastDay": {
+            "type": "string",
+            "description": "The last day it is in the tree, as `YYYY-MM-DD`, past or future.",
+            "format": "date"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Ends a business organization, or corrects the day it ends."
       },
       "EndProductDependencyRequest": {
         "type": "object",
@@ -79583,6 +81402,27 @@
         "additionalProperties": false,
         "description": "Another module, named where one module refers to it."
       },
+      "MoveBusinessOrganizationRequest": {
+        "required": [
+          "parentId",
+          "effectiveOn"
+        ],
+        "type": "object",
+        "properties": {
+          "parentId": {
+            "type": "string",
+            "description": "The id of the new parent.",
+            "format": "uuid"
+          },
+          "effectiveOn": {
+            "type": "string",
+            "description": "The first day beneath the new parent, as `YYYY-MM-DD`, past or future.",
+            "format": "date"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Moves a business organization beneath another parent from a day."
+      },
       "MoveEmployeeAllocationRequest": {
         "required": [
           "fromTeamId",
@@ -88433,6 +90273,24 @@
         },
         "additionalProperties": false,
         "description": "Replaces the name and description of a status in a status workflow; system, synced and archived workflows cannot be changed."
+      },
+      "ReorderBusinessOrganizationLevelLabelsRequest": {
+        "required": [
+          "labelIds"
+        ],
+        "type": "object",
+        "properties": {
+          "labelIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Every label's id, active and inactive, each once, in the new order."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The level labels in their new order."
       },
       "ReorderGoalRequest": {
         "required": [
@@ -98582,6 +100440,43 @@
         ],
         "description": "Updates an Azure OpenAI connection; send it with the type discriminator `azure-openai`."
       },
+      "UpdateBusinessOrganizationRequest": {
+        "required": [
+          "name",
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string",
+            "description": "What the organization is called. Required; at most 128 characters."
+          },
+          "code": {
+            "type": "string",
+            "description": "Its short code: 2 to 10 letters and digits, stored in upper case, unique among business organizations."
+          },
+          "description": {
+            "maxLength": 1024,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What it is for; at most 1024 characters."
+          },
+          "levelLabelId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of an active level label, or of the one it already has; null for none.",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Replaces a business organization's descriptive fields. A field left out is cleared."
+      },
       "UpdateConnectionIdentityMappingRequest": {
         "required": [
           "connectionId",
@@ -105817,6 +107712,12 @@
     },
     {
       "name": "BackgroundJobs"
+    },
+    {
+      "name": "BusinessOrganizationLevelLabels"
+    },
+    {
+      "name": "BusinessOrganizations"
     },
     {
       "name": "Connections"

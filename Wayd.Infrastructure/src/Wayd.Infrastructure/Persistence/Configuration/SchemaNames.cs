@@ -6,6 +6,7 @@ internal static class SchemaNames
     public static string App = "App";
     public static string AppIntegration = "AppIntegrations";
     public static string Auditing = "Auditing";
+    public static string BusinessOrganizations = "BusinessOrganizations";
     public static string Delivery = "Delivery";
     public static string DemandManagement = "DemandManagement";
     public static string Discussions = "Discussions";

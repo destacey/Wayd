@@ -17,7 +17,7 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222015008_Add-ModuleSwitches";
+    public override string LastMigrationId => "20261223021648_Add-BusinessOrganizations";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -592,6 +592,162 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("AttachmentId");
 
                 b.ToTable("AttachmentContents", "App");
+            });
+
+        modelBuilder.Entity("Wayd.Common.Domain.BusinessOrganizations.BusinessOrganization", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("varchar");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(1024)
+                    .HasColumnType("nvarchar(1024)");
+
+                b.Property<bool>("IsRoot")
+                    .HasColumnType("bit");
+
+                var key = b.Property<int>("Key")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(key);
+
+                b.Property<Guid?>("LevelLabelId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("nvarchar(128)");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
+
+                b.Property<DateTime>("SystemCreated")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("SystemCreatedBy")
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)");
+
+                b.Property<DateTime>("SystemLastModified")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("SystemLastModifiedBy")
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)");
+
+                b.HasKey("Id");
+
+                b.HasAlternateKey("Key");
+
+                b.HasIndex("Code")
+                    .IsUnique();
+
+                b.HasIndex("IsRoot")
+                    .IsUnique()
+                    .HasFilter("[IsRoot] = 1");
+
+                b.HasIndex("LevelLabelId");
+
+                b.ToTable("Organizations", "BusinessOrganizations");
+            });
+
+        modelBuilder.Entity("Wayd.Common.Domain.BusinessOrganizations.BusinessOrganizationLevelLabel", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(512)
+                    .HasColumnType("nvarchar(512)");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("bit");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)");
+
+                b.Property<int>("Order")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("SystemCreated")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("SystemCreatedBy")
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)");
+
+                b.Property<DateTime>("SystemLastModified")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("SystemLastModifiedBy")
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Name")
+                    .IsUnique();
+
+                b.ToTable("LevelLabels", "BusinessOrganizations");
+            });
+
+        modelBuilder.Entity("Wayd.Common.Domain.BusinessOrganizations.BusinessOrganizationParentPeriod", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("OrganizationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("ParentId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTime>("SystemCreated")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("SystemCreatedBy")
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)");
+
+                b.Property<DateTime>("SystemLastModified")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("SystemLastModifiedBy")
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "DateRange", "Wayd.Common.Domain.BusinessOrganizations.BusinessOrganizationParentPeriod.DateRange#FlexibleDateRange", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<DateTime?>("End")
+                            .HasColumnType("date")
+                            .HasColumnName("End");
+
+                        b1.Property<DateTime>("Start")
+                            .HasColumnType("date")
+                            .HasColumnName("Start");
+                    });
+
+                b.HasKey("Id");
+
+                b.HasIndex("ParentId");
+
+                b.HasIndex("OrganizationId", "DateRange.Start")
+                    .IsUnique();
+
+                b.ToTable("ParentPeriods", "BusinessOrganizations");
             });
 
         modelBuilder.Entity("Wayd.Common.Domain.Discussions.DiscussionChannel", b =>
@@ -10497,6 +10653,29 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("Wayd.Common.Domain.BusinessOrganizations.BusinessOrganization", b =>
+            {
+                b.HasOne("Wayd.Common.Domain.BusinessOrganizations.BusinessOrganizationLevelLabel", null)
+                    .WithMany()
+                    .HasForeignKey("LevelLabelId")
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
+
+        modelBuilder.Entity("Wayd.Common.Domain.BusinessOrganizations.BusinessOrganizationParentPeriod", b =>
+            {
+                b.HasOne("Wayd.Common.Domain.BusinessOrganizations.BusinessOrganization", null)
+                    .WithMany("ParentPeriods")
+                    .HasForeignKey("OrganizationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("Wayd.Common.Domain.BusinessOrganizations.BusinessOrganization", null)
+                    .WithMany()
+                    .HasForeignKey("ParentId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Wayd.Common.Domain.Discussions.DiscussionChannel", b =>
             {
                 b.HasOne("Wayd.Common.Domain.Employees.Employee", null)
@@ -13348,6 +13527,11 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Wayd.Common.Domain.Activities.ActivityLogEntry", b =>
             {
                 b.Navigation("RelatedAggregates");
+            });
+
+        modelBuilder.Entity("Wayd.Common.Domain.BusinessOrganizations.BusinessOrganization", b =>
+            {
+                b.Navigation("ParentPeriods");
             });
 
         modelBuilder.Entity("Wayd.Common.Domain.Discussions.DiscussionMessage", b =>

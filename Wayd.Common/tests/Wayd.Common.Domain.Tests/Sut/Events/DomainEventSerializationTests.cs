@@ -2,6 +2,7 @@
 using System.Text.Json.Nodes;
 using NodaTime.Serialization.SystemTextJson;
 using Wayd.Common.Domain.AppIntegrations;
+using Wayd.Common.Domain.BusinessOrganizations;
 using Wayd.Common.Domain.Enums;
 using Wayd.Common.Domain.Enums.AppIntegrations;
 using Wayd.Common.Domain.Enums.DemandManagement;
@@ -11,6 +12,7 @@ using Wayd.Common.Domain.Enums.ProductManagement;
 using Wayd.Common.Domain.Enums.StrategicManagement;
 using Wayd.Common.Domain.Events;
 using Wayd.Common.Domain.Events.AppIntegration;
+using Wayd.Common.Domain.Events.BusinessOrganizations;
 using Wayd.Common.Domain.Events.DemandManagement;
 using Wayd.Common.Domain.Events.Identity;
 using Wayd.Common.Domain.Events.Kpis;
@@ -2890,5 +2892,38 @@ public sealed class DomainEventSerializationTests
         restored!.ToScaleName.Should().Be("Fibonacci");
         restored.OpenEstimates.Should().BeNull();
         restored.EventVersion.Should().Be("1.0");
+    }
+
+    [Fact]
+    public void BusinessOrganizationEvents_ShouldRoundTrip_WithTheirParentPeriods()
+    {
+        // Arrange
+        var actor = EventActor.User("user-1", Guid.NewGuid());
+        var now = Instant.FromUtc(2026, 6, 1, 9, 0);
+        var (id, periodId, from, to) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var (start, effectiveOn) = (new LocalDate(2026, 1, 1), new LocalDate(2026, 7, 1));
+        BusinessOrganizationParentPeriodValues[] before = [new(periodId, from, new FlexibleDateRange(start))];
+        BusinessOrganizationParentPeriodValues[] after = [new(periodId, from, new FlexibleDateRange(start, effectiveOn.PlusDays(-1))), new(Guid.NewGuid(), to, new FlexibleDateRange(effectiveOn))];
+        DomainEvent[] events =
+        [
+            new BusinessOrganizationCreatedEvent(id, 4, "Sales", new BusinessOrganizationCode("SALES"), "Sells", Guid.NewGuid(), from, start, actor, now),
+            new BusinessOrganizationDetailsUpdatedEvent(id, 4, "Sales", new BusinessOrganizationCode("SALES"), null, null, new BusinessOrganizationDetailsValues("Selling", new BusinessOrganizationCode("SELL"), "Sells", Guid.NewGuid()), actor, now),
+            new BusinessOrganizationMovedEvent(id, 4, from, to, effectiveOn, after, before, actor, now),
+            new BusinessOrganizationParentPeriodCorrectedEvent(id, 4, periodId, from, to, start, effectiveOn, after, before, actor, now),
+            new BusinessOrganizationMoveCanceledEvent(id, 4, to, from, effectiveOn, before, after, actor, now),
+            new BusinessOrganizationEndedEvent(id, 4, from, effectiveOn, actor, now),
+            new BusinessOrganizationEndCorrectedEvent(id, 4, from, effectiveOn, effectiveOn.PlusDays(9), actor, now),
+            new BusinessOrganizationReinstatedEvent(id, 4, from, effectiveOn, actor, now),
+            new BusinessOrganizationDeletedEvent(id, 4, "Sales", new BusinessOrganizationCode("SALES"), from, actor, now),
+        ];
+
+        foreach (var original in events)
+        {
+            // Act
+            var restored = JsonSerializer.Deserialize(JsonSerializer.Serialize(original, original.GetType(), Options), original.GetType(), Options);
+
+            // Assert
+            restored.Should().BeEquivalentTo(original, o => o.PreferringRuntimeMemberTypes());
+        }
     }
 }

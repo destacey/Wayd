@@ -1425,6 +1425,226 @@ export interface BulkTenantMigrationResult {
   stagedCount: number;
 }
 
+export type BusinessOrganizationState = typeof BusinessOrganizationState[keyof typeof BusinessOrganizationState];
+
+
+export const BusinessOrganizationState = {
+  Planned: 'Planned',
+  Active: 'Active',
+  Ended: 'Ended',
+} as const;
+
+/**
+ * A business organization as another one names it.
+ */
+export interface BusinessOrganizationReferenceDto {
+  /** The organization's id. */
+  id: string;
+  /** Its number, used in its URL. */
+  key: number;
+  /** Its short code. */
+  code: string;
+  /** What it is called. */
+  name: string;
+}
+
+/**
+ * The days a business organization is beneath one parent.
+ */
+export interface BusinessOrganizationParentPeriodDto {
+  /** The period's id, which correcting it or canceling the move that opened it takes. */
+  id: string;
+  /** The parent. */
+  parent: BusinessOrganizationReferenceDto;
+  /** The first day beneath the parent. */
+  start: string & { readonly __brand: 'CalendarDate' };
+  /**
+     * The last day beneath the parent, inclusive; null when none is planned.
+     * @nullable
+     */
+  end?: string & { readonly __brand: 'CalendarDate' } | null;
+}
+
+/**
+ * One business organization in full, with its place in the tree today and over time.
+ */
+export interface BusinessOrganizationDetailsDto {
+  /** The organization's id. */
+  id: string;
+  /** Its number, used in its URL. */
+  key: number;
+  /**
+     * Its short code.
+     * @minLength 1
+     */
+  code: string;
+  /**
+     * What it is called.
+     * @minLength 1
+     */
+  name: string;
+  /**
+     * What it is for.
+     * @nullable
+     */
+  description?: string | null;
+  /**
+     * Its level label's id; null when it has none.
+     * @nullable
+     */
+  levelLabelId?: string | null;
+  /**
+     * The name of its level label, such as Division; null when it has none.
+     * @nullable
+     */
+  levelLabel?: string | null;
+  /** Whether it is the top of the tree, which has no parent and cannot be ended or deleted. */
+  isRoot: boolean;
+  /** Whether it is planned, active or ended today. */
+  state: BusinessOrganizationState;
+  /**
+     * How deep it sits today, the root being 1; null when it is not in the tree today.
+     * @nullable
+     */
+  level?: number | null;
+  /**
+     * The first day it is in the tree; null for the root, which always is.
+     * @nullable
+     */
+  startsOn?: string & { readonly __brand: 'CalendarDate' } | null;
+  /**
+     * The last day it is in the tree; null when it has no end.
+     * @nullable
+     */
+  endsOn?: string & { readonly __brand: 'CalendarDate' } | null;
+  /** The organizations above it today, root first; the last is its parent. */
+  ancestors: BusinessOrganizationReferenceDto[];
+  /** The organizations directly beneath it today, by name. */
+  children: BusinessOrganizationReferenceDto[];
+  /** Every parent it has had, has and will have, in date order. Empty for the root. */
+  parentPeriods: BusinessOrganizationParentPeriodDto[];
+  /** Whether it can be deleted: nothing has ever been, or is planned to be, beneath it. Any other is ended instead. */
+  canBeDeleted: boolean;
+}
+
+/**
+ * A name the organization gives a level of the business tree, such as Division.
+ */
+export interface BusinessOrganizationLevelLabelDto {
+  /** The label's id. */
+  id: string;
+  /** What the label is called. */
+  name: string;
+  /**
+     * What it is for.
+     * @nullable
+     */
+  description?: string | null;
+  /** Its position in the list, lowest first. */
+  order: number;
+  /** Whether it is offered to organizations that do not have it. */
+  isActive: boolean;
+  /** How many business organizations have it, ended ones included. */
+  organizationCount: number;
+}
+
+/**
+ * A level label's name and description.
+ */
+export interface BusinessOrganizationLevelLabelRequest {
+  /**
+     * What the label is called, such as Division; unique, ignoring case. Required; at most 64 characters.
+     * @minLength 1
+     * @maxLength 64
+     */
+  name: string;
+  /**
+     * What it is for; at most 512 characters.
+     * @maxLength 512
+     * @nullable
+     */
+  description?: string | null;
+}
+
+/**
+ * One business organization in a list, as it stands today.
+ */
+export interface BusinessOrganizationListDto {
+  /** The organization's id. */
+  id: string;
+  /** Its number, used in its URL. */
+  key: number;
+  /**
+     * Its short code.
+     * @minLength 1
+     */
+  code: string;
+  /**
+     * What it is called.
+     * @minLength 1
+     */
+  name: string;
+  /**
+     * The name of its level label, such as Division; null when it has none.
+     * @nullable
+     */
+  levelLabel?: string | null;
+  /** Whether it is the top of the tree. */
+  isRoot: boolean;
+  /** Whether it is planned, active or ended today. */
+  state: BusinessOrganizationState;
+  /** The organization it is beneath today; null for the root and when it is not in the tree today. */
+  parent?: BusinessOrganizationReferenceDto | null;
+  /**
+     * The first day it is in the tree; null for the root, which always is.
+     * @nullable
+     */
+  startsOn?: string & { readonly __brand: 'CalendarDate' } | null;
+  /**
+     * The last day it is in the tree; null when it has no end.
+     * @nullable
+     */
+  endsOn?: string & { readonly __brand: 'CalendarDate' } | null;
+}
+
+/**
+ * One organization's place in the tree on a day.
+ */
+export interface BusinessOrganizationTreeNodeDto {
+  /** The organization's id. */
+  id: string;
+  /** Its number, used in its URL. */
+  key: number;
+  /** Its short code. */
+  code: string;
+  /** What it is called. */
+  name: string;
+  /**
+     * The name of its level label, such as Division; null when it has none.
+     * @nullable
+     */
+  levelLabel?: string | null;
+  /**
+     * The organization it is beneath that day; null for the root.
+     * @nullable
+     */
+  parentId?: string | null;
+  /** How deep it sits that day, the root being 1. */
+  level: number;
+}
+
+/**
+ * The tree of business organizations on one day.
+ */
+export interface BusinessOrganizationTreeDto {
+  /** The day the tree is shown on. */
+  asAt: string & { readonly __brand: 'CalendarDate' };
+  /** The most levels the tree can have, counting the root. */
+  maxLevels: number;
+  /** Every organization in the tree that day, each parent before its children and children by name. */
+  organizations: BusinessOrganizationTreeNodeDto[];
+}
+
 /**
  * Velocity across a team's averaged periods.
  */
@@ -2214,6 +2434,16 @@ export interface CopyRoadmapRequest {
 }
 
 /**
+ * What a mistaken parent period should have said.
+ */
+export interface CorrectBusinessOrganizationParentPeriodRequest {
+  /** The id of the parent the period should name. */
+  parentId: string;
+  /** The day the period should start, as `YYYY-MM-DD`. */
+  start: string & { readonly __brand: 'CalendarDate' };
+}
+
+/**
  * A value to record in place of one Wayd computed.
  */
 export interface CorrectKpiMeasurementRequest {
@@ -2409,6 +2639,35 @@ export type CreateAzureOpenAIConnectionRequest = Omit<CreateConnectionRequest & 
 }, '$type'> & {
   $type: CreateAzureOpenAIConnectionRequestType;
 };
+
+/**
+ * Creates a business organization beneath a parent from a day.
+ */
+export interface CreateBusinessOrganizationRequest {
+  /**
+     * What the organization is called. Required; at most 128 characters.
+     * @minLength 1
+     * @maxLength 128
+     */
+  name: string;
+  /** Its short code: 2 to 10 letters and digits, stored in upper case, unique among business organizations. */
+  code: string;
+  /**
+     * What it is for; at most 1024 characters.
+     * @maxLength 1024
+     * @nullable
+     */
+  description?: string | null;
+  /**
+     * The id of an active level label, such as Division, or null for none.
+     * @nullable
+     */
+  levelLabelId?: string | null;
+  /** The id of the organization it sits beneath. */
+  parentId: string;
+  /** The first day it is in the tree, as `YYYY-MM-DD`, past or future. */
+  startsOn: string & { readonly __brand: 'CalendarDate' };
+}
 
 export type EnvironmentCategory = typeof EnvironmentCategory[keyof typeof EnvironmentCategory];
 
@@ -5847,6 +6106,14 @@ export interface EmployeeTimeAwayRequest {
      * administrators.
      */
   reason: TimeAwayReason;
+}
+
+/**
+ * Ends a business organization, or corrects the day it ends.
+ */
+export interface EndBusinessOrganizationRequest {
+  /** The last day it is in the tree, as `YYYY-MM-DD`, past or future. */
+  lastDay: string & { readonly __brand: 'CalendarDate' };
 }
 
 /**
@@ -12102,6 +12369,16 @@ export interface ModuleDto {
 }
 
 /**
+ * Moves a business organization beneath another parent from a day.
+ */
+export interface MoveBusinessOrganizationRequest {
+  /** The id of the new parent. */
+  parentId: string;
+  /** The first day beneath the new parent, as `YYYY-MM-DD`, past or future. */
+  effectiveOn: string & { readonly __brand: 'CalendarDate' };
+}
+
+/**
  * Moves a share of an employee's time from one team and role to another over a date range, as one change. Fails if the source has less than `percent` on any day of the range.
  */
 export interface MoveEmployeeAllocationRequest {
@@ -16201,6 +16478,14 @@ export interface RenameWorkflowStatusRequest {
      * @nullable
      */
   description?: string | null;
+}
+
+/**
+ * The level labels in their new order.
+ */
+export interface ReorderBusinessOrganizationLevelLabelsRequest {
+  /** Every label's id, active and inactive, each once, in the new order. */
+  labelIds: string[];
 }
 
 /**
@@ -21100,6 +21385,31 @@ export type UpdateAzureOpenAIConnectionRequest = Omit<UpdateConnectionRequest & 
 };
 
 /**
+ * Replaces a business organization's descriptive fields. A field left out is cleared.
+ */
+export interface UpdateBusinessOrganizationRequest {
+  /**
+     * What the organization is called. Required; at most 128 characters.
+     * @minLength 1
+     * @maxLength 128
+     */
+  name: string;
+  /** Its short code: 2 to 10 letters and digits, stored in upper case, unique among business organizations. */
+  code: string;
+  /**
+     * What it is for; at most 1024 characters.
+     * @maxLength 1024
+     * @nullable
+     */
+  description?: string | null;
+  /**
+     * The id of an active level label, or of the one it already has; null for none.
+     * @nullable
+     */
+  levelLabelId?: string | null;
+}
+
+/**
  * One admin decision about one external identity on a connection.
  */
 export interface UpdateConnectionIdentityMappingRequest {
@@ -25541,6 +25851,23 @@ export type IntakeRequestTagsSearchParams = {
   search?: string;
   isFree?: boolean;
   includeInactive?: boolean;
+};
+
+export type BusinessOrganizationLevelLabelsGetListParams = {
+  includeInactive?: boolean;
+};
+
+export type BusinessOrganizationsGetListParams = {
+  includeEnded?: boolean;
+};
+
+export type BusinessOrganizationsGetTreeParams = {
+  asAt?: string & { readonly __brand: 'CalendarDate' };
+};
+
+export type BusinessOrganizationsGetActivitiesParams = {
+  page?: number;
+  pageSize?: number;
 };
 
 export type AzureDevOpsConnectionsGetConnectionTeamsParams = {

@@ -63,6 +63,7 @@ public static class ApplicationResource
     public const string Connectors = nameof(Connectors);
 
     public const string Employees = nameof(Employees);
+    public const string BusinessOrganizations = nameof(BusinessOrganizations);
     public const string Teams = nameof(Teams);
     public const string TeamMemberRoles = nameof(TeamMemberRoles);
     public const string EmployeeTimeAway = nameof(EmployeeTimeAway);
@@ -256,6 +257,15 @@ public static class ApplicationPermissions
         new("Update Employees", ApplicationAction.Update, ApplicationResource.Employees, EmployeesCategory),
         new("Delete Employees", ApplicationAction.Delete, ApplicationResource.Employees, EmployeesCategory),
         new("Import Employees", ApplicationAction.Import, ApplicationResource.Employees, EmployeesCategory),
+    ];
+
+    // Part of the platform, as employees are, and apart from any module's permissions. Holding one says nothing about
+    // which records a person may see: a business organization restricts nothing.
+    private const string BusinessOrganizationsCategory = "Business Organizations";
+    private static readonly ApplicationPermission[] _businessOrganizations =
+    [
+        new("View Business Organizations", ApplicationAction.View, ApplicationResource.BusinessOrganizations, BusinessOrganizationsCategory),
+        new("Create, update, move, end, delete and import Business Organizations and their level labels", ApplicationAction.Manage, ApplicationResource.BusinessOrganizations, BusinessOrganizationsCategory),
     ];
 
     private const string OrganizationCategory = "Organization";
@@ -498,6 +508,7 @@ public static class ApplicationPermissions
         .Union(_imports)
         .Union(_identity)
         .Union(_employees)
+        .Union(_businessOrganizations)
         .Union(_appIntegration)
         .Union(_demandManagement)
         .Union(_kpis)

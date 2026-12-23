@@ -4,7 +4,7 @@ import {
   failedSubmits,
   refused,
 } from '@/src/services/api-response-error-test-utils'
-import KpiConfirmForm from './kpi-confirm-form'
+import ConfirmForm from './confirm-form'
 
 const mockSuccess = vi.fn()
 const mockError = vi.fn()
@@ -26,7 +26,7 @@ vi.mock(import('@/src/components/contexts/auth'), () => ({
 const renderForm = (onConfirm: () => Promise<unknown>) => {
   const onFormComplete = vi.fn()
   render(
-    <KpiConfirmForm
+    <ConfirmForm
       title="Delete Flow?"
       okText="Delete"
       onConfirm={onConfirm}
@@ -36,7 +36,7 @@ const renderForm = (onConfirm: () => Promise<unknown>) => {
       onFormCancel={vi.fn()}
     >
       No KPI has this category, so it can be deleted.
-    </KpiConfirmForm>,
+    </ConfirmForm>,
   )
   return { onFormComplete }
 }
@@ -44,7 +44,7 @@ const renderForm = (onConfirm: () => Promise<unknown>) => {
 const confirm = () =>
   userEvent.click(screen.getByRole('button', { name: 'Delete' }))
 
-describe('KpiConfirmForm', () => {
+describe('ConfirmForm', () => {
   beforeEach(() => {
     mockSuccess.mockReset()
     mockError.mockReset()

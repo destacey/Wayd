@@ -1,6 +1,6 @@
 'use client'
 
-import KpiConfirmForm from '@/src/components/common/kpi/scorecard/kpi-confirm-form'
+import ConfirmForm from '@/src/components/common/forms/confirm-form'
 import useAuth from '@/src/components/contexts/auth'
 import { KpiCategoryDto } from '@/src/services/api/wayd.schemas'
 import {
@@ -79,7 +79,7 @@ export const useKpiCategoryActions = (): KpiCategoryActions => {
         />
       )}
       {(active.dialog === 'deactivate' || active.dialog === 'activate') && (
-        <KpiConfirmForm
+        <ConfirmForm
           title={`${active.dialog === 'activate' ? 'Activate' : 'Deactivate'} ${active.target.name}?`}
           okText={active.dialog === 'activate' ? 'Activate' : 'Deactivate'}
           onConfirm={() =>
@@ -96,10 +96,10 @@ export const useKpiCategoryActions = (): KpiCategoryActions => {
           {active.dialog === 'activate'
             ? 'It is offered again when a KPI is added or edited.'
             : 'It stops being offered for KPIs. The KPIs that have it keep it.'}
-        </KpiConfirmForm>
+        </ConfirmForm>
       )}
       {active.dialog === 'delete' && (
-        <KpiConfirmForm
+        <ConfirmForm
           title={`Delete ${active.target.name}?`}
           okText="Delete"
           danger
@@ -110,7 +110,7 @@ export const useKpiCategoryActions = (): KpiCategoryActions => {
           onFormCancel={close}
         >
           No KPI has this category, so it can be deleted.
-        </KpiConfirmForm>
+        </ConfirmForm>
       )}
     </>
   )

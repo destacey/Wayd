@@ -370,6 +370,25 @@ describe('BusinessOrganizationPage', () => {
     )
   })
 
+  it('offers a retry when the activity fails to load, not an empty timeline', async () => {
+    // Arrange
+    mockSearchParams = new URLSearchParams('section=activities')
+    const refetch = vi.fn()
+    mockActivities.mockReturnValueOnce({
+      error: refused({ status: 500 }),
+      isFetching: false,
+      refetch,
+    })
+
+    // Act
+    await renderPage()
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    // Assert
+    expect(screen.queryByTestId('activity')).not.toBeInTheDocument()
+    expect(refetch).toHaveBeenCalled()
+  })
+
   it('offers a retry when the record fails to load', async () => {
     // Arrange
     mockQuery.mockReturnValue({

@@ -1,5 +1,6 @@
 'use client'
 
+import { LoadFailedAlert, loadFailed } from '@/src/components/common'
 import { MarkdownEditor } from '@/src/components/common/markdown'
 import { useMessage } from '@/src/components/contexts/messaging'
 import { useModalForm } from '@/src/hooks'
@@ -58,8 +59,10 @@ const BusinessOrganizationForm = ({
 
   const [createOrganization] = useCreateBusinessOrganizationMutation()
   const [updateOrganization] = useUpdateBusinessOrganizationMutation()
-  const { data: labels, isLoading: labelsLoading } =
-    useGetBusinessOrganizationLevelLabelsQuery({ includeInactive: false })
+  const labelsQuery = useGetBusinessOrganizationLevelLabelsQuery({
+    includeInactive: false,
+  })
+  const labels = labelsQuery.data
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<BusinessOrganizationFormValues>({
@@ -192,12 +195,19 @@ const BusinessOrganizationForm = ({
           name="levelLabelId"
           extra="What your company calls this kind of organization, such as Division."
         >
-          <Select
-            allowClear
-            loading={labelsLoading}
-            options={labelOptions}
-            placeholder="None"
-          />
+          {!labels && loadFailed(labelsQuery) ? (
+            <LoadFailedAlert
+              query={labelsQuery}
+              title="The level labels could not be loaded."
+            />
+          ) : (
+            <Select
+              allowClear
+              loading={labelsQuery.isLoading}
+              options={labelOptions}
+              placeholder="None"
+            />
+          )}
         </Item>
         <Item label="Description" name="description" rules={[{ max: 1024 }]}>
           <MarkdownEditor maxLength={1024} />

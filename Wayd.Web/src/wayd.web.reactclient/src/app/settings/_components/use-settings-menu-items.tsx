@@ -16,7 +16,7 @@ import {
 } from '@/src/app/_components/menu/menu-helper'
 
 interface SettingsMenuOptions {
-  businessOrganizations: boolean
+  businessLevelLabels: boolean
   planningPoker: boolean
   productManagement: boolean
   incidentManagement: boolean
@@ -65,7 +65,7 @@ const buildSettingsMenuItems = (
   ]),
 
   restrictedMenuSection('Organization', 'organization', undefined, undefined, [
-    ...(options.businessOrganizations
+    ...(options.businessLevelLabels
       ? [
           restrictedPermissionMenuItem(
             'Permissions.BusinessOrganizations.Manage',
@@ -412,7 +412,10 @@ export const useSettingsMenuItems = () => {
   })
 
   const items = buildSettingsMenuItems({
-    businessOrganizations,
+    // The entry checks Manage, which does not include the View the page's list needs.
+    businessLevelLabels:
+      businessOrganizations &&
+      hasClaim('Permission', 'Permissions.BusinessOrganizations.View'),
     planningPoker,
     productManagement,
     incidentManagement,

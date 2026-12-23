@@ -112,7 +112,12 @@ const BusinessOrganizationPage = (props: {
       case Sections.ParentHistory:
         return <BusinessOrganizationParentHistory organization={organization} />
       case Sections.Activities:
-        return (
+        return !activitiesQuery.currentData && loadFailed(activitiesQuery) ? (
+          <LoadFailedAlert
+            query={activitiesQuery}
+            title="The activity could not be loaded."
+          />
+        ) : (
           <ActivityLogTimeline
             {...activityLog.timelineProps}
             raisedOnHref={(record) => `${LIST_HREF}/${record.key}`}

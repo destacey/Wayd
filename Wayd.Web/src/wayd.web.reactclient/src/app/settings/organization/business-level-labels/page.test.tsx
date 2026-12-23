@@ -1,8 +1,15 @@
 import { act, render, screen } from '@testing-library/react'
 import BusinessLevelLabelsPage from './page'
 
+const mockClaims = vi.hoisted(() => new Set<string>())
 vi.mock('@/src/components/contexts/auth', () => ({
-  default: () => ({ hasClaim: () => true, hasPermissionClaim: () => true }),
+  default: () => ({
+    hasClaim: (_type: string, value: string) => mockClaims.has(value),
+    hasPermissionClaim: (claim: string) => mockClaims.has(claim),
+  }),
+}))
+vi.mock('@/src/components/common/not-authorized', () => ({
+  default: () => <div>Not authorized</div>,
 }))
 vi.mock('@/src/components/contexts/messaging', () => ({
   useMessage: () => ({ success: vi.fn(), error: vi.fn() }),
@@ -44,7 +51,24 @@ describe('BusinessLevelLabelsPage', () => {
   beforeEach(() => {
     mockQuery.mockReset()
     mockFlagOn = true
+    mockClaims.add('Permissions.BusinessOrganizations.View')
+    mockClaims.add('Permissions.BusinessOrganizations.Manage')
   })
+
+  it.each(['View', 'Manage'])(
+    'is refused without the %s permission',
+    async (action) => {
+      // Arrange
+      mockClaims.delete(`Permissions.BusinessOrganizations.${action}`)
+
+      // Act
+      await renderPage()
+
+      // Assert
+      expect(screen.getByText('Not authorized')).toBeInTheDocument()
+      expect(mockQuery).not.toHaveBeenCalled()
+    },
+  )
 
   it('is not found when the feature is off', async () => {
     // Arrange

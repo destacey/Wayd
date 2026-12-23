@@ -48,6 +48,7 @@ vi.mock('./business-organization-tree-select', () => ({
   ),
 }))
 
+const mockLabels = vi.fn()
 const mockCreate = vi.fn()
 const mockUpdate = vi.fn()
 vi.mock(
@@ -55,10 +56,7 @@ vi.mock(
   () => ({
     useCreateBusinessOrganizationMutation: () => [mockCreate],
     useUpdateBusinessOrganizationMutation: () => [mockUpdate],
-    useGetBusinessOrganizationLevelLabelsQuery: () => ({
-      data: [{ id: 'label-1', name: 'Division' }],
-      isLoading: false,
-    }),
+    useGetBusinessOrganizationLevelLabelsQuery: () => mockLabels(),
   }),
 )
 
@@ -105,6 +103,10 @@ const fillNew = async () => {
 describe('BusinessOrganizationForm', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockLabels.mockReturnValue({
+      data: [{ id: 'label-1', name: 'Division' }],
+      isLoading: false,
+    })
     mockCreate.mockReturnValue(resolves({ id: 'org-2', key: 8 }))
     mockUpdate.mockReturnValue(resolves(null))
   })
@@ -183,6 +185,29 @@ describe('BusinessOrganizationForm', () => {
         description: 'Shops.',
         levelLabelId: 'label-old',
       },
+    })
+  })
+
+  it('offers a retry when the level labels fail to load, and still saves with the label it had', async () => {
+    // Arrange
+    const refetch = vi.fn()
+    mockLabels.mockReturnValue({
+      error: refused({ status: 500 }),
+      isFetching: false,
+      refetch,
+    })
+    const { onFormComplete } = await renderForm({ organization })
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    // Assert
+    await waitFor(() => expect(onFormComplete).toHaveBeenCalled())
+    expect(refetch).toHaveBeenCalled()
+    expect(mockUpdate).toHaveBeenCalledWith({
+      id: 'org-1',
+      request: expect.objectContaining({ levelLabelId: 'label-old' }),
     })
   })
 

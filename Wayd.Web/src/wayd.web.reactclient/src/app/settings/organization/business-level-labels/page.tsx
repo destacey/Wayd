@@ -154,8 +154,13 @@ const BusinessLevelLabelsPage = () => {
 }
 
 const BusinessLevelLabelsPageWithAuthorization = requireFeatureFlag(
+  // Manage does not include View, which reading the labels needs.
   authorizePage(
-    BusinessLevelLabelsPage,
+    authorizePage(
+      BusinessLevelLabelsPage,
+      'Permission',
+      'Permissions.BusinessOrganizations.View',
+    ),
     'Permission',
     'Permissions.BusinessOrganizations.Manage',
   ),

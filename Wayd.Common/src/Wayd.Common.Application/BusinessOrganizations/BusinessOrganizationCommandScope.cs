@@ -30,15 +30,34 @@ public sealed class BusinessOrganizationCommandScope(
     /// Runs one change against the whole tree and saves it, one change at a time across every instance.
     /// </summary>
     /// <param name="change">Makes the change, and says whether the domain allowed it. Nothing is saved when it failed.</param>
-    public async Task<Result<T>> ChangeTree<T>(Func<BusinessOrganizationTree, Task<Result<T>>> change, CancellationToken cancellationToken)
+    public async Task<Result<T>> ChangeTree<T>(Func<BusinessOrganizationTree, Task<Result<T>>> change, CancellationToken cancellationToken) =>
+        await ChangeInTurn(
+            async () => await change(new BusinessOrganizationTree(await _dbContext.BusinessOrganizations
+                .Include(o => o.ParentPeriods)
+                .ToListAsync(cancellationToken))),
+            cancellationToken);
+
+    /// <summary>Runs one change to one organization against the whole tree, as <see cref="ChangeTree{T}"/> does.</summary>
+    public async Task<Result> ChangeOrganization(Guid id, Func<BusinessOrganization, BusinessOrganizationTree, Result> change, CancellationToken cancellationToken) =>
+        await ChangeTree(
+            tree => Task.FromResult(tree.Find(id) is { } organization
+                ? change(organization, tree).Map(() => organization)
+                : Result.Failure<BusinessOrganization>(BusinessOrganizationErrors.NotFound)),
+            cancellationToken);
+
+    /// <summary>
+    /// Runs one change to the list of level labels and saves it. Changes to the list take turns, under the tree's lock:
+    /// each saves only the labels it moved, so two orders saved at once would mix into one nobody asked for.
+    /// </summary>
+    /// <param name="change">Makes the change, and says whether it was allowed. Nothing is saved when it failed.</param>
+    public Task<Result<T>> ChangeLabelList<T>(Func<Task<Result<T>>> change, CancellationToken cancellationToken) =>
+        ChangeInTurn(change, cancellationToken);
+
+    private async Task<Result<T>> ChangeInTurn<T>(Func<Task<Result<T>>> change, CancellationToken cancellationToken)
     {
         await using var unitOfWork = await _dbContext.BeginBusinessOrganizationTreeChange(cancellationToken);
 
-        var tree = new BusinessOrganizationTree(await _dbContext.BusinessOrganizations
-            .Include(o => o.ParentPeriods)
-            .ToListAsync(cancellationToken));
-
-        var changed = await change(tree);
+        var changed = await change();
         if (changed.IsFailure)
             return changed;
 
@@ -50,14 +69,6 @@ public sealed class BusinessOrganizationCommandScope(
 
         return changed;
     }
-
-    /// <summary>Runs one change to one organization against the whole tree, as <see cref="ChangeTree{T}"/> does.</summary>
-    public async Task<Result> ChangeOrganization(Guid id, Func<BusinessOrganization, BusinessOrganizationTree, Result> change, CancellationToken cancellationToken) =>
-        await ChangeTree(
-            tree => Task.FromResult(tree.Find(id) is { } organization
-                ? change(organization, tree).Map(() => organization)
-                : Result.Failure<BusinessOrganization>(BusinessOrganizationErrors.NotFound)),
-            cancellationToken);
 
     /// <summary>
     /// Confirms a level label exists and is active before an organization is given it. Null passes, and so does the

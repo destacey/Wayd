@@ -27,5 +27,6 @@ public sealed class ReorderBusinessOrganizationLevelLabelsCommandHandlerTests
         result.IsSuccess.Should().BeTrue();
         (unit.Order, division.Order).Should().Be((0, 1));
         _harness.DbContext.SaveChangesCallCount.Should().Be(1);
+        _harness.DbContext.CommitCallCount.Should().Be(1);
     }
 }

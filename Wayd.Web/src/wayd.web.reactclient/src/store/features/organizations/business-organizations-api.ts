@@ -178,8 +178,8 @@ export const businessOrganizationsApi = apiSlice.injectEndpoints({
     }),
 
     // The deleted record is left alone: its page is still open, and reloading
-    // it would find nothing. One the server could not delete is reloaded. The parents it had lose a child, and gain an entry
-    // in their Activity.
+    // it would find nothing. One the server could not delete is reloaded. The
+    // parents it had lose a child, and gain an entry in their Activity.
     deleteBusinessOrganization: builder.mutation<
       void,
       { id: string; parentIds: string[] }

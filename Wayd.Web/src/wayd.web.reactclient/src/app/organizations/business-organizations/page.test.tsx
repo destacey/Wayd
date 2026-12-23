@@ -7,6 +7,7 @@ import {
 import { asCalendarDate } from '@/src/utils/calendar-date'
 import BusinessOrganizationsPage from './page'
 
+let mockFlagOn = true
 const mockClaims = vi.hoisted(() => new Set<string>())
 vi.mock('@/src/components/contexts/auth', () => ({
   default: () => ({
@@ -22,7 +23,7 @@ vi.mock('@/src/components/contexts/messaging', () => ({
 vi.mock(import('@/src/hooks'), async (importOriginal) => ({
   ...(await importOriginal()),
   useFeatureFlag: (name: string) => ({
-    isEnabled: name === 'business-organizations',
+    isEnabled: mockFlagOn && name === 'business-organizations',
     isLoading: false,
   }),
 }))
@@ -30,7 +31,9 @@ vi.mock(import('@/src/hooks'), async (importOriginal) => ({
 let mockSearchParams = new URLSearchParams()
 const mockReplace = vi.fn()
 vi.mock('next/navigation', () => ({
-  notFound: vi.fn(),
+  notFound: () => {
+    throw new Error('NEXT_NOT_FOUND')
+  },
   usePathname: () => '/organizations/business-organizations',
   useRouter: () => ({ replace: mockReplace, push: vi.fn() }),
   useSearchParams: () => mockSearchParams,
@@ -89,6 +92,7 @@ const renderPage = () =>
 describe('BusinessOrganizationsPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockFlagOn = true
     mockSearchParams = new URLSearchParams()
     mockClaims.clear()
     mockClaims.add('Permissions.BusinessOrganizations.View')
@@ -173,7 +177,7 @@ describe('BusinessOrganizationsPage', () => {
     expect(screen.queryByText('Retail')).not.toBeInTheDocument()
   })
 
-  it('lists organizations outside the tree, ended ones on request', async () => {
+  it('lists organizations outside the tree', async () => {
     // Arrange
     await renderPage()
 
@@ -191,6 +195,32 @@ describe('BusinessOrganizationsPage', () => {
     expect(
       screen.queryByRole('textbox', { name: 'As at' }),
     ).not.toBeInTheDocument()
+  })
+
+  it('lists ended organizations on request', async () => {
+    // Arrange
+    await renderPage()
+    await userEvent.click(screen.getByTitle('List view'))
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'control' }))
+    await userEvent.click(await screen.findByText('Include Ended'))
+
+    // Assert
+    expect(mockListQuery).toHaveBeenLastCalledWith(
+      { includeEnded: true },
+      { skip: false },
+    )
+  })
+
+  it('is not found when the feature is off', async () => {
+    // Arrange
+    mockFlagOn = false
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    // Act / Assert
+    await expect(renderPage()).rejects.toThrow('NEXT_NOT_FOUND')
+    expect(mockTreeQuery).not.toHaveBeenCalled()
   })
 
   it('offers a retry when the tree fails to load', async () => {

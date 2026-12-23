@@ -134,13 +134,13 @@ describe('LevelLabelForm', () => {
     })
   })
 
-  it('marks the name when another label already has it', async () => {
+  it('stays open and says so when another label already has the name', async () => {
     // Arrange
     mockCreate.mockReturnValue(
       rejects(
         refused({
-          status: 422,
-          errors: { Name: ['Another level label already has this name.'] },
+          status: 400,
+          detail: 'Another level label already has this name.',
         }),
       ),
     )
@@ -150,11 +150,10 @@ describe('LevelLabelForm', () => {
     await clickAdd()
 
     // Assert
-    expect(
-      await screen.findByText('Another level label already has this name.'),
-    ).toBeInTheDocument()
-    expect(mockError).toHaveBeenCalledWith(
-      'Correct the validation error(s) to continue.',
+    await waitFor(() =>
+      expect(mockError).toHaveBeenCalledWith(
+        'Another level label already has this name.',
+      ),
     )
     expect(onFormComplete).not.toHaveBeenCalled()
   })

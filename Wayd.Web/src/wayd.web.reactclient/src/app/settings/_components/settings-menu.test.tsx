@@ -117,15 +117,18 @@ describe('SettingsMenu', () => {
     })
 
     it.each([
-      ['a manager', 'Manage', true, true],
-      ['someone who may only view the tree', 'View', true, false],
-      ['a manager while the feature is off', 'Manage', false, false],
+      ['a manager', ['View', 'Manage'], true, true],
+      ['someone who may only view the tree', ['View'], true, false],
+      ['a manager who may not view the tree', ['Manage'], true, false],
+      ['a manager while the feature is off', ['View', 'Manage'], false, false],
     ])(
       'offers the business level labels to %s: %s',
-      (_, action, flag, offered) => {
+      (_, actions, flag, offered) => {
         // Arrange
         mockFlags['business-organizations'] = flag
-        allowOnly(`Permissions.BusinessOrganizations.${action}`)
+        allowOnly(
+          ...actions.map((a) => `Permissions.BusinessOrganizations.${a}`),
+        )
 
         // Act
         renderMenu()

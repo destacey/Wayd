@@ -34,6 +34,11 @@ const sidebars: SidebarsConfig = {
           label: 'Employees',
         },
         {
+          type: 'doc',
+          id: 'user-guide/business-organizations',
+          label: 'Business Organizations',
+        },
+        {
           type: 'category',
           label: 'Organizations',
           link: {type: 'doc', id: 'user-guide/organizations/index'},

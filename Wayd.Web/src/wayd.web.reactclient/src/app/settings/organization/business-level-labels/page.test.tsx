@@ -7,9 +7,16 @@ vi.mock('@/src/components/contexts/auth', () => ({
 vi.mock('@/src/components/contexts/messaging', () => ({
   useMessage: () => ({ success: vi.fn(), error: vi.fn() }),
 }))
+vi.mock('next/navigation', () => ({
+  notFound: () => {
+    throw new Error('NEXT_NOT_FOUND')
+  },
+}))
+
+let mockFlagOn = true
 vi.mock(import('@/src/hooks'), async (importOriginal) => ({
   ...(await importOriginal()),
-  useFeatureFlag: () => ({ isEnabled: true, isLoading: false }),
+  useFeatureFlag: () => ({ isEnabled: mockFlagOn, isLoading: false }),
 }))
 
 const mockQuery = vi.hoisted(() => vi.fn())
@@ -34,6 +41,21 @@ const renderPage = () =>
   })
 
 describe('BusinessLevelLabelsPage', () => {
+  beforeEach(() => {
+    mockQuery.mockReset()
+    mockFlagOn = true
+  })
+
+  it('is not found when the feature is off', async () => {
+    // Arrange
+    mockFlagOn = false
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    // Act / Assert
+    await expect(renderPage()).rejects.toThrow('NEXT_NOT_FOUND')
+    expect(mockQuery).not.toHaveBeenCalled()
+  })
+
   it('lists the labels, inactive ones included', async () => {
     // Arrange
     mockQuery.mockReturnValue({

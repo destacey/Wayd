@@ -180,7 +180,9 @@ const BusinessOrganizationForm = ({
               rules={[{ required: true, message: 'Choose a parent.' }]}
             >
               <BusinessOrganizationTreeSelect
-                asAt={startsOn ? toCalendarDate(startsOn) : undefined}
+                // The watched date is absent on the first render. Today's tree in
+                // its place would clear a parent that is still planned.
+                asAt={startsOn ? toCalendarDate(startsOn) : firstDay}
               />
             </Item>
           </>

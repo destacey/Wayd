@@ -20,6 +20,8 @@ public sealed class GetBusinessOrganizationTreeQueryHandler(IBusinessOrganizatio
         var tree = await _dbContext.ReadTree(cancellationToken);
         var labels = await _dbContext.ReadLabelNames(cancellationToken);
 
+        var childrenOf = tree.ChildrenByParentOn(asAt);
+
         List<BusinessOrganizationTreeNodeDto> nodes = [];
         if (tree.Organizations.FirstOrDefault(o => o.IsRoot) is { } root)
             AddWithDescendants(root, parentId: null, level: 1);
@@ -31,7 +33,7 @@ public sealed class GetBusinessOrganizationTreeQueryHandler(IBusinessOrganizatio
             nodes.Add(new BusinessOrganizationTreeNodeDto(
                 organization.Id, organization.Key, organization.Code, organization.Name, labels.LabelOf(organization), parentId, level));
 
-            foreach (var child in tree.ChildrenOn(organization, asAt))
+            foreach (var child in childrenOf[organization.Id])
                 AddWithDescendants(child, organization.Id, level + 1);
         }
     }

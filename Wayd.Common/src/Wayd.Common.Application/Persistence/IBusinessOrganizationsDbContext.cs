@@ -19,8 +19,9 @@ public interface IBusinessOrganizationsDbContext
 
     /// <summary>
     /// Begins a unit of work for changing the tree, holding an update lock on all of it until it ends, so changes take
-    /// turns: two moves checked at once could each pass and together make a loop or an eighth level. Load the tree
-    /// after this returns, so the load sees what the previous change saved.
+    /// turns: two moves checked at once could each pass and together make a loop or an eighth level. Changes to the
+    /// list of level labels take the same turns. Load what is being changed after this returns, so the load sees what
+    /// the previous change saved.
     /// </summary>
     Task<IUnitOfWork> BeginBusinessOrganizationTreeChange(CancellationToken cancellationToken);
 

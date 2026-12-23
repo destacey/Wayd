@@ -186,11 +186,11 @@ describe('BusinessOrganizationForm', () => {
     })
   })
 
-  it('marks the code when another organization has it', async () => {
+  it('stays open and says so when another organization has the code', async () => {
     // Arrange
     const message = 'Another business organization already has this code.'
     mockCreate.mockReturnValue(
-      rejects(refused({ status: 422, errors: { Code: [message] } })),
+      rejects(refused({ status: 400, detail: message })),
     )
     const { onFormComplete } = await renderForm({ parent: { id: 'org-1' } })
     await fillNew()
@@ -199,7 +199,7 @@ describe('BusinessOrganizationForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Create' }))
 
     // Assert
-    expect(await screen.findByText(message)).toBeInTheDocument()
+    await waitFor(() => expect(mockError).toHaveBeenCalledWith(message))
     expect(onFormComplete).not.toHaveBeenCalled()
   })
 

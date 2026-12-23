@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Moq;
+using Wayd.Common.Application.BusinessOrganizations;
+using Wayd.Common.Application.BusinessOrganizations.Commands;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Application.Persistence;
 using Wayd.Common.Domain.BusinessOrganizations;
@@ -187,5 +189,75 @@ public sealed class BusinessOrganizationPersistenceTests(SqlServerDbContextFixtu
         // Assert
         startedWhileHeld.Should().BeFalse("the second change must wait for the first");
         seen.Organizations.Select(o => o.Code.Value).Should().Contain("EMEA");
+    }
+
+    [Fact]
+    public async Task ReorderingLabels_WaitsForAnotherReorder_AndLeavesTheOrderTheLastOneAskedFor()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        BusinessOrganizationLevelLabel[] labels = [.. new[] { "First", "Second", "Third" }.Select((name, order) => BusinessOrganizationLevelLabel.Create(name, null, order, EventActor.System, _now).Value)];
+        await using (var setup = _fixture.CreateContext())
+        {
+            await Seed(setup);
+            await setup.BusinessOrganizationLevelLabels.ExecuteDeleteAsync(ct);
+            setup.BusinessOrganizationLevelLabels.AddRange(labels);
+            await setup.SaveChangesAsync(ct);
+        }
+
+        await using var first = _fixture.CreateContext();
+        await using var second = _fixture.CreateContext();
+        var firstChange = await ((IBusinessOrganizationsDbContext)first).BeginBusinessOrganizationTreeChange(ct);
+        BusinessOrganizationLevelLabel.Reorder(
+            await first.BusinessOrganizationLevelLabels.ToListAsync(ct), [labels[1].Id, labels[0].Id, labels[2].Id], EventActor.System, _now);
+        await first.SaveChangesAsync(ct);
+
+        var currentUser = new Mock<ICurrentUser>();
+        currentUser.Setup(u => u.GetUserId()).Returns(Guid.CreateVersion7().ToString());
+        var dateTimeProvider = new Mock<IDateTimeProvider>();
+        dateTimeProvider.SetupGet(d => d.Now).Returns(_now);
+        var handler = new ReorderBusinessOrganizationLevelLabelsCommandHandler(
+            new BusinessOrganizationCommandScope(second, currentUser.Object, dateTimeProvider.Object));
+
+        // Act
+        var waiting = handler.Handle(new ReorderBusinessOrganizationLevelLabelsCommand([labels[0].Id, labels[2].Id, labels[1].Id]), ct);
+        await Task.Delay(TimeSpan.FromSeconds(1), ct);
+        var finishedWhileHeld = waiting.IsCompleted;
+        await firstChange.CommitAsync(ct);
+        await firstChange.DisposeAsync();
+        var result = await waiting;
+
+        // Assert
+        finishedWhileHeld.Should().BeFalse("the second reorder must wait for the first");
+        result.IsSuccess.Should().BeTrue();
+        await using var check = _fixture.CreateContext();
+        var names = await check.BusinessOrganizationLevelLabels.OrderBy(l => l.Order).Select(l => l.Name).ToListAsync(ct);
+        names.Should().Equal("First", "Third", "Second");
+    }
+
+    [Fact]
+    public async Task BeginTreeChange_LeavesNoTransactionOpen_WhenItStopsWaitingForAnotherChange()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        await using (var setup = _fixture.CreateContext())
+            await Seed(setup);
+
+        await using var first = _fixture.CreateContext();
+        await using var second = _fixture.CreateContext();
+        await using var firstChange = await ((IBusinessOrganizationsDbContext)first).BeginBusinessOrganizationTreeChange(ct);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+
+        // Act
+        var waiting = ((IBusinessOrganizationsDbContext)second).BeginBusinessOrganizationTreeChange(stop.Token);
+        await Task.Delay(TimeSpan.FromSeconds(1), ct);
+        var startedWhileHeld = waiting.IsCompleted;
+        await stop.CancelAsync();
+        var act = async () => await waiting;
+
+        // Assert
+        startedWhileHeld.Should().BeFalse("the second change must still be waiting when it is stopped");
+        await act.Should().ThrowAsync<Exception>();
+        second.Database.CurrentTransaction.Should().BeNull("a later save on this context would join it and be rolled back");
     }
 }

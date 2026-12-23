@@ -24,7 +24,10 @@ public sealed class CreateBusinessOrganizationLevelLabelCommandHandler(BusinessO
 {
     private readonly BusinessOrganizationCommandScope _scope = scope;
 
-    public async Task<Result<Guid>> Handle(CreateBusinessOrganizationLevelLabelCommand command, CancellationToken cancellationToken)
+    public Task<Result<Guid>> Handle(CreateBusinessOrganizationLevelLabelCommand command, CancellationToken cancellationToken) =>
+        _scope.ChangeLabelList(() => Create(command, cancellationToken), cancellationToken);
+
+    private async Task<Result<Guid>> Create(CreateBusinessOrganizationLevelLabelCommand command, CancellationToken cancellationToken)
     {
         var name = command.Name.Trim();
         if (await _scope.DbContext.BusinessOrganizationLevelLabels.AnyAsync(c => c.Name == name, cancellationToken))
@@ -38,7 +41,6 @@ public sealed class CreateBusinessOrganizationLevelLabelCommandHandler(BusinessO
 
         _scope.DbContext.BusinessOrganizationLevelLabels.Add(created.Value);
 
-        var saved = await _scope.Save(cancellationToken);
-        return saved.IsSuccess ? created.Value.Id : Result.Failure<Guid>(saved.Error);
+        return created.Value.Id;
     }
 }

@@ -42,10 +42,19 @@ public sealed class BusinessOrganizationTree
 
     /// <summary>The organizations directly beneath <paramref name="organization"/> on the day, by name.</summary>
     public IReadOnlyList<BusinessOrganization> ChildrenOn(BusinessOrganization organization, LocalDate date) =>
-        [.. _organizations.Values
-            .Where(o => o.ParentPeriodOn(date)?.ParentId == organization.Id)
-            .OrderBy(o => o.Name, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(o => o.Key)];
+        [.. ChildrenByParentOn(date)[organization.Id]];
+
+    /// <summary>
+    /// The organizations directly beneath each parent on the day, by name, keyed by the parent's id. For walking the
+    /// tree: <see cref="ChildrenOn"/> looks at every organization each time it is called.
+    /// </summary>
+    public ILookup<Guid, BusinessOrganization> ChildrenByParentOn(LocalDate date) =>
+        _organizations.Values
+            .Select(o => (Organization: o, Period: o.ParentPeriodOn(date)))
+            .Where(c => c.Period is not null)
+            .OrderBy(c => c.Organization.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(c => c.Organization.Key)
+            .ToLookup(c => c.Period!.ParentId, c => c.Organization);
 
     /// <summary>The organizations above <paramref name="organization"/> on the day, root first; empty when it is not in the tree then.</summary>
     public IReadOnlyList<BusinessOrganization> AncestorsOn(BusinessOrganization organization, LocalDate date)

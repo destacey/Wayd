@@ -22,11 +22,12 @@ public sealed class ReorderBusinessOrganizationLevelLabelsCommandHandler(Busines
 {
     private readonly BusinessOrganizationCommandScope _scope = scope;
 
-    public async Task<Result> Handle(ReorderBusinessOrganizationLevelLabelsCommand command, CancellationToken cancellationToken)
-    {
-        var labels = await _scope.DbContext.BusinessOrganizationLevelLabels.ToListAsync(cancellationToken);
-        var reordered = BusinessOrganizationLevelLabel.Reorder(labels, command.LabelIds, _scope.Actor, _scope.Now);
-
-        return reordered.IsSuccess ? await _scope.Save(cancellationToken) : reordered;
-    }
+    public async Task<Result> Handle(ReorderBusinessOrganizationLevelLabelsCommand command, CancellationToken cancellationToken) =>
+        await _scope.ChangeLabelList(
+            async () =>
+            {
+                var labels = await _scope.DbContext.BusinessOrganizationLevelLabels.ToListAsync(cancellationToken);
+                return BusinessOrganizationLevelLabel.Reorder(labels, command.LabelIds, _scope.Actor, _scope.Now).Map(() => labels);
+            },
+            cancellationToken);
 }

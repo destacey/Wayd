@@ -253,13 +253,23 @@ public class WaydDbContext : BaseDbContext, IAppIntegrationDbContext, IBusinessO
         // Held as a range, so an organization another request is adding is waited for too. INDEX(1), the clustered index:
         // on another, an edit to a code or label holding the row and wanting that index could deadlock with a change
         // holding that index and wanting the row.
-        if (Database.IsRelational())
+        try
         {
-            await Database
-                .SqlQuery<Guid>($@"
-                    SELECT [Id] AS [Value]
-                    FROM [BusinessOrganizations].[Organizations] WITH (UPDLOCK, HOLDLOCK, INDEX(1))")
-                .ToListAsync(cancellationToken);
+            if (Database.IsRelational())
+            {
+                await Database
+                    .SqlQuery<Guid>($@"
+                        SELECT [Id] AS [Value]
+                        FROM [BusinessOrganizations].[Organizations] WITH (UPDLOCK, HOLDLOCK, INDEX(1))")
+                    .ToListAsync(cancellationToken);
+            }
+        }
+        catch
+        {
+            // The caller never receives the unit of work to dispose. Left open, its transaction would take in, and
+            // then roll back, whatever this context saves next.
+            await unitOfWork.DisposeAsync();
+            throw;
         }
 
         return unitOfWork;

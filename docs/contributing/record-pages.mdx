@@ -85,7 +85,7 @@ The identity bar answers two different questions with two different elements. Do
 | Numeric key only (`7`) | The key | — |
 | Numeric key **and** a `code` | The **code** | Record facts rail |
 
-Teams and Team of Teams are the only entities with a `code`. The route still resolves on the numeric key; the code wins the chip because it is what people say out loud.
+Teams, Team of Teams and business organizations are the only entities with a `code`. The route still resolves on the numeric key; the code wins the chip because it is what people say out loud.
 
 :::warning[Never build the title by concatenation]
 Do not write `` title={`${key} - ${name}`} ``. A concatenated key cannot be styled, copied cleanly, or aligned across records of differing key lengths. Pass `recordKey` instead.

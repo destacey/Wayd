@@ -234,4 +234,30 @@ public sealed class BusinessOrganizationPersistenceTests(SqlServerDbContextFixtu
         var names = await check.BusinessOrganizationLevelLabels.OrderBy(l => l.Order).Select(l => l.Name).ToListAsync(ct);
         names.Should().Equal("First", "Third", "Second");
     }
+
+    [Fact]
+    public async Task BeginTreeChange_LeavesNoTransactionOpen_WhenItStopsWaitingForAnotherChange()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        await using (var setup = _fixture.CreateContext())
+            await Seed(setup);
+
+        await using var first = _fixture.CreateContext();
+        await using var second = _fixture.CreateContext();
+        await using var firstChange = await ((IBusinessOrganizationsDbContext)first).BeginBusinessOrganizationTreeChange(ct);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+
+        // Act
+        var waiting = ((IBusinessOrganizationsDbContext)second).BeginBusinessOrganizationTreeChange(stop.Token);
+        await Task.Delay(TimeSpan.FromSeconds(1), ct);
+        var startedWhileHeld = waiting.IsCompleted;
+        await stop.CancelAsync();
+        var act = async () => await waiting;
+
+        // Assert
+        startedWhileHeld.Should().BeFalse("the second change must still be waiting when it is stopped");
+        await act.Should().ThrowAsync<Exception>();
+        second.Database.CurrentTransaction.Should().BeNull("a later save on this context would join it and be rolled back");
+    }
 }

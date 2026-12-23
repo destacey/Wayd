@@ -1,3 +1,4 @@
+using Wayd.Common.Domain.ModuleManagement;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.FeatureManagement.Mvc;
 using Wayd.Common.Application.Employees.Dtos;
@@ -11,7 +12,7 @@ namespace Wayd.Web.Api.Controllers.DemandManagement;
 /// </summary>
 [Route("api/demand-management/employee-options")]
 [ApiController]
-[FeatureGate(FeatureFlags.Names.DemandManagement)]
+[FeatureGate(Modules.Names.DemandManagement)]
 [McpTools(McpToolset.Intake, "wayd-intake")]
 public class IntakeEmployeeOptionsController(IDispatcher dispatcher) : ControllerBase
 {

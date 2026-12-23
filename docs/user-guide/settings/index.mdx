@@ -16,11 +16,11 @@ The Administration area provides tools for configuring Wayd, managing users, con
 | **Access** | Users, Roles, Identity Providers |
 | **Organization** | Holiday Calendars, Team Member Roles, Team Metrics |
 | **Planning** | Estimation Scales (with the `planning-poker` flag) |
-| **Product Management** | Product Tags (with the `product-management` flag); Incident Severity Sets (with `product-management` and `incident-management`) |
-| **Demand Management** | Channels, Request Tags (with the `demand-management` flag) |
+| **Product Management** | Product Tags (with the Product Management module on); Incident Severity Sets (with the module and the `incident-management` flag on) |
+| **Demand Management** | Channels, Request Tags (with the Demand Management module on) |
 | **PPM** | Expenditure Categories, Project Lifecycles, Scoring Models |
 | **Work Management** | Work Types, Work Processes, Sprint Metrics |
-| **System** | General, Scheduling, KPI Categories and KPI Metrics (with the `kpis` flag), Feature Flags, Status Workflows, Workflow Schemes, Connections, Imports (when you can submit at least one kind of import), Background Jobs, Messaging |
+| **System** | General, Scheduling, KPI Categories and KPI Metrics (with the `kpis` flag), Modules, Feature Flags, Status Workflows, Workflow Schemes, Connections, Imports (when you can submit at least one kind of import), Background Jobs, Messaging |
 
 The menu shows only the pages your permissions open, and hides a group with none; the filter box above it narrows the list. On a phone or tablet the side menu is replaced by a bar at the top of the page naming where you are, such as **Access › Users**; select it to open the menu. Opening **Settings** takes you to the first page you can use.
 
@@ -220,13 +220,38 @@ In [Project Portfolio Management](../ppm/index.mdx), a permission claim alone is
 
 Users can generate **Personal Access Tokens (PATs)** for API access. Each user manages their own on the **PATs** tab of their **Account** page, while signed in to Wayd; a token cannot create or change tokens: a token has a name (up to 100 characters) and an expiration date between one day and two years away (one year by default), is shown once at creation, and can be edited, revoked or deleted afterward. A token acts with the permissions of the user who owns it. See [Your Profile](../../getting-started/your-profile.mdx#personal-access-tokens). Every change to a token is recorded in the owning user's [Activity](#users), which administrators read from the user's detail page.
 
+## Modules
+
+Some parts of Wayd are **modules** an organization chooses to run or not: **Product Management** and **Demand Management** today. A module is turned on or off for the whole organization on **Settings → System → Modules**.
+
+Each module card shows its name, what it is for, whether it is on, what it **requires** and what is **required by** it. A module can only be turned on once everything it requires is on, and only turned off once nothing that is on requires it; when a change is not allowed, Wayd says which module is in the way. Turning a module off asks you to confirm first.
+
+While a module is off:
+
+- its pages, menu items and settings are hidden, and its API endpoints answer 404;
+- its MCP tools and skills are not offered to agents;
+- every feature flag that belongs to it is off, and the Feature Flags page shows its flags as disabled;
+- nothing it runs on its own — synchronization, background jobs, notifications — happens;
+- its data is **kept**. Turning the module back on shows everything as it was.
+
+Every change is recorded: the page's **Activity** section shows who turned each module on or off, and when.
+
+A new instance starts with **every module off**: the administrator who completes [first-run setup](../../contributing/first-run-setup.mdx) can tick the modules to start with, or turn them on here later. An instance that existed before a module did is given it already on when it was in use: Product Management and Demand Management keep the state they had as feature flags, and a module added later is turned on where its data already exists.
+
+Viewing modules needs `Permissions.FeatureFlags.View`; turning them on and off needs `Permissions.FeatureFlags.Update`.
+
+| Module | Key | Requires | What it contains |
+|---|---|---|---|
+| Product Management | `product-management` | — | Products, releases, versions and deployments, including **Settings → Product Management**; incidents with the `incident-management` flag |
+| Demand Management | `demand-management` | Employees (platform) | Intake requests and the desks that review them, including **Settings → Demand Management** |
+
 ## Feature Management
 
 Wayd uses **feature flags** to control the visibility of features across the application. Feature flags allow new functionality to be deployed but hidden until ready for use.
 
 ### How Feature Flags Work
 
-1. Flags are **defined in code** by developers, including each flag's name, description and module
+1. Flags are **defined in code** by developers, including each flag's name, description and the area it belongs to
 2. On application startup, new flags are **automatically added**, off unless the flag is defined to start on. Each flag's name, description and module are refreshed from the code, and a flag Wayd no longer defines is removed and turned off. Your on and off choices are preserved across updates
 3. Administrators turn flags **on or off** on the Feature Flags page
 4. The application checks flag state to **show or hide** features
@@ -236,7 +261,7 @@ Wayd uses **feature flags** to control the visibility of features across the app
 1. Navigate to **Settings → System → Feature Flags**
 2. Flags are grouped by **module** (Platform, Planning, Organization, Product Management, Demand Management). Each flag shows its name, its key (the value the code checks) and a description of what it makes available
 3. Use a flag's switch to turn it **on or off**. The change takes effect right away for everyone in the organization
-4. **Product Management** and **Demand Management** each have a switch in their module's header that turns the whole module on or off. While a module is off, its other flags have no effect and their switches are disabled — **Incident Management** works only with **Product Management** on
+4. A flag that belongs to a [module](#modules) works only while the module is on. While it is off, the module's card says so, links to **Settings → System → Modules**, and disables its switches — **Incident Management** works only with **Product Management** on
 5. Search filters the flags by name, key or description; searching for a module's name shows all of its flags
 
 Viewing flags needs `Permissions.FeatureFlags.View`; turning them on and off needs `Permissions.FeatureFlags.Update`. Without it, the switches are read-only. If the flags can't be loaded, the page says so and offers **Retry** rather than an empty list.
@@ -247,12 +272,10 @@ The flags Wayd defines:
 |---|---|---|
 | Planning Poker | `planning-poker` | The Planning Poker feature, including **Settings → Planning → Estimation Scales** |
 | Story Maps | `story-maps` | The Story Maps feature |
-| Product Management | `product-management` | The Product Management module, including **Settings → Product Management** |
 | Incident Management | `incident-management` | Incident severity scales and, when enabled with product management, incident records under Product Management |
 | Delivery Forecasting | `delivery-forecasting` | Monte Carlo delivery forecasts |
 | MCP Server | `mcp-server` | The MCP server (`/mcp`) that exposes the API as agent tools |
 | Team Capacity Management | `team-capacity-management` | Employee allocation to teams and team capacity planning |
-| Demand Management | `demand-management` | The Demand Management module: intake requests and the desks that review them, including **Settings → Demand Management** |
 | KPIs and Scorecards | `kpis` | [KPIs and scorecards](../organizations/scorecards.mdx), including **Settings → System → KPI Categories** and **Settings → System → KPI Metrics** |
 | Following | `following` | [Following](../following.mdx) projects, programs, PI objectives and intake requests, the Following list, and in-app notifications about changes to them |
 
@@ -411,7 +434,7 @@ Every change is recorded in the page's **Activity** section, with who made it an
 
 ## Product Management Settings
 
-> This area is behind the `product-management` feature flag.
+> This area is shown while the [Product Management module](#modules) is on.
 
 ### Product Tags
 
@@ -459,7 +482,7 @@ A free tag nothing carries is deleted on its own, so there is nothing to deactiv
 
 ### Incident severity sets
 
-> Shown when both the `product-management` and `incident-management` feature flags are on.
+> Shown when the [Product Management module](#modules) and the `incident-management` feature flag are on.
 
 **Incident severity sets** chooses the scale incidents use — seeded SEV-1 through SEV-4 (selected by default) or Critical / High / Medium / Low, or a custom scale the organization adds. Configured in **Settings → Product Management → Incident Severity Sets**. Selecting a different scale changes the levels offered when opening an incident; incidents already open keep the level they were given.
 
@@ -474,7 +497,7 @@ System scales cannot be renamed or deleted. A custom scale that is not the organ
 
 ## Demand Management Settings
 
-> This area is behind the `demand-management` feature flag.
+> This area is shown while the [Demand Management module](#modules) is on.
 
 ### Channels
 

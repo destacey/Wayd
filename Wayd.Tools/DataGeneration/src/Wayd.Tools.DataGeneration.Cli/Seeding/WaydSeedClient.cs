@@ -645,12 +645,28 @@ public sealed class WaydSeedClient : IDisposable
     }
 
     /// <summary>
-    /// Switches a feature flag on, answering whether it had to be.
+    /// Switches a module on, answering whether it had to be.
     /// </summary>
     /// <remarks>
-    /// Product Management is seeded disabled, and every one of its endpoints — the imports included —
-    /// answers 404 until it is enabled. A seed asked for that data is asking for the module.
+    /// Every endpoint of a module that is off, the imports included, answers 404. A seed asked for a module's data is
+    /// asking for the module.
     /// </remarks>
+    public async Task<bool> EnsureModuleEnabled(string name, CancellationToken cancellationToken)
+    {
+        var modules = await _api.Api.Admin.Modules.GetAsync(cancellationToken: cancellationToken) ?? [];
+        var module = modules.FirstOrDefault(m => string.Equals(m.Name, name, StringComparison.OrdinalIgnoreCase))
+            ?? throw new SeedException($"The environment has no '{name}' module. Is the API older than this tool?");
+
+        if (module.IsEnabled == true)
+            return false;
+
+        await _api.Api.Admin.Modules[name].PutAsync(new SetModuleStateRequest { IsEnabled = true }, cancellationToken: cancellationToken);
+        return true;
+    }
+
+    /// <summary>
+    /// Switches a feature flag on, answering whether it had to be. A flag whose module is off still reads as off.
+    /// </summary>
     public async Task<bool> EnsureFeatureFlagEnabled(string name, CancellationToken cancellationToken)
     {
         var flags = await _api.Api.Admin.FeatureFlags.GetAsync(cancellationToken: cancellationToken) ?? [];

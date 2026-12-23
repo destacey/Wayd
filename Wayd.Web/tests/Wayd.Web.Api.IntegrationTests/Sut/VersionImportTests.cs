@@ -4,6 +4,7 @@ using NodaTime;
 using Wayd.Common.Application.Imports.Commands;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Domain.Enums.Imports;
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Infrastructure.Auth;
 using Wayd.ProductManagement.Application;
 using Wayd.ProductManagement.Application.Products.Commands;
@@ -19,11 +20,15 @@ namespace Wayd.Web.Api.IntegrationTests.Sut;
 /// own.
 /// </summary>
 [Collection(SqlServerApiTestCollection.Name)]
-public sealed class VersionImportTests(WaydSqlServerApiFactory factory)
+public sealed class VersionImportTests(WaydSqlServerApiFactory factory) : IAsyncLifetime
 {
     private const string UserId = "version-import-test";
 
     private readonly WaydSqlServerApiFactory _factory = factory;
+
+    public async ValueTask InitializeAsync() => await ModuleState.Set(_factory, Modules.Names.ProductManagement, true);
+
+    public async ValueTask DisposeAsync() => await ModuleState.Set(_factory, Modules.Names.ProductManagement, false);
 
     private static async Task<Guid> CreateProduct(IServiceScope scope)
     {

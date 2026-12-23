@@ -2,11 +2,13 @@ using System.Globalization;
 using CSharpFunctionalExtensions;
 using Microsoft.EntityFrameworkCore;
 using NodaTime;
+using Wayd.Common.Application.FeatureManagement;
 using Wayd.Common.Application.Imports;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Domain.Authorization;
 using Wayd.Common.Domain.Enums.Imports;
 using Wayd.Common.Domain.Events;
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Common.Extensions;
 using Wayd.ProductManagement.Application.Products.Dtos;
 using Wayd.ProductManagement.Domain.Models;
@@ -32,6 +34,7 @@ public sealed class ProductDependencyImportDefinition(
     IProductManagementDbContext productManagementDbContext,
     ICurrentUser currentUser,
     IDateTimeProvider dateTimeProvider,
+    IFeatureFlags featureFlags,
     ISystemCalendar systemCalendar,
     IImportPayloadSerializer serializer) : ImportDefinition<ImportProductDependencyDto>(serializer)
 {
@@ -40,6 +43,7 @@ public sealed class ProductDependencyImportDefinition(
     private readonly IProductManagementDbContext _productManagementDbContext = productManagementDbContext;
     private readonly ICurrentUser _currentUser = currentUser;
     private readonly IDateTimeProvider _dateTimeProvider = dateTimeProvider;
+    private readonly IFeatureFlags _featureFlags = featureFlags;
     private readonly ISystemCalendar _systemCalendar = systemCalendar;
 
     public override string Key => ImportKey;
@@ -67,6 +71,10 @@ public sealed class ProductDependencyImportDefinition(
     // Formatted the one way a Guid formats by default, so two rows naming a product in different casing still
     // land in the same group.
     protected override string? GroupKey(ImportProductDependencyDto row) => row.ProductId.ToString();
+
+    /// <inheritdoc />
+    public override Task<bool> IsEnabled(CancellationToken cancellationToken) =>
+        _featureFlags.IsEnabled(Modules.Names.ProductManagement, cancellationToken);
 
     protected override IReadOnlyList<ImportPass<ImportProductDependencyDto>> Steps =>
     [

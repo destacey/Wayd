@@ -1,7 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Moq;
 using Wayd.Common.Application.Interfaces;
+using NodaTime;
+using Wayd.Common.Domain.Events;
 using Wayd.Common.Domain.FeatureManagement;
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Infrastructure.IntegrationTests.Infrastructure;
 using Wayd.Infrastructure.Persistence.Initialization;
 
@@ -54,7 +57,6 @@ public sealed class FeatureFlagSeederTests(SqlServerDbContextFixture fixture)
             flag.DisplayName.Should().Be(definition.DisplayName);
             flag.Description.Should().Be(definition.Description);
             flag.Module.Should().Be(definition.Module);
-            flag.IsModuleSwitch.Should().Be(definition.IsModuleSwitch);
             flag.IsArchived.Should().BeFalse();
         }
 
@@ -62,5 +64,31 @@ public sealed class FeatureFlagSeederTests(SqlServerDbContextFixture fixture)
         flags[FeatureFlags.Names.StoryMaps].IsEnabled.Should().BeFalse();
         flags["retired-flag"].IsArchived.Should().BeTrue();
         flags["retired-flag"].IsEnabled.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Initialize_StoresAMissingModuleOff_AndKeepsAStoredState()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        await using (var setup = _fixture.CreateContext())
+        {
+            setup.ModuleSwitches.RemoveRange(await setup.ModuleSwitches.ToListAsync(ct));
+            setup.ModuleSwitches.Add(ModuleSwitch.Seed(Modules.ProductManagement, true, EventActor.System, Instant.FromUtc(2026, 1, 1, 0, 0)));
+            await setup.SaveChangesAsync(ct);
+        }
+
+        // Act
+        await using (var context = _fixture.CreateContext())
+        {
+            await new FeatureFlagSeeder().Initialize(context, Mock.Of<IDateTimeProvider>(), ct);
+        }
+
+        // Assert
+        await using var verify = _fixture.CreateContext();
+        var modules = await verify.ModuleSwitches.AsNoTracking().ToDictionaryAsync(m => m.Name, ct);
+        modules.Keys.Should().BeEquivalentTo(Modules.All.Select(m => m.Name));
+        modules[Modules.Names.DemandManagement].IsEnabled.Should().BeFalse("every module starts off");
+        modules[Modules.Names.ProductManagement].IsEnabled.Should().BeTrue("a stored module state is never changed");
     }
 }

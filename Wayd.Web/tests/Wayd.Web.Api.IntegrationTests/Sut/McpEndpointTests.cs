@@ -16,6 +16,7 @@ using Wayd.Common.Domain.Authorization;
 using Wayd.Infrastructure.Auth;
 using Wayd.Common.Application.FeatureManagement.Commands;
 using Wayd.Common.Domain.FeatureManagement;
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Common.Domain.Models.Organizations;
 using Wayd.Organization.Application.Teams.Commands;
 using Wayd.Common.Domain.Events;
@@ -226,7 +227,7 @@ public sealed class McpEndpointTests(WaydSqlServerApiFactory factory)
     }
 
     [Fact]
-    public async Task Connect_WithAPersonalAccessToken_ReceivesTheInstructionsAndEveryTool()
+    public async Task Connect_WithAPersonalAccessToken_ReceivesTheInstructionsAndEveryToolOnOffer()
     {
         // Arrange
         await SetFlag(true);
@@ -238,8 +239,8 @@ public sealed class McpEndpointTests(WaydSqlServerApiFactory factory)
 
         // Assert
         Assert.Equal(McpServerInstructions.Text, mcp.ServerInstructions);
-        var expected = await _factory.Services.GetRequiredService<McpToolCatalog>().GetTools();
-        Assert.Equal(expected.Count, tools.Count);
+        var (expected, _) = await Offered(McpToolFilter.All);
+        Assert.Equal(expected.Select(t => t.ProtocolTool.Name).Order(StringComparer.Ordinal), tools.Select(t => t.Name).Order(StringComparer.Ordinal));
         var getProject = Assert.Single(tools, t => t.Name == "Projects_GetProject");
         Assert.True(getProject.ProtocolTool.Annotations?.ReadOnlyHint);
         Assert.False(getProject.ProtocolTool.Annotations?.OpenWorldHint);
@@ -258,9 +259,9 @@ public sealed class McpEndpointTests(WaydSqlServerApiFactory factory)
         var tools = await mcp.ListToolsAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
-        var expected = await _factory.Services.GetRequiredService<McpToolCatalog>().GetTools(filter);
+        var (expected, _) = await Offered(filter);
         Assert.NotEmpty(expected);
-        Assert.Equal(expected.Select(t => t.ProtocolTool.Name), tools.Select(t => t.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(expected.Select(t => t.ProtocolTool.Name).Order(StringComparer.Ordinal), tools.Select(t => t.Name).Order(StringComparer.Ordinal));
         Assert.All(tools, t => Assert.True(t.ProtocolTool.Annotations?.ReadOnlyHint));
     }
 
@@ -277,12 +278,12 @@ public sealed class McpEndpointTests(WaydSqlServerApiFactory factory)
         var tools = await mcp.ListToolsAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
-        var expected = await _factory.Services.GetRequiredService<McpToolCatalog>().GetTools(filter);
-        Assert.Equal(expected.Select(t => t.ProtocolTool.Name), tools.Select(t => t.Name).Order(StringComparer.Ordinal));
+        var (expected, _) = await Offered(filter);
+        Assert.Equal(expected.Select(t => t.ProtocolTool.Name).Order(StringComparer.Ordinal), tools.Select(t => t.Name).Order(StringComparer.Ordinal));
     }
 
     [Fact]
-    public async Task Prompts_OfferEverySkill_WhateverToolsetsTheConnectionChose()
+    public async Task Prompts_OfferEverySkillOnOffer_WhateverToolsetsTheConnectionChose()
     {
         // Arrange
         await SetFlag(true);
@@ -295,7 +296,8 @@ public sealed class McpEndpointTests(WaydSqlServerApiFactory factory)
 
         // Assert
         Assert.NotNull(mcp.ServerCapabilities.Prompts);
-        Assert.Equal(SkillPrompt.All.Select(p => p.ProtocolPrompt.Name), prompts.Select(p => p.Name).Order(StringComparer.Ordinal));
+        var (_, skills) = await Offered(McpToolFilter.All);
+        Assert.Equal(skills.Select(s => s.Name).Order(StringComparer.Ordinal), prompts.Select(p => p.Name).Order(StringComparer.Ordinal));
         var listed = Assert.Single(prompts, p => p.Name == "wayd-ppm");
         var expected = SkillPrompt.All.Single(p => p.ProtocolPrompt.Name == "wayd-ppm");
         Assert.Equal(expected.ProtocolPrompt.Title, listed.ProtocolPrompt.Title);
@@ -304,6 +306,58 @@ public sealed class McpEndpointTests(WaydSqlServerApiFactory factory)
             expected.Result.Messages.Select(m => ((TextContentBlock)m.Content).Text),
             ppm.Messages.Select(m => Assert.IsType<TextContentBlock>(m.Content).Text));
         Assert.All(ppm.Messages, m => Assert.Equal(Role.User, m.Role));
+    }
+
+    [Fact]
+    public async Task Connect_OffersAModulesToolsSkillAndImports_OnlyWhileItIsOn()
+    {
+        // Arrange
+        await SetFlag(true);
+        await SetModule(Modules.Names.DemandManagement, false);
+        await using var mcp = await Connect(await CreateToken());
+
+        try
+        {
+            // Act — the same connection throughout, since a switch applies from the next request
+            var off = await DemandManagementOffer(mcp);
+            await SetModule(Modules.Names.DemandManagement, true);
+            var on = await DemandManagementOffer(mcp);
+
+            // Assert
+            Assert.Equal(new ModuleOffer(false, false, false, false, false), off);
+            Assert.Equal(new ModuleOffer(true, true, true, true, true), on);
+        }
+        finally
+        {
+            await SetModule(Modules.Names.DemandManagement, false);
+        }
+    }
+
+    /// <summary>Which parts of a module a connection is offered.</summary>
+    private sealed record ModuleOffer(bool Tools, bool Prompt, bool Skill, bool FormatImport, bool PreflightImport);
+
+    private static async Task<ModuleOffer> DemandManagementOffer(McpClient mcp)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var tools = await mcp.ListToolsAsync(cancellationToken: ct);
+        var prompts = await mcp.ListPromptsAsync(cancellationToken: ct);
+        var skill = await mcp.CallToolAsync(SkillTools.Name, new Dictionary<string, object?> { ["name"] = "wayd-intake" }, cancellationToken: ct);
+
+        // What is not behind the module stays on offer either way.
+        Assert.Contains(tools, t => t.Name == "Projects_GetProject");
+        Assert.Contains(prompts, p => p.Name == "wayd-ppm");
+        Assert.True(TakesImport("Imports_Preflight", "strategic.themes"));
+
+        return new ModuleOffer(
+            tools.Any(t => t.Name.StartsWith("IntakeRequests_", StringComparison.Ordinal)),
+            prompts.Any(p => p.Name == "wayd-intake"),
+            skill.IsError != true,
+            TakesImport("Imports_GetFileFormat", "demand-management.intake-requests"),
+            TakesImport("Imports_Preflight", "demand-management.intake-requests"));
+
+        bool TakesImport(string tool, string importType) =>
+            tools.Single(t => t.Name == tool).JsonSchema.GetProperty("properties").GetProperty("importType").GetProperty("enum")
+                .EnumerateArray().Any(v => v.GetString() == importType);
     }
 
     [Fact]
@@ -976,6 +1030,16 @@ public sealed class McpEndpointTests(WaydSqlServerApiFactory factory)
             TestContext.Current.CancellationToken);
         Assert.True(created.IsSuccess, created.IsFailure ? created.Error : null);
     }
+
+    /// <summary>What a connection with <paramref name="filter"/> is offered while the harness's modules and flags stand as they do.</summary>
+    private async Task<(IReadOnlyList<ModelContextProtocol.Server.McpServerTool> Tools, IReadOnlyList<Skill> Skills)> Offered(McpToolFilter filter)
+    {
+        using var scope = _factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<McpToolCatalog>()
+            .GetOffered(filter, scope.ServiceProvider.GetRequiredService<Microsoft.FeatureManagement.IFeatureManager>());
+    }
+
+    private Task SetModule(string name, bool enabled) => ModuleState.Set(_factory, name, enabled);
 
     private async Task SetFlag(bool enabled)
     {

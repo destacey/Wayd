@@ -6,6 +6,7 @@ export enum QueryTags {
   BackgroundJobServer = 'Admin.BackgroundJobServer',
   RecurringJob = 'Admin.RecurringJob',
   FeatureFlag = 'Admin.FeatureFlag',
+  Module = 'Admin.Module',
   SystemSettings = 'Admin.SystemSettings',
   MessagingCounts = 'Admin.MessagingCounts',
   DeadLetterMessage = 'Admin.DeadLetterMessage',

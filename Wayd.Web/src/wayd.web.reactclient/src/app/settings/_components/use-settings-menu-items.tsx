@@ -225,6 +225,12 @@ const buildSettingsMenuItems = (
       : []),
     restrictedPermissionMenuItem(
       'Permissions.FeatureFlags.View',
+      'Modules',
+      'system.modules',
+      '/settings/system/modules',
+    ),
+    restrictedPermissionMenuItem(
+      'Permissions.FeatureFlags.View',
       'Feature Flags',
       'system.feature-flags',
       '/settings/feature-management/feature-flags',

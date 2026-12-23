@@ -1,3 +1,4 @@
+using Wayd.Common.Domain.ModuleManagement;
 using CSharpFunctionalExtensions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.FeatureManagement.Mvc;
@@ -22,7 +23,7 @@ namespace Wayd.Web.Api.Controllers.DemandManagement;
 /// </remarks>
 [Route("api/demand-management/intake-request-tag-categories")]
 [ApiController]
-[FeatureGate(FeatureFlags.Names.DemandManagement)]
+[FeatureGate(Modules.Names.DemandManagement)]
 [McpTools(McpToolset.Intake, "wayd-intake")]
 public class IntakeRequestTagCategoriesController(IDispatcher dispatcher) : ControllerBase
 {

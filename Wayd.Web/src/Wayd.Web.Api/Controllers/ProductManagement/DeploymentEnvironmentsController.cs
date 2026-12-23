@@ -1,4 +1,5 @@
 ﻿using Microsoft.FeatureManagement.Mvc;
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Common.Application.Exceptions;
 using Wayd.Common.Application.Imports.Commands;
 using Wayd.Common.Application.Models;
@@ -22,7 +23,7 @@ namespace Wayd.Web.Api.Controllers.ProductManagement;
 /// </remarks>
 [Route("api/product-management/deployment-environments")]
 [ApiController]
-[FeatureGate(FeatureFlags.Names.ProductManagement)]
+[FeatureGate(Modules.Names.ProductManagement)]
 [McpTools(McpToolset.Delivery, "wayd-products")]
 public class DeploymentEnvironmentsController(IDispatcher dispatcher, ICsvService csvService) : ControllerBase
 {

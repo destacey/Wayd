@@ -14,6 +14,7 @@ using Wayd.Common.Domain.Kpis;
 using Wayd.Common.Domain.Metrics;
 using Wayd.Common.Domain.Enums.Work;
 using Wayd.Common.Domain.FeatureManagement;
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Common.Domain.Following;
 using Wayd.Common.Domain.Notifications;
 using Wayd.Common.Domain.Settings;
@@ -80,6 +81,7 @@ public class WaydDbContext : BaseDbContext, IAppIntegrationDbContext, IDemandMan
     #region IFeatureManagement
 
     public DbSet<FeatureFlag> FeatureFlags => Set<FeatureFlag>();
+    public DbSet<ModuleSwitch> ModuleSwitches => Set<ModuleSwitch>();
 
     #endregion IFeatureManagement
 
@@ -356,6 +358,23 @@ public class WaydDbContext : BaseDbContext, IAppIntegrationDbContext, IDemandMan
     public DbSet<Workspace> Workspaces => Set<Workspace>();
     public DbSet<WorkTeam> WorkTeams => Set<WorkTeam>();
     public DbSet<WorkType> WorkTypes => Set<WorkType>();
+
+    async Task<IUnitOfWork> IFeatureManagementDbContext.BeginModuleSwitchChange(CancellationToken cancellationToken)
+    {
+        var unitOfWork = await BeginUnitOfWork(cancellationToken);
+
+        // Held as a range, so a switch another request is adding is waited for too.
+        if (Database.IsRelational())
+        {
+            await Database
+                .SqlQuery<Guid>($@"
+                    SELECT [Id] AS [Value]
+                    FROM [FeatureManagement].[ModuleSwitches] WITH (UPDLOCK, HOLDLOCK)")
+                .ToListAsync(cancellationToken);
+        }
+
+        return unitOfWork;
+    }
 
     async Task<IUnitOfWork> IWorkDbContext.BeginUnitOfWork(CancellationToken cancellationToken) =>
         await BeginUnitOfWork(cancellationToken);

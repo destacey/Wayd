@@ -13,6 +13,7 @@ using Wayd.Common.Domain.Authorization;
 using Wayd.Common.Domain.Employees;
 using Wayd.Common.Domain.Events;
 using Wayd.Common.Domain.FeatureManagement;
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Common.Models;
 using Wayd.Infrastructure.Auth;
 using Wayd.Web.Api.IntegrationTests.Infrastructure;
@@ -560,17 +561,5 @@ public sealed class DemandManagementEndpointTests(WaydSqlServerApiFactory factor
         return employee.Id;
     }
 
-    private async Task SetFlag(bool enabled)
-    {
-        using var scope = _factory.Services.CreateScope();
-        await scope.ActAsHarnessAdministrator();
-        var flagId = await scope.ServiceProvider.GetRequiredService<IFeatureManagementDbContext>().FeatureFlags
-            .Where(f => f.Name == FeatureFlags.Names.DemandManagement)
-            .Select(f => f.Id)
-            .SingleAsync(TestContext.Current.CancellationToken);
-
-        var toggled = await scope.ServiceProvider.GetRequiredService<IDispatcher>().Send(
-            new ToggleFeatureFlagCommand(flagId, enabled), TestContext.Current.CancellationToken);
-        Assert.True(toggled.IsSuccess, toggled.IsFailure ? toggled.Error : null);
-    }
+    private Task SetFlag(bool enabled) => ModuleState.Set(_factory, Modules.Names.DemandManagement, enabled);
 }

@@ -4,8 +4,8 @@ using Wayd.Common.Domain.FeatureManagement;
 namespace Wayd.Common.Application.FeatureManagement.Dtos;
 
 /// <summary>
-/// A feature flag as the Feature Flags page shows it. Everything but <see cref="IsEnabled"/> comes from the
-/// flag's definition in code.
+/// A feature flag as the Feature Flags page shows it. Everything but <see cref="IsEnabled"/> and
+/// <see cref="IsModuleEnabled"/> comes from the flag's definition in code.
 /// </summary>
 public sealed record FeatureFlagDto : IMapFrom<FeatureFlag>
 {
@@ -25,10 +25,14 @@ public sealed record FeatureFlagDto : IMapFrom<FeatureFlag>
     public FeatureFlagModule Module { get; set; }
 
     /// <summary>
-    /// Whether the flag turns its whole module on or off. While it is off, the module's other flags have no effect.
+    /// The key of the module the flag belongs to, or null for a flag no module claims. Such a flag reads as off
+    /// while its module is off.
     /// </summary>
-    public bool IsModuleSwitch { get; set; }
+    public string? ModuleName { get; set; }
 
-    /// <summary>Whether the feature is on for the whole organization.</summary>
+    /// <summary>Whether the module the flag belongs to is on; true for a flag no module claims.</summary>
+    public bool IsModuleEnabled { get; set; } = true;
+
+    /// <summary>Whether the flag is turned on for the whole organization, apart from its module's state.</summary>
     public bool IsEnabled { get; set; }
 }

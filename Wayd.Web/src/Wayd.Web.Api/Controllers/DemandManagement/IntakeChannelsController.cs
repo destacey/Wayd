@@ -1,3 +1,4 @@
+using Wayd.Common.Domain.ModuleManagement;
 using CSharpFunctionalExtensions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.FeatureManagement.Mvc;
@@ -16,7 +17,7 @@ namespace Wayd.Web.Api.Controllers.DemandManagement;
 /// </summary>
 [Route("api/demand-management/intake-channels")]
 [ApiController]
-[FeatureGate(FeatureFlags.Names.DemandManagement)]
+[FeatureGate(Modules.Names.DemandManagement)]
 [McpTools(McpToolset.Intake, "wayd-intake")]
 public class IntakeChannelsController(IDispatcher dispatcher) : ControllerBase
 {

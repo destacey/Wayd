@@ -17,4 +17,10 @@ public sealed record SetupRequest
 
     /// <summary>The administrator's password: at least 8 characters with an uppercase letter, a lowercase letter and a digit.</summary>
     public string Password { get; set; } = null!;
+
+    /// <summary>
+    /// The keys of the modules to turn on; every other module is turned off. Omitted, no module is
+    /// changed, which on a new instance leaves every module off. Refused when a chosen module requires one that is not chosen.
+    /// </summary>
+    public List<string>? Modules { get; set; }
 }

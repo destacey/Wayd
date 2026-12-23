@@ -694,10 +694,10 @@ description says so, and the teams that work on each product are linked to it.
 What that is for is the [delivery metrics](../../user-guide/product-management/delivery.mdx#delivery-metrics)
 page: deployment frequency climbs toward today and change failure rate falls, rather than both sitting flat.
 
-:::note[The feature flag]
-Product Management is seeded **disabled**, and every one of its endpoints — the imports included — answers
-404 until it is enabled. When the area runs, `seed` switches the `product-management` flag on first and
-says so in the log. Incidents are gated on `incident-management` as well, which is also seeded disabled,
+:::note[The module]
+Product Management is a [module](../../reference/feature-flags.mdx#modules), and while it is off every one of its
+endpoints — the imports included — answers 404. When the area runs, `seed` turns the `product-management`
+module on first and says so in the log. Incidents are gated on `incident-management` as well, which is also seeded disabled,
 so the same run switches that flag on before it posts the incident file.
 :::
 
@@ -908,17 +908,17 @@ employees → portfolios → programs (+ strategic themes)
       → strategic initiatives
   → finalize (close historical programs/portfolios, after everything above)
 
-product-management feature flag → deployment environments
-                    teams + flag → products → product dependencies
+product-management module → deployment environments
+                  teams + module → products → product dependencies
                                            → versions → release packages (+ manifests) → releases (+ contents)
                                                       → deployments (after environments and packages)
-                    incident-management flag + products + releases + employees → incidents
+                  incident-management flag + products + releases + employees → incidents
 
 team staffing → planning intervals (+ rosters) → planning interval objectives
               → risks
 
-demand-management feature flag → tag categories (+ the seeded channels, read back)
-                    employees + flag → intake desks (+ members, estimation scales)
+demand-management module → tag categories (+ the seeded channels, read back)
+                 employees + module → intake desks (+ members, estimation scales)
                                      → intake requests (after the categories and desks)
                                          → intake request outcomes (after the projects and deliverables too)
 

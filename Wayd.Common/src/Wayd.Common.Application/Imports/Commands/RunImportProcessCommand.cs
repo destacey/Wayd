@@ -80,6 +80,12 @@ public sealed class RunImportProcessCommandHandler(
 
         try
         {
+            // Checked again here because the area may have been switched off since the file was submitted. The rows
+            // stay pending, so the run can be resumed once the area is back on.
+            var enabled = await ImportAuthorization.EnsureEnabled(definition, cancellationToken);
+            if (enabled.IsFailure)
+                return await FailRun(process, enabled.Error, cancellationToken);
+
             if (process.IsPreflight)
                 return await RunPreflight(process, definition, cancellationToken);
 

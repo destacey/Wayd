@@ -1,9 +1,11 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using Wayd.Common.Application.FeatureManagement;
 using Wayd.Common.Application.Imports;
 using Wayd.Common.Domain.Authorization;
 using Wayd.Common.Domain.Enums.Imports;
 using Wayd.Common.Domain.Enums.ProductManagement;
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Common.Domain.StatusWorkflows;
 using Wayd.ProductManagement.Application.Deployments.Dtos;
 using Wayd.ProductManagement.Domain;
@@ -37,6 +39,7 @@ public sealed class DeploymentImportDefinition(
     IStatusResolver statusResolver,
     ICurrentUser currentUser,
     IDateTimeProvider dateTimeProvider,
+    IFeatureFlags featureFlags,
     ILogger<DeploymentImportDefinition> logger,
     IImportPayloadSerializer serializer) : ImportDefinition<ImportDeploymentDto>(serializer)
 {
@@ -46,6 +49,7 @@ public sealed class DeploymentImportDefinition(
     private readonly IStatusResolver _statusResolver = statusResolver;
     private readonly ICurrentUser _currentUser = currentUser;
     private readonly IDateTimeProvider _dateTimeProvider = dateTimeProvider;
+    private readonly IFeatureFlags _featureFlags = featureFlags;
     private readonly ILogger<DeploymentImportDefinition> _logger = logger;
 
     public override string Key => ImportKey;
@@ -71,6 +75,10 @@ public sealed class DeploymentImportDefinition(
     // Saving chunk by chunk makes a larger file possible, but a run at that size is not yet proven end to
     // end.
     public override int MaxRows => 10_000;
+
+    /// <inheritdoc />
+    public override Task<bool> IsEnabled(CancellationToken cancellationToken) =>
+        _featureFlags.IsEnabled(Modules.Names.ProductManagement, cancellationToken);
 
     protected override IReadOnlyList<ImportPass<ImportDeploymentDto>> Steps =>
     [

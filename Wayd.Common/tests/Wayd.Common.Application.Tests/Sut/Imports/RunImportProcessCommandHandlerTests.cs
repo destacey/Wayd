@@ -72,6 +72,26 @@ public sealed class RunImportProcessCommandHandlerTests : IDisposable
         _definition.Calls[3].ImportIds.Should().HaveCount(5);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Handle_FailsAQueuedRun_WhenItsAreaWasSwitchedOff_LeavingItsRowsToResume(bool preflight)
+    {
+        // Arrange
+        var process = QueueRun(2, [], [], preflight);
+        _definition.IsEnabledOverride = false;
+
+        // Act
+        var result = await Run(process);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        _definition.Calls.Should().BeEmpty();
+        process.Status.Should().Be(ImportProcessStatus.Failed);
+        process.Error.Should().Contain("switched off");
+        process.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Status.Should().Be(ImportRowStatus.Pending));
+    }
+
     [Fact]
     public async Task Handle_MarksRowsSucceededOnlyAfterTheFinalPass()
     {

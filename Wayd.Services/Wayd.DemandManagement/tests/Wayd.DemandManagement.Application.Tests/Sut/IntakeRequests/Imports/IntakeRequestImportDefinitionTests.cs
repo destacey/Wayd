@@ -1,3 +1,4 @@
+using Wayd.Common.Domain.ModuleManagement;
 using AwesomeAssertions;
 using Moq;
 using NodaTime;
@@ -96,7 +97,7 @@ public sealed class IntakeRequestImportDefinitionTests
     public async Task IsEnabled_FollowsTheDemandManagementFlag(bool flagOn)
     {
         // Arrange
-        _featureFlags.Setup(f => f.IsEnabled(FeatureFlags.Names.DemandManagement, It.IsAny<CancellationToken>())).ReturnsAsync(flagOn);
+        _featureFlags.Setup(f => f.IsEnabled(Modules.Names.DemandManagement, It.IsAny<CancellationToken>())).ReturnsAsync(flagOn);
 
         // Act
         var enabled = await _definition.IsEnabled(TestContext.Current.CancellationToken);

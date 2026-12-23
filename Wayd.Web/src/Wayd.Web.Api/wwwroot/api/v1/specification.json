@@ -8907,6 +8907,31 @@
         }
       }
     },
+    "/api/auth/setup/modules": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "List the modules first-run setup offers.",
+        "description": "Each module declared in code with what it requires; isEnabled is the state it is offered in. Reads nothing stored, so it answers the same before and after setup.",
+        "operationId": "Auth_GetSetupModules",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ModuleDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/setup": {
       "post": {
         "tags": [
@@ -54719,6 +54744,170 @@
         ]
       }
     },
+    "/api/admin/modules": {
+      "get": {
+        "tags": [
+          "Modules"
+        ],
+        "summary": "Get the modules declared in code, with what each requires and whether it is on.",
+        "description": "A module is a part of Wayd turned on or off as a whole. While it is off its endpoints answer 404, its pages, menus, MCP tools and skills are gone, its imports, sync and jobs do not run, and its data is kept.",
+        "operationId": "Modules_GetModules",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ModuleDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/admin/modules/{name}": {
+      "put": {
+        "tags": [
+          "Modules"
+        ],
+        "summary": "Turn a module on or off.",
+        "description": "Refused, naming what is in the way, when turning the module on while a module it requires is off, or off while a module that requires it is on.",
+        "operationId": "Modules_SetModuleState",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetModuleStateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/admin/modules/{name}/activities": {
+      "get": {
+        "tags": [
+          "Modules"
+        ],
+        "summary": "Get when a module was seeded and turned on or off.",
+        "operationId": "Modules_GetModuleActivities",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResponseOfActivityLogDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
     "/api/record-types": {
       "get": {
         "tags": [
@@ -62023,15 +62212,15 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "The flag's name, as used to gate features in code."
+            "description": "The flag's or module's name, as used to gate features in code."
           },
           "isEnabled": {
             "type": "boolean",
-            "description": "Whether the flag is on; true for every flag returned, since only enabled flags are listed."
+            "description": "Whether the flag or module is on; true for every one returned, since only those that are on are listed."
           }
         },
         "additionalProperties": false,
-        "description": "A feature flag as the client needs it to show or hide gated features. Only enabled, non-archived flags are returned."
+        "description": "A feature flag or module that is on, as the client needs it to show or hide what it gates. Only names that\nare on are returned."
       },
       "CloneStatusWorkflowRequest": {
         "required": [
@@ -68678,7 +68867,7 @@
           "name",
           "displayName",
           "module",
-          "isModuleSwitch",
+          "isModuleEnabled",
           "isEnabled"
         ],
         "type": "object",
@@ -68711,17 +68900,24 @@
             ],
             "description": "The area of the app the flag belongs to."
           },
-          "isModuleSwitch": {
+          "moduleName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The key of the module the flag belongs to, or null for a flag no module claims. Such a flag reads as off\nwhile its module is off."
+          },
+          "isModuleEnabled": {
             "type": "boolean",
-            "description": "Whether the flag turns its whole module on or off. While it is off, the module's other flags have no effect."
+            "description": "Whether the module the flag belongs to is on; true for a flag no module claims."
           },
           "isEnabled": {
             "type": "boolean",
-            "description": "Whether the feature is on for the whole organization."
+            "description": "Whether the flag is turned on for the whole organization, apart from its module's state."
           }
         },
         "additionalProperties": false,
-        "description": "A feature flag as the Feature Flags page shows it. Everything but bool FeatureFlagDto.IsEnabled comes from the\nflag's definition in code."
+        "description": "A feature flag as the Feature Flags page shows it. Everything but bool FeatureFlagDto.IsEnabled and\nbool FeatureFlagDto.IsModuleEnabled comes from the flag's definition in code."
       },
       "FeatureFlagModule": {
         "enum": [
@@ -69685,7 +69881,7 @@
                 "$ref": "#/components/schemas/EmployeeIntakeInvolvementDto"
               }
             ],
-            "description": "The intake desks the caller is named on and the open requests they raised. Zero when the\ndemand-management feature flag is off."
+            "description": "The intake desks the caller is named on and the open requests they raised. Zero when the\nDemand Management module is off."
           },
           "assignedRiskCount": {
             "type": "integer",
@@ -69694,7 +69890,7 @@
           },
           "teamProductCount": {
             "type": "integer",
-            "description": "How many proposed or active products the caller's teams are linked to, each counted once. Zero when the\nproduct-management feature flag is off.",
+            "description": "How many proposed or active products the caller's teams are linked to, each counted once. Zero when the\nProduct Management module is off.",
             "format": "int32"
           },
           "ownedRoadmapCount": {
@@ -79314,6 +79510,78 @@
           "Periods"
         ],
         "type": "string"
+      },
+      "ModuleDto": {
+        "required": [
+          "name",
+          "displayName",
+          "description",
+          "isEnabled",
+          "requiredModules",
+          "requiredPlatform",
+          "requiredBy"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The module's kebab-case key, which the code gates on."
+          },
+          "displayName": {
+            "type": "string",
+            "description": "The module's display name."
+          },
+          "description": {
+            "type": "string",
+            "description": "What the module adds."
+          },
+          "isEnabled": {
+            "type": "boolean",
+            "description": "Whether the module is on for the whole organization."
+          },
+          "requiredModules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModuleReferenceDto"
+            },
+            "description": "The modules that must be on for this one to be on, by key."
+          },
+          "requiredPlatform": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The parts of the always-on platform the module needs, by display name."
+          },
+          "requiredBy": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModuleReferenceDto"
+            },
+            "description": "The modules that require this one, which must be off before it can be turned off."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A module as the Modules page shows it: its definition in code, what it requires and what requires it, and\nwhether it is on."
+      },
+      "ModuleReferenceDto": {
+        "required": [
+          "name",
+          "displayName"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The module's key."
+          },
+          "displayName": {
+            "type": "string",
+            "description": "The module's display name."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Another module, named where one module refers to it."
       },
       "MoveEmployeeAllocationRequest": {
         "required": [
@@ -90739,6 +91007,20 @@
         "additionalProperties": false,
         "description": "Whether requests can be tagged in a tag category."
       },
+      "SetModuleStateRequest": {
+        "required": [
+          "isEnabled"
+        ],
+        "type": "object",
+        "properties": {
+          "isEnabled": {
+            "type": "boolean",
+            "description": "Whether the module should be on."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Turns a module on or off for the whole organization."
+      },
       "SetPokerSessionFacilitatorsRequest": {
         "required": [
           "employeeIds"
@@ -91311,6 +91593,16 @@
           "password": {
             "type": "string",
             "description": "The administrator's password: at least 8 characters with an uppercase letter, a lowercase letter and a digit."
+          },
+          "modules": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The keys of the modules to turn on; every other module is turned off. Omitted, no module is\nchanged, which on a new instance leaves every module off. Refused when a chosen module requires one that is not chosen."
           }
         },
         "additionalProperties": false,
@@ -105612,6 +105904,9 @@
     },
     {
       "name": "Metrics"
+    },
+    {
+      "name": "Modules"
     },
     {
       "name": "MyFollows"

@@ -4,6 +4,7 @@ using Wayd.Common.Application.Imports.Commands;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Domain.Enums.Imports;
 using Wayd.Common.Domain.Enums.ProductManagement;
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Infrastructure.Auth;
 using Wayd.ProductManagement.Application;
 using Wayd.ProductManagement.Application.DeploymentEnvironments.Commands;
@@ -17,11 +18,15 @@ namespace Wayd.Web.Api.IntegrationTests.Sut;
 /// environment keeps out only itself.
 /// </summary>
 [Collection(SqlServerApiTestCollection.Name)]
-public sealed class DeploymentEnvironmentImportTests(WaydSqlServerApiFactory factory)
+public sealed class DeploymentEnvironmentImportTests(WaydSqlServerApiFactory factory) : IAsyncLifetime
 {
     private const string UserId = "environment-import-test";
 
     private readonly WaydSqlServerApiFactory _factory = factory;
+
+    public async ValueTask InitializeAsync() => await ModuleState.Set(_factory, Modules.Names.ProductManagement, true);
+
+    public async ValueTask DisposeAsync() => await ModuleState.Set(_factory, Modules.Names.ProductManagement, false);
 
     [Fact]
     public async Task Import_KeepsOutARejectedEnvironment_AndKeepsTheOthers()

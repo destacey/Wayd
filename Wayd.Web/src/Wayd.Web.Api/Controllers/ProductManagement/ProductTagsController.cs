@@ -1,3 +1,4 @@
+using Wayd.Common.Domain.ModuleManagement;
 using Microsoft.FeatureManagement.Mvc;
 using Wayd.Common.Application.SystemSettings.ProductTags.Dtos;
 using Wayd.Common.Application.SystemSettings.ProductTags.Queries;
@@ -19,7 +20,7 @@ namespace Wayd.Web.Api.Controllers.ProductManagement;
 /// </remarks>
 [Route("api/product-management/product-tags")]
 [ApiController]
-[FeatureGate(FeatureFlags.Names.ProductManagement)]
+[FeatureGate(Modules.Names.ProductManagement)]
 [McpTools(McpToolset.Products, "wayd-products")]
 public class ProductTagsController(IDispatcher dispatcher) : ControllerBase
 {

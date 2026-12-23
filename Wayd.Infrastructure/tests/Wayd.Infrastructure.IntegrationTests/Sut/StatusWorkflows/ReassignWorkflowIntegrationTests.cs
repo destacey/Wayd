@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using NodaTime;
-using Wayd.Common.Application.FeatureManagement;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Application.StatusWorkflows;
 using Wayd.Common.Application.StatusWorkflows.Commands;
@@ -211,7 +210,7 @@ public sealed class ReassignWorkflowIntegrationTests(SqlServerDbContextFixture f
             CurrentUser(),
             CurrentPrincipal(employeeId),
             DateTimeProvider(),
-            NullLogger<ReassignWorkflowCommandHandler>.Instance, new WorkflowOwnerAvailability(Mock.Of<IFeatureFlags>()));
+            NullLogger<ReassignWorkflowCommandHandler>.Instance, new WorkflowOwnerAvailability(ProductFeatures.On()));
 
     [Fact]
     public async Task Reassign_ShouldMoveEveryRecordOntoTheTargetWorkflow()

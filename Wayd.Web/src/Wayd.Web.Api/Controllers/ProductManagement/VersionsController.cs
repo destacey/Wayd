@@ -1,3 +1,4 @@
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Common.Application.Exceptions;
 using Wayd.Common.Application.SystemSettings;
 using Wayd.Common.Domain.Settings;
@@ -30,7 +31,7 @@ namespace Wayd.Web.Api.Controllers.ProductManagement;
 /// </remarks>
 [Route("api/product-management/versions")]
 [ApiController]
-[FeatureGate(FeatureFlags.Names.ProductManagement)]
+[FeatureGate(Modules.Names.ProductManagement)]
 [McpTools(McpToolset.Delivery, "wayd-delivery")]
 public class VersionsController(IDispatcher dispatcher, ICsvService csvService, ISettings<GeneralSettings> generalSettings, ILogger<VersionsController> logger) : ControllerBase
 {

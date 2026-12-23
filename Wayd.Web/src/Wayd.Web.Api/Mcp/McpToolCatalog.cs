@@ -4,6 +4,8 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc.ApiExplorer;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.OpenApi;
+using Microsoft.FeatureManagement;
+using Microsoft.FeatureManagement.Mvc;
 using Microsoft.OpenApi;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -24,22 +26,121 @@ public sealed partial class McpToolCatalog(
     IApiDescriptionGroupCollectionProvider apiDescriptions,
     [FromKeyedServices(WaydOpenApiDocument.Name)] IOpenApiDocumentProvider? documentProvider = null)
 {
-    private readonly Lazy<Task<IReadOnlyList<(McpServerTool Tool, McpToolset? Toolset)>>> _tools = new(() => Build(apiDescriptions, documentProvider));
+    private readonly Lazy<Task<Catalog>> _catalog = new(() => Build(apiDescriptions, documentProvider));
+
+    /// <summary>
+    /// The features each endpoint is gated on, by method and normalized path: its controller's and action's
+    /// <c>[FeatureGate]</c>s, every one of which must pass. A module is a feature here too (<see cref="Wayd.Common.Domain.ModuleManagement.Modules"/>).
+    /// </summary>
+    private readonly Lazy<IReadOnlyDictionary<(string Method, string Path), IReadOnlyList<FeatureGateAttribute>>> _gates = new(() => GatesOf(apiDescriptions));
 
     /// <summary>Every tool, in a stable order.</summary>
     public Task<IReadOnlyList<McpServerTool>> GetTools() => GetTools(McpToolFilter.All);
 
     /// <summary>The tools <paramref name="filter"/> allows, in a stable order.</summary>
     public async Task<IReadOnlyList<McpServerTool>> GetTools(McpToolFilter filter) =>
-        [.. (await _tools.Value).Where(t => filter.Allows(t.Toolset, t.Tool.ProtocolTool.Annotations)).Select(t => t.Tool)];
+        [.. (await _catalog.Value).Tools.Where(t => filter.Allows(t.Toolset, t.Tool.ProtocolTool.Annotations)).Select(t => t.Tool)];
+
+    /// <summary>
+    /// The tools <paramref name="filter"/> allows whose endpoints' feature gates pass, with the skill tool offering only
+    /// the skills they leave: a skill every one of whose tools is gated off is not offered. A module or flag that is off
+    /// so takes its tools and its skill with it, and its imports out of the kinds the import tools take.
+    /// </summary>
+    public async Task<(IReadOnlyList<McpServerTool> Tools, IReadOnlyList<Skill> Skills)> GetOffered(McpToolFilter filter, IFeatureManager features)
+    {
+        var catalog = await _catalog.Value;
+        var gates = _gates.Value;
+        var passed = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+
+        async Task<bool> Passes(string method, string path)
+        {
+            foreach (var gate in gates.GetValueOrDefault((method, NormalizePath(path)), []))
+            {
+                var results = new List<bool>();
+                foreach (var feature in gate.Features)
+                {
+                    if (!passed.TryGetValue(feature, out var on))
+                        passed[feature] = on = await features.IsEnabledAsync(feature);
+                    results.Add(on);
+                }
+
+                var gatePasses = gate.RequirementType == RequirementType.All ? results.All(r => r) : results.Any(r => r);
+                if (gate.Negate ? gatePasses : !gatePasses)
+                    return false;
+            }
+
+            return true;
+        }
+
+        var hiddenImports = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (key, format) in catalog.Formats.All)
+        {
+            if (!await Passes("POST", format.Path))
+                hiddenImports.Add(key);
+        }
+
+        // Remade without the hidden kinds, since their schemas list every kind they take.
+        var importTools = (hiddenImports.Count == 0 ? [] : ImportTools.Create(catalog.Formats.Without(hiddenImports), catalog.PreflightOutput))
+            .ToDictionary(t => t.ProtocolTool.Name, StringComparer.Ordinal);
+
+        var available = new List<(McpServerTool Tool, McpToolset? Toolset)>();
+        var hiddenSkills = new HashSet<string>(StringComparer.Ordinal);
+        var shownSkills = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var entry in catalog.Tools)
+        {
+            if (entry.Tool is not ApiEndpointTool endpoint)
+            {
+                available.Add((importTools.GetValueOrDefault(entry.Tool.ProtocolTool.Name, entry.Tool), entry.Toolset));
+            }
+            else if (await Passes(endpoint.HttpMethod, endpoint.PathTemplate))
+            {
+                available.Add(entry);
+                if (endpoint.Skill is not null)
+                    shownSkills.Add(endpoint.Skill);
+            }
+            else if (endpoint.Skill is not null)
+            {
+                hiddenSkills.Add(endpoint.Skill);
+            }
+        }
+
+        hiddenSkills.ExceptWith(shownSkills);
+        var skills = Skills.All.Where(s => !hiddenSkills.Contains(s.Name)).ToList();
+
+        var tools = available
+            .Where(t => t.Tool.ProtocolTool.Name != SkillTools.Name)
+            .Where(t => filter.Allows(t.Toolset, t.Tool.ProtocolTool.Annotations))
+            .Select(t => t.Tool)
+            .ToList();
+        if (filter.Allows(null, McpToolAnnotationDefaults.For("GET", "Get a skill")))
+            tools.Add(hiddenSkills.Count == 0 ? catalog.Tools.Single(t => t.Tool.ProtocolTool.Name == SkillTools.Name).Tool : SkillTools.Create(skills));
+
+        return ([.. tools.OrderBy(t => t.ProtocolTool.Name, StringComparer.Ordinal)], skills);
+    }
+
+    private static IReadOnlyDictionary<(string Method, string Path), IReadOnlyList<FeatureGateAttribute>> GatesOf(IApiDescriptionGroupCollectionProvider apiDescriptions) =>
+        apiDescriptions.ApiDescriptionGroups.Items
+            .SelectMany(g => g.Items)
+            .Where(d => d.HttpMethod is not null && d.ActionDescriptor is ControllerActionDescriptor)
+            .Select(d => (Endpoint: (d.HttpMethod!.ToUpperInvariant(), NormalizePath("/" + d.RelativePath)), Action: (ControllerActionDescriptor)d.ActionDescriptor))
+            .DistinctBy(d => d.Endpoint)
+            .ToDictionary(
+                d => d.Endpoint,
+                d => (IReadOnlyList<FeatureGateAttribute>)[
+                    .. d.Action.ControllerTypeInfo.GetCustomAttributes(typeof(FeatureGateAttribute), true).OfType<FeatureGateAttribute>(),
+                    .. d.Action.MethodInfo.GetCustomAttributes(typeof(FeatureGateAttribute), true).OfType<FeatureGateAttribute>()]);
 
     /// <summary>
     /// Every tool with the toolset it belongs to, in a stable order; null for a tool every connection is
     /// offered.
     /// </summary>
-    public Task<IReadOnlyList<(McpServerTool Tool, McpToolset? Toolset)>> GetToolsets() => _tools.Value;
+    public async Task<IReadOnlyList<(McpServerTool Tool, McpToolset? Toolset)>> GetToolsets() => (await _catalog.Value).Tools;
 
-    private static async Task<IReadOnlyList<(McpServerTool Tool, McpToolset? Toolset)>> Build(
+    /// <summary>Every tool, and what the import tools among them were made from.</summary>
+    private sealed record Catalog(
+        IReadOnlyList<(McpServerTool Tool, McpToolset? Toolset)> Tools, ImportFormats Formats, ToolOutput? PreflightOutput);
+
+    private static async Task<Catalog> Build(
         IApiDescriptionGroupCollectionProvider apiDescriptions,
         IOpenApiDocumentProvider? documentProvider)
     {
@@ -112,14 +213,15 @@ public sealed partial class McpToolCatalog(
             throw new InvalidOperationException($"The import tools name the skill '{ImportTools.Skill}', which is not a folder in skills/.");
 
         var formats = ImportFormats.From(document);
-        tools.AddRange(ImportTools.Create(formats, PreflightOutput(formats, operations, schema)).Select(t => (t, (McpToolset?)McpToolset.Imports)));
+        var preflightOutput = PreflightOutput(formats, operations, schema);
+        tools.AddRange(ImportTools.Create(formats, preflightOutput).Select(t => (t, (McpToolset?)McpToolset.Imports)));
         tools.Add((SkillTools.Create(Skills.All), null));
 
         var duplicate = tools.GroupBy(t => t.Tool.ProtocolTool.Name).FirstOrDefault(g => g.Count() > 1);
         if (duplicate is not null)
             throw new InvalidOperationException($"More than one tool is named '{duplicate.Key}'.");
 
-        return [.. tools.OrderBy(t => t.Tool.ProtocolTool.Name, StringComparer.Ordinal)];
+        return new Catalog([.. tools.OrderBy(t => t.Tool.ProtocolTool.Name, StringComparer.Ordinal)], formats, preflightOutput);
     }
 
     /// <summary>

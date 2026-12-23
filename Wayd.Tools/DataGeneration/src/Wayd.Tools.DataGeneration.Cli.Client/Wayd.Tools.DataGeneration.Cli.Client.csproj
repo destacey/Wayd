@@ -25,6 +25,8 @@
   <ItemGroup>
     <KiotaIncludePath Include="/api/admin/feature-flags#GET" />
     <KiotaIncludePath Include="/api/admin/feature-flags/{id}/toggle#PUT" />
+    <KiotaIncludePath Include="/api/admin/modules#GET" />
+    <KiotaIncludePath Include="/api/admin/modules/{name}#PUT" />
     <KiotaIncludePath Include="/api/demand-management/intake-channels#GET" />
     <KiotaIncludePath Include="/api/demand-management/intake-desks#GET,POST" />
     <KiotaIncludePath Include="/api/demand-management/intake-desks/estimation-scale-choices#GET" />

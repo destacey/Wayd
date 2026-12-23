@@ -8,7 +8,7 @@ using System;
 namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 {
     /// <summary>
-    /// A feature flag as the Feature Flags page shows it. Everything but bool FeatureFlagDto.IsEnabled comes from theflag&apos;s definition in code.
+    /// A feature flag as the Feature Flags page shows it. Everything but bool FeatureFlagDto.IsEnabled andbool FeatureFlagDto.IsModuleEnabled comes from the flag&apos;s definition in code.
     /// </summary>
     [global::System.CodeDom.Compiler.GeneratedCode("Kiota", "1.0.0")]
     public partial class FeatureFlagDto : IParsable
@@ -31,12 +31,20 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
 #endif
         /// <summary>The flag&apos;s id, used to toggle it.</summary>
         public int? Id { get; set; }
-        /// <summary>Whether the feature is on for the whole organization.</summary>
+        /// <summary>Whether the flag is turned on for the whole organization, apart from its module&apos;s state.</summary>
         public bool? IsEnabled { get; set; }
-        /// <summary>Whether the flag turns its whole module on or off. While it is off, the module&apos;s other flags have no effect.</summary>
-        public bool? IsModuleSwitch { get; set; }
+        /// <summary>Whether the module the flag belongs to is on; true for a flag no module claims.</summary>
+        public bool? IsModuleEnabled { get; set; }
         /// <summary>The area of the app the flag belongs to.</summary>
         public global::Wayd.Tools.DataGeneration.Cli.Client.Models.FeatureFlagModule? Module { get; set; }
+        /// <summary>The key of the module the flag belongs to, or null for a flag no module claims. Such a flag reads as offwhile its module is off.</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? ModuleName { get; set; }
+#nullable restore
+#else
+        public string ModuleName { get; set; }
+#endif
         /// <summary>The kebab-case key the code gates on.</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -67,8 +75,9 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
                 { "displayName", n => { DisplayName = n.GetStringValue(); } },
                 { "id", n => { Id = n.GetIntValue(); } },
                 { "isEnabled", n => { IsEnabled = n.GetBoolValue(); } },
-                { "isModuleSwitch", n => { IsModuleSwitch = n.GetBoolValue(); } },
+                { "isModuleEnabled", n => { IsModuleEnabled = n.GetBoolValue(); } },
                 { "module", n => { Module = n.GetEnumValue<global::Wayd.Tools.DataGeneration.Cli.Client.Models.FeatureFlagModule>(); } },
+                { "moduleName", n => { ModuleName = n.GetStringValue(); } },
                 { "name", n => { Name = n.GetStringValue(); } },
             };
         }
@@ -83,8 +92,9 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
             writer.WriteStringValue("displayName", DisplayName);
             writer.WriteIntValue("id", Id);
             writer.WriteBoolValue("isEnabled", IsEnabled);
-            writer.WriteBoolValue("isModuleSwitch", IsModuleSwitch);
+            writer.WriteBoolValue("isModuleEnabled", IsModuleEnabled);
             writer.WriteEnumValue<global::Wayd.Tools.DataGeneration.Cli.Client.Models.FeatureFlagModule>("module", Module);
+            writer.WriteStringValue("moduleName", ModuleName);
             writer.WriteStringValue("name", Name);
         }
     }

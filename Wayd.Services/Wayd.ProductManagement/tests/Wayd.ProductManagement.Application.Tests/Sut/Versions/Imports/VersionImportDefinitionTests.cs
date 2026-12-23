@@ -3,6 +3,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using Moq;
 using NodaTime;
+using Wayd.Common.Application.FeatureManagement;
 using Wayd.Common.Application.Imports;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Application.StatusWorkflows;
@@ -10,6 +11,7 @@ using Wayd.Common.Domain.Enums.Imports;
 using Wayd.Common.Domain.Enums.ProductManagement;
 using Wayd.Common.Domain.Events;
 using Wayd.Common.Domain.Imports;
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Common.Domain.StatusWorkflows;
 using Wayd.Common.Domain.StatusWorkflows.Enums;
 using Wayd.ProductManagement.Application.Tests.Infrastructure;
@@ -42,6 +44,7 @@ public sealed class VersionImportDefinitionTests
     private readonly WorkflowStatus _planned;
     private readonly WorkflowStatus _ready;
     private readonly WorkflowStatus _released;
+    private readonly Mock<IFeatureFlags> _featureFlags = new();
     private readonly VersionImportDefinition _definition;
 
     public VersionImportDefinitionTests()
@@ -75,6 +78,7 @@ public sealed class VersionImportDefinitionTests
             _statusResolver.Object,
             _currentUser.Object,
             _dateTimeProvider.Object,
+            _featureFlags.Object,
             Mock.Of<ILogger<VersionImportDefinition>>(),
             new ImportPayloadSerializer());
     }
@@ -376,5 +380,22 @@ public sealed class VersionImportDefinitionTests
         // Assert
         result.Value.Rows.Single().Failed.Should().BeFalse();
         _dbContext.Versions.Single().Number.Should().Be("1.0.0");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task IsEnabled_FollowsTheProductManagementModule(bool moduleIsOn)
+    {
+        // Arrange
+        _featureFlags
+            .Setup(f => f.IsEnabled(Modules.Names.ProductManagement, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(moduleIsOn);
+
+        // Act
+        var enabled = await _definition.IsEnabled(TestContext.Current.CancellationToken);
+
+        // Assert
+        enabled.Should().Be(moduleIsOn);
     }
 }

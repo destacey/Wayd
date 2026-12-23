@@ -1,3 +1,4 @@
+using Wayd.Common.Domain.ModuleManagement;
 using Microsoft.FeatureManagement;
 using Microsoft.FeatureManagement.Mvc;
 using Wayd.Common.Application.Exceptions;
@@ -25,7 +26,7 @@ namespace Wayd.Web.Api.Controllers.ProductManagement;
 /// </summary>
 [Route("api/product-management/incidents")]
 [ApiController]
-[FeatureGate(RequirementType.All, FeatureFlags.Names.ProductManagement, FeatureFlags.Names.IncidentManagement)]
+[FeatureGate(RequirementType.All, Modules.Names.ProductManagement, FeatureFlags.Names.IncidentManagement)]
 [McpTools(McpToolset.Incidents, "wayd-incidents")]
 public class IncidentsController(IDispatcher dispatcher, IWorkDbContext workDbContext, ICsvService csvService) : ControllerBase
 {

@@ -49,6 +49,7 @@ Fill in the form:
 | **Email** | Used as your login username |
 | **Password** | Must be at least 8 characters, with at least one uppercase letter, one lowercase letter, and one digit |
 | **Confirm password** | Must match exactly |
+| **Modules** | The modules to start with, such as Product Management and Demand Management. Every module starts off and unchecked; tick the ones to turn on. A module that requires another can only be chosen with it. Change them later in **Settings → System → Modules** |
 
 Click **Create admin account**. On success you are logged in immediately as an administrator with no forced password change.
 
@@ -74,9 +75,12 @@ curl -X POST <api-url>/api/auth/setup \
     "firstName": "Admin",
     "lastName": "User",
     "email": "admin@example.com",
-    "password": "YourPassword1"
+    "password": "YourPassword1",
+    "modules": ["product-management", "demand-management"]
   }'
 ```
+
+`modules` is optional: left out, every module stays off (`GET /api/auth/setup/modules` lists them). A set that leaves out a module another one requires is refused with 400.
 
 A successful response returns a Wayd JWT + refresh token identical to a normal login response.
 :::

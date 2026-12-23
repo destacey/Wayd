@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Wayd.Common.Application.Imports.Commands;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Domain.Enums.Imports;
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Infrastructure.Auth;
 using Wayd.ProductManagement.Application;
 using Wayd.ProductManagement.Application.Products.Commands;
@@ -19,11 +20,15 @@ namespace Wayd.Web.Api.IntegrationTests.Sut;
 /// only itself and the contents that arrived on its row, not the rest of the file.
 /// </summary>
 [Collection(SqlServerApiTestCollection.Name)]
-public sealed class ReleaseImportTests(WaydSqlServerApiFactory factory)
+public sealed class ReleaseImportTests(WaydSqlServerApiFactory factory) : IAsyncLifetime
 {
     private const string UserId = "release-import-test";
 
     private readonly WaydSqlServerApiFactory _factory = factory;
+
+    public async ValueTask InitializeAsync() => await ModuleState.Set(_factory, Modules.Names.ProductManagement, true);
+
+    public async ValueTask DisposeAsync() => await ModuleState.Set(_factory, Modules.Names.ProductManagement, false);
 
     private static ImportReleaseDto Row(string version, LocalDate? releasedDate, params Guid[] versionIds) =>
         new(version, null, null, new LocalDate(2026, 5, 1), releasedDate, null, null,

@@ -1,6 +1,7 @@
 using System.Reflection;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
+using Microsoft.FeatureManagement;
 using Wayd.Infrastructure.Hosting;
 using Wayd.Common.Domain.FeatureManagement;
 
@@ -14,7 +15,8 @@ public static class McpServerSetup
 
     /// <summary>
     /// Registers the MCP server, the tool catalogue it serves, and the prompts generated from the skills
-    /// (<see cref="SkillPrompt"/>), which every connection is offered whatever toolsets it chose.
+    /// (<see cref="SkillPrompt"/>), which every connection is offered whatever toolsets it chose,
+    /// except the skills of a module or flag that is off.
     /// </summary>
     public static IServiceCollection AddWaydMcp(this IServiceCollection services)
     {
@@ -43,11 +45,19 @@ public static class McpServerSetup
                 options.Stateless = true;
                 options.ConfigureSessionOptions = async (context, serverOptions, _) =>
                 {
-                    var tools = await context.RequestServices.GetRequiredService<McpToolCatalog>().GetTools(McpToolFilter.For(context));
+                    // A module or flag that is off takes its tools, its skill and the skill's prompt with it.
+                    var (tools, skills) = await context.RequestServices.GetRequiredService<McpToolCatalog>()
+                        .GetOffered(McpToolFilter.For(context), context.RequestServices.GetRequiredService<IFeatureManager>());
                     var collection = new McpServerPrimitiveCollection<McpServerTool>();
                     foreach (var tool in tools)
                         collection.Add(tool);
                     serverOptions.ToolCollection = collection;
+
+                    var offered = skills.Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
+                    var prompts = new McpServerPrimitiveCollection<McpServerPrompt>();
+                    foreach (var prompt in SkillPrompt.All.Where(p => offered.Contains(p.ProtocolPrompt.Name)))
+                        prompts.Add(prompt);
+                    serverOptions.PromptCollection = prompts;
                 };
             });
 

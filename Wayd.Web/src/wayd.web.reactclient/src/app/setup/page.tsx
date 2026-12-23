@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { authSetup } from '@/src/services/api/auth'
+import { authGetSetupModules, authSetup } from '@/src/services/api/auth'
+import type { ModuleDto } from '@/src/services/api/wayd.schemas'
 import { setRememberMe, storeAuth } from '@/src/services/auth-storage'
 import { useDocumentTitle } from '@/src/hooks'
 import { notFound } from 'next/navigation'
@@ -47,6 +48,11 @@ export default function SetupPage() {
   const [confirmFieldError, setConfirmFieldError] = useState('')
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  // The modules setup offers, and the keys of those chosen; every module starts
+  // off, so none is chosen until the administrator ticks it.
+  const [modules, setModules] = useState<ModuleDto[]>([])
+  const [chosenModules, setChosenModules] = useState<string[]>([])
+  const [modulesFailed, setModulesFailed] = useState(false)
   const checkStarted = useRef(false)
 
   useEffect(() => {
@@ -69,6 +75,16 @@ export default function SetupPage() {
       } catch (err) {
         const status = toApiResponseError(err)?.status
         if (status === 400) {
+          try {
+            const offered = await authGetSetupModules()
+            setModules(offered)
+            setChosenModules(
+              offered.filter((m) => m.isEnabled).map((m) => m.name),
+            )
+          } catch {
+            // Without the list setup still works, with every module off.
+            setModulesFailed(true)
+          }
           setStatus('ready')
         } else if (status === 409) {
           setStatus('unavailable')
@@ -103,6 +119,23 @@ export default function SetupPage() {
     }
   }
 
+  // Unticking a module also unticks those that require it, which setup would
+  // otherwise refuse.
+  const toggleModule = (name: string, checked: boolean) =>
+    setChosenModules((current) => {
+      if (checked) return [...current, name]
+      const removed = new Set([name])
+      let size = 0
+      while (size !== removed.size) {
+        size = removed.size
+        for (const other of modules) {
+          if (other.requiredModules.some((r) => removed.has(r.name)))
+            removed.add(other.name)
+        }
+      }
+      return current.filter((n) => !removed.has(n))
+    })
+
   const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault()
     setError('')
@@ -126,6 +159,7 @@ export default function SetupPage() {
         lastName,
         email,
         password,
+        modules: modules.length > 0 ? chosenModules : undefined,
       })
       setRememberMe(true)
       storeAuth(tokenResponse)
@@ -300,6 +334,54 @@ export default function SetupPage() {
                 {confirmFieldError && (
                   <div style={styles.fieldError} role="alert">
                     {confirmFieldError}
+                  </div>
+                )}
+
+                {modules.length > 0 && (
+                  <fieldset
+                    style={styles.moduleFieldset}
+                    disabled={isSubmitting}
+                  >
+                    <legend style={styles.moduleLegend}>
+                      Every module starts off. Tick the ones to turn on now, or
+                      turn them on later in Settings → System → Modules.
+                    </legend>
+                    {modules.map((module) => {
+                      const checked = chosenModules.includes(module.name)
+                      const missing = module.requiredModules.filter(
+                        (r) => !chosenModules.includes(r.name),
+                      )
+                      return (
+                        <label key={module.name} style={styles.moduleOption}>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            disabled={!checked && missing.length > 0}
+                            onChange={(e) =>
+                              toggleModule(module.name, e.target.checked)
+                            }
+                          />
+                          <span>
+                            <span style={styles.moduleName}>
+                              {module.displayName}
+                            </span>
+                            <span style={styles.moduleDescription}>
+                              {module.description}
+                              {module.requiredModules.length > 0 &&
+                                ` Requires ${module.requiredModules.map((r) => r.displayName).join(', ')}.`}
+                            </span>
+                          </span>
+                        </label>
+                      )
+                    })}
+                  </fieldset>
+                )}
+
+                {modulesFailed && (
+                  <div style={styles.moduleLegend} role="status">
+                    The list of modules could not be loaded. You can finish
+                    setup with every module off, and turn them on later in
+                    Settings → System → Modules.
                   </div>
                 )}
 
@@ -552,6 +634,38 @@ const styles: Record<string, React.CSSProperties> = {
     color: '#d32f2f',
     fontSize: 12,
     marginTop: -4,
+  },
+  moduleFieldset: {
+    border: '1.5px solid #bbdefb',
+    borderRadius: 4,
+    padding: '8px 16px 12px',
+    margin: 0,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 8,
+  },
+  moduleLegend: {
+    fontSize: 13,
+    color: '#6b7280',
+    padding: '0 4px',
+  },
+  moduleOption: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: 10,
+    cursor: 'pointer',
+  },
+  moduleName: {
+    display: 'block',
+    fontSize: 14,
+    fontWeight: 600,
+    color: '#0d47a1',
+  },
+  moduleDescription: {
+    display: 'block',
+    fontSize: 12,
+    color: '#6b7280',
+    lineHeight: 1.4,
   },
   errorMessage: {
     color: '#d32f2f',

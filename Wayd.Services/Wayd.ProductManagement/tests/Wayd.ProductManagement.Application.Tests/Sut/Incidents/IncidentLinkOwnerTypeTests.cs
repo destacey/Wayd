@@ -1,3 +1,4 @@
+using Wayd.Common.Domain.ModuleManagement;
 using AwesomeAssertions;
 using Moq;
 using Wayd.Common.Application.FeatureManagement;
@@ -24,7 +25,7 @@ public sealed class IncidentLinkOwnerTypeTests : ProductCommandTestBase
 
     public IncidentLinkOwnerTypeTests()
     {
-        Flag(FeatureFlags.Names.ProductManagement, true);
+        Flag(Modules.Names.ProductManagement, true);
         Flag(FeatureFlags.Names.IncidentManagement, true);
         CurrentPrincipal.Setup(p => p.HoldsPermission(ViewPermission, It.IsAny<CancellationToken>())).ReturnsAsync(true);
         CurrentPrincipal.Setup(p => p.HasPermission(UpdatePermission, It.IsAny<CancellationToken>())).ReturnsAsync(true);
@@ -110,7 +111,7 @@ public sealed class IncidentLinkOwnerTypeTests : ProductCommandTestBase
     }
 
     [Theory]
-    [InlineData(FeatureFlags.Names.ProductManagement)]
+    [InlineData(Modules.Names.ProductManagement)]
     [InlineData(FeatureFlags.Names.IncidentManagement)]
     public async Task Resolve_ShouldBeNull_WhenIncidentManagementIsOff(string flag)
     {

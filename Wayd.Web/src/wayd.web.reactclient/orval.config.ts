@@ -128,6 +128,7 @@ export default defineConfig({
           Auth_Exchange: mutator('anonymousApiFetch'),
           Auth_GetProviders: mutator('anonymousApiFetch'),
           Auth_Setup: mutator('anonymousApiFetch'),
+          Auth_GetSetupModules: mutator('anonymousApiFetch'),
           Auth_Logout: mutator('logoutApiFetch'),
         },
       },

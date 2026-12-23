@@ -1856,12 +1856,13 @@ export interface ChangeWorkflowSchemeDefaultRequest {
 }
 
 /**
- * A feature flag as the client needs it to show or hide gated features. Only enabled, non-archived flags are returned.
+ * A feature flag or module that is on, as the client needs it to show or hide what it gates. Only names that
+ * are on are returned.
  */
 export interface ClientFeatureFlagDto {
-  /** The flag's name, as used to gate features in code. */
+  /** The flag's or module's name, as used to gate features in code. */
   name: string;
-  /** Whether the flag is on; true for every flag returned, since only enabled flags are listed. */
+  /** Whether the flag or module is on; true for every one returned, since only those that are on are listed. */
   isEnabled: boolean;
 }
 
@@ -6185,8 +6186,8 @@ export interface FailDeploymentRequest {
 }
 
 /**
- * A feature flag as the Feature Flags page shows it. Everything but bool FeatureFlagDto.IsEnabled comes from the
- * flag's definition in code.
+ * A feature flag as the Feature Flags page shows it. Everything but bool FeatureFlagDto.IsEnabled and
+ * bool FeatureFlagDto.IsModuleEnabled comes from the flag's definition in code.
  */
 export interface FeatureFlagDto {
   /** The flag's id, used to toggle it. */
@@ -6202,9 +6203,15 @@ export interface FeatureFlagDto {
   description?: string | null;
   /** The area of the app the flag belongs to. */
   module: FeatureFlagModule;
-  /** Whether the flag turns its whole module on or off. While it is off, the module's other flags have no effect. */
-  isModuleSwitch: boolean;
-  /** Whether the feature is on for the whole organization. */
+  /**
+     * The key of the module the flag belongs to, or null for a flag no module claims. Such a flag reads as off
+     * while its module is off.
+     * @nullable
+     */
+  moduleName?: string | null;
+  /** Whether the module the flag belongs to is on; true for a flag no module claims. */
+  isModuleEnabled: boolean;
+  /** Whether the flag is turned on for the whole organization, apart from its module's state. */
   isEnabled: boolean;
 }
 
@@ -6764,14 +6771,14 @@ export interface HomeContextResponse {
   projects: MyProjectsSummaryDto;
   /**
      * The intake desks the caller is named on and the open requests they raised. Zero when the
-     * demand-management feature flag is off.
+     * Demand Management module is off.
      */
   intake: EmployeeIntakeInvolvementDto;
   /** How many open risks are assigned to the caller. */
   assignedRiskCount: number;
   /**
      * How many proposed or active products the caller's teams are linked to, each counted once. Zero when the
-     * product-management feature flag is off.
+     * Product Management module is off.
      */
   teamProductCount: number;
   /** How many active roadmaps the caller is an owner of; archived roadmaps never count. */
@@ -12064,6 +12071,37 @@ export interface MetricSetDto {
 }
 
 /**
+ * Another module, named where one module refers to it.
+ */
+export interface ModuleReferenceDto {
+  /** The module's key. */
+  name: string;
+  /** The module's display name. */
+  displayName: string;
+}
+
+/**
+ * A module as the Modules page shows it: its definition in code, what it requires and what requires it, and
+ * whether it is on.
+ */
+export interface ModuleDto {
+  /** The module's kebab-case key, which the code gates on. */
+  name: string;
+  /** The module's display name. */
+  displayName: string;
+  /** What the module adds. */
+  description: string;
+  /** Whether the module is on for the whole organization. */
+  isEnabled: boolean;
+  /** The modules that must be on for this one to be on, by key. */
+  requiredModules: ModuleReferenceDto[];
+  /** The parts of the always-on platform the module needs, by display name. */
+  requiredPlatform: string[];
+  /** The modules that require this one, which must be off before it can be turned off. */
+  requiredBy: ModuleReferenceDto[];
+}
+
+/**
  * Moves a share of an employee's time from one team and role to another over a date range, as one change. Fails if the source has less than `percent` on any day of the range.
  */
 export interface MoveEmployeeAllocationRequest {
@@ -17351,6 +17389,14 @@ export interface SetIntakeRequestTagCategoryActiveRequest {
 }
 
 /**
+ * Turns a module on or off for the whole organization.
+ */
+export interface SetModuleStateRequest {
+  /** Whether the module should be on. */
+  isEnabled: boolean;
+}
+
+/**
  * The complete list of a poker session's facilitators; it replaces the current list.
  */
 export interface SetPokerSessionFacilitatorsRequest {
@@ -17681,6 +17727,12 @@ export interface SetupRequest {
   email: string;
   /** The administrator's password: at least 8 characters with an uppercase letter, a lowercase letter and a digit. */
   password: string;
+  /**
+     * The keys of the modules to turn on; every other module is turned off. Omitted, no module is
+     * changed, which on a new instance leaves every module off. Refused when a chosen module requires one that is not chosen.
+     * @nullable
+     */
+  modules?: string[] | null;
 }
 
 /**
@@ -25535,6 +25587,11 @@ export type MessagingGetDeadLettersParams = {
   exceptionType?: string;
   from?: string & { readonly __brand: 'Instant' };
   to?: string & { readonly __brand: 'Instant' };
+  page?: number;
+  pageSize?: number;
+};
+
+export type ModulesGetModuleActivitiesParams = {
   page?: number;
   pageSize?: number;
 };

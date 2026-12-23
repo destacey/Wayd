@@ -12,9 +12,8 @@ public sealed class FeatureFlagTests
         string displayName = "My Feature",
         string description = "A test feature flag.",
         FeatureFlagModule module = FeatureFlagModule.Planning,
-        bool isModuleSwitch = false,
         bool defaultEnabled = false)
-        => new(name, displayName, description, module, isModuleSwitch, defaultEnabled);
+        => new(name, displayName, description, module, defaultEnabled);
 
     #region Create
 
@@ -22,7 +21,7 @@ public sealed class FeatureFlagTests
     public void Create_ShouldCopyTheDefinition()
     {
         // Arrange
-        var definition = Definition(module: FeatureFlagModule.ProductManagement, isModuleSwitch: true, defaultEnabled: true);
+        var definition = Definition(module: FeatureFlagModule.ProductManagement, defaultEnabled: true);
 
         // Act
         var result = FeatureFlag.Create(definition);
@@ -34,7 +33,6 @@ public sealed class FeatureFlagTests
         flag.DisplayName.Should().Be("My Feature");
         flag.Description.Should().Be("A test feature flag.");
         flag.Module.Should().Be(FeatureFlagModule.ProductManagement);
-        flag.IsModuleSwitch.Should().BeTrue();
         flag.IsEnabled.Should().BeTrue();
         flag.IsArchived.Should().BeFalse();
         flag.FiltersJson.Should().BeNull();
@@ -146,14 +144,13 @@ public sealed class FeatureFlagTests
             .WithModule(FeatureFlagModule.Platform).AsEnabled().Generate();
 
         // Act
-        var changed = flag.SyncWith(Definition(module: FeatureFlagModule.ProductManagement, isModuleSwitch: true, defaultEnabled: false));
+        var changed = flag.SyncWith(Definition(module: FeatureFlagModule.ProductManagement, defaultEnabled: false));
 
         // Assert
         changed.Should().BeTrue();
         flag.DisplayName.Should().Be("My Feature");
         flag.Description.Should().Be("A test feature flag.");
         flag.Module.Should().Be(FeatureFlagModule.ProductManagement);
-        flag.IsModuleSwitch.Should().BeTrue();
         flag.IsEnabled.Should().BeTrue();
     }
 

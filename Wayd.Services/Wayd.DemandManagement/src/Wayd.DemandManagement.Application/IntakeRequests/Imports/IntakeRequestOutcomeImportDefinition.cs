@@ -1,3 +1,4 @@
+using Wayd.Common.Domain.ModuleManagement;
 using System.Globalization;
 using Wayd.Common.Application.FeatureManagement;
 using Wayd.Common.Application.Imports;
@@ -53,7 +54,7 @@ public sealed class IntakeRequestOutcomeImportDefinition(
 
     /// <inheritdoc />
     public override Task<bool> IsEnabled(CancellationToken cancellationToken) =>
-        _featureFlags.IsEnabled(FeatureFlags.Names.DemandManagement, cancellationToken);
+        _featureFlags.IsEnabled(Modules.Names.DemandManagement, cancellationToken);
 
     protected override IReadOnlyList<ImportPass<ImportIntakeRequestOutcomeDto>> Steps =>
     [

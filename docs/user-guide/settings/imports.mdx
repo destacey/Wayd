@@ -253,10 +253,11 @@ records that run created, so those still require the permission that gates submi
 | View Imports only | Every import type | No |
 | Both | Everything | Only the types you can submit |
 
-An import into an area that is switched off — Demand Management while its feature flag is off, or incidents
-while Product Management or Incident Management is off — is not offered
-in the upload form, and its runs cannot be resumed, retried or applied. Its past runs stay readable, and a run
-can still be stopped.
+An import into an area that is switched off — any Demand Management or Product Management import while that
+[module](./index.mdx#modules) is off, or incidents while Incident Management is off — is not offered
+in the upload form, and its runs cannot be resumed, retried or applied. A run still queued when its area is
+switched off fails without importing anything, and can be resumed once the area is back on. Past runs stay
+readable, and a run can still be stopped.
 
 ## Related
 

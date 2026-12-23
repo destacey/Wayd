@@ -6,7 +6,7 @@ namespace Wayd.Web.Api.Mcp;
 /// <summary>
 /// A skill served as an MCP prompt: it takes no arguments and answers with one user message per file,
 /// <c>SKILL.md</c> without its frontmatter first, then each reference file. Every connection is offered every
-/// prompt, whatever toolsets it chose.
+/// prompt, whatever toolsets it chose, except a skill whose every tool is gated off by a module or flag that is off.
 /// </summary>
 public sealed class SkillPrompt : McpServerPrompt
 {

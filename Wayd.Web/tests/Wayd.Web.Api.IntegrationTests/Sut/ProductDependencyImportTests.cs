@@ -7,6 +7,7 @@ using Wayd.Common.Application.Persistence;
 using Wayd.Common.Domain.Enums.Imports;
 using Wayd.Common.Domain.Enums.ProductManagement;
 using Wayd.Common.Domain.Imports;
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Infrastructure.Auth;
 using Wayd.ProductManagement.Application;
 using Wayd.ProductManagement.Application.Products.Commands;
@@ -25,9 +26,13 @@ namespace Wayd.Web.Api.IntegrationTests.Sut;
 /// neither its links nor the events they raised to ride along on the chunk's save.
 /// </remarks>
 [Collection(SqlServerApiTestCollection.Name)]
-public sealed class ProductDependencyImportTests(WaydSqlServerApiFactory factory)
+public sealed class ProductDependencyImportTests(WaydSqlServerApiFactory factory) : IAsyncLifetime
 {
     private readonly WaydSqlServerApiFactory _factory = factory;
+
+    public async ValueTask InitializeAsync() => await ModuleState.Set(_factory, Modules.Names.ProductManagement, true);
+
+    public async ValueTask DisposeAsync() => await ModuleState.Set(_factory, Modules.Names.ProductManagement, false);
 
     private static async Task<Guid> CreateProduct(IDispatcher dispatcher, Guid productTypeId, Guid? parentId = null)
     {

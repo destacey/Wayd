@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Wayd.Common.Domain.ModuleManagement;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Wayd.Common.Application.FeatureManagement;
@@ -33,6 +34,7 @@ public class FakeWaydDbContext : IWaydDbContext, IStatusWorkflowDbContext, INoti
     private readonly List<ScoringModel> _scoringModels = [];
     private readonly List<ActivityLogEntry> _activityLogs = [];
     private readonly List<FeatureFlag> _featureFlags = [];
+    private readonly List<ModuleSwitch> _moduleSwitches = [];
 
     // The workflow engine's tables, for handlers that reach IStatusWorkflowDbContext.
     private readonly List<StatusWorkflow> _statusWorkflows = [];
@@ -63,6 +65,7 @@ public class FakeWaydDbContext : IWaydDbContext, IStatusWorkflowDbContext, INoti
     public DbSet<ScoringModelFamily> ScoringModelFamilies => _scoringModelFamilies.AsDbSet();
     public DbSet<ScoringModel> ScoringModels => _scoringModels.AsDbSet();
     public DbSet<FeatureFlag> FeatureFlags => _featureFlags.AsDbSet();
+    public DbSet<ModuleSwitch> ModuleSwitches => _moduleSwitches.AsDbSet();
     public DbSet<ActivityLogEntry> ActivityLogs => _activityLogs.AsDbSet();
 
     public DbSet<StatusWorkflow> StatusWorkflows => _statusWorkflows.AsDbSet();
@@ -111,6 +114,23 @@ public class FakeWaydDbContext : IWaydDbContext, IStatusWorkflowDbContext, INoti
         return Task.FromResult(count);
     }
 
+    /// <summary>How many units of work were committed, so a test can tell a saved change from a rolled-back one.</summary>
+    public int CommitCallCount { get; private set; }
+
+    public Task<IUnitOfWork> BeginModuleSwitchChange(CancellationToken cancellationToken) =>
+        Task.FromResult<IUnitOfWork>(new FakeUnitOfWork(this));
+
+    private sealed class FakeUnitOfWork(FakeWaydDbContext context) : IUnitOfWork
+    {
+        public Task CommitAsync(CancellationToken cancellationToken)
+        {
+            context.CommitCallCount++;
+            return Task.CompletedTask;
+        }
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
     public EntityEntry<TEntity> Entry<TEntity>(TEntity entity) where TEntity : class
     {
         throw new NotImplementedException("Entry tracking is not needed for unit tests. If you need this, consider using integration tests with a real DbContext.");
@@ -149,6 +169,7 @@ public class FakeWaydDbContext : IWaydDbContext, IStatusWorkflowDbContext, INoti
     public void AddEmployee(Employee employee) => _employees.Add(employee);
     public void AddExternalEmployeeBlacklistItem(ExternalEmployeeBlacklistItem item) => _externalEmployeeBlacklistItems.Add(item);
     public void AddFeatureFlag(FeatureFlag flag) => _featureFlags.Add(flag);
+    public void AddModuleSwitch(ModuleSwitch moduleSwitch) => _moduleSwitches.Add(moduleSwitch);
     public void AddFollow(Follow follow) => _follows.Add(follow);
     public void AddNotification(Notification notification) => _notifications.Add(notification);
     public void AddRecordMute(RecordMute mute) => _recordMutes.Add(mute);

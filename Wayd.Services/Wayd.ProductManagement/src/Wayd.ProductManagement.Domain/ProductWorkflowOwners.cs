@@ -1,4 +1,6 @@
 ﻿using Wayd.Common.Domain.Enums.ProductManagement;
+using Wayd.Common.Domain.FeatureManagement;
+using Wayd.Common.Domain.ModuleManagement;
 using Wayd.Common.Domain.StatusWorkflows;
 using Wayd.Common.Domain.StatusWorkflows.Enums;
 
@@ -31,6 +33,10 @@ namespace Wayd.ProductManagement.Domain;
 /// Each owner type's required categories and alias categories match its seeded workflow, so every
 /// seeded workflow satisfies them. A deployment requires no Proposed category, since it starts In
 /// Progress, and a release package no Active one, since its Ready is optional.
+/// </para>
+/// <para>
+/// Each names the switch its records sit behind, so Settings hides its workflows while that is off. An
+/// incident names the Incident Management flag, which reads as off while the Product Management module is.
 /// </para>
 /// </remarks>
 public static class ProductWorkflowOwners
@@ -70,7 +76,8 @@ public static class ProductWorkflowOwners
             (ProductStatusAlias.Retired, StatusCategory.Done)),
         [(int)ProductStatusAlias.Active, (int)ProductStatusAlias.Retired],
         [StatusCategory.Proposed, StatusCategory.Active, StatusCategory.Done],
-        supportsRestrictedTransitions: true);
+        supportsRestrictedTransitions: true,
+        featureFlag: Modules.Names.ProductManagement);
 
     /// <summary>A versioned cut of a releasable product node.</summary>
     /// <remarks>
@@ -107,7 +114,8 @@ public static class ProductWorkflowOwners
             WorkflowMove.Required("Withdraw", Initial, (int)ProductStatusAlias.Withdrawn),
             WorkflowMove.Required("Withdraw", (int)ProductStatusAlias.Ready, (int)ProductStatusAlias.Withdrawn),
             WorkflowMove.Optional("Withdraw", (int)ProductStatusAlias.Released, (int)ProductStatusAlias.Withdrawn),
-        ]);
+        ],
+        featureFlag: Modules.Names.ProductManagement);
 
     /// <summary>What was announced to customers, gathering the versions and packages that carried it.</summary>
     /// <remarks>
@@ -135,7 +143,8 @@ public static class ProductWorkflowOwners
             WorkflowMove.Required("Withdraw", Initial, (int)ProductStatusAlias.Withdrawn),
             WorkflowMove.Required("Withdraw", (int)ProductStatusAlias.Ready, (int)ProductStatusAlias.Withdrawn),
             WorkflowMove.Optional("Withdraw", (int)ProductStatusAlias.Released, (int)ProductStatusAlias.Withdrawn),
-        ]);
+        ],
+        featureFlag: Modules.Names.ProductManagement);
 
     /// <summary>A coordinated shipment of several component versions.</summary>
     /// <remarks>
@@ -162,7 +171,8 @@ public static class ProductWorkflowOwners
             WorkflowMove.Optional("Mark Released", (int)ProductStatusAlias.Ready, (int)ProductStatusAlias.Released),
             WorkflowMove.Optional("Withdraw", (int)ProductStatusAlias.Ready, (int)ProductStatusAlias.Withdrawn),
             WorkflowMove.Optional("Withdraw", (int)ProductStatusAlias.Released, (int)ProductStatusAlias.Withdrawn),
-        ]);
+        ],
+        featureFlag: Modules.Names.ProductManagement);
 
     /// <summary>
     /// One release or package reaching one environment. Governs the deployment outcome.
@@ -203,7 +213,8 @@ public static class ProductWorkflowOwners
             WorkflowMove.Required("Record Success", (int)ProductStatusAlias.InProgress, (int)ProductStatusAlias.Succeeded),
             WorkflowMove.Required("Record Failure", (int)ProductStatusAlias.InProgress, (int)ProductStatusAlias.Failed),
             WorkflowMove.Required("Roll Back", (int)ProductStatusAlias.Succeeded, (int)ProductStatusAlias.RolledBack),
-        ]);
+        ],
+        featureFlag: Modules.Names.ProductManagement);
 
     /// <summary>An operational incident tied to one or more products.</summary>
     public static readonly WorkflowOwnerDescriptor Incident = new(
@@ -231,7 +242,8 @@ public static class ProductWorkflowOwners
             WorkflowMove.Required("Close", (int)ProductStatusAlias.Resolved, (int)ProductStatusAlias.Closed),
             WorkflowMove.Required("Cancel", (int)ProductStatusAlias.Open, (int)ProductStatusAlias.Canceled),
             WorkflowMove.Required("Cancel", (int)ProductStatusAlias.Responding, (int)ProductStatusAlias.Canceled),
-        ]);
+        ],
+        featureFlag: FeatureFlags.Names.IncidentManagement);
 
     /// <summary>
     /// Every owner type this module contributes, for registration at startup.

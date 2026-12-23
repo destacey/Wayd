@@ -3,6 +3,78 @@
 import type { ImportTemplate } from './import-template'
 
 export const importTemplates = {
+  'business-organizations': {
+    module: 'business-organizations',
+    description:
+      'Takes one row per business organization to create, in any order. ParentCode names the organization it sits beneath from StartsOn, whether in the file or already in Wayd; blank puts it directly beneath the top of the tree. The file applies as one unit: if any row is rejected, nothing is created.',
+    files: [
+      {
+        field: 'file',
+        required: true,
+        columns: [
+          {
+            name: 'ImportId',
+            type: 'text',
+            required: false,
+            description:
+              "The caller's own key for this row, unique within the file (case-insensitively). Results are reported against it. Leave a cell blank and the row is known by its position instead, but the column itself must be in the file.",
+          },
+          {
+            name: 'Code',
+            type: 'text',
+            required: true,
+            description:
+              "The organization's short code: 2 to 10 letters and digits, unique among business organizations, ended ones included.",
+          },
+          {
+            name: 'Name',
+            type: 'text',
+            required: true,
+            description:
+              'What the organization is called. At most 128 characters.',
+            maxLength: 128,
+          },
+          {
+            name: 'Description',
+            type: 'text',
+            required: false,
+            description:
+              'What the organization is for. At most 1024 characters.',
+            maxLength: 1024,
+          },
+          {
+            name: 'LevelLabel',
+            type: 'text',
+            required: false,
+            description:
+              'The name of an active level label, such as Division; blank for none.',
+            maxLength: 64,
+          },
+          {
+            name: 'ParentCode',
+            type: 'text',
+            required: false,
+            description:
+              'The code of the organization it sits beneath, anywhere in the file or already in Wayd; blank for directly beneath the top of the tree.',
+          },
+          {
+            name: 'StartsOn',
+            type: 'date',
+            required: true,
+            description:
+              'The first day it is in the tree, past or future. Its parent must be in the tree by then.',
+          },
+          {
+            name: 'EndsOn',
+            type: 'date',
+            required: false,
+            description:
+              'The last day it is in the tree, on or after `StartsOn`; blank when no end is known.',
+          },
+        ],
+      },
+    ],
+  },
   'demand-management.intake-request-outcomes': {
     module: 'demand-management',
     description:

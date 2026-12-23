@@ -1,4 +1,5 @@
 using CSharpFunctionalExtensions;
+using Wayd.Common.Application.Persistence;
 using Wayd.Common.Domain.Enums.Imports;
 using Wayd.Common.Domain.Imports;
 
@@ -65,6 +66,15 @@ public interface IImportDefinition
     /// retried or applied; its past runs stay readable.
     /// </summary>
     Task<bool> IsEnabled(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Opens the unit of work a chunk's checks and save must share, for an import whose rules hold only while nothing
+    /// else changes what they read. Null for an import that needs none; the runner then saves the chunk on its own.
+    /// </summary>
+    /// <remarks>
+    /// Not called for a preflight, which is already inside a transaction and applies nothing.
+    /// </remarks>
+    Task<IUnitOfWork?> BeginExclusiveChange(CancellationToken cancellationToken);
 
     /// <summary>
     /// Runs one pass over one set of rows and reports what happened to each. Non-generic so the runner can

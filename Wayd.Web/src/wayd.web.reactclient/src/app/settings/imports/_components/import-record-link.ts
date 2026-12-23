@@ -12,6 +12,8 @@ const ROUTES: Record<ImportRecordType, (link: ImportRecordLink) => string> = {
   [ImportRecordType.Team]: (l) => `/organizations/teams/${segment(l.key)}`,
   [ImportRecordType.TeamOfTeams]: (l) =>
     `/organizations/team-of-teams/${segment(l.key)}`,
+  [ImportRecordType.BusinessOrganization]: (l) =>
+    `/organizations/business-organizations/${segment(l.key)}`,
   [ImportRecordType.PlanningInterval]: (l) =>
     `/planning/planning-intervals/${segment(l.key)}`,
   [ImportRecordType.PlanningIntervalObjective]: (l) =>

@@ -120,6 +120,32 @@ public class WaydSeedClientTests
     }
 
     [Fact]
+    public void MissingBusinessLevelLabels_AnswersTheOnesNotThereByName_IgnoringCase()
+    {
+        // Arrange
+        BusinessOrganizationLevelLabelDto[] existing = [new() { Name = "Division", IsActive = true }];
+
+        // Act
+        var missing = WaydSeedClient.MissingBusinessLevelLabels(["division", "Function"], existing);
+
+        // Assert
+        missing.Should().Equal("Function");
+    }
+
+    [Fact]
+    public void MissingBusinessLevelLabels_StopsTheSeed_WhenAWantedLabelIsInactive()
+    {
+        // Arrange
+        BusinessOrganizationLevelLabelDto[] existing = [new() { Name = "Division", IsActive = false }];
+
+        // Act
+        var match = () => WaydSeedClient.MissingBusinessLevelLabels(["Division"], existing);
+
+        // Assert
+        match.Should().Throw<SeedException>().WithMessage("*'Division'*inactive*");
+    }
+
+    [Fact]
     public void ToSaveMetricSetRequest_SendsEachMetricInOrder_LeavingOutTheSettingsLeftToTheDefault()
     {
         // Arrange

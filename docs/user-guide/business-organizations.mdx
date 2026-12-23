@@ -49,6 +49,8 @@ Select **Create Business Organization** on the page, or **Add Organization Benea
 
 An organization cannot be created beneath one that has a last day, because it would outlast its parent. **Edit** changes the name, code, level label and description. Moving and ending are separate actions.
 
+To create many at once, use the [business organizations import](./organizations/bulk-import.mdx#business-organizations-import).
+
 ## Moving, correcting and canceling
 
 These three look alike and mean different things:
@@ -82,6 +84,6 @@ Keep the list in **Settings > Organization > Business Level Labels**:
 ## Permissions
 
 - `Permissions.BusinessOrganizations.View` — See the pages
-- `Permissions.BusinessOrganizations.Manage` — Create, edit, move, correct, end, reinstate and delete organizations, and keep the level labels. Needs `Permissions.BusinessOrganizations.View` as well
+- `Permissions.BusinessOrganizations.Manage` — Create, import, edit, move, correct, end, reinstate and delete organizations, and keep the level labels. Needs `Permissions.BusinessOrganizations.View` as well
 
 AI assistants can read and change the tree through the [MCP server](../getting-started/mcp-server.mdx), with the same permissions.

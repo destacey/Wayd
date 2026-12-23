@@ -29,6 +29,7 @@ public static class ConfigureServices
         services.AddScoped<IImportDefinition, EmployeeImportDefinition>();
         services.AddScoped<IImportDefinition, EmployeeNumberImportDefinition>();
         services.AddScoped<IImportDefinition, Kpis.Imports.KpiImportDefinition>();
+        services.AddScoped<IImportDefinition, BusinessOrganizations.Imports.BusinessOrganizationImportDefinition>();
         services.AddScoped<IImportDefinitionRegistry, ImportDefinitionRegistry>();
         services.AddScoped<IActivityLogReader, ActivityLogReader>();
         services.AddScoped(typeof(ISettings<>), typeof(StoredSettings<>));

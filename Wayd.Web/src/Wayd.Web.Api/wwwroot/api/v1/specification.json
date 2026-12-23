@@ -53206,6 +53206,113 @@
         ]
       }
     },
+    "/api/business-organizations/import": {
+      "post": {
+        "tags": [
+          "BusinessOrganizations"
+        ],
+        "summary": "Import business organizations, each with its first parent, from a csv file. Returns the run — 200 once it has finished, 202 while it is still queued or running.",
+        "description": "Takes one row per business organization to create, in any order. ParentCode names the organization it sits beneath from StartsOn, whether in the file or already in Wayd; blank puts it directly beneath the top of the tree. The file applies as one unit: if any row is rejected, nothing is created.",
+        "operationId": "BusinessOrganizations_Import",
+        "parameters": [
+          {
+            "name": "submissionGroupId",
+            "in": "query",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ],
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "validateOnly",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "file"
+                ],
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportProcessDto"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportProcessDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ],
+        "x-wayd-import": {
+          "key": "business-organizations",
+          "files": [
+            {
+              "field": "file",
+              "label": null,
+              "schema": "ImportBusinessOrganizationRequest",
+              "required": true
+            }
+          ]
+        }
+      }
+    },
     "/api/business-organizations/{id}": {
       "put": {
         "tags": [
@@ -71922,6 +72029,79 @@
         ],
         "type": "string"
       },
+      "ImportBusinessOrganizationRequest": {
+        "required": [
+          "code",
+          "name",
+          "startsOn"
+        ],
+        "type": "object",
+        "properties": {
+          "importId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The caller's own key for this row, unique within the file (case-insensitively). Results are\nreported against it. Leave a cell blank and the row is known by its position instead, but the\ncolumn itself must be in the file.",
+            "x-csv-column": "ImportId"
+          },
+          "code": {
+            "type": "string",
+            "description": "The organization's short code: 2 to 10 letters and digits, unique among business organizations, ended ones included.",
+            "x-csv-column": "Code"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string",
+            "description": "What the organization is called. At most 128 characters.",
+            "x-csv-column": "Name"
+          },
+          "description": {
+            "maxLength": 1024,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the organization is for. At most 1024 characters.",
+            "x-csv-column": "Description"
+          },
+          "levelLabel": {
+            "maxLength": 64,
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of an active level label, such as Division; blank for none.",
+            "x-csv-column": "LevelLabel"
+          },
+          "parentCode": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The code of the organization it sits beneath, anywhere in the file or already in Wayd; blank for directly beneath\nthe top of the tree.",
+            "x-csv-column": "ParentCode"
+          },
+          "startsOn": {
+            "type": "string",
+            "description": "The first day it is in the tree, past or future. Its parent must be in the tree by then.",
+            "format": "date",
+            "x-csv-column": "StartsOn"
+          },
+          "endsOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day it is in the tree, on or after `StartsOn`; blank when no end is known.",
+            "format": "date",
+            "x-csv-column": "EndsOn"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A single CSV row for the business organization import: one organization to create, and its first parent."
+      },
       "ImportDefinitionDto": {
         "required": [
           "key",
@@ -74517,7 +74697,8 @@
           "Deployment",
           "DeploymentEnvironment",
           "IntakeRequest",
-          "Incident"
+          "Incident",
+          "BusinessOrganization"
         ],
         "type": "string"
       },

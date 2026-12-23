@@ -67,4 +67,7 @@ public enum ImportRecordType
 
     [Display(Name = "Incident", Order = 19)]
     Incident = 19,
+
+    [Display(Name = "Business Organization", Order = 20)]
+    BusinessOrganization = 20,
 }

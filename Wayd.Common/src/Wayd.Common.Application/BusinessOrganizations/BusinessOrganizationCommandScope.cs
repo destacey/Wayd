@@ -26,16 +26,18 @@ public sealed class BusinessOrganizationCommandScope(
     /// <summary>The current moment, which the command stamps its changes with.</summary>
     public Instant Now => _dateTimeProvider.Now;
 
+    /// <summary>Loads the whole tree, tracked. To change it, hold the tree's lock first, as <see cref="ChangeTree{T}"/> does.</summary>
+    public async Task<BusinessOrganizationTree> LoadTree(CancellationToken cancellationToken) =>
+        new(await _dbContext.BusinessOrganizations
+            .Include(o => o.ParentPeriods)
+            .ToListAsync(cancellationToken));
+
     /// <summary>
     /// Runs one change against the whole tree and saves it, one change at a time across every instance.
     /// </summary>
     /// <param name="change">Makes the change, and says whether the domain allowed it. Nothing is saved when it failed.</param>
     public async Task<Result<T>> ChangeTree<T>(Func<BusinessOrganizationTree, Task<Result<T>>> change, CancellationToken cancellationToken) =>
-        await ChangeInTurn(
-            async () => await change(new BusinessOrganizationTree(await _dbContext.BusinessOrganizations
-                .Include(o => o.ParentPeriods)
-                .ToListAsync(cancellationToken))),
-            cancellationToken);
+        await ChangeInTurn(async () => await change(await LoadTree(cancellationToken)), cancellationToken);
 
     /// <summary>Runs one change to one organization against the whole tree, as <see cref="ChangeTree{T}"/> does.</summary>
     public async Task<Result> ChangeOrganization(Guid id, Func<BusinessOrganization, BusinessOrganizationTree, Result> change, CancellationToken cancellationToken) =>

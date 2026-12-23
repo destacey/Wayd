@@ -17,7 +17,7 @@ it doubles as an integration smoke test.
 **Project:** `Wayd.Tools/DataGeneration/src/Wayd.Tools.DataGeneration.Cli` (the executable is `wayd-data`).
 
 :::info[Scope]
-Generates the organization (people + team hierarchy), the PPM dataset (portfolios, programs, projects,
+Generates the organization (people, the team hierarchy and a small business organization tree), the PPM dataset (portfolios, programs, projects,
 tasks, strategic themes, and strategic initiatives), the Product Management dataset
 (products and the dependencies between them, versions, release packages, releases, deployment environments
 and deployments), and the
@@ -64,7 +64,7 @@ The API base URL is shown in the Aspire dashboard when you run the stack
 (`cd Wayd.AppHost && dotnet run`).
 
 `generate` writes one file per import, named for it: `employees.csv`, `teams.csv`, `team-memberships.csv`,
-`members.csv` and `team-metric-sets.csv` for the organization; `strategic-themes.csv`, `portfolios.csv`, `programs.csv`,
+`members.csv`, `team-metric-sets.csv` and `business-organizations.csv` for the organization; `strategic-themes.csv`, `portfolios.csv`, `programs.csv`,
 `projects.csv`, `project-tasks.csv`, `project-stages.csv`, `strategic-initiatives.csv`
 and `ppm-finalizations.csv` for PPM; `deployment-environments.csv`,
 `products.csv`, `product-dependencies.csv`, `versions.csv`, `release-packages.csv`,
@@ -473,6 +473,21 @@ Some read cycle time or throughput over another window, and some sample cycle ti
 keeping the 85th percentile. Teams of teams keep none. Each team's set is one save of the metric set endpoint, which
 replaces the set, so seeding again leaves it as it was. The sets draw from a stream of their own
 (`organization.metric-sets`), so the organization is the same with or without them.
+
+### Business organizations
+
+Every run also seeds a small [business organization](../../user-guide/business-organizations.mdx) tree beneath the top
+that the application creates when it first starts:
+
+- **Products and Technology**, with a business unit for each domain the value streams cover
+- **Commercial**, with Sales, Marketing, Customer Success and Customer Support
+- **Corporate Services**, with Finance, People, Legal and IT Operations
+
+The divisions and functions start when the company was founded, and the business units one after another over the first
+half of its life. Under Commercial, Professional Services has ended and Partnerships starts three months from the run's
+date, so the tree looks different on different days. Nothing in it is random. The seed turns the
+`business-organizations` feature flag on, creates the level labels Division, Business Unit and Function by name if they
+are missing, and posts the tree as one import. There is no switch to leave it out.
 
 ### The rest of the company
 
@@ -899,6 +914,7 @@ The areas, and what each one waits on:
 
 ```
 teams → team hierarchy, team metric sets
+business-organizations feature flag → business level labels → business organizations
 employees + teams + team member roles (created as needed) → team staffing
 
 employees → portfolios → programs (+ strategic themes)
@@ -956,8 +972,8 @@ two minutes pass with no new copy landing. PPM's finalize waits on more areas th
 
 ### One area can be more than one file
 
-An import rejects a file past its row cap outright, and the atomic ones — the team, team-hierarchy,
-staffing, strategic-theme and Planning imports — cap at 10,000 rows. An atomic import cannot be split server-side, so that cap is the only thing bounding a run that
+An import rejects a file past its row cap outright, and the atomic ones cap at 10,000 rows — the team, team-hierarchy,
+staffing, strategic-theme and Planning imports — or 2,000 for business organizations. An atomic import cannot be split server-side, so that cap is the only thing bounding a run that
 is applied as one transaction; it is the server's guard against an arbitrary client, and the seed is a
 client like any other. The other imports apply group by group or row by row and save chunk by chunk, so the
 cap does not bound a run there; most of them cap at 10,000 too.
@@ -1017,8 +1033,8 @@ run and prints at the start (`Submitting every file under import group …`). Ea
 carries it as `submissionGroupId`, so the twenty or more runs one seed produces can be found together
 afterwards rather than picked out of everything else the environment has imported.
 
-Each import applies as its definition says — the team, team-hierarchy, staffing, strategic-theme and
-Planning files all-or-nothing; the PPM files and the other Product Management files group by group; the
+Each import applies as its definition says — the business organization, team, team-hierarchy,
+staffing, strategic-theme and Planning files all-or-nothing; the PPM files and the other Product Management files group by group; the
 employee, deployment, incident, intake request, outcome and KPI files row by row — and the seed aborts on anything
 short of a clean run in every case, naming the rows that were rejected by their import id. A partly applied
 PPM or Product Management file is a

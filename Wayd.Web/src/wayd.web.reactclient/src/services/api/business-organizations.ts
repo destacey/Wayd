@@ -11,9 +11,12 @@ import type {
   BusinessOrganizationsGetActivitiesParams,
   BusinessOrganizationsGetListParams,
   BusinessOrganizationsGetTreeParams,
+  BusinessOrganizationsImportBody,
+  BusinessOrganizationsImportParams,
   CorrectBusinessOrganizationParentPeriodRequest,
   CreateBusinessOrganizationRequest,
   EndBusinessOrganizationRequest,
+  ImportProcessDto,
   MoveBusinessOrganizationRequest,
   ObjectIdAndKey,
   PagedResponseOfActivityLogDto,
@@ -190,6 +193,40 @@ export const businessOrganizationsGetActivities = async (idOrKey: string,
     method: 'GET'
 
 
+  }
+);}
+
+
+export const getBusinessOrganizationsImportUrl = (params?: BusinessOrganizationsImportParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/business-organizations/import?${stringifiedParams}` : `/api/business-organizations/import`
+}
+
+/**
+ * Takes one row per business organization to create, in any order. ParentCode names the organization it sits beneath from StartsOn, whether in the file or already in Wayd; blank puts it directly beneath the top of the tree. The file applies as one unit: if any row is rejected, nothing is created.
+ * @summary Import business organizations, each with its first parent, from a csv file. Returns the run — 200 once it has finished, 202 while it is still queued or running.
+ */
+export const businessOrganizationsImport = async (businessOrganizationsImportBody: BusinessOrganizationsImportBody,
+    params?: BusinessOrganizationsImportParams, options?: Parameters<typeof apiFetch>[1]): Promise<ImportProcessDto> => {
+    const formData = new FormData();
+formData.append(`file`, businessOrganizationsImportBody.file);
+
+  return apiFetch<ImportProcessDto>(getBusinessOrganizationsImportUrl(params),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
   }
 );}
 

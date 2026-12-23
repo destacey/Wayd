@@ -75,6 +75,27 @@ describe('useAppMenuItems', () => {
     expect(keys).toContain('ppm.projects')
   })
 
+  it.each([
+    ['on, for a viewer', true, 'Permissions.BusinessOrganizations.View', true],
+    ['off', false, 'Permissions.BusinessOrganizations.View', false],
+    ['on, without permission', true, 'Permissions.Teams.View', false],
+  ])(
+    'offers Business Organizations with its flag %s: %s',
+    (_, flag, claim, offered) => {
+      // Arrange
+      mockFlags['business-organizations'] = flag
+      mockClaims.held = new Set([claim])
+
+      // Act
+      const { result } = renderHook(() => useAppMenuItems())
+
+      // Assert
+      const keys = keysOf(result.current.menuItems)
+      expect(keys.includes('org.business-organizations')).toBe(offered)
+      expect(keys).toContain('org.employees')
+    },
+  )
+
   it('omits Product Management while its feature flag is off', () => {
     const { result } = renderHook(() => useAppMenuItems())
 
@@ -282,6 +303,7 @@ describe('useAppMenuItems', () => {
     // a child keyed outside its parent asks to open a section that is not in the tree — and antd
     // renders the item selected with its parent collapsed. Asserted over the whole tree so a new
     // entry is covered without a test of its own.
+    mockFlags['business-organizations'] = true
     mockFlags['product-management'] = true
     mockFlags['planning-poker'] = true
     mockFlags['story-maps'] = true

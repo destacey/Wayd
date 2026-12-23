@@ -130,6 +130,47 @@ describe('BusinessOrganizationTreeSelect', () => {
     expect(onChange).toHaveBeenCalledWith(undefined)
   })
 
+  it.each([
+    ['a new organization', 'stores', undefined],
+    ['the branch being moved', 'wholesale', 'retail'],
+  ])(
+    'clears a choice with no level left beneath it for %s',
+    async (_, value, placing) => {
+      // Arrange
+      const onChange = vi.fn()
+
+      // Act
+      await act(async () => {
+        render(
+          <BusinessOrganizationTreeSelect
+            value={value}
+            placing={placing}
+            onChange={onChange}
+          />,
+        )
+      })
+
+      // Assert
+      expect(onChange).toHaveBeenCalledWith(undefined)
+    },
+  )
+
+  it('keeps a choice that can be made on the day', async () => {
+    // Arrange
+    const onChange = vi.fn()
+
+    // Act
+    await act(async () => {
+      render(
+        <BusinessOrganizationTreeSelect value="retail" onChange={onChange} />,
+      )
+    })
+
+    // Assert
+    expect(onChange).not.toHaveBeenCalled()
+    expect(screen.getByText('retail (RETAIL)')).toBeInTheDocument()
+  })
+
   it('keeps the choice while another day loads', async () => {
     // Arrange
     mockTreeQuery.mockReturnValue({ currentData: undefined, isFetching: true })

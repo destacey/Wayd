@@ -216,7 +216,7 @@ public sealed class WaydSeedClient : IDisposable
                 missing.Add(name);
             else if (found.IsActive == false)
                 throw new SeedException(
-                    $"Business level label '{found.Name}' exists but is inactive. Activate it in Settings → Business Level Labels, then seed again.");
+                    $"Business level label '{found.Name}' exists but is inactive. Activate it in Settings → Organization → Business Level Labels, then seed again.");
         }
 
         return missing;

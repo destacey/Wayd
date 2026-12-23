@@ -242,6 +242,13 @@ preflight breaks silently where they are ignored:
 `ImportPreflightTests` (Testcontainers) proves the rollback, the held-back events and the unspent identity
 values; a new kind of pass that writes differently needs its own case there.
 
+#### Holding a lock from an import's checks to its save
+
+An import whose rules span records that other requests change, as the business organization tree's do,
+overrides `BeginExclusiveChange` to return a unit of work holding the lock those requests also take. The
+runner opens it before each chunk of a real run and commits it after the chunk's save. It is not called for a
+preflight, which is already inside a transaction.
+
 ## API Conventions
 
 - Use RESTful route patterns

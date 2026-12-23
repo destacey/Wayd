@@ -77,6 +77,7 @@ public sealed record GeneratedDataset(
         CsvFile.Write(Path.Combine(directory, "team-memberships.csv"), Org.TeamMemberships);
         CsvFile.Write(Path.Combine(directory, "members.csv"), Org.Members);
         CsvFile.Write(Path.Combine(directory, "team-metric-sets.csv"), Org.MetricSets);
+        CsvFile.Write(Path.Combine(directory, "business-organizations.csv"), Org.BusinessOrganizations);
 
         if (Ppm is { } ppm)
         {
@@ -132,7 +133,8 @@ public sealed record GeneratedDataset(
         var former = Org.Employees.Count(e => !e.IsActive);
         yield return $"Generated {Org.Employees.Count - former} employees and {former} former employees, {Org.Teams.Count} teams, "
             + $"{Org.TeamMemberships.Count} hierarchy links, {Org.Members.Count} staffing rows, "
-            + $"{Org.MetricSets.Select(m => m.TeamCode).Distinct().Count()} teams with metrics of their own.";
+            + $"{Org.MetricSets.Select(m => m.TeamCode).Distinct().Count()} teams with metrics of their own, "
+            + $"{Org.BusinessOrganizations.Count} business organizations.";
 
         if (Ppm is { } ppm)
         {

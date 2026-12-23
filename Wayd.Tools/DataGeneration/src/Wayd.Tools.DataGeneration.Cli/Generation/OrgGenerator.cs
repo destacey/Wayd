@@ -82,7 +82,8 @@ public sealed class OrgGenerator
             _members,
             _roleNames.ToList(),
             structure,
-            new TeamMetricSetGenerator(structure, _context).Generate());
+            new TeamMetricSetGenerator(structure, _context).Generate(),
+            new BusinessOrganizationGenerator(structure, _context).Generate());
     }
 
     private Dictionary<string, IReadOnlyList<Tenure>> Positions()

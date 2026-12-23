@@ -78,6 +78,14 @@ public class SeedRunnerTests
     }
 
     [Fact]
+    public void Areas_DeclareTheFlagAndTheLabelsBeforeTheBusinessOrganizations()
+    {
+        // Arrange & Act & Assert: the import answers 404 while the flag is off, and rejects a label it cannot find
+        ShouldDependOn(BusinessOrganizationArea.LevelLabels, BusinessOrganizationArea.FeatureFlag);
+        ShouldDependOn(BusinessOrganizationArea.Organizations, BusinessOrganizationArea.LevelLabels);
+    }
+
+    [Fact]
     public void Areas_FinalizeLast()
     {
         // Arrange & Act — a program or portfolio only closes once everything inside it is closed, so this

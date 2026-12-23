@@ -7,6 +7,7 @@ using System.IO;
 using System.Threading.Tasks;
 using System;
 using Wayd.Tools.DataGeneration.Cli.Client.Api.Admin;
+using Wayd.Tools.DataGeneration.Cli.Client.Api.BusinessOrganizationLevelLabels;
 using Wayd.Tools.DataGeneration.Cli.Client.Api.DemandManagement;
 using Wayd.Tools.DataGeneration.Cli.Client.Api.Imports;
 using Wayd.Tools.DataGeneration.Cli.Client.Api.KpiCategories;
@@ -26,6 +27,11 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Api
         public global::Wayd.Tools.DataGeneration.Cli.Client.Api.Admin.AdminRequestBuilder Admin
         {
             get => new global::Wayd.Tools.DataGeneration.Cli.Client.Api.Admin.AdminRequestBuilder(PathParameters, RequestAdapter);
+        }
+        /// <summary>The businessOrganizationLevelLabels property</summary>
+        public global::Wayd.Tools.DataGeneration.Cli.Client.Api.BusinessOrganizationLevelLabels.BusinessOrganizationLevelLabelsRequestBuilder BusinessOrganizationLevelLabels
+        {
+            get => new global::Wayd.Tools.DataGeneration.Cli.Client.Api.BusinessOrganizationLevelLabels.BusinessOrganizationLevelLabelsRequestBuilder(PathParameters, RequestAdapter);
         }
         /// <summary>The demandManagement property</summary>
         public global::Wayd.Tools.DataGeneration.Cli.Client.Api.DemandManagement.DemandManagementRequestBuilder DemandManagement

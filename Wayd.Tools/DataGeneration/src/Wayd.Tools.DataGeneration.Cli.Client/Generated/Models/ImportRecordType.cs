@@ -84,5 +84,9 @@ namespace Wayd.Tools.DataGeneration.Cli.Client.Models
         #pragma warning disable CS1591
         Incident,
         #pragma warning restore CS1591
+        [EnumMember(Value = "BusinessOrganization")]
+        #pragma warning disable CS1591
+        BusinessOrganization,
+        #pragma warning restore CS1591
     }
 }

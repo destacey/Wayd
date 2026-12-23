@@ -50,6 +50,7 @@ public class GeneratedDatasetTests : IDisposable
         Directory.GetFiles(_directory).Select(Path.GetFileName).Should().BeEquivalentTo(
         [
             "employees.csv", "teams.csv", "team-memberships.csv", "members.csv", "team-metric-sets.csv",
+            "business-organizations.csv",
             "strategic-themes.csv", "portfolios.csv", "programs.csv", "projects.csv",
             "project-tasks.csv", "project-stages.csv", "strategic-initiatives.csv",
             "ppm-finalizations.csv",
@@ -80,7 +81,8 @@ public class GeneratedDatasetTests : IDisposable
 
         // Assert
         Directory.GetFiles(_directory).Select(Path.GetFileName).Should().BeEquivalentTo(
-            ["employees.csv", "teams.csv", "team-memberships.csv", "members.csv", "team-metric-sets.csv"]);
+            ["employees.csv", "teams.csv", "team-memberships.csv", "members.csv", "team-metric-sets.csv",
+                "business-organizations.csv"]);
     }
 
     [Fact]

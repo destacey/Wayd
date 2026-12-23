@@ -75,9 +75,10 @@ public sealed class BusinessOrganizationImportDefinitionTests
 
         // Act
         await using var change = await definition.BeginExclusiveChange(TestContext.Current.CancellationToken);
+        await change!.CommitAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        change.Should().NotBeNull();
+        harness.DbContext.CommitCallCount.Should().Be(1, "the change must be the tree's own");
         harness.DbContext.ReadBeforeTreeChange.Should().BeFalse();
     }
 

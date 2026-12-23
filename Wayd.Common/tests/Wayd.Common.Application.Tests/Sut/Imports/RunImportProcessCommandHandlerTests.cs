@@ -164,6 +164,29 @@ public sealed class RunImportProcessCommandHandlerTests : IDisposable
         _db.SaveChangesCallCount.Should().BeGreaterThan(1);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Handle_ReleasesTheRun_WhenItThrowsTakingOrHoldingTheExclusiveChange(bool whileTaking)
+    {
+        // Arrange
+        var process = QueueRun(2);
+        List<(string Event, int Saves)> log = [];
+        _definition.ExclusiveChange = () => whileTaking
+            ? throw new InvalidOperationException("The lock was not granted.")
+            : new RecordingUnitOfWork(_db, log);
+        _definition.BeforePass = () => throw new InvalidOperationException("Transient failure.");
+
+        // Act
+        var act = () => Run(process);
+
+        // Assert: a change that was taken is rolled back before the release is saved, which would otherwise be undone
+        await act.Should().ThrowAsync<InvalidOperationException>();
+        process.Status.Should().Be(ImportProcessStatus.Queued);
+        log.Should().Equal(whileTaking ? [] : [("dispose", 1)]);
+        _db.SaveChangesCallCount.Should().Be(2);
+    }
+
     [Fact]
     public async Task Handle_TakesNoExclusiveChange_ForAPreflight()
     {

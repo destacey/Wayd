@@ -190,7 +190,7 @@ public sealed class WaydSeedClient : IDisposable
         IReadOnlyList<(string Name, string Description)> labels, CancellationToken cancellationToken)
     {
         var levelLabels = _api.Api.BusinessOrganizationLevelLabels;
-        var existing = await levelLabels.GetAsync(cancellationToken: cancellationToken) ?? [];
+        var existing = await levelLabels.GetAsync(q => q.QueryParameters.IncludeInactive = true, cancellationToken) ?? [];
 
         var missing = MissingBusinessLevelLabels(labels.Select(l => l.Name), existing);
         foreach (var (name, description) in labels.Where(l => missing.Contains(l.Name)))

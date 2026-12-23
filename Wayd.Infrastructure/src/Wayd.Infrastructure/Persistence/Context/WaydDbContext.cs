@@ -10,6 +10,7 @@ using Wayd.Common.Domain.AppIntegrations;
 using Wayd.Common.Domain.Attachments;
 using Wayd.Common.Domain.Discussions;
 using Wayd.Common.Domain.Employees;
+using Wayd.Common.Domain.BusinessOrganizations;
 using Wayd.Common.Domain.Kpis;
 using Wayd.Common.Domain.Metrics;
 using Wayd.Common.Domain.Enums.Work;
@@ -54,7 +55,7 @@ using Wayd.Common.Domain.Imports;
 
 namespace Wayd.Infrastructure.Persistence.Context;
 
-public class WaydDbContext : BaseDbContext, IAppIntegrationDbContext, IDemandManagementDbContext, IFeatureManagementDbContext, ILinksDbContext, IOrganizationDbContext, IPlanningDbContext, IProductManagementDbContext, IImportDbContext, IStatusWorkflowDbContext, INotificationsDbContext, IDiscussionsDbContext, IAttachmentsDbContext, IKpisDbContext, IActivityLogDbContext, IProjectPortfolioManagementDbContext, IStrategicManagementDbContext, IWorkDbContext
+public class WaydDbContext : BaseDbContext, IAppIntegrationDbContext, IBusinessOrganizationsDbContext, IDemandManagementDbContext, IFeatureManagementDbContext, ILinksDbContext, IOrganizationDbContext, IPlanningDbContext, IProductManagementDbContext, IImportDbContext, IStatusWorkflowDbContext, INotificationsDbContext, IDiscussionsDbContext, IAttachmentsDbContext, IKpisDbContext, IActivityLogDbContext, IProjectPortfolioManagementDbContext, IStrategicManagementDbContext, IWorkDbContext
 {
     private static readonly ConcurrentDictionary<string, bool> _ftsAvailabilityCache = new();
 
@@ -238,6 +239,33 @@ public class WaydDbContext : BaseDbContext, IAppIntegrationDbContext, IDemandMan
     public DbSet<AttachmentContent> AttachmentContents => Set<AttachmentContent>();
 
     #endregion Attachments
+
+    #region Business organizations
+
+    public DbSet<BusinessOrganization> BusinessOrganizations => Set<BusinessOrganization>();
+
+    public DbSet<BusinessOrganizationLevelLabel> BusinessOrganizationLevelLabels => Set<BusinessOrganizationLevelLabel>();
+
+    async Task<IUnitOfWork> IBusinessOrganizationsDbContext.BeginBusinessOrganizationTreeChange(CancellationToken cancellationToken)
+    {
+        var unitOfWork = await BeginUnitOfWork(cancellationToken);
+
+        // Held as a range, so an organization another request is adding is waited for too. INDEX(1), the clustered index:
+        // on another, an edit to a code or label holding the row and wanting that index could deadlock with a change
+        // holding that index and wanting the row.
+        if (Database.IsRelational())
+        {
+            await Database
+                .SqlQuery<Guid>($@"
+                    SELECT [Id] AS [Value]
+                    FROM [BusinessOrganizations].[Organizations] WITH (UPDLOCK, HOLDLOCK, INDEX(1))")
+                .ToListAsync(cancellationToken);
+        }
+
+        return unitOfWork;
+    }
+
+    #endregion Business organizations
 
     #region Kpis
 

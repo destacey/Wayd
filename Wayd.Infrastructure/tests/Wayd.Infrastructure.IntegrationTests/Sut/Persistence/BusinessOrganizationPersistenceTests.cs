@@ -1,0 +1,191 @@
+using Microsoft.EntityFrameworkCore;
+using Moq;
+using Wayd.Common.Application.Interfaces;
+using Wayd.Common.Application.Persistence;
+using Wayd.Common.Domain.BusinessOrganizations;
+using Wayd.Common.Domain.Events;
+using Wayd.Common.Domain.Events.BusinessOrganizations;
+using Wayd.Infrastructure.IntegrationTests.Infrastructure;
+using Wayd.Infrastructure.Persistence.Context;
+using Wayd.Infrastructure.Persistence.Initialization;
+
+namespace Wayd.Infrastructure.IntegrationTests.Sut.Persistence;
+
+/// <summary>
+/// What only SQL Server shows about business organizations: the seeded root and its activity entry, the indexes that
+/// keep one root and one use of a code, dated periods surviving a save, and tree changes taking turns.
+/// </summary>
+[Collection(nameof(SqlServerTestCollection))]
+public sealed class BusinessOrganizationPersistenceTests(SqlServerDbContextFixture fixture) : IAsyncLifetime
+{
+    private static readonly Instant _now = Instant.FromUtc(2026, 5, 1, 8, 0);
+    private static readonly LocalDate _january = new(2026, 1, 1);
+    private static readonly LocalDate _july = new(2026, 7, 1);
+
+    private readonly SqlServerDbContextFixture _fixture = fixture;
+
+    public async ValueTask InitializeAsync()
+    {
+        await using var context = _fixture.CreateContext();
+        await context.Database.ExecuteSqlRawAsync(
+            "DELETE FROM [BusinessOrganizations].[ParentPeriods]; DELETE FROM [BusinessOrganizations].[Organizations];",
+            TestContext.Current.CancellationToken);
+    }
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+    private static async Task Seed(WaydDbContext context)
+    {
+        var dateTimeProvider = new Mock<IDateTimeProvider>();
+        dateTimeProvider.SetupGet(d => d.Now).Returns(_now);
+        await new BusinessOrganizationRootSeeder().Initialize(context, dateTimeProvider.Object, TestContext.Current.CancellationToken);
+    }
+
+    private static async Task<BusinessOrganizationTree> ReadTree(WaydDbContext context) =>
+        new(await context.BusinessOrganizations.Include(o => o.ParentPeriods).ToListAsync(TestContext.Current.CancellationToken));
+
+    private static BusinessOrganization Add(WaydDbContext context, BusinessOrganizationTree tree, string code)
+    {
+        var root = tree.Organizations.Single(o => o.IsRoot);
+        var organization = BusinessOrganization.Create(tree, code, new BusinessOrganizationCode(code), null, null, root.Id, _january, null, EventActor.System, _now).Value;
+        context.BusinessOrganizations.Add(organization);
+        return organization;
+    }
+
+    [Fact]
+    public async Task Seeder_CreatesOneRootWithItsActivityEntry_HoweverOftenItRuns()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+
+        // Act
+        await using (var context = _fixture.CreateContext())
+            await Seed(context);
+        await using (var context = _fixture.CreateContext())
+            await Seed(context);
+
+        // Assert
+        await using var verify = _fixture.CreateContext();
+        var root = await verify.BusinessOrganizations.AsNoTracking().SingleAsync(ct);
+        root.IsRoot.Should().BeTrue();
+        root.Code.Value.Should().Be(BusinessOrganizationRootSeeder.Code);
+        var entry = await verify.ActivityLogs.AsNoTracking().SingleAsync(a => a.AggregateId == root.Id, ct);
+        entry.EventType.Should().Be(nameof(BusinessOrganizationCreatedEvent));
+        entry.Payload.Should().Contain($"\"key\":{root.Key}");
+    }
+
+    [Fact]
+    public async Task Seeder_LeavesOneRootAndAUsableContext_WhenInstancesStartTogether()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        await using var first = _fixture.CreateContext();
+        await using var second = _fixture.CreateContext();
+
+        // Act
+        await Task.WhenAll(Seed(first), Seed(second));
+        await first.SaveChangesAsync(ct);
+        await second.SaveChangesAsync(ct);
+
+        // Assert
+        await using var verify = _fixture.CreateContext();
+        (await verify.BusinessOrganizations.CountAsync(ct)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Database_RefusesASecondRoot()
+    {
+        // Arrange
+        await using var context = _fixture.CreateContext();
+        await Seed(context);
+        context.BusinessOrganizations.Add(BusinessOrganization.CreateRoot("Another", new BusinessOrganizationCode("OTHER"), null, EventActor.System, _now).Value);
+
+        // Act
+        var act = () => context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        (await act.Should().ThrowAsync<DbUpdateException>()).Which.InnerException!.Message.Should().Contain("IX_Organizations_IsRoot");
+    }
+
+    [Fact]
+    public async Task Periods_SurviveAMove_ACorrection_ACancelAndADelete()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        Guid emeaId, salesId;
+        await using (var context = _fixture.CreateContext())
+        {
+            await Seed(context);
+            var tree = await ReadTree(context);
+            emeaId = Add(context, tree, "EMEA").Id;
+            salesId = Add(context, tree, "SALES").Id;
+            await context.SaveChangesAsync(ct);
+        }
+
+        async Task<List<(Guid ParentId, LocalDate Start, LocalDate? End)>> Change(Action<BusinessOrganization, BusinessOrganizationTree> change)
+        {
+            await using (var context = _fixture.CreateContext())
+            {
+                var tree = await ReadTree(context);
+                change(tree.Find(salesId)!, tree);
+                await context.SaveChangesAsync(ct);
+            }
+
+            await using var verify = _fixture.CreateContext();
+            return [.. (await ReadTree(verify)).Find(salesId)!.ParentPeriods.Select(p => (p.ParentId, p.DateRange.Start, p.DateRange.End))];
+        }
+
+        Guid rootId;
+        await using (var context = _fixture.CreateContext())
+            rootId = await context.BusinessOrganizations.Where(o => o.IsRoot).Select(o => o.Id).SingleAsync(ct);
+
+        // Act
+        var moved = await Change((sales, tree) => sales.Move(tree, emeaId, _july, EventActor.System, _now).IsSuccess.Should().BeTrue());
+        var corrected = await Change((sales, tree) => sales.CorrectParentPeriod(tree, sales.ParentPeriods[1].Id, emeaId, _july.PlusMonths(1), EventActor.System, _now).IsSuccess.Should().BeTrue());
+        var canceled = await Change((sales, tree) => sales.CancelMove(tree, sales.ParentPeriods[1].Id, EventActor.System, _now).IsSuccess.Should().BeTrue());
+        await using (var context = _fixture.CreateContext())
+        {
+            var tree = await ReadTree(context);
+            var sales = tree.Find(salesId)!;
+            sales.Delete(tree, EventActor.System, _now).IsSuccess.Should().BeTrue();
+            context.BusinessOrganizations.Remove(sales);
+            await context.SaveChangesAsync(ct);
+        }
+
+        // Assert
+        moved.Should().Equal((rootId, _january, _july.PlusDays(-1)), (emeaId, _july, null));
+        corrected.Should().Equal((rootId, _january, new LocalDate(2026, 7, 31)), (emeaId, new LocalDate(2026, 8, 1), null));
+        canceled.Should().Equal((rootId, _january, null));
+        await using var after = _fixture.CreateContext();
+        (await ReadTree(after)).Organizations.Should().HaveCount(2);
+        (await after.ActivityLogs.AnyAsync(a => a.AggregateId == salesId && a.EventType == nameof(BusinessOrganizationDeletedEvent), ct)).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task BeginTreeChange_WaitsForAnotherChange_AndThenReadsWhatItSaved()
+    {
+        // Arrange
+        var ct = TestContext.Current.CancellationToken;
+        await using (var setup = _fixture.CreateContext())
+            await Seed(setup);
+
+        await using var first = _fixture.CreateContext();
+        await using var second = _fixture.CreateContext();
+        var firstChange = await ((IBusinessOrganizationsDbContext)first).BeginBusinessOrganizationTreeChange(ct);
+        Add(first, await ReadTree(first), "EMEA");
+        await first.SaveChangesAsync(ct);
+
+        // Act
+        var waiting = ((IBusinessOrganizationsDbContext)second).BeginBusinessOrganizationTreeChange(ct);
+        await Task.Delay(TimeSpan.FromSeconds(1), ct);
+        var startedWhileHeld = waiting.IsCompleted;
+        await firstChange.CommitAsync(ct);
+        await firstChange.DisposeAsync();
+        await using var secondChange = await waiting;
+        var seen = await ReadTree(second);
+
+        // Assert
+        startedWhileHeld.Should().BeFalse("the second change must wait for the first");
+        seen.Organizations.Select(o => o.Code.Value).Should().Contain("EMEA");
+    }
+}

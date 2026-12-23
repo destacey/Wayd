@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Wayd.Common.Application.BusinessOrganizations;
 using Wayd.Common.Application.FeatureManagement;
 using Wayd.Links;
 using Wayd.Planning.Application.Persistence;
@@ -111,6 +112,7 @@ internal static class ConfigureServices
     {
         services.AddScoped<IWaydDbContext>(sp => sp.GetRequiredService<WaydDbContext>());
         services.AddScoped<IAppIntegrationDbContext>(sp => sp.GetRequiredService<WaydDbContext>());
+        services.AddScoped<IBusinessOrganizationsDbContext>(sp => sp.GetRequiredService<WaydDbContext>());
         services.AddScoped<IDemandManagementDbContext>(sp => sp.GetRequiredService<WaydDbContext>());
         services.AddScoped<IFeatureManagementDbContext>(sp => sp.GetRequiredService<WaydDbContext>());
         services.AddScoped<IImportDbContext>(sp => sp.GetRequiredService<WaydDbContext>());
@@ -127,6 +129,7 @@ internal static class ConfigureServices
         services.AddScoped<IProjectPortfolioManagementDbContext>(sp => sp.GetRequiredService<WaydDbContext>());
         services.AddScoped<IStrategicManagementDbContext>(sp => sp.GetRequiredService<WaydDbContext>());
         services.AddScoped<IWorkDbContext>(sp => sp.GetRequiredService<WaydDbContext>());
+        services.AddScoped<BusinessOrganizationCommandScope>();
         services.AddScoped<IIncidentSeverityLevelUsageQuery, IncidentSeverityLevelUsageQuery>();
 
         return services;

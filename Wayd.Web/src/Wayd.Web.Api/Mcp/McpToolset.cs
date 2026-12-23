@@ -31,7 +31,7 @@ public enum McpToolset
     /// <summary>Checking, applying and following CSV imports.</summary>
     Imports,
 
-    /// <summary>Employees, holiday calendars, team member roles, team types and risks.</summary>
+    /// <summary>Employees, business organizations, holiday calendars, team member roles, team types and risks.</summary>
     Organization,
 
     /// <summary>Demand Management: intake requests and their review, and the desks, channels and tag categories behind them.</summary>

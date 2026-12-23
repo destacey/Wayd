@@ -75,7 +75,7 @@ Wayd/
   Wayd.Common/           # Shared libraries and base abstractions
     src/
       Wayd.Common              # Utilities, extensions, helpers
-      Wayd.Common.Domain       # Base entities, domain events, the shared Employee, interfaces
+      Wayd.Common.Domain       # Base entities, domain events, the platform's records, interfaces
       Wayd.Common.Application  # Dispatch interfaces, cross-module requests, persistence interfaces
     tests/
       Wayd.Tests.Shared        # Shared test utilities, traits and cross-cutting fakers
@@ -100,6 +100,20 @@ Wayd/
   Wayd.AppHost/          # .NET Aspire host for local development
   Wayd.ArchitectureTests/  # Architecture rules, at the root with no src/ or tests/ folder
 ```
+
+### What the platform holds
+
+`Wayd.Common` holds the records every module may refer to, present whichever modules are on:
+
+- **Employee** — a person.
+- **BusinessOrganization** — a part of the company that is accountable for work, in one dated tree. Every change to
+  a parent is checked by `BusinessOrganizationTree`, which needs every organization with its `ParentPeriods` loaded,
+  so handlers change the tree through `BusinessOrganizationCommandScope`: it takes a lock on the whole tree first,
+  because two moves that are each allowed can together make a loop. It describes accountability and **restricts
+  nothing**: never read it in an authorization check.
+- **What modules attach to their own records** — status workflows, scoring, metrics, KPIs, discussions and following.
+
+A record belongs here only when modules that must not reference each other all need it.
 
 ## Key Patterns
 

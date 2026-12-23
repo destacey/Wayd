@@ -18,6 +18,18 @@ Part of the platform: present whichever modules are on.
 | **Employee** | A person every module refers to — as a project role holder, work item assignee, request requester, incident commander, roadmap owner or team member. Part of the platform, not of Organization: teams, memberships, allocations and capacity are what Organization adds. **Managed** by a people connector (Microsoft Entra ID via Graph, or Workday) or **Owned** by Wayd with an access end date. Listed first under Organizations in the menu; its API routes stay under `/api/organization/employees`. |
 | **Work Email** | One of the email addresses an employee is known by. Exactly one is the primary (mirroring `Employee.Email`); the rest are other work addresses the same person uses or used to use — typically ones left behind by a tenant or domain migration. Only work addresses are recorded; home and personal addresses are filtered out at the connector. Owned by the active people connector and fully replaced on each sync. Used to match people against systems that still reference an older address, such as Azure DevOps work items. |
 
+## Business Organizations
+
+Part of the platform, behind the `business-organizations` flag. Describes accountability and restricts nothing.
+
+| Term | Definition |
+|------|-----------|
+| **Business Organization** | A part of the company that is accountable for work, such as a division or department: a node in the one company-wide tree, above any module's own hierarchy. Not a team or a team of teams, and not connected to an employee's free-text department. Has a name, a unique code, a description and an optional level label. **Planned**, **Active** or **Ended** by its dates, never by a stored flag. Ended rather than deleted once anything has been beneath it. |
+| **Root (business organization)** | The top of the tree, created on first run. Has no parent, and is never moved, ended or deleted; it can be renamed. |
+| **Parent Period** | The days a business organization is beneath one parent, both ends inclusive. An organization's periods follow each other with no gap, and may start in the future. |
+| **Move / Correction** | A **move** gives a business organization another parent from a day and keeps the old one in its history. A **correction** rewrites a period, or a last day, that was recorded wrongly; neighbouring periods with the same parent become one. **Canceling a move** removes the period it opened. |
+| **Level Label** | An admin-kept name for a level, such as Division. Describes the organizations that carry it; nothing depends on it, including how deep they sit. |
+
 ## Organization
 
 | Term | Definition |

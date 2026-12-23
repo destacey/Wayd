@@ -111,6 +111,25 @@ describe('BusinessOrganizationTreeSelect', () => {
     expect(onChange).toHaveBeenCalledWith(undefined)
   })
 
+  it('clears a choice that sits beneath the organization being moved on the day', async () => {
+    // Arrange
+    const onChange = vi.fn()
+
+    // Act
+    await act(async () => {
+      render(
+        <BusinessOrganizationTreeSelect
+          value="stores"
+          placing="retail"
+          onChange={onChange}
+        />,
+      )
+    })
+
+    // Assert
+    expect(onChange).toHaveBeenCalledWith(undefined)
+  })
+
   it('keeps the choice while another day loads', async () => {
     // Arrange
     mockTreeQuery.mockReturnValue({ currentData: undefined, isFetching: true })

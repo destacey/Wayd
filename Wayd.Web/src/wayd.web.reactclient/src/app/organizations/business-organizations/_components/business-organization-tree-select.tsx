@@ -57,9 +57,12 @@ const toTreeData = (
       }
     })
 
+const isOffered = (nodes: TreeSelectNode[], id: string): boolean =>
+  nodes.some((node) => node.value === id || isOffered(node.children, id))
+
 /**
  * Picks a business organization from the tree as it is on a day. A choice that
- * is not in the tree on the day is cleared when the day changes. The server
+ * is not offered on the day is cleared when the day changes. The server
  * still checks every later day, which one day's tree cannot show.
  */
 const BusinessOrganizationTreeSelect = ({
@@ -81,7 +84,7 @@ const BusinessOrganizationTreeSelect = ({
   )
 
   const isGone =
-    tree !== undefined && value !== undefined && !findNode(roots, value)
+    tree !== undefined && value !== undefined && !isOffered(treeData, value)
   const clear = useEffectEvent(() => onChange?.(undefined))
   useEffect(() => {
     if (isGone) clear()

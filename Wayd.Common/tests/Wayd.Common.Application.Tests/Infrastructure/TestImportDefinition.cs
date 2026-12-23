@@ -1,6 +1,7 @@
 using CSharpFunctionalExtensions;
 using Wayd.Common.Application.Imports;
 using Wayd.Common.Application.Interfaces;
+using Wayd.Common.Application.Persistence;
 using Wayd.Common.Domain.Authorization;
 using Wayd.Common.Domain.Enums.Imports;
 
@@ -49,6 +50,10 @@ public sealed class TestImportDefinition(IImportPayloadSerializer serializer) : 
     /// <summary>Stands in for a feature flag switching the import's area off.</summary>
     public bool IsEnabledOverride { get; set; } = true;
     public override Task<bool> IsEnabled(CancellationToken cancellationToken) => Task.FromResult(IsEnabledOverride);
+
+    /// <summary>Hands the runner a unit of work for each chunk, as an import that locks what it checks does.</summary>
+    public Func<IUnitOfWork>? ExclusiveChange { get; set; }
+    public override Task<IUnitOfWork?> BeginExclusiveChange(CancellationToken cancellationToken) => Task.FromResult(ExclusiveChange?.Invoke());
 
     /// <summary>What <see cref="DescribeCreatedRecords"/> knows about, standing in for a module's records.</summary>
     public Dictionary<Guid, ImportRecordLink> Links { get; } = [];

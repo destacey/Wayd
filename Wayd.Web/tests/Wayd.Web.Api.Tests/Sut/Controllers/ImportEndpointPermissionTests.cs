@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Wayd.Common.Application.BusinessOrganizations.Imports;
 using Wayd.Common.Application.Employees.Imports;
 using Wayd.Common.Application.Imports;
 using Wayd.Common.Domain.Authorization;
@@ -29,6 +30,7 @@ using Wayd.ProjectPortfolioManagement.Application.ProjectTasks.Imports;
 using Wayd.ProjectPortfolioManagement.Application.StrategicInitiatives.Imports;
 using Wayd.StrategicManagement.Application.StrategicThemes.Imports;
 using Wayd.Web.Api.Controllers;
+using Wayd.Web.Api.Controllers.BusinessOrganizations;
 using Wayd.Web.Api.Controllers.DemandManagement;
 using Wayd.Web.Api.Controllers.Organizations;
 using Wayd.Web.Api.Controllers.Planning;
@@ -79,6 +81,7 @@ public sealed class ImportEndpointPermissionTests
         (typeof(IntakeRequestsController), nameof(IntakeRequestsController.Import), typeof(IntakeRequestImportDefinition)),
         (typeof(IntakeRequestsController), nameof(IntakeRequestsController.ImportOutcomes), typeof(IntakeRequestOutcomeImportDefinition)),
         (typeof(KpiImportsController), nameof(KpiImportsController.Import), typeof(KpiImportDefinition)),
+        (typeof(BusinessOrganizationsController), nameof(BusinessOrganizationsController.Import), typeof(BusinessOrganizationImportDefinition)),
     ];
 
     public static TheoryData<Type, string, Type> Endpoints =>

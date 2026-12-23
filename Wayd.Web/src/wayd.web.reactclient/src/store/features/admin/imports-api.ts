@@ -47,6 +47,7 @@ import {
   projectsImportStages,
   projectsImportTasks,
 } from '@/src/services/api/projects'
+import { businessOrganizationsImport } from '@/src/services/api/business-organizations'
 import { kpiImportsImport } from '@/src/services/api/kpi-imports'
 import { releasePackagesImport } from '@/src/services/api/release-packages'
 import { releasesImport } from '@/src/services/api/releases'
@@ -97,6 +98,11 @@ const IMPORTED_RECORD_TAGS: Record<ImportKey, ImportedRecordTag[]> = {
   teams: [QueryTags.Team, QueryTags.TeamOptions],
   'team-members': [QueryTags.TeamMembership, QueryTags.Team],
   'team-memberships': [QueryTags.TeamMembership, QueryTags.Team],
+  // The label list counts the organizations that have each label.
+  'business-organizations': [
+    QueryTags.BusinessOrganization,
+    QueryTags.BusinessOrganizationLevelLabel,
+  ],
   'planning.planning-intervals': [QueryTags.PlanningInterval],
   'planning.planning-interval-objectives': [
     QueryTags.PlanningIntervalObjective,
@@ -278,6 +284,11 @@ const SUBMITTERS: Record<
     deploymentsImport({ file: required(file) }, { validateOnly: validateOnly }),
   'product-management.incidents': ({ file }, validateOnly) =>
     incidentsImport({ file: required(file) }, { validateOnly: validateOnly }),
+  'business-organizations': ({ file }, validateOnly) =>
+    businessOrganizationsImport(
+      { file: required(file) },
+      { validateOnly: validateOnly },
+    ),
   'kpis.kpis': ({ file, measurementsFile, checkpointsFile }, validateOnly) =>
     kpiImportsImport(
       {

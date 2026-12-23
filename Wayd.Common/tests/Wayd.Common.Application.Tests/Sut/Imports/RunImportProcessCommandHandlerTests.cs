@@ -4,6 +4,7 @@ using NodaTime;
 using Wayd.Common.Application.Imports;
 using Wayd.Common.Application.Imports.Commands;
 using Wayd.Common.Application.Interfaces;
+using Wayd.Common.Application.Persistence;
 using Wayd.Common.Application.Tests.Infrastructure;
 using Wayd.Common.Domain.Enums.Imports;
 using Wayd.Common.Domain.Imports;
@@ -108,6 +109,75 @@ public sealed class RunImportProcessCommandHandlerTests : IDisposable
         process.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Status.Should().Be(ImportRowStatus.Succeeded));
         process.Status.Should().Be(ImportProcessStatus.Succeeded);
         process.SucceededRowCount.Should().Be(2);
+    }
+
+    /// <summary>Writes down when it is committed and disposed, with the saves made by then.</summary>
+    private sealed class RecordingUnitOfWork(FakeImportDbContext db, List<(string Event, int Saves)> log) : IUnitOfWork
+    {
+        public Task CommitAsync(CancellationToken cancellationToken)
+        {
+            log.Add(("commit", db.SaveChangesCallCount));
+            return Task.CompletedTask;
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            log.Add(("dispose", db.SaveChangesCallCount));
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    [Fact]
+    public async Task Handle_CommitsEachChunksExclusiveChange_AfterSavingTheChunk()
+    {
+        // Arrange: one chunk in each of the two passes. Claiming the run is the first save.
+        var process = QueueRun(2);
+        List<(string Event, int Saves)> log = [];
+        _definition.ExclusiveChange = () => new RecordingUnitOfWork(_db, log);
+
+        // Act
+        await Run(process);
+
+        // Assert
+        process.Status.Should().Be(ImportProcessStatus.Succeeded);
+        log.Should().Equal(("commit", 2), ("dispose", 2), ("commit", 3), ("dispose", 3));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Handle_LeavesTheExclusiveChangeUncommitted_BeforeItRecordsAFailure(bool rowRejected)
+    {
+        // Arrange
+        var process = QueueRun(2, failing: rowRejected ? ["r1"] : []);
+        _definition.AtomicityOverride = ImportAtomicity.Atomic;
+        _definition.PassFailure = rowRejected ? null : "Nothing to read.";
+        List<(string Event, int Saves)> log = [];
+        _definition.ExclusiveChange = () => new RecordingUnitOfWork(_db, log);
+
+        // Act
+        await Run(process);
+
+        // Assert: disposed while only the claim was saved, so rolling back cannot undo the recorded failure
+        log.Should().Equal(("dispose", 1));
+        process.Status.Should().Be(ImportProcessStatus.Failed);
+        _db.SaveChangesCallCount.Should().BeGreaterThan(1);
+    }
+
+    [Fact]
+    public async Task Handle_TakesNoExclusiveChange_ForAPreflight()
+    {
+        // Arrange
+        var process = QueueRun(2, [], [], preflight: true);
+        List<(string Event, int Saves)> log = [];
+        _definition.ExclusiveChange = () => new RecordingUnitOfWork(_db, log);
+
+        // Act
+        await Run(process);
+
+        // Assert: a preflight is already inside a transaction, where another cannot start
+        log.Should().BeEmpty();
+        process.Status.Should().Be(ImportProcessStatus.Succeeded);
     }
 
     [Fact]

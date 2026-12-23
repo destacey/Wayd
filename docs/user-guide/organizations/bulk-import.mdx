@@ -1,6 +1,6 @@
 ---
 title: Bulk Import
-description: Loading employees, correcting employee numbers, teams, the team hierarchy, team staffing, and KPIs on teams, projects, programs, portfolios and strategic initiatives with their history and checkpoint plans into Wayd from CSV via the import API.
+description: Loading employees, correcting employee numbers, teams, the team hierarchy, team staffing, business organizations, and KPIs on teams, projects, programs, portfolios and strategic initiatives with their history and checkpoint plans into Wayd from CSV via the import API.
 sidebar_position: 2
 audience: [user, agent]
 ---
@@ -48,7 +48,7 @@ A few rules apply to every import:
   counts, and each run's page links to the others; the
   [`wayd-data` seed](../../contributing/tools/data-generation.mdx) does this for each run. Leave it out
   to submit a file on its own. An empty GUID is rejected rather than treated as a group.
-- **Teams, hierarchy and staffing are all-or-nothing; employees are applied row by row.** For the three
+- **Teams, hierarchy, staffing and business organizations are all-or-nothing; employees are applied row by row.** For the three
   team imports, any row that is rejected — an unknown employee number, team code, or role name, or a
   team name or code that is already taken — fails the **entire import**, and nothing is saved; the
   run shows each rejected row and why. The employee import instead rejects the offending row (a duplicate
@@ -87,6 +87,8 @@ Employees
   → Team hierarchy (team memberships)
   → Team staffing (team members)
   → KPIs (with their measurements and checkpoint plans)
+
+Business organizations (any time)
 ```
 
 - **Employees first** — teams are staffed with them, and employees reference their manager by employee
@@ -98,6 +100,9 @@ Employees
   staffing. (The [data-generation tool](../../contributing/tools/data-generation.mdx) creates any missing
   roles for you as a separate step before staffing.)
 
+- **Business organizations stand alone** — they refer to no employee or team. Create the
+  [level labels](../business-organizations.mdx#level-labels) the file names first.
+
 ## Permissions
 
 | Import | Permission |
@@ -106,6 +111,7 @@ Employees
 | Teams | Import Teams and Teams of Teams |
 | Team staffing | Update Teams |
 | Team hierarchy | Manage Team Memberships |
+| Business organizations | Manage Business Organizations |
 | KPIs | Administer KPIs |
 
 ## Limits
@@ -117,12 +123,14 @@ Employees
 | Teams | 10,000 | All-or-nothing |
 | Team hierarchy | 10,000 | All-or-nothing |
 | Team staffing | 10,000 | All-or-nothing |
+| Business organizations | 2,000 | All-or-nothing |
 | KPIs | 10,000 KPIs (measurements not counted) | KPI by KPI, each with its measurements |
 
 A file over its cap is rejected before anything is queued, with a message naming the cap. Split a larger
 export into several files and post them one at a time, waiting for each run; one `submissionGroupId`
 across the parts keeps them findable as one import. The caps differ because an all-or-nothing file is one
-database transaction, and 10,000 rows bounds it. A check of an employees file is one transaction too, so a
+database transaction, and 10,000 rows bounds it. Business organizations cap lower because each row is checked against the
+whole tree. A check of an employees file is one transaction too, so a
 [preflight](../settings/imports.mdx#checking-a-file-first) takes at most 10,000 employees at a time.
 
 The rules every file shares — request size, `ImportId` length, how rows are chunked, how long the post
@@ -311,6 +319,36 @@ Two things fail the whole batch if not satisfied: the **role must already exist*
 roles — resolve them by name), and the **employee and team must both be active** (the domain does not allow
 staffing an inactive person or team). Create any needed roles first, and omit former employees.
 :::
+
+## Business organizations import
+
+`POST /api/business-organizations/import`
+
+Creates [business organizations](../business-organizations.mdx), each with its first parent. Rows can be in **any
+order**: a parent may be another row, before or after it, or an organization already in Wayd. Needs the
+`business-organizations` feature flag.
+
+| Column | Required | Notes |
+|---|---|---|
+| `ImportId` | Yes (column) | Your key for the row, unique within the file. A blank cell is known by its position. |
+| `Code` | Yes | 2–10 letters and numbers, stored in upper case. Unique among business organizations, ended ones included. |
+| `Name` | Yes | Max 128 chars. Two organizations may share a name. |
+| `Description` | No | Max 1024 chars. |
+| `LevelLabel` | No | An active [level label](../business-organizations.mdx#level-labels), **by name** (case-insensitive). The import does not create labels. |
+| `ParentCode` | No | The code of the organization it is beneath. Blank puts it directly beneath the top of the tree. |
+| `StartsOn` | Yes | The first day it is in the tree, past or future. Its parent must be in the tree from that day. |
+| `EndsOn` | No | The last day it is in the tree, on or after `StartsOn`. Its parent must stay in the tree until then. |
+
+The file applies whole or not at all, and the run lists every rejected row with its reason. A row is rejected when:
+
+- an organization in Wayd, or an earlier row, already has its `Code`;
+- its `LevelLabel` names no active label;
+- its `ParentCode` names no organization in Wayd or in the file, or names a row that was rejected;
+- its parent is not in the tree for the whole time it is, or its parents lead back to itself;
+- it would give the tree more than seven levels, counting the top, on any day.
+
+The import only creates. The top of the tree already exists, so leave it out of the file. To move, correct or end an
+organization that is in Wayd, use [its page](../business-organizations.mdx#moving-correcting-and-canceling).
 
 ## KPI import
 

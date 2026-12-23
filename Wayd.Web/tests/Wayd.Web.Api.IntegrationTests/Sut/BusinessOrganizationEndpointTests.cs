@@ -1,5 +1,7 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -181,6 +183,64 @@ public sealed class BusinessOrganizationEndpointTests(WaydSqlServerApiFactory fa
         Assert.Equal("Ended", endedDetails.GetProperty("state").GetString());
         Assert.Equal("2026-03-01", endedDetails.GetProperty("endsOn").GetString());
         Assert.Equal(JsonValueKind.Null, Assert.Single(await ReadPeriods()).GetProperty("end").ValueKind);
+    }
+
+    private async Task<JsonElement> Import(HttpClient client, bool validateOnly, params string[] rows)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var form = new MultipartFormDataContent();
+        var file = new ByteArrayContent(Encoding.UTF8.GetBytes(
+            string.Join('\n', rows.Prepend("ImportId,Code,Name,Description,LevelLabel,ParentCode,StartsOn,EndsOn"))));
+        file.Headers.ContentType = new MediaTypeHeaderValue("text/csv");
+        form.Add(file, "file", "business-organizations.csv");
+
+        var response = await client.PostAsync($"{Route}/import?validateOnly={validateOnly}", form, ct);
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync(ct));
+        var runId = (await response.Content.ReadFromJsonAsync<JsonElement>(ct)).GetProperty("id").GetGuid();
+        await ImportRuns.WaitFor(_factory.Services, runId);
+        return await GetJson(client, $"/api/imports/{runId}");
+    }
+
+    [Fact]
+    public async Task Import_CreatesATreeFromRowsInAnyOrder_WithItsActivity()
+    {
+        // Arrange
+        var user = await _factory.CreateAuthenticatedClient(_view, _manage);
+        var (parent, child) = (NewCode(), NewCode());
+        string[] rows = [$"c,{child},Sales,,,{parent.ToLowerInvariant()},2026-03-01,2026-06-30", $"p,{parent},EMEA,,,,2026-01-01,"];
+
+        // Act
+        var check = await Import(user.Client, validateOnly: true, rows);
+        var afterCheck = await GetJson(user.Client, $"{Route}/tree?asAt=2026-04-01");
+        var run = await Import(user.Client, validateOnly: false, rows);
+
+        // Assert
+        Assert.Equal("Succeeded", check.GetProperty("status").GetString());
+        Assert.DoesNotContain(afterCheck.GetProperty("organizations").EnumerateArray(), o => o.GetProperty("code").GetString() == parent);
+        Assert.Equal("Succeeded", run.GetProperty("status").GetString());
+        var tree = (await GetJson(user.Client, $"{Route}/tree?asAt=2026-04-01")).GetProperty("organizations").EnumerateArray().ToList();
+        var imported = Assert.Single(tree, o => o.GetProperty("code").GetString() == child);
+        Assert.Equal(tree.Single(o => o.GetProperty("code").GetString() == parent).GetProperty("id").GetString(), imported.GetProperty("parentId").GetString());
+        var activity = (await GetJson(user.Client, $"{Route}/{imported.GetProperty("id").GetString()}/activities")).GetProperty("items").EnumerateArray();
+        Assert.Equal(["BusinessOrganizationCreatedEvent", "BusinessOrganizationEndedEvent"], activity.Select(e => e.GetProperty("eventType").GetString()).Order());
+    }
+
+    [Fact]
+    public async Task Import_CreatesNothing_AndSaysWhichRow_WhenOneIsRejected()
+    {
+        // Arrange
+        var user = await _factory.CreateAuthenticatedClient(_view, _manage);
+        var code = NewCode();
+
+        // Act
+        var run = await Import(user.Client, validateOnly: false, $"good,{code},EMEA,,,,2026-01-01,", $"bad,{NewCode()},Lost,,,NOWHERE,2026-01-01,");
+
+        // Assert
+        Assert.Equal("Failed", run.GetProperty("status").GetString());
+        var rows = (await GetJson(user.Client, $"/api/imports/{run.GetProperty("id").GetString()}/rows")).GetProperty("items").EnumerateArray();
+        Assert.Contains("NOWHERE", rows.Single(r => r.GetProperty("importId").GetString() == "bad").GetProperty("error").GetString());
+        var tree = await GetJson(user.Client, $"{Route}/tree?asAt=2026-04-01");
+        Assert.DoesNotContain(tree.GetProperty("organizations").EnumerateArray(), o => o.GetProperty("code").GetString() == code);
     }
 
     [Fact]

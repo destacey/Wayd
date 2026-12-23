@@ -7313,6 +7313,52 @@ export const ImportAtomicity = {
 } as const;
 
 /**
+ * A single CSV row for the business organization import: one organization to create, and its first parent.
+ */
+export interface ImportBusinessOrganizationRequest {
+  /**
+     * The caller's own key for this row, unique within the file (case-insensitively). Results are
+     * reported against it. Leave a cell blank and the row is known by its position instead, but the
+     * column itself must be in the file.
+     * @nullable
+     */
+  importId?: string | null;
+  /** The organization's short code: 2 to 10 letters and digits, unique among business organizations, ended ones included. */
+  code: string;
+  /**
+     * What the organization is called. At most 128 characters.
+     * @minLength 1
+     * @maxLength 128
+     */
+  name: string;
+  /**
+     * What the organization is for. At most 1024 characters.
+     * @maxLength 1024
+     * @nullable
+     */
+  description?: string | null;
+  /**
+     * The name of an active level label, such as Division; blank for none.
+     * @maxLength 64
+     * @nullable
+     */
+  levelLabel?: string | null;
+  /**
+     * The code of the organization it sits beneath, anywhere in the file or already in Wayd; blank for directly beneath
+     * the top of the tree.
+     * @nullable
+     */
+  parentCode?: string | null;
+  /** The first day it is in the tree, past or future. Its parent must be in the tree by then. */
+  startsOn: string & { readonly __brand: 'CalendarDate' };
+  /**
+     * The last day it is in the tree, on or after `StartsOn`; blank when no end is known.
+     * @nullable
+     */
+  endsOn?: string & { readonly __brand: 'CalendarDate' } | null;
+}
+
+/**
  * One kind of import the caller may see.
  */
 export interface ImportDefinitionDto {
@@ -8383,6 +8429,7 @@ export const ImportRecordType = {
   DeploymentEnvironment: 'DeploymentEnvironment',
   IntakeRequest: 'IntakeRequest',
   Incident: 'Incident',
+  BusinessOrganization: 'BusinessOrganization',
 } as const;
 
 /**
@@ -25868,6 +25915,15 @@ export type BusinessOrganizationsGetTreeParams = {
 export type BusinessOrganizationsGetActivitiesParams = {
   page?: number;
   pageSize?: number;
+};
+
+export type BusinessOrganizationsImportParams = {
+  submissionGroupId?: string;
+  validateOnly?: boolean;
+};
+
+export type BusinessOrganizationsImportBody = {
+  file: Blob | File;
 };
 
 export type AzureDevOpsConnectionsGetConnectionTeamsParams = {

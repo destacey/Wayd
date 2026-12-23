@@ -3,7 +3,10 @@ using Wayd.Common.Application.Activities.Dtos;
 using Wayd.Common.Application.BusinessOrganizations;
 using Wayd.Common.Application.BusinessOrganizations.Commands;
 using Wayd.Common.Application.BusinessOrganizations.Dtos;
+using Wayd.Common.Application.BusinessOrganizations.Imports;
 using Wayd.Common.Application.BusinessOrganizations.Queries;
+using Wayd.Common.Application.Exceptions;
+using Wayd.Common.Application.Imports.Commands;
 using Wayd.Common.Application.Models;
 using Wayd.Common.Domain.FeatureManagement;
 using Wayd.Web.Api.Extensions;
@@ -16,9 +19,10 @@ namespace Wayd.Web.Api.Controllers.BusinessOrganizations;
 [ApiController]
 [FeatureGate(FeatureFlags.Names.BusinessOrganizations)]
 [McpTools(McpToolset.Organization, "wayd-business-organizations")]
-public class BusinessOrganizationsController(IDispatcher dispatcher) : ControllerBase
+public class BusinessOrganizationsController(IDispatcher dispatcher, ICsvService csvService) : ControllerBase
 {
     private readonly IDispatcher _dispatcher = dispatcher;
+    private readonly ICsvService _csvService = csvService;
 
     [HttpGet]
     [MustHavePermission(ApplicationAction.View, ApplicationResource.BusinessOrganizations)]
@@ -97,6 +101,52 @@ public class BusinessOrganizationsController(IDispatcher dispatcher) : Controlle
         return result.IsSuccess
             ? CreatedAtAction(nameof(Get), new { idOrKey = result.Value.Id.ToString() }, result.Value)
             : ErrorResult(result.Error);
+    }
+
+    [HttpPost("import")]
+    [MustHavePermission(ApplicationAction.Manage, ApplicationResource.BusinessOrganizations)]
+    [EndpointSummary("Import business organizations, each with its first parent, from a csv file. Returns the run — 200 once it has finished, 202 while it is still queued or running.")]
+    [EndpointDescription(
+        "Takes one row per business organization to create, in any order. ParentCode names the organization it sits beneath from StartsOn, whether in the file or already in Wayd; blank puts it directly beneath the top of the tree. The file applies as one unit: if any row is rejected, nothing is created.")]
+    [ProducesResponseType(typeof(ImportProcessDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ImportProcessDto), StatusCodes.Status202Accepted)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    [CsvImport(BusinessOrganizationImportDefinition.ImportKey)]
+    public async Task<ActionResult> Import(
+        [FromForm, CsvRows(typeof(ImportBusinessOrganizationRequest))] IFormFile file,
+        [FromQuery] Guid? submissionGroupId, [FromQuery] bool validateOnly,
+        [FromServices] ImportSubmissionResponder responder,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            List<SubmittedImportRow<ImportBusinessOrganizationDto>> rows = [];
+            var validator = new ImportBusinessOrganizationRequestValidator();
+            foreach (var organization in _csvService.ReadCsv<ImportBusinessOrganizationRequest>(file.OpenReadStream()))
+            {
+                var validationResults = await validator.ValidateAsync(organization, cancellationToken);
+                if (!validationResults.IsValid)
+                {
+                    foreach (var error in validationResults.Errors)
+                        ModelState.AddModelError(error.PropertyName, $"{error.ErrorMessage} (Business organization: {organization.ImportId ?? organization.Code})");
+
+                    return UnprocessableEntity(ProblemDetailsExtensions.ForValidationErrors(ModelState, HttpContext));
+                }
+
+                rows.Add(new SubmittedImportRow<ImportBusinessOrganizationDto>(organization.ImportId, organization.ToImportBusinessOrganizationDto()));
+            }
+
+            var result = await _dispatcher.Send(new ImportBusinessOrganizationsCommand(rows, submissionGroupId, validateOnly), cancellationToken);
+
+            return result.IsSuccess
+                ? await responder.Respond(this, result.Value, cancellationToken)
+                : BadRequest(result.ToBadRequestObject(HttpContext));
+        }
+        catch (CsvFileException ex)
+        {
+            return BadRequest(ProblemDetailsExtensions.ForBadRequest(ex.Message, HttpContext));
+        }
     }
 
     [HttpPut("{id:guid}")]

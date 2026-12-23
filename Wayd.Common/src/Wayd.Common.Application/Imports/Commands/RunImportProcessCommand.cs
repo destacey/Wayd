@@ -115,8 +115,37 @@ public sealed class RunImportProcessCommandHandler(
                     }
 
                     var isFinalChunk = chunkIndex == chunks.Count - 1;
-                    var passResult = await ExecuteChunk(
-                        definition, process.Id, passIndex, chunks[chunkIndex], isFinalChunk, cancellationToken);
+                    Result<ImportPassResult> passResult;
+                    var rejectedAtomically = false;
+
+                    // Left before a failure is recorded below: disposed uncommitted it rolls back, and would take the
+                    // record of the failure with it.
+                    await using (var exclusiveChange = await definition.BeginExclusiveChange(cancellationToken))
+                    {
+                        passResult = await ExecuteChunk(
+                            definition, process.Id, passIndex, chunks[chunkIndex], isFinalChunk, cancellationToken);
+
+                        // Checked before any outcome is written: an atomic chunk that rejects a row must record
+                        // neither the progress nor the success of the rows it accepted.
+                        rejectedAtomically = passResult.IsSuccess
+                            && definition.Atomicity == ImportAtomicity.Atomic
+                            && passResult.Value.Rows.Any(r => r.Failed);
+
+                        if (passResult.IsSuccess && !rejectedAtomically)
+                        {
+                            var (succeededInChunk, failedInChunk) = ApplyOutcomes(
+                                chunks[chunkIndex], passResult.Value, passIndex, isLastPass: passIndex == lastPassIndex);
+
+                            // One SaveChanges per chunk covers the pass's entity changes and each row's progress
+                            // together. Whether it commits or not, the database then agrees with itself about how far
+                            // every row got — which is what any later attempt reads.
+                            process.RecordProgress(succeededInChunk, failedInChunk, _dateTimeProvider.Now);
+                            await _importDbContext.SaveChangesAsync(cancellationToken);
+
+                            if (exclusiveChange is not null)
+                                await exclusiveChange.CommitAsync(cancellationToken);
+                        }
+                    }
 
                     if (passResult.IsFailure)
                     {
@@ -126,23 +155,13 @@ public sealed class RunImportProcessCommandHandler(
                         return await FailRun(process, $"Pass '{pass.Name}' could not run: {passResult.Error}", cancellationToken);
                     }
 
-                    // Checked before any outcome is written: an atomic chunk that rejects a row must record
-                    // neither the progress nor the success of the rows it accepted.
-                    if (definition.Atomicity == ImportAtomicity.Atomic && passResult.Value.Rows.Any(r => r.Failed))
+                    if (rejectedAtomically)
                     {
                         DiscardStagedChanges();
                         var rejected = RecordRejections(chunks[chunkIndex], passResult.Value);
                         return await FailAtomicRun(process, pass.Name, rejected, cancellationToken);
                     }
 
-                    var (succeededInChunk, failedInChunk) = ApplyOutcomes(
-                        chunks[chunkIndex], passResult.Value, passIndex, isLastPass: passIndex == lastPassIndex);
-
-                    // One SaveChanges per chunk covers the pass's entity changes and each row's progress
-                    // together. Whether it commits or not, the database then agrees with itself about how far
-                    // every row got — which is what any later attempt reads.
-                    process.RecordProgress(succeededInChunk, failedInChunk, _dateTimeProvider.Now);
-                    await _importDbContext.SaveChangesAsync(cancellationToken);
                     DetachAppliedEntities();
                 }
             }

@@ -1,5 +1,6 @@
 using CSharpFunctionalExtensions;
 using Wayd.Common.Application.Interfaces;
+using Wayd.Common.Application.Persistence;
 using Wayd.Common.Domain.Enums.Imports;
 using Wayd.Common.Domain.Imports;
 
@@ -34,6 +35,9 @@ public abstract class ImportDefinition<TRow>(IImportPayloadSerializer serializer
     /// applying, resuming and running an import ask nothing else.
     /// </remarks>
     public virtual Task<bool> IsEnabled(CancellationToken cancellationToken) => Task.FromResult(true);
+
+    /// <inheritdoc />
+    public virtual Task<IUnitOfWork?> BeginExclusiveChange(CancellationToken cancellationToken) => Task.FromResult<IUnitOfWork?>(null);
 
     /// <summary>The ordered steps this import runs. Declared once; the runner drives them.</summary>
     protected abstract IReadOnlyList<ImportPass<TRow>> Steps { get; }

@@ -137,6 +137,7 @@ type ImportModule = (typeof importTemplates)[ImportKey]['module']
  * alongside the portfolios and initiatives that use them.
  */
 const IMPORT_GROUPS: Record<ImportModule, string> = {
+  'business-organizations': 'Organization',
   'demand-management': 'Demand Management',
   kpis: 'KPIs',
   organization: 'Organization',

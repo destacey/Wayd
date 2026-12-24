@@ -1,3 +1,4 @@
+using Wayd.Common.Application.BusinessOrganizations.Dtos;
 using Wayd.Common.Application.Persistence;
 using Wayd.Common.Domain.BusinessOrganizations;
 
@@ -36,7 +37,9 @@ public sealed class GetRecordOwnersQueryValidator : CustomValidator<GetRecordOwn
 
 /// <summary>The owners of the records asked about, over the days asked about.</summary>
 /// <param name="Periods">Each record's owners in date order. A record's periods cover every day, without gaps.</param>
-public sealed record RecordOwners(IReadOnlyList<ResolvedOwnerPeriod> Periods)
+/// <param name="Organizations">Every business organization the periods name, by its id.</param>
+public sealed record RecordOwners(
+    IReadOnlyList<ResolvedOwnerPeriod> Periods, IReadOnlyDictionary<Guid, BusinessOrganizationReferenceDto> Organizations)
 {
     private readonly ILookup<Guid, ResolvedOwnerPeriod> _bySubject = Periods.ToLookup(p => p.SubjectId);
 
@@ -81,7 +84,7 @@ public sealed class GetRecordOwnersQueryHandler(IBusinessOrganizationsDbContext 
 
         var asked = request.SubjectIds.Distinct().Select(id => new Node(subjectType.Value.Descriptor, id)).ToList();
         if (asked.Count == 0)
-            return new RecordOwners([]);
+            return new RecordOwners([], new Dictionary<Guid, BusinessOrganizationReferenceDto>());
 
         var parents = await ReadHierarchy(asked, request.From, request.To, cancellationToken);
         var ownerships = await ReadOwnerships([.. asked.Concat(parents.SelectMany(g => g.Select(p => p.Parent))).Distinct()], cancellationToken);
@@ -89,8 +92,16 @@ public sealed class GetRecordOwnersQueryHandler(IBusinessOrganizationsDbContext 
 
         var walk = new Walk(parents, ownerships, rootId);
 
-        return new RecordOwners([.. asked.SelectMany(node => Join(walk.Owners(node, request.From, request.To, []))
-            .Select(s => new ResolvedOwnerPeriod(node.Id, s.OrganizationId, s.Start, s.End, s.SetOn is { } on ? new OwnershipSubject(on.Type.Key, on.Id) : null)))]);
+        List<ResolvedOwnerPeriod> periods = [.. asked.SelectMany(node => Join(walk.Owners(node, request.From, request.To, []))
+            .Select(s => new ResolvedOwnerPeriod(node.Id, s.OrganizationId, s.Start, s.End, s.SetOn is { } on ? new OwnershipSubject(on.Type.Key, on.Id) : null)))];
+
+        var organizationIds = periods.Select(p => p.OrganizationId).Distinct().ToList();
+        var organizations = await _dbContext.BusinessOrganizations
+            .AsNoTracking()
+            .Where(o => organizationIds.Contains(o.Id))
+            .ToListAsync(cancellationToken);
+
+        return new RecordOwners(periods, organizations.ToDictionary(o => o.Id, BusinessOrganizationReferenceDto.From));
     }
 
     /// <summary>Every parent the records and those above them had in the days, one query per kind of record per level.</summary>

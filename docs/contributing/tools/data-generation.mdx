@@ -42,7 +42,8 @@ recipe for you, seeds it, and shows the command it corresponds to.
 
 :::note[`generate` writes files to read, not files to post]
 The organization files are postable as they stand — every reference in them is a natural key the generator
-owns. Every other area's files are the generated model: they name portfolios,
+owns. Top teams name an owning business organization, so before `teams.csv` turn on the `business-organizations` flag,
+create the level labels and import `business-organizations.csv`. Every other area's files are the generated model: they name portfolios,
 products, versions and planning intervals rather than pointing at ids, because those ids only exist once a
 run has created the records.
 `seed` resolves them stage by stage as it goes; there is no way to write a postable file for them ahead of
@@ -489,6 +490,9 @@ date, so the tree looks different on different days. Nothing in it is random. Th
 `business-organizations` feature flag on, creates the level labels Division, Business Unit and Function by name if they
 are missing, and posts the tree as one import. There is no switch to leave it out.
 
+Each team graph is owned by the business unit of its value stream's domain, set on its top team by the teams import, from
+the first day both exist. The teams beneath inherit it.
+
 ### The rest of the company
 
 Real companies have people outside the delivery structure. `--company-type` sets the split:
@@ -913,8 +917,8 @@ call at.
 The areas, and what each one waits on:
 
 ```
-teams → team hierarchy, team metric sets
 business-organizations feature flag → business level labels → business organizations
+  → teams (owned by them) → team hierarchy, team metric sets
 employees + teams + team member roles (created as needed) → team staffing
 
 employees → portfolios → programs (+ strategic themes)
@@ -968,7 +972,7 @@ employee import.
 Outcomes are checked against Demand Management's own copy of each project and its deliverables, which PPM's
 events fill in the background. Before it posts the file, the outcomes area waits until every project and
 deliverable its rows name has a copy, asking through a request that points at the project, and gives up once
-two minutes pass with no new copy landing. PPM's finalize waits on more areas than the outcomes do, so it still runs last.
+two minutes pass with no new copy landing. PPM's finalize waits on more areas than the outcomes do, so it still runs after them.
 
 ### One area can be more than one file
 

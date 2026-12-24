@@ -645,7 +645,8 @@ No migration is needed: every owner type shares the same table.
 
 Which business organization is accountable for a record is stored in the platform (`RecordOwnership`, schema
 `BusinessOrganizations`), keyed by a registered subject type string and the record's id, like a KPI's subject. **No module
-stores an owner on its own aggregate, or works one out.** No module has registered a subject type yet.
+stores an owner on its own aggregate, or works one out.** Teams and teams of teams are the one registered subject type,
+`organization.team`.
 
 **Ask `GetRecordOwnersQuery` who owns a record.** It answers for many records over a range of days, or for one day given
 as both ends. On a day a record has a parent it has its parent's owner; at the top of its hierarchy it has the owner set
@@ -658,16 +659,25 @@ the owner of the period before takes a change back. A change given a last day re
 which is how one that has since ended is recorded. Both are refused from a day on which the record has a parent. They
 take whoever may update the record, as its module answers, or a holder of
 `Permissions.BusinessOrganizations.Manage` who can read it, and never a read-only token (`OwnershipSubjectResolver`).
+Choosing an owner always needs `Permissions.BusinessOrganizations.View` too, including while creating or importing a
+record, where `IRecordOwnershipWriter` checks it.
 
 **An organization cannot end while it owns a record after its last day**, unless the change names a successor, which takes
 every such record from the next day in the same save. One that has ever owned a record that still exists cannot be deleted. All of this is
 checked against the whole `BusinessOrganizationTree` under its lock, so a record cannot be given to an organization that is
 ending at that moment.
 
-To let a module's records be owned: declare an `OwnershipSubjectTypeDescriptor` per kind of record in its domain project,
-kinds that only inherit included; implement `IOwnershipSubjectType` for each in its Application project, `public`,
-answering `GetParentPeriods` for all the ids in one query; and register both in Infrastructure. An ownership has no
-foreign key to its record, so **delete records inside `IRecordOwnershipWriter.BeginRemoval`**, those with no owner
+**To create a record with an owner**, call `IRecordOwnershipWriter.BeginCreation` before adding it, then save and commit the
+unit of work it returns: it holds the tree's lock and stages the ownership in the same save. An import takes the lock in
+`BeginExclusiveChange` and sets owners row by row through `LoadForNewRecords`, as `TeamImportDefinition` does. To delete a
+record, use `BeginRemoval`.
+
+**To let business organizations own another kind of record**: declare an `OwnershipSubjectTypeDescriptor` per kind, kinds
+that only inherit included, beside a `Register()` method in the module's domain project, like
+`OrganizationOwnershipSubjects` (its key and activity aggregate type are persisted and must never change); implement
+`IOwnershipSubjectType` for each in its Application project, `public`, answering `GetParentPeriods` for all the ids in one
+query; and register both in `AddRecordOwnershipSubjects` in `Wayd.Infrastructure/Persistence/ConfigureServices.cs`.
+`RecordOwnersController` then serves it. An ownership has no foreign key to its record, so **delete records inside `IRecordOwnershipWriter.BeginRemoval`**, those with no owner
 included: it removes their ownership and returns a unit of work to save in and commit. That unit of work holds the tree's
 lock, and an owner change looks for its record only under that lock, so no owner can be set on a record while it is being
 deleted. An ownership left behind would keep the organizations it names from being deleted, or ending without a successor.

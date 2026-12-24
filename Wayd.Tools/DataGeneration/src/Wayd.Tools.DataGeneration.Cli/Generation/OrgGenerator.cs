@@ -75,6 +75,9 @@ public sealed class OrgGenerator
             _cpo.EmployeeNumber,
             Positions());
 
+        var businessOrganizations = new BusinessOrganizationGenerator(structure, _context).Generate();
+        TeamOwnerGenerator.Assign(structure, _teams, businessOrganizations);
+
         return new GeneratedOrg(
             _people.Select(p => p.ToRow(_context.AsOf.AddYears(AccessYearsAhead))).ToList(),
             _teams,
@@ -83,7 +86,7 @@ public sealed class OrgGenerator
             _roleNames.ToList(),
             structure,
             new TeamMetricSetGenerator(structure, _context).Generate(),
-            new BusinessOrganizationGenerator(structure, _context).Generate());
+            businessOrganizations);
     }
 
     private Dictionary<string, IReadOnlyList<Tenure>> Positions()

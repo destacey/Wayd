@@ -21,6 +21,7 @@ internal sealed class OwnershipTestHarness
     public OwnershipTestHarness()
     {
         OwnershipSubjectTypes.Register(Crew, Job);
+        SetCanView(true);
         Subjects = new([Crews, Jobs], Principal.Object);
         Scope = new(Organizations.Scope, Subjects);
         OwnersHandler = new(Organizations.DbContext, Subjects);
@@ -39,6 +40,10 @@ internal sealed class OwnershipTestHarness
     public RecordOwnershipCommandScope Scope { get; }
 
     public GetRecordOwnersQueryHandler OwnersHandler { get; }
+
+    /// <summary>Whether the caller can view business organizations. They can to begin with.</summary>
+    public void SetCanView(bool canView) =>
+        Principal.Setup(p => p.HasPermission("Permissions.BusinessOrganizations.View", It.IsAny<CancellationToken>())).ReturnsAsync(canView);
 
     /// <summary>Sets a crew's owner from a day, as an earlier request would have.</summary>
     public RecordOwnership SetOwner(Guid crewId, BusinessOrganization owner, LocalDate from)

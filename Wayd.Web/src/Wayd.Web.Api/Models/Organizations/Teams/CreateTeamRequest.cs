@@ -19,9 +19,21 @@ public sealed record CreateTeamRequest
     /// <summary>The day the team becomes active, in <c>YYYY-MM-DD</c> form. Required.</summary>
     public LocalDate ActiveDate { get; set; }
 
+    /// <summary>
+    /// The id of the business organization that owns the team, for one with no team of teams above it; null sets none, and
+    /// the top of the business organization tree is the owner.
+    /// </summary>
+    public Guid? OwnerOrganizationId { get; set; }
+
+    /// <summary>
+    /// The first day it is the owner, in <c>YYYY-MM-DD</c> form; null is the active date. The organization must be in the tree from that
+    /// day on.
+    /// </summary>
+    public LocalDate? OwnerStartsOn { get; set; }
+
     public CreateTeamCommand ToCreateTeamCommand()
     {
-        return new CreateTeamCommand(Name, (TeamCode)Code, Description, ActiveDate);
+        return new CreateTeamCommand(Name, (TeamCode)Code, Description, ActiveDate, OwnerOrganizationId, OwnerStartsOn);
     }
 }
 
@@ -47,5 +59,13 @@ public sealed class CreateTeamRequestValidator : CustomValidator<CreateTeamReque
 
         RuleFor(t => t.ActiveDate)
             .NotEmpty();
+
+        RuleFor(t => t.OwnerOrganizationId)
+            .NotEqual(Guid.Empty);
+
+        RuleFor(t => t.OwnerStartsOn)
+            .Null()
+            .When(t => t.OwnerOrganizationId is null)
+            .WithMessage("An owner start date needs an owning business organization.");
     }
 }

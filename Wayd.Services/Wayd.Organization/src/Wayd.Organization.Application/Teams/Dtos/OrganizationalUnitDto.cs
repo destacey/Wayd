@@ -21,6 +21,9 @@ public sealed record OrganizationalUnitDto
     public int Level { get; init; }
     /// <summary>The codes of the units from the top of the chart down to this one, joined by " -&gt; ".</summary>
     public required string Path { get; init; }
+    /// <summary>The business organization accountable for the team on the chart's date, set or inherited; null while the business organizations feature is off.</summary>
+    public TeamOwnerDto? Owner { get; init; }
+
     /// <summary>The units directly beneath this one, ordered by name, or null when it has none.</summary>
     public List<OrganizationalUnitDto>? Children { get; init; }
 }

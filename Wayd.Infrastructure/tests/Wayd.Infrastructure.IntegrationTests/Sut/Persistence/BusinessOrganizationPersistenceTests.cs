@@ -4,6 +4,7 @@ using Moq;
 using Wayd.Common.Application.BusinessOrganizations;
 using Wayd.Common.Application.BusinessOrganizations.Commands;
 using Wayd.Common.Application.BusinessOrganizations.Ownership;
+using Wayd.Common.Application.FeatureManagement;
 using Wayd.Common.Application.BusinessOrganizations.Ownership.Commands;
 using Wayd.Common.Application.BusinessOrganizations.Ownership.Queries;
 using Wayd.Common.Application.BusinessOrganizations.Queries;
@@ -233,7 +234,7 @@ public sealed class BusinessOrganizationPersistenceTests(SqlServerDbContextFixtu
     {
         var dateTimeProvider = new Mock<IDateTimeProvider>();
         dateTimeProvider.SetupGet(d => d.Now).Returns(_now);
-        return new RecordOwnershipWriter(context, dateTimeProvider.Object);
+        return new RecordOwnershipWriter(context, dateTimeProvider.Object, Mock.Of<IFeatureFlags>(), Mock.Of<ICurrentPrincipal>());
     }
 
     /// <param name="exists">Whether the record exists, asked each time the handler looks for it. Null when it always does.</param>
@@ -245,8 +246,10 @@ public sealed class BusinessOrganizationPersistenceTests(SqlServerDbContextFixtu
         subjectType.Setup(t => t.Resolve(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .Returns(async (Guid id, CancellationToken _) => exists is null || await exists(id) ? new OwnershipSubjectAccess("Crew One", CanAssign: true) : null);
         subjectType.Setup(t => t.GetParentPeriods(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<LocalDate>(), It.IsAny<LocalDate>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        var principal = Mock.Of<ICurrentPrincipal>(p =>
+            p.HasPermission(OwnershipSubjectResolver.ViewPermission, It.IsAny<CancellationToken>()) == Task.FromResult(true));
         return new ChangeRecordOwnerCommandHandler(
-            new RecordOwnershipCommandScope(TreeScope(context), new OwnershipSubjectResolver([subjectType.Object], Mock.Of<ICurrentPrincipal>())));
+            new RecordOwnershipCommandScope(TreeScope(context), new OwnershipSubjectResolver([subjectType.Object], principal)));
     }
 
     /// <summary>A registered kind of record, and two organizations beneath the root.</summary>

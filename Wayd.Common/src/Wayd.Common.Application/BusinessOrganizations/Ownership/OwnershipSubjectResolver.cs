@@ -5,7 +5,8 @@ namespace Wayd.Common.Application.BusinessOrganizations.Ownership;
 
 /// <summary>
 /// Finds what answers for a kind of record, and whether the caller may set one record's owner: the record's own rule,
-/// widened by the permission to manage business organizations and narrowed by a read-only token.
+/// widened by the permission to manage business organizations, and narrowed to callers who can view them and by a
+/// read-only token.
 /// </summary>
 /// <remarks>Registered by Infrastructure; public because Wolverine's generated handlers construct it.</remarks>
 public sealed class OwnershipSubjectResolver(IEnumerable<IOwnershipSubjectType> subjectTypes, ICurrentPrincipal currentPrincipal)
@@ -13,6 +14,10 @@ public sealed class OwnershipSubjectResolver(IEnumerable<IOwnershipSubjectType> 
     /// <summary>The permission that may set the owner of any record its holder can read.</summary>
     public static readonly string ManagePermission =
         ApplicationPermission.NameFor(ApplicationAction.Manage, ApplicationResource.BusinessOrganizations);
+
+    /// <summary>The permission that choosing any owner takes, whatever else allows it.</summary>
+    public static readonly string ViewPermission =
+        ApplicationPermission.NameFor(ApplicationAction.View, ApplicationResource.BusinessOrganizations);
 
     private readonly IEnumerable<IOwnershipSubjectType> _subjectTypes = subjectTypes;
     private readonly ICurrentPrincipal _currentPrincipal = currentPrincipal;
@@ -43,9 +48,14 @@ public sealed class OwnershipSubjectResolver(IEnumerable<IOwnershipSubjectType> 
         if (access is null)
             return Result.Failure<IOwnershipSubjectType>(RecordOwnershipErrors.SubjectNotFound);
 
-        var canAssign = !_currentPrincipal.IsReadOnly
-            && (access.CanAssign || await _currentPrincipal.HasPermission(ManagePermission, cancellationToken));
-
-        return canAssign ? found : Result.Failure<IOwnershipSubjectType>(RecordOwnershipErrors.CannotAssign);
+        return await CanAssign(access, cancellationToken)
+            ? found
+            : Result.Failure<IOwnershipSubjectType>(RecordOwnershipErrors.CannotAssign);
     }
+
+    /// <summary>Whether the caller may set the owner of a record they can read.</summary>
+    public async Task<bool> CanAssign(OwnershipSubjectAccess access, CancellationToken cancellationToken) =>
+        !_currentPrincipal.IsReadOnly
+        && await _currentPrincipal.HasPermission(ViewPermission, cancellationToken)
+        && (access.CanAssign || await _currentPrincipal.HasPermission(ManagePermission, cancellationToken));
 }

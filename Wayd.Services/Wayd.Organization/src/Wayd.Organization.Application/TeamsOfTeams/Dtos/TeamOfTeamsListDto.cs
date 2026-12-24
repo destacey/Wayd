@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using Mapster;
 using Wayd.Organization.Application.Models;
+using Wayd.Organization.Application.Teams.Dtos;
 using NodaTime;
 
 namespace Wayd.Organization.Application.TeamsOfTeams.Dtos;
@@ -38,6 +39,9 @@ public class TeamOfTeamsListDto : IMapFrom<BaseTeam>
 
     /// <summary>The team of teams this one belongs to today, or null when it belongs to none.</summary>
     public TeamNavigationDto? TeamOfTeams { get; set; }
+
+    /// <summary>The business organization accountable for the team of teams today, set or inherited; null while the business organizations feature is off.</summary>
+    public TeamOwnerDto? Owner { get; set; }
 
     /// <summary>
     /// Create a TypeAdapterConfig configured to map BaseTeam -> TeamOfTeamsListDto using the provided

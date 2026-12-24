@@ -39,6 +39,9 @@ public sealed record TeamListDto : IMapFrom<BaseTeam>
     /// <summary>The team of teams the team belongs to today, or null when it belongs to none.</summary>
     public TeamNavigationDto? TeamOfTeams { get; set; }
 
+    /// <summary>The business organization accountable for the team today, set or inherited; null while the business organizations feature is off.</summary>
+    public TeamOwnerDto? Owner { get; set; }
+
     /// <summary>
     /// Create a TypeAdapterConfig configured to map BaseTeam -> TeamListDto using the provided
     /// asOf date to select the appropriate parent membership. Callers can pass this config to

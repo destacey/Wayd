@@ -1,9 +1,11 @@
 using CSharpFunctionalExtensions;
 using Microsoft.EntityFrameworkCore;
 using NodaTime;
+using Wayd.Common.Application.BusinessOrganizations.Ownership;
 using Wayd.Common.Application.Imports;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Application.Links;
+using Wayd.Common.Application.Persistence;
 using Wayd.Common.Application.SystemSettings;
 using Wayd.Common.Domain.Authorization;
 using Wayd.Common.Domain.Enums.Imports;
@@ -32,12 +34,16 @@ public sealed class TeamImportDefinition(
     ISettings<SchedulingSettings> schedulingSettings,
     ISettings<GeneralSettings> generalSettings,
     ILinkWriter linkWriter,
+    IBusinessOrganizationsDbContext businessOrganizationsDbContext,
+    IRecordOwnershipWriter ownershipWriter,
     IImportPayloadSerializer serializer) : ImportDefinition<ImportTeamDto>(serializer)
 {
     public const string ImportKey = "teams";
 
     private readonly IOrganizationDbContext _organizationDbContext = organizationDbContext;
     private readonly ILinkWriter _linkWriter = linkWriter;
+    private readonly IBusinessOrganizationsDbContext _businessOrganizationsDbContext = businessOrganizationsDbContext;
+    private readonly IRecordOwnershipWriter _ownershipWriter = ownershipWriter;
     private readonly IDateTimeProvider _dateTimeProvider = dateTimeProvider;
     private readonly ICurrentUser _currentUser = currentUser;
     private readonly ISettings<SchedulingSettings> _schedulingSettings = schedulingSettings;
@@ -58,6 +64,13 @@ public sealed class TeamImportDefinition(
 
     // An atomic import cannot be split, so the row cap is what actually bounds one run.
     public override int MaxRows => 10_000;
+
+    /// <summary>
+    /// Takes the business organization tree's lock, so an organization cannot end between a row being given it as owner
+    /// and the save.
+    /// </summary>
+    public override async Task<IUnitOfWork?> BeginExclusiveChange(CancellationToken cancellationToken) =>
+        await _businessOrganizationsDbContext.BeginBusinessOrganizationTreeChange(cancellationToken);
 
     protected override IReadOnlyList<ImportPass<ImportTeamDto>> Steps =>
     [
@@ -103,6 +116,10 @@ public sealed class TeamImportDefinition(
                 .Select(t => t.Name)
                 .ToListAsync(cancellationToken))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        Result<NewRecordOwners>? owners = context.Rows.Any(r => r.Data.OwnerOrganizationCode is not null)
+            ? await _ownershipWriter.LoadForNewRecords(OrganizationOwnershipSubjects.Team.Key, actor, cancellationToken)
+            : null;
 
         foreach (var row in context.Accepted)
         {
@@ -158,6 +175,18 @@ public sealed class TeamImportDefinition(
                 if (deactivated.IsFailure)
                 {
                     row.Failed(deactivated.Error);
+                    continue;
+                }
+            }
+
+            if (data.OwnerOrganizationCode is { } ownerCode)
+            {
+                var owned = owners!.Value.Bind(o => o.FindOrganization(ownerCode) is { } organizationId
+                    ? o.Set(team.Id, organizationId, data.OwnerStartsOn ?? data.ActiveDate)
+                    : Result.Failure($"No business organization has the code '{ownerCode}'."));
+                if (owned.IsFailure)
+                {
+                    row.Failed(owned.Error);
                     continue;
                 }
             }

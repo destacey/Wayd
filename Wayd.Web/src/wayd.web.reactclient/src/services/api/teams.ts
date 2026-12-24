@@ -139,7 +139,7 @@ export const getTeamsCreateUrl = () => {
 }
 
 /**
- * `name` and `code` are each unique across teams and teams of teams; `code` is 2 to 10 uppercase letters and digits. `activeDate` (yyyy-MM-dd) is the day the team starts. The team starts with a Kanban, Count-sized operating model in the system time zone and the default working week; change it with Teams_SetOperatingModel. To place it under a team of teams, call Teams_AddTeamMembership; to staff it, Teams_AddMember. Returns the new team's `id` (UUID) and `key` (integer).
+ * `name` and `code` are each unique across teams and teams of teams; `code` is 2 to 10 uppercase letters and digits. `activeDate` (yyyy-MM-dd) is the day the team starts. The team starts with a Kanban, Count-sized operating model in the system time zone and the default working week; change it with Teams_SetOperatingModel. To place it under a team of teams, call Teams_AddTeamMembership; to staff it, Teams_AddMember. `ownerOrganizationId` sets the business organization accountable for a team that will have no team of teams above it, from `ownerStartsOn` (the active date when omitted). It needs `Permissions.BusinessOrganizations.View` (403 without it), and is refused while business organizations are turned off, and when the organization is not in the tree from that day on. Change it later with RecordOwners_Change. Returns the new team's `id` (UUID) and `key` (integer).
  * @summary Create a team.
  */
 export const teamsCreate = async (createTeamRequest: CreateTeamRequest, options?: Parameters<typeof apiFetch>[1]): Promise<ObjectIdAndKey> => {
@@ -216,7 +216,7 @@ export const getTeamsGetActivitiesUrl = (idOrKey: string,
 
 /**
  * Each entry has a `category` (Created, Updated, ScheduleChanged, StatusChanged, StateChanged, Health, Removed, Baseline), an `actorKind` (User, System, Import, Sync, Anonymous) with the acting `employee` when there is one, a `timestamp`, a one-line `summary`, and a `payload`: the event's fields as a JSON string. A change carries both ends, the value before and after. People in a payload are employee ids, not user ids. A Baseline entry marks where tracking began for a record that already existed, holding what it looked like then; nothing before it was recorded. An entry with `isRelated: true` was raised on another record and is listed here because it concerns this one; `raisedOn` names that record, or is null where it could not be resolved (typically removed since). Paged: the response carries `totalCount` and `hasNextPage`.
- * @summary Get a team's activity history, newest first: the team's creation, detail changes, activation and deactivation, members joining, leaving or changing roles (by employee and role id), its membership in a team of teams being added, re-dated or removed, and operating models being set, corrected or removed.
+ * @summary Get a team's activity history, newest first: the team's creation, detail changes, activation and deactivation, members joining, leaving or changing roles (by employee and role id), its membership in a team of teams being added, re-dated or removed, operating models being set, corrected or removed, and the owning business organization set on it being changed or corrected.
  */
 export const teamsGetActivities = async (idOrKey: string,
     params?: TeamsGetActivitiesParams, options?: Parameters<typeof apiFetch>[1]): Promise<PagedResponseOfActivityLogDto> => {
@@ -1354,7 +1354,7 @@ if (encodedParams.asOfDate != null) {
 }
 
 /**
- * The tree of teams of teams and teams active on `asOfDate` (an ISO 8601 date, its calendar date used; omit for today), placed by their memberships on that day: `organization` holds the top-level units, each with its `id`, `key`, `code`, `type` (Team or Team of Teams), `level` (0 at the top), `path` of codes and `children`; a team with no parent that day is at the top. `total` counts every unit and `maxDepth` is the deepest level. Teams only, not people: for members use Teams_GetMembers.
+ * The tree of teams of teams and teams active on `asOfDate` (an ISO 8601 date, its calendar date used; omit for today), placed by their memberships on that day: `organization` holds the top-level units, each with its `id`, `key`, `code`, `type` (Team or Team of Teams), `level` (0 at the top), `path` of codes, `owner` (the accountable business organization that day, null while that feature is off) and `children`; a team with no parent that day is at the top. `total` counts every unit and `maxDepth` is the deepest level. Teams only, not people: for members use Teams_GetMembers.
  * @summary Get the functional organization chart for a given date.
  */
 export const teamsGetFunctionalOrganizationChart = async (params?: TeamsGetFunctionalOrganizationChartParams, options?: Parameters<typeof apiFetch>[1]): Promise<FunctionalOrganizationChartDto> => {

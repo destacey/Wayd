@@ -65,6 +65,11 @@ public sealed record TeamDetailsDto : IMapFrom<Team>
     public TeamNavigationDto? TeamOfTeams { get; set; }
 
     /// <summary>
+    /// The business organization accountable for the team today, set or inherited; null while the business organizations feature is off.
+    /// </summary>
+    public TeamOwnerDto? Owner { get; set; }
+
+    /// <summary>
     /// The current operating model of the team.
     /// </summary>
     [Required]

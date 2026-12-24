@@ -13,6 +13,7 @@ before each call.
 
 - **`name` and `code` are each unique across teams and teams of teams.** A code is 2 to 10 uppercase letters and
   digits. Create returns both the UUID `id` and the integer `key`.
+- To set the business organization that owns a new team with no team of teams above it, pass `ownerOrganizationId`, and `ownerStartsOn` when it is not the active date. Leave both out for a team that will be nested: it inherits its owner. Setting one needs the Business Organizations view permission. See the `wayd-business-organizations` skill.
 - **A new team starts Kanban, sized by Count**, in the system time zone and the default working week. If the user
   wants Scrum or story points, set an operating model afterwards (see below). A new team of teams starts with the
   system time zone.

@@ -24,14 +24,14 @@ public sealed class SeedRunner(WaydSeedClient client, Action<string> log)
     public static IReadOnlyList<ISeedArea> Areas { get; } =
     [
         new EmployeesArea(),
+        new BusinessOrganizationFeatureFlagArea(),
+        new BusinessOrganizationLevelLabelsArea(),
+        new BusinessOrganizationsArea(),
         new TeamsArea(),
         new TeamHierarchyArea(),
         new RolesArea(),
         new StaffingArea(),
         new TeamMetricSetsArea(),
-        new BusinessOrganizationFeatureFlagArea(),
-        new BusinessOrganizationLevelLabelsArea(),
-        new BusinessOrganizationsArea(),
         new PpmSettingsArea(),
         new StrategicThemesArea(),
         new PortfoliosArea(),

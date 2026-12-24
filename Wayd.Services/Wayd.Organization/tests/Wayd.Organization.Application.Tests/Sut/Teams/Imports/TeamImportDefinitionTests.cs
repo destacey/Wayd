@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Moq;
 using NodaTime;
 using NodaTime.Testing;
+using Wayd.Common.Application.BusinessOrganizations.Ownership;
 using Wayd.Common.Application.Imports;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Application.Links;
@@ -28,6 +29,7 @@ public sealed class TeamImportDefinitionTests : IDisposable
 
     private readonly FakeOrganizationDbContext _dbContext = new();
     private readonly Mock<ILinkWriter> _linkWriter = new();
+    private readonly TeamOwnerTestHarness _owners;
     private readonly TeamImportDefinition _definition;
 
     public TeamImportDefinitionTests()
@@ -37,11 +39,14 @@ public sealed class TeamImportDefinitionTests : IDisposable
         var currentUser = new Mock<ICurrentUser>();
         currentUser.Setup(u => u.GetUserId()).Returns(SystemUser.Id);
 
+        _owners = new(_dbContext);
         _definition = new TeamImportDefinition(
             _dbContext, clock, currentUser.Object,
             Mock.Of<ISettings<SchedulingSettings>>(s => s.Get(It.IsAny<CancellationToken>()) == Task.FromResult(new SchedulingSettings())),
             Mock.Of<ISettings<GeneralSettings>>(s => s.Get(It.IsAny<CancellationToken>()) == Task.FromResult(new GeneralSettings())),
             _linkWriter.Object,
+            _owners.BusinessOrganizations,
+            _owners.Writer,
             new ImportPayloadSerializer());
 
         _linkWriter
@@ -99,6 +104,79 @@ public sealed class TeamImportDefinitionTests : IDisposable
 
         teams.Select(t => t.Code.Value).Should().BeEquivalentTo(["PAY", "PLAT"]);
         teamsOfTeams.Single().Code.Value.Should().Be("PAYG");
+    }
+
+    [Fact]
+    public async Task CreateTeams_SetsEachRowsOwner_FromItsOwnDayOrTheActiveDate()
+    {
+        // Arrange
+        LocalDate may = new(2026, 5, 1);
+        var rows = Rows(
+            Row(TeamType.Team, "Payments Core", "PAY") with { OwnerOrganizationCode = "emea" },
+            Row(TeamType.TeamOfTeams, "Payments Group", "PAYG") with { OwnerOrganizationCode = "APAC", OwnerStartsOn = may },
+            Row(TeamType.Team, "Platform Enablement", "PLAT"));
+
+        // Act
+        var result = await Run(CreatePass, rows);
+
+        // Assert
+        result.Value.Rows.Should().NotBeEmpty().And.AllSatisfy(r => r.Failed.Should().BeFalse());
+        var ids = result.Value.Rows.Select(r => r.CreatedEntityId!.Value).ToList();
+        _owners.StagedOwners().Should().BeEquivalentTo(
+            [(ids[0], "EMEA", new LocalDate(2026, 1, 1), (LocalDate?)null), (ids[1], "APAC", may, null)]);
+    }
+
+    [Theory]
+    [InlineData("NOSUCH", true, "No business organization has the code 'NOSUCH'")]
+    [InlineData("LATER", true, "LATER is not in the tree")]
+    [InlineData("EMEA", false, "turned off")]
+    public async Task CreateTeams_RejectsTheRowWhoseOwnerCannotBeSet_SettingNone(string code, bool featureOn, string reason)
+    {
+        // Arrange — LATER starts after the team does
+        _owners.BusinessOrganizations.AddOrganizations(_owners.Tree.Add("LATER", start: new LocalDate(2026, 4, 1)));
+        _owners.SetFeature(featureOn);
+        var rows = Rows(
+            Row(TeamType.Team, "Payments Core", "PAY") with { OwnerOrganizationCode = code },
+            Row(TeamType.Team, "Platform Enablement", "PLAT"));
+
+        // Act
+        var result = await Run(CreatePass, rows);
+
+        // Assert
+        result.Value.Rows.Select(r => r.Failed).Should().Equal(true, false);
+        result.Value.Rows[0].Error.Should().Contain(reason);
+        _owners.StagedOwners().Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("EMEA")]
+    [InlineData("NOSUCH")]
+    public async Task CreateTeams_RejectsARowNamingAnOwner_WithoutTellingWhetherItExists_WhenTheSubmitterCannotViewThem(string code)
+    {
+        // Arrange
+        _owners.SetCanViewOrganizations(false);
+        var rows = Rows(
+            Row(TeamType.Team, "Payments Core", "PAY") with { OwnerOrganizationCode = code },
+            Row(TeamType.Team, "Platform Enablement", "PLAT"));
+
+        // Act
+        var result = await Run(CreatePass, rows);
+
+        // Assert
+        result.Value.Rows.Select(r => r.Failed).Should().Equal(true, false);
+        result.Value.Rows[0].Error.Should().Be(RecordOwnershipErrors.CannotView);
+        _owners.StagedOwners().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task BeginExclusiveChange_HoldsTheBusinessOrganizationTree()
+    {
+        // Act
+        await using var unitOfWork = await _definition.BeginExclusiveChange(TestContext.Current.CancellationToken);
+        await unitOfWork!.CommitAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        _owners.BusinessOrganizations.CommitCallCount.Should().Be(1);
     }
 
     [Theory]

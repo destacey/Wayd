@@ -113,6 +113,12 @@ public sealed record EndBusinessOrganizationRequest
 {
     /// <summary>The last day it is in the tree, as `YYYY-MM-DD`, past or future.</summary>
     public LocalDate LastDay { get; set; }
+
+    /// <summary>
+    /// The id of the organization that owns, from the next day, every record this one would have. Required when it owns any
+    /// after its last day.
+    /// </summary>
+    public Guid? SuccessorId { get; set; }
 }
 
 public sealed class EndBusinessOrganizationRequestValidator : CustomValidator<EndBusinessOrganizationRequest>
@@ -120,6 +126,7 @@ public sealed class EndBusinessOrganizationRequestValidator : CustomValidator<En
     public EndBusinessOrganizationRequestValidator()
     {
         RuleFor(r => r.LastDay).NotEmpty();
+        RuleFor(r => r.SuccessorId).NotEqual(Guid.Empty);
     }
 }
 

@@ -9,6 +9,8 @@ using Wayd.Common.Application.Exceptions;
 using Wayd.Common.Application.Imports.Commands;
 using Wayd.Common.Application.Models;
 using Wayd.Common.Domain.FeatureManagement;
+using Wayd.Organization.Application.Teams.Dtos;
+using Wayd.Organization.Application.Teams.Queries;
 using Wayd.Web.Api.Extensions;
 using Wayd.Web.Api.Models.BusinessOrganizations;
 
@@ -53,7 +55,7 @@ public class BusinessOrganizationsController(IDispatcher dispatcher, ICsvService
     [MustHavePermission(ApplicationAction.View, ApplicationResource.BusinessOrganizations)]
     [EndpointSummary("Get one business organization.")]
     [EndpointDescription(
-        "Takes the UUID `id` or integer `key`. Returns its details, `state`, `ancestors` and `children` today, and `parentPeriods`: every parent it has had, has and will have. A period's `id` is what correcting it or canceling the move that opened it takes. `canBeDeleted` is false once anything has been, or is planned to be, beneath it; end it instead.")]
+        "Takes the UUID `id` or integer `key`. Returns its details, `state`, `ancestors` and `children` today, and `parentPeriods`: every parent it has had, has and will have. A period's `id` is what correcting it or canceling the move that opened it takes. `canBeDeleted` is false once anything has been, or is planned to be, beneath it, or it has owned a record that still exists; end it instead.")]
     [McpTool("BusinessOrganizations_Get", "Get business organization")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -81,6 +83,24 @@ public class BusinessOrganizationsController(IDispatcher dispatcher, ICsvService
 
         return result.Value is not null
             ? Ok(result.Value)
+            : NotFound();
+    }
+
+    [HttpGet("{idOrKey}/teams")]
+    [MustHavePermission(ApplicationAction.View, ApplicationResource.BusinessOrganizations)]
+    [MustHavePermission(ApplicationAction.View, ApplicationResource.Teams)]
+    [EndpointSummary("Get the team graphs a business organization owns today.")]
+    [EndpointDescription(
+        "Takes the UUID `id` or integer `key`. Returns the top of each graph by name: the teams and teams of teams beneath no other today that it owns, without those whose last active day has passed. Everything beneath them has the same owner. Graphs owned by the organizations beneath this one are not included. The root also owns every graph nobody set an owner for, marked by `isOwnerSet` false.")]
+    [McpTool("BusinessOrganizations_GetTeams", "List team graphs a business organization owns")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<List<OwnedTeamDto>>> GetTeams(string idOrKey, CancellationToken cancellationToken)
+    {
+        var teams = await _dispatcher.Send(new GetOwnedTeamsQuery(new IdOrKey(idOrKey)), cancellationToken);
+
+        return teams is not null
+            ? Ok(teams)
             : NotFound();
     }
 
@@ -224,7 +244,7 @@ public class BusinessOrganizationsController(IDispatcher dispatcher, ICsvService
     [MustHavePermission(ApplicationAction.Manage, ApplicationResource.BusinessOrganizations)]
     [EndpointSummary("End a business organization.")]
     [EndpointDescription(
-        "`lastDay` is its last day in the tree, past or future. It keeps its history and its code stays taken. Refused for the root, while another organization is still beneath it after that day (move or end those first), and when a move is planned for later (cancel it first).")]
+        "`lastDay` is its last day in the tree, past or future. It keeps its history and its code stays taken. Refused for the root, while another organization is still beneath it after that day (move or end those first), and when a move is planned for later (cancel it first). Refused too while it owns any record, such as a team, after that day, unless `successorId` names the organization that takes every such record from the next day; each record's activity shows the handover. BusinessOrganizations_GetTeams lists the teams it owns today; the refusal can also count inactive teams, teams now beneath another that kept an owner of their own, and teams planned to join it later, which that list leaves out.")]
     [McpTool("BusinessOrganizations_End", "End business organization")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -233,7 +253,7 @@ public class BusinessOrganizationsController(IDispatcher dispatcher, ICsvService
     [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult> End(Guid id, [FromBody] EndBusinessOrganizationRequest request, CancellationToken cancellationToken)
     {
-        var result = await _dispatcher.Send(new EndBusinessOrganizationCommand(id, request.LastDay), cancellationToken);
+        var result = await _dispatcher.Send(new EndBusinessOrganizationCommand(id, request.LastDay, request.SuccessorId), cancellationToken);
 
         return result.IsSuccess ? NoContent() : ErrorResult(result.Error);
     }
@@ -242,7 +262,7 @@ public class BusinessOrganizationsController(IDispatcher dispatcher, ICsvService
     [MustHavePermission(ApplicationAction.Manage, ApplicationResource.BusinessOrganizations)]
     [EndpointSummary("Rewrite a business organization's last day that was recorded wrongly.")]
     [EndpointDescription(
-        "For one that has an end, past or planned: replaces its last day with `lastDay`. Refused when it has no end (use BusinessOrganizations_End), when another organization is beneath it after that day, and when its parent is not in the tree until then.")]
+        "For one that has an end, past or planned: replaces its last day with `lastDay`. Refused when it has no end (use BusinessOrganizations_End), when another organization is beneath it after that day, and when its parent is not in the tree until then. An earlier day is refused while it owns records after it, unless `successorId` names the organization that takes them; they can include teams BusinessOrganizations_GetTeams leaves out, as for BusinessOrganizations_End. A later day does not bring back the records it handed over.")]
     [McpTool("BusinessOrganizations_CorrectEnd", "Correct business organization last day")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -251,7 +271,7 @@ public class BusinessOrganizationsController(IDispatcher dispatcher, ICsvService
     [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult> CorrectEnd(Guid id, [FromBody] EndBusinessOrganizationRequest request, CancellationToken cancellationToken)
     {
-        var result = await _dispatcher.Send(new CorrectBusinessOrganizationEndCommand(id, request.LastDay), cancellationToken);
+        var result = await _dispatcher.Send(new CorrectBusinessOrganizationEndCommand(id, request.LastDay, request.SuccessorId), cancellationToken);
 
         return result.IsSuccess ? NoContent() : ErrorResult(result.Error);
     }
@@ -260,7 +280,7 @@ public class BusinessOrganizationsController(IDispatcher dispatcher, ICsvService
     [MustHavePermission(ApplicationAction.Manage, ApplicationResource.BusinessOrganizations)]
     [EndpointSummary("Take back a business organization's end.")]
     [EndpointDescription(
-        "It stays beneath its last parent as though it had never ended, with no gap. Refused when it has no end, when that parent has an end, and when any day would then have more than seven levels. To change the last day rather than remove it, use BusinessOrganizations_CorrectEnd.")]
+        "It stays beneath its last parent as though it had never ended, with no gap. Records a successor took stay with the successor. Refused when it has no end, when that parent has an end, and when any day would then have more than seven levels. To change the last day rather than remove it, use BusinessOrganizations_CorrectEnd.")]
     [McpTool("BusinessOrganizations_Reinstate", "Reinstate business organization")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
@@ -277,7 +297,7 @@ public class BusinessOrganizationsController(IDispatcher dispatcher, ICsvService
     [MustHavePermission(ApplicationAction.Manage, ApplicationResource.BusinessOrganizations)]
     [EndpointSummary("Delete a business organization nothing has ever referred to.")]
     [EndpointDescription(
-        "For one created by mistake. Refused for the root and for any that has been, or is planned to be, a parent: use BusinessOrganizations_End for those.")]
+        "For one created by mistake. Refused for the root, for any that has been, or is planned to be, a parent, and for any that has ever owned a record that still exists: use BusinessOrganizations_End for those.")]
     [McpTool("BusinessOrganizations_Delete", "Delete business organization")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]

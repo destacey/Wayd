@@ -18,13 +18,16 @@ public class GetTeamOfTeamsListQueryHandlerTests
     private static readonly Instant Now = Instant.FromUtc(2026, 6, 1, 5, 0);
 
     private readonly FakeOrganizationDbContext _dbContext = new();
+    private readonly TeamOwnerTestHarness _owners;
     private readonly GetTeamOfTeamsListQueryHandler _handler;
 
     public GetTeamOfTeamsListQueryHandlerTests()
     {
+        _owners = new(_dbContext);
         _handler = new GetTeamOfTeamsListQueryHandler(
             _dbContext,
-            new TestingSystemCalendar(new TestingDateTimeProvider(new FakeClock(Now))));
+            new TestingSystemCalendar(new TestingDateTimeProvider(new FakeClock(Now))),
+            _owners.Reader);
     }
 
     [Fact]
@@ -42,5 +45,22 @@ public class GetTeamOfTeamsListQueryHandlerTests
 
         // Assert
         result.Single(t => t.Id == child.Id).TeamOfTeams.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Handle_ShowsEachOnesOwnerToday()
+    {
+        // Arrange
+        var owned = new TeamOfTeamsFaker(ActiveDate).Generate();
+        var unowned = new TeamOfTeamsFaker(ActiveDate).Generate();
+        _dbContext.AddTeamOfTeams([owned, unowned]);
+        _owners.SetOwner(owned.Id, _owners.Emea, new LocalDate(2026, 5, 31));
+
+        // Act
+        var result = await _handler.Handle(new GetTeamOfTeamsListQuery(), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Single(t => t.Id == owned.Id).Owner!.Organization.Code.Should().Be("EMEA");
+        result.Single(t => t.Id == unowned.Id).Owner!.Organization.Code.Should().Be("COMPANY");
     }
 }

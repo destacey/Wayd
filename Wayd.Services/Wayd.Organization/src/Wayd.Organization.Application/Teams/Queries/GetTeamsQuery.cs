@@ -16,11 +16,13 @@ public sealed record GetTeamsQuery : IQuery<IReadOnlyList<TeamListDto>>
 
 public sealed class GetTeamsQueryHandler(
     IOrganizationDbContext organizationDbContext,
-    ISystemCalendar systemCalendar)
+    ISystemCalendar systemCalendar,
+    TeamOwnerReader teamOwners)
     : IQueryHandler<GetTeamsQuery, IReadOnlyList<TeamListDto>>
 {
     private readonly IOrganizationDbContext _organizationDbContext = organizationDbContext;
     private readonly ISystemCalendar _systemCalendar = systemCalendar;
+    private readonly TeamOwnerReader _teamOwners = teamOwners;
 
     public async Task<IReadOnlyList<TeamListDto>> Handle(GetTeamsQuery request, CancellationToken cancellationToken)
     {
@@ -38,9 +40,15 @@ public sealed class GetTeamsQueryHandler(
         var cfg = TeamListDto.CreateTypeAdapterConfig(today);
 
         // Stable, so an MCP caller's offset slices the same list on every call.
-        return await query
+        var teams = await query
             .OrderBy(t => t.Key)
             .ProjectToType<TeamListDto>(cfg)
             .ToListAsync(cancellationToken);
+
+        var owners = await _teamOwners.OwnersOn([.. teams.Select(t => t.Id)], today, cancellationToken);
+        foreach (var team in teams)
+            team.Owner = owners.GetValueOrDefault(team.Id);
+
+        return teams;
     }
 }

@@ -60,6 +60,15 @@ public sealed partial class TeamCsvRow
 
     /// <summary>The record's links, <c>Name|URL</c> entries separated by semicolons. See <see cref="Generation.SeedLinks"/>.</summary>
     public string? Links { get; init; }
+
+    /// <summary>
+    /// The business organization that owns the team, by code; null for a team beneath another. Set once the hierarchy is
+    /// complete, by <see cref="Generation.TeamOwnerGenerator"/>.
+    /// </summary>
+    public string? OwnerOrganizationCode { get; set; }
+
+    /// <summary>The first day it is the owner.</summary>
+    public DateOnly? OwnerStartsOn { get; set; }
 }
 
 /// <summary>One row of the staffing CSV: one employee on one team in one role, all by natural key.</summary>

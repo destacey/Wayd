@@ -1,4 +1,5 @@
 ﻿using Mapster;
+using Wayd.Organization.Application.Teams;
 
 namespace Wayd.Organization.Application.TeamsOfTeams.Queries;
 
@@ -21,12 +22,14 @@ public sealed record GetTeamOfTeamsQuery : IQuery<TeamOfTeamsDetailsDto?>
 public sealed class GetTeamOfTeamsQueryHandler(
     IOrganizationDbContext organizationDbContext,
     ILogger<GetTeamOfTeamsQueryHandler> logger,
-    ISystemCalendar systemCalendar)
+    ISystemCalendar systemCalendar,
+    TeamOwnerReader teamOwners)
     : IQueryHandler<GetTeamOfTeamsQuery, TeamOfTeamsDetailsDto?>
 {
     private readonly IOrganizationDbContext _organizationDbContext = organizationDbContext;
     private readonly ILogger<GetTeamOfTeamsQueryHandler> _logger = logger;
     private readonly ISystemCalendar _systemCalendar = systemCalendar;
+    private readonly TeamOwnerReader _teamOwners = teamOwners;
 
     public async Task<TeamOfTeamsDetailsDto?> Handle(GetTeamOfTeamsQuery request, CancellationToken cancellationToken)
     {
@@ -53,8 +56,12 @@ public sealed class GetTeamOfTeamsQueryHandler(
         var today = await _systemCalendar.Today(cancellationToken);
         var cfg = TeamOfTeamsDetailsDto.CreateTypeAdapterConfig(today);
 
-        return await query
+        var team = await query
             .ProjectToType<TeamOfTeamsDetailsDto>(cfg)
             .FirstOrDefaultAsync(cancellationToken);
+        if (team is not null)
+            team.Owner = await _teamOwners.OwnerOn(team.Id, today, cancellationToken);
+
+        return team;
     }
 }

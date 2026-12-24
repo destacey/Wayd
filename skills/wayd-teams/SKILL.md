@@ -33,9 +33,13 @@ Resolve a team name with `Teams_GetTeams`, which returns all three (active teams
 
 Planning Interval tools take the same UUID `id` as their `teamId`; a team has no separate id within a PI. For which tools, see the `wayd-pi` skill.
 
+## Owning business organization
+
+While business organizations are turned on, every team and team of teams in the lists and details, and every unit of `Teams_GetFunctionalOrganizationChart`, has an `owner`: the part of the business accountable for it. `inheritedFrom` names the team of teams above it that the owner is set on, and `isSet` false means nobody set one and it belongs to the top of the company. To list or group teams by business organization, use `owner.organization` from those results. To set, change or correct an owner, read the `wayd-business-organizations` skill.
+
 ## Activity history
 
-`Teams_GetActivities` returns the team's recorded changes, newest first: creation, detail changes, activation and deactivation, membership changes, team-of-teams membership, and operating models.
+`Teams_GetActivities` returns the team's recorded changes, newest first: creation, detail changes, activation and deactivation, membership changes, team-of-teams membership, operating models, and changes to the owning business organization set on it.
 
 - Member entries carry employee and role ids, not names. Resolve employee ids with `Employees_GetList` (see the `wayd-employees` skill) or against `employee.id` from `Users_GetUsers`, and role ids with `TeamMemberRoles_GetList` (pass `includeInactive: true`). Report any id you cannot resolve as an id — never guess who or what it is.
 - Each `payload` is a JSON string carrying the value before and after the change.

@@ -7,7 +7,7 @@ namespace Wayd.Organization.Application.Teams.Queries;
 
 public sealed record GetFunctionalOrganizationChartQuery(LocalDate? AsOfDate = null) : IQuery<FunctionalOrganizationChartDto>;
 
-public sealed class GetFunctionalOrganizationChartQueryHandler(IOrganizationDbContext organizationDbContext, ILogger<GetFunctionalOrganizationChartQueryHandler> logger, ISystemCalendar systemCalendar) : IQueryHandler<GetFunctionalOrganizationChartQuery, FunctionalOrganizationChartDto>
+public sealed class GetFunctionalOrganizationChartQueryHandler(IOrganizationDbContext organizationDbContext, ILogger<GetFunctionalOrganizationChartQueryHandler> logger, ISystemCalendar systemCalendar, TeamOwnerReader teamOwners) : IQueryHandler<GetFunctionalOrganizationChartQuery, FunctionalOrganizationChartDto>
 {
     private const string RequestName = nameof(GetFunctionalOrganizationChartQuery);
     private const string PathSeparator = " -> ";
@@ -15,6 +15,7 @@ public sealed class GetFunctionalOrganizationChartQueryHandler(IOrganizationDbCo
     private readonly IOrganizationDbContext _organizationDbContext = organizationDbContext;
     private readonly ILogger<GetFunctionalOrganizationChartQueryHandler> _logger = logger;
     private readonly ISystemCalendar _systemCalendar = systemCalendar;
+    private readonly TeamOwnerReader _teamOwners = teamOwners;
 
     public async Task<FunctionalOrganizationChartDto> Handle(GetFunctionalOrganizationChartQuery request, CancellationToken cancellationToken)
     {
@@ -38,7 +39,8 @@ public sealed class GetFunctionalOrganizationChartQueryHandler(IOrganizationDbCo
             };
         }
 
-        var rootUnits = BuildOrganizationalHierarchy(nodes);
+        var owners = await _teamOwners.OwnersOn([.. nodes.Select(n => n.Id)], asOfDate, cancellationToken);
+        var rootUnits = BuildOrganizationalHierarchy(nodes, owners);
 
         _logger.LogDebug("{RequestName}: Built functional organization chart with {RootCount} root organizational units and {TotalCount} overall units", RequestName, rootUnits.Count, nodes.Count);
 
@@ -148,8 +150,9 @@ public sealed class GetFunctionalOrganizationChartQueryHandler(IOrganizationDbCo
     /// Converts a flat list of team hierarchy nodes into a hierarchical DTO structure.
     /// </summary>
     /// <param name="nodes">The flat list of team nodes</param>
+    /// <param name="owners">The business organization that owns each team on the chart's date.</param>
     /// <returns>A list of root organizational units with their child hierarchies</returns>
-    private static List<OrganizationalUnitDto> BuildOrganizationalHierarchy(List<TeamHierarchyNode> nodes)
+    private static List<OrganizationalUnitDto> BuildOrganizationalHierarchy(List<TeamHierarchyNode> nodes, IReadOnlyDictionary<Guid, TeamOwnerDto> owners)
     {
         var childrenByParentId = nodes
             .Where(n => n.ParentId.HasValue)
@@ -158,7 +161,7 @@ public sealed class GetFunctionalOrganizationChartQueryHandler(IOrganizationDbCo
         return nodes
             .Where(n => n.ParentId == null)
             .OrderBy(n => n.Name)
-            .Select(n => ToOrganizationalUnit(n, childrenByParentId))
+            .Select(n => ToOrganizationalUnit(n, childrenByParentId, owners))
             .ToList();
     }
 
@@ -166,11 +169,12 @@ public sealed class GetFunctionalOrganizationChartQueryHandler(IOrganizationDbCo
     /// Converts a team hierarchy node and its children into an organizational unit DTO with a nested hierarchy structure.
     /// The Children property is null when the node has no children.
     /// </summary>
-    private static OrganizationalUnitDto ToOrganizationalUnit(TeamHierarchyNode node, ILookup<Guid, TeamHierarchyNode> childrenByParentId)
+    private static OrganizationalUnitDto ToOrganizationalUnit(
+        TeamHierarchyNode node, ILookup<Guid, TeamHierarchyNode> childrenByParentId, IReadOnlyDictionary<Guid, TeamOwnerDto> owners)
     {
         var children = childrenByParentId[node.Id]
             .OrderBy(n => n.Name)
-            .Select(n => ToOrganizationalUnit(n, childrenByParentId))
+            .Select(n => ToOrganizationalUnit(n, childrenByParentId, owners))
             .ToList();
 
         return new OrganizationalUnitDto
@@ -182,6 +186,7 @@ public sealed class GetFunctionalOrganizationChartQueryHandler(IOrganizationDbCo
             Type = SimpleNavigationDto.FromEnum(node.Type),
             Level = node.Level,
             Path = node.Path,
+            Owner = owners.GetValueOrDefault(node.Id),
             Children = children.Count != 0 ? children : null
         };
     }

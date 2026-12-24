@@ -115,7 +115,7 @@ export const getTeamsOfTeamsCreateUrl = () => {
 }
 
 /**
- * `name` and `code` are each unique across teams and teams of teams; `code` is 2 to 10 uppercase letters and digits. `activeDate` (yyyy-MM-dd) is the day it starts. It starts with an operating model in the system time zone. To nest it under another team of teams, call TeamsOfTeams_AddTeamMembership; to put teams under it, call Teams_AddTeamMembership on each team. Returns the new team of teams' `id` (UUID) and `key` (integer).
+ * `name` and `code` are each unique across teams and teams of teams; `code` is 2 to 10 uppercase letters and digits. `activeDate` (yyyy-MM-dd) is the day it starts. It starts with an operating model in the system time zone. To nest it under another team of teams, call TeamsOfTeams_AddTeamMembership; to put teams under it, call Teams_AddTeamMembership on each team. `ownerOrganizationId` sets the business organization accountable for one that will have no team of teams above it, from `ownerStartsOn` (the active date when omitted). It needs `Permissions.BusinessOrganizations.View` (403 without it), and is refused while business organizations are turned off, and when the organization is not in the tree from that day on. Change it later with RecordOwners_Change. Returns the new team of teams' `id` (UUID) and `key` (integer).
  * @summary Create a team of teams.
  */
 export const teamsOfTeamsCreate = async (createTeamOfTeamsRequest: CreateTeamOfTeamsRequest, options?: Parameters<typeof apiFetch>[1]): Promise<ObjectIdAndKey> => {
@@ -193,7 +193,7 @@ export const getTeamsOfTeamsGetActivitiesUrl = (idOrKey: string,
 
 /**
  * Takes the UUID or integer key. Each entry has a `category` (Created, Updated, ScheduleChanged, StatusChanged, StateChanged, Health, Removed, Baseline), an `actorKind` (User, System, Import, Sync, Anonymous) with the acting `employee` when there is one, a `timestamp`, a one-line `summary`, and a `payload`: the event's fields as a JSON string. A change carries both ends, the value before and after. People in a payload are employee ids, not user ids. A Baseline entry marks where tracking began for a record that already existed; nothing before it was recorded. Paged: the response carries `totalCount` and `hasNextPage`.
- * @summary Get a team of teams' activity history, newest first: its creation, detail changes, activation and deactivation, members joining, leaving or changing roles (by employee and role id), its own membership in a parent team of teams being added, re-dated or removed, and operating models being set, corrected or removed.
+ * @summary Get a team of teams' activity history, newest first: its creation, detail changes, activation and deactivation, members joining, leaving or changing roles (by employee and role id), its own membership in a parent team of teams being added, re-dated or removed, operating models being set, corrected or removed, and the owning business organization set on it being changed or corrected.
  */
 export const teamsOfTeamsGetActivities = async (idOrKey: string,
     params?: TeamsOfTeamsGetActivitiesParams, options?: Parameters<typeof apiFetch>[1]): Promise<PagedResponseOfActivityLogDto> => {

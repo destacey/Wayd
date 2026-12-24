@@ -2069,6 +2069,22 @@ export interface ChangeProjectProgramRequest {
 }
 
 /**
+ * Gives a record another owning business organization from a day.
+ */
+export interface ChangeRecordOwnerRequest {
+  /** The id of the new owner. */
+  organizationId: string;
+  /** The first day it is the owner, as `YYYY-MM-DD`, past or future. */
+  effectiveOn: string & { readonly __brand: 'CalendarDate' };
+  /**
+     * The last day it is the owner, after which the owner it replaced is again; null when it stays the owner. Needed for an
+     * organization that has an end.
+     * @nullable
+     */
+  lastDay?: string & { readonly __brand: 'CalendarDate' } | null;
+}
+
+/**
  * A request to change the workflow followed by every record whose type has no entry in a scheme.
  */
 export interface ChangeWorkflowSchemeDefaultRequest {
@@ -2457,6 +2473,16 @@ export interface CorrectKpiMeasurementRequest {
      * @nullable
      */
   note?: string | null;
+}
+
+/**
+ * What a mistaken owner period should have said.
+ */
+export interface CorrectRecordOwnerPeriodRequest {
+  /** The id of the owner the period should name. */
+  organizationId: string;
+  /** The day the period should start, as `YYYY-MM-DD`. Ignored when it is given the owner of the period before. */
+  start: string & { readonly __brand: 'CalendarDate' };
 }
 
 /**
@@ -4361,6 +4387,18 @@ export interface CreateTeamOfTeamsRequest {
   description?: string | null;
   /** The day the team of teams becomes active, in `YYYY-MM-DD` form. Required. */
   activeDate: string & { readonly __brand: 'CalendarDate' };
+  /**
+     * The id of the business organization that owns the team of teams, for one with no other above it; null sets none, and
+     * the top of the business organization tree is the owner.
+     * @nullable
+     */
+  ownerOrganizationId?: string | null;
+  /**
+     * The first day it is the owner, in `YYYY-MM-DD` form; null is the active date. The organization must be in the tree from that
+     * day on.
+     * @nullable
+     */
+  ownerStartsOn?: string & { readonly __brand: 'CalendarDate' } | null;
 }
 
 /**
@@ -4387,6 +4425,18 @@ export interface CreateTeamRequest {
   description?: string | null;
   /** The day the team becomes active, in `YYYY-MM-DD` form. Required. */
   activeDate: string & { readonly __brand: 'CalendarDate' };
+  /**
+     * The id of the business organization that owns the team, for one with no team of teams above it; null sets none, and
+     * the top of the business organization tree is the owner.
+     * @nullable
+     */
+  ownerOrganizationId?: string | null;
+  /**
+     * The first day it is the owner, in `YYYY-MM-DD` form; null is the active date. The organization must be in the tree from that
+     * day on.
+     * @nullable
+     */
+  ownerStartsOn?: string & { readonly __brand: 'CalendarDate' } | null;
 }
 
 export type CreateTeamsConnectionRequestType = typeof CreateTeamsConnectionRequestType[keyof typeof CreateTeamsConnectionRequestType];
@@ -6117,6 +6167,12 @@ export interface EmployeeTimeAwayRequest {
 export interface EndBusinessOrganizationRequest {
   /** The last day it is in the tree, as `YYYY-MM-DD`, past or future. */
   lastDay: string & { readonly __brand: 'CalendarDate' };
+  /**
+     * The id of the organization that owns, from the next day, every record this one would have. Required when it owns any
+     * after its last day.
+     * @nullable
+     */
+  successorId?: string | null;
 }
 
 /**
@@ -6803,6 +6859,21 @@ export interface FrozenStatusDto {
 }
 
 /**
+ * The business organization accountable for a team or team of teams on a day.
+ */
+export interface TeamOwnerDto {
+  /** The business organization. */
+  organization: BusinessOrganizationReferenceDto;
+  /**
+     * Whether someone set it, on this team or on one above it. False when nobody has, and the team belongs to the top of the
+     * business organization tree.
+     */
+  isSet: boolean;
+  /** The team of teams above it that the owner is set on; null when it is set on the team itself or not at all. */
+  inheritedFrom?: TeamNavigationDto | null;
+}
+
+/**
  * A team or team of teams in the functional organization chart, with the units beneath it.
  */
 export interface OrganizationalUnitDto {
@@ -6820,6 +6891,8 @@ export interface OrganizationalUnitDto {
   level: number;
   /** The codes of the units from the top of the chart down to this one, joined by " -&gt; ". */
   path: string;
+  /** The business organization accountable for the team on the chart's date, set or inherited; null while the business organizations feature is off. */
+  owner?: TeamOwnerDto | null;
   /**
      * The units directly beneath this one, ordered by name, or null when it has none.
      * @nullable
@@ -9430,6 +9503,18 @@ export interface ImportTeamRequest {
      * @nullable
      */
   links?: string | null;
+  /**
+     * The code of the business organization that owns the team. For teams at the top of their hierarchy: a team beneath a
+     * team of teams has that one's owner, and this is kept but unused until it leaves. Blank sets none.
+     * @nullable
+     */
+  ownerOrganizationCode?: string | null;
+  /**
+     * The first day it is the owner; blank is `ActiveDate`. The organization must be in the tree from that day on.
+     * Needs `OwnerOrganizationCode`.
+     * @nullable
+     */
+  ownerStartsOn?: string & { readonly __brand: 'CalendarDate' } | null;
 }
 
 /**
@@ -13421,6 +13506,36 @@ export interface OperatingModelDefaultsDto {
 }
 
 /**
+ * The top of a team graph a business organization owns: a team or team of teams beneath no other today.
+ */
+export interface OwnedTeamDto {
+  /** The team's id. */
+  id: string;
+  /** The team's numeric key, used in its URL. */
+  key: number;
+  /**
+     * The team's name.
+     * @minLength 1
+     */
+  name: string;
+  /**
+     * The team's short code, unique across teams and teams of teams.
+     * @minLength 1
+     */
+  code: string;
+  /**
+     * The team type's display name: "Team" or "Team of Teams".
+     * @minLength 1
+     */
+  type: string;
+  /**
+     * Whether the owner is set on the team. False only under the top of the business organization tree, which owns every
+     * team with none set.
+     */
+  isOwnerSet: boolean;
+}
+
+/**
  * One page of results, with the paging position and the total across all pages.
  */
 export interface PagedResponseOfActivityLogDto {
@@ -16135,6 +16250,67 @@ export interface RecordMuteStatusDto {
      * @nullable
      */
   mutedOn?: string & { readonly __brand: 'Instant' } | null;
+}
+
+/**
+ * The record an owner is set on.
+ */
+export interface RecordOwnerSourceDto {
+  /** Its registered subject type, such as `organization.team`. */
+  subjectType: string;
+  /** Its id. */
+  subjectId: string;
+  /**
+     * Its name; null when you cannot read it.
+     * @nullable
+     */
+  name?: string | null;
+}
+
+/**
+ * The days a business organization is set as a record's owner.
+ */
+export interface RecordOwnerPeriodDto {
+  /** The period's id, which correcting it takes. */
+  id: string;
+  /** The owner. */
+  organization: BusinessOrganizationReferenceDto;
+  /** The first day. */
+  start: string & { readonly __brand: 'CalendarDate' };
+  /**
+     * The last day, inclusive; null when none is planned.
+     * @nullable
+     */
+  end?: string & { readonly __brand: 'CalendarDate' } | null;
+}
+
+/**
+ * Which business organization owns a record on a day, and the owners set for the record itself.
+ */
+export interface RecordOwnerDetailsDto {
+  /**
+     * The record's name.
+     * @minLength 1
+     */
+  name: string;
+  /** The day `owner` and `isInherited` are for. */
+  asAt: string & { readonly __brand: 'CalendarDate' };
+  /** The business organization that owns the record that day. */
+  owner: BusinessOrganizationReferenceDto;
+  /**
+     * The record the owner is set on: this one, or the one above it that it inherits from. Null when no owner is set, and
+     * the root of the tree is the owner.
+     */
+  setOn?: RecordOwnerSourceDto | null;
+  /** Whether the record has a parent that day, and so has its parent's owner whatever is set on it. */
+  isInherited: boolean;
+  /** Whether you may set the record's owner. */
+  canAssign: boolean;
+  /**
+     * The owners set on this record, past and planned, in date order without gaps. Each counts only on days the record has
+     * no parent. Empty when none was ever set.
+     */
+  periods: RecordOwnerPeriodDto[];
 }
 
 /**
@@ -20428,6 +20604,8 @@ export interface TeamDetailsDto {
   isActive: boolean;
   /** The team of teams the team belongs to today, or null when it belongs to none. */
   teamOfTeams?: TeamNavigationDto | null;
+  /** The business organization accountable for the team today, set or inherited; null while the business organizations feature is off. */
+  owner?: TeamOwnerDto | null;
   /** The current operating model of the team. */
   operatingModel: TeamOperatingModelListDto;
 }
@@ -20459,6 +20637,8 @@ export interface TeamListDto {
   isActive: boolean;
   /** The team of teams the team belongs to today, or null when it belongs to none. */
   teamOfTeams?: TeamNavigationDto | null;
+  /** The business organization accountable for the team today, set or inherited; null while the business organizations feature is off. */
+  owner?: TeamOwnerDto | null;
 }
 
 /**
@@ -20585,6 +20765,8 @@ export interface TeamOfTeamsDetailsDto {
   isActive: boolean;
   /** The team of teams this one belongs to today, or null when it belongs to none. */
   teamOfTeams?: TeamNavigationDto | null;
+  /** The business organization accountable for the team of teams today, set or inherited; null while the business organizations feature is off. */
+  owner?: TeamOwnerDto | null;
 }
 
 /**
@@ -20614,6 +20796,8 @@ export interface TeamOfTeamsListDto {
   isActive: boolean;
   /** The team of teams this one belongs to today, or null when it belongs to none. */
   teamOfTeams?: TeamNavigationDto | null;
+  /** The business organization accountable for the team of teams today, set or inherited; null while the business organizations feature is off. */
+  owner?: TeamOwnerDto | null;
 }
 
 /**
@@ -25927,6 +26111,10 @@ export type BusinessOrganizationsImportParams = {
 
 export type BusinessOrganizationsImportBody = {
   file: Blob | File;
+};
+
+export type RecordOwnersGetParams = {
+  asAt?: string & { readonly __brand: 'CalendarDate' };
 };
 
 export type AzureDevOpsConnectionsGetConnectionTeamsParams = {

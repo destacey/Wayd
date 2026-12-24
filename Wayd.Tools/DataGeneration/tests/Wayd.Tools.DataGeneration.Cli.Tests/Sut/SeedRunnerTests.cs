@@ -86,16 +86,21 @@ public class SeedRunnerTests
     }
 
     [Fact]
-    public void Areas_FinalizeLast()
+    public void Areas_FinalizeAfterEveryAreaThatUsesAProject()
     {
         // Arrange & Act — a program or portfolio only closes once everything inside it is closed, so this
         // one is ordered by every area that creates something it might have to wait on
         ShouldDependOn(PpmArea.Finalize, PpmArea.Projects, PpmArea.ProjectDeliverables, PpmArea.ProjectTasks,
             PpmArea.ProjectStages, PpmArea.Initiatives);
 
-        // Assert
-        Ordered().Last().Should().Be(PpmArea.Finalize);
+        // Assert — an area with nothing to do with PPM may still run after it
+        var after = Ordered().SkipWhile(a => a != PpmArea.Finalize).Skip(1).ToList();
+        after.Where(DependsOnPpm).Should().BeEmpty();
     }
+
+    /// <summary>Whether an area waits on a PPM one, directly or through others.</summary>
+    private static bool DependsOnPpm(string area) =>
+        Area(area).DependsOn.Any(d => d.StartsWith("ppm.", StringComparison.Ordinal) || DependsOnPpm(d));
 
     [Fact]
     public void Areas_DeclareStageStatusesAfterTheTasksTheyWereComputedFrom()
@@ -268,6 +273,13 @@ public class SeedRunnerTests
     {
         // Arrange & Act & Assert
         ShouldDependOn(ProductManagementArea.ProductDependencies, ProductManagementArea.Products);
+    }
+
+    [Fact]
+    public void Areas_DeclareTeamsAfterTheBusinessOrganizationsThatOwnThem()
+    {
+        // Arrange & Act & Assert — a row names its owner by code, and is refused while the feature flag is off
+        ShouldDependOn(OrganizationArea.Teams, BusinessOrganizationArea.Organizations);
     }
 
     [Fact]

@@ -236,7 +236,7 @@ The endpoint serves eighteen pre-built skills that guide the assistant through c
 - **`/wayd-teams`** — Team lookup and resolving team names to IDs, backlog health, team work distribution reports, and managing teams, members, capacity, holiday calendars and risks
 - **`/wayd-users`** — User lookup, resolving names to UUIDs for assignees and project roles, and finding any record by name or key
 - **`/wayd-employees`** — Employees, their managers and direct reports, and time away
-- **`/wayd-business-organizations`** — The divisions, departments and other parts of the company in one dated tree: reading it on any day, planning a reorganisation, correcting a parent, and ending an organization (requires the `business-organizations` feature flag)
+- **`/wayd-business-organizations`** — The divisions, departments and other parts of the company in one dated tree: reading it on any day, planning a reorganisation, correcting a parent, ending an organization, and setting which one owns a team (requires the `business-organizations` feature flag)
 - **`/wayd-work`** — Workspaces, work items, sprints, and the work processes, types and statuses behind them
 - **`/wayd-estimation`** — Planning poker sessions and estimation scales
 - **`/wayd-imports`** — Loading CSV data: writing a file, checking it with a preflight, importing it, and following import runs
@@ -607,7 +607,8 @@ The endpoint also covers these areas:
 | `SystemSettings_*` | `teams` | Read the organization's default team metric set for each methodology, choose a methodology's set and its order, or return it to the one Wayd ships |
 | `Metrics_*` | `teams` | Read a team's metric set and its values, choose its metrics and how each is read, or return it to its default set |
 | `Employees_*` | `organization` | Look up employees, their managers and direct reports, release an employee from its people sync and activate one Wayd owns, and record or change time away |
-| `BusinessOrganizations_*`, `BusinessOrganizationLevelLabels_*` | `organization` | Read the tree of business organizations as at any day, one organization's parents over time and its history; create, update, move, end, reinstate and delete organizations, correct a parent period or cancel a move; manage the level labels. Offered only while the `business-organizations` flag is on |
+| `BusinessOrganizations_*`, `BusinessOrganizationLevelLabels_*` | `organization` | Read the tree of business organizations as at any day, one organization's parents over time and its history; create, update, move, end, reinstate and delete organizations, correct a parent period or cancel a move; manage the level labels; list the team graphs an organization owns. Offered only while the `business-organizations` flag is on |
+| `RecordOwners_*` | `organization` | Read which business organization owns a team or team of teams on any day and where it is inherited from, change the owner from a day, and correct an owner recorded wrongly. Offered only while the `business-organizations` flag is on |
 | `HolidayCalendars_*`, `TeamMemberRoles_*`, `TeamTypes_*` | `organization` | Manage holiday calendars and team member roles; list team types |
 | `Risks_*` | `organization` | List risks across teams or your own, read a risk and its history, create, update and delete risks, and list risk statuses, categories and grades |
 | `PlanningIntervals_*` | `planning` | Create and update planning intervals, their dates and teams, sprint mappings, objectives and their work items; read capacity, metrics and backlog |

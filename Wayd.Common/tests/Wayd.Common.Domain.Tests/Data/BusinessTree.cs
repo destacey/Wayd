@@ -18,7 +18,7 @@ public sealed class BusinessTree
     public BusinessTree()
     {
         Root = Saved(BusinessOrganization.CreateRoot("Company", new BusinessOrganizationCode("COMPANY"), null, EventActor.System, Now).Value);
-        Tree = new BusinessOrganizationTree([Root]);
+        Tree = new BusinessOrganizationTree([Root], []);
     }
 
     /// <summary>The moment every change is made at.</summary>

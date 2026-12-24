@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Wayd.Common.Application.Persistence;
 using Wayd.Common.Domain.BusinessOrganizations;
 
@@ -27,21 +28,37 @@ public sealed class BusinessOrganizationCommandScope(
     public Instant Now => _dateTimeProvider.Now;
 
     /// <summary>Loads the whole tree, tracked. To change it, hold the tree's lock first, as <see cref="ChangeTree{T}"/> does.</summary>
-    public async Task<BusinessOrganizationTree> LoadTree(CancellationToken cancellationToken) =>
+    /// <param name="ownerships">
+    /// Which ownerships the change can touch, since a company may have thousands. Null loads none, which is right only for
+    /// adding organizations: a new one owns nothing.
+    /// </param>
+    public async Task<BusinessOrganizationTree> LoadTree(Expression<Func<RecordOwnership, bool>>? ownerships, CancellationToken cancellationToken) =>
         new(await _dbContext.BusinessOrganizations
-            .Include(o => o.ParentPeriods)
-            .ToListAsync(cancellationToken));
+                .Include(o => o.ParentPeriods)
+                .ToListAsync(cancellationToken),
+            ownerships is null
+                ? []
+                : await _dbContext.RecordOwnerships
+                    .Include(o => o.Periods)
+                    .Where(ownerships)
+                    .ToListAsync(cancellationToken));
 
     /// <summary>
     /// Runs one change against the whole tree and saves it, one change at a time across every instance.
     /// </summary>
+    /// <param name="ownerships">Which ownerships the change can touch, as for <see cref="LoadTree"/>.</param>
     /// <param name="change">Makes the change, and says whether the domain allowed it. Nothing is saved when it failed.</param>
-    public async Task<Result<T>> ChangeTree<T>(Func<BusinessOrganizationTree, Task<Result<T>>> change, CancellationToken cancellationToken) =>
-        await ChangeInTurn(async () => await change(await LoadTree(cancellationToken)), cancellationToken);
+    public async Task<Result<T>> ChangeTree<T>(
+        Expression<Func<RecordOwnership, bool>>? ownerships, Func<BusinessOrganizationTree, Task<Result<T>>> change, CancellationToken cancellationToken) =>
+        await ChangeInTurn(async () => await change(await LoadTree(ownerships, cancellationToken)), cancellationToken);
 
-    /// <summary>Runs one change to one organization against the whole tree, as <see cref="ChangeTree{T}"/> does.</summary>
+    /// <summary>
+    /// Runs one change to one organization against the whole tree, as <see cref="ChangeTree{T}"/> does, with the ownership
+    /// of every record it has owned or will own.
+    /// </summary>
     public async Task<Result> ChangeOrganization(Guid id, Func<BusinessOrganization, BusinessOrganizationTree, Result> change, CancellationToken cancellationToken) =>
         await ChangeTree(
+            o => o.Periods.Any(p => p.OrganizationId == id),
             tree => Task.FromResult(tree.Find(id) is { } organization
                 ? change(organization, tree).Map(() => organization)
                 : Result.Failure<BusinessOrganization>(BusinessOrganizationErrors.NotFound)),

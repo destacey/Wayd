@@ -6,12 +6,13 @@ using Wayd.Common.Models;
 namespace Wayd.Common.Domain.BusinessOrganizations;
 
 /// <summary>
-/// Every business organization with its parent periods, which is what the rules about shape are checked against: no
-/// organization beneath itself, no parent that is not there, and no more than <see cref="MaxLevels"/> levels, on any day.
+/// Every business organization with its parent periods, and every record's ownership, which is what the rules are checked
+/// against: no organization beneath itself, no parent or owner that is not there, and no more than
+/// <see cref="MaxLevels"/> levels, on any day.
 /// </summary>
 /// <remarks>
-/// Build it from every organization with its periods loaded. One left out, or loaded without its periods, makes the
-/// checks pass or fail wrongly.
+/// To make a change, build it from every organization and every ownership, each with its periods loaded. One left out, or
+/// loaded without its periods, makes the checks pass or fail wrongly.
 /// </remarks>
 public sealed class BusinessOrganizationTree
 {
@@ -22,16 +23,27 @@ public sealed class BusinessOrganizationTree
     public const int MaxLevels = 7;
 
     private readonly Dictionary<Guid, BusinessOrganization> _organizations;
+    private readonly Dictionary<Guid, RecordOwnership> _ownerships;
 
     /// <param name="organizations">Every organization, each with its parent periods loaded.</param>
-    public BusinessOrganizationTree(IEnumerable<BusinessOrganization> organizations)
+    /// <param name="ownerships">
+    /// The ownerships the change can touch, each with its periods loaded: those naming the organization being changed, or
+    /// that of the record being given an owner. One left out is not checked, so an organization would end while still
+    /// owning it. None for a tree that is only read or added to.
+    /// </param>
+    public BusinessOrganizationTree(IEnumerable<BusinessOrganization> organizations, IEnumerable<RecordOwnership> ownerships)
     {
         Guard.Against.Null(organizations);
+        Guard.Against.Null(ownerships);
         _organizations = organizations.ToDictionary(o => o.Id);
+        _ownerships = ownerships.ToDictionary(o => o.Id);
     }
 
     /// <summary>Every organization in the tree, on any day.</summary>
     public IReadOnlyCollection<BusinessOrganization> Organizations => _organizations.Values;
+
+    /// <summary>The top of the tree, which owns every record with no other owner.</summary>
+    public BusinessOrganization Root => _organizations.Values.Single(o => o.IsRoot);
 
     /// <summary>The organization with the id, or null.</summary>
     public BusinessOrganization? Find(Guid id) => _organizations.GetValueOrDefault(id);
@@ -75,7 +87,38 @@ public sealed class BusinessOrganizationTree
     public bool IsParentOfAny(Guid organizationId) =>
         _organizations.Values.Any(o => o.ParentPeriods.Any(p => p.ParentId == organizationId));
 
+    /// <summary>The record's ownership, or null when no owner was ever set for it. Needs that ownership loaded.</summary>
+    public RecordOwnership? FindOwnership(OwnershipSubjectTypeDescriptor subjectType, Guid subjectId) =>
+        _ownerships.GetValueOrDefault(RecordOwnership.IdFor(subjectType, subjectId));
+
+    /// <summary>Whether the organization is, was or will be set as the owner of any record. Needs the ownerships naming it loaded.</summary>
+    public bool IsOwnerOfAny(Guid organizationId) =>
+        _ownerships.Values.Any(o => o.Periods.Any(p => p.OrganizationId == organizationId));
+
     internal void Add(BusinessOrganization organization) => _organizations.Add(organization.Id, organization);
+
+    internal void Add(RecordOwnership ownership) => _ownerships.Add(ownership.Id, ownership);
+
+    /// <summary>The ownerships in which the organization is set as owner on any day after <paramref name="date"/>.</summary>
+    internal IReadOnlyList<RecordOwnership> OwnedAfter(Guid organizationId, LocalDate date) =>
+        [.. _ownerships.Values.Where(o => o.IsOwnedAfter(organizationId, date))];
+
+    /// <summary>Whether the organization can own a record on every one of the days, which it must be in the tree for.</summary>
+    internal Result CheckCanOwn(Guid organizationId, FlexibleDateRange days)
+    {
+        if (Find(organizationId) is not { } organization)
+            return Result.Failure("The business organization was not found.");
+
+        return IsInTreeThroughout(organization, days)
+            ? Result.Success()
+            : Result.Failure($"{organization.Name} is not in the tree for the whole time {Describe(days)}, so it cannot be the owner then.");
+    }
+
+    private static bool IsInTreeThroughout(BusinessOrganization organization, FlexibleDateRange days) =>
+        organization.IsRoot || new FlexibleDateRange(organization.StartsOn!.Value, organization.EndsOn).Includes(days);
+
+    private static string Describe(FlexibleDateRange days) =>
+        $"from {days.Start.ToIso()} {(days.End is { } end ? $"to {end.ToIso()}" : "on")}";
 
     /// <summary>
     /// Whether the organization may have <paramref name="proposed"/> as its periods, checked on every day the tree
@@ -83,7 +126,8 @@ public sealed class BusinessOrganizationTree
     /// </summary>
     /// <param name="organization">The organization changing; it need not be in the tree yet.</param>
     /// <param name="proposed">All its periods as they would be, in date order and without gaps.</param>
-    internal Result Check(BusinessOrganization organization, IReadOnlyList<ProposedParentPeriod> proposed)
+    /// <param name="handingOver">Whether the change also gives another organization what this one owns after its last day.</param>
+    internal Result Check(BusinessOrganization organization, IReadOnlyList<ProposedParentPeriod> proposed, bool handingOver = false)
     {
         foreach (var period in proposed)
         {
@@ -93,8 +137,8 @@ public sealed class BusinessOrganizationTree
             if (Find(period.ParentId) is not { } parent)
                 return Result.Failure("The parent organization was not found.");
 
-            if (!parent.IsRoot && !new FlexibleDateRange(parent.StartsOn!.Value, parent.EndsOn).Includes(period.DateRange))
-                return Result.Failure($"{parent.Name} is not in the tree for the whole time from {period.DateRange.Start.ToIso()} {(period.DateRange.End is { } end ? $"to {end.ToIso()}" : "on")}, so it cannot be the parent then.");
+            if (!IsInTreeThroughout(parent, period.DateRange))
+                return Result.Failure($"{parent.Name} is not in the tree for the whole time {Describe(period.DateRange)}, so it cannot be the parent then.");
         }
 
         var first = proposed[0].DateRange.Start;
@@ -111,6 +155,11 @@ public sealed class BusinessOrganizationTree
             if (last is { } lastDay && period.DateRange.EffectiveEnd > lastDay)
                 return Result.Failure($"{child.Name} is still beneath {organization.Name} after {lastDay.ToIso()}. Move or end it first.");
         }
+
+        if (_ownerships.Values.SelectMany(o => o.Periods).Any(p => p.OrganizationId == organization.Id && p.DateRange.Start < first))
+            return Result.Failure($"{organization.Name} owns records before {first.ToIso()}, so it cannot start later than it does.");
+        if (!handingOver && last is { } final && OwnedAfter(organization.Id, final) is { Count: > 0 } owned)
+            return Result.Failure($"{organization.Name} still owns {(owned.Count == 1 ? "1 record" : $"{owned.Count} records")} after {final.ToIso()}. Name an organization to take over what it owns.");
 
         // An organization leaving never deepens the tree and periods have no gaps, so the shape only needs looking at on
         // the days a period starts.

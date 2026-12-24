@@ -63214,7 +63214,7 @@
           },
           "canBeDeleted": {
             "type": "boolean",
-            "description": "Whether it can be deleted: nothing has ever been, or is planned to be, beneath it. Any other is ended instead."
+            "description": "Whether it can be deleted: nothing has ever been, or is planned to be, beneath it, and it has never owned a record that still exists.\nAny other is ended instead."
           }
         },
         "additionalProperties": false,

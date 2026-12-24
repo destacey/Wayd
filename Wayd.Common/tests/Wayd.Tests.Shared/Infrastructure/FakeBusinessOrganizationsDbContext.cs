@@ -6,13 +6,14 @@ namespace Wayd.Tests.Shared.Infrastructure;
 
 /// <summary>An in-memory <see cref="IBusinessOrganizationsDbContext"/> for the business organization handlers.</summary>
 /// <remarks>
-/// Organizations carry their parent periods in memory, so a query that forgets <c>.Include(o =&gt; o.ParentPeriods)</c>
-/// still passes here. Only an integration test catches that.
+/// Organizations and ownerships carry their periods in memory, so a query that forgets its <c>.Include</c> still passes
+/// here. Only an integration test catches that.
 /// </remarks>
 public sealed class FakeBusinessOrganizationsDbContext : IBusinessOrganizationsDbContext
 {
     private readonly List<BusinessOrganization> _organizations = [];
     private readonly List<BusinessOrganizationLevelLabel> _labels = [];
+    private readonly List<RecordOwnership> _ownerships = [];
     private int _reads;
 
     public DbSet<BusinessOrganization> BusinessOrganizations
@@ -25,6 +26,8 @@ public sealed class FakeBusinessOrganizationsDbContext : IBusinessOrganizationsD
     }
 
     public DbSet<BusinessOrganizationLevelLabel> BusinessOrganizationLevelLabels => _labels.AsDbSet();
+
+    public DbSet<RecordOwnership> RecordOwnerships => _ownerships.AsDbSet();
 
     /// <summary>The number of times <see cref="SaveChangesAsync"/> has been called, including saves that threw.</summary>
     public int SaveChangesCallCount { get; private set; }
@@ -42,6 +45,8 @@ public sealed class FakeBusinessOrganizationsDbContext : IBusinessOrganizationsD
     public Exception? NextSaveThrows { get; set; }
 
     public void AddOrganizations(params IEnumerable<BusinessOrganization> organizations) => _organizations.AddRange(organizations);
+
+    public void AddOwnerships(params IEnumerable<RecordOwnership> ownerships) => _ownerships.AddRange(ownerships);
 
     public void AddLevelLabels(params IEnumerable<BusinessOrganizationLevelLabel> labels) => _labels.AddRange(labels);
 

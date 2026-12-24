@@ -30,7 +30,7 @@ public sealed class CreateBusinessOrganizationCommandHandler(BusinessOrganizatio
 
     public async Task<Result<ObjectIdAndKey>> Handle(CreateBusinessOrganizationCommand request, CancellationToken cancellationToken)
     {
-        var created = await _scope.ChangeTree(async tree =>
+        var created = await _scope.ChangeTree(ownerships: null, async tree =>
         {
             var code = new BusinessOrganizationCode(request.Code);
             if (tree.Organizations.Any(o => o.Code == code))

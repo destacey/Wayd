@@ -107,7 +107,7 @@ Wayd/
 
 - **Employee** — a person.
 - **BusinessOrganization** — a part of the company that is accountable for work, in one dated tree. Every change to
-  a parent is checked by `BusinessOrganizationTree`, which needs every organization with its `ParentPeriods` loaded,
+  a parent is checked by `BusinessOrganizationTree`, which needs every organization with its `ParentPeriods` loaded, and each `RecordOwnership` the change can touch,
   so handlers change the tree through `BusinessOrganizationCommandScope`: it takes a lock on the whole tree first,
   because two moves that are each allowed can together make a loop. It describes accountability and **restricts
   nothing**: never read it in an authorization check.
@@ -640,6 +640,37 @@ To put links on another kind of record:
    and the `ownerType` list in `LinksController`'s endpoint descriptions.
 
 No migration is needed: every owner type shares the same table.
+
+### Ownership by a business organization
+
+Which business organization is accountable for a record is stored in the platform (`RecordOwnership`, schema
+`BusinessOrganizations`), keyed by a registered subject type string and the record's id, like a KPI's subject. **No module
+stores an owner on its own aggregate, or works one out.** No module has registered a subject type yet.
+
+**Ask `GetRecordOwnersQuery` who owns a record.** It answers for many records over a range of days, or for one day given
+as both ends. On a day a record has a parent it has its parent's owner; at the top of its hierarchy it has the owner set
+for it, or the root of the tree when none is set. An owner set on a record that later joins a parent is kept but unused
+until it leaves again. The query checks no caller, so ask only about records the caller can read.
+
+An owner is a list of dated periods without gaps. A **change** (`ChangeRecordOwnerCommand`) closes one and opens the next
+on a day, past or future; a **correction** (`CorrectRecordOwnerPeriodCommand`) rewrites one recorded wrongly, and giving it
+the owner of the period before takes a change back. A change given a last day returns the record to the owner it replaced,
+which is how one that has since ended is recorded. Both are refused from a day on which the record has a parent. They
+take whoever may update the record, as its module answers, or a holder of
+`Permissions.BusinessOrganizations.Manage` who can read it, and never a read-only token (`OwnershipSubjectResolver`).
+
+**An organization cannot end while it owns a record after its last day**, unless the change names a successor, which takes
+every such record from the next day in the same save. One that has ever owned a record that still exists cannot be deleted. All of this is
+checked against the whole `BusinessOrganizationTree` under its lock, so a record cannot be given to an organization that is
+ending at that moment.
+
+To let a module's records be owned: declare an `OwnershipSubjectTypeDescriptor` per kind of record in its domain project,
+kinds that only inherit included; implement `IOwnershipSubjectType` for each in its Application project, `public`,
+answering `GetParentPeriods` for all the ids in one query; and register both in Infrastructure. An ownership has no
+foreign key to its record, so **delete records inside `IRecordOwnershipWriter.BeginRemoval`**, those with no owner
+included: it removes their ownership and returns a unit of work to save in and commit. That unit of work holds the tree's
+lock, and an owner change looks for its record only under that lock, so no owner can be set on a record while it is being
+deleted. An ownership left behind would keep the organizations it names from being deleted, or ending without a successor.
 
 ### Images in markdown
 

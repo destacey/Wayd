@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Wayd.Common.Application.BusinessOrganizations;
+using Wayd.Common.Application.BusinessOrganizations.Ownership;
 using Wayd.Common.Application.FeatureManagement;
 using Wayd.Links;
 using Wayd.Planning.Application.Persistence;
@@ -130,6 +131,9 @@ internal static class ConfigureServices
         services.AddScoped<IStrategicManagementDbContext>(sp => sp.GetRequiredService<WaydDbContext>());
         services.AddScoped<IWorkDbContext>(sp => sp.GetRequiredService<WaydDbContext>());
         services.AddScoped<BusinessOrganizationCommandScope>();
+        services.AddScoped<OwnershipSubjectResolver>();
+        services.AddScoped<RecordOwnershipCommandScope>();
+        services.AddScoped<IRecordOwnershipWriter, RecordOwnershipWriter>();
         services.AddScoped<IIncidentSeverityLevelUsageQuery, IncidentSeverityLevelUsageQuery>();
 
         return services;

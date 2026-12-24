@@ -5,7 +5,7 @@ using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Domain.Enums.Organization;
 using Wayd.Common.Domain.Events;
 using Wayd.Common.Domain.Models.Organizations;
-using Wayd.Organization.Application.Persistence;
+using Wayd.Infrastructure.Persistence.Context;
 using Wayd.Organization.Application.Teams.Queries;
 using Wayd.Organization.Domain.Models;
 using Wayd.Organization.IntegrationTests.Infrastructure;
@@ -42,9 +42,10 @@ public sealed class GetTeamQueryHandlerTests(SqlServerDbContextFixture fixture)
         return team;
     }
 
-    private static GetTeamQueryHandler Handler(IOrganizationDbContext context) =>
+    private static GetTeamQueryHandler Handler(WaydDbContext context) =>
         new(context, NullLogger<GetTeamQueryHandler>.Instance,
-            new TestingSystemCalendar(new TestingDateTimeProvider(new FakeClock(ActiveDate.PlusDays(10).At(new LocalTime(12, 0)).InUtc().ToInstant()))));
+            new TestingSystemCalendar(new TestingDateTimeProvider(new FakeClock(ActiveDate.PlusDays(10).At(new LocalTime(12, 0)).InUtc().ToInstant()))),
+            TeamOwners.Reader(context));
 
     [Fact]
     public async Task Handle_ReturnsTheCurrentModelsCadence()

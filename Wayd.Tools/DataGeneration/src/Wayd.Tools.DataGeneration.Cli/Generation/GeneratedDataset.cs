@@ -64,7 +64,8 @@ public sealed record GeneratedDataset(
     /// </summary>
     /// <remarks>
     /// The organization files are postable as they stand — every reference in them is a natural key the
-    /// generator owns. The other areas' files are the generated model, naming the records
+    /// generator owns. Top teams name an owner, so <c>teams.csv</c> needs business organizations turned on and
+    /// <c>business-organizations.csv</c> imported first. The other areas' files are the generated model, naming the records
     /// they point at rather than carrying ids, because those ids only exist once a run has created the
     /// records. They are for reading; <c>seed</c> resolves them stage by stage as it goes.
     /// </remarks>

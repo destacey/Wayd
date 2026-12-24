@@ -27,14 +27,41 @@ public class GetFunctionalOrganizationChartQueryHandlerTests
     private static readonly Instant SystemZoneMorningOfAsOf = Instant.FromUtc(2026, 6, 2, 5, 0);
 
     private readonly FakeOrganizationDbContext _dbContext = new();
+    private readonly TeamOwnerTestHarness _owners;
     private readonly GetFunctionalOrganizationChartQueryHandler _handler;
 
     public GetFunctionalOrganizationChartQueryHandlerTests()
     {
+        _owners = new(_dbContext);
         _handler = new GetFunctionalOrganizationChartQueryHandler(
             _dbContext,
             new Mock<ILogger<GetFunctionalOrganizationChartQueryHandler>>().Object,
-            new TestingSystemCalendar(new TestingDateTimeProvider(new FakeClock(SystemZoneMorningOfAsOf))));
+            new TestingSystemCalendar(new TestingDateTimeProvider(new FakeClock(SystemZoneMorningOfAsOf))),
+            _owners.Reader);
+    }
+
+    [Fact]
+    public async Task Handle_ShowsWhoOwnsEachTeamOnTheChartsDate()
+    {
+        // Arrange — ART changes hands in July, and TEAM follows it
+        var art = AddTeamOfTeams("Payments ART", "ART");
+        Place(AddTeam("Cards", "TEAM"), art);
+        LocalDate july = new(2026, 7, 1);
+        _owners.SetOwner(art.Id, _owners.Emea, july);
+        async Task<string[]> OwnersOn(LocalDate date)
+        {
+            var chart = await _handler.Handle(new GetFunctionalOrganizationChartQuery(date), TestContext.Current.CancellationToken);
+            var top = chart.Organization.Single();
+            return [top.Owner!.Organization.Code, top.Children!.Single().Owner!.Organization.Code];
+        }
+
+        // Act
+        var before = await OwnersOn(july.PlusDays(-1));
+        var after = await OwnersOn(july);
+
+        // Assert
+        before.Should().Equal("COMPANY", "COMPANY");
+        after.Should().Equal("EMEA", "EMEA");
     }
 
     [Fact]

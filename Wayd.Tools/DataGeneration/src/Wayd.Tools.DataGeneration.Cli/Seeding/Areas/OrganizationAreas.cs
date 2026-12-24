@@ -35,9 +35,10 @@ public sealed class EmployeesArea() : SeedArea(OrganizationArea.Employees)
 
 /// <summary>
 /// Loads the teams and teams of teams. Creating a team replicates it into the PPM, Planning and Work
-/// projections, which is why nothing that references a team can run until this has finished.
+/// projections, which is why nothing that references a team can run until this has finished. The rows name the business
+/// organization that owns each top team, so the tree comes first.
 /// </summary>
-public sealed class TeamsArea() : SeedArea(OrganizationArea.Teams)
+public sealed class TeamsArea() : SeedArea(OrganizationArea.Teams, BusinessOrganizationArea.Organizations)
 {
     public override bool ShouldRun(SeedContext context) => context.Org.Teams.Count > 0;
 

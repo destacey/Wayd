@@ -82,13 +82,13 @@ available in the PPM, Planning and Work areas just as one created in the app is.
 Because records reference each other, imports must be run in dependency order:
 
 ```
+Business organizations (needed by teams that name an owner)
+
 Employees
   → Teams (and Teams of Teams)
   → Team hierarchy (team memberships)
   → Team staffing (team members)
   → KPIs (with their measurements and checkpoint plans)
-
-Business organizations (any time)
 ```
 
 - **Employees first** — teams are staffed with them, and employees reference their manager by employee
@@ -100,7 +100,8 @@ Business organizations (any time)
   staffing. (The [data-generation tool](../../contributing/tools/data-generation.mdx) creates any missing
   roles for you as a separate step before staffing.)
 
-- **Business organizations stand alone** — they refer to no employee or team. Create the
+- **Business organizations before the teams they own** — the [teams import](#teams-import) can name the business
+  organization that owns each team. The organizations refer to no employee or team themselves. Create the
   [level labels](../business-organizations.mdx#level-labels) the file names first.
 
 ## Permissions
@@ -108,7 +109,7 @@ Business organizations (any time)
 | Import | Permission |
 |---|---|
 | Employees · Employee numbers | Import Employees |
-| Teams | Import Teams and Teams of Teams |
+| Teams | Import Teams and Teams of Teams, and View Business Organizations when a row names an owner |
 | Team staffing | Update Teams |
 | Team hierarchy | Manage Team Memberships |
 | Business organizations | Manage Business Organizations |
@@ -265,6 +266,13 @@ two; both share the same shape. Teams are flat here — the parent/child structu
 | `IsActive` | Yes | Whether the team is current: `true` or `false`. |
 | `InactiveDate` | Conditional | Required when `IsActive` is `false`; must be **after** `ActiveDate`. Must be empty when active. |
 | `Links` | No | Links to add to the team: `Name\|URL` entries separated by semicolons. See [Links](#links-column). |
+| `OwnerOrganizationCode` | No | The code of the [business organization](../business-organizations.mdx) that owns the team. Needs business organizations turned on. |
+| `OwnerStartsOn` | No | The first day it is the owner. Blank is `ActiveDate`. Needs `OwnerOrganizationCode`. |
+
+Give an owner only to teams at the top of their hierarchy. A team beneath a team of teams has that one's owner; one set on
+it here is kept, and counts only on days it has no team of teams above it. A row is rejected when no business organization
+has the code, or when the organization is not in the tree from the owner's first day on. A team with no owner belongs to
+the top of the business organization tree, so naming that organization is the same as leaving the owner blank.
 
 A file that repeats a name or a code fails when it is posted. A row whose name or code already belongs to a
 team is rejected, which fails the whole import. Each team is created with the same default operating model

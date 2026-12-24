@@ -7,6 +7,7 @@ using Wayd.Organization.Application.EmployeeCapacities;
 using Wayd.Organization.Application.EmployeeCapacities.Queries;
 using Wayd.Organization.Application.EmployeeCapacities.Dtos;
 using Wayd.Common.Application.Activities.Dtos;
+using Wayd.Common.Application.BusinessOrganizations.Ownership;
 using Wayd.Common.Application.Models;
 using Wayd.Organization.Application.Models;
 using Wayd.Organization.Application.Teams.Dtos;
@@ -76,7 +77,7 @@ public class TeamsOfTeamsController : ControllerBase
     [HttpGet("{idOrKey}/activities")]
     [MustHavePermission(ApplicationAction.View, ApplicationResource.Teams)]
     [EndpointSummary(
-        "Get a team of teams' activity history, newest first: its creation, detail changes, activation and deactivation, members joining, leaving or changing roles (by employee and role id), its own membership in a parent team of teams being added, re-dated or removed, and operating models being set, corrected or removed.")]
+        "Get a team of teams' activity history, newest first: its creation, detail changes, activation and deactivation, members joining, leaving or changing roles (by employee and role id), its own membership in a parent team of teams being added, re-dated or removed, operating models being set, corrected or removed, and the owning business organization set on it being changed or corrected.")]
     [EndpointDescription(
         "Takes the UUID or integer key. Each entry has a `category` (Created, Updated, ScheduleChanged, StatusChanged, StateChanged, Health, Removed, Baseline), an `actorKind` (User, System, Import, Sync, Anonymous) with the acting `employee` when there is one, a `timestamp`, a one-line `summary`, and a `payload`: the event's fields as a JSON string. A change carries both ends, the value before and after. People in a payload are employee ids, not user ids. A Baseline entry marks where tracking began for a record that already existed; nothing before it was recorded. Paged: the response carries `totalCount` and `hasNextPage`.")]
     [McpTool("TeamsOfTeams_GetActivities", "Get team of teams activity history")]
@@ -305,12 +306,18 @@ public class TeamsOfTeamsController : ControllerBase
     [MustHavePermission(ApplicationAction.Create, ApplicationResource.Teams)]
     [EndpointSummary("Create a team of teams.")]
     [EndpointDescription(
-        "`name` and `code` are each unique across teams and teams of teams; `code` is 2 to 10 uppercase letters and digits. `activeDate` (yyyy-MM-dd) is the day it starts. It starts with an operating model in the system time zone. To nest it under another team of teams, call TeamsOfTeams_AddTeamMembership; to put teams under it, call Teams_AddTeamMembership on each team. Returns the new team of teams' `id` (UUID) and `key` (integer).")]
+        "`name` and `code` are each unique across teams and teams of teams; `code` is 2 to 10 uppercase letters and digits. `activeDate` (yyyy-MM-dd) is the day it starts. It starts with an operating model in the system time zone. To nest it under another team of teams, call TeamsOfTeams_AddTeamMembership; to put teams under it, call Teams_AddTeamMembership on each team. `ownerOrganizationId` sets the business organization accountable for one that will have no team of teams above it, from `ownerStartsOn` (the active date when omitted). It needs `Permissions.BusinessOrganizations.View` (403 without it), and is refused while business organizations are turned off, and when the organization is not in the tree from that day on. Change it later with RecordOwners_Change. Returns the new team of teams' `id` (UUID) and `key` (integer).")]
     [McpTool("TeamsOfTeams_Create", "Create team of teams", Destructive = false)]
-    [ApiConventionMethod(typeof(WaydApiConventions), nameof(WaydApiConventions.CreateReturn201IdAndKey))]
+    [ProducesResponseType(typeof(ObjectIdAndKey), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(HttpValidationProblemDetails), StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<ObjectIdAndKey>> Create(CreateTeamOfTeamsRequest request, CancellationToken cancellationToken)
     {
         var result = await _dispatcher.Send(request.ToCreateTeamOfTeamsCommand(), cancellationToken);
+
+        if (result.IsFailure && RecordOwnershipErrors.IsForbidden(result.Error))
+            return Problem(detail: result.Error, statusCode: StatusCodes.Status403Forbidden);
 
         return result.IsSuccess
             ? CreatedAtAction(nameof(GetById), new { id = result.Value.Key }, result.Value)

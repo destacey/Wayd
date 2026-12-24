@@ -2730,6 +2730,20 @@ export const importTemplates = {
             description:
               'Links to add to the team, separated by semicolons, each written Name|URL — for example `Charter|https://example.com/charter; Team wiki|https://example.com/wiki`. A name cannot contain | or ;, and a ; inside a URL is written %3B. Each URL must be a full http or https address. A malformed entry rejects the row.',
           },
+          {
+            name: 'OwnerOrganizationCode',
+            type: 'text',
+            required: false,
+            description:
+              "The code of the business organization that owns the team. For teams at the top of their hierarchy: a team beneath a team of teams has that one's owner, and this is kept but unused until it leaves. Blank sets none.",
+          },
+          {
+            name: 'OwnerStartsOn',
+            type: 'date',
+            required: false,
+            description:
+              'The first day it is the owner; blank is `ActiveDate`. The organization must be in the tree from that day on. Needs `OwnerOrganizationCode`.',
+          },
         ],
       },
     ],

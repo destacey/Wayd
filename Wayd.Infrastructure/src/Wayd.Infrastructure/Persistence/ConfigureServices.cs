@@ -5,6 +5,8 @@ using Wayd.Common.Application.BusinessOrganizations;
 using Wayd.Common.Application.BusinessOrganizations.Ownership;
 using Wayd.Common.Application.FeatureManagement;
 using Wayd.Links;
+using Wayd.Organization.Application.Teams;
+using Wayd.Organization.Domain;
 using Wayd.Planning.Application.Persistence;
 using Wayd.ProductManagement.Application;
 using Wayd.ProductManagement.Application.IncidentSeveritySets;
@@ -134,7 +136,26 @@ internal static class ConfigureServices
         services.AddScoped<OwnershipSubjectResolver>();
         services.AddScoped<RecordOwnershipCommandScope>();
         services.AddScoped<IRecordOwnershipWriter, RecordOwnershipWriter>();
+        services.AddRecordOwnershipSubjects();
         services.AddScoped<IIncidentSeverityLevelUsageQuery, IncidentSeverityLevelUsageQuery>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// Registers every kind of record a business organization can own: its descriptor and the implementation that answers
+    /// who may set its owner and what its parents were.
+    /// </summary>
+    /// <remarks>
+    /// By hand rather than by the marker scan, which binds each class to its first interface only. A subject type not
+    /// registered here is refused by every ownership endpoint.
+    /// </remarks>
+    private static IServiceCollection AddRecordOwnershipSubjects(this IServiceCollection services)
+    {
+        OrganizationOwnershipSubjects.Register();
+
+        services.AddScoped<IOwnershipSubjectType, TeamOwnershipSubjectType>();
+        services.AddScoped<TeamOwnerReader>();
 
         return services;
     }

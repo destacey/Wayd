@@ -17,6 +17,11 @@ namespace Wayd.Organization.Application.Teams.Dtos;
 /// <see cref="Links"/> is the row's <c>Links</c> cell as written, read by the import so a malformed entry rejects
 /// only its row.
 /// </para>
+/// <para>
+/// <see cref="OwnerOrganizationCode"/> is the code of the business organization that owns the team from
+/// <see cref="OwnerStartsOn"/>, or from <see cref="ActiveDate"/> when that is null. It counts only on days the team is
+/// beneath no other, which this file cannot say.
+/// </para>
 /// </summary>
 public sealed record ImportTeamDto(
     TeamType Type,
@@ -26,7 +31,9 @@ public sealed record ImportTeamDto(
     LocalDate ActiveDate,
     bool IsActive = true,
     LocalDate? InactiveDate = null,
-    string? Links = null);
+    string? Links = null,
+    string? OwnerOrganizationCode = null,
+    LocalDate? OwnerStartsOn = null);
 
 public sealed class ImportTeamDtoValidator : CustomValidator<ImportTeamDto>
 {
@@ -49,6 +56,11 @@ public sealed class ImportTeamDtoValidator : CustomValidator<ImportTeamDto>
 
         RuleFor(t => t.ActiveDate)
             .NotEmpty();
+
+        RuleFor(t => t.OwnerStartsOn)
+            .Null()
+            .When(t => string.IsNullOrWhiteSpace(t.OwnerOrganizationCode))
+            .WithMessage("An OwnerStartsOn needs an OwnerOrganizationCode.");
 
         // An inactive team must carry an inactive date, and (matching the domain's Deactivate rule) that
         // date must be after the active date. An active team must not carry an inactive date.

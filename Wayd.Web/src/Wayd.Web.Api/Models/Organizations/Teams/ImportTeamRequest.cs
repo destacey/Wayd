@@ -51,13 +51,28 @@ public sealed partial class ImportTeamRequest
     /// </summary>
     public string? Links { get; set; }
 
+    /// <summary>
+    /// The code of the business organization that owns the team. For teams at the top of their hierarchy: a team beneath a
+    /// team of teams has that one's owner, and this is kept but unused until it leaves. Blank sets none.
+    /// </summary>
+    public string? OwnerOrganizationCode { get; set; }
+
+    /// <summary>
+    /// The first day it is the owner; blank is <c>ActiveDate</c>. The organization must be in the tree from that day on.
+    /// Needs <c>OwnerOrganizationCode</c>.
+    /// </summary>
+    public DateOnly? OwnerStartsOn { get; set; }
+
     public ImportTeamDto ToImportTeamDto()
     {
         var teamType = Enum.Parse<TeamType>(Type.Trim(), ignoreCase: true);
         var activeDate = ActiveDate.ToLocalDate();
         var inactiveDate = InactiveDate?.ToLocalDate();
 
-        return new ImportTeamDto(teamType, Name, (TeamCode)Code, Description, activeDate, IsActive, inactiveDate, Links);
+        var ownerCode = string.IsNullOrWhiteSpace(OwnerOrganizationCode) ? null : OwnerOrganizationCode.Trim();
+
+        return new ImportTeamDto(
+            teamType, Name, (TeamCode)Code, Description, activeDate, IsActive, inactiveDate, Links, ownerCode, OwnerStartsOn?.ToLocalDate());
     }
 }
 
@@ -88,6 +103,11 @@ public sealed class ImportTeamRequestValidator : CustomValidator<ImportTeamReque
 
         RuleFor(t => t.ActiveDate)
             .NotEmpty();
+
+        RuleFor(t => t.OwnerStartsOn)
+            .Null()
+            .When(t => string.IsNullOrWhiteSpace(t.OwnerOrganizationCode))
+            .WithMessage("An OwnerStartsOn needs an OwnerOrganizationCode.");
 
         When(t => !t.IsActive, () =>
         {

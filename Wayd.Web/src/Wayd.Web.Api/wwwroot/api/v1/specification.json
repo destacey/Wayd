@@ -41426,7 +41426,7 @@
           "Teams"
         ],
         "summary": "Create a team.",
-        "description": "`name` and `code` are each unique across teams and teams of teams; `code` is 2 to 10 uppercase letters and digits. `activeDate` (yyyy-MM-dd) is the day the team starts. The team starts with a Kanban, Count-sized operating model in the system time zone and the default working week; change it with Teams_SetOperatingModel. To place it under a team of teams, call Teams_AddTeamMembership; to staff it, Teams_AddMember. Returns the new team's `id` (UUID) and `key` (integer).",
+        "description": "`name` and `code` are each unique across teams and teams of teams; `code` is 2 to 10 uppercase letters and digits. `activeDate` (yyyy-MM-dd) is the day the team starts. The team starts with a Kanban, Count-sized operating model in the system time zone and the default working week; change it with Teams_SetOperatingModel. To place it under a team of teams, call Teams_AddTeamMembership; to staff it, Teams_AddMember. `ownerOrganizationId` sets the business organization accountable for a team that will have no team of teams above it, from `ownerStartsOn` (the active date when omitted). It needs `Permissions.BusinessOrganizations.View` (403 without it), and is refused while business organizations are turned off, and when the organization is not in the tree from that day on. Change it later with RecordOwners_Change. Returns the new team's `id` (UUID) and `key` (integer).",
         "operationId": "Teams_Create",
         "requestBody": {
           "content": {
@@ -41445,6 +41445,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ObjectIdAndKey"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -41578,7 +41598,7 @@
         "tags": [
           "Teams"
         ],
-        "summary": "Get a team's activity history, newest first: the team's creation, detail changes, activation and deactivation, members joining, leaving or changing roles (by employee and role id), its membership in a team of teams being added, re-dated or removed, and operating models being set, corrected or removed.",
+        "summary": "Get a team's activity history, newest first: the team's creation, detail changes, activation and deactivation, members joining, leaving or changing roles (by employee and role id), its membership in a team of teams being added, re-dated or removed, operating models being set, corrected or removed, and the owning business organization set on it being changed or corrected.",
         "description": "Each entry has a `category` (Created, Updated, ScheduleChanged, StatusChanged, StateChanged, Health, Removed, Baseline), an `actorKind` (User, System, Import, Sync, Anonymous) with the acting `employee` when there is one, a `timestamp`, a one-line `summary`, and a `payload`: the event's fields as a JSON string. A change carries both ends, the value before and after. People in a payload are employee ids, not user ids. A Baseline entry marks where tracking began for a record that already existed, holding what it looked like then; nothing before it was recorded. An entry with `isRelated: true` was raised on another record and is listed here because it concerns this one; `raisedOn` names that record, or is null where it could not be resolved (typically removed since). Paged: the response carries `totalCount` and `hasNextPage`.",
         "operationId": "Teams_GetActivities",
         "parameters": [
@@ -44550,7 +44570,7 @@
           "Teams"
         ],
         "summary": "Get the functional organization chart for a given date.",
-        "description": "The tree of teams of teams and teams active on `asOfDate` (an ISO 8601 date, its calendar date used; omit for today), placed by their memberships on that day: `organization` holds the top-level units, each with its `id`, `key`, `code`, `type` (Team or Team of Teams), `level` (0 at the top), `path` of codes and `children`; a team with no parent that day is at the top. `total` counts every unit and `maxDepth` is the deepest level. Teams only, not people: for members use Teams_GetMembers.",
+        "description": "The tree of teams of teams and teams active on `asOfDate` (an ISO 8601 date, its calendar date used; omit for today), placed by their memberships on that day: `organization` holds the top-level units, each with its `id`, `key`, `code`, `type` (Team or Team of Teams), `level` (0 at the top), `path` of codes, `owner` (the accountable business organization that day, null while that feature is off) and `children`; a team with no parent that day is at the top. `total` counts every unit and `maxDepth` is the deepest level. Teams only, not people: for members use Teams_GetMembers.",
         "operationId": "Teams_GetFunctionalOrganizationChart",
         "parameters": [
           {
@@ -44835,7 +44855,7 @@
           "TeamsOfTeams"
         ],
         "summary": "Create a team of teams.",
-        "description": "`name` and `code` are each unique across teams and teams of teams; `code` is 2 to 10 uppercase letters and digits. `activeDate` (yyyy-MM-dd) is the day it starts. It starts with an operating model in the system time zone. To nest it under another team of teams, call TeamsOfTeams_AddTeamMembership; to put teams under it, call Teams_AddTeamMembership on each team. Returns the new team of teams' `id` (UUID) and `key` (integer).",
+        "description": "`name` and `code` are each unique across teams and teams of teams; `code` is 2 to 10 uppercase letters and digits. `activeDate` (yyyy-MM-dd) is the day it starts. It starts with an operating model in the system time zone. To nest it under another team of teams, call TeamsOfTeams_AddTeamMembership; to put teams under it, call Teams_AddTeamMembership on each team. `ownerOrganizationId` sets the business organization accountable for one that will have no team of teams above it, from `ownerStartsOn` (the active date when omitted). It needs `Permissions.BusinessOrganizations.View` (403 without it), and is refused while business organizations are turned off, and when the organization is not in the tree from that day on. Change it later with RecordOwners_Change. Returns the new team of teams' `id` (UUID) and `key` (integer).",
         "operationId": "TeamsOfTeams_Create",
         "requestBody": {
           "content": {
@@ -44854,6 +44874,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ObjectIdAndKey"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -44988,7 +45028,7 @@
         "tags": [
           "TeamsOfTeams"
         ],
-        "summary": "Get a team of teams' activity history, newest first: its creation, detail changes, activation and deactivation, members joining, leaving or changing roles (by employee and role id), its own membership in a parent team of teams being added, re-dated or removed, and operating models being set, corrected or removed.",
+        "summary": "Get a team of teams' activity history, newest first: its creation, detail changes, activation and deactivation, members joining, leaving or changing roles (by employee and role id), its own membership in a parent team of teams being added, re-dated or removed, operating models being set, corrected or removed, and the owning business organization set on it being changed or corrected.",
         "description": "Takes the UUID or integer key. Each entry has a `category` (Created, Updated, ScheduleChanged, StatusChanged, StateChanged, Health, Removed, Baseline), an `actorKind` (User, System, Import, Sync, Anonymous) with the acting `employee` when there is one, a `timestamp`, a one-line `summary`, and a `payload`: the event's fields as a JSON string. A change carries both ends, the value before and after. People in a payload are employee ids, not user ids. A Baseline entry marks where tracking began for a record that already existed; nothing before it was recorded. Paged: the response carries `totalCount` and `hasNextPage`.",
         "operationId": "TeamsOfTeams_GetActivities",
         "parameters": [
@@ -53090,7 +53130,7 @@
           "BusinessOrganizations"
         ],
         "summary": "Get one business organization.",
-        "description": "Takes the UUID `id` or integer `key`. Returns its details, `state`, `ancestors` and `children` today, and `parentPeriods`: every parent it has had, has and will have. A period's `id` is what correcting it or canceling the move that opened it takes. `canBeDeleted` is false once anything has been, or is planned to be, beneath it; end it instead.",
+        "description": "Takes the UUID `id` or integer `key`. Returns its details, `state`, `ancestors` and `children` today, and `parentPeriods`: every parent it has had, has and will have. A period's `id` is what correcting it or canceling the move that opened it takes. `canBeDeleted` is false once anything has been, or is planned to be, beneath it, or it has owned a record that still exists; end it instead.",
         "operationId": "BusinessOrganizations_Get",
         "parameters": [
           {
@@ -53194,6 +53234,56 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/business-organizations/{idOrKey}/teams": {
+      "get": {
+        "tags": [
+          "BusinessOrganizations"
+        ],
+        "summary": "Get the team graphs a business organization owns today.",
+        "description": "Takes the UUID `id` or integer `key`. Returns the top of each graph by name: the teams and teams of teams beneath no other today that it owns, without those whose last active day has passed. Everything beneath them has the same owner. Graphs owned by the organizations beneath this one are not included. The root also owns every graph nobody set an owner for, marked by `isOwnerSet` false.",
+        "operationId": "BusinessOrganizations_GetTeams",
+        "parameters": [
+          {
+            "name": "idOrKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OwnedTeamDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -53398,7 +53488,7 @@
           "BusinessOrganizations"
         ],
         "summary": "Delete a business organization nothing has ever referred to.",
-        "description": "For one created by mistake. Refused for the root and for any that has been, or is planned to be, a parent: use BusinessOrganizations_End for those.",
+        "description": "For one created by mistake. Refused for the root, for any that has been, or is planned to be, a parent, and for any that has ever owned a record that still exists: use BusinessOrganizations_End for those.",
         "operationId": "BusinessOrganizations_Delete",
         "parameters": [
           {
@@ -53698,7 +53788,7 @@
           "BusinessOrganizations"
         ],
         "summary": "End a business organization.",
-        "description": "`lastDay` is its last day in the tree, past or future. It keeps its history and its code stays taken. Refused for the root, while another organization is still beneath it after that day (move or end those first), and when a move is planned for later (cancel it first).",
+        "description": "`lastDay` is its last day in the tree, past or future. It keeps its history and its code stays taken. Refused for the root, while another organization is still beneath it after that day (move or end those first), and when a move is planned for later (cancel it first). Refused too while it owns any record, such as a team, after that day, unless `successorId` names the organization that takes every such record from the next day; each record's activity shows the handover. BusinessOrganizations_GetTeams lists the teams it owns today; the refusal can also count inactive teams, teams now beneath another that kept an owner of their own, and teams planned to join it later, which that list leaves out.",
         "operationId": "BusinessOrganizations_End",
         "parameters": [
           {
@@ -53777,7 +53867,7 @@
           "BusinessOrganizations"
         ],
         "summary": "Rewrite a business organization's last day that was recorded wrongly.",
-        "description": "For one that has an end, past or planned: replaces its last day with `lastDay`. Refused when it has no end (use BusinessOrganizations_End), when another organization is beneath it after that day, and when its parent is not in the tree until then.",
+        "description": "For one that has an end, past or planned: replaces its last day with `lastDay`. Refused when it has no end (use BusinessOrganizations_End), when another organization is beneath it after that day, and when its parent is not in the tree until then. An earlier day is refused while it owns records after it, unless `successorId` names the organization that takes them; they can include teams BusinessOrganizations_GetTeams leaves out, as for BusinessOrganizations_End. A later day does not bring back the records it handed over.",
         "operationId": "BusinessOrganizations_CorrectEnd",
         "parameters": [
           {
@@ -53858,7 +53948,7 @@
           "BusinessOrganizations"
         ],
         "summary": "Take back a business organization's end.",
-        "description": "It stays beneath its last parent as though it had never ended, with no gap. Refused when it has no end, when that parent has an end, and when any day would then have more than seven levels. To change the last day rather than remove it, use BusinessOrganizations_CorrectEnd.",
+        "description": "It stays beneath its last parent as though it had never ended, with no gap. Records a successor took stay with the successor. Refused when it has no end, when that parent has an end, and when any day would then have more than seven levels. To change the last day rather than remove it, use BusinessOrganizations_CorrectEnd.",
         "operationId": "BusinessOrganizations_Reinstate",
         "parameters": [
           {
@@ -53901,6 +53991,290 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/record-owners/{subjectType}/{subjectId}": {
+      "get": {
+        "tags": [
+          "RecordOwners"
+        ],
+        "summary": "Get which business organization owns a record.",
+        "description": "`subjectType` names the kind of record — `organization.team` for a team or a team of teams — and `subjectId` is the record's id; a `subjectType` that cannot be owned returns 400. Returns 404 when the record does not exist or you cannot read it. `asAt` is a `YYYY-MM-DD` day, past or future; omit it for today. Returns the `owner` that day and the record it is `setOn`: this record, the one above it that it inherits from, or null when nobody set one and the top of the tree is the owner. `isInherited` is true when the record has a parent that day, when its owner can only be set at the top of its hierarchy. `periods` are the owners set on this record itself, each with the `id` that correcting it takes, and count only on days it has no parent.",
+        "operationId": "RecordOwners_Get",
+        "parameters": [
+          {
+            "name": "subjectType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subjectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "asAt",
+            "in": "query",
+            "schema": {
+              "type": [
+                "null",
+                "string"
+              ],
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordOwnerDetailsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/record-owners/{subjectType}/{subjectId}/change": {
+      "post": {
+        "tags": [
+          "RecordOwners"
+        ],
+        "summary": "Give a record another owning business organization from a day.",
+        "description": "`subjectType` names the kind of record — `organization.team` for a team or a team of teams — and `subjectId` is the record's id; a `subjectType` that cannot be owned returns 400. Returns 404 when the record does not exist or you cannot read it. For a real change, past or planned: the period covering `effectiveOn` closes the day before and a new one opens, so history keeps the old owner. Everything beneath the record inherits the new one. To fix an owner or a date that was recorded wrongly, use RecordOwners_CorrectPeriod. Refused when the record has a parent on `effectiveOn` (set the owner on the top of its hierarchy instead), when a period already starts that day, and when the organization is not in the tree for the whole time; for one with an end, give `lastDay`. Needs `Permissions.BusinessOrganizations.View`, and either permission to update the record (for a team, `Permissions.Teams.Update`) or `Permissions.BusinessOrganizations.Manage`; returns 403 otherwise. Returns 409 when someone else changed ownership or the tree at the same moment.",
+        "operationId": "RecordOwners_Change",
+        "parameters": [
+          {
+            "name": "subjectType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subjectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeRecordOwnerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ApiKey": [ ]
+          }
+        ]
+      }
+    },
+    "/api/record-owners/{subjectType}/{subjectId}/periods/{periodId}": {
+      "put": {
+        "tags": [
+          "RecordOwners"
+        ],
+        "summary": "Rewrite an owner period that was recorded wrongly.",
+        "description": "`subjectType` names the kind of record — `organization.team` for a team or a team of teams — and `subjectId` is the record's id; a `subjectType` that cannot be owned returns 400. Returns 404 when the record does not exist or you cannot read it. Replaces the period's owner and start, as though it had been entered right; history no longer shows the mistake, though the activity does. The period before it is lengthened or shortened to meet the new `start`. A period given the owner of the one before becomes part of it, which is how a change that will not happen is taken back. For a real change of owner use RecordOwners_Change. `periodId` comes from `periods` on RecordOwners_Get. Needs `Permissions.BusinessOrganizations.View`, and either permission to update the record (for a team, `Permissions.Teams.Update`) or `Permissions.BusinessOrganizations.Manage`; returns 403 otherwise. Returns 409 when someone else changed ownership or the tree at the same moment.",
+        "operationId": "RecordOwners_CorrectPeriod",
+        "parameters": [
+          {
+            "name": "subjectType",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subjectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "periodId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectRecordOwnerPeriodRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -64021,6 +64395,35 @@
         "additionalProperties": false,
         "description": "Moves a project into a program of its portfolio, or out of its program."
       },
+      "ChangeRecordOwnerRequest": {
+        "required": [
+          "organizationId",
+          "effectiveOn"
+        ],
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "string",
+            "description": "The id of the new owner.",
+            "format": "uuid"
+          },
+          "effectiveOn": {
+            "type": "string",
+            "description": "The first day it is the owner, as `YYYY-MM-DD`, past or future.",
+            "format": "date"
+          },
+          "lastDay": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day it is the owner, after which the owner it replaced is again; null when it stays the owner. Needed for an\norganization that has an end.",
+            "format": "date"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Gives a record another owning business organization from a day."
+      },
       "ChangeWorkflowSchemeDefaultRequest": {
         "required": [
           "workflowId",
@@ -64763,6 +65166,27 @@
         },
         "additionalProperties": false,
         "description": "A value to record in place of one Wayd computed."
+      },
+      "CorrectRecordOwnerPeriodRequest": {
+        "required": [
+          "organizationId",
+          "start"
+        ],
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "string",
+            "description": "The id of the owner the period should name.",
+            "format": "uuid"
+          },
+          "start": {
+            "type": "string",
+            "description": "The day the period should start, as `YYYY-MM-DD`. Ignored when it is given the owner of the period before.",
+            "format": "date"
+          }
+        },
+        "additionalProperties": false,
+        "description": "What a mistaken owner period should have said."
       },
       "CorrectReleaseDatesRequest": {
         "type": "object",
@@ -67399,6 +67823,22 @@
             "type": "string",
             "description": "The day the team of teams becomes active, in `YYYY-MM-DD` form. Required.",
             "format": "date"
+          },
+          "ownerOrganizationId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of the business organization that owns the team of teams, for one with no other above it; null sets none, and\nthe top of the business organization tree is the owner.",
+            "format": "uuid"
+          },
+          "ownerStartsOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first day it is the owner, in `YYYY-MM-DD` form; null is the active date. The organization must be in the tree from that\nday on.",
+            "format": "date"
           }
         },
         "additionalProperties": false,
@@ -67435,6 +67875,22 @@
           "activeDate": {
             "type": "string",
             "description": "The day the team becomes active, in `YYYY-MM-DD` form. Required.",
+            "format": "date"
+          },
+          "ownerOrganizationId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of the business organization that owns the team, for one with no team of teams above it; null sets none, and\nthe top of the business organization tree is the owner.",
+            "format": "uuid"
+          },
+          "ownerStartsOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first day it is the owner, in `YYYY-MM-DD` form; null is the active date. The organization must be in the tree from that\nday on.",
             "format": "date"
           }
         },
@@ -70117,6 +70573,14 @@
             "type": "string",
             "description": "The last day it is in the tree, as `YYYY-MM-DD`, past or future.",
             "format": "date"
+          },
+          "successorId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of the organization that owns, from the next day, every record this one would have. Required when it owns any\nafter its last day.",
+            "format": "uuid"
           }
         },
         "additionalProperties": false,
@@ -75368,6 +75832,23 @@
             ],
             "description": "Links to add to the team, separated by semicolons, each written Name|URL — for example\n`Charter|https://example.com/charter; Team wiki|https://example.com/wiki`. A name cannot contain | or ;,\nand a ; inside a URL is written %3B. Each URL must be a full http or https address. A malformed entry rejects\nthe row.",
             "x-csv-column": "Links"
+          },
+          "ownerOrganizationCode": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The code of the business organization that owns the team. For teams at the top of their hierarchy: a team beneath a\nteam of teams has that one's owner, and this is kept but unused until it leaves. Blank sets none.",
+            "x-csv-column": "OwnerOrganizationCode"
+          },
+          "ownerStartsOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first day it is the owner; blank is `ActiveDate`. The organization must be in the tree from that day on.\nNeeds `OwnerOrganizationCode`.",
+            "format": "date",
+            "x-csv-column": "OwnerStartsOn"
           }
         },
         "additionalProperties": false,
@@ -83319,6 +83800,17 @@
             "type": "string",
             "description": "The codes of the units from the top of the chart down to this one, joined by \" -&gt; \"."
           },
+          "owner": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TeamOwnerDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The business organization accountable for the team on the chart's date, set or inherited; null while the business organizations feature is off."
+          },
           "children": {
             "type": [
               "null",
@@ -83361,6 +83853,50 @@
         },
         "additionalProperties": false,
         "description": "An output formula to create with the model, listed in evaluation order: a formula may reference only criteria and outputs listed before it."
+      },
+      "OwnedTeamDto": {
+        "required": [
+          "id",
+          "key",
+          "name",
+          "code",
+          "type",
+          "isOwnerSet"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The team's id.",
+            "format": "uuid"
+          },
+          "key": {
+            "type": "integer",
+            "description": "The team's numeric key, used in its URL.",
+            "format": "int32"
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string",
+            "description": "The team's name."
+          },
+          "code": {
+            "minLength": 1,
+            "type": "string",
+            "description": "The team's short code, unique across teams and teams of teams."
+          },
+          "type": {
+            "minLength": 1,
+            "type": "string",
+            "description": "The team type's display name: \"Team\" or \"Team of Teams\"."
+          },
+          "isOwnerSet": {
+            "type": "boolean",
+            "description": "Whether the owner is set on the team. False only under the top of the business organization tree, which owns every\nteam with none set."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The top of a team graph a business organization owns: a team or team of teams beneath no other today."
       },
       "Ownership": {
         "enum": [
@@ -89722,6 +90258,130 @@
         },
         "additionalProperties": false,
         "description": "Whether the caller has muted a record."
+      },
+      "RecordOwnerDetailsDto": {
+        "required": [
+          "name",
+          "asAt",
+          "owner",
+          "isInherited",
+          "canAssign",
+          "periods"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "minLength": 1,
+            "type": "string",
+            "description": "The record's name."
+          },
+          "asAt": {
+            "type": "string",
+            "description": "The day `owner` and `isInherited` are for.",
+            "format": "date"
+          },
+          "owner": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BusinessOrganizationReferenceDto"
+              }
+            ],
+            "description": "The business organization that owns the record that day."
+          },
+          "setOn": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RecordOwnerSourceDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The record the owner is set on: this one, or the one above it that it inherits from. Null when no owner is set, and\nthe root of the tree is the owner."
+          },
+          "isInherited": {
+            "type": "boolean",
+            "description": "Whether the record has a parent that day, and so has its parent's owner whatever is set on it."
+          },
+          "canAssign": {
+            "type": "boolean",
+            "description": "Whether you may set the record's owner."
+          },
+          "periods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordOwnerPeriodDto"
+            },
+            "description": "The owners set on this record, past and planned, in date order without gaps. Each counts only on days the record has\nno parent. Empty when none was ever set."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Which business organization owns a record on a day, and the owners set for the record itself."
+      },
+      "RecordOwnerPeriodDto": {
+        "required": [
+          "id",
+          "organization",
+          "start"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The period's id, which correcting it takes.",
+            "format": "uuid"
+          },
+          "organization": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BusinessOrganizationReferenceDto"
+              }
+            ],
+            "description": "The owner."
+          },
+          "start": {
+            "type": "string",
+            "description": "The first day.",
+            "format": "date"
+          },
+          "end": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last day, inclusive; null when none is planned.",
+            "format": "date"
+          }
+        },
+        "additionalProperties": false,
+        "description": "The days a business organization is set as a record's owner."
+      },
+      "RecordOwnerSourceDto": {
+        "required": [
+          "subjectType",
+          "subjectId"
+        ],
+        "type": "object",
+        "properties": {
+          "subjectType": {
+            "type": "string",
+            "description": "Its registered subject type, such as `organization.team`."
+          },
+          "subjectId": {
+            "type": "string",
+            "description": "Its id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its name; null when you cannot read it."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The record an owner is set on."
       },
       "RecordPerson": {
         "required": [
@@ -98854,6 +99514,17 @@
             ],
             "description": "The team of teams the team belongs to today, or null when it belongs to none."
           },
+          "owner": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TeamOwnerDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The business organization accountable for the team today, set or inherited; null while the business organizations feature is off."
+          },
           "operatingModel": {
             "oneOf": [
               {
@@ -98916,6 +99587,17 @@
               }
             ],
             "description": "The team of teams the team belongs to today, or null when it belongs to none."
+          },
+          "owner": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TeamOwnerDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The business organization accountable for the team today, set or inherited; null while the business organizations feature is off."
           }
         },
         "additionalProperties": false,
@@ -99242,6 +99924,17 @@
               }
             ],
             "description": "The team of teams this one belongs to today, or null when it belongs to none."
+          },
+          "owner": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TeamOwnerDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The business organization accountable for the team of teams today, set or inherited; null while the business organizations feature is off."
           }
         },
         "additionalProperties": false,
@@ -99297,6 +99990,17 @@
               }
             ],
             "description": "The team of teams this one belongs to today, or null when it belongs to none."
+          },
+          "owner": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TeamOwnerDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The business organization accountable for the team of teams today, set or inherited; null while the business organizations feature is off."
           }
         },
         "additionalProperties": false,
@@ -99507,6 +100211,40 @@
         },
         "additionalProperties": false,
         "description": "A team's operating model in brief: the methodology and sizing method it uses, the time zone its days are\ncounted in, and its reporting cadence."
+      },
+      "TeamOwnerDto": {
+        "required": [
+          "organization",
+          "isSet"
+        ],
+        "type": "object",
+        "properties": {
+          "organization": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BusinessOrganizationReferenceDto"
+              }
+            ],
+            "description": "The business organization."
+          },
+          "isSet": {
+            "type": "boolean",
+            "description": "Whether someone set it, on this team or on one above it. False when nobody has, and the team belongs to the top of the\nbusiness organization tree."
+          },
+          "inheritedFrom": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TeamNavigationDto"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The team of teams above it that the owner is set on; null when it is set on the team itself or not at all."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The business organization accountable for a team or team of teams on a day."
       },
       "TeamProductIncidentDto": {
         "required": [
@@ -108055,6 +108793,9 @@
     },
     {
       "name": "Projects"
+    },
+    {
+      "name": "RecordOwners"
     },
     {
       "name": "RecordTypes"

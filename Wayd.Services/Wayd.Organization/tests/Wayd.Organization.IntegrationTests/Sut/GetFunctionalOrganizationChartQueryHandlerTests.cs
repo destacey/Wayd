@@ -65,7 +65,8 @@ public sealed class GetFunctionalOrganizationChartQueryHandlerTests
         await using var context = _fixture.CreateContext();
         var handler = new GetFunctionalOrganizationChartQueryHandler(
             context, NullLogger<GetFunctionalOrganizationChartQueryHandler>.Instance,
-            new TestingSystemCalendar(new TestingDateTimeProvider(new FakeClock(SqlServerDbContextFixture.FixedNow))));
+            new TestingSystemCalendar(new TestingDateTimeProvider(new FakeClock(SqlServerDbContextFixture.FixedNow))),
+            TeamOwners.Reader(context));
 
         // Act
         var result = await handler.Handle(new GetFunctionalOrganizationChartQuery(asOf), cancellationToken);

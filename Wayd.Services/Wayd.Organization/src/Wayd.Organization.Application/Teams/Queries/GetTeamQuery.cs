@@ -21,12 +21,14 @@ public sealed record GetTeamQuery : IQuery<TeamDetailsDto?>
 public sealed class GetTeamQueryHandler(
     IOrganizationDbContext organizationDbContext,
     ILogger<GetTeamQueryHandler> logger,
-    ISystemCalendar systemCalendar)
+    ISystemCalendar systemCalendar,
+    TeamOwnerReader teamOwners)
     : IQueryHandler<GetTeamQuery, TeamDetailsDto?>
 {
     private readonly IOrganizationDbContext _organizationDbContext = organizationDbContext;
     private readonly ILogger<GetTeamQueryHandler> _logger = logger;
     private readonly ISystemCalendar _systemCalendar = systemCalendar;
+    private readonly TeamOwnerReader _teamOwners = teamOwners;
 
     public async Task<TeamDetailsDto?> Handle(GetTeamQuery request, CancellationToken cancellationToken)
     {
@@ -53,8 +55,12 @@ public sealed class GetTeamQueryHandler(
         var today = await _systemCalendar.Today(cancellationToken);
         var cfg = TeamDetailsDto.CreateTypeAdapterConfig(today);
 
-        return await query
+        var team = await query
             .ProjectToType<TeamDetailsDto>(cfg)
             .FirstOrDefaultAsync(cancellationToken);
+        if (team is not null)
+            team.Owner = await _teamOwners.OwnerOn(team.Id, today, cancellationToken);
+
+        return team;
     }
 }

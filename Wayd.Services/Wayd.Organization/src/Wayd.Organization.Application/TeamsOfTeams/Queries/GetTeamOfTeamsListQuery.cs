@@ -1,4 +1,5 @@
 ﻿using Mapster;
+using Wayd.Organization.Application.Teams;
 
 namespace Wayd.Organization.Application.TeamsOfTeams.Queries;
 
@@ -16,11 +17,13 @@ public sealed record GetTeamOfTeamsListQuery : IQuery<IReadOnlyList<TeamOfTeamsL
 
 public sealed class GetTeamOfTeamsListQueryHandler(
     IOrganizationDbContext organizationDbContext,
-    ISystemCalendar systemCalendar)
+    ISystemCalendar systemCalendar,
+    TeamOwnerReader teamOwners)
     : IQueryHandler<GetTeamOfTeamsListQuery, IReadOnlyList<TeamOfTeamsListDto>>
 {
     private readonly IOrganizationDbContext _organizationDbContext = organizationDbContext;
     private readonly ISystemCalendar _systemCalendar = systemCalendar;
+    private readonly TeamOwnerReader _teamOwners = teamOwners;
 
     public async Task<IReadOnlyList<TeamOfTeamsListDto>> Handle(GetTeamOfTeamsListQuery request, CancellationToken cancellationToken)
     {
@@ -39,9 +42,15 @@ public sealed class GetTeamOfTeamsListQueryHandler(
         var cfg = TeamOfTeamsListDto.CreateTypeAdapterConfig(today);
 
         // Stable, so an MCP caller's offset slices the same list on every call.
-        return await query
+        var teams = await query
             .OrderBy(t => t.Key)
             .ProjectToType<TeamOfTeamsListDto>(cfg)
             .ToListAsync(cancellationToken);
+
+        var owners = await _teamOwners.OwnersOn([.. teams.Select(t => t.Id)], today, cancellationToken);
+        foreach (var team in teams)
+            team.Owner = owners.GetValueOrDefault(team.Id);
+
+        return teams;
     }
 }

@@ -19,6 +19,7 @@ import type {
   ImportProcessDto,
   MoveBusinessOrganizationRequest,
   ObjectIdAndKey,
+  OwnedTeamDto,
   PagedResponseOfActivityLogDto,
   UpdateBusinessOrganizationRequest
 } from './wayd.schemas';
@@ -149,7 +150,7 @@ export const getBusinessOrganizationsGetUrl = (idOrKey: string,) => {
 }
 
 /**
- * Takes the UUID `id` or integer `key`. Returns its details, `state`, `ancestors` and `children` today, and `parentPeriods`: every parent it has had, has and will have. A period's `id` is what correcting it or canceling the move that opened it takes. `canBeDeleted` is false once anything has been, or is planned to be, beneath it; end it instead.
+ * Takes the UUID `id` or integer `key`. Returns its details, `state`, `ancestors` and `children` today, and `parentPeriods`: every parent it has had, has and will have. A period's `id` is what correcting it or canceling the move that opened it takes. `canBeDeleted` is false once anything has been, or is planned to be, beneath it, or it has owned a record that still exists; end it instead.
  * @summary Get one business organization.
  */
 export const businessOrganizationsGet = async (idOrKey: string, options?: Parameters<typeof apiFetch>[1]): Promise<BusinessOrganizationDetailsDto> => {
@@ -188,6 +189,30 @@ export const businessOrganizationsGetActivities = async (idOrKey: string,
     params?: BusinessOrganizationsGetActivitiesParams, options?: Parameters<typeof apiFetch>[1]): Promise<PagedResponseOfActivityLogDto> => {
 
   return apiFetch<PagedResponseOfActivityLogDto>(getBusinessOrganizationsGetActivitiesUrl(idOrKey,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+export const getBusinessOrganizationsGetTeamsUrl = (idOrKey: string,) => {
+
+
+
+
+  return `/api/business-organizations/${encodeURIComponent(String(idOrKey))}/teams`
+}
+
+/**
+ * Takes the UUID `id` or integer `key`. Returns the top of each graph by name: the teams and teams of teams beneath no other today that it owns, without those whose last active day has passed. Everything beneath them has the same owner. Graphs owned by the organizations beneath this one are not included. The root also owns every graph nobody set an owner for, marked by `isOwnerSet` false.
+ * @summary Get the team graphs a business organization owns today.
+ */
+export const businessOrganizationsGetTeams = async (idOrKey: string, options?: Parameters<typeof apiFetch>[1]): Promise<OwnedTeamDto[]> => {
+
+  return apiFetch<OwnedTeamDto[]>(getBusinessOrganizationsGetTeamsUrl(idOrKey),
   {
     ...options,
     method: 'GET'
@@ -263,7 +288,7 @@ export const getBusinessOrganizationsDeleteUrl = (id: string,) => {
 }
 
 /**
- * For one created by mistake. Refused for the root and for any that has been, or is planned to be, a parent: use BusinessOrganizations_End for those.
+ * For one created by mistake. Refused for the root, for any that has been, or is planned to be, a parent, and for any that has ever owned a record that still exists: use BusinessOrganizations_End for those.
  * @summary Delete a business organization nothing has ever referred to.
  */
 export const businessOrganizationsDelete = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
@@ -361,7 +386,7 @@ export const getBusinessOrganizationsEndUrl = (id: string,) => {
 }
 
 /**
- * `lastDay` is its last day in the tree, past or future. It keeps its history and its code stays taken. Refused for the root, while another organization is still beneath it after that day (move or end those first), and when a move is planned for later (cancel it first).
+ * `lastDay` is its last day in the tree, past or future. It keeps its history and its code stays taken. Refused for the root, while another organization is still beneath it after that day (move or end those first), and when a move is planned for later (cancel it first). Refused too while it owns any record, such as a team, after that day, unless `successorId` names the organization that takes every such record from the next day; each record's activity shows the handover. BusinessOrganizations_GetTeams lists the teams it owns today; the refusal can also count inactive teams, teams now beneath another that kept an owner of their own, and teams planned to join it later, which that list leaves out.
  * @summary End a business organization.
  */
 export const businessOrganizationsEnd = async (id: string,
@@ -384,7 +409,7 @@ export const getBusinessOrganizationsCorrectEndUrl = (id: string,) => {
 }
 
 /**
- * For one that has an end, past or planned: replaces its last day with `lastDay`. Refused when it has no end (use BusinessOrganizations_End), when another organization is beneath it after that day, and when its parent is not in the tree until then.
+ * For one that has an end, past or planned: replaces its last day with `lastDay`. Refused when it has no end (use BusinessOrganizations_End), when another organization is beneath it after that day, and when its parent is not in the tree until then. An earlier day is refused while it owns records after it, unless `successorId` names the organization that takes them; they can include teams BusinessOrganizations_GetTeams leaves out, as for BusinessOrganizations_End. A later day does not bring back the records it handed over.
  * @summary Rewrite a business organization's last day that was recorded wrongly.
  */
 export const businessOrganizationsCorrectEnd = async (id: string,
@@ -407,7 +432,7 @@ export const getBusinessOrganizationsReinstateUrl = (id: string,) => {
 }
 
 /**
- * It stays beneath its last parent as though it had never ended, with no gap. Refused when it has no end, when that parent has an end, and when any day would then have more than seven levels. To change the last day rather than remove it, use BusinessOrganizations_CorrectEnd.
+ * It stays beneath its last parent as though it had never ended, with no gap. Records a successor took stay with the successor. Refused when it has no end, when that parent has an end, and when any day would then have more than seven levels. To change the last day rather than remove it, use BusinessOrganizations_CorrectEnd.
  * @summary Take back a business organization's end.
  */
 export const businessOrganizationsReinstate = async (id: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {

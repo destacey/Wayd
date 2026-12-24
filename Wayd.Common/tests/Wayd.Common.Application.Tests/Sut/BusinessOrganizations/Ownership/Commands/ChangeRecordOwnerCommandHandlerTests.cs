@@ -97,13 +97,16 @@ public sealed class ChangeRecordOwnerCommandHandlerTests
     }
 
     [Theory]
-    [InlineData(true, false, false, true)]
-    [InlineData(false, true, false, true)]
-    [InlineData(false, false, false, false)]
-    [InlineData(true, true, true, false)]
-    public async Task Handle_NeedsToChangeTheRecord_OrToManageBusinessOrganizations(bool canUpdateRecord, bool canManage, bool readOnlyToken, bool allowed)
+    [InlineData(true, false, true, false, true)]
+    [InlineData(false, true, true, false, true)]
+    [InlineData(false, false, true, false, false)]
+    [InlineData(true, true, false, false, false)]
+    [InlineData(true, true, true, true, false)]
+    public async Task Handle_NeedsToViewBusinessOrganizations_AndToChangeTheRecordOrManageThem(
+        bool canUpdateRecord, bool canManage, bool canView, bool readOnlyToken, bool allowed)
     {
         // Arrange
+        _harness.SetCanView(canView);
         _harness.Crews.Access = new("Crew One", canUpdateRecord);
         _harness.Principal.Setup(p => p.HasPermission("Permissions.BusinessOrganizations.Manage", It.IsAny<CancellationToken>())).ReturnsAsync(canManage);
         _harness.Principal.SetupGet(p => p.IsReadOnly).Returns(readOnlyToken);

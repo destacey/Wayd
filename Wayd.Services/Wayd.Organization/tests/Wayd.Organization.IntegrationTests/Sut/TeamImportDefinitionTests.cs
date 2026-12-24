@@ -5,6 +5,8 @@ using Wayd.Common.Application.Imports;
 using Wayd.Common.Application.Imports.Commands;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Application.SystemSettings;
+using Wayd.Common.Domain.BusinessOrganizations;
+using Wayd.Common.Domain.Events;
 using Wayd.Common.Domain.Enums.Imports;
 using Wayd.Common.Domain.Enums.Organization;
 using Wayd.Common.Domain.Identity;
@@ -55,6 +57,8 @@ public sealed class TeamImportDefinitionTests
             Mock.Of<ISettings<SchedulingSettings>>(s => s.Get(It.IsAny<CancellationToken>()) == Task.FromResult(new SchedulingSettings())),
             Mock.Of<ISettings<GeneralSettings>>(s => s.Get(It.IsAny<CancellationToken>()) == Task.FromResult(new GeneralSettings())),
             new LinkWriter(context, [], dateTimeProvider.Object),
+            context,
+            TeamOwners.Writer(context, dateTimeProvider.Object),
             new ImportPayloadSerializer());
     }
 
@@ -120,6 +124,47 @@ public sealed class TeamImportDefinitionTests
         await using var assertContext = _fixture.CreateContext();
         var teams = await assertContext.BaseTeams.CountAsync(cancellationToken);
         teams.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task ARun_CommitsATeamWithItsOwner()
+    {
+        // Arrange
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await _fixture.ResetOrganizationData(cancellationToken);
+        var code = $"B{Guid.NewGuid():N}"[..8].ToUpperInvariant();
+        await using (var seed = _fixture.CreateContext())
+        {
+            var organizations = await seed.BusinessOrganizations.Include(o => o.ParentPeriods).ToListAsync(cancellationToken);
+            if (organizations.Count == 0)
+            {
+                organizations.Add(BusinessOrganization.CreateRoot("Company", new BusinessOrganizationCode("COMPANY"), null, EventActor.System, SqlServerDbContextFixture.FixedNow).Value);
+                seed.BusinessOrganizations.Add(organizations[0]);
+            }
+
+            var tree = new BusinessOrganizationTree(organizations, []);
+            seed.BusinessOrganizations.Add(BusinessOrganization.Create(
+                tree, "Payments Division", new BusinessOrganizationCode(code), null, null, organizations.Single(o => o.IsRoot).Id, ActiveDate, null,
+                EventActor.System, SqlServerDbContextFixture.FixedNow).Value);
+            await seed.SaveChangesAsync(cancellationToken);
+        }
+
+        await using var context = _fixture.CreateContext();
+        var definition = CreateDefinition(context);
+        var row = ImportProcessRow.Create("r1", 1, definition.SerializeRow(
+            new ImportTeamDto(TeamType.Team, "Payments Core", new TeamCode("PAY"), null, ActiveDate, OwnerOrganizationCode: code)));
+
+        // Act
+        var process = await RunImport(context, definition, [row], cancellationToken);
+
+        // Assert
+        process.Status.Should().Be(ImportProcessStatus.Succeeded);
+
+        await using var assertContext = _fixture.CreateContext();
+        var teamId = await assertContext.BaseTeams.Select(t => t.Id).SingleAsync(cancellationToken);
+        var reader = TeamOwners.Reader(assertContext, featureOn: true);
+        (await reader.OwnerOn(teamId, ActiveDate, cancellationToken))!.Organization.Code.Should().Be(code);
+        (await reader.OwnerOn(teamId, ActiveDate.PlusDays(-1), cancellationToken))!.IsSet.Should().BeFalse();
     }
 
     [Fact]

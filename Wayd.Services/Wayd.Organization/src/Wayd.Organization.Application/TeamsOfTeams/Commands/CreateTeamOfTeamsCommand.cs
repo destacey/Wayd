@@ -1,13 +1,22 @@
+using Wayd.Common.Application.BusinessOrganizations.Ownership;
 using Wayd.Common.Application.Models;
+using Wayd.Common.Application.Persistence;
 using Wayd.Common.Application.SystemSettings;
 using Wayd.Common.Domain.Settings;
 using Wayd.Common.Domain.Models.Organizations;
 using NodaTime;
 using Wayd.Common.Domain.Events;
+using Wayd.Organization.Domain;
 
 namespace Wayd.Organization.Application.TeamsOfTeams.Commands;
 
-public sealed record CreateTeamOfTeamsCommand(string Name, TeamCode Code, string? Description, LocalDate ActiveDate) : ICommand<ObjectIdAndKey>;
+/// <summary>Creates a team of teams, and may set the business organization that owns it in the same save.</summary>
+/// <param name="ActiveDate">The first day the team of teams is active.</param>
+/// <param name="OwnerOrganizationId">The business organization that owns the team of teams; null sets none.</param>
+/// <param name="OwnerStartsOn">The first day it is the owner; null is <paramref name="ActiveDate"/>.</param>
+public sealed record CreateTeamOfTeamsCommand(
+    string Name, TeamCode Code, string? Description, LocalDate ActiveDate,
+    Guid? OwnerOrganizationId = null, LocalDate? OwnerStartsOn = null) : ICommand<ObjectIdAndKey>;
 
 public sealed class CreateTeamOfTeamsCommandValidator : CustomValidator<CreateTeamOfTeamsCommand>
 {
@@ -33,6 +42,14 @@ public sealed class CreateTeamOfTeamsCommandValidator : CustomValidator<CreateTe
 
         RuleFor(t => t.ActiveDate)
             .NotEmpty();
+
+        RuleFor(t => t.OwnerOrganizationId)
+            .NotEqual(Guid.Empty);
+
+        RuleFor(t => t.OwnerStartsOn)
+            .Null()
+            .When(t => t.OwnerOrganizationId is null)
+            .WithMessage("An owner start date needs an owning business organization.");
     }
 
     public async Task<bool> BeUniqueTeamName(string name, CancellationToken cancellationToken)
@@ -49,14 +66,16 @@ public sealed class CreateTeamOfTeamsCommandHandler : ICommandHandler<CreateTeam
     private readonly IDateTimeProvider _dateTimeProvider;
     private readonly ICurrentUser _currentUser;
     private readonly ISettings<GeneralSettings> _generalSettings;
+    private readonly IRecordOwnershipWriter _ownershipWriter;
     private readonly ILogger<CreateTeamOfTeamsCommandHandler> _logger;
 
-    public CreateTeamOfTeamsCommandHandler(IOrganizationDbContext organizationDbContext, IDateTimeProvider dateTimeProvider, ICurrentUser currentUser, ISettings<GeneralSettings> generalSettings, ILogger<CreateTeamOfTeamsCommandHandler> logger)
+    public CreateTeamOfTeamsCommandHandler(IOrganizationDbContext organizationDbContext, IDateTimeProvider dateTimeProvider, ICurrentUser currentUser, ISettings<GeneralSettings> generalSettings, IRecordOwnershipWriter ownershipWriter, ILogger<CreateTeamOfTeamsCommandHandler> logger)
     {
         _organizationDbContext = organizationDbContext;
         _dateTimeProvider = dateTimeProvider;
         _currentUser = currentUser;
         _generalSettings = generalSettings;
+        _ownershipWriter = ownershipWriter;
         _logger = logger;
     }
 
@@ -64,10 +83,28 @@ public sealed class CreateTeamOfTeamsCommandHandler : ICommandHandler<CreateTeam
     {
         var general = await _generalSettings.Get(cancellationToken);
 
-        var team = TeamOfTeams.Create(request.Name, request.Code, request.Description, request.ActiveDate, general.TimeZone, EventActor.User(_currentUser.GetUserId(), _currentUser.GetEmployeeId()), _dateTimeProvider.Now);
-        await _organizationDbContext.TeamOfTeams.AddAsync(team, cancellationToken);
+        var actor = EventActor.User(_currentUser.GetUserId(), _currentUser.GetEmployeeId());
+        var team = TeamOfTeams.Create(request.Name, request.Code, request.Description, request.ActiveDate, general.TimeZone, actor, _dateTimeProvider.Now);
 
-        await _organizationDbContext.SaveChangesAsync(cancellationToken);
+        IUnitOfWork? unitOfWork = null;
+        if (request.OwnerOrganizationId is { } organizationId)
+        {
+            var owned = await _ownershipWriter.BeginCreation(
+                OrganizationOwnershipSubjects.Team.Key, team.Id, organizationId, request.OwnerStartsOn ?? request.ActiveDate, actor, cancellationToken);
+            if (owned.IsFailure)
+                return Result.Failure<ObjectIdAndKey>(owned.Error);
+
+            unitOfWork = owned.Value;
+        }
+
+        await using (unitOfWork)
+        {
+            await _organizationDbContext.TeamOfTeams.AddAsync(team, cancellationToken);
+            await _organizationDbContext.SaveChangesAsync(cancellationToken);
+
+            if (unitOfWork is not null)
+                await unitOfWork.CommitAsync(cancellationToken);
+        }
 
         _logger.LogDebug("{RequestName}: created Team of Teams with Id {TeamId}, Key {TeamKey}, and Code {TeamCode}", RequestName, team.Id, team.Key, team.Code.Value);
 

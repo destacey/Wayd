@@ -6,12 +6,12 @@ namespace Wayd.Common.Application.BusinessOrganizations.Queries;
 /// <summary>Reads the whole tree for the queries, which place organizations with the same code that checks changes.</summary>
 internal static class BusinessOrganizationTreeReader
 {
-    /// <summary>Every organization with its periods, untracked.</summary>
+    /// <summary>Every organization with its periods, untracked and without the records they own.</summary>
     public static async Task<BusinessOrganizationTree> ReadTree(this IBusinessOrganizationsDbContext dbContext, CancellationToken cancellationToken) =>
         new(await dbContext.BusinessOrganizations
             .AsNoTracking()
             .Include(o => o.ParentPeriods)
-            .ToListAsync(cancellationToken));
+            .ToListAsync(cancellationToken), []);
 
     /// <summary>Every level label's name by its id.</summary>
     public static async Task<Dictionary<Guid, string>> ReadLabelNames(this IBusinessOrganizationsDbContext dbContext, CancellationToken cancellationToken) =>

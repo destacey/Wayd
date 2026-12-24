@@ -31,6 +31,28 @@ public sealed class EndBusinessOrganizationCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_HandsItsRecordsToTheSuccessor()
+    {
+        // Arrange
+        var harness = new OwnershipTestHarness();
+        var (emea, apac) = (harness.Organizations.Emea, harness.Organizations.Apac);
+        var ownership = harness.SetOwner(Guid.NewGuid(), apac, new LocalDate(2026, 7, 1));
+        var handler = new EndBusinessOrganizationCommandHandler(harness.Organizations.Scope);
+
+        // Act
+        var refused = await handler.Handle(new EndBusinessOrganizationCommand(apac.Id, _october), TestContext.Current.CancellationToken);
+        var savedWhenRefused = harness.Organizations.DbContext.SaveChangesCallCount;
+        var ended = await handler.Handle(new EndBusinessOrganizationCommand(apac.Id, _october, emea.Id), TestContext.Current.CancellationToken);
+
+        // Assert
+        refused.Error.Should().Contain("still owns 1 record");
+        savedWhenRefused.Should().Be(0);
+        ended.IsSuccess.Should().BeTrue();
+        ownership.Periods.Select(p => (p.OrganizationId, p.DateRange.End)).Should().Equal((apac.Id, _october), (emea.Id, null));
+        harness.Organizations.DbContext.SaveChangesCallCount.Should().Be(1);
+    }
+
+    [Fact]
     public async Task Handle_SavesNothing_WhenItIsRefused()
     {
         // Act

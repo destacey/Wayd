@@ -17,7 +17,7 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223021648_Add-BusinessOrganizations";
+    public override string LastMigrationId => "20261223152223_Add-RecordOwnerships";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -748,6 +748,80 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("ParentPeriods", "BusinessOrganizations");
+            });
+
+        modelBuilder.Entity("Wayd.Common.Domain.BusinessOrganizations.RecordOwnerPeriod", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("OrganizationId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<Guid>("OwnershipId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTime>("SystemCreated")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("SystemCreatedBy")
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)");
+
+                b.Property<DateTime>("SystemLastModified")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("SystemLastModifiedBy")
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "DateRange", "Wayd.Common.Domain.BusinessOrganizations.RecordOwnerPeriod.DateRange#FlexibleDateRange", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<DateTime?>("End")
+                            .HasColumnType("date")
+                            .HasColumnName("End");
+
+                        b1.Property<DateTime>("Start")
+                            .HasColumnType("date")
+                            .HasColumnName("Start");
+                    });
+
+                b.HasKey("Id");
+
+                b.HasIndex("OrganizationId");
+
+                b.HasIndex("OwnershipId", "DateRange.Start")
+                    .IsUnique();
+
+                b.ToTable("RecordOwnerPeriods", "BusinessOrganizations");
+            });
+
+        modelBuilder.Entity("Wayd.Common.Domain.BusinessOrganizations.RecordOwnership", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("SubjectAggregateType")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("varchar");
+
+                b.Property<Guid>("SubjectId")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("SubjectType")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("varchar");
+
+                b.HasKey("Id");
+
+                b.HasIndex("SubjectType", "SubjectId")
+                    .IsUnique();
+
+                b.ToTable("RecordOwnerships", "BusinessOrganizations");
             });
 
         modelBuilder.Entity("Wayd.Common.Domain.Discussions.DiscussionChannel", b =>
@@ -10676,6 +10750,21 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("Wayd.Common.Domain.BusinessOrganizations.RecordOwnerPeriod", b =>
+            {
+                b.HasOne("Wayd.Common.Domain.BusinessOrganizations.BusinessOrganization", null)
+                    .WithMany()
+                    .HasForeignKey("OrganizationId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .IsRequired();
+
+                b.HasOne("Wayd.Common.Domain.BusinessOrganizations.RecordOwnership", null)
+                    .WithMany("Periods")
+                    .HasForeignKey("OwnershipId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("Wayd.Common.Domain.Discussions.DiscussionChannel", b =>
             {
                 b.HasOne("Wayd.Common.Domain.Employees.Employee", null)
@@ -13532,6 +13621,11 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Wayd.Common.Domain.BusinessOrganizations.BusinessOrganization", b =>
             {
                 b.Navigation("ParentPeriods");
+            });
+
+        modelBuilder.Entity("Wayd.Common.Domain.BusinessOrganizations.RecordOwnership", b =>
+            {
+                b.Navigation("Periods");
             });
 
         modelBuilder.Entity("Wayd.Common.Domain.Discussions.DiscussionMessage", b =>

@@ -71,7 +71,7 @@ public sealed class BusinessOrganizationImportDefinition(
         var actor = EventActor.Import(_currentUser.GetUserId());
         var timestamp = _scope.Now;
 
-        var tree = await _scope.LoadTree(cancellationToken);
+        var tree = await _scope.LoadTree(ownerships: null, cancellationToken);
         if (tree.Organizations.FirstOrDefault(o => o.IsRoot) is not { } root)
             return Result.Failure("The business organization tree has no top yet. It is created when the application starts.");
 

@@ -87,6 +87,70 @@ public class BusinessOrganizationParentPeriodConfiguration : IEntityTypeConfigur
 }
 
 /// <summary>
+/// Maps <see cref="RecordOwnership"/> to <c>BusinessOrganizations.RecordOwnerships</c>: one row per record that has had
+/// an owner set, whatever kind of record it is.
+/// </summary>
+public class RecordOwnershipConfiguration : IEntityTypeConfiguration<RecordOwnership>
+{
+    /// <inheritdoc/>
+    public void Configure(EntityTypeBuilder<RecordOwnership> builder)
+    {
+        builder.ToTable("RecordOwnerships", SchemaNames.BusinessOrganizations);
+
+        builder.HasKey(o => o.Id);
+        builder.Property(o => o.Id).ValueGeneratedNever();
+
+        builder.HasIndex(o => new { o.SubjectType, o.SubjectId }).IsUnique();
+
+        builder.Property(o => o.SubjectType).IsRequired()
+            .HasColumnType("varchar")
+            .HasMaxLength(OwnershipSubjectTypeDescriptor.KeyMaxLength);
+        builder.Property(o => o.SubjectAggregateType).IsRequired()
+            .HasColumnType("varchar")
+            .HasMaxLength(OwnershipSubjectTypeDescriptor.ActivityAggregateTypeMaxLength);
+
+        // No foreign key: the record lives in a different table per subject type, such as Organization's teams.
+        builder.Property(o => o.SubjectId).IsRequired();
+
+        builder.HasMany(o => o.Periods)
+            .WithOne()
+            .HasForeignKey(p => p.OwnershipId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(o => o.Periods).HasField("_periods").UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+/// <summary>
+/// Maps <see cref="RecordOwnerPeriod"/> to <c>BusinessOrganizations.RecordOwnerPeriods</c>.
+/// </summary>
+public class RecordOwnerPeriodConfiguration : IEntityTypeConfiguration<RecordOwnerPeriod>
+{
+    /// <inheritdoc/>
+    public void Configure(EntityTypeBuilder<RecordOwnerPeriod> builder)
+    {
+        builder.ToTable("RecordOwnerPeriods", SchemaNames.BusinessOrganizations);
+
+        builder.HasKey(p => p.Id);
+        builder.Property(p => p.Id).ValueGeneratedNever();
+
+        builder.HasIndex(p => new { p.OwnershipId, p.DateRange.Start }).IsUnique();
+        builder.HasIndex(p => p.OrganizationId);
+
+        builder.ComplexProperty(p => p.DateRange, options =>
+        {
+            options.Property(d => d.Start).HasColumnName("Start").IsRequired();
+            options.Property(d => d.End).HasColumnName("End");
+        });
+
+        // No action: an organization that has owned a record is ended, never deleted.
+        builder.HasOne<BusinessOrganization>()
+            .WithMany()
+            .HasForeignKey(p => p.OrganizationId)
+            .OnDelete(DeleteBehavior.NoAction);
+    }
+}
+
+/// <summary>
 /// Maps <see cref="BusinessOrganizationLevelLabel"/> to <c>BusinessOrganizations.LevelLabels</c>.
 /// </summary>
 public class BusinessOrganizationLevelLabelConfiguration : IEntityTypeConfiguration<BusinessOrganizationLevelLabel>

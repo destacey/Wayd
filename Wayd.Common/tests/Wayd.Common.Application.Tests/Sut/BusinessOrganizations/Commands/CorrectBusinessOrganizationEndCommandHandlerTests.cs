@@ -31,6 +31,27 @@ public sealed class CorrectBusinessOrganizationEndCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_HandsItsRecordsToTheSuccessor()
+    {
+        // Arrange
+        var harness = new OwnershipTestHarness();
+        var closing = harness.Organizations.Add("CLOSING");
+        var ownership = harness.SetOwner(Guid.NewGuid(), closing, new LocalDate(2026, 7, 1));
+        var (emea, apac) = (harness.Organizations.Emea, harness.Organizations.Apac);
+        var ct = TestContext.Current.CancellationToken;
+        await new EndBusinessOrganizationCommandHandler(harness.Organizations.Scope).Handle(new EndBusinessOrganizationCommand(closing.Id, _october, emea.Id), ct);
+
+        // Act
+        var result = await new CorrectBusinessOrganizationEndCommandHandler(harness.Organizations.Scope)
+            .Handle(new CorrectBusinessOrganizationEndCommand(closing.Id, _october.PlusDays(-7), apac.Id), ct);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        ownership.Periods.Select(p => (p.OrganizationId, p.DateRange.End)).Should().Equal(
+            (closing.Id, _october.PlusDays(-7)), (apac.Id, _october), (emea.Id, null));
+    }
+
+    [Fact]
     public async Task Handle_SavesNothing_WhenItIsRefused()
     {
         // Act

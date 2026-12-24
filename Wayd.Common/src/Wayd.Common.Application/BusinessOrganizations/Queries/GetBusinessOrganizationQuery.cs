@@ -25,6 +25,8 @@ public sealed class GetBusinessOrganizationQueryHandler(IBusinessOrganizationsDb
         var labels = await _dbContext.ReadLabelNames(cancellationToken);
         var state = organization.StateOn(today);
         var ancestors = tree.AncestorsOn(organization, today);
+        var ownsRecords = await _dbContext.RecordOwnerships
+            .AnyAsync(o => o.Periods.Any(p => p.OrganizationId == organization.Id), cancellationToken);
 
         return new BusinessOrganizationDetailsDto
         {
@@ -44,7 +46,7 @@ public sealed class GetBusinessOrganizationQueryHandler(IBusinessOrganizationsDb
             Children = [.. tree.ChildrenOn(organization, today).Select(BusinessOrganizationReferenceDto.From)],
             ParentPeriods = [.. organization.ParentPeriods.Select(p =>
                 new BusinessOrganizationParentPeriodDto(p.Id, BusinessOrganizationReferenceDto.From(tree.Find(p.ParentId)!), p.DateRange.Start, p.DateRange.End))],
-            CanBeDeleted = !organization.IsRoot && !tree.IsParentOfAny(organization.Id),
+            CanBeDeleted = !organization.IsRoot && !tree.IsParentOfAny(organization.Id) && !ownsRecords,
         };
     }
 }

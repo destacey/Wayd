@@ -145,7 +145,8 @@ public sealed record BusinessOrganizationDetailsDto
     public required IReadOnlyList<BusinessOrganizationParentPeriodDto> ParentPeriods { get; init; }
 
     /// <summary>
-    /// Whether it can be deleted: nothing has ever been, or is planned to be, beneath it. Any other is ended instead.
+    /// Whether it can be deleted: nothing has ever been, or is planned to be, beneath it, and it has never owned a record that still exists.
+    /// Any other is ended instead.
     /// </summary>
     [Required]
     public required bool CanBeDeleted { get; init; }

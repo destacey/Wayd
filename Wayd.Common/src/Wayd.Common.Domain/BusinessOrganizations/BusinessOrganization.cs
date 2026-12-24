@@ -290,11 +290,12 @@ public sealed class BusinessOrganization : BaseAuditableEntity, IHasIdAndKey
 
     /// <summary>
     /// Ends it after a day, past or future. It keeps its history. Fails while another organization is beneath it after
-    /// that day, or a move is planned for later.
+    /// that day, a move is planned for later, or it owns a record after that day and no successor is named.
     /// </summary>
-    /// <param name="tree">Every organization, with its parent periods.</param>
+    /// <param name="tree">Every organization and ownership, with their periods.</param>
     /// <param name="lastDay">The last day it is in the tree.</param>
-    public Result End(BusinessOrganizationTree tree, LocalDate lastDay, EventActor actor, Instant timestamp)
+    /// <param name="successorId">The organization that owns, from the next day, every record this one would have.</param>
+    public Result End(BusinessOrganizationTree tree, LocalDate lastDay, Guid? successorId, EventActor actor, Instant timestamp)
     {
         Guard.Against.Null(tree);
 
@@ -306,7 +307,7 @@ public sealed class BusinessOrganization : BaseAuditableEntity, IHasIdAndKey
         if (last.DateRange.End is { } end)
             return Result.Failure($"{Name} already ends on {end.ToIso()}. Correct its last day instead.");
 
-        var ended = SetLastDay(tree, lastDay);
+        var ended = SetLastDay(tree, lastDay, successorId, actor, timestamp);
         if (ended.IsSuccess)
             RaiseEnded(last.ParentId, lastDay, actor, timestamp);
 
@@ -314,12 +315,13 @@ public sealed class BusinessOrganization : BaseAuditableEntity, IHasIdAndKey
     }
 
     /// <summary>
-    /// Rewrites a last day that was recorded wrongly, past or future. Fails as <see cref="End"/> does. Raises nothing when
-    /// nothing changed.
+    /// Rewrites a last day that was recorded wrongly, past or future. Fails as <see cref="End"/> does. A later day does
+    /// not bring back the records it handed over. Raises nothing when nothing changed.
     /// </summary>
-    /// <param name="tree">Every organization, with its parent periods.</param>
+    /// <param name="tree">Every organization and ownership, with their periods.</param>
     /// <param name="lastDay">The day that should have been its last.</param>
-    public Result CorrectEnd(BusinessOrganizationTree tree, LocalDate lastDay, EventActor actor, Instant timestamp)
+    /// <param name="successorId">As for <see cref="End"/>, when the day is earlier.</param>
+    public Result CorrectEnd(BusinessOrganizationTree tree, LocalDate lastDay, Guid? successorId, EventActor actor, Instant timestamp)
     {
         Guard.Against.Null(tree);
 
@@ -328,7 +330,7 @@ public sealed class BusinessOrganization : BaseAuditableEntity, IHasIdAndKey
         if (previousLastDay == lastDay)
             return Result.Success();
 
-        var corrected = SetLastDay(tree, lastDay);
+        var corrected = SetLastDay(tree, lastDay, successorId, actor, timestamp);
         if (corrected.IsFailure)
             return corrected;
 
@@ -338,7 +340,10 @@ public sealed class BusinessOrganization : BaseAuditableEntity, IHasIdAndKey
         return Result.Success();
     }
 
-    /// <summary>Takes back its end, as though it had never ended: it stays beneath its last parent.</summary>
+    /// <summary>
+    /// Takes back its end, as though it had never ended: it stays beneath its last parent. The records it handed over stay
+    /// with the organization that took them.
+    /// </summary>
     /// <param name="tree">Every organization, with its parent periods.</param>
     public Result Reinstate(BusinessOrganizationTree tree, EventActor actor, Instant timestamp)
     {
@@ -374,6 +379,8 @@ public sealed class BusinessOrganization : BaseAuditableEntity, IHasIdAndKey
             return Result.Failure("The top of the tree cannot be deleted.");
         if (tree.IsParentOfAny(Id))
             return Result.Failure($"Other organizations are, were or will be beneath {Name}, so it cannot be deleted. End it instead.");
+        if (tree.IsOwnerOfAny(Id))
+            return Result.Failure($"{Name} owns, owned or will own records, so it cannot be deleted. End it instead.");
 
         AddDomainEvent(new BusinessOrganizationDeletedEvent(Id, Key, Name, Code, ParentPeriods[^1].ParentId, actor, timestamp));
 
@@ -385,8 +392,13 @@ public sealed class BusinessOrganization : BaseAuditableEntity, IHasIdAndKey
     /// <summary>The failure when a parent period to correct or cancel is not one of the organization's.</summary>
     public const string PeriodNotFound = "The parent period was not found.";
 
-    private Result SetLastDay(BusinessOrganizationTree tree, LocalDate lastDay)
+    private Result SetLastDay(BusinessOrganizationTree tree, LocalDate lastDay, Guid? successorId, EventActor actor, Instant timestamp)
     {
+        if (successorId == Id)
+            return Result.Failure($"{Name} cannot take over from itself.");
+        if (successorId is { } id && tree.Find(id) is null)
+            return Result.Failure("The business organization to take over was not found.");
+
         var periods = ParentPeriods;
         var last = periods[^1];
         if (lastDay < last.DateRange.Start)
@@ -399,8 +411,28 @@ public sealed class BusinessOrganization : BaseAuditableEntity, IHasIdAndKey
         var proposed = Propose(periods);
         proposed[^1] = proposed[^1] with { DateRange = new(last.DateRange.Start, lastDay) };
 
-        return tree.Check(this, proposed)
-            .Tap(() => last.Rewrite(last.ParentId, new(last.DateRange.Start, lastDay)));
+        var allowed = tree.Check(this, proposed, handingOver: successorId is not null);
+        if (allowed.IsFailure)
+            return allowed;
+
+        if (successorId is { } successor)
+        {
+            // Every record is checked before any is changed, so a refusal leaves all of them as they were.
+            var owned = tree.OwnedAfter(Id, lastDay);
+            foreach (var ownership in owned)
+            {
+                var takenOver = ownership.CheckHandOver(tree, Id, successor, lastDay);
+                if (takenOver.IsFailure)
+                    return takenOver;
+            }
+
+            foreach (var ownership in owned)
+                ownership.HandOver(Id, successor, lastDay, actor, timestamp);
+        }
+
+        last.Rewrite(last.ParentId, new(last.DateRange.Start, lastDay));
+
+        return Result.Success();
     }
 
     /// <summary>

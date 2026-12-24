@@ -2904,6 +2904,8 @@ public sealed class DomainEventSerializationTests
         var (start, effectiveOn) = (new LocalDate(2026, 1, 1), new LocalDate(2026, 7, 1));
         BusinessOrganizationParentPeriodValues[] before = [new(periodId, from, new FlexibleDateRange(start))];
         BusinessOrganizationParentPeriodValues[] after = [new(periodId, from, new FlexibleDateRange(start, effectiveOn.PlusDays(-1))), new(Guid.NewGuid(), to, new FlexibleDateRange(effectiveOn))];
+        RecordOwnerPeriodValues[] ownersBefore = [new(periodId, from, new FlexibleDateRange(start))];
+        RecordOwnerPeriodValues[] ownersAfter = [new(periodId, to, new FlexibleDateRange(effectiveOn))];
         DomainEvent[] events =
         [
             new BusinessOrganizationCreatedEvent(id, 4, "Sales", new BusinessOrganizationCode("SALES"), "Sells", Guid.NewGuid(), from, start, actor, now),
@@ -2915,6 +2917,9 @@ public sealed class DomainEventSerializationTests
             new BusinessOrganizationEndCorrectedEvent(id, 4, from, effectiveOn, effectiveOn.PlusDays(9), actor, now),
             new BusinessOrganizationReinstatedEvent(id, 4, from, effectiveOn, actor, now),
             new BusinessOrganizationDeletedEvent(id, 4, "Sales", new BusinessOrganizationCode("SALES"), from, actor, now),
+            new RecordOwnerChangedEvent(id, "test.crew", "Crew", Guid.NewGuid(), from, to, effectiveOn, ownersAfter, ownersBefore, actor, now),
+            new RecordOwnerPeriodCorrectedEvent(id, "test.crew", "Crew", Guid.NewGuid(), periodId, from, to, start, effectiveOn, ownersAfter, ownersBefore, actor, now),
+            new RecordOwnershipRemovedEvent(id, "test.crew", "Crew", Guid.NewGuid(), ownersBefore, actor, now),
         ];
 
         foreach (var original in events)

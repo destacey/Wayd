@@ -40,6 +40,23 @@ public sealed class GetBusinessOrganizationQueryHandlerTests
     }
 
     [Fact]
+    public async Task Handle_CannotBeDeleted_OnceItHasOwnedARecord()
+    {
+        // Arrange
+        var harness = new OwnershipTestHarness();
+        var crew = Guid.NewGuid();
+        harness.SetOwner(crew, harness.Organizations.Apac, new LocalDate(2026, 2, 1));
+        harness.SetOwner(crew, harness.Organizations.Emea, new LocalDate(2026, 3, 1));
+        var handler = new GetBusinessOrganizationQueryHandler(harness.Organizations.DbContext, harness.Organizations.SystemCalendar);
+
+        // Act
+        var apac = await handler.Handle(new GetBusinessOrganizationQuery(new IdOrKey(harness.Organizations.Apac.Id.ToString())), TestContext.Current.CancellationToken);
+
+        // Assert
+        apac!.CanBeDeleted.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task Handle_HasNoLevel_BeforeItStarts()
     {
         // Arrange

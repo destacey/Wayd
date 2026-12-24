@@ -246,6 +246,8 @@ public class WaydDbContext : BaseDbContext, IAppIntegrationDbContext, IBusinessO
 
     public DbSet<BusinessOrganizationLevelLabel> BusinessOrganizationLevelLabels => Set<BusinessOrganizationLevelLabel>();
 
+    public DbSet<RecordOwnership> RecordOwnerships => Set<RecordOwnership>();
+
     async Task<IUnitOfWork> IBusinessOrganizationsDbContext.BeginBusinessOrganizationTreeChange(CancellationToken cancellationToken)
     {
         var unitOfWork = await BeginUnitOfWork(cancellationToken);

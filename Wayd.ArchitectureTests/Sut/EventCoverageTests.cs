@@ -96,6 +96,7 @@ public partial class EventCoverageTests
         typeof(ModuleSwitch),
         typeof(OidcProvider),
         typeof(PersonalAccessToken),
+        typeof(RecordOwnership),
         typeof(RecordType),
         typeof(ScoringModel),
         typeof(ScoringModelFamily),

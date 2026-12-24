@@ -380,7 +380,7 @@ public sealed class BusinessOrganizationTests
         var sales = _data.Add("SALES");
         sales.Move(_data.Tree, emea.Id, _july, _actor, BusinessTree.Now);
         sales.Move(_data.Tree, _data.Root.Id, _october, _actor, BusinessTree.Now);
-        emea.End(_data.Tree, _october.PlusDays(-1), _actor, BusinessTree.Now);
+        emea.End(_data.Tree, _october.PlusDays(-1), successorId: null, _actor, BusinessTree.Now);
         var mistaken = sales.ParentPeriods[1].Id;
 
         // Act
@@ -401,7 +401,7 @@ public sealed class BusinessOrganizationTests
         var apac = _data.Add("APAC");
         var sales = _data.Add("SALES", apac);
         sales.Move(_data.Tree, emea.Id, _july, _actor, BusinessTree.Now);
-        apac.End(_data.Tree, _july.PlusDays(-1), _actor, BusinessTree.Now);
+        apac.End(_data.Tree, _july.PlusDays(-1), successorId: null, _actor, BusinessTree.Now);
         sales.ClearDomainEvents();
 
         // Act
@@ -422,7 +422,7 @@ public sealed class BusinessOrganizationTests
         var emea = _data.Add("EMEA");
         var sales = _data.Add("SALES", emea);
         sales.Move(_data.Tree, _data.Root.Id, _july, _actor, BusinessTree.Now);
-        emea.End(_data.Tree, _july.PlusDays(-1), _actor, BusinessTree.Now);
+        emea.End(_data.Tree, _july.PlusDays(-1), successorId: null, _actor, BusinessTree.Now);
 
         // Act
         var result = sales.CancelMove(_data.Tree, sales.ParentPeriods[1].Id, _actor, BusinessTree.Now);
@@ -439,7 +439,7 @@ public sealed class BusinessOrganizationTests
         var emea = _data.Add("EMEA");
         var sales = _data.Add("SALES");
         sales.Move(_data.Tree, emea.Id, _july, _actor, BusinessTree.Now);
-        sales.End(_data.Tree, _october, _actor, BusinessTree.Now);
+        sales.End(_data.Tree, _october, successorId: null, _actor, BusinessTree.Now);
 
         // Act
         sales.CancelMove(_data.Tree, sales.ParentPeriods[1].Id, _actor, BusinessTree.Now);
@@ -471,16 +471,16 @@ public sealed class BusinessOrganizationTests
         // Arrange — both ended the same day
         var emea = _data.Add("EMEA");
         var sales = _data.Add("SALES", emea);
-        sales.End(_data.Tree, _october, _actor, BusinessTree.Now);
-        emea.End(_data.Tree, _october, _actor, BusinessTree.Now);
+        sales.End(_data.Tree, _october, successorId: null, _actor, BusinessTree.Now);
+        emea.End(_data.Tree, _october, successorId: null, _actor, BusinessTree.Now);
         sales.ClearDomainEvents();
 
         // Act
-        var same = sales.CorrectEnd(_data.Tree, _october, _actor, BusinessTree.Now);
+        var same = sales.CorrectEnd(_data.Tree, _october, successorId: null, _actor, BusinessTree.Now);
         var eventsAfterSame = sales.DomainEvents.Count;
-        var later = sales.CorrectEnd(_data.Tree, _october.PlusDays(1), _actor, BusinessTree.Now);
-        var earlier = sales.CorrectEnd(_data.Tree, _july, _actor, BusinessTree.Now);
-        var beforeStart = sales.CorrectEnd(_data.Tree, BusinessTree.Start.PlusDays(-1), _actor, BusinessTree.Now);
+        var later = sales.CorrectEnd(_data.Tree, _october.PlusDays(1), successorId: null, _actor, BusinessTree.Now);
+        var earlier = sales.CorrectEnd(_data.Tree, _july, successorId: null, _actor, BusinessTree.Now);
+        var beforeStart = sales.CorrectEnd(_data.Tree, BusinessTree.Start.PlusDays(-1), successorId: null, _actor, BusinessTree.Now);
 
         // Assert
         same.IsSuccess.Should().BeTrue();
@@ -500,8 +500,8 @@ public sealed class BusinessOrganizationTests
         var sales = _data.Add("SALES");
 
         // Act
-        var open = sales.CorrectEnd(_data.Tree, _july, _actor, BusinessTree.Now);
-        var root = _data.Root.CorrectEnd(_data.Tree, _july, _actor, BusinessTree.Now);
+        var open = sales.CorrectEnd(_data.Tree, _july, successorId: null, _actor, BusinessTree.Now);
+        var root = _data.Root.CorrectEnd(_data.Tree, _july, successorId: null, _actor, BusinessTree.Now);
 
         // Assert
         open.Error.Should().Be("SALES has no end to correct.");
@@ -515,9 +515,9 @@ public sealed class BusinessOrganizationTests
         var sales = _data.Add("SALES");
 
         // Act
-        var ended = sales.End(_data.Tree, _july, _actor, BusinessTree.Now);
+        var ended = sales.End(_data.Tree, _july, successorId: null, _actor, BusinessTree.Now);
         var endsOn = sales.EndsOn;
-        var again = sales.End(_data.Tree, _october, _actor, BusinessTree.Now);
+        var again = sales.End(_data.Tree, _october, successorId: null, _actor, BusinessTree.Now);
         var reinstated = sales.Reinstate(_data.Tree, _actor, BusinessTree.Now);
         var reinstatedAgain = sales.Reinstate(_data.Tree, _actor, BusinessTree.Now);
 
@@ -541,9 +541,9 @@ public sealed class BusinessOrganizationTests
         var sales = _data.Add("SALES", emea);
 
         // Act
-        var tooSoon = emea.End(_data.Tree, _july, _actor, BusinessTree.Now);
-        sales.End(_data.Tree, _july, _actor, BusinessTree.Now);
-        var together = emea.End(_data.Tree, _july, _actor, BusinessTree.Now);
+        var tooSoon = emea.End(_data.Tree, _july, successorId: null, _actor, BusinessTree.Now);
+        sales.End(_data.Tree, _july, successorId: null, _actor, BusinessTree.Now);
+        var together = emea.End(_data.Tree, _july, successorId: null, _actor, BusinessTree.Now);
 
         // Assert
         tooSoon.Error.Should().Be("SALES is still beneath EMEA after 2026-07-01. Move or end it first.");
@@ -559,9 +559,9 @@ public sealed class BusinessOrganizationTests
         sales.Move(_data.Tree, emea.Id, _october, _actor, BusinessTree.Now);
 
         // Act
-        var root = _data.Root.End(_data.Tree, _july, _actor, BusinessTree.Now);
-        var beforeStart = emea.End(_data.Tree, BusinessTree.Start.PlusDays(-1), _actor, BusinessTree.Now);
-        var beforeMove = sales.End(_data.Tree, _july, _actor, BusinessTree.Now);
+        var root = _data.Root.End(_data.Tree, _july, successorId: null, _actor, BusinessTree.Now);
+        var beforeStart = emea.End(_data.Tree, BusinessTree.Start.PlusDays(-1), successorId: null, _actor, BusinessTree.Now);
+        var beforeMove = sales.End(_data.Tree, _july, successorId: null, _actor, BusinessTree.Now);
 
         // Assert
         root.Error.Should().Be("The top of the tree cannot be ended.");
@@ -575,8 +575,8 @@ public sealed class BusinessOrganizationTests
         // Arrange
         var emea = _data.Add("EMEA");
         var sales = _data.Add("SALES", emea);
-        sales.End(_data.Tree, _july, _actor, BusinessTree.Now);
-        emea.End(_data.Tree, _october, _actor, BusinessTree.Now);
+        sales.End(_data.Tree, _july, successorId: null, _actor, BusinessTree.Now);
+        emea.End(_data.Tree, _october, successorId: null, _actor, BusinessTree.Now);
 
         // Act
         var result = sales.Reinstate(_data.Tree, _actor, BusinessTree.Now);

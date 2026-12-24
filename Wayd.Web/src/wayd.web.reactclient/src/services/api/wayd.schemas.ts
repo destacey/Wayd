@@ -1523,7 +1523,10 @@ export interface BusinessOrganizationDetailsDto {
   children: BusinessOrganizationReferenceDto[];
   /** Every parent it has had, has and will have, in date order. Empty for the root. */
   parentPeriods: BusinessOrganizationParentPeriodDto[];
-  /** Whether it can be deleted: nothing has ever been, or is planned to be, beneath it. Any other is ended instead. */
+  /**
+     * Whether it can be deleted: nothing has ever been, or is planned to be, beneath it, and it has never owned a record that still exists.
+     * Any other is ended instead.
+     */
   canBeDeleted: boolean;
 }
 

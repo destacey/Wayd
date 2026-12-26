@@ -1,5 +1,6 @@
 'use client'
 
+import { BusinessOrganizationLink } from '@/src/app/organizations/business-organizations/_components'
 import { LabeledContent } from '@/src/components/common/content'
 import LinksCard from '@/src/components/common/links/links-card'
 import { LinkOwnerTypes } from '@/src/store/features/common/links-api'
@@ -109,6 +110,26 @@ const TeamFacts = ({
             <Text type="secondary">None</Text>
           )}
         </LabeledContent>
+
+        {team.owner && (
+          <LabeledContent
+            label="Business Organization"
+            tooltip="The part of the business accountable for the team. It decides nothing about who can see or change it."
+          >
+            <BusinessOrganizationLink organization={team.owner.organization} />
+            {team.owner.inheritedFrom && (
+              <Text type="secondary">
+                Inherited from{' '}
+                <Link href={teamUrl(team.owner.inheritedFrom)}>
+                  {team.owner.inheritedFrom.name}
+                </Link>
+              </Text>
+            )}
+            {!team.owner.isSet && (
+              <Text type="secondary">No owner set</Text>
+            )}
+          </LabeledContent>
+        )}
 
         {childTeams.length > 0 && (
           <LabeledContent label="Teams">

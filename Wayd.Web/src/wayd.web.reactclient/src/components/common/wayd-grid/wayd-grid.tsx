@@ -1716,18 +1716,21 @@ function WaydGridInner<T extends RowData>(
             initialState: { expanded: initialExpanded ? (true as const) : {} },
           }
         : {}),
-      // Grouped mode: the grouped column leaves the row cells (its value is the
-      // heading), and groups start expanded. TanStack resets `expanded` to this
-      // initial state whenever the grouping changes, so a regrouped grid opens
-      // fully rather than inheriting the previous grouping's collapsed ids.
-      ...(isGrouped
+      // Flat mode: groups start expanded. TanStack reads the initial state only
+      // when the table is created, so it is given even while nothing is grouped,
+      // for a grid that is grouped later. It resets `expanded` to this state
+      // whenever the grouping changes, so a regrouped grid opens fully rather
+      // than inheriting the previous grouping's collapsed ids.
+      ...(!isServer && !isTree
         ? {
-            groupedColumnMode: 'remove' as const,
             initialState: {
               expanded: initialGroupsExpanded ? (true as const) : {},
             },
           }
         : {}),
+      // Grouped mode: the grouped column leaves the row cells (its value is the
+      // heading).
+      ...(isGrouped ? { groupedColumnMode: 'remove' as const } : {}),
       ...(onRowSelectionChange ? { onRowSelectionChange } : {}),
     },
     extraState: {

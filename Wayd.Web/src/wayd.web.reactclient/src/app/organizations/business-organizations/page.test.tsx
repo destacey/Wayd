@@ -106,7 +106,7 @@ describe('BusinessOrganizationsPage', () => {
 
     // Assert
     expect(mockTreeQuery).toHaveBeenCalledWith(undefined, { skip: false })
-    expect(screen.getByRole('textbox', { name: 'As at' })).toHaveValue(
+    expect(screen.getByRole('textbox', { name: 'As of' })).toHaveValue(
       '2026-12-22',
     )
     expect(screen.getByRole('button', { name: 'Collapse Acme' })).toBeVisible()
@@ -149,7 +149,7 @@ describe('BusinessOrganizationsPage', () => {
   it('puts a chosen day in the URL', async () => {
     // Arrange
     await renderPage()
-    const input = screen.getByRole('textbox', { name: 'As at' })
+    const input = screen.getByRole('textbox', { name: 'As of' })
 
     // Act
     await userEvent.clear(input)
@@ -193,7 +193,7 @@ describe('BusinessOrganizationsPage', () => {
       { skip: false },
     )
     expect(
-      screen.queryByRole('textbox', { name: 'As at' }),
+      screen.queryByRole('textbox', { name: 'As of' }),
     ).not.toBeInTheDocument()
   })
 

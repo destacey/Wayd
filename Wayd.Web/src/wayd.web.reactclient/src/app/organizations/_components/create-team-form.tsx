@@ -7,6 +7,7 @@ import { useCreateTeamMutation } from '@/src/store/features/organizations/team-a
 import { useMessage } from '@/src/components/contexts/messaging'
 import { formErrorFeedback } from '@/src/utils'
 import { MarkdownEditor } from '@/src/components/common/markdown'
+import NewTeamOwnerFields from './ownership/new-team-owner-fields'
 
 const { Item } = Form
 const { Group: RadioGroup } = Radio
@@ -127,6 +128,7 @@ export const ModalCreateTeamForm = ({
         >
           <DatePicker />
         </Item>
+        <NewTeamOwnerFields />
       </Form>
     </Modal>
   )

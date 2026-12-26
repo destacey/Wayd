@@ -252,7 +252,7 @@ The details panel shows the team's core properties:
 - Current Methodology and Sizing Method (from the operating model), and its Cadence when it has one
 - Active date, and the Inactive date for an inactive team
 - Description (rendered as Markdown)
-- **Relationships** — **Parent Team** (the current parent Team of Teams, or None) and, for a Team of Teams, **Teams**: the child teams whose membership has no end date
+- **Relationships** — **Parent Team** (the current parent Team of Teams, or None), **Business Organization** (the part of the business accountable for the team today, and the team it is inherited from; see [Ownership](#ownership)) and, for a Team of Teams, **Teams**: the child teams whose membership has no end date
 - **Links** — Web links kept on the team. Anyone who can edit the team can add, change and remove them; each needs a full web address
 
 Toggle it from the button at the right of the identity bar; below tablet width it moves into the page content.
@@ -431,9 +431,32 @@ Each membership displays:
 
 With `Permissions.Teams.ManageTeamMemberships`, a membership's dates are changed with **Edit Team Membership** in its row menu, and it is removed with **Delete Team Membership**. Only the record's own parent memberships have these; a child team's membership is changed from that team's page.
 
+### Ownership
+
+The **Ownership** section shows the [business organization](../business-organizations.mdx) accountable for the team or team of teams. It appears while the **Business Organizations** [feature flag](../../reference/feature-flags.mdx) is on. The owner restricts nothing: it never decides who can see, change or join the team.
+
+An owner is set at the top of a hierarchy, and everything beneath has the same one:
+
+- A team with nothing above it has the owner set on it.
+- A team in a team of teams inherits that one's owner, from the day its membership starts. When the membership ends, the team goes back to the owner set on it.
+- When none is set, the owner is the top of the business organization tree.
+
+**Owner today** names the owner and where it comes from. The list beneath has every owner set on the team itself, past and planned, with dates. Those count only on days the team has nothing above it.
+
+| What happened | Use | What it does |
+| --- | --- | --- |
+| The owner changed, or will change | **Change Owner** | Starts a new owner on the **Effective Date** and keeps the one before it in the list. With a **Last Day**, the owner before it returns the day after |
+| The owner or start date was recorded wrongly | **Correct** on the row | Rewrites that period. A new start date also changes when the period before it ends |
+| A recorded change will not happen, or never did | **Correct** on the row, choosing the owner of the period before | Joins the two periods, so the change is gone |
+| The first owner in the list should never have been set | **Correct** on the row, choosing the top of the business organization tree | The top is the owner, as when none is set. The row stays in the list |
+
+An owner cannot start on a day the team is in a team of teams; change it at the top of the hierarchy instead. The organization must be in the tree for as long as it is the owner, so one that has a last day needs a **Last Day** here too.
+
+Everyone who can view the team sees its owner. Setting one needs `Permissions.BusinessOrganizations.View`, and either `Permissions.Teams.Update` or `Permissions.BusinessOrganizations.Manage`.
+
 ### Activity
 
-The **Activity** section shows the team's recorded history: what changed, who changed it, and when. Teams of Teams carry the same section. Besides the team's details and activation, it records members joining, leaving or changing roles, the team joining, leaving or re-dating its membership in a team of teams, and operating models being set, corrected or removed. A team of teams also lists the membership changes of the teams under it. Changes made before Wayd recorded them do not appear; where a value was filled in for older records, such as the UTC operating model given to an existing Team of Teams or the Monday-to-Friday week given to an existing operating model, a system entry records it. See [Activity Log](../activity-log.mdx).
+The **Activity** section shows the team's recorded history: what changed, who changed it, and when. Teams of Teams carry the same section. Besides the team's details and activation, it records members joining, leaving or changing roles, the team joining, leaving or re-dating its membership in a team of teams, operating models being set, corrected or removed, and the team's own [owner](#ownership) being changed or corrected. A team of teams also lists the membership changes of the teams under it. Changes made before Wayd recorded them do not appear; where a value was filled in for older records, such as the UTC operating model given to an existing Team of Teams or the Monday-to-Friday week given to an existing operating model, a system entry records it. See [Activity Log](../activity-log.mdx).
 
 ### Operating Model History (Report)
 
@@ -530,6 +553,8 @@ Picking a range any other way clears the **Planning interval** shortcut.
 
 Wayd renders a **Functional Organization Chart** that visualizes the complete team hierarchy as of a specific date. Navigate to **Organizations > Functional Org Chart** to see how teams are structured across the organization. It opens as of today; pick another date in the **As of date** picker to see the hierarchy on that day.
 
+While business organizations are on, two more controls use each team's [owner](#ownership) on that date: choose a **business organization** to see only the teams it owns, and turn on **Group** to put each hierarchy beneath the business organization that owns it.
+
 ## Common Tasks
 
 ### Adding a Member to a Team
@@ -562,14 +587,15 @@ Removing a member does not change their [allocation](#allocations) on its own. W
 3. Set **Team Type** to **Team**
 4. Enter a **Name**, **Code**, and **Active Date**
 5. Optionally add a **Description** (see [Formatting long text](../formatting-text.mdx))
-6. Click **Create**. The team is created with a default operating model (Kanban and Count, in the system time zone, with the grace period and working days from the scheduling settings)
+6. Optionally choose the **Business Organization** that owns the team, and an **Owner Start Date** when that is not the active date. These appear while business organizations are on, with `Permissions.BusinessOrganizations.View`. See [Ownership](#ownership)
+7. Click **Create**. The team is created with a default operating model (Kanban and Count, in the system time zone, with the grace period and working days from the scheduling settings)
 
 ### Creating a Team of Teams
 
 1. Navigate to **Organizations > Teams** (Team of Teams are listed alongside teams)
 2. Click **Create Team**
 3. Set **Team Type** to **Team of Teams**
-4. Enter a **Name**, **Code**, and **Active Date**, and optionally a **Description**
+4. Enter a **Name**, **Code**, and **Active Date**, and optionally a **Description** and an owning **Business Organization**, as for a team
 5. Click **Create**. The team of teams is created with an operating model in the system time zone
 
 ### Editing a Team
@@ -640,11 +666,12 @@ To follow the default set again, select **Return to default** in the drawer.
 ## Teams List Page
 
 The **Teams** page (**Organizations > Teams**) shows all teams in a grid with columns:
-- Key, Name, Code, Type, Team of Teams (parent), Active
+- Key, Name, Code, Type, Team of Teams (parent), Business Organization (the [owner](#ownership) today, while business organizations are on), Active
 
 Features:
 - Sortable and filterable columns, and export to CSV
 - **Include Inactive**, in the grid's control menu, to show/hide inactive teams
+- **Group by Business Organization**, in the same menu, to list the teams under the organization that owns them. Wayd remembers the choice in your browser
 - Click a team name to navigate to its detail page
 - **Create Team**, with `Permissions.Teams.Create`, creates a team or a team of teams
 
@@ -656,6 +683,7 @@ Features:
 | Unique code | Team codes must be unique across all teams and teams of teams |
 | Code format | Codes must be 2-10 uppercase alphanumeric characters |
 | Single parent | A team can only have one active parent membership at a time |
+| Owner set at the top | A business organization is set as owner only on days a team has nothing above it; a team in a team of teams has that one's owner |
 | No circular refs | A team cannot be a member of itself or create circular hierarchies |
 | Active required | Both teams must be active to create a membership |
 | Deactivation check | The inactive date must be after the active date, and a team cannot be deactivated before the end of its latest membership (for a team of teams, parent or child), or while that membership has no end |

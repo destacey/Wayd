@@ -50,6 +50,11 @@ import {
 } from '@/src/app/organizations/_components'
 import TeamMembersGrid from '@/src/app/organizations/teams/_components/team-members-grid'
 import TeamCapacity from '@/src/app/organizations/_components/team-capacity/team-capacity'
+import {
+  ChangeRecordOwnerButton,
+  RecordOwnerSection,
+} from '@/src/app/organizations/_components/ownership'
+import { OwnershipSubjectTypes } from '@/src/store/features/organizations/record-owners-api'
 import TeamDetailsLoading from './loading'
 import TeamOverview from './_components/team-overview'
 import TeamFacts from '@/src/app/organizations/teams/[key]/_components/team-facts'
@@ -161,6 +166,7 @@ enum TeamTabs {
   Products = 'products',
   RiskManagement = 'risk-management',
   TeamMemberships = 'team-memberships',
+  Ownership = 'ownership',
   Members = 'members',
   Capacity = 'capacity',
   OperatingModelHistory = 'operating-model-history',
@@ -436,6 +442,15 @@ const TeamDetailsPage = (props: { params: Promise<{ key: string }> }) => {
           refetch: teamMembershipsQuery.refetch,
           teamType: 'Team',
         })
+      case TeamTabs.Ownership:
+        return team!.owner ? (
+          <RecordOwnerSection
+            subject={{
+              subjectType: OwnershipSubjectTypes.Team,
+              subjectId: team!.id,
+            }}
+          />
+        ) : null
       case TeamTabs.OperatingModelHistory:
         return (
           <TeamOperatingModelsGrid
@@ -590,6 +605,8 @@ const TeamDetailsPage = (props: { params: Promise<{ key: string }> }) => {
         ? [{ id: TeamTabs.Capacity, label: 'Capacity' }]
         : []),
       { id: TeamTabs.TeamMemberships, label: 'Team Memberships' },
+      // The server names an owner only while business organizations are on.
+      ...(team?.owner ? [{ id: TeamTabs.Ownership, label: 'Ownership' }] : []),
       { id: TeamTabs.Activities, label: 'Activity' },
     )
     return items
@@ -708,6 +725,13 @@ const TeamDetailsPage = (props: { params: Promise<{ key: string }> }) => {
             <ActivityLogExportButton activityLog={activityLog} />
           ) : activeTab === TeamTabs.Products && canViewProducts ? (
             <ManageTeamProductsButton teamId={team!.id!} teamName={team.name} />
+          ) : activeTab === TeamTabs.Ownership && team.owner ? (
+            <ChangeRecordOwnerButton
+              subject={{
+                subjectType: OwnershipSubjectTypes.Team,
+                subjectId: team.id,
+              }}
+            />
           ) : undefined
         }
         facts={<TeamFacts team={team} operatingModel={team.operatingModel} />}

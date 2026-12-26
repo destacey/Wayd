@@ -95,9 +95,20 @@ type ImportedRecordTag = QueryTags | { type: QueryTags; id: string }
 const IMPORTED_RECORD_TAGS: Record<ImportKey, ImportedRecordTag[]> = {
   employees: [QueryTags.Employee, QueryTags.EmployeeOption],
   'employee-numbers': [QueryTags.Employee, QueryTags.ActivityLog],
-  teams: [QueryTags.Team, QueryTags.TeamOptions],
+  // A team can name its owner, which can then no longer be deleted.
+  teams: [
+    QueryTags.Team,
+    QueryTags.TeamOptions,
+    QueryTags.RecordOwner,
+    QueryTags.BusinessOrganization,
+  ],
   'team-members': [QueryTags.TeamMembership, QueryTags.Team],
-  'team-memberships': [QueryTags.TeamMembership, QueryTags.Team],
+  // A team beneath another has that one's owner.
+  'team-memberships': [
+    QueryTags.TeamMembership,
+    QueryTags.Team,
+    QueryTags.RecordOwner,
+  ],
   // The label list counts the organizations that have each label.
   'business-organizations': [
     QueryTags.BusinessOrganization,

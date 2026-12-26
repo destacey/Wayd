@@ -105,7 +105,7 @@ export const useBusinessOrganizationActions = (
           failureMessage="The end could not be removed."
           {...formEvents}
         >
-          {`Its last day, ${formatCalendarDate(endsOn)}, is removed, as if it had not been ended. It stays beneath the parent it has on that day.`}
+          {`Its last day, ${formatCalendarDate(endsOn)}, is removed, as if it had not been ended. It stays beneath the parent it has on that day. Anything a new owner has taken over stays with that owner.`}
         </ConfirmForm>
       )}
       {dialog === 'delete' && (

@@ -11,7 +11,13 @@ import { Button } from 'antd'
 import type { ColumnDef } from '@/src/components/common/wayd-grid-core'
 import { useDocumentTitle } from '@/src/hooks/use-document-title'
 import useAuth from '@/src/components/contexts/auth'
-import { useAppSelector, useAppDispatch } from '@/src/hooks'
+import {
+  useAppSelector,
+  useAppDispatch,
+  useFeatureFlag,
+  useLocalStorageState,
+} from '@/src/hooks'
+import { BusinessOrganizationLink } from '../business-organizations/_components'
 import { setIncludeInactive } from '@/src/store/features/organizations/team-slice'
 import { useGetTeamsQuery } from '@/src/store/features/organizations/team-api'
 import { ModalCreateTeamForm } from '../_components/create-team-form'
@@ -32,6 +38,11 @@ const TeamListPage = () => {
     refetch,
   } = useGetTeamsQuery(includeInactive)
   const [isCreateOpen, setIsCreateOpen] = useState(false)
+  const { isEnabled: showsOwner } = useFeatureFlag('business-organizations')
+  const [groupsByOwner, setGroupsByOwner] = useLocalStorageState(
+    'organizations-teams-group-by-owner',
+    false,
+  )
 
   const columns = useMemo<ColumnDef<TeamListItem, any>[]>(
     () => [
@@ -59,6 +70,27 @@ const TeamListPage = () => {
         meta: { filterEnableSet: true },
         cell: ({ row }) => renderTeamLink(row.original.teamOfTeams),
       },
+      ...(showsOwner
+        ? [
+            {
+              id: 'owner',
+              // Two organizations may share a name, so the code tells their
+              // filter values and groups apart.
+              accessorFn: ({ owner }: TeamListItem) =>
+                owner &&
+                `${owner.organization.name} (${owner.organization.code})`,
+              header: 'Business Organization',
+              size: 240,
+              meta: { filterEnableSet: true },
+              cell: ({ row }) =>
+                row.original.owner && (
+                  <BusinessOrganizationLink
+                    organization={row.original.owner.organization}
+                  />
+                ),
+            } satisfies ColumnDef<TeamListItem, any>,
+          ]
+        : []),
       {
         id: 'isActive',
         accessorKey: 'isActive',
@@ -66,7 +98,7 @@ const TeamListPage = () => {
         meta: { columnType: 'yesNo' },
       },
     ],
-    [],
+    [showsOwner],
   )
 
   const dispatch = useAppDispatch()
@@ -104,6 +136,21 @@ const TeamListPage = () => {
       key: 'include-inactive',
       onClick: () => onIncludeInactiveChange(!includeInactive),
     },
+    ...(showsOwner
+      ? [
+          {
+            label: (
+              <ControlItemSwitch
+                label="Group by Business Organization"
+                checked={groupsByOwner}
+                onChange={setGroupsByOwner}
+              />
+            ),
+            key: 'group-by-owner',
+            onClick: () => setGroupsByOwner(!groupsByOwner),
+          },
+        ]
+      : []),
   ]
 
   return (
@@ -118,6 +165,7 @@ const TeamListPage = () => {
         isLoading={isLoading}
         csvFileName="teams"
         persistStateKey="organizations-teams"
+        grouping={showsOwner && groupsByOwner ? ['owner'] : undefined}
         rightSlot={<ControlItemsMenu items={controlItems} />}
       />
       {isCreateOpen && (

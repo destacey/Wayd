@@ -27,12 +27,18 @@ vi.mock('../../_components', () => ({
   BusinessOrganizationTreeSelect: ({
     onChange,
     placing,
+    asOwner,
+    asAt,
   }: {
     onChange?: (id: string) => void
     placing?: string
+    asOwner?: boolean
+    asAt?: string
   }) => (
     <button type="button" onClick={() => onChange?.('wholesale')}>
-      {`Pick a parent for ${placing}`}
+      {asOwner
+        ? `Pick who takes over on ${asAt}`
+        : `Pick a parent for ${placing}`}
     </button>
   ),
 }))
@@ -73,8 +79,8 @@ const chooseDate = async (label: string, date: string) => {
   await userEvent.type(input, `${date}{Enter}`)
 }
 
-const click = (name: string) =>
-  userEvent.click(screen.getByRole('button', { name }))
+const click = async (name: string) =>
+  userEvent.click(await screen.findByRole('button', { name }))
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -161,6 +167,23 @@ describe('PlaceBusinessOrganizationForm', () => {
 })
 
 describe('EndBusinessOrganizationForm', () => {
+  // Ant Design tells Form.useWatch about a change through a MessageChannel
+  // message, which the global stub in vitest.setup.dom.ts never delivers.
+  const stubChannel = global.MessageChannel
+  beforeAll(() => {
+    global.MessageChannel = class {
+      port1: { onmessage: ((event: unknown) => void) | null } = {
+        onmessage: null,
+      }
+      port2 = {
+        postMessage: () => setTimeout(() => this.port1.onmessage?.({})),
+      }
+    } as unknown as typeof MessageChannel
+  })
+  afterAll(() => {
+    global.MessageChannel = stubChannel
+  })
+
   it('ends an organization that has no end', async () => {
     // Arrange
     await show(
@@ -179,7 +202,7 @@ describe('EndBusinessOrganizationForm', () => {
     await waitFor(() =>
       expect(mockEnd).toHaveBeenCalledWith({
         id: 'org-1',
-        lastDay: '2027-03-31',
+        request: { lastDay: '2027-03-31', successorId: null },
       }),
     )
     expect(mockCorrectEnd).not.toHaveBeenCalled()
@@ -206,9 +229,71 @@ describe('EndBusinessOrganizationForm', () => {
     await waitFor(() =>
       expect(mockCorrectEnd).toHaveBeenCalledWith({
         id: 'org-1',
-        lastDay: '2027-06-30',
+        request: { lastDay: '2027-06-30', successorId: null },
       }),
     )
     expect(mockEnd).not.toHaveBeenCalled()
   })
+
+  it('names who takes over, from the tree of the day after its last', async () => {
+    // Arrange
+    await show(
+      <EndBusinessOrganizationForm
+        organization={{
+          ...organization,
+          endsOn: asCalendarDate('2027-03-31'),
+        }}
+        onFormComplete={vi.fn()}
+        onFormCancel={vi.fn()}
+      />,
+    )
+    await chooseDate('Last Day', '2027-01-31')
+    await click('Pick who takes over on 2027-02-01')
+
+    // Act
+    await click('Correct')
+
+    // Assert
+    await waitFor(() =>
+      expect(mockCorrectEnd).toHaveBeenCalledWith({
+        id: 'org-1',
+        request: { lastDay: '2027-01-31', successorId: 'wholesale' },
+      }),
+    )
+  })
+
+  it.each([
+    ['kept', '2027-03-31'],
+    ['moved later', '2027-06-30'],
+  ])(
+    'names nobody to take over when the last day is %s, even one chosen before',
+    async (_, day) => {
+      // Arrange
+      await show(
+        <EndBusinessOrganizationForm
+          organization={{
+            ...organization,
+            endsOn: asCalendarDate('2027-03-31'),
+          }}
+          onFormComplete={vi.fn()}
+          onFormCancel={vi.fn()}
+        />,
+      )
+      await chooseDate('Last Day', '2027-01-31')
+      await click('Pick who takes over on 2027-02-01')
+      await chooseDate('Last Day', day)
+      await waitFor(() => expect(screen.queryByText('New Owner')).toBeNull())
+
+      // Act
+      await click('Correct')
+
+      // Assert
+      await waitFor(() =>
+        expect(mockCorrectEnd).toHaveBeenCalledWith({
+          id: 'org-1',
+          request: { lastDay: day, successorId: null },
+        }),
+      )
+    },
+  )
 })

@@ -7,12 +7,14 @@ import {
   useEndBusinessOrganizationMutation,
 } from '@/src/store/features/organizations/business-organizations-api'
 import {
+  addCalendarDays,
   type CalendarDate,
   parseCalendarDate,
   toCalendarDate,
 } from '@/src/utils'
 import { DatePicker, Flex, Form, Modal, Typography } from 'antd'
 import type { Dayjs } from 'dayjs'
+import { BusinessOrganizationTreeSelect } from '../../_components'
 
 const { Item } = Form
 const { Text } = Typography
@@ -24,8 +26,17 @@ export interface EndBusinessOrganizationFormProps {
   onFormCancel: () => void
 }
 
+/**
+ * Whether the organization could own something after the day that it does not
+ * own now. A last day kept or moved later hands nothing over, and the server
+ * ignores a successor named with it.
+ */
+const canHandOver = (lastDay: CalendarDate, endsOn?: CalendarDate | null) =>
+  !endsOn || lastDay < endsOn
+
 interface EndBusinessOrganizationFormValues {
   lastDay: Dayjs
+  successorId?: string
 }
 
 /** Ends an organization on a day, or corrects the last day of one with an end. */
@@ -42,12 +53,18 @@ const EndBusinessOrganizationForm = ({
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<EndBusinessOrganizationFormValues>({
       onSubmit: async (values) => {
-        const request = { id, lastDay: toCalendarDate(values.lastDay) }
+        const day = toCalendarDate(values.lastDay)
+        const request = {
+          lastDay: day,
+          successorId: canHandOver(day, endsOn)
+            ? (values.successorId ?? null)
+            : null,
+        }
         if (endsOn) {
-          await correctEnd(request).unwrap()
+          await correctEnd({ id, request }).unwrap()
           messageApi.success('Last day corrected.')
         } else {
-          await endOrganization(request).unwrap()
+          await endOrganization({ id, request }).unwrap()
           messageApi.success(`Last day set for ${name}.`)
         }
         return true
@@ -59,6 +76,9 @@ const EndBusinessOrganizationForm = ({
         : `An error occurred while ending ${name}. Please try again.`,
       permission: 'Permissions.BusinessOrganizations.Manage',
     })
+
+  const chosenDay = Form.useWatch('lastDay', form)
+  const lastDay = chosenDay ? toCalendarDate(chosenDay) : endsOn
 
   return (
     <Modal
@@ -76,6 +96,8 @@ const EndBusinessOrganizationForm = ({
         <Text type="secondary">
           It leaves the tree after its last day, and its history is kept.
           Anything beneath it must be moved or ended by then.
+          {endsOn &&
+            ' What a new owner has already taken over stays with it. To give that another owner, change it on the team itself.'}
         </Text>
         <Form
           form={form}
@@ -94,6 +116,19 @@ const EndBusinessOrganizationForm = ({
           >
             <DatePicker />
           </Item>
+          {(!lastDay || canHandOver(lastDay, endsOn)) && (
+            <Item
+              label="New Owner"
+              name="successorId"
+              extra="Takes over everything it owns, such as teams, from the day after. Needed only when it would own something then, which can include inactive teams and teams that have an owner of their own but sit beneath another."
+            >
+              <BusinessOrganizationTreeSelect
+                asAt={lastDay ? addCalendarDays(lastDay, 1) : undefined}
+                placing={id}
+                asOwner
+              />
+            </Item>
+          )}
         </Form>
       </Flex>
     </Modal>

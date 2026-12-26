@@ -17,6 +17,7 @@ import {
   businessOrganizationsGet,
   businessOrganizationsGetActivities,
   businessOrganizationsGetList,
+  businessOrganizationsGetTeams,
   businessOrganizationsGetTree,
   businessOrganizationsMove,
   businessOrganizationsReinstate,
@@ -30,8 +31,10 @@ import {
   BusinessOrganizationTreeDto,
   CorrectBusinessOrganizationParentPeriodRequest,
   CreateBusinessOrganizationRequest,
+  EndBusinessOrganizationRequest,
   MoveBusinessOrganizationRequest,
   ObjectIdAndKey,
+  OwnedTeamDto,
   PagedResponseOfActivityLogDto,
   UpdateBusinessOrganizationRequest,
 } from '@/src/services/api/wayd.schemas'
@@ -39,6 +42,7 @@ import type { CalendarDate } from '@/src/utils'
 import { apiSlice } from '../apiSlice'
 import { fromApi, unlessRefused } from '../from-api'
 import { QueryTags } from '../query-tags'
+import { ownerDependentTags } from './record-owners-api'
 
 const listTag = { type: QueryTags.BusinessOrganization, id: 'LIST' } as const
 
@@ -50,9 +54,19 @@ const labelListTag = {
 /**
  * What changing an organization refreshes: every tree, list, record and
  * Activity. A move changes the ancestors of everything beneath, and is filed
- * in the Activity of both parents.
+ * in the Activity of both parents. The records it owns show its name, and pass
+ * to a successor when it ends.
  */
-const organizationWriteTags = [QueryTags.BusinessOrganization]
+const organizationWriteTags = [
+  QueryTags.BusinessOrganization,
+  ...ownerDependentTags,
+]
+
+/**
+ * What an end refreshes. A handover is filed in the Activity of every record it
+ * passes on, which only the server knows.
+ */
+const endWriteTags = [...organizationWriteTags, QueryTags.ActivityLog]
 
 /** What changing a level label refreshes: the labels, and every record naming one. */
 const labelWriteTags = [labelListTag, QueryTags.BusinessOrganization]
@@ -102,6 +116,12 @@ export const businessOrganizationsApi = apiSlice.injectEndpoints({
       providesTags: (_result, _error, { idOrKey }) => [
         { type: QueryTags.BusinessOrganization, id: String(idOrKey) },
       ],
+    }),
+
+    /** The top of each team graph the organization owns today. */
+    getBusinessOrganizationTeams: builder.query<OwnedTeamDto[], string>({
+      queryFn: (id) => fromApi(() => businessOrganizationsGetTeams(id)),
+      providesTags: [QueryTags.RecordOwner],
     }),
 
     createBusinessOrganization: builder.mutation<
@@ -156,20 +176,20 @@ export const businessOrganizationsApi = apiSlice.injectEndpoints({
 
     endBusinessOrganization: builder.mutation<
       void,
-      { id: string; lastDay: CalendarDate }
+      { id: string; request: EndBusinessOrganizationRequest }
     >({
-      queryFn: ({ id, lastDay }) =>
-        fromApi(() => businessOrganizationsEnd(id, { lastDay })),
-      invalidatesTags: unlessRefused(organizationWriteTags),
+      queryFn: ({ id, request }) =>
+        fromApi(() => businessOrganizationsEnd(id, request)),
+      invalidatesTags: unlessRefused(endWriteTags),
     }),
 
     correctBusinessOrganizationEnd: builder.mutation<
       void,
-      { id: string; lastDay: CalendarDate }
+      { id: string; request: EndBusinessOrganizationRequest }
     >({
-      queryFn: ({ id, lastDay }) =>
-        fromApi(() => businessOrganizationsCorrectEnd(id, { lastDay })),
-      invalidatesTags: unlessRefused(organizationWriteTags),
+      queryFn: ({ id, request }) =>
+        fromApi(() => businessOrganizationsCorrectEnd(id, request)),
+      invalidatesTags: unlessRefused(endWriteTags),
     }),
 
     reinstateBusinessOrganization: builder.mutation<void, string>({
@@ -256,6 +276,7 @@ export const {
   useGetBusinessOrganizationTreeQuery,
   useGetBusinessOrganizationsQuery,
   useGetBusinessOrganizationQuery,
+  useGetBusinessOrganizationTeamsQuery,
   useGetBusinessOrganizationActivitiesQuery,
   useLazyGetBusinessOrganizationActivitiesQuery,
   useCreateBusinessOrganizationMutation,

@@ -8,18 +8,14 @@ const OrganizationalChartTeamNode: React.FC<WaydOrganizationChartNodeProps> = ({
   data,
   themeToken,
 }) => {
-  const { key, name, type } = data
+  const { key, name, type, href } = data
   const displayName = name.replace(/\p{Emoji_Presentation}|\p{Extended_Pictographic}/gu, '').trim() || name
 
   const colorMap = {
     'Team of Teams': themeToken.colorPrimary,
     Team: '#87c9a7',
+    'Business Organization': themeToken.colorWarning,
   }
-
-  const teamLink =
-    type.name === 'Team'
-      ? `/organizations/teams/${key}`
-      : `/organizations/team-of-teams/${key}`
 
   return (
     <Card
@@ -44,7 +40,9 @@ const OrganizationalChartTeamNode: React.FC<WaydOrganizationChartNodeProps> = ({
         style={{
           width: '100%',
           height: 4,
-          backgroundColor: colorMap[type.name as keyof typeof colorMap] || themeToken.colorBgContainer,
+          backgroundColor:
+            colorMap[type as keyof typeof colorMap] ||
+            themeToken.colorBgContainer,
           borderRadius: '4px 4px 0 0',
         }}
       />
@@ -77,8 +75,8 @@ const OrganizationalChartTeamNode: React.FC<WaydOrganizationChartNodeProps> = ({
             color: themeToken.colorTextSecondary,
           }}
         >
-          {`${type.name} - `}
-          <Link href={teamLink}>{key}</Link>
+          {`${type} - `}
+          {href ? <Link href={href}>{key}</Link> : key}
         </Text>
       </div>
     </Card>

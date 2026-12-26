@@ -39,6 +39,11 @@ import {
   useRouter,
   useSearchParams,
 } from 'next/navigation'
+import {
+  ChangeRecordOwnerButton,
+  RecordOwnerSection,
+} from '@/src/app/organizations/_components/ownership'
+import { OwnershipSubjectTypes } from '@/src/store/features/organizations/record-owners-api'
 import TeamOfTeamDetailsLoading from './loading'
 import TeamOfTeamsOverview from './_components/team-of-teams-overview'
 import TeamOfTeamsDependenciesSection from './_components/team-of-teams-dependencies-section'
@@ -87,6 +92,7 @@ enum TeamOfTeamsTabs {
   Dependencies = 'dependencies',
   Products = 'products',
   TeamMemberships = 'team-memberships',
+  Ownership = 'ownership',
   Members = 'members',
   Capacity = 'capacity',
   Activities = 'activities',
@@ -290,6 +296,15 @@ const TeamOfTeamsDetailsPage = (props: {
           refetch: teamMembershipsQuery.refetch,
           teamType: 'Team of Teams',
         })
+      case TeamOfTeamsTabs.Ownership:
+        return team!.owner ? (
+          <RecordOwnerSection
+            subject={{
+              subjectType: OwnershipSubjectTypes.Team,
+              subjectId: team!.id,
+            }}
+          />
+        ) : null
       case TeamOfTeamsTabs.Dependencies:
         return team ? (
           <TeamOfTeamsDependenciesSection
@@ -374,6 +389,10 @@ const TeamOfTeamsDetailsPage = (props: {
       ? [{ id: TeamOfTeamsTabs.Capacity, label: 'Capacity' }]
       : []),
     { id: TeamOfTeamsTabs.TeamMemberships, label: 'Team Memberships' },
+    // The server names an owner only while business organizations are on.
+    ...(team?.owner
+      ? [{ id: TeamOfTeamsTabs.Ownership, label: 'Ownership' }]
+      : []),
     { id: TeamOfTeamsTabs.Activities, label: 'Activity' },
   ]
 
@@ -461,6 +480,13 @@ const TeamOfTeamsDetailsPage = (props: {
             <ActivityLogExportButton activityLog={activityLog} />
           ) : activeTab === TeamOfTeamsTabs.Products && canViewProducts ? (
             <ManageTeamProductsButton teamId={team!.id} teamName={team.name} />
+          ) : activeTab === TeamOfTeamsTabs.Ownership && team.owner ? (
+            <ChangeRecordOwnerButton
+              subject={{
+                subjectType: OwnershipSubjectTypes.Team,
+                subjectId: team.id,
+              }}
+            />
           ) : undefined
         }
       >

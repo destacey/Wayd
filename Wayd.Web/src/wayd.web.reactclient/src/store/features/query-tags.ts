@@ -62,6 +62,7 @@ export enum QueryTags {
   ActiveSprint = 'Organizations.ActiveSprint',
   BusinessOrganization = 'Organizations.BusinessOrganization',
   BusinessOrganizationLevelLabel = 'Organizations.BusinessOrganizationLevelLabel',
+  RecordOwner = 'Organizations.RecordOwner',
   Employee = 'Organizations.Employee',
   EmployeeWorkItems = 'Organizations.EmployeeWorkItems',
   EmployeeOption = 'Organizations.EmployeeOption',

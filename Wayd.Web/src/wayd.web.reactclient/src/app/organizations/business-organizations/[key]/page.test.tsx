@@ -66,19 +66,27 @@ vi.mock('@/src/components/common/markdown', () => ({
   MarkdownEditor: () => null,
 }))
 
-const { mockQuery, mockActivities, mockCancelMove, mockDelete, mockReinstate } =
-  vi.hoisted(() => ({
-    mockQuery: vi.fn(),
-    mockActivities: vi.fn((_arg: unknown, _options: { skip: boolean }) => ({})),
-    mockCancelMove: vi.fn(),
-    mockDelete: vi.fn(),
-    mockReinstate: vi.fn(),
-  }))
+const {
+  mockQuery,
+  mockTeams,
+  mockActivities,
+  mockCancelMove,
+  mockDelete,
+  mockReinstate,
+} = vi.hoisted(() => ({
+  mockQuery: vi.fn(),
+  mockTeams: vi.fn(),
+  mockActivities: vi.fn((_arg: unknown, _options: { skip: boolean }) => ({})),
+  mockCancelMove: vi.fn(),
+  mockDelete: vi.fn(),
+  mockReinstate: vi.fn(),
+}))
 vi.mock(
   import('@/src/store/features/organizations/business-organizations-api'),
   () =>
     ({
       useGetBusinessOrganizationQuery: mockQuery,
+      useGetBusinessOrganizationTeamsQuery: mockTeams,
       useGetBusinessOrganizationActivitiesQuery: mockActivities,
       useLazyGetBusinessOrganizationActivitiesQuery: () => [vi.fn()],
       useCancelBusinessOrganizationMoveMutation: () => [mockCancelMove],
@@ -291,6 +299,11 @@ describe('BusinessOrganizationPage', () => {
     await renderPage()
     await openMenu()
     await userEvent.click(screen.getByRole('menuitem', { name: 'Reinstate' }))
+    expect(
+      await screen.findByText(
+        /a new owner has taken over stays with that owner/,
+      ),
+    ).toBeInTheDocument()
 
     // Act
     await userEvent.click(
@@ -330,6 +343,68 @@ describe('BusinessOrganizationPage', () => {
         periodId: 'period-2',
       }),
     )
+  })
+
+  it.each([
+    ['another organization', {}, false],
+    [
+      'the top of the tree, saying which have an owner set',
+      { isRoot: true, parentPeriods: [], ancestors: [] },
+      true,
+    ],
+  ])('lists the teams owned by %s', async (_, overrides, saysOwnerSet) => {
+    // Arrange
+    showOrganization(overrides)
+    mockClaims.add('Permissions.Teams.View')
+    mockSearchParams = new URLSearchParams('section=teams')
+    mockTeams.mockReturnValue({
+      currentData: [
+        {
+          id: 'tribe',
+          key: 4,
+          name: 'Platform Tribe',
+          code: 'TRIBE',
+          type: 'Team of Teams',
+          isOwnerSet: true,
+        },
+      ],
+      isFetching: false,
+    })
+
+    // Act
+    await renderPage()
+
+    // Assert
+    expect(mockTeams).toHaveBeenCalledWith('stores')
+    expect(
+      screen.getByRole('link', { name: 'Platform Tribe' }),
+    ).toHaveAttribute('href', '/organizations/team-of-teams/4')
+    expect(screen.queryByText('Owner Set') !== null).toBe(saysOwnerSet)
+  })
+
+  it('offers a retry when the teams fail to load', async () => {
+    // Arrange
+    mockClaims.add('Permissions.Teams.View')
+    mockSearchParams = new URLSearchParams('section=teams')
+    mockTeams.mockReturnValue({
+      error: refused({ status: 500 }),
+      isFetching: false,
+      refetch: vi.fn(),
+    })
+
+    // Act
+    await renderPage()
+
+    // Assert
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
+  })
+
+  it('has no teams section for someone who cannot view teams', async () => {
+    // Act
+    await renderPage()
+
+    // Assert
+    expect(screen.queryByRole('tab', { name: 'Teams' })).toBeNull()
   })
 
   it('has no parent history for the top of the tree', async () => {

@@ -104,12 +104,20 @@ export const formatEventTitle = (
 }
 
 /**
- * The record a related entry was raised on, in words. Unresolved when the module reading the log could not
- * name it, typically because the record has since been removed.
+ * Aggregates that hold part of the record whose Activity lists them, and are no record to a reader: a team's
+ * owner is kept in a `RecordOwnership`.
  */
-const raisedOnLabel = (activity: ActivityLogDto): string =>
-  activity.raisedOn?.name ??
-  `another ${formatFieldLabel(activity.aggregateType).toLowerCase()}`
+const PARTS_OF_THE_RECORD = new Set(['RecordOwnership'])
+
+/**
+ * The other record a related entry was raised on, in words; undefined when it concerns only this one. Unresolved
+ * when the module reading the log could not name it, typically because the record has since been removed.
+ */
+const raisedOnLabel = (activity: ActivityLogDto): string | undefined =>
+  activity.isRelated && !PARTS_OF_THE_RECORD.has(activity.aggregateType)
+    ? (activity.raisedOn?.name ??
+      `another ${formatFieldLabel(activity.aggregateType).toLowerCase()}`)
+    : undefined
 
 /**
  * The host of a connected application's client id, which is how the consent page identified it to the user. The
@@ -341,7 +349,7 @@ export const isActivityMatchingQuery = (
   const actorKind = (act.actorKind ?? '').toLowerCase()
   const employeeName = (act.employee?.name ?? '').toLowerCase()
   const badgeLabel = getEventBadge(act.category).label.toLowerCase()
-  const raisedOn = act.isRelated ? raisedOnLabel(act).toLowerCase() : ''
+  const raisedOn = (raisedOnLabel(act) ?? '').toLowerCase()
   const client = act.clientId ? clientHost(act.clientId).toLowerCase() : ''
   return (
     client.includes(q) ||
@@ -743,7 +751,7 @@ export const ActivityLogTimeline: FC<ActivityLogTimelineProps> = ({
                           </Text>
                         )}
 
-                        {entry.isRelated && (
+                        {raisedOnLabel(entry) && (
                           <Text
                             type="secondary"
                             ellipsis
@@ -930,7 +938,7 @@ export const ActivityLogTimeline: FC<ActivityLogTimelineProps> = ({
                       <Text type="secondary">Target: </Text>
                       <Text>{selectedActivity.aggregateType}</Text>
                     </Tag>
-                    {selectedActivity.isRelated && (
+                    {raisedOnLabel(selectedActivity) && (
                       <Tooltip title="Raised on another record, and listed here because it concerns this one too.">
                         <Tag style={{ margin: 0 }}>
                           <Text type="secondary">Raised on: </Text>

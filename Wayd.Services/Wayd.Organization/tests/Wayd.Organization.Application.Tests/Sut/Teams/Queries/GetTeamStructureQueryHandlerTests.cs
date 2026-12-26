@@ -179,4 +179,20 @@ public class GetTeamStructureQueryHandlerTests : IDisposable
     {
         _dbContext.Dispose();
     }
+
+    [Fact]
+    public async Task Handle_GivesEachTeamTheDaysItWasActive()
+    {
+        // Arrange
+        var team = NewTeam();
+        var lastDay = new LocalDate(2026, 8, 31);
+        team.Deactivate(TeamDeactivatableArgs.Create(lastDay, EventActor.System, Timestamp)).IsSuccess.Should().BeTrue();
+
+        // Act
+        var result = await _handler.Handle(new GetTeamStructureQuery(team.Id, From, To), TestContext.Current.CancellationToken);
+
+        // Assert
+        var found = result!.Teams.Should().ContainSingle().Subject;
+        (found.ActiveFrom, found.ActiveTo).Should().Be((ActiveDate, lastDay));
+    }
 }

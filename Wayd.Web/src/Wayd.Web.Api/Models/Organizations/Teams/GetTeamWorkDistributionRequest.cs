@@ -1,4 +1,5 @@
 using Wayd.Common.Application.Models.Organizations;
+using Wayd.Common.Application.Requests.Organization;
 using Wayd.Web.Api.Extensions;
 using Wayd.Work.Application.WorkTeams.Queries;
 using Wayd.Work.Application.WorkTeams.WorkDistribution;
@@ -28,6 +29,13 @@ public sealed record GetTeamWorkDistributionRequest
     /// <summary>Strategic theme only: how to credit a project with several themes (default SplitEvenly).</summary>
     public ThemeCounting? ThemeCounting { get; set; }
 
+    /// <summary>
+    /// Count each team's work where the team was, and under the owner it had, on the day the work was done (Historical, the
+    /// default), or all of it where the team is now and under today's owner (Current). A closed team stays in the last team
+    /// of teams it was in.
+    /// </summary>
+    public TeamRelationships? TeamRelationships { get; set; }
+
     /// <returns>False, with <paramref name="error"/> set, when a date is missing or malformed.</returns>
     public bool TryToQuery(TeamIdOrCode teamIdOrCode, out GetTeamWorkDistributionQuery? query, out string? error)
     {
@@ -54,7 +62,8 @@ public sealed record GetTeamWorkDistributionRequest
                 Dimension ?? WorkDistributionDimension.Portfolio,
                 Measure ?? WorkDistributionMeasure.Count,
                 Unestimated ?? UnestimatedHandling.Exclude,
-                ThemeCounting ?? Wayd.Work.Application.WorkTeams.WorkDistribution.ThemeCounting.SplitEvenly));
+                ThemeCounting ?? Wayd.Work.Application.WorkTeams.WorkDistribution.ThemeCounting.SplitEvenly,
+                TeamRelationships ?? Wayd.Common.Application.Requests.Organization.TeamRelationships.Historical));
         return true;
     }
 }

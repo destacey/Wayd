@@ -117,6 +117,7 @@ export const DIMENSION_LABELS: Record<WorkDistributionDimension, string> = {
   [WorkDistributionDimension.Project]: 'Project',
   [WorkDistributionDimension.StrategicTheme]: 'Strategic theme',
   [WorkDistributionDimension.WorkType]: 'Work type',
+  [WorkDistributionDimension.BusinessOrganization]: 'Business organization',
 }
 
 export const MEASURE_LABELS: Record<WorkDistributionMeasure, string> = {
@@ -140,10 +141,11 @@ export const formatAmount = (value: number) =>
     ? value.toLocaleString()
     : Number(value.toFixed(1)).toLocaleString()
 
-const plural = (count: number, word: string) =>
+export const plural = (count: number, word: string) =>
   `${count} ${word}${count === 1 ? '' : 's'}`
 
-const listKeys = (keys: string[], max = 4) =>
+/** The first few of a list, and how many more there are. */
+export const shortList = (keys: string[], max = 4) =>
   keys.length <= max
     ? keys.join(', ')
     : `${keys.slice(0, max).join(', ')} +${keys.length - max} more`
@@ -158,8 +160,8 @@ export const describeGroup = (
 
   if (group.kind === WorkDistributionGroupKind.MissingLevel)
     return dimension === WorkDistributionDimension.Program
-      ? `Projects directly in a portfolio: ${listKeys(group.projectKeys)}`
-      : `Projects with no theme: ${listKeys(group.projectKeys)}`
+      ? `Projects directly in a portfolio: ${shortList(group.projectKeys)}`
+      : `Projects with no theme: ${shortList(group.projectKeys)}`
 
   switch (dimension) {
     case WorkDistributionDimension.Portfolio:
@@ -176,7 +178,7 @@ export const describeGroup = (
         .filter(Boolean)
         .join(' · ')
     case WorkDistributionDimension.StrategicTheme:
-      return listKeys(group.projectKeys)
+      return shortList(group.projectKeys)
     default:
       return undefined
   }
@@ -199,18 +201,32 @@ export const groupHref = (
       return `/ppm/projects/${group.recordKey}`
     case WorkDistributionDimension.StrategicTheme:
       return `/strategic-management/strategic-themes/${group.recordKey}`
+    case WorkDistributionDimension.BusinessOrganization:
+      return `/organizations/business-organizations/${group.recordKey}`
     default:
       return undefined
   }
 }
 
-/** A project group is named with its key, the way projects are listed elsewhere. */
+/** Two business organizations may share a name, never a code. */
+export const organizationLabel = ({
+  code,
+  name,
+}: {
+  code: string
+  name: string
+}) => `${code} · ${name}`
+
+/** A project group is named with its key, the way projects are listed elsewhere, and an organization group with its code. */
 export const groupLabel = (
   group: WorkDistributionGroupDto,
   dimension: WorkDistributionDimension,
 ) =>
-  dimension === WorkDistributionDimension.Project &&
-  group.kind === WorkDistributionGroupKind.Record &&
-  group.recordKey
-    ? `${group.recordKey} · ${group.name}`
-    : group.name
+  dimension === WorkDistributionDimension.BusinessOrganization &&
+  group.recordCode
+    ? organizationLabel({ code: group.recordCode, name: group.name })
+    : dimension === WorkDistributionDimension.Project &&
+        group.kind === WorkDistributionGroupKind.Record &&
+        group.recordKey
+      ? `${group.recordKey} · ${group.name}`
+      : group.name

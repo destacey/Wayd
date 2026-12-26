@@ -1,3 +1,4 @@
+using Wayd.Common.Application.BusinessOrganizations.Dtos;
 using Wayd.Common.Application.Dtos;
 using Wayd.Common.Application.Requests.Organization;
 using Wayd.Common.Application.Requests.ProjectPortfolioManagement;
@@ -18,6 +19,11 @@ public static class WorkDistributionCalculator
     public const string MissingLevelGroupId = "missing-level";
 
     /// <param name="workItems">The items done in the range, each dated in <paramref name="calendar"/>.</param>
+    /// <param name="structure">The team hierarchy by the relationships in <paramref name="options"/>.</param>
+    /// <param name="owners">Needed for the business organization dimension, and used by no other.</param>
+    /// <param name="historical">
+    /// By current relationships, the hierarchy as it was, to tell which work is left out because its team has moved.
+    /// </param>
     public static TeamWorkDistributionDto Calculate(
         WorkTeamNavigationDto team,
         LocalDate from,
@@ -26,12 +32,20 @@ public static class WorkDistributionCalculator
         TeamStructure structure,
         IReadOnlyList<WorkDistributionItem> workItems,
         IReadOnlyDictionary<Guid, ProjectClassification> projects,
-        WorkDistributionOptions options)
+        WorkDistributionOptions options,
+        WorkDistributionOwners? owners = null,
+        TeamStructure? historical = null)
     {
+        var byOwner = options.Dimension == WorkDistributionDimension.BusinessOrganization;
+        if (byOwner)
+            ArgumentNullException.ThrowIfNull(owners);
+
         var teamsById = structure.Teams.ToDictionary(t => t.Id);
         var parentEdges = structure.Memberships.ToLookup(m => m.ChildId);
+        var historicalEdges = historical?.Memberships.ToLookup(m => m.ChildId);
         var sizing = structure.SizingPeriods.ToLookup(p => p.TeamId);
 
+        var leftOut = new List<WorkDistributionItem>();
         var placed = new List<PlacedItem>(workItems.Count);
         foreach (var item in workItems)
         {
@@ -39,10 +53,15 @@ public static class WorkDistributionCalculator
             if (item.DoneOn < from || item.DoneOn > to)
                 continue;
 
-            // Work done while the team sat outside this hierarchy is not this hierarchy's work.
+            // By historical relationships, work done while the team sat outside this hierarchy is not this hierarchy's
+            // work; by current ones, only a team that is beneath it now counts, whenever the work was done.
             var path = PathToRoot(item.TeamId, item.DoneOn, structure.RootId, parentEdges);
             if (path is null)
+            {
+                if (historicalEdges is not null && PathToRoot(item.TeamId, item.DoneOn, structure.RootId, historicalEdges) is not null)
+                    leftOut.Add(item);
                 continue;
+            }
 
             // A team with no operating model on the day is treated as count-sized.
             var sizingMethod = sizing[item.TeamId].FirstOrDefault(p => p.IncludesDate(item.DoneOn))?.SizingMethod ?? SizingMethod.Count;
@@ -50,7 +69,8 @@ public static class WorkDistributionCalculator
                 ? null
                 : WorkItemEstimate.Of(sizingMethod, item.StoryPoints, item.Effort, item.Size);
             var project = item.ProjectId is { } projectId && projects.TryGetValue(projectId, out var found) ? found : null;
-            placed.Add(new PlacedItem(item, path, sizingMethod, estimate, project));
+            var owner = byOwner ? owners!.OwnerOf(item.TeamId, item.DoneOn, options.TeamRelationships) : null;
+            placed.Add(new PlacedItem(item, path, sizingMethod, estimate, project, owner));
         }
 
         Measure(placed, options);
@@ -86,11 +106,14 @@ public static class WorkDistributionCalculator
             .ThenBy(g => g.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        var teamRows = TeamRows(structure, teamsById, rows, orderedGroups, options);
+        var teamRows = TeamRows(structure, teamsById, rows, orderedGroups, options, from, to);
 
         return new TeamWorkDistributionDto
         {
             Team = team,
+            Dimension = options.Dimension,
+            TeamRelationships = options.TeamRelationships,
+            LeftOut = leftOut.Count == 0 ? null : LeftOut(leftOut, historical!),
             From = from,
             To = to,
             TimeZone = calendar.ZoneOn(to).Id,
@@ -112,7 +135,73 @@ public static class WorkDistributionCalculator
             Groups = [.. orderedGroups.Select(g => g.ToDto(total, teamsById, options.Dimension))],
             Teams = teamRows,
             Periods = [.. periods.Select(p => p.ToDto(orderedGroups))],
+            OwnerChanges = byOwner ? OwnerChanges(placed, from, to, structure.RootId, parentEdges, teamsById, owners!) : [],
         };
+    }
+
+    private static WorkDistributionLeftOutDto LeftOut(List<WorkDistributionItem> items, TeamStructure historical)
+    {
+        var teamIds = items.Select(i => i.TeamId).ToHashSet();
+
+        return new WorkDistributionLeftOutDto(
+            items.Count,
+            [.. historical.Teams
+                .Where(t => teamIds.Contains(t.Id))
+                .OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(t => new WorkDistributionTeamReferenceDto(t.Id, t.Code, t.Name))]);
+    }
+
+    /// <summary>
+    /// The changes of owner in the range among the teams whose work the report counts, one entry for all the teams that
+    /// changed the same way on the same day.
+    /// </summary>
+    /// <remarks>
+    /// Only days a team was active and under the root are compared, since its work on any other day is not in the report: a
+    /// team that joins the hierarchy and takes its owner, or that is created with one, has not changed owner here. By
+    /// current relationships a team is under the root on every day, so a change it brought with it is named. Days
+    /// after today are left out: a planned change has not happened, and no work is done under it yet.
+    /// </remarks>
+    private static List<WorkDistributionOwnerChangeDto> OwnerChanges(
+        List<PlacedItem> placed,
+        LocalDate from,
+        LocalDate to,
+        Guid rootId,
+        ILookup<Guid, TeamStructureMembership> parentEdges,
+        Dictionary<Guid, TeamStructureTeam> teamsById,
+        WorkDistributionOwners owners)
+    {
+        List<(LocalDate Date, BusinessOrganizationReferenceDto From, BusinessOrganizationReferenceDto To, TeamStructureTeam Team)> changes = [];
+        foreach (var teamId in placed.Select(p => p.Item.TeamId).Distinct())
+        {
+            var team = teamsById[teamId];
+            var last = LocalDate.Min(to, owners.Today);
+            BusinessOrganizationReferenceDto? previous = null;
+            for (var day = from; day <= last; day = day.PlusDays(1))
+            {
+                if (!team.IsActiveOn(day) || PathToRoot(teamId, day, rootId, parentEdges) is null)
+                    continue;
+
+                var owner = owners.OwnerOn(teamId, day);
+                if (previous is not null && previous.Id != owner.Id)
+                    changes.Add((day, previous, owner, team));
+                previous = owner;
+            }
+        }
+
+        return [.. changes
+            .GroupBy(c => (c.Date, FromId: c.From.Id, ToId: c.To.Id))
+            .Select(g => new WorkDistributionOwnerChangeDto
+            {
+                Date = g.Key.Date,
+                From = g.First().From,
+                To = g.First().To,
+                Teams = [.. g
+                    .OrderBy(c => c.Team.Name, StringComparer.OrdinalIgnoreCase)
+                    .Select(c => new WorkDistributionTeamReferenceDto(c.Team.Id, c.Team.Code, c.Team.Name))],
+            })
+            .OrderBy(c => c.Date)
+            .ThenBy(c => c.From.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(c => c.To.Name, StringComparer.OrdinalIgnoreCase)];
     }
 
     /// <returns>The team and each parent up to the root on <paramref name="date"/>; null when it was not under the root that day.</returns>
@@ -214,6 +303,10 @@ public static class WorkDistributionCalculator
                 yield return ($"type:{TypeKey(p.Item.WorkTypeName)}", 1);
                 yield break;
 
+            case WorkDistributionDimension.BusinessOrganization:
+                yield return ($"organization:{p.Owner!.Id}", 1);
+                yield break;
+
             case WorkDistributionDimension.Portfolio when project is not null:
                 yield return ($"portfolio:{project.Portfolio.Id}", 1);
                 yield break;
@@ -249,7 +342,9 @@ public static class WorkDistributionCalculator
         Dictionary<Guid, TeamStructureTeam> teamsById,
         Dictionary<Guid, RowAccumulator> rows,
         List<GroupAccumulator> groups,
-        WorkDistributionOptions options)
+        WorkDistributionOptions options,
+        LocalDate from,
+        LocalDate to)
     {
         // A team that moved inside the window is drawn under its latest parent; its work still rolls up to
         // whichever parent it had on the day each item was done.
@@ -259,6 +354,17 @@ public static class WorkDistributionCalculator
         var children = latestParent
             .Where(x => x.Key != structure.RootId && teamsById.ContainsKey(x.Key))
             .ToLookup(x => x.Value, x => teamsById[x.Key]);
+
+        // By current relationships the structure holds every team that ever closed beneath the root. One with no part in
+        // the window is a row only to hold up a team that has.
+        var shown = new HashSet<Guid>();
+        foreach (var team in structure.Teams.Where(t =>
+            options.TeamRelationships == TeamRelationships.Historical || rows.ContainsKey(t.Id) || t.IsActiveWithin(from, to)))
+        {
+            Guid? id = team.Id;
+            while (id is { } next && shown.Add(next))
+                id = latestParent.TryGetValue(next, out var parentId) ? parentId : null;
+        }
 
         var result = new List<WorkDistributionTeamRowDto>(teamsById.Count);
         var visited = new HashSet<Guid>();
@@ -296,7 +402,7 @@ public static class WorkDistributionCalculator
             });
 
             // Pushed in reverse so they pop in name order.
-            foreach (var child in children[next.Team.Id].OrderByDescending(t => t.Name, StringComparer.OrdinalIgnoreCase))
+            foreach (var child in children[next.Team.Id].Where(t => shown.Contains(t.Id)).OrderByDescending(t => t.Name, StringComparer.OrdinalIgnoreCase))
                 pending.Push((child, next.Team.Id, next.Level + 1));
         }
 
@@ -319,11 +425,11 @@ public static class WorkDistributionCalculator
         return value;
     }
 
-    private sealed class PlacedItem(WorkDistributionItem item, List<Guid> path, SizingMethod sizingMethod, double? estimate, ProjectClassification? project)
+    private sealed class PlacedItem(WorkDistributionItem item, List<Guid> path, SizingMethod sizingMethod, double? estimate, ProjectClassification? project, BusinessOrganizationReferenceDto? owner)
     {
         public WorkDistributionItem Item { get; } = item;
 
-        /// <summary>The item's team, then each parent up to the root, as of the day it was done.</summary>
+        /// <summary>The item's team, then each parent up to the root, by the relationships asked for.</summary>
         public List<Guid> Path { get; } = path;
 
         /// <summary>The team's sizing method on the day the item was done.</summary>
@@ -334,6 +440,9 @@ public static class WorkDistributionCalculator
         /// <summary>The item's estimate in <see cref="SizingMethod"/>; null when it has none, or under Count.</summary>
         public double? Estimate { get; } = estimate;
         public ProjectClassification? Project { get; } = project;
+
+        /// <summary>The business organization the item is put under; null in every other dimension.</summary>
+        public BusinessOrganizationReferenceDto? Owner { get; } = owner;
 
         /// <summary>
         /// The estimate filled in from the team's average in its sizing method; null when the item was estimated
@@ -355,6 +464,7 @@ public static class WorkDistributionCalculator
         public required WorkDistributionGroupKind Kind { get; init; }
         public Guid? RecordId { get; init; }
         public string? RecordKey { get; init; }
+        public string? RecordCode { get; init; }
         public required string Name { get; init; }
         public PpmRecordReference? Portfolio { get; init; }
         public PpmRecordReference? Program { get; init; }
@@ -392,6 +502,15 @@ public static class WorkDistributionCalculator
                     Program = project.Program,
                 },
                 WorkDistributionDimension.StrategicTheme => Record(id, project!.Themes.Single(t => id == $"theme:{t.Id}")),
+                WorkDistributionDimension.BusinessOrganization => new GroupAccumulator
+                {
+                    Id = id,
+                    Kind = WorkDistributionGroupKind.Record,
+                    RecordId = first.Owner!.Id,
+                    RecordKey = first.Owner.Key.ToString(),
+                    RecordCode = first.Owner.Code,
+                    Name = first.Owner.Name,
+                },
                 _ => new GroupAccumulator { Id = id, Kind = WorkDistributionGroupKind.Record, Name = first.Item.WorkTypeName.Trim() },
             };
         }
@@ -443,6 +562,7 @@ public static class WorkDistributionCalculator
                 Kind = Kind,
                 RecordId = RecordId,
                 RecordKey = RecordKey,
+                RecordCode = RecordCode,
                 Name = Name,
                 Portfolio = Portfolio is null ? null : NavigationDto.Create(Portfolio.Id, Portfolio.Key, Portfolio.Name),
                 Program = Program is null ? null : NavigationDto.Create(Program.Id, Program.Key, Program.Name),

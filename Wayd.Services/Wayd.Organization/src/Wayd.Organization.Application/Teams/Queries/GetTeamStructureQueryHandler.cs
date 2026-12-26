@@ -45,27 +45,6 @@ public sealed class GetTeamStructureQueryHandler(IOrganizationDbContext organiza
             }
         }
 
-        var teams = (await _organizationDbContext.BaseTeams
-                .Where(t => teamIds.Contains(t.Id))
-                .Select(t => new { t.Id, t.Key, t.Code, t.Name, t.Type })
-                .ToListAsync(cancellationToken))
-            .Select(t => new TeamStructureTeam(t.Id, t.Key, t.Code.Value, t.Name, t.Type))
-            .ToList();
-
-        var sizingPeriods = (await _organizationDbContext.Teams
-                .Where(t => teamIds.Contains(t.Id))
-                .SelectMany(t => t.OperatingModels, (team, model) => new
-                {
-                    TeamId = team.Id,
-                    model.DateRange.Start,
-                    model.DateRange.End,
-                    model.SizingMethod,
-                })
-                .Where(x => x.Start <= request.To && (x.End == null || request.From <= x.End))
-                .ToListAsync(cancellationToken))
-            .Select(x => new TeamSizingPeriod(x.TeamId, x.Start, x.End, x.SizingMethod))
-            .ToList();
-
-        return new TeamStructure(request.TeamId, teams, subtreeEdges, sizingPeriods);
+        return await TeamStructureReader.Read(_organizationDbContext, request.TeamId, subtreeEdges, request.From, request.To, cancellationToken);
     }
 }

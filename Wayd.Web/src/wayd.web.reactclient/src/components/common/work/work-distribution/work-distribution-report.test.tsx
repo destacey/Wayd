@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import dayjs from 'dayjs'
 import {
+  TeamRelationships,
   WorkDistributionDimension,
   WorkDistributionGroupKind,
   WorkDistributionMeasure,
@@ -20,6 +21,22 @@ vi.mock('@/src/store/features/organizations/team-api', () => ({
   useGetTeamWorkDistributionQuery: vi.fn(),
 }))
 
+const mockUseFeatureFlag = vi.fn()
+vi.mock(import('@/src/hooks'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  useFeatureFlag: (name: string) => mockUseFeatureFlag(name),
+}))
+
+const mockHasPermissionClaim = vi.fn()
+vi.mock('@/src/components/contexts/auth', () => ({
+  default: () => ({ hasPermissionClaim: mockHasPermissionClaim }),
+}))
+
+beforeEach(() => {
+  mockUseFeatureFlag.mockReturnValue({ isEnabled: true, isLoading: false })
+  mockHasPermissionClaim.mockReturnValue(true)
+})
+
 const settings: WorkDistributionSettings = {
   range: [
     dayjs(asCalendarDate('2026-07-01')),
@@ -29,10 +46,15 @@ const settings: WorkDistributionSettings = {
   measure: WorkDistributionMeasure.Count,
   unestimated: UnestimatedHandling.Exclude,
   themeCounting: ThemeCounting.SplitEvenly,
+  teamRelationships: TeamRelationships.Historical,
 }
 
-const createWorkDistribution = (): TeamWorkDistributionDto =>
+const createWorkDistribution = (
+  dimension: WorkDistributionDimension = WorkDistributionDimension.Portfolio,
+): TeamWorkDistributionDto =>
   ({
+    dimension,
+    teamRelationships: TeamRelationships.Historical,
     team: {
       id: 't1',
       key: 1,
@@ -92,6 +114,7 @@ const createWorkDistribution = (): TeamWorkDistributionDto =>
     ],
     teams: [],
     periods: [],
+    ownerChanges: [],
   }) as unknown as TeamWorkDistributionDto
 
 describe('WorkDistributionReport', () => {
@@ -144,6 +167,7 @@ describe('WorkDistributionReportView', () => {
         isLoading={false}
         settings={settings}
         onSettingsChange={vi.fn()}
+        offersBusinessOrganizations
         isTeamOfTeams
       />,
     )
@@ -163,6 +187,7 @@ describe('WorkDistributionReportView', () => {
         isLoading={false}
         settings={settings}
         onSettingsChange={vi.fn()}
+        offersBusinessOrganizations
         isTeamOfTeams
       />,
     )
@@ -181,6 +206,7 @@ describe('WorkDistributionReportView', () => {
         isLoading={false}
         settings={settings}
         onSettingsChange={vi.fn()}
+        offersBusinessOrganizations
         isTeamOfTeams
       />,
     )
@@ -192,6 +218,7 @@ describe('WorkDistributionReportView', () => {
         isLoading={false}
         settings={settings}
         onSettingsChange={vi.fn()}
+        offersBusinessOrganizations
         isTeamOfTeams={false}
       />,
     )
@@ -207,6 +234,7 @@ describe('WorkDistributionReportView', () => {
         isLoading={false}
         settings={settings}
         onSettingsChange={vi.fn()}
+        offersBusinessOrganizations
         isTeamOfTeams
       />,
     )
@@ -218,6 +246,7 @@ describe('WorkDistributionReportView', () => {
         isLoading={false}
         settings={settings}
         onSettingsChange={vi.fn()}
+        offersBusinessOrganizations
         isTeamOfTeams={false}
       />,
     )
@@ -238,6 +267,7 @@ describe('WorkDistributionReportView', () => {
         isLoading={false}
         settings={{ ...settings, measure: WorkDistributionMeasure.StoryPoints }}
         onSettingsChange={vi.fn()}
+        offersBusinessOrganizations
         isTeamOfTeams
       />,
     )
@@ -256,6 +286,7 @@ describe('WorkDistributionReportView', () => {
         isLoading={false}
         settings={{ ...settings, measure: WorkDistributionMeasure.TeamEffort }}
         onSettingsChange={vi.fn()}
+        offersBusinessOrganizations
         isTeamOfTeams
       />,
     )
@@ -271,6 +302,7 @@ describe('WorkDistributionReportView', () => {
         isLoading={false}
         settings={settings}
         onSettingsChange={vi.fn()}
+        offersBusinessOrganizations
         isTeamOfTeams
       />,
     )
@@ -282,6 +314,7 @@ describe('WorkDistributionReportView', () => {
         isLoading={false}
         settings={{ ...settings, measure: WorkDistributionMeasure.StoryPoints }}
         onSettingsChange={vi.fn()}
+        offersBusinessOrganizations
         isTeamOfTeams
       />,
     )
@@ -292,7 +325,9 @@ describe('WorkDistributionReportView', () => {
   it('warns that shares overlap when themes count fully', () => {
     render(
       <WorkDistributionReportView
-        distribution={createWorkDistribution()}
+        distribution={createWorkDistribution(
+          WorkDistributionDimension.StrategicTheme,
+        )}
         isLoading={false}
         settings={{
           ...settings,
@@ -300,6 +335,7 @@ describe('WorkDistributionReportView', () => {
           themeCounting: ThemeCounting.CountFully,
         }}
         onSettingsChange={vi.fn()}
+        offersBusinessOrganizations
         isTeamOfTeams
       />,
     )
@@ -315,6 +351,7 @@ describe('WorkDistributionReportView', () => {
         isLoading={false}
         settings={settings}
         onSettingsChange={onSettingsChange}
+        offersBusinessOrganizations
         isTeamOfTeams
       />,
     )
@@ -336,6 +373,7 @@ describe('WorkDistributionReportView', () => {
         isLoading={false}
         settings={settings}
         onSettingsChange={vi.fn()}
+        offersBusinessOrganizations
         isTeamOfTeams
       />,
     )
@@ -343,5 +381,283 @@ describe('WorkDistributionReportView', () => {
     expect(
       screen.getByText('No completed work in this date range'),
     ).toBeInTheDocument()
+  })
+
+  describe('team relationships', () => {
+    const renderReport = (
+      distribution: TeamWorkDistributionDto,
+      isTeamOfTeams = true,
+    ) =>
+      render(
+        <WorkDistributionReportView
+          distribution={distribution}
+          isLoading={false}
+          settings={settings}
+          onSettingsChange={vi.fn()}
+          offersBusinessOrganizations={false}
+          isTeamOfTeams={isTeamOfTeams}
+        />,
+      )
+
+    it.each([
+      [true, 1],
+      [false, 0],
+    ])(
+      'are offered by portfolio when team of teams is %s',
+      (isTeamOfTeams, shown) => {
+        // Act
+        renderReport(createWorkDistribution(), isTeamOfTeams)
+
+        // Assert
+        expect(screen.queryAllByText('Team relationships')).toHaveLength(shown)
+      },
+    )
+
+    it('name the teams whose work is left out, even when nothing else is counted', () => {
+      // Arrange
+      const distribution = createWorkDistribution()
+      distribution.summary.itemsCompleted = 0
+      distribution.leftOut = {
+        items: 120,
+        teams: [
+          { id: 'm', code: 'MOB', name: 'Mobile Team' },
+          { id: 'a', code: 'PAY', name: 'Payments Team' },
+        ],
+      }
+
+      // Act
+      renderReport(distribution)
+
+      // Assert
+      const alert = screen.getByRole('alert')
+      expect(alert).toHaveTextContent('120 completed items not included.')
+      expect(alert).toHaveTextContent(
+        'Done by Mobile Team, Payments Team while part of this team of teams, which they have since left.',
+      )
+    })
+  })
+
+  describe('by business organization', () => {
+    const byOwner = {
+      ...settings,
+      dimension: WorkDistributionDimension.BusinessOrganization,
+    }
+
+    const createOwnerDistribution = () => {
+      const distribution = createWorkDistribution(
+        WorkDistributionDimension.BusinessOrganization,
+      )
+      distribution.groups = [
+        {
+          ...distribution.groups[0],
+          id: 'organization:2',
+          recordKey: '2',
+          recordCode: 'RET',
+          name: 'Retail',
+        },
+      ]
+      return distribution
+    }
+
+    const renderReport = (
+      distribution = createOwnerDistribution(),
+      onSettingsChange = vi.fn(),
+    ) => {
+      render(
+        <WorkDistributionReportView
+          distribution={distribution}
+          isLoading={false}
+          settings={{
+            ...byOwner,
+            teamRelationships: distribution.teamRelationships,
+          }}
+          onSettingsChange={onSettingsChange}
+          offersBusinessOrganizations
+          isTeamOfTeams
+        />,
+      )
+      return onSettingsChange
+    }
+
+    it('is offered only while business organizations are on', () => {
+      // Arrange
+      vi.mocked(useGetTeamWorkDistributionQuery).mockReturnValue({
+        data: createWorkDistribution(),
+        isFetching: false,
+      } as unknown as ReturnType<typeof useGetTeamWorkDistributionQuery>)
+      const report = <WorkDistributionReport teamType="team" teamCode="PAY" />
+
+      // Act
+      const { unmount } = render(report)
+
+      // Assert
+      expect(mockUseFeatureFlag).toHaveBeenCalledWith('business-organizations')
+      expect(screen.getByText('Business organization')).toBeInTheDocument()
+
+      // Act
+      unmount()
+      mockUseFeatureFlag.mockReturnValue({ isEnabled: false, isLoading: false })
+      render(report)
+
+      // Assert
+      expect(
+        screen.queryByText('Business organization'),
+      ).not.toBeInTheDocument()
+    })
+
+    it('reports the chosen relationships through onSettingsChange', () => {
+      // Arrange
+      const onSettingsChange = renderReport()
+
+      // Act
+      fireEvent.click(screen.getByText('Current'))
+
+      // Assert
+      expect(onSettingsChange).toHaveBeenCalledWith({
+        ...byOwner,
+        teamRelationships: TeamRelationships.Current,
+      })
+    })
+
+    it.each([
+      [TeamRelationships.Current, /under its team's current owner/],
+      [TeamRelationships.Historical, /on the day it was done\./],
+    ])(
+      'names a change of owner in the range by %s relationships',
+      (relationships, note) => {
+        // Arrange
+        const distribution = createOwnerDistribution()
+        distribution.ownerChanges = [
+          {
+            date: asCalendarDate('2026-08-15'),
+            from: { id: 'o1', key: 1, code: 'WHO', name: 'Wholesale' },
+            to: { id: 'o2', key: 2, code: 'RET', name: 'Retail' },
+            teams: [
+              { id: 'm', code: 'MOB', name: 'Mobile Team' },
+              { id: 'a', code: 'PAY', name: 'Payments Team' },
+            ],
+          },
+        ]
+
+        // Act
+        distribution.teamRelationships = relationships
+        renderReport(distribution)
+
+        // Assert
+        const alert = screen.getByRole('alert')
+        expect(alert).toHaveTextContent(
+          'Mobile Team, Payments Team went from WHO · Wholesale to RET · Retail',
+        )
+        expect(alert).toHaveTextContent(note)
+      },
+    )
+
+    it('describes the results by what they hold while the next ones load', () => {
+      // Arrange — historical by organization, with current by portfolio asked for
+      const distribution = createOwnerDistribution()
+      distribution.teamRelationships = TeamRelationships.Historical
+      distribution.ownerChanges = [
+        {
+          date: asCalendarDate('2026-08-15'),
+          from: { id: 'o1', key: 1, code: 'WHO', name: 'Wholesale' },
+          to: { id: 'o2', key: 2, code: 'RET', name: 'Retail' },
+          teams: [{ id: 'm', code: 'MOB', name: 'Mobile Team' }],
+        },
+      ]
+
+      // Act
+      render(
+        <WorkDistributionReportView
+          distribution={distribution}
+          isLoading
+          settings={{
+            ...settings,
+            teamRelationships: TeamRelationships.Current,
+          }}
+          onSettingsChange={vi.fn()}
+          offersBusinessOrganizations
+          isTeamOfTeams
+        />,
+      )
+
+      // Assert
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        /on the day it was done/,
+      )
+      expect(
+        screen.getByRole('link', { name: 'RET · Retail' }),
+      ).toHaveAttribute('href', '/organizations/business-organizations/2')
+    })
+
+    it('goes back to portfolios when the feature is turned off while chosen', () => {
+      // Arrange
+      const query = vi.mocked(useGetTeamWorkDistributionQuery)
+      query.mockReturnValue({
+        data: createWorkDistribution(),
+        isFetching: false,
+      } as unknown as ReturnType<typeof useGetTeamWorkDistributionQuery>)
+      const { rerender } = render(
+        <WorkDistributionReport teamType="team" teamCode="PAY" />,
+      )
+      fireEvent.click(screen.getByText('Business organization'))
+      fireEvent.click(screen.getByText('Current'))
+      expect(query).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          dimension: WorkDistributionDimension.BusinessOrganization,
+          teamRelationships: TeamRelationships.Current,
+        }),
+      )
+
+      // Act
+      mockUseFeatureFlag.mockReturnValue({ isEnabled: false, isLoading: false })
+      rerender(
+        <WorkDistributionReport
+          teamType="team"
+          teamCode="PAY"
+          timeZone="UTC"
+        />,
+      )
+
+      // Assert
+      expect(query).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          dimension: WorkDistributionDimension.Portfolio,
+        }),
+      )
+    })
+
+    it('says nothing about ownership when it did not change', () => {
+      // Act
+      renderReport()
+
+      // Assert
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('links an organization only for a viewer who can open it', () => {
+      // Arrange
+      mockHasPermissionClaim.mockImplementation(
+        (claim: string) => claim !== 'Permissions.BusinessOrganizations.View',
+      )
+
+      // Act
+      renderReport()
+
+      // Assert
+      expect(screen.getAllByText('RET · Retail').length).toBeGreaterThan(0)
+      expect(
+        screen.queryByRole('link', { name: 'RET · Retail' }),
+      ).not.toBeInTheDocument()
+    })
+
+    it('links an organization to its page', () => {
+      // Act
+      renderReport()
+
+      // Assert
+      expect(
+        screen.getByRole('link', { name: 'RET · Retail' }),
+      ).toHaveAttribute('href', '/organizations/business-organizations/2')
+    })
   })
 })

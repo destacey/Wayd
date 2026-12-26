@@ -137,21 +137,25 @@ A work distribution report shows where a team's completed work went over a date 
 
 ### What counts
 
-Requirement-tier work items (e.g. User Stories, Bugs) whose status category became **Done** between `from` and `to` (`YYYY-MM-DD`, inclusive, at most 366 days apart). Days are counted in the time zone of the team's operating model — for a team of teams, its own operating model's, for every team beneath it — returned as `timeZone`; name it when you state the range. Portfolio-tier items (Epics, Features) and Removed items never count. On a team of teams, each work item counts toward the parent its team had on the day the item became Done.
+Requirement-tier work items (e.g. User Stories, Bugs) whose status category became **Done** between `from` and `to` (`YYYY-MM-DD`, inclusive, at most 366 days apart). Days are counted in the time zone of the team's operating model — for a team of teams, its own operating model's, for every team beneath it — returned as `timeZone`; name it when you state the range. Portfolio-tier items (Epics, Features) and Removed items never count. On a team of teams, `teamRelationships` decides which teams count.
 
 ### Parameters
 
-- **`dimension`** — `Portfolio` (default), `Program`, `Project`, `StrategicTheme`, or `WorkType`. Use the default for both a team and a team of teams unless the user asks for another grouping.
+- **`dimension`** — `Portfolio` (default), `Program`, `Project`, `StrategicTheme`, `WorkType`, or `BusinessOrganization`. Use the default for both a team and a team of teams unless the user asks for another grouping.
 - **`measure`** — `Count` (default; each item counts as 1) or `StoryPoints` (point-sized teams only). A team of teams also offers `TeamEffort`, which measures each team's split in its own sizing method (Story Points, Effort, Size or Count, as it sized on the day the work was done) and combines teams by share of completed items. **For a team of teams, default to `TeamEffort`**: adding story points across teams mixes estimation scales that do not compare.
 - **`unestimated`** — with `StoryPoints` or `TeamEffort`: `Exclude` (default) leaves unestimated items out; `TeamAverage` fills them from the team's average for that work type in the same unit. An estimate of 0 is an estimate and is never filled.
 - **`themeCounting`** — with `StrategicTheme`: `SplitEvenly` (default) divides a multi-theme project's work so shares total 100%; `CountFully` credits all of it to each theme, so shares exceed 100%.
+- **`teamRelationships`** — `Historical` (default) counts each item toward the parent, and the business organization, its team had on the day the item was done. `Current` counts all the work of the teams that are there now, even from before they joined, under today's owner; a closed team stays in the last team of teams it was in. Use `Current` for "what have the teams I have now delivered", and say which you used: totals can differ. On a single team it only changes the owner. It does not affect portfolios, programs or themes.
+- **`BusinessOrganization`** groups work by the organization that owns the team that did it. While the Business Organizations feature is off the call returns 400.
 
 ### Reading the report
 
 - **Start with `summary`.** `itemsCompleted` is the total. Under `StoryPoints`, estimate coverage is `estimatedItems` out of `itemsInPointSizedTeams` — low coverage weakens a point-based report — and `excludedTeams` lists teams the measure left out (such as count-sized teams); name them.
-- **Gap groups are findings, not noise.** The `NoProject` group (`kind: "NoProject"`; every dimension except WorkType) is completed work where neither the item nor its parents link to a project; `summary.noProjectShare` is its percent of the total. A high share (above roughly 20–30%) means significant effort escaping portfolio visibility. `MissingLevel` groups (`No program`, `No theme`) are work on a project that lacks a program or theme, kept separate from `NoProject`.
+- **Gap groups are findings, not noise.** The `NoProject` group (`kind: "NoProject"`; every dimension except WorkType and BusinessOrganization) is completed work where neither the item nor its parents link to a project; `summary.noProjectShare` is its percent of the total. A high share (above roughly 20–30%) means significant effort escaping portfolio visibility. `MissingLevel` groups (`No program`, `No theme`) are work on a project that lacks a program or theme, kept separate from `NoProject`.
 - **Top consumers.** Read `groups` by share. On a team of teams, `largestContributor` names the child team that delivered the most for each group.
 - **Team breakdown.** On a team of teams, `teams` shows each child team's contribution — look for teams heavy in `No project` or dedicated to a single initiative.
+- **Work left out.** With `Current` on a team of teams, `leftOut` gives the items, and the teams that did them, that `Historical` would count but whose teams have since left. When it is not null, say so.
+- **Changes of owner.** With `BusinessOrganization`, `ownerChanges` lists each day teams went from one organization to another inside the range. When it is not empty, name the changes. A change after `to` is not listed, yet it also makes `Current` differ from `Historical`, so an empty list does not mean the two agree. Two organizations may share a name; tell them apart by `recordCode`.
 
 ## Dependency analysis reports
 

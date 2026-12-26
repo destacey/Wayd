@@ -1,6 +1,6 @@
 ---
 title: Work Distribution Report
-description: Where a team's or a team of teams' completed work went, by portfolio, program, project, strategic theme or work type.
+description: Where a team's or a team of teams' completed work went, by portfolio, program, project, strategic theme, work type or business organization.
 sidebar_position: 7
 audience: [user, agent]
 ---
@@ -13,7 +13,7 @@ On a **team of teams** the report covers every team beneath it: its child teams,
 
 ## What Counts
 
-The report counts **Requirement-tier** work items, such as User Stories and Bugs, whose status category became **Done** within the date range. Dates are whole days in the time zone of the team's [operating model](../organizations/index.mdx#operating-model) — for a team of teams, its [own operating model's](../organizations/index.mdx#team-of-teams-operating-model), for every team beneath it; the [system time zone](../settings/index.mdx#general) for one without an operating model — and both ends of the range are included. A note below the report names the zone. On a team of teams, the day a work item was done — which decides the parent its team had and how that team sized — is read in the team of teams' zone, so it can differ by a day from the child team's own report for work done near midnight. A range can be at most 366 days: a full year, with room for a leap day.
+The report counts **Requirement-tier** work items, such as User Stories and Bugs, whose status category became **Done** within the date range. Dates are whole days in the time zone of the team's [operating model](../organizations/index.mdx#operating-model) — for a team of teams, its [own operating model's](../organizations/index.mdx#team-of-teams-operating-model), for every team beneath it; the [system time zone](../settings/index.mdx#general) for one without an operating model — and both ends of the range are included. A note below the report names the zone. On a team of teams, the day a work item was done — which decides how its team sized and, under Historical, the parent it had — is read in the team of teams' zone, so it can differ by a day from the child team's own report for work done near midnight. A range can be at most 366 days: a full year, with room for a leap day.
 
 Choose the range with **Completed**. The report opens on the last 90 days, ending yesterday in that time zone, and offers **Last 30 days**, **Last 90 days**, **Last quarter** (the previous calendar quarter), **Last 6 months** and **Last 12 months**. A range cannot end after today. Nothing is saved: the report opens on its defaults each time.
 
@@ -22,9 +22,16 @@ Choose the range with **Completed**. The report opens on the last 90 days, endin
 
 ### Which Team the Work Belongs To
 
-A work item belongs to its team. On a team of teams, the item counts toward whichever parent its team had **on the day the item was done**. A team that moved from one team of teams to another during the range contributes to both, each for the part of the range it spent there. Work a team completed before it joined the hierarchy, or after it left, is not counted.
+A work item belongs to its team. A team of teams counts the work of every team beneath it, and **Team relationships** decides which teams those are:
 
-In the **By Team** view, a team that moved is listed under the parent it had last in the range.
+- **Historical** (the default) counts each item toward whichever parent its team had **on the day the item was done**. A team that moved from one team of teams to another during the range contributes to both, each for the part of the range it spent there. Work a team completed before it joined the hierarchy, or after it left, is not counted.
+- **Current** counts all of a team's work in the range where the team is **today**, even work done before it joined. A team that moved counts wholly toward its new parent and not at all toward the old one.
+
+A **closed** team stays, under Current, in the last team of teams it was in, so its work in the range is still counted there. A team that left and is still open is not counted. When that leaves out work Historical would count, a note above the views says how many items, and which teams did them.
+
+The two can therefore show different totals. The choice covers teams and [who owns them](#business-organizations) only: a project's portfolio, program and themes are the present ones in both.
+
+In the **By Team** view under Historical, a team that moved is listed under the parent it had last in the range.
 
 ### Which Project the Work Belongs To
 
@@ -41,10 +48,11 @@ Choose what the report groups completed work by. One choice drives every view. T
 | **Project** | Each project | No project |
 | **Strategic theme** | Each project's effective themes | No theme, No project |
 | **Work type** | Each work type, such as User Story or Bug | None; see below |
+| **Business organization** | Each [business organization](../business-organizations.mdx) that owns a team that did the work | None; every team has an owner |
 
 ### No Project and Missing Levels
 
-**No project** holds work where neither the item nor its parents link to a project. It appears in every dimension except work type, always as the last group and always with the same total, and it is drawn hatched so it stands apart from the groups. Much of this work is legitimate, such as support and keep-the-lights-on work, but a large share is a sign that work is being done outside the portfolio.
+**No project** holds work where neither the item nor its parents link to a project. It appears in every dimension except work type and business organization, always as the last group and always with the same total, and it is drawn hatched so it stands apart from the groups. Much of this work is legitimate, such as support and keep-the-lights-on work, but a large share is a sign that work is being done outside the portfolio.
 
 **No program** and **No theme** hold work that *is* linked to a project, where the project has no program or no theme. They are kept separate from No project, so that group always means the same thing.
 
@@ -58,6 +66,21 @@ When a project has several effective themes, choose how its work is credited wit
 
 - **Split evenly** (the default) divides the work evenly between the themes, so the dimension adds up to 100% like the others.
 - **Count fully in each** credits the whole of the work to every theme. It answers "how much work touched this theme?", but shares then add up to more than 100%, so the report draws separate bars rather than one stacked bar.
+
+### Business Organizations
+
+**Business organization** is offered while the **Business Organizations** [feature flag](../../reference/feature-flags.mdx) is on. Work counts toward the [owner](../organizations/index.mdx#ownership) of the team that did it, whatever project it was for. A team with no owner set belongs to the top of the business organization tree. Work is grouped by the owner itself: it is not added to the organizations above it.
+
+A team's owner can change, so choose which one counts with **Team relationships**. On a single team the choice is shown only for this dimension, since the owner is all it affects:
+
+- **Historical** (the default) puts each work item under the organization that owned the team on the day the item was done.
+- **Current** puts everything under the organization that owns the team today, even work done before it did. A closed team has the owner its last team of teams has today. If that has closed too, the one above it counts, and when all of them have closed, the topmost one's owner on its last day.
+
+A closed team's own page can name another owner: it is in no team of teams any more, so its page shows the owner set on the team itself, or the top of the tree.
+
+When a team whose work is counted changed owner within the range, a note above the views gives the day, the teams, and the organizations they went from and to. It appears for both choices. A team also changes owner when it moves to a team of teams with another one. Only days the team was active are compared, up to today, and on a team of teams' report under Historical only the time it spent beneath that one. A change after the range is not named, although it is what **Current** then shows.
+
+Organizations are shown with their code, since two may share a name, and have their present names either way: one that was renamed appears once, under its new name.
 
 ## Measures
 
@@ -96,7 +119,7 @@ This measure is offered only on a team of teams. On a single team there is nothi
 
 ### Breakdown
 
-A bar showing each group's share of the measured total, followed by a table with each group's items, story points and share. Portfolio, program, project and theme names link to their pages. On a team of teams, **Largest Contributor** names the team that completed the most work in each group.
+A bar showing each group's share of the measured total, followed by a table with each group's items, story points and share. Portfolio, program, project and theme names link to their pages, and business organization names do for viewers with `Permissions.BusinessOrganizations.View`. On a team of teams, **Largest Contributor** names the team that completed the most work in each group.
 
 ### By Team
 
@@ -119,4 +142,4 @@ Columns showing each group's share of each period, and a table comparing the fir
 
 ## Permissions
 
-Viewing the report requires permission to view work items.
+Viewing the report requires permission to view work items. Everyone who can view it sees every business organization in it.

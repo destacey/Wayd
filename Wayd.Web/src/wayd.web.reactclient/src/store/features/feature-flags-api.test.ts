@@ -2,6 +2,7 @@ import { configureStore } from '@reduxjs/toolkit'
 import { apiSlice } from './apiSlice'
 import { clientFeatureFlagsApi } from './feature-flags-api'
 import { teamApi } from './organizations/team-api'
+import { WorkDistributionDimension } from '@/src/services/api/wayd.schemas'
 import { refused } from '@/src/services/api-response-error-test-utils'
 
 const getEnabledFlags = vi.fn()
@@ -18,12 +19,17 @@ vi.mock(import('@/src/services/api/feature-flags'), async (importOriginal) => ({
 
 const getTeam = vi.fn()
 const getChart = vi.fn()
+const getDistribution = vi.fn()
 vi.mock(import('@/src/services/api/teams'), async (importOriginal) => ({
   ...(await importOriginal()),
   teamsGetById: ((...args: unknown[]) =>
     getTeam(
       ...args,
     )) as unknown as typeof import('@/src/services/api/teams').teamsGetById,
+  teamsGetTeamWorkDistribution: ((...args: unknown[]) =>
+    getDistribution(
+      ...args,
+    )) as unknown as typeof import('@/src/services/api/teams').teamsGetTeamWorkDistribution,
   teamsGetFunctionalOrganizationChart: ((...args: unknown[]) =>
     getChart(
       ...args,
@@ -79,12 +85,13 @@ describe('clientFeatureFlagsApi', () => {
     ['turned off', on, [], 2],
     ['left as it was', on, [...on, { name: 'kpis', isEnabled: true }], 1],
   ])(
-    'reads teams and the chart again only when business organizations change: %s',
+    'reads teams, the chart and reports by owner again only when business organizations change: %s',
     async (_case, before, after, reads) => {
       // Arrange
       getEnabledFlags.mockResolvedValueOnce(before).mockResolvedValue(after)
       getTeam.mockResolvedValue({ id: 'team-1', key: 1 })
       getChart.mockResolvedValue({ organization: [] })
+      getDistribution.mockResolvedValue({ groups: [] })
       const store = createStore()
       const flags = store.dispatch(
         clientFeatureFlagsApi.endpoints.getClientFeatureFlags.initiate(),
@@ -94,6 +101,15 @@ describe('clientFeatureFlagsApi', () => {
       await store.dispatch(
         teamApi.endpoints.getFunctionalOrganizationChart.initiate(undefined),
       )
+      await store.dispatch(
+        teamApi.endpoints.getTeamWorkDistribution.initiate({
+          teamType: 'team',
+          teamIdOrCode: 'PAY',
+          dimension: WorkDistributionDimension.BusinessOrganization,
+        } as Parameters<
+          typeof teamApi.endpoints.getTeamWorkDistribution.initiate
+        >[0]),
+      )
 
       // Act
       await flags.refetch()
@@ -102,6 +118,7 @@ describe('clientFeatureFlagsApi', () => {
       // Assert
       expect(getTeam).toHaveBeenCalledTimes(reads)
       expect(getChart).toHaveBeenCalledTimes(reads)
+      expect(getDistribution).toHaveBeenCalledTimes(reads)
     },
   )
 })

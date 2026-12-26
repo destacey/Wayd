@@ -15,7 +15,7 @@ public sealed partial class BusinessOrganizationCsvRow
     public required string Code { get; init; }
     public required string Name { get; init; }
     public string? Description { get; init; }
-    public string? LevelLabel { get; init; }
+    public string? Type { get; init; }
     public string? ParentCode { get; init; }
     public required DateOnly StartsOn { get; init; }
     public DateOnly? EndsOn { get; init; }

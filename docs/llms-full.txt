@@ -38,14 +38,14 @@ Every employee is **Managed** or **Owned**:
 A business organization (`BusinessOrganization`, in `Wayd.Common.Domain/BusinessOrganizations`) is a part of the company that is accountable for work, such as a division or department. There is one tree for the whole company, above any module's own hierarchy. It is part of the platform beside Employee, behind the `business-organizations` feature flag (seeded off). It restricts nothing: access never depends on it. It is not a team, and is not connected to an employee's free-text department.
 
 - **Root** — created on first run whether or not the flag is on; has no parent, and is never moved, ended or deleted.
-- **Parent periods** — each organization's place is a run of dated periods with no gaps, first and last day inclusive, past or future. Names, codes and labels are not dated.
+- **Parent periods** — each organization's place is a run of dated periods with no gaps, first and last day inclusive, past or future. Names, codes and types are not dated.
 - **State** — Planned, Active or Ended, worked out from the periods for a day; nothing is stored.
 - **Shape rules**, checked on every day a change touches: at most seven levels counting the root (`BusinessOrganizationTree.MaxLevels`), no loops, and a parent that is in the tree for the whole period.
 - **Move** gives a new parent from a day and keeps history; **correct** rewrites a period, or a last day, recorded wrongly; **cancel** takes back a move; **end** and **reinstate** set and clear its last day. Only one nothing has ever been beneath can be **deleted**.
-- **Level labels** — admin-kept names such as Division. Nothing depends on them.
+- **Organization types** — admin-kept kinds of organization, such as Division; not the level, so organizations on one level can differ. Nothing depends on them.
 - **Ownership** — a record (by registered subject type and id) has one owning organization on any day, stored in the platform as dated periods (`RecordOwnership`), never on the module's aggregate. Set only at the top of a hierarchy: a record with a parent on a day has its parent's owner that day, and one with none set belongs to the root. `GetRecordOwnersQuery` is the only resolver. An organization that owns records after its last day can end only by naming a successor, which takes them from the next day; one that has ever owned a record that still exists cannot be deleted. A change with a last day returns the record to the owner it replaced. A module deletes a record inside `IRecordOwnershipWriter.BeginRemoval`, which removes its ownership and holds the tree's lock until the delete commits. Setting an owner always takes `Permissions.BusinessOrganizations.View`, including on create and import. Changing or correcting the owner of an existing record also takes the record's own update permission or `Permissions.BusinessOrganizations.Manage`, and is refused for a read-only token. Teams and teams of teams are the one registered subject type (`organization.team`), with their dated memberships as the hierarchy. Everyone who can view a team sees its owner. The owner is set on create or import with its own start date (the active date by default) and changed or corrected through `api/record-owners/{subjectType}/{subjectId}`.
 
-Permissions: `Permissions.BusinessOrganizations.View` and `.Manage` (labels included).
+Permissions: `Permissions.BusinessOrganizations.View` and `.Manage` (organization types included).
 
 ---
 

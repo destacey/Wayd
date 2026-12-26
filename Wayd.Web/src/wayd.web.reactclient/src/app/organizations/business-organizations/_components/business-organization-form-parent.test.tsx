@@ -23,7 +23,7 @@ vi.mock(
   () => ({
     useCreateBusinessOrganizationMutation: () => [vi.fn()],
     useUpdateBusinessOrganizationMutation: () => [vi.fn()],
-    useGetBusinessOrganizationLevelLabelsQuery: () => ({ data: [] }),
+    useGetBusinessOrganizationTypesQuery: () => ({ data: [] }),
     useGetBusinessOrganizationTreeQuery: mockTreeOn,
   }),
 )

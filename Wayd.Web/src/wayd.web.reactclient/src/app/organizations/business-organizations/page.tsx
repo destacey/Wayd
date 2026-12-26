@@ -97,9 +97,9 @@ const BusinessOrganizationsPage = () => {
 
   const asAtPicker = (
     <Flex align="center" gap="small" wrap>
-      <Text id="business-organizations-as-at">As at</Text>
+      <Text id="business-organizations-as-of">As of</Text>
       <DatePicker
-        aria-labelledby="business-organizations-as-at"
+        aria-labelledby="business-organizations-as-of"
         value={shownDay ? parseCalendarDate(shownDay) : null}
         onChange={(value) =>
           onAsAtChange(value ? toCalendarDate(value) : undefined)

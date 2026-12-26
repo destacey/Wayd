@@ -244,7 +244,7 @@ public class WaydDbContext : BaseDbContext, IAppIntegrationDbContext, IBusinessO
 
     public DbSet<BusinessOrganization> BusinessOrganizations => Set<BusinessOrganization>();
 
-    public DbSet<BusinessOrganizationLevelLabel> BusinessOrganizationLevelLabels => Set<BusinessOrganizationLevelLabel>();
+    public DbSet<BusinessOrganizationType> BusinessOrganizationTypes => Set<BusinessOrganizationType>();
 
     public DbSet<RecordOwnership> RecordOwnerships => Set<RecordOwnership>();
 
@@ -253,7 +253,7 @@ public class WaydDbContext : BaseDbContext, IAppIntegrationDbContext, IBusinessO
         var unitOfWork = await BeginUnitOfWork(cancellationToken);
 
         // Held as a range, so an organization another request is adding is waited for too. INDEX(1), the clustered index:
-        // on another, an edit to a code or label holding the row and wanting that index could deadlock with a change
+        // on another, an edit to a code or type holding the row and wanting that index could deadlock with a change
         // holding that index and wanting the row.
         try
         {

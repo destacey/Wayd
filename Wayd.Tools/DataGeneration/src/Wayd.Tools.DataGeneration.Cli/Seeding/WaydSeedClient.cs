@@ -185,27 +185,27 @@ public sealed class WaydSeedClient : IDisposable
     public Task<ImportRun> ImportBusinessOrganizations(byte[] csv, CancellationToken cancellationToken) =>
         Import("api/business-organizations/import", csv, "business-organizations.csv", "business organizations", cancellationToken);
 
-    /// <summary>Creates each business level label the environment does not have, by name, after the ones it has.</summary>
-    public async Task EnsureBusinessLevelLabels(
-        IReadOnlyList<(string Name, string Description)> labels, CancellationToken cancellationToken)
+    /// <summary>Creates each business organization type the environment does not have, by name, after the ones it has.</summary>
+    public async Task EnsureBusinessOrganizationTypes(
+        IReadOnlyList<(string Name, string Description)> types, CancellationToken cancellationToken)
     {
-        var levelLabels = _api.Api.BusinessOrganizationLevelLabels;
-        var existing = await levelLabels.GetAsync(q => q.QueryParameters.IncludeInactive = true, cancellationToken) ?? [];
+        var organizationTypes = _api.Api.BusinessOrganizationTypes;
+        var existing = await organizationTypes.GetAsync(q => q.QueryParameters.IncludeInactive = true, cancellationToken) ?? [];
 
-        var missing = MissingBusinessLevelLabels(labels.Select(l => l.Name), existing);
-        foreach (var (name, description) in labels.Where(l => missing.Contains(l.Name)))
+        var missing = MissingBusinessOrganizationTypes(types.Select(l => l.Name), existing);
+        foreach (var (name, description) in types.Where(l => missing.Contains(l.Name)))
         {
-            await levelLabels.PostAsync(
-                new BusinessOrganizationLevelLabelRequest { Name = name, Description = description }, cancellationToken: cancellationToken);
+            await organizationTypes.PostAsync(
+                new BusinessOrganizationTypeRequest { Name = name, Description = description }, cancellationToken: cancellationToken);
         }
     }
 
     /// <summary>
-    /// The wanted level labels that do not exist, by name, ignoring case. One that exists but is inactive stops the
-    /// seed: the import takes only active labels, and a seed never reactivates what someone switched off.
+    /// The wanted organization types that do not exist, by name, ignoring case. One that exists but is inactive stops the
+    /// seed: the import takes only active types, and a seed never reactivates what someone switched off.
     /// </summary>
-    internal static IReadOnlyList<string> MissingBusinessLevelLabels(
-        IEnumerable<string> wanted, IEnumerable<BusinessOrganizationLevelLabelDto> existing)
+    internal static IReadOnlyList<string> MissingBusinessOrganizationTypes(
+        IEnumerable<string> wanted, IEnumerable<BusinessOrganizationTypeDto> existing)
     {
         var byName = existing.Where(l => l.Name is not null).ToDictionary(l => l.Name!, StringComparer.OrdinalIgnoreCase);
         List<string> missing = [];
@@ -216,7 +216,7 @@ public sealed class WaydSeedClient : IDisposable
                 missing.Add(name);
             else if (found.IsActive == false)
                 throw new SeedException(
-                    $"Business level label '{found.Name}' exists but is inactive. Activate it in Settings → Organization → Business Level Labels, then seed again.");
+                    $"Business organization type '{found.Name}' exists but is inactive. Activate it in Settings → Organization → Business Organization Types, then seed again.");
         }
 
         return missing;

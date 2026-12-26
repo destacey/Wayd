@@ -83,7 +83,7 @@ public partial class EventCoverageTests
 
         // Common
         typeof(BusinessOrganization),
-        typeof(BusinessOrganizationLevelLabel),
+        typeof(BusinessOrganizationType),
         typeof(DiscussionChannel),
         typeof(DiscussionMessage),
         typeof(DiscussionSettings),

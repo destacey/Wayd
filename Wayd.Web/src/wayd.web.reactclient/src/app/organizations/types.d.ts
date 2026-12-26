@@ -1,10 +1,15 @@
 import type { Dayjs } from 'dayjs'
-import { TeamNavigationDto } from '@/src/services/api/wayd.schemas'
+import {
+  TeamNavigationDto,
+  TeamOwnerDto,
+} from '@/src/services/api/wayd.schemas'
 
 export interface TeamListItem extends TeamNavigationDto {
   code?: string
   isActive?: boolean
   teamOfTeams?: TeamNavigationDto | undefined
+  /** Absent while the business organizations feature is off. */
+  owner?: TeamOwnerDto | null
 }
 
 export interface CreateTeamFormValues {
@@ -13,6 +18,9 @@ export interface CreateTeamFormValues {
   code: string
   description: string
   activeDate: Dayjs
+  ownerOrganizationId?: string
+  /** The active date when left blank. */
+  ownerStartsOn?: Dayjs | null
 }
 
 export interface EditTeamFormValues {

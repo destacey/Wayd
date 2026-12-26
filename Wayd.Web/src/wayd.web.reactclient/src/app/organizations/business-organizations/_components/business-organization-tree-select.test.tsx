@@ -96,6 +96,19 @@ describe('BusinessOrganizationTreeSelect', () => {
     ).toBeInTheDocument()
   })
 
+  it('offers an owner at any level, leaving out the one being replaced', async () => {
+    // Arrange
+    const onChange = vi.fn()
+    await open({ asOwner: true, placing: 'wholesale', onChange })
+
+    // Act
+    await userEvent.click(screen.getByText('stores (STORES)'))
+
+    // Assert
+    expect(onChange.mock.calls[0][0]).toBe('stores')
+    expect(screen.queryByText(/^wholesale/)).not.toBeInTheDocument()
+  })
+
   it('clears a choice that is not in the tree on the day', async () => {
     // Arrange
     const onChange = vi.fn()

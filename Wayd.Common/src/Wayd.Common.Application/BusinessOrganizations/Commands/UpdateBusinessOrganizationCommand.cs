@@ -2,13 +2,13 @@ using Wayd.Common.Domain.BusinessOrganizations;
 
 namespace Wayd.Common.Application.BusinessOrganizations.Commands;
 
-/// <summary>Changes a business organization's name, code, description and level label. Its place in the tree stays.</summary>
+/// <summary>Changes a business organization's name, code, description and organization type. Its place in the tree stays.</summary>
 /// <param name="Id">The organization's id.</param>
 /// <param name="Name">What it is called.</param>
 /// <param name="Code">Its short code, unique among business organizations.</param>
 /// <param name="Description">What it is for.</param>
-/// <param name="LevelLabelId">The name for its level, or null for none.</param>
-public sealed record UpdateBusinessOrganizationCommand(Guid Id, string Name, string Code, string? Description, Guid? LevelLabelId) : ICommand;
+/// <param name="TypeId">The id of its organization type, or null for none.</param>
+public sealed record UpdateBusinessOrganizationCommand(Guid Id, string Name, string Code, string? Description, Guid? TypeId) : ICommand;
 
 public sealed class UpdateBusinessOrganizationCommandValidator : CustomValidator<UpdateBusinessOrganizationCommand>
 {
@@ -35,11 +35,11 @@ public sealed class UpdateBusinessOrganizationCommandHandler(BusinessOrganizatio
         if (await _scope.DbContext.BusinessOrganizations.AnyAsync(o => o.Id != request.Id && o.Code == code, cancellationToken))
             return Result.Failure(BusinessOrganizationErrors.DuplicateCode);
 
-        var label = await _scope.CheckLabelAssignable(request.LevelLabelId, organization.LevelLabelId, cancellationToken);
-        if (label.IsFailure)
-            return label;
+        var type = await _scope.CheckTypeAssignable(request.TypeId, organization.TypeId, cancellationToken);
+        if (type.IsFailure)
+            return type;
 
-        var updated = organization.UpdateDetails(request.Name, code, request.Description, request.LevelLabelId, _scope.Actor, _scope.Now);
+        var updated = organization.UpdateDetails(request.Name, code, request.Description, request.TypeId, _scope.Actor, _scope.Now);
 
         return updated.IsSuccess ? await _scope.Save(cancellationToken) : updated;
     }

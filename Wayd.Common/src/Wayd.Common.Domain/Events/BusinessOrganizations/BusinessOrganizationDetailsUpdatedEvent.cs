@@ -5,7 +5,7 @@ using Wayd.Common.Domain.BusinessOrganizations;
 namespace Wayd.Common.Domain.Events.BusinessOrganizations;
 
 /// <summary>
-/// A business organization's name, code, description or level label changed.
+/// A business organization's name, code, description or organization type changed.
 /// </summary>
 public sealed record BusinessOrganizationDetailsUpdatedEvent : DomainEvent<BusinessOrganizationDetailsUpdatedEvent>, IDomainEventDescriptor, IAggregateEvent
 {
@@ -18,7 +18,7 @@ public sealed record BusinessOrganizationDetailsUpdatedEvent : DomainEvent<Busin
         string name,
         BusinessOrganizationCode code,
         string? description,
-        Guid? levelLabelId,
+        Guid? typeId,
         BusinessOrganizationDetailsValues previous,
         EventActor actor,
         Instant timestamp)
@@ -29,7 +29,7 @@ public sealed record BusinessOrganizationDetailsUpdatedEvent : DomainEvent<Busin
         Name = name;
         Code = code;
         Description = description;
-        LevelLabelId = levelLabelId;
+        TypeId = typeId;
         Previous = previous;
 
         Timestamp = timestamp;
@@ -50,8 +50,8 @@ public sealed record BusinessOrganizationDetailsUpdatedEvent : DomainEvent<Busin
     /// <summary>The description after the edit.</summary>
     public string? Description { get; }
 
-    /// <summary>The level label after the edit.</summary>
-    public Guid? LevelLabelId { get; }
+    /// <summary>The organization type after the edit.</summary>
+    public Guid? TypeId { get; }
 
     /// <summary>What the edit replaced.</summary>
     public BusinessOrganizationDetailsValues Previous { get; }

@@ -265,7 +265,7 @@ public static class ApplicationPermissions
     private static readonly ApplicationPermission[] _businessOrganizations =
     [
         new("View Business Organizations", ApplicationAction.View, ApplicationResource.BusinessOrganizations, BusinessOrganizationsCategory),
-        new("Create, update, move, end, delete and import Business Organizations and their level labels", ApplicationAction.Manage, ApplicationResource.BusinessOrganizations, BusinessOrganizationsCategory),
+        new("Create, update, move, end, delete and import Business Organizations and their organization types", ApplicationAction.Manage, ApplicationResource.BusinessOrganizations, BusinessOrganizationsCategory),
     ];
 
     private const string OrganizationCategory = "Organization";

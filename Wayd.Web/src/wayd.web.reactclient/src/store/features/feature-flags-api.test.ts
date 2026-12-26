@@ -1,6 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit'
 import { apiSlice } from './apiSlice'
 import { clientFeatureFlagsApi } from './feature-flags-api'
+import { teamApi } from './organizations/team-api'
 import { refused } from '@/src/services/api-response-error-test-utils'
 
 const getEnabledFlags = vi.fn()
@@ -13,6 +14,20 @@ vi.mock(import('@/src/services/api/feature-flags'), async (importOriginal) => ({
   } satisfies Partial<
     Record<keyof typeof import('@/src/services/api/feature-flags'), unknown>
   > as unknown as Partial<typeof import('@/src/services/api/feature-flags')>),
+}))
+
+const getTeam = vi.fn()
+const getChart = vi.fn()
+vi.mock(import('@/src/services/api/teams'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  teamsGetById: ((...args: unknown[]) =>
+    getTeam(
+      ...args,
+    )) as unknown as typeof import('@/src/services/api/teams').teamsGetById,
+  teamsGetFunctionalOrganizationChart: ((...args: unknown[]) =>
+    getChart(
+      ...args,
+    )) as unknown as typeof import('@/src/services/api/teams').teamsGetFunctionalOrganizationChart,
 }))
 
 const createStore = () =>
@@ -56,4 +71,37 @@ describe('clientFeatureFlagsApi', () => {
     expect(result.error).toEqual(failure)
     expect(consoleError).not.toHaveBeenCalled()
   })
+
+  const on = [{ name: 'business-organizations', isEnabled: true }]
+
+  it.each([
+    ['turned on', [], on, 2],
+    ['turned off', on, [], 2],
+    ['left as it was', on, [...on, { name: 'kpis', isEnabled: true }], 1],
+  ])(
+    'reads teams and the chart again only when business organizations change: %s',
+    async (_case, before, after, reads) => {
+      // Arrange
+      getEnabledFlags.mockResolvedValueOnce(before).mockResolvedValue(after)
+      getTeam.mockResolvedValue({ id: 'team-1', key: 1 })
+      getChart.mockResolvedValue({ organization: [] })
+      const store = createStore()
+      const flags = store.dispatch(
+        clientFeatureFlagsApi.endpoints.getClientFeatureFlags.initiate(),
+      )
+      await flags
+      await store.dispatch(teamApi.endpoints.getTeamDetails.initiate(1))
+      await store.dispatch(
+        teamApi.endpoints.getFunctionalOrganizationChart.initiate(undefined),
+      )
+
+      // Act
+      await flags.refetch()
+      await Promise.all(store.dispatch(apiSlice.util.getRunningQueriesThunk()))
+
+      // Assert
+      expect(getTeam).toHaveBeenCalledTimes(reads)
+      expect(getChart).toHaveBeenCalledTimes(reads)
+    },
+  )
 })

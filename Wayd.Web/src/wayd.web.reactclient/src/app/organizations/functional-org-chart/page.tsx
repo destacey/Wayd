@@ -1,98 +1,23 @@
 'use client'
 
 import { authorizePage } from '@/src/components/hoc'
-import { useDocumentTitle } from '@/src/hooks'
+import { useDocumentTitle, useFeatureFlag } from '@/src/hooks'
 import { useState } from 'react'
 import { PageTitle } from '@/src/components/common'
 import { useGetFunctionalOrganizationChartQuery } from '@/src/store/features/organizations/team-api'
-import {
-  OrganizationalUnitDto,
-  FunctionalOrganizationChartDto,
-} from '@/src/services/api/wayd.schemas'
-import { DatePicker, Spin } from 'antd'
-import {
-  WaydOrganizationChart,
-  OrganizationChartEdgeData,
-  OrganizationChartGraphData,
-  OrganizationChartNodeData,
-} from '@/src/components/common/organization-chart'
+import { DatePicker, Select, Spin, Switch } from 'antd'
+import { WaydOrganizationChart } from '@/src/components/common/organization-chart'
+import useAuth from '@/src/components/contexts/auth'
 import { OrganizationalChartTeamNode } from '../_components'
 import dayjs from 'dayjs'
-
-export type OrganizationalUnitWithoutId = Omit<
-  OrganizationalUnitDto,
-  'id' | 'children'
->
-export type OrganizationalUnitRecord = Record<
-  string,
-  OrganizationalUnitWithoutId
->
-
-type TeamOrganizationGraphData = OrganizationChartGraphData<
-  OrganizationalUnitWithoutId,
-  Record<string, any>,
-  Record<string, any>
->
-
-function transformOrganizationToGraph(
-  orgData: FunctionalOrganizationChartDto,
-): TeamOrganizationGraphData {
-  if (!orgData.organization) {
-    return { nodes: [], edges: [] }
-  }
-
-  const nodes: OrganizationChartNodeData<OrganizationalUnitWithoutId>[] = []
-  const edges: OrganizationChartEdgeData[] = []
-  const visitedNodeIds = new Set<string>()
-  const edgeKeys = new Set<string>()
-
-  function processUnit(unit: OrganizationalUnitDto) {
-    if (!unit.id) return
-    if (visitedNodeIds.has(unit.id)) return
-    visitedNodeIds.add(unit.id)
-
-    const nodeData: OrganizationChartNodeData<OrganizationalUnitWithoutId> = {
-      id: unit.id,
-      data: {
-        key: unit.key,
-        name: unit.name,
-        code: unit.code,
-        type: unit.type,
-        level: unit.level,
-        path: unit.path,
-      },
-    }
-    nodes.push(nodeData)
-
-    if (unit.children && unit.children.length > 0) {
-      unit.children.forEach((child) => {
-        if (child.id) {
-          if (child.id === unit.id) return
-
-          const edgeKey = `${unit.id}->${child.id}`
-          if (edgeKeys.has(edgeKey)) return
-          edgeKeys.add(edgeKey)
-
-          const edge: OrganizationChartEdgeData = {
-            id: `${unit.id}-${child.id}`,
-            source: unit.id!,
-            target: child.id,
-            sourcePort: '1',
-            targetPort: '0',
-          }
-          edges.push(edge)
-          processUnit(child)
-        }
-      })
-    }
-  }
-
-  orgData.organization.forEach(processUnit)
-  return { nodes, edges }
-}
+import { buildOrgChartGraph, ownersOf } from './org-chart-graph'
 
 const FunctionalOrgChartPage: React.FC = () => {
   const [asOfDate, setAsOfDate] = useState<dayjs.Dayjs | null>(dayjs())
+  const [chosenOwnerId, setChosenOwnerId] = useState<string>()
+  const [groupByOwner, setGroupByOwner] = useState(false)
+  const { hasPermissionClaim } = useAuth()
+  const { isEnabled: showsOwner } = useFeatureFlag('business-organizations')
 
   useDocumentTitle('Functional Org Chart')
 
@@ -104,9 +29,17 @@ const FunctionalOrgChartPage: React.FC = () => {
     skip: !asOfDate,
   })
 
-  const data: TeamOrganizationGraphData = orgChartData
-    ? transformOrganizationToGraph(orgChartData)
-    : { nodes: [], edges: [] }
+  const topUnits = orgChartData?.organization ?? []
+  const owners = showsOwner ? ownersOf(topUnits) : []
+  // Another date's chart may have no team the chosen one owns.
+  const ownerId = owners.some(({ id }) => id === chosenOwnerId)
+    ? chosenOwnerId
+    : undefined
+  const data = buildOrgChartGraph(topUnits, {
+    ownerId,
+    groupByOwner: showsOwner && groupByOwner,
+    canOpenOwners: hasPermissionClaim('Permissions.BusinessOrganizations.View'),
+  })
 
   if (isError) {
     return (
@@ -121,6 +54,32 @@ const FunctionalOrgChartPage: React.FC = () => {
   const actions = () => {
     return (
       <>
+        {owners.length > 0 && (
+          <>
+            <Select
+              aria-label="Business organization"
+              value={ownerId}
+              onChange={setChosenOwnerId}
+              options={owners.map(({ id, name, code }) => ({
+                value: id,
+                label: `${name} (${code})`,
+              }))}
+              placeholder="All business organizations"
+              allowClear
+              showSearch={{ optionFilterProp: 'label' }}
+              popupMatchSelectWidth={false}
+              style={{ width: 240 }}
+            />
+            <Switch
+              aria-label="Group by business organization"
+              title="Group by business organization"
+              checkedChildren="Grouped"
+              unCheckedChildren="Group"
+              checked={groupByOwner}
+              onChange={setGroupByOwner}
+            />
+          </>
+        )}
         <DatePicker
           value={asOfDate}
           placeholder="As of date"
@@ -142,6 +101,8 @@ const FunctionalOrgChartPage: React.FC = () => {
       >
         {!isLoading && (
           <WaydOrganizationChart
+            // The chart fits its view only when it is created.
+            key={`${ownerId}-${groupByOwner}`}
             data={data}
             NodeComponent={OrganizationalChartTeamNode}
           />

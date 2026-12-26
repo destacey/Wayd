@@ -40,21 +40,21 @@ public sealed class UpdateBusinessOrganizationCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_KeepsAnInactiveLabelItHas_ButCannotBeGivenOne()
+    public async Task Handle_KeepsAnInactiveTypeItHas_ButCannotBeGivenOne()
     {
         // Arrange
-        var label = _harness.AddLabel("Department");
-        await _handler.Handle(new UpdateBusinessOrganizationCommand(_harness.Sales.Id, "Sales", "SALES", null, label.Id), TestContext.Current.CancellationToken);
-        label.Deactivate(Wayd.Common.Domain.Events.EventActor.System, _harness.DateTimeProvider.Now);
+        var type = _harness.AddType("Department");
+        await _handler.Handle(new UpdateBusinessOrganizationCommand(_harness.Sales.Id, "Sales", "SALES", null, type.Id), TestContext.Current.CancellationToken);
+        type.Deactivate(Wayd.Common.Domain.Events.EventActor.System, _harness.DateTimeProvider.Now);
 
         // Act
-        var keeps = await _handler.Handle(new UpdateBusinessOrganizationCommand(_harness.Sales.Id, "Selling", "SALES", null, label.Id), TestContext.Current.CancellationToken);
-        var given = await _handler.Handle(new UpdateBusinessOrganizationCommand(_harness.Emea.Id, "EMEA", "EMEA", null, label.Id), TestContext.Current.CancellationToken);
+        var keeps = await _handler.Handle(new UpdateBusinessOrganizationCommand(_harness.Sales.Id, "Selling", "SALES", null, type.Id), TestContext.Current.CancellationToken);
+        var given = await _handler.Handle(new UpdateBusinessOrganizationCommand(_harness.Emea.Id, "EMEA", "EMEA", null, type.Id), TestContext.Current.CancellationToken);
 
         // Assert
         keeps.IsSuccess.Should().BeTrue();
-        given.Error.Should().Be(BusinessOrganizationErrors.LabelInactive);
-        _harness.Emea.LevelLabelId.Should().BeNull();
+        given.Error.Should().Be(BusinessOrganizationErrors.TypeInactive);
+        _harness.Emea.TypeId.Should().BeNull();
     }
 
     [Fact]

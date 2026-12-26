@@ -21,8 +21,8 @@ public sealed class GetBusinessOrganizationQueryHandlerTests
     public async Task Handle_ShowsItsPlaceTodayAndEveryParent()
     {
         // Arrange
-        var label = _harness.AddLabel("Department");
-        _harness.Sales.UpdateDetails("SALES", _harness.Sales.Code, "Sells", label.Id, EventActor.System, _harness.DateTimeProvider.Now);
+        var type = _harness.AddType("Department");
+        _harness.Sales.UpdateDetails("SALES", _harness.Sales.Code, "Sells", type.Id, EventActor.System, _harness.DateTimeProvider.Now);
         _harness.Sales.Move(_harness.Tree.Tree, _harness.Apac.Id, _october, EventActor.System, _harness.DateTimeProvider.Now);
 
         // Act
@@ -31,7 +31,7 @@ public sealed class GetBusinessOrganizationQueryHandlerTests
 
         // Assert
         sales.Should().NotBeNull();
-        (sales!.Level, sales.LevelLabel, sales.State).Should().Be((3, "Department", BusinessOrganizationState.Active));
+        (sales!.Level, sales.Type, sales.State).Should().Be((3, "Department", BusinessOrganizationState.Active));
         sales.Ancestors.Select(a => a.Code).Should().Equal("COMPANY", "EMEA");
         sales.ParentPeriods.Select(p => (p.Parent.Code, p.End)).Should().Equal(("EMEA", _october.PlusDays(-1)), ("APAC", null));
         sales.CanBeDeleted.Should().BeTrue();

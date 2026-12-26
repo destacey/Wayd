@@ -27,6 +27,12 @@ export interface BusinessOrganizationTreeSelectProps {
    * for a new organization, which takes up one level.
    */
   placing?: string
+  /**
+   * Whether an owner is being chosen rather than a parent. An owner has
+   * nothing placed beneath it, so one at any level can be chosen. `placing`
+   * still leaves out an organization that cannot take over from itself.
+   */
+  asOwner?: boolean
 }
 
 interface TreeSelectNode {
@@ -73,6 +79,7 @@ const BusinessOrganizationTreeSelect = ({
   id,
   asAt,
   placing,
+  asOwner = false,
 }: BusinessOrganizationTreeSelectProps) => {
   const query = useGetBusinessOrganizationTreeQuery(asAt)
   const tree = query.currentData
@@ -82,7 +89,9 @@ const BusinessOrganizationTreeSelect = ({
   const treeData = toTreeData(
     roots,
     placing,
-    (tree?.maxLevels ?? 0) - (placed ? levelsOf(placed) : 1),
+    asOwner
+      ? Infinity
+      : (tree?.maxLevels ?? 0) - (placed ? levelsOf(placed) : 1),
   )
 
   const isGone =
@@ -111,6 +120,7 @@ const BusinessOrganizationTreeSelect = ({
       loading={query.isFetching}
       placeholder="Select a business organization"
       notFoundContent="No business organizations that day"
+      allowClear={asOwner}
       treeLine
       treeDefaultExpandAll
       style={{ width: '100%' }}

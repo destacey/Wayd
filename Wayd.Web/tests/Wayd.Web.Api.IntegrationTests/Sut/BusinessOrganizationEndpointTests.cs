@@ -76,11 +76,11 @@ public sealed class BusinessOrganizationEndpointTests(WaydSqlServerApiFactory fa
 
         // Act
         var tree = await user.Client.GetAsync($"{Route}/tree", TestContext.Current.CancellationToken);
-        var labels = await user.Client.GetAsync("/api/business-organization-level-labels", TestContext.Current.CancellationToken);
+        var types = await user.Client.GetAsync("/api/business-organization-types", TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(HttpStatusCode.NotFound, tree.StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, labels.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, types.StatusCode);
     }
 
     [Fact]
@@ -190,7 +190,7 @@ public sealed class BusinessOrganizationEndpointTests(WaydSqlServerApiFactory fa
         var ct = TestContext.Current.CancellationToken;
         using var form = new MultipartFormDataContent();
         var file = new ByteArrayContent(Encoding.UTF8.GetBytes(
-            string.Join('\n', rows.Prepend("ImportId,Code,Name,Description,LevelLabel,ParentCode,StartsOn,EndsOn"))));
+            string.Join('\n', rows.Prepend("ImportId,Code,Name,Description,Type,ParentCode,StartsOn,EndsOn"))));
         file.Headers.ContentType = new MediaTypeHeaderValue("text/csv");
         form.Add(file, "file", "business-organizations.csv");
 
@@ -244,26 +244,26 @@ public sealed class BusinessOrganizationEndpointTests(WaydSqlServerApiFactory fa
     }
 
     [Fact]
-    public async Task ALabel_IsCountedAndCannotBeDeletedWhileInUse()
+    public async Task AType_IsCountedAndCannotBeDeletedWhileInUse()
     {
         // Arrange
-        const string labels = "/api/business-organization-level-labels";
+        const string types = "/api/business-organization-types";
         var user = await _factory.CreateAuthenticatedClient(_view, _manage);
         var name = $"Division {Guid.NewGuid():N}";
-        var created = await user.Client.PostAsJsonAsync(labels, new { name }, TestContext.Current.CancellationToken);
+        var created = await user.Client.PostAsJsonAsync(types, new { name }, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
-        var label = (await GetJson(user.Client, labels)).EnumerateArray().Single(l => l.GetProperty("name").GetString() == name);
-        var labelId = label.GetProperty("id").GetString();
+        var type = (await GetJson(user.Client, types)).EnumerateArray().Single(l => l.GetProperty("name").GetString() == name);
+        var typeId = type.GetProperty("id").GetString();
         var organization = await Create(user.Client, NewCode(), await RootId(user.Client));
 
         // Act
-        var given = await user.Client.PutAsJsonAsync($"{Route}/{organization}", new { name = "Sales", code = NewCode(), levelLabelId = labelId }, TestContext.Current.CancellationToken);
-        var deleted = await user.Client.DeleteAsync($"{labels}/{labelId}", TestContext.Current.CancellationToken);
+        var given = await user.Client.PutAsJsonAsync($"{Route}/{organization}", new { name = "Sales", code = NewCode(), typeId = typeId }, TestContext.Current.CancellationToken);
+        var deleted = await user.Client.DeleteAsync($"{types}/{typeId}", TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(HttpStatusCode.NoContent, given.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, deleted.StatusCode);
-        var counted = (await GetJson(user.Client, labels)).EnumerateArray().Single(l => l.GetProperty("id").GetString() == labelId);
+        var counted = (await GetJson(user.Client, types)).EnumerateArray().Single(l => l.GetProperty("id").GetString() == typeId);
         Assert.Equal(1, counted.GetProperty("organizationCount").GetInt32());
     }
 }

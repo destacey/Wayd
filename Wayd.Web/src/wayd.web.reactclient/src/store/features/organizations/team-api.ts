@@ -33,6 +33,7 @@ import {
 import { apiSlice } from '../apiSlice'
 import { QueryTags } from '../query-tags'
 import { fromApi, nullWhenNotFound, unlessRefused } from '../from-api'
+import { ownerDependentTags } from './record-owners-api'
 import {
   teamsAddTeamMembership,
   teamsCreate,
@@ -157,6 +158,12 @@ const operatingModelDependentTags = [
   QueryTags.PlanningIntervalIterationMetrics,
 ] as const
 
+/**
+ * What a team's place in the hierarchy changes besides the memberships: the
+ * parent and the business organization shown for it and for every team beneath.
+ */
+const hierarchyDependentTags = ownerDependentTags
+
 export const teamApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getTeams: builder.query<TeamListItem[], boolean>({
@@ -191,6 +198,8 @@ export const teamApi = apiSlice.injectEndpoints({
           await teamsDeactivate(request.id, request)
         }),
       invalidatesTags: unlessRefused((result, request) => [
+        // A business organization's page lists only active teams.
+        QueryTags.RecordOwner,
         // Each list and options query, with and without inactive teams.
         { type: QueryTags.Team, id: 'LIST-true' },
         { type: QueryTags.Team, id: 'LIST-false' },
@@ -209,6 +218,8 @@ export const teamApi = apiSlice.injectEndpoints({
             await teamsOfTeamsDeactivate(request.id, request)
           }),
         invalidatesTags: unlessRefused((result, request) => [
+          // A business organization's page lists only active teams.
+          QueryTags.RecordOwner,
           // Each list and options query, with and without inactive teams.
           { type: QueryTags.Team, id: 'LIST-true' },
           { type: QueryTags.Team, id: 'LIST-false' },
@@ -532,6 +543,7 @@ export const teamApi = apiSlice.injectEndpoints({
           }
         }),
       invalidatesTags: unlessRefused((result, { membership }) => [
+        ...hierarchyDependentTags,
         { type: QueryTags.TeamMembership, id: membership.teamId },
         { type: QueryTags.TeamMembership, id: membership.parentTeamId },
         { type: QueryTags.TeamMembership, id: 'LIST' },
@@ -567,6 +579,7 @@ export const teamApi = apiSlice.injectEndpoints({
           }
         }),
       invalidatesTags: unlessRefused((result, { membership, parentTeamId }) => [
+        ...hierarchyDependentTags,
         { type: QueryTags.TeamMembership, id: membership.teamId },
         { type: QueryTags.TeamMembership, id: parentTeamId },
         { type: QueryTags.TeamMembership, id: 'LIST' },
@@ -595,6 +608,7 @@ export const teamApi = apiSlice.injectEndpoints({
           }
         }),
       invalidatesTags: unlessRefused((result, { teamId, parentTeamId }) => [
+        ...hierarchyDependentTags,
         { type: QueryTags.TeamMembership, id: teamId },
         { type: QueryTags.TeamMembership, id: parentTeamId },
         { type: QueryTags.TeamMembership, id: 'LIST' },
@@ -888,12 +902,18 @@ export const teamApi = apiSlice.injectEndpoints({
           const request = {
             ...newTeam,
             activeDate: toCalendarDate(newTeam.activeDate),
+            ownerStartsOn: newTeam.ownerStartsOn
+              ? toCalendarDate(newTeam.ownerStartsOn)
+              : undefined,
           }
           return newTeam.type === 'Team'
             ? teamsCreate(request)
             : teamsOfTeamsCreate(request)
         }),
       invalidatesTags: unlessRefused([
+        // The organization that owns it lists it, and can no longer be deleted.
+        QueryTags.RecordOwner,
+        QueryTags.BusinessOrganization,
         { type: QueryTags.Team, id: 'LIST-true' },
         { type: QueryTags.Team, id: 'LIST-false' },
         { type: QueryTags.TeamOptions, id: 'OPTIONS-true' },
@@ -913,9 +933,10 @@ export const teamApi = apiSlice.injectEndpoints({
             : teamsOfTeamsUpdate(team.id, team),
         ),
       invalidatesTags: unlessRefused((result, team) => [
-        { type: QueryTags.Team, id: String(team.key) },
-        { type: QueryTags.Team, id: 'LIST-true' },
-        { type: QueryTags.Team, id: 'LIST-false' },
+        // Every team: those beneath it name it as their parent, and as where
+        // their owner is set.
+        QueryTags.RecordOwner,
+        QueryTags.Team,
         { type: QueryTags.TeamOptions, id: 'OPTIONS-true' },
         { type: QueryTags.TeamOptions, id: 'OPTIONS-false' },
         { type: QueryTags.TeamOptions, id: 'TEAM_OF_TEAMS-true' },

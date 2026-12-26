@@ -7,7 +7,7 @@ namespace Wayd.Tools.DataGeneration.Cli.Seeding.Areas;
 public static class BusinessOrganizationArea
 {
     public const string FeatureFlag = "business-organizations.feature-flag";
-    public const string LevelLabels = "business-organizations.level-labels";
+    public const string OrganizationTypes = "business-organizations.organization-types";
     public const string Organizations = "business-organizations.organizations";
 
     /// <summary>The feature flag every business organization endpoint is gated on.</summary>
@@ -32,25 +32,25 @@ public sealed class BusinessOrganizationFeatureFlagArea() : SeedArea(BusinessOrg
 }
 
 /// <summary>
-/// Creates the level labels the tree names. Labels are settings rather than an import, and the import creates none of
-/// them: it rejects a label it cannot find.
+/// Creates the organization types the tree names. Types are settings rather than an import, and the import creates none of
+/// them: it rejects a type it cannot find.
 /// </summary>
-public sealed class BusinessOrganizationLevelLabelsArea() : SeedArea(
-    BusinessOrganizationArea.LevelLabels, BusinessOrganizationArea.FeatureFlag)
+public sealed class BusinessOrganizationTypesArea() : SeedArea(
+    BusinessOrganizationArea.OrganizationTypes, BusinessOrganizationArea.FeatureFlag)
 {
     public override bool ShouldRun(SeedContext context) => context.Org.BusinessOrganizations.Count > 0;
 
     public override async Task Run(SeedContext context, CancellationToken cancellationToken)
     {
-        context.Log($"Ensuring {BusinessOrganizationGenerator.LevelLabels.Count} business level labels exist...");
+        context.Log($"Ensuring {BusinessOrganizationGenerator.OrganizationTypes.Count} business organization types exist...");
 
-        await context.Client.EnsureBusinessLevelLabels(BusinessOrganizationGenerator.LevelLabels, cancellationToken);
+        await context.Client.EnsureBusinessOrganizationTypes(BusinessOrganizationGenerator.OrganizationTypes, cancellationToken);
     }
 }
 
 /// <summary>Loads the tree in one file, beneath the top that the application creates when it first starts.</summary>
 public sealed class BusinessOrganizationsArea() : SeedArea(
-    BusinessOrganizationArea.Organizations, BusinessOrganizationArea.LevelLabels)
+    BusinessOrganizationArea.Organizations, BusinessOrganizationArea.OrganizationTypes)
 {
     public override bool ShouldRun(SeedContext context) => context.Org.BusinessOrganizations.Count > 0;
 

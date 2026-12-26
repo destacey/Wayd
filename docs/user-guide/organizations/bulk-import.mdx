@@ -102,7 +102,7 @@ Employees
 
 - **Business organizations before the teams they own** — the [teams import](#teams-import) can name the business
   organization that owns each team. The organizations refer to no employee or team themselves. Create the
-  [level labels](../business-organizations.mdx#level-labels) the file names first.
+  [organization types](../business-organizations.mdx#organization-types) the file names first.
 
 ## Permissions
 
@@ -342,7 +342,7 @@ order**: a parent may be another row, before or after it, or an organization alr
 | `Code` | Yes | 2–10 letters and numbers, stored in upper case. Unique among business organizations, ended ones included. |
 | `Name` | Yes | Max 128 chars. Two organizations may share a name. |
 | `Description` | No | Max 1024 chars. |
-| `LevelLabel` | No | An active [level label](../business-organizations.mdx#level-labels), **by name** (case-insensitive). The import does not create labels. |
+| `Type` | No | An active [organization type](../business-organizations.mdx#organization-types), **by name** (case-insensitive). The import does not create types. |
 | `ParentCode` | No | The code of the organization it is beneath. Blank puts it directly beneath the top of the tree. |
 | `StartsOn` | Yes | The first day it is in the tree, past or future. Its parent must be in the tree from that day. |
 | `EndsOn` | No | The last day it is in the tree, on or after `StartsOn`. Its parent must stay in the tree until then. |
@@ -350,7 +350,7 @@ order**: a parent may be another row, before or after it, or an organization alr
 The file applies whole or not at all, and the run lists every rejected row with its reason. A row is rejected when:
 
 - an organization in Wayd, or an earlier row, already has its `Code`;
-- its `LevelLabel` names no active label;
+- its `Type` names no active organization type;
 - its `ParentCode` names no organization in Wayd or in the file, or names a row that was rejected;
 - its parent is not in the tree for the whole time it is, or its parents lead back to itself;
 - it would give the tree more than seven levels, counting the top, on any day.

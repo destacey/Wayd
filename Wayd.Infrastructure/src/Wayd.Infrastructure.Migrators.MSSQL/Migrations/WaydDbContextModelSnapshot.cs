@@ -17,7 +17,7 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223152223_Add-RecordOwnerships";
+    public override string LastMigrationId => "20261226160634_Rename-BusinessOrganizationLevelLabels-To-Types";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -617,9 +617,6 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
 
                 SqlServerPropertyBuilderExtensions.UseIdentityColumn(key);
 
-                b.Property<Guid?>("LevelLabelId")
-                    .HasColumnType("uniqueidentifier");
-
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(128)
@@ -644,6 +641,9 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(450)
                     .HasColumnType("nvarchar(450)");
 
+                b.Property<Guid?>("TypeId")
+                    .HasColumnType("uniqueidentifier");
+
                 b.HasKey("Id");
 
                 b.HasAlternateKey("Key");
@@ -655,51 +655,9 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasFilter("[IsRoot] = 1");
 
-                b.HasIndex("LevelLabelId");
+                b.HasIndex("TypeId");
 
                 b.ToTable("Organizations", "BusinessOrganizations");
-            });
-
-        modelBuilder.Entity("Wayd.Common.Domain.BusinessOrganizations.BusinessOrganizationLevelLabel", b =>
-            {
-                b.Property<Guid>("Id")
-                    .HasColumnType("uniqueidentifier");
-
-                b.Property<string>("Description")
-                    .HasMaxLength(512)
-                    .HasColumnType("nvarchar(512)");
-
-                b.Property<bool>("IsActive")
-                    .HasColumnType("bit");
-
-                b.Property<string>("Name")
-                    .IsRequired()
-                    .HasMaxLength(64)
-                    .HasColumnType("nvarchar(64)");
-
-                b.Property<int>("Order")
-                    .HasColumnType("int");
-
-                b.Property<DateTime>("SystemCreated")
-                    .HasColumnType("datetime2");
-
-                b.Property<string>("SystemCreatedBy")
-                    .HasMaxLength(450)
-                    .HasColumnType("nvarchar(450)");
-
-                b.Property<DateTime>("SystemLastModified")
-                    .HasColumnType("datetime2");
-
-                b.Property<string>("SystemLastModifiedBy")
-                    .HasMaxLength(450)
-                    .HasColumnType("nvarchar(450)");
-
-                b.HasKey("Id");
-
-                b.HasIndex("Name")
-                    .IsUnique();
-
-                b.ToTable("LevelLabels", "BusinessOrganizations");
             });
 
         modelBuilder.Entity("Wayd.Common.Domain.BusinessOrganizations.BusinessOrganizationParentPeriod", b =>
@@ -748,6 +706,48 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("ParentPeriods", "BusinessOrganizations");
+            });
+
+        modelBuilder.Entity("Wayd.Common.Domain.BusinessOrganizations.BusinessOrganizationType", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(512)
+                    .HasColumnType("nvarchar(512)");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("bit");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("nvarchar(64)");
+
+                b.Property<int>("Order")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("SystemCreated")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("SystemCreatedBy")
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)");
+
+                b.Property<DateTime>("SystemLastModified")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("SystemLastModifiedBy")
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Name")
+                    .IsUnique();
+
+                b.ToTable("OrganizationTypes", "BusinessOrganizations");
             });
 
         modelBuilder.Entity("Wayd.Common.Domain.BusinessOrganizations.RecordOwnerPeriod", b =>
@@ -10729,9 +10729,9 @@ partial class WaydDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Wayd.Common.Domain.BusinessOrganizations.BusinessOrganization", b =>
             {
-                b.HasOne("Wayd.Common.Domain.BusinessOrganizations.BusinessOrganizationLevelLabel", null)
+                b.HasOne("Wayd.Common.Domain.BusinessOrganizations.BusinessOrganizationType", null)
                     .WithMany()
-                    .HasForeignKey("LevelLabelId")
+                    .HasForeignKey("TypeId")
                     .OnDelete(DeleteBehavior.Restrict);
             });
 

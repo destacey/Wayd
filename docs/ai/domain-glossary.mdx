@@ -24,13 +24,13 @@ Part of the platform, behind the `business-organizations` flag. Describes accoun
 
 | Term | Definition |
 |------|-----------|
-| **Business Organization** | A part of the company that is accountable for work, such as a division or department: a node in the one company-wide tree, above any module's own hierarchy. Not a team or a team of teams, and not connected to an employee's free-text department. Has a name, a unique code, a description and an optional level label. **Planned**, **Active** or **Ended** by its dates, never by a stored flag. Ended rather than deleted once anything has been beneath it. |
+| **Business Organization** | A part of the company that is accountable for work, such as a division or department: a node in the one company-wide tree, above any module's own hierarchy. Not a team or a team of teams, and not connected to an employee's free-text department. Has a name, a unique code, a description and an optional organization type. **Planned**, **Active** or **Ended** by its dates, never by a stored flag. Ended rather than deleted once anything has been beneath it. |
 | **Root (business organization)** | The top of the tree, created on first run. Has no parent, and is never moved, ended or deleted; it can be renamed. |
 | **Parent Period** | The days a business organization is beneath one parent, both ends inclusive. An organization's periods follow each other with no gap, and may start in the future. |
 | **Move / Correction** | A **move** gives a business organization another parent from a day and keeps the old one in its history. A **correction** rewrites a period, or a last day, that was recorded wrongly; neighbouring periods with the same parent become one. **Canceling a move** removes the period it opened. |
 | **Owner (of a record)** | The one business organization accountable for a record on a day. Set, as dated periods, only on a record with no parent that day; everything beneath inherits it, and a record with none set belongs to the root. Not a person's Owner role on a project or portfolio. Teams and teams of teams have one. |
 | **Successor** | The business organization named when another ends, which owns from the next day every record the ending one would have. |
-| **Level Label** | An admin-kept name for a level, such as Division. Describes the organizations that carry it; nothing depends on it, including how deep they sit. |
+| **Organization Type** | An admin-kept kind of business organization, such as Division or Function. Not its level: organizations on one level can have different types. Describes the organizations that carry it; nothing depends on it, including how deep they sit. |
 
 ## Organization
 

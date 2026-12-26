@@ -12,6 +12,7 @@ import {
   useActivityLog,
 } from '@/src/components/common/activities'
 import { RecordLayout, RecordSection } from '@/src/components/common/record'
+import useAuth from '@/src/components/contexts/auth'
 import { authorizePage, requireFeatureFlag } from '@/src/components/hoc'
 import { useDocumentTitle } from '@/src/hooks'
 import {
@@ -26,6 +27,7 @@ import { BusinessOrganizationStateTag } from '../_components'
 import BusinessOrganizationFacts from './_components/business-organization-facts'
 import BusinessOrganizationOverview from './_components/business-organization-overview'
 import BusinessOrganizationParentHistory from './_components/business-organization-parent-history'
+import BusinessOrganizationTeams from './_components/business-organization-teams'
 import useBusinessOrganizationActions from './_components/use-business-organization-actions'
 import BusinessOrganizationLoading from './loading'
 
@@ -33,6 +35,7 @@ const LIST_HREF = '/organizations/business-organizations'
 
 enum Sections {
   Overview = 'overview',
+  Teams = 'teams',
   ParentHistory = 'parent-history',
   Activities = 'activities',
 }
@@ -42,6 +45,8 @@ const BusinessOrganizationPage = (props: {
 }) => {
   const { key } = use(props.params)
   const router = useRouter()
+  const { hasPermissionClaim } = useAuth()
+  const canViewTeams = hasPermissionClaim('Permissions.Teams.View')
 
   const query = useGetBusinessOrganizationQuery(key)
   const organization = query.currentData
@@ -94,6 +99,7 @@ const BusinessOrganizationPage = (props: {
 
   const sections: RecordSection[] = [
     { id: Sections.Overview, label: 'Overview' },
+    ...(canViewTeams ? [{ id: Sections.Teams, label: 'Teams' }] : []),
     // The top of the tree never has a parent.
     ...(organization.isRoot
       ? []
@@ -109,6 +115,10 @@ const BusinessOrganizationPage = (props: {
 
   const renderSection = (section: string) => {
     switch (section) {
+      case Sections.Teams:
+        return canViewTeams ? (
+          <BusinessOrganizationTeams organization={organization} />
+        ) : null
       case Sections.ParentHistory:
         return <BusinessOrganizationParentHistory organization={organization} />
       case Sections.Activities:
@@ -138,7 +148,7 @@ const BusinessOrganizationPage = (props: {
           recordKey: organization.code,
           parent: { label: 'Business Organizations', href: LIST_HREF },
           subtitle: 'Business Organization Details',
-          descriptor: organization.levelLabel ?? undefined,
+          descriptor: organization.type ?? undefined,
           tags: <BusinessOrganizationStateTag state={organization.state} />,
           actions:
             actionItems.length > 0 ? (

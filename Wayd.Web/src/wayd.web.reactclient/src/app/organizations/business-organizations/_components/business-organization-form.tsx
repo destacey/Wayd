@@ -7,7 +7,7 @@ import { useModalForm } from '@/src/hooks'
 import { BusinessOrganizationDetailsDto } from '@/src/services/api/wayd.schemas'
 import {
   useCreateBusinessOrganizationMutation,
-  useGetBusinessOrganizationLevelLabelsQuery,
+  useGetBusinessOrganizationTypesQuery,
   useUpdateBusinessOrganizationMutation,
 } from '@/src/store/features/organizations/business-organizations-api'
 import {
@@ -39,7 +39,7 @@ interface BusinessOrganizationFormValues {
   name: string
   code: string
   description?: string
-  levelLabelId?: string
+  typeId?: string
   parentId: string
   startsOn: Dayjs
 }
@@ -59,10 +59,10 @@ const BusinessOrganizationForm = ({
 
   const [createOrganization] = useCreateBusinessOrganizationMutation()
   const [updateOrganization] = useUpdateBusinessOrganizationMutation()
-  const labelsQuery = useGetBusinessOrganizationLevelLabelsQuery({
+  const typesQuery = useGetBusinessOrganizationTypesQuery({
     includeInactive: false,
   })
-  const labels = labelsQuery.data
+  const types = typesQuery.data
 
   const { form, isOpen, isValid, isSaving, handleOk, handleCancel } =
     useModalForm<BusinessOrganizationFormValues>({
@@ -71,7 +71,7 @@ const BusinessOrganizationForm = ({
           name: values.name.trim(),
           code: values.code,
           description: values.description?.trim() || undefined,
-          levelLabelId: values.levelLabelId,
+          typeId: values.typeId,
         }
         if (organization) {
           await updateOrganization({
@@ -103,11 +103,11 @@ const BusinessOrganizationForm = ({
 
   const startsOn = Form.useWatch('startsOn', form)
 
-  const labelOptions = withCurrentOptions(
-    (labels ?? []).map((label) => ({ value: label.id, label: label.name })),
+  const typeOptions = withCurrentOptions(
+    (types ?? []).map((type) => ({ value: type.id, label: type.name })),
     [
-      organization?.levelLabelId && organization.levelLabel
-        ? { id: organization.levelLabelId, name: organization.levelLabel }
+      organization?.typeId && organization.type
+        ? { id: organization.typeId, name: organization.type }
         : undefined,
     ],
   )
@@ -137,7 +137,7 @@ const BusinessOrganizationForm = ({
                 name: organization.name,
                 code: organization.code,
                 description: organization.description ?? undefined,
-                levelLabelId: organization.levelLabelId ?? undefined,
+                typeId: organization.typeId ?? undefined,
               }
             : { parentId: parent?.id, startsOn: parseCalendarDate(firstDay) }
         }
@@ -191,20 +191,20 @@ const BusinessOrganizationForm = ({
           </>
         )}
         <Item
-          label="Level Label"
-          name="levelLabelId"
+          label="Type"
+          name="typeId"
           extra="What your company calls this kind of organization, such as Division."
         >
-          {!labels && loadFailed(labelsQuery) ? (
+          {!types && loadFailed(typesQuery) ? (
             <LoadFailedAlert
-              query={labelsQuery}
-              title="The level labels could not be loaded."
+              query={typesQuery}
+              title="The organization types could not be loaded."
             />
           ) : (
             <Select
               allowClear
-              loading={labelsQuery.isLoading}
-              options={labelOptions}
+              loading={typesQuery.isLoading}
+              options={typeOptions}
               placeholder="None"
             />
           )}

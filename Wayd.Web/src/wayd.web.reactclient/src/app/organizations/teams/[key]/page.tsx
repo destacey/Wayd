@@ -50,6 +50,11 @@ import {
 } from '@/src/app/organizations/_components'
 import TeamMembersGrid from '@/src/app/organizations/teams/_components/team-members-grid'
 import TeamCapacity from '@/src/app/organizations/_components/team-capacity/team-capacity'
+import {
+  ChangeRecordOwnerButton,
+  RecordOwnerSection,
+} from '@/src/app/organizations/_components/ownership'
+import { OwnershipSubjectTypes } from '@/src/store/features/organizations/record-owners-api'
 import TeamDetailsLoading from './loading'
 import TeamOverview from './_components/team-overview'
 import TeamFacts from '@/src/app/organizations/teams/[key]/_components/team-facts'
@@ -161,6 +166,7 @@ enum TeamTabs {
   Products = 'products',
   RiskManagement = 'risk-management',
   TeamMemberships = 'team-memberships',
+  Ownership = 'ownership',
   Members = 'members',
   Capacity = 'capacity',
   OperatingModelHistory = 'operating-model-history',
@@ -186,6 +192,9 @@ const TeamDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     'team-capacity-management',
   )
   const { isEnabled: kpisEnabled } = useFeatureFlag('kpis')
+  const { isEnabled: ownershipEnabled } = useFeatureFlag(
+    'business-organizations',
+  )
 
   // The active section lives in the URL (?section=), owned by RecordLayout.
   // Read here only to enable the queries that load lazily on first visit.
@@ -227,6 +236,8 @@ const TeamDetailsPage = (props: { params: Promise<{ key: string }> }) => {
     refetch: refetchTeam,
   } = useGetTeamDetailsQuery(teamKey)
   const teamNotFound = toApiResponseError(error)?.status === 404
+  // A team cached before the flag was turned off still names its owner.
+  const showsOwnership = ownershipEnabled && !!team?.owner
   const pathname = usePathname()
   const router = useRouter()
   const isScrumTeam = team?.operatingModel?.methodology === Methodology.Scrum
@@ -436,6 +447,15 @@ const TeamDetailsPage = (props: { params: Promise<{ key: string }> }) => {
           refetch: teamMembershipsQuery.refetch,
           teamType: 'Team',
         })
+      case TeamTabs.Ownership:
+        return showsOwnership ? (
+          <RecordOwnerSection
+            subject={{
+              subjectType: OwnershipSubjectTypes.Team,
+              subjectId: team!.id,
+            }}
+          />
+        ) : null
       case TeamTabs.OperatingModelHistory:
         return (
           <TeamOperatingModelsGrid
@@ -590,6 +610,9 @@ const TeamDetailsPage = (props: { params: Promise<{ key: string }> }) => {
         ? [{ id: TeamTabs.Capacity, label: 'Capacity' }]
         : []),
       { id: TeamTabs.TeamMemberships, label: 'Team Memberships' },
+      ...(showsOwnership
+        ? [{ id: TeamTabs.Ownership, label: 'Ownership' }]
+        : []),
       { id: TeamTabs.Activities, label: 'Activity' },
     )
     return items
@@ -708,6 +731,13 @@ const TeamDetailsPage = (props: { params: Promise<{ key: string }> }) => {
             <ActivityLogExportButton activityLog={activityLog} />
           ) : activeTab === TeamTabs.Products && canViewProducts ? (
             <ManageTeamProductsButton teamId={team!.id!} teamName={team.name} />
+          ) : activeTab === TeamTabs.Ownership && showsOwnership ? (
+            <ChangeRecordOwnerButton
+              subject={{
+                subjectType: OwnershipSubjectTypes.Team,
+                subjectId: team.id,
+              }}
+            />
           ) : undefined
         }
         facts={<TeamFacts team={team} operatingModel={team.operatingModel} />}

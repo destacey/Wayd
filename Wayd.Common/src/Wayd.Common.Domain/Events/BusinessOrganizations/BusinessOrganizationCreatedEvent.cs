@@ -18,7 +18,7 @@ public sealed record BusinessOrganizationCreatedEvent : DomainEvent<BusinessOrga
         string name,
         BusinessOrganizationCode code,
         string? description,
-        Guid? levelLabelId,
+        Guid? typeId,
         Guid? parentId,
         LocalDate? startsOn,
         EventActor actor,
@@ -30,7 +30,7 @@ public sealed record BusinessOrganizationCreatedEvent : DomainEvent<BusinessOrga
         Name = name;
         Code = code;
         Description = description;
-        LevelLabelId = levelLabelId;
+        TypeId = typeId;
         ParentId = parentId;
         StartsOn = startsOn;
 
@@ -52,8 +52,8 @@ public sealed record BusinessOrganizationCreatedEvent : DomainEvent<BusinessOrga
     /// <summary>What it is for.</summary>
     public string? Description { get; }
 
-    /// <summary>The level label it was given.</summary>
-    public Guid? LevelLabelId { get; }
+    /// <summary>The organization type it was given.</summary>
+    public Guid? TypeId { get; }
 
     /// <summary>The parent it was created beneath; null for the top of the tree.</summary>
     public Guid? ParentId { get; }

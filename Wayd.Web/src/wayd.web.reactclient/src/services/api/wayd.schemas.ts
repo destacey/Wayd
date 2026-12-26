@@ -1490,15 +1490,15 @@ export interface BusinessOrganizationDetailsDto {
      */
   description?: string | null;
   /**
-     * Its level label's id; null when it has none.
+     * Its organization type's id; null when it has none.
      * @nullable
      */
-  levelLabelId?: string | null;
+  typeId?: string | null;
   /**
-     * The name of its level label, such as Division; null when it has none.
+     * The name of its organization type, such as Division; null when it has none.
      * @nullable
      */
-  levelLabel?: string | null;
+  type?: string | null;
   /** Whether it is the top of the tree, which has no parent and cannot be ended or deleted. */
   isRoot: boolean;
   /** Whether it is planned, active or ended today. */
@@ -1532,45 +1532,6 @@ export interface BusinessOrganizationDetailsDto {
 }
 
 /**
- * A name the organization gives a level of the business tree, such as Division.
- */
-export interface BusinessOrganizationLevelLabelDto {
-  /** The label's id. */
-  id: string;
-  /** What the label is called. */
-  name: string;
-  /**
-     * What it is for.
-     * @nullable
-     */
-  description?: string | null;
-  /** Its position in the list, lowest first. */
-  order: number;
-  /** Whether it is offered to organizations that do not have it. */
-  isActive: boolean;
-  /** How many business organizations have it, ended ones included. */
-  organizationCount: number;
-}
-
-/**
- * A level label's name and description.
- */
-export interface BusinessOrganizationLevelLabelRequest {
-  /**
-     * What the label is called, such as Division; unique, ignoring case. Required; at most 64 characters.
-     * @minLength 1
-     * @maxLength 64
-     */
-  name: string;
-  /**
-     * What it is for; at most 512 characters.
-     * @maxLength 512
-     * @nullable
-     */
-  description?: string | null;
-}
-
-/**
  * One business organization in a list, as it stands today.
  */
 export interface BusinessOrganizationListDto {
@@ -1589,10 +1550,10 @@ export interface BusinessOrganizationListDto {
      */
   name: string;
   /**
-     * The name of its level label, such as Division; null when it has none.
+     * The name of its organization type, such as Division; null when it has none.
      * @nullable
      */
-  levelLabel?: string | null;
+  type?: string | null;
   /** Whether it is the top of the tree. */
   isRoot: boolean;
   /** Whether it is planned, active or ended today. */
@@ -1624,10 +1585,10 @@ export interface BusinessOrganizationTreeNodeDto {
   /** What it is called. */
   name: string;
   /**
-     * The name of its level label, such as Division; null when it has none.
+     * The name of its organization type, such as Division; null when it has none.
      * @nullable
      */
-  levelLabel?: string | null;
+  type?: string | null;
   /**
      * The organization it is beneath that day; null for the root.
      * @nullable
@@ -1647,6 +1608,45 @@ export interface BusinessOrganizationTreeDto {
   maxLevels: number;
   /** Every organization in the tree that day, each parent before its children and children by name. */
   organizations: BusinessOrganizationTreeNodeDto[];
+}
+
+/**
+ * A name the organization gives a level of the business tree, such as Division.
+ */
+export interface BusinessOrganizationTypeDto {
+  /** The type's id. */
+  id: string;
+  /** What the type is called. */
+  name: string;
+  /**
+     * What it is for.
+     * @nullable
+     */
+  description?: string | null;
+  /** Its position in the list, from 1, lowest first. */
+  order: number;
+  /** Whether it is offered to organizations that do not have it. */
+  isActive: boolean;
+  /** How many business organizations have it, ended ones included. */
+  organizationCount: number;
+}
+
+/**
+ * An organization type's name and description.
+ */
+export interface BusinessOrganizationTypeRequest {
+  /**
+     * What the type is called, such as Division; unique, ignoring case. Required; at most 64 characters.
+     * @minLength 1
+     * @maxLength 64
+     */
+  name: string;
+  /**
+     * What it is for; at most 512 characters.
+     * @maxLength 512
+     * @nullable
+     */
+  description?: string | null;
 }
 
 /**
@@ -2689,10 +2689,10 @@ export interface CreateBusinessOrganizationRequest {
      */
   description?: string | null;
   /**
-     * The id of an active level label, such as Division, or null for none.
+     * The id of an active organization type, such as Division, or null for none.
      * @nullable
      */
-  levelLabelId?: string | null;
+  typeId?: string | null;
   /** The id of the organization it sits beneath. */
   parentId: string;
   /** The first day it is in the tree, as `YYYY-MM-DD`, past or future. */
@@ -7415,11 +7415,11 @@ export interface ImportBusinessOrganizationRequest {
      */
   description?: string | null;
   /**
-     * The name of an active level label, such as Division; blank for none.
+     * The name of an active organization type, such as Division; blank for none.
      * @maxLength 64
      * @nullable
      */
-  levelLabel?: string | null;
+  type?: string | null;
   /**
      * The code of the organization it sits beneath, anywhere in the file or already in Wayd; blank for directly beneath
      * the top of the tree.
@@ -16708,11 +16708,11 @@ export interface RenameWorkflowStatusRequest {
 }
 
 /**
- * The level labels in their new order.
+ * The organization types in their new order.
  */
-export interface ReorderBusinessOrganizationLevelLabelsRequest {
-  /** Every label's id, active and inactive, each once, in the new order. */
-  labelIds: string[];
+export interface ReorderBusinessOrganizationTypesRequest {
+  /** Every type's id, active and inactive, each once, in the new order. */
+  typeIds: string[];
 }
 
 /**
@@ -21638,10 +21638,10 @@ export interface UpdateBusinessOrganizationRequest {
      */
   description?: string | null;
   /**
-     * The id of an active level label, or of the one it already has; null for none.
+     * The id of an active organization type, or of the one it already has; null for none.
      * @nullable
      */
-  levelLabelId?: string | null;
+  typeId?: string | null;
 }
 
 /**
@@ -26088,10 +26088,6 @@ export type IntakeRequestTagsSearchParams = {
   includeInactive?: boolean;
 };
 
-export type BusinessOrganizationLevelLabelsGetListParams = {
-  includeInactive?: boolean;
-};
-
 export type BusinessOrganizationsGetListParams = {
   includeEnded?: boolean;
 };
@@ -26112,6 +26108,10 @@ export type BusinessOrganizationsImportParams = {
 
 export type BusinessOrganizationsImportBody = {
   file: Blob | File;
+};
+
+export type BusinessOrganizationTypesGetListParams = {
+  includeInactive?: boolean;
 };
 
 export type RecordOwnersGetParams = {

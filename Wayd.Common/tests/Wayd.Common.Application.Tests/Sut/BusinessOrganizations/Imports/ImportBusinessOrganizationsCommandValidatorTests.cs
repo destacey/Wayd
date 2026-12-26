@@ -24,7 +24,7 @@ public sealed class ImportBusinessOrganizationsCommandValidatorTests
     public void Validate_RefusesAShapeNoOrganizationCanHave()
     {
         // Arrange
-        var row = _valid with { Code = "E-1", Name = "", ParentCode = "", LevelLabel = new string('x', 65), EndsOn = new LocalDate(2025, 12, 31) };
+        var row = _valid with { Code = "E-1", Name = "", ParentCode = "", Type = new string('x', 65), EndsOn = new LocalDate(2025, 12, 31) };
 
         // Act
         var result = _validator.TestValidate(row);
@@ -33,7 +33,7 @@ public sealed class ImportBusinessOrganizationsCommandValidatorTests
         result.ShouldHaveValidationErrorFor(r => r.Code);
         result.ShouldHaveValidationErrorFor(r => r.Name);
         result.ShouldHaveValidationErrorFor(r => r.ParentCode);
-        result.ShouldHaveValidationErrorFor(r => r.LevelLabel);
+        result.ShouldHaveValidationErrorFor(r => r.Type);
         result.ShouldHaveValidationErrorFor(r => r.EndsOn);
     }
 

@@ -78,11 +78,11 @@ public class SeedRunnerTests
     }
 
     [Fact]
-    public void Areas_DeclareTheFlagAndTheLabelsBeforeTheBusinessOrganizations()
+    public void Areas_DeclareTheFlagAndTheTypesBeforeTheBusinessOrganizations()
     {
-        // Arrange & Act & Assert: the import answers 404 while the flag is off, and rejects a label it cannot find
-        ShouldDependOn(BusinessOrganizationArea.LevelLabels, BusinessOrganizationArea.FeatureFlag);
-        ShouldDependOn(BusinessOrganizationArea.Organizations, BusinessOrganizationArea.LevelLabels);
+        // Arrange & Act & Assert: the import answers 404 while the flag is off, and rejects a type it cannot find
+        ShouldDependOn(BusinessOrganizationArea.OrganizationTypes, BusinessOrganizationArea.FeatureFlag);
+        ShouldDependOn(BusinessOrganizationArea.Organizations, BusinessOrganizationArea.OrganizationTypes);
     }
 
     [Fact]

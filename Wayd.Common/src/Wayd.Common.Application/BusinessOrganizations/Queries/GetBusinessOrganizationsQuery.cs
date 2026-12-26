@@ -18,7 +18,7 @@ public sealed class GetBusinessOrganizationsQueryHandler(IBusinessOrganizationsD
     {
         var today = await _systemCalendar.Today(cancellationToken);
         var tree = await _dbContext.ReadTree(cancellationToken);
-        var labels = await _dbContext.ReadLabelNames(cancellationToken);
+        var types = await _dbContext.ReadTypeNames(cancellationToken);
 
         return [.. tree.Organizations
             .Where(o => request.IncludeEnded || o.StateOn(today) != BusinessOrganizationState.Ended)
@@ -30,7 +30,7 @@ public sealed class GetBusinessOrganizationsQueryHandler(IBusinessOrganizationsD
                 Key = o.Key,
                 Code = o.Code,
                 Name = o.Name,
-                LevelLabel = labels.LabelOf(o),
+                Type = types.TypeOf(o),
                 IsRoot = o.IsRoot,
                 State = o.StateOn(today),
                 Parent = tree.ParentOn(o, today) is { } parent ? BusinessOrganizationReferenceDto.From(parent) : null,

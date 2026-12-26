@@ -1,5 +1,6 @@
 'use client'
 
+import { BusinessOrganizationLink } from '@/src/app/organizations/business-organizations/_components'
 import { LabeledContent } from '@/src/components/common/content'
 import LinksCard from '@/src/components/common/links/links-card'
 import { LinkOwnerTypes } from '@/src/store/features/common/links-api'
@@ -10,6 +11,7 @@ import {
 } from '@/src/components/common/record'
 import { formatReportingCadence } from '@/src/components/common/scheduling'
 import { caseInsensitiveCompare } from '@/src/components/common/wayd-grid'
+import { useFeatureFlag } from '@/src/hooks'
 import {
   TeamDetailsDto,
   TeamOfTeamsDetailsDto,
@@ -42,6 +44,9 @@ const TeamFacts = ({
   operatingModel,
   hasChildTeams = false,
 }: TeamFactsProps) => {
+  const { isEnabled: ownershipEnabled } = useFeatureFlag(
+    'business-organizations',
+  )
   const { data: memberships } = useGetTeamOfTeamsMembershipsQuery(
     { teamId: team.id },
     { skip: !hasChildTeams || !team.id },
@@ -109,6 +114,24 @@ const TeamFacts = ({
             <Text type="secondary">None</Text>
           )}
         </LabeledContent>
+
+        {ownershipEnabled && team.owner && (
+          <LabeledContent
+            label="Business Organization"
+            tooltip="The part of the business accountable for the team. It decides nothing about who can see or change it."
+          >
+            <BusinessOrganizationLink organization={team.owner.organization} />
+            {team.owner.inheritedFrom && (
+              <Text type="secondary">
+                Inherited from{' '}
+                <Link href={teamUrl(team.owner.inheritedFrom)}>
+                  {team.owner.inheritedFrom.name}
+                </Link>
+              </Text>
+            )}
+            {!team.owner.isSet && <Text type="secondary">No owner set</Text>}
+          </LabeledContent>
+        )}
 
         {childTeams.length > 0 && (
           <LabeledContent label="Teams">

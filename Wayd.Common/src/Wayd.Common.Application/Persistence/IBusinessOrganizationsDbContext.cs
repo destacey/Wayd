@@ -15,7 +15,7 @@ public interface IBusinessOrganizationsDbContext
     DbSet<BusinessOrganization> BusinessOrganizations { get; }
 
     /// <summary>The names an organization's level can be given.</summary>
-    DbSet<BusinessOrganizationLevelLabel> BusinessOrganizationLevelLabels { get; }
+    DbSet<BusinessOrganizationType> BusinessOrganizationTypes { get; }
 
     /// <summary>
     /// The owners set for records, one row per record that ever had one. Load <c>Periods</c> with <c>.Include</c>: without
@@ -26,7 +26,7 @@ public interface IBusinessOrganizationsDbContext
     /// <summary>
     /// Begins a unit of work for changing the tree, holding an update lock on all of it until it ends, so changes take
     /// turns: two moves checked at once could each pass and together make a loop or an eighth level. Changes to the
-    /// list of level labels and to who owns a record take the same turns, and so does deleting a record that can be owned.
+    /// list of organization types and to who owns a record take the same turns, and so does deleting a record that can be owned.
     /// Load what is being changed after this returns, so the load sees what the previous change saved.
     /// </summary>
     Task<IUnitOfWork> BeginBusinessOrganizationTreeChange(CancellationToken cancellationToken);

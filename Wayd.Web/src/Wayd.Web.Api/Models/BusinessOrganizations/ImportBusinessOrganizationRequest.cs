@@ -26,8 +26,8 @@ public sealed partial class ImportBusinessOrganizationRequest
     /// <summary>What the organization is for. At most 1024 characters.</summary>
     public string? Description { get; set; }
 
-    /// <summary>The name of an active level label, such as Division; blank for none.</summary>
-    public string? LevelLabel { get; set; }
+    /// <summary>The name of an active organization type, such as Division; blank for none.</summary>
+    public string? Type { get; set; }
 
     /// <summary>
     /// The code of the organization it sits beneath, anywhere in the file or already in Wayd; blank for directly beneath
@@ -42,7 +42,7 @@ public sealed partial class ImportBusinessOrganizationRequest
     public DateOnly? EndsOn { get; set; }
 
     public ImportBusinessOrganizationDto ToImportBusinessOrganizationDto() =>
-        new(Code.Trim(), Name.Trim(), Text(Description), Text(LevelLabel), Text(ParentCode), StartsOn.ToLocalDate(), EndsOn?.ToLocalDate());
+        new(Code.Trim(), Name.Trim(), Text(Description), Text(Type), Text(ParentCode), StartsOn.ToLocalDate(), EndsOn?.ToLocalDate());
 
     /// <summary>A cell's text, or null for a blank one.</summary>
     internal static string? Text(string? cell) => string.IsNullOrWhiteSpace(cell) ? null : cell.Trim();
@@ -56,7 +56,7 @@ public sealed class ImportBusinessOrganizationRequestValidator : CustomValidator
             .WithMessage("The code must be 2 to 10 letters and digits.");
         RuleFor(o => o.Name).NotEmpty().MaximumLength(BusinessOrganization.NameMaxLength);
         RuleFor(o => o.Description).MaximumLength(BusinessOrganization.DescriptionMaxLength);
-        RuleFor(o => o.LevelLabel).MaximumLength(BusinessOrganizationLevelLabel.NameMaxLength);
+        RuleFor(o => o.Type).MaximumLength(BusinessOrganizationType.NameMaxLength);
         RuleFor(o => o.ParentCode).Must(code => BusinessOrganizationCode.IsValid(code?.Trim()))
             .When(o => ImportBusinessOrganizationRequest.Text(o.ParentCode) is not null)
             .WithMessage("The parent code must be 2 to 10 letters and digits.");

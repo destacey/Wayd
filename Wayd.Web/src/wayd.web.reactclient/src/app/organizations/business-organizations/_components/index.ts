@@ -1,4 +1,5 @@
 export { default as BusinessOrganizationForm } from './business-organization-form'
+export { default as BusinessOrganizationLink } from './business-organization-link'
 export { default as BusinessOrganizationStateTag } from './business-organization-state-tag'
 export { default as BusinessOrganizationTreeSelect } from './business-organization-tree-select'
 export { default as BusinessOrganizationsListGrid } from './business-organizations-list-grid'

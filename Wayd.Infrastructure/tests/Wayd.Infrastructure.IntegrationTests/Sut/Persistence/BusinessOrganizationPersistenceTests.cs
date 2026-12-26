@@ -341,21 +341,21 @@ public sealed class BusinessOrganizationPersistenceTests(SqlServerDbContextFixtu
         var ct = TestContext.Current.CancellationToken;
         var (crew, emeaId, _) = await SeedOwners();
 
-        // A level label stands in for the module's record, so whether it exists is read from the database.
-        var record = BusinessOrganizationLevelLabel.Create($"Record {Guid.NewGuid():N}", null, 1, EventActor.System, _now).Value;
+        // An organization type stands in for the module's record, so whether it exists is read from the database.
+        var record = BusinessOrganizationType.Create($"Record {Guid.NewGuid():N}", null, 1, EventActor.System, _now).Value;
         await using (var setup = _fixture.CreateContext())
         {
-            setup.BusinessOrganizationLevelLabels.Add(record);
+            setup.BusinessOrganizationTypes.Add(record);
             await setup.SaveChangesAsync(ct);
         }
 
         await using var deleting = _fixture.CreateContext();
         await using var assigning = _fixture.CreateContext();
         var removal = await Writer(deleting).BeginRemoval(crew.Key, [record.Id], EventActor.System, ct);
-        await deleting.BusinessOrganizationLevelLabels.Where(l => l.Id == record.Id).ExecuteDeleteAsync(ct);
+        await deleting.BusinessOrganizationTypes.Where(l => l.Id == record.Id).ExecuteDeleteAsync(ct);
 
         // Act
-        var waiting = ChangeOwnerHandler(assigning, crew, id => assigning.BusinessOrganizationLevelLabels.AnyAsync(l => l.Id == id, ct))
+        var waiting = ChangeOwnerHandler(assigning, crew, id => assigning.BusinessOrganizationTypes.AnyAsync(l => l.Id == id, ct))
             .Handle(new ChangeRecordOwnerCommand(crew.Key, record.Id, emeaId, _january), ct);
         await Task.Delay(TimeSpan.FromSeconds(1), ct);
         var finishedWhileHeld = waiting.IsCompleted;
@@ -466,35 +466,35 @@ public sealed class BusinessOrganizationPersistenceTests(SqlServerDbContextFixtu
     }
 
     [Fact]
-    public async Task ReorderingLabels_WaitsForAnotherReorder_AndLeavesTheOrderTheLastOneAskedFor()
+    public async Task ReorderingTypes_WaitsForAnotherReorder_AndLeavesTheOrderTheLastOneAskedFor()
     {
         // Arrange
         var ct = TestContext.Current.CancellationToken;
-        BusinessOrganizationLevelLabel[] labels = [.. new[] { "First", "Second", "Third" }.Select((name, order) => BusinessOrganizationLevelLabel.Create(name, null, order, EventActor.System, _now).Value)];
+        BusinessOrganizationType[] types = [.. new[] { "First", "Second", "Third" }.Select((name, order) => BusinessOrganizationType.Create(name, null, order + 1, EventActor.System, _now).Value)];
         await using (var setup = _fixture.CreateContext())
         {
             await Seed(setup);
-            await setup.BusinessOrganizationLevelLabels.ExecuteDeleteAsync(ct);
-            setup.BusinessOrganizationLevelLabels.AddRange(labels);
+            await setup.BusinessOrganizationTypes.ExecuteDeleteAsync(ct);
+            setup.BusinessOrganizationTypes.AddRange(types);
             await setup.SaveChangesAsync(ct);
         }
 
         await using var first = _fixture.CreateContext();
         await using var second = _fixture.CreateContext();
         var firstChange = await ((IBusinessOrganizationsDbContext)first).BeginBusinessOrganizationTreeChange(ct);
-        BusinessOrganizationLevelLabel.Reorder(
-            await first.BusinessOrganizationLevelLabels.ToListAsync(ct), [labels[1].Id, labels[0].Id, labels[2].Id], EventActor.System, _now);
+        BusinessOrganizationType.Reorder(
+            await first.BusinessOrganizationTypes.ToListAsync(ct), [types[1].Id, types[0].Id, types[2].Id], EventActor.System, _now);
         await first.SaveChangesAsync(ct);
 
         var currentUser = new Mock<ICurrentUser>();
         currentUser.Setup(u => u.GetUserId()).Returns(Guid.CreateVersion7().ToString());
         var dateTimeProvider = new Mock<IDateTimeProvider>();
         dateTimeProvider.SetupGet(d => d.Now).Returns(_now);
-        var handler = new ReorderBusinessOrganizationLevelLabelsCommandHandler(
+        var handler = new ReorderBusinessOrganizationTypesCommandHandler(
             new BusinessOrganizationCommandScope(second, currentUser.Object, dateTimeProvider.Object));
 
         // Act
-        var waiting = handler.Handle(new ReorderBusinessOrganizationLevelLabelsCommand([labels[0].Id, labels[2].Id, labels[1].Id]), ct);
+        var waiting = handler.Handle(new ReorderBusinessOrganizationTypesCommand([types[0].Id, types[2].Id, types[1].Id]), ct);
         await Task.Delay(TimeSpan.FromSeconds(1), ct);
         var finishedWhileHeld = waiting.IsCompleted;
         await firstChange.CommitAsync(ct);
@@ -505,7 +505,7 @@ public sealed class BusinessOrganizationPersistenceTests(SqlServerDbContextFixtu
         finishedWhileHeld.Should().BeFalse("the second reorder must wait for the first");
         result.IsSuccess.Should().BeTrue();
         await using var check = _fixture.CreateContext();
-        var names = await check.BusinessOrganizationLevelLabels.OrderBy(l => l.Order).Select(l => l.Name).ToListAsync(ct);
+        var names = await check.BusinessOrganizationTypes.OrderBy(l => l.Order).Select(l => l.Name).ToListAsync(ct);
         names.Should().Equal("First", "Third", "Second");
     }
 

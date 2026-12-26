@@ -27,7 +27,7 @@ Wayd supports:
 - [Your Profile](docs/getting-started/your-profile.mdx): Profile, password, preferences, sessions, and personal access tokens
 - [MCP Server](docs/getting-started/mcp-server.mdx): Connecting AI assistants to Wayd through the `/mcp` endpoint, and moving from the retired `@wayd/mcp` package
 - [Employees](docs/user-guide/employees.mdx): The employees list and detail page, synced and Wayd-owned employees, releasing and activating
-- [Business Organizations](docs/user-guide/business-organizations.mdx): The dated tree of business organizations — viewing it on any day, moves and corrections, ending, level labels
+- [Business Organizations](docs/user-guide/business-organizations.mdx): The dated tree of business organizations — viewing it on any day, moves and corrections, ending, organization types
 - [Organizations](docs/user-guide/organizations/index.mdx): Teams, teams of teams, operating models, organizational hierarchy, allocations, time away, and team capacity
 - [Scorecards and KPIs](docs/user-guide/organizations/scorecards.mdx): KPIs on teams, PPM records and initiatives — targets, thresholds, measurements, metric-computed values
 - [Organizations Bulk Import](docs/user-guide/organizations/bulk-import.mdx): Loading employees, teams, the team hierarchy, team staffing, and business organizations from CSV

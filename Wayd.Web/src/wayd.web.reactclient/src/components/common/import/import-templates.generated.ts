@@ -43,11 +43,11 @@ export const importTemplates = {
             maxLength: 1024,
           },
           {
-            name: 'LevelLabel',
+            name: 'Type',
             type: 'text',
             required: false,
             description:
-              'The name of an active level label, such as Division; blank for none.',
+              'The name of an active organization type, such as Division; blank for none.',
             maxLength: 64,
           },
           {

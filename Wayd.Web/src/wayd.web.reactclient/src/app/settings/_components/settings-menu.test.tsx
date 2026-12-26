@@ -122,7 +122,7 @@ describe('SettingsMenu', () => {
       ['a manager who may not view the tree', ['Manage'], true, false],
       ['a manager while the feature is off', ['View', 'Manage'], false, false],
     ])(
-      'offers the business level labels to %s: %s',
+      'offers the business organization types to %s: %s',
       (_, actions, flag, offered) => {
         // Arrange
         mockFlags['business-organizations'] = flag
@@ -134,7 +134,7 @@ describe('SettingsMenu', () => {
         renderMenu()
 
         // Assert
-        expect(screen.queryAllByText('Business Level Labels')).toHaveLength(
+        expect(screen.queryAllByText('Business Organization Types')).toHaveLength(
           offered ? 1 : 0,
         )
       },

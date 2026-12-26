@@ -54,7 +54,7 @@ public class TeamOwnerGeneratorTests
         org.Teams.Where(t => t.OwnerOrganizationCode is not null).Should().NotBeEmpty().And.AllSatisfy(t =>
         {
             var owner = organizations[t.OwnerOrganizationCode!];
-            owner.LevelLabel.Should().Be(BusinessOrganizationGenerator.BusinessUnit);
+            owner.Type.Should().Be(BusinessOrganizationGenerator.BusinessUnit);
             owner.EndsOn.Should().BeNull();
             t.OwnerStartsOn.Should().Be(t.ActiveDate > owner.StartsOn ? t.ActiveDate : owner.StartsOn);
         });

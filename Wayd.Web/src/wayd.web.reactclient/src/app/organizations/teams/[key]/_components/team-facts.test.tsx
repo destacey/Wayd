@@ -8,6 +8,17 @@ vi.mock('@/src/store/features/organizations/team-api', () => ({
     mockMemberships(...args),
 }))
 
+let mockFlagOn = true
+vi.mock(import('@/src/hooks'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  useFeatureFlag: () => ({ isEnabled: mockFlagOn, isLoading: false }),
+}))
+
+let mockCanOpenOrganizations = true
+vi.mock('@/src/components/contexts/auth', () => ({
+  default: () => ({ hasPermissionClaim: () => mockCanOpenOrganizations }),
+}))
+
 vi.mock('@/src/components/common/links/links-card', () => {
   const LinksCard = () => <div>Links Card</div>
   return { default: LinksCard }
@@ -29,9 +40,16 @@ const childOf = (id: string, name: string) => ({
   end: undefined,
 })
 
+const owner = {
+  organization: { id: 'retail', key: 2, code: 'RETAIL', name: 'Retail' },
+  isSet: true,
+}
+
 describe('TeamFacts', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockCanOpenOrganizations = true
+    mockFlagOn = true
     mockMemberships.mockReturnValue({ data: [], isLoading: false })
   })
 
@@ -59,6 +77,67 @@ describe('TeamFacts', () => {
     expect(
       screen.getByRole('link', { name: 'Platform Tribe' }),
     ).toHaveAttribute('href', '/organizations/team-of-teams/3')
+  })
+
+  it('shows no business organization while the server names none', () => {
+    // Act
+    render(<TeamFacts team={team} />)
+
+    // Assert
+    expect(screen.queryByText('Business Organization')).toBeNull()
+  })
+
+  it('shows no business organization while the flag is off, whatever a cached team names', () => {
+    // Arrange
+    mockFlagOn = false
+
+    // Act
+    render(<TeamFacts team={{ ...team, owner }} />)
+
+    // Assert
+    expect(screen.queryByText('Business Organization')).toBeNull()
+  })
+
+  it('links to the owner and the team it is inherited from', () => {
+    // Act
+    render(
+      <TeamFacts
+        team={{
+          ...team,
+          owner: {
+            ...owner,
+            inheritedFrom: {
+              id: 'tot-1',
+              key: 3,
+              name: 'Platform Tribe',
+              type: 'Team of Teams',
+            },
+          },
+        }}
+      />,
+    )
+
+    // Assert
+    expect(screen.getByRole('link', { name: 'Retail' })).toHaveAttribute(
+      'href',
+      '/organizations/business-organizations/2',
+    )
+    expect(
+      screen.getByRole('link', { name: 'Platform Tribe' }),
+    ).toHaveAttribute('href', '/organizations/team-of-teams/3')
+  })
+
+  it('names the owner without a link for someone who cannot open it, and says when none is set', () => {
+    // Arrange
+    mockCanOpenOrganizations = false
+
+    // Act
+    render(<TeamFacts team={{ ...team, owner: { ...owner, isSet: false } }} />)
+
+    // Assert
+    expect(screen.getByText('Retail')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Retail' })).toBeNull()
+    expect(screen.getByText('No owner set')).toBeInTheDocument()
   })
 
   it('does not query for child teams on a plain team', () => {

@@ -677,7 +677,9 @@ that only inherit included, beside a `Register()` method in the module's domain 
 `OrganizationOwnershipSubjects` (its key and activity aggregate type are persisted and must never change); implement
 `IOwnershipSubjectType` for each in its Application project, `public`, answering `GetParentPeriods` for all the ids in one
 query; and register both in `AddRecordOwnershipSubjects` in `Wayd.Infrastructure/Persistence/ConfigureServices.cs`.
-`RecordOwnersController` then serves it. An ownership has no foreign key to its record, so **delete records inside `IRecordOwnershipWriter.BeginRemoval`**, those with no owner
+`RecordOwnersController` then serves it. In the client, add the key to `OwnershipSubjectTypes` in `record-owners-api.ts`,
+whatever shows the owner to `ownerDependentTags` there, and a `RecordOwnerSection` with a `ChangeRecordOwnerButton` to
+the record's page. An ownership has no foreign key to its record, so **delete records inside `IRecordOwnershipWriter.BeginRemoval`**, those with no owner
 included: it removes their ownership and returns a unit of work to save in and commit. That unit of work holds the tree's
 lock, and an owner change looks for its record only under that lock, so no owner can be set on a record while it is being
 deleted. An ownership left behind would keep the organizations it names from being deleted, or ending without a successor.

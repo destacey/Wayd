@@ -834,6 +834,26 @@ describe('ActivityLogTimeline', () => {
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 
+  it('does not mark an owner change as raised on another record', () => {
+    // Act
+    render(
+      <ActivityLogTimeline
+        activities={[
+          createActivity({
+            id: 2,
+            aggregateType: 'RecordOwnership',
+            isRelated: true,
+          }),
+        ]}
+        isLoading={false}
+      />,
+    )
+
+    // Assert
+    expect(screen.queryByText(/^· on /)).not.toBeInTheDocument()
+    expect(screen.queryByText('Raised on:')).not.toBeInTheDocument()
+  })
+
   it('does not mark an entry raised on the record itself', () => {
     render(
       <ActivityLogTimeline

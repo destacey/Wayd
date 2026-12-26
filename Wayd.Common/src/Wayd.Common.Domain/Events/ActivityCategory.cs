@@ -41,4 +41,10 @@ public enum ActivityCategory
     /// Declared only by a <see cref="BaselineEvent{TSelf, TCreated}"/>.
     /// </summary>
     Baseline = 8,
+
+    /// <summary>
+    /// An account was used or let something act as it, leaving the record itself unchanged: signed in, approved a
+    /// connected application.
+    /// </summary>
+    Access = 9,
 }

@@ -680,6 +680,7 @@ Pick by what happened, not by the words in the name:
 | `StateChanged` | State Change | Being put into or taken out of use | `TeamDeactivated`, `WorkflowPublished`, `StrategicThemeArchived`, `EnvironmentRetired` |
 | `Health` | Health | A health signal recorded, changed or withdrawn | `ProjectHealthCheckAdded`, `ProjectHealthCheckRemoved` |
 | `Removed` | Removed | The record ceasing to exist | `ProjectDeleted`, `ProductRemoved` |
+| `Access` | Access | The account being used, or letting something act as it, with nothing on the record changing | `ApplicationUserSignedIn`, `ApplicationUserConnectedApplicationApproved` |
 | `Baseline` | Baseline | Tracking beginning for a record that already existed | `ProjectBaselined` — declared by `BaselineEvent`, never chosen |
 
 Status and state are the two that need care. A **status** is a position in the record's lifecycle —

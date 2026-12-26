@@ -5,14 +5,17 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using Wayd.Common.Application.Interfaces;
 using Wayd.Common.Domain.Events;
+using Wayd.Common.Domain.Events.Identity;
 using Wayd.Infrastructure.Auth;
 using Wayd.Infrastructure.Identity;
+using Wayd.Infrastructure.Persistence.Context;
 using Wayd.Web.Api.IntegrationTests.Infrastructure;
 
 namespace Wayd.Web.Api.IntegrationTests.Sut;
@@ -109,6 +112,41 @@ public sealed class LocalJwtAuthenticationTests(WaydSqlServerApiFactory factory)
 
         // Assert
         Assert.Equal(expected, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task SigningIn_IsRecordedOnTheUsersActivity_AndRefreshingTheSessionIsNot()
+    {
+        // Arrange — creating the client signs the user in once
+        var ct = TestContext.Current.CancellationToken;
+        var user = await _factory.CreateAuthenticatedClient();
+        var profile = await user.Client.GetFromJsonAsync<JsonElement>("/api/user-management/profiles", ct);
+        var anonymous = _factory.CreateClient();
+
+        // Act
+        var login = await anonymous.PostAsJsonAsync("/api/auth/login",
+            new { userName = profile.GetProperty("email").GetString(), password = AuthenticatedClientExtensions.Password }, ct);
+        login.EnsureSuccessStatusCode();
+        var tokens = await login.Content.ReadFromJsonAsync<JsonElement>(ct);
+        var refresh = await anonymous.PostAsJsonAsync("/api/auth/refresh-token",
+            new { token = tokens.GetProperty("token").GetString(), refreshToken = tokens.GetProperty("refreshToken").GetString() }, ct);
+        refresh.EnsureSuccessStatusCode();
+
+        // Assert
+        using var scope = _factory.Services.CreateScope();
+        var userId = Guid.Parse(user.UserId);
+        var signIns = await scope.ServiceProvider.GetRequiredService<WaydDbContext>().ActivityLogs
+            .AsNoTracking()
+            .Where(a => a.AggregateId == userId && a.EventType == nameof(ApplicationUserSignedInEvent))
+            .ToListAsync(ct);
+        Assert.Equal(2, signIns.Count);
+        Assert.All(signIns, entry =>
+        {
+            Assert.Equal("ApplicationUser", entry.AggregateType);
+            Assert.Equal(ActivityCategory.Access, entry.Category);
+            Assert.Equal(EventActorKind.User, entry.ActorKind);
+            Assert.Equal(user.UserId, entry.UserId);
+        });
     }
 
     /// <summary>Signs <paramref name="user"/> in again, as from another device, and answers a client sending that sign-in's token.</summary>

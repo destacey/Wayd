@@ -2,6 +2,7 @@
 using System.Text.Json.Nodes;
 using NodaTime.Serialization.SystemTextJson;
 using Wayd.Common.Domain.AppIntegrations;
+using Wayd.Common.Domain.Authorization;
 using Wayd.Common.Domain.BusinessOrganizations;
 using Wayd.Common.Domain.Enums;
 using Wayd.Common.Domain.Enums.AppIntegrations;
@@ -117,6 +118,26 @@ public sealed class DomainEventSerializationTests
         // Assert
         roundTripped.UserId.Should().Be(original.UserId);
         roundTripped.LockedUntil.Should().Be(original.LockedUntil);
+    }
+
+    [Fact]
+    public void ApplicationUserConnectedApplicationApprovedEvent_RoundTripsThroughDurableSerializer()
+    {
+        // Arrange — an enum bound through the constructor.
+        var original = new ApplicationUserConnectedApplicationApprovedEvent(
+            Guid.NewGuid().ToString(),
+            "https://agent.acme.example/client.json",
+            TokenScope.Read,
+            EventActor.User("user-1"),
+            Instant.FromUtc(2026, 1, 15, 9, 30, 0));
+
+        // Act
+        var roundTripped = RoundTrip(original);
+
+        // Assert
+        roundTripped.UserId.Should().Be(original.UserId);
+        roundTripped.ClientId.Should().Be(original.ClientId);
+        roundTripped.Scope.Should().Be(original.Scope);
     }
 
     [Fact]

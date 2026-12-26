@@ -61667,7 +61667,8 @@
           "StateChanged",
           "Health",
           "Removed",
-          "Baseline"
+          "Baseline",
+          "Access"
         ],
         "type": "string"
       },
